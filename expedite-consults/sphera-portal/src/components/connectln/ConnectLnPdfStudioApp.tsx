@@ -477,6 +477,8 @@ export function ConnectLnPdfStudioApp({
   const [signedReturnSentNotice, setSignedReturnSentNotice] = useState<string | null>(null)
   const [isRecipientScopedView, setIsRecipientScopedView] = useState<boolean>(false)
   const [isLockedUrlEnvelope, setIsLockedUrlEnvelope] = useState<boolean>(false)
+  const [isSendingReply, setIsSendingReply] = useState<boolean>(false)
+  const [isSendingReply, setIsSendingReply] = useState<boolean>(false)
 
   // Pre-fill original sender & enforce recipient-only document scoping from email E-Sign link query params (?mode=esign&scoped=1&docTitle=...&senderName=...&senderEmail=...)
   React.useEffect(() => {
@@ -1374,6 +1376,7 @@ export function ConnectLnPdfStudioApp({
       attachmentName: activeDoc.fileName,
     })
 
+    setIsSendingReply(true)
     let emailSentOk = false
     let emailErrorMsg = ""
     try {
@@ -1397,7 +1400,9 @@ export function ConnectLnPdfStudioApp({
       const data = await res.json().catch(() => null)
       emailSentOk = Boolean(data?.emailDispatched)
       emailErrorMsg = data?.emailError || ""
-    } catch {}
+    } catch {} finally {
+      setIsSendingReply(false)
+    }
 
     setEsignAuditLog((prev) => [
       {
