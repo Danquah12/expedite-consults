@@ -1,7 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { SECRETS } from "@/data/secrets";
 import { severityColor, severityBg, severityBorder, statusColor, statusBg, validationColor, entropyColor, locationIcon, formatAge } from "@/lib/utils";
 import { ArrowLeft, Clock, User, GitBranch, ExternalLink, AlertTriangle, CheckCircle2, RotateCcw, ShieldAlert, Flame } from "lucide-react";
@@ -24,7 +22,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      
       <main className="flex-1 pt-24 pb-24">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
@@ -203,7 +201,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
       </main>
-      <Footer />
+      
     </div>
   );
 }

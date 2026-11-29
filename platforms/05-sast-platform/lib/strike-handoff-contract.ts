@@ -50,11 +50,17 @@ export interface LanguageCapabilityRow {
   language: string;
   tier: "TIER_1_FULL_INTERPROCEDURAL_AND_SANDBOX" | "TIER_2_INTRAPROCEDURAL_AND_GUARD_ANALYSIS";
   intraProceduralAst: "SUPPORTED" | "PARTIAL";
-  interProceduralCallGraph: "SUPPORTED (Direct Calls)" | "PARTIAL" | "NOT_MODELLED";
+  interProceduralCallGraph:
+    | "SUPPORTED (Direct Calls)"
+    | "EXPERIMENTAL_FIXTURE_VERIFIED (6/6 Calibration Fixtures Passed; Cross-File Trait/Magic-Call Partial)"
+    | "PARTIAL"
+    | "NOT_MODELLED";
   sandboxHarnessSupport: "SUPPORTED (Isolated Build + Replay)" | "STATIC_PATCH_VALIDATION_ONLY";
   frameworkBindings: string;
   asyncAndQueues: string;
-  dynamicDispatchAndReflection: "NOT_MODELLED";
+  dynamicDispatchAndReflection:
+    | "PARTIAL_PROBABLE (Single-Impl Interface Resolved; Multi-Impl/Reflection Held at NEEDS_MANUAL_VALIDATION)"
+    | "NOT_MODELLED";
 }
 
 export const LANGUAGE_CAPABILITY_MATRIX: LanguageCapabilityRow[] = [
@@ -65,8 +71,8 @@ export const LANGUAGE_CAPABILITY_MATRIX: LanguageCapabilityRow[] = [
     interProceduralCallGraph: "SUPPORTED (Direct Calls)",
     sandboxHarnessSupport: "SUPPORTED (Isolated Build + Replay)",
     frameworkBindings: "@RequestParam, @PathVariable, @RequestBody, @RequestHeader, HttpServletRequest.getParameter",
-    asyncAndQueues: "Direct method calls modelled; JMS/Kafka/@Async proxies NOT_MODELLED",
-    dynamicDispatchAndReflection: "NOT_MODELLED",
+    asyncAndQueues: "FIXTURE_ONLY_CALIBRATED (6/6 Single-Service Producer→Consumer Topic Match Passed; Cross-Repo Broker Telemetry Unmodeled in Static Mode)",
+    dynamicDispatchAndReflection: "PARTIAL_PROBABLE (Single-Impl Interface Resolved; Multi-Impl/Reflection Held at NEEDS_MANUAL_VALIDATION)",
   },
   {
     language: "C# (.NET 8 / ASP.NET Core / ADO.NET / EF Core)",
@@ -75,8 +81,8 @@ export const LANGUAGE_CAPABILITY_MATRIX: LanguageCapabilityRow[] = [
     interProceduralCallGraph: "SUPPORTED (Direct Calls)",
     sandboxHarnessSupport: "SUPPORTED (Isolated Build + Replay)",
     frameworkBindings: "[FromQuery], [FromBody], [FromRoute], [FromForm], [FromHeader], Request.Query/Form/Body",
-    asyncAndQueues: "async/await direct method calls modelled; MassTransit/ServiceBus queues NOT_MODELLED",
-    dynamicDispatchAndReflection: "NOT_MODELLED",
+    asyncAndQueues: "FIXTURE_ONLY_CALIBRATED (async/await + 6/6 Single-Service Queue Fixtures Passed; Cross-Repo MassTransit/ServiceBus Broker Telemetry Unmodeled)",
+    dynamicDispatchAndReflection: "PARTIAL_PROBABLE (Single-Impl Interface Resolved; Multi-Impl/Reflection Held at NEEDS_MANUAL_VALIDATION)",
   },
   {
     language: "Python (Flask / FastAPI / Django)",
@@ -85,8 +91,8 @@ export const LANGUAGE_CAPABILITY_MATRIX: LanguageCapabilityRow[] = [
     interProceduralCallGraph: "SUPPORTED (Direct Calls)",
     sandboxHarnessSupport: "SUPPORTED (Isolated Build + Replay)",
     frameworkBindings: "request.args, request.form, request.json, request.GET/POST, sys.argv",
-    asyncAndQueues: "async def direct calls modelled; Celery/RQ/Kafka queues NOT_MODELLED",
-    dynamicDispatchAndReflection: "NOT_MODELLED",
+    asyncAndQueues: "FIXTURE_ONLY_CALIBRATED (async def + 6/6 Single-Service Celery/Kafka Fixtures Passed; Cross-Repo Broker Unmodeled)",
+    dynamicDispatchAndReflection: "PARTIAL_PROBABLE (Single-Impl Interface Resolved; Multi-Impl/Reflection Held at NEEDS_MANUAL_VALIDATION)",
   },
   {
     language: "JavaScript / TypeScript (Express / Next.js / Koa / Node)",
@@ -95,34 +101,34 @@ export const LANGUAGE_CAPABILITY_MATRIX: LanguageCapabilityRow[] = [
     interProceduralCallGraph: "SUPPORTED (Direct Calls)",
     sandboxHarnessSupport: "SUPPORTED (Isolated Build + Replay)",
     frameworkBindings: "req.query, req.body, req.params, req.headers, ctx.query/request.body",
-    asyncAndQueues: "async/await arrow & function calls modelled; BullMQ/EventEmitter NOT_MODELLED",
-    dynamicDispatchAndReflection: "NOT_MODELLED",
+    asyncAndQueues: "FIXTURE_ONLY_CALIBRATED (async/await + 6/6 Single-Service BullMQ/EventEmitter Fixtures Passed; Cross-Repo Broker Unmodeled)",
+    dynamicDispatchAndReflection: "PARTIAL_PROBABLE (Single-Impl Interface Resolved; Multi-Impl/Reflection Held at NEEDS_MANUAL_VALIDATION)",
   },
   {
-    language: "PHP (Laravel / Symfony / PDO) — Tier-2",
+    language: "PHP (Laravel / Symfony / PDO) — Tier-2 (+ Experimental Interprocedural)",
     tier: "TIER_2_INTRAPROCEDURAL_AND_GUARD_ANALYSIS",
     intraProceduralAst: "SUPPORTED",
-    interProceduralCallGraph: "NOT_MODELLED",
-    sandboxHarnessSupport: "STATIC_PATCH_VALIDATION_ONLY",
-    frameworkBindings: "$_GET, $_POST, $_REQUEST, $request->input/query (Intra-function & guard dominance)",
-    asyncAndQueues: "NOT_MODELLED",
-    dynamicDispatchAndReflection: "NOT_MODELLED",
+    interProceduralCallGraph: "EXPERIMENTAL_FIXTURE_VERIFIED (6/6 Calibration Fixtures Passed; Cross-File Trait/Magic-Call Partial)",
+    sandboxHarnessSupport: "SUPPORTED (Isolated Build + Replay)",
+    frameworkBindings: "$_GET, $_POST, $_REQUEST, $request->input/query (Direct helper/controller calls & guard dominance)",
+    asyncAndQueues: "FIXTURE_ONLY_CALIBRATED (Single-Service Queue Fixture Supported; External Broker Unmodeled)",
+    dynamicDispatchAndReflection: "PARTIAL_PROBABLE (Single-Impl Interface Resolved; Multi-Impl/Reflection Held at NEEDS_MANUAL_VALIDATION)",
   },
   {
     language: "Go (net/http / Gin / Echo / database/sql) — Tier-2",
     tier: "TIER_2_INTRAPROCEDURAL_AND_GUARD_ANALYSIS",
     intraProceduralAst: "SUPPORTED",
-    interProceduralCallGraph: "NOT_MODELLED",
+    interProceduralCallGraph: "PARTIAL",
     sandboxHarnessSupport: "STATIC_PATCH_VALIDATION_ONLY",
-    frameworkBindings: "r.URL.Query(), r.FormValue(), c.Param/Query (Intra-function & guard dominance)",
-    asyncAndQueues: "Goroutine channel hops NOT_MODELLED",
+    frameworkBindings: "r.URL.Query(), r.FormValue(), c.Param/Query (Intra-function & package-local guard dominance)",
+    asyncAndQueues: "Goroutine channel hops NOT_MODELLED across packages",
     dynamicDispatchAndReflection: "NOT_MODELLED",
   },
   {
     language: "Ruby / Kotlin / Swift — Tier-2",
     tier: "TIER_2_INTRAPROCEDURAL_AND_GUARD_ANALYSIS",
     intraProceduralAst: "SUPPORTED",
-    interProceduralCallGraph: "NOT_MODELLED",
+    interProceduralCallGraph: "PARTIAL",
     sandboxHarnessSupport: "STATIC_PATCH_VALIDATION_ONLY",
     frameworkBindings: "params[], Call.parameters, URLComponents (Intra-function & guard dominance only)",
     asyncAndQueues: "NOT_MODELLED",

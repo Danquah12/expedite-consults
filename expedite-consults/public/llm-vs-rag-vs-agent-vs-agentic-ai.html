@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM vs RAG vs Agent vs Agentic AI — Animated Infographic</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --page-bg: #FAF8F5;
+      --title-gradient-start: #B85D19;
+      --title-gradient-end: #D97724;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--page-bg);
+      color: #2B2623;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .infographic-container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 24px 24px 36px;
+    }
+
+    .main-title {
+      font-size: clamp(1.75rem, 3.8vw, 2.55rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      background: linear-gradient(90deg, #9E4F14 0%, #C6671D 50%, #B45916 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.15;
+      margin: 0 0 12px 0;
+    }
+
+    .tier-card {
+      position: relative;
+      border-radius: 14px;
+      padding: 16px 20px 14px;
+      margin-bottom: 16px;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.35s ease;
+      cursor: pointer;
+    }
+
+    .tier-card:hover {
+      transform: translateY(-1px);
+    }
+
+    .tier-card.dimmed {
+      opacity: 0.38;
+      filter: saturate(0.75);
+    }
+
+    .tier-card.spotlight {
+      box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.12), 0 0 0 2px rgba(198, 103, 29, 0.35);
+    }
+
+    /* Tier 1: LLM */
+    .tier-llm {
+      background: linear-gradient(180deg, #FDF8EE 0%, #FBF0D9 100%);
+      border: 1.5px solid #EBD5B3;
+      box-shadow: 0 4px 14px rgba(180, 135, 70, 0.08);
+    }
+    .badge-llm {
+      background-color: #D7B274;
+      color: #4A3516;
+    }
+
+    /* Tier 2: RAG */
+    .tier-rag {
+      background: linear-gradient(180deg, #F4F8FF 0%, #EBF2FF 100%);
+      border: 1.5px solid #C8DCFA;
+      box-shadow: 0 4px 14px rgba(70, 120, 210, 0.08);
+    }
+    .badge-rag {
+      background-color: #7AA7F7;
+      color: #163266;
+    }
+
+    /* Tier 3: AI Agent */
+    .tier-agent {
+      background: linear-gradient(180deg, #FFF5FB 0%, #FDEBF6 100%);
+      border: 1.5px solid #F3C6E4;
+      box-shadow: 0 4px 14px rgba(210, 80, 170, 0.08);
+    }
+    .badge-agent {
+      background-color: #F48AD7;
+      color: #5E164B;
+    }
+
+    /* Tier 4: Agentic AI */
+    .tier-agentic {
+      background: linear-gradient(180deg, #F3FCF4 0%, #E6F8E9 100%);
+      border: 1.5px solid #BDE8C4;
+      box-shadow: 0 4px 14px rgba(60, 170, 85, 0.08);
+    }
+    .badge-agentic {
+      background-color: #77D387;
+      color: #134E1F;
+    }
+
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 5px 20px;
+      border-radius: 7px;
+      min-width: 112px;
+      text-align: center;
+      box-shadow: inset 0 -1px 0 rgba(0,0,0,0.08);
+    }
+
+    .tier-subtitle {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #5C534E;
+      margin-left: 12px;
+    }
+
+    .tier-caption {
+      text-align: right;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #3F3935;
+      margin-top: 2px;
+      padding-right: 4px;
+    }
+
+    .diagram-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    .control-pill {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid #E5DEC9;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
+    }
+
+    .btn-ctrl {
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4A423D;
+      transition: all 0.15s ease;
+    }
+    .btn-ctrl:hover {
+      background: #F3ECE1;
+    }
+    .btn-ctrl.active {
+      background: #C6671D;
+      color: #FFFFFF;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Interactive Control Bar -->
+  <div id="controlBar" class="sticky top-2 z-50 mx-auto max-w-[820px] px-6 pt-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="control-pill rounded-xl px-3 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button id="btnPlayPause" class="btn-ctrl active flex items-center gap-1" title="Play / Pause Animation">
+        <span id="playIcon">⏸</span>
+        <span id="playText">Playing</span>
+      </button>
+      <div class="h-4 w-[1px] bg-[#E2D9C8] mx-1"></div>
+      <button id="btnModeAll" class="btn-ctrl active" title="Animate all 4 tiers simultaneously">All Tiers</button>
+      <button id="btnModeStory" class="btn-ctrl" title="Step through each capability one by one">Story Walkthrough</button>
+      <div class="h-4 w-[1px] bg-[#E2D9C8] mx-1"></div>
+      <span class="text-[11px] font-semibold text-[#7A7067] pl-1">Speed:</span>
+      <button data-speed="0.6" class="btn-ctrl speed-btn">0.6x</button>
+      <button data-speed="1" class="btn-ctrl speed-btn active">1x</button>
+      <button data-speed="1.6" class="btn-ctrl speed-btn">1.6x</button>
+    </div>
+
+    <div class="control-pill rounded-xl px-2.5 py-1.5 flex items-center gap-1 pointer-events-auto">
+      <button id="btnHideUI" class="btn-ctrl text-xs" title="Hide controls for clean recording (press Escape or click top corner to restore)">
+        🎥 Clean View
+      </button>
+    </div>
+  </div>
+
+  <!-- Hidden restore button when in Clean View -->
+  <button id="btnRestoreUI" class="hidden fixed top-3 right-3 z-50 bg-black/60 text-white text-xs px-3 py-1.5 rounded-full hover:bg-black/80 transition">
+    Show Controls
+  </button>
+
+  <div class="infographic-container">
+    <!-- Header Section -->
+    <header class="mb-5">
+      <h1 class="main-title">LLM vs RAG vs Agent vs Agentic AI</h1>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-[#F3ECE1] border border-[#E6DBC8] rounded-lg px-4 py-2 text-[#1F1B18] font-bold text-sm sm:text-base shadow-sm">
+          Each one is the last one plus one capability
+        </div>
+
+        <!-- Official ConnectLn Ownership Pill -->
+        <div class="bg-[#1C1916] border-2 border-[#D97706] rounded-xl px-3.5 py-1.5 flex items-center gap-2.5 shadow-md">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#F59E0B] to-[#B45309] flex items-center justify-center text-[#12100E] font-black text-sm shadow-inner">
+            C
+          </div>
+          <div class="leading-tight">
+            <div class="font-extrabold text-xs text-white flex items-center gap-1">
+              <span>ConnectLn Original</span>
+              <span class="bg-[#F59E0B] text-[#12100E] text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Verified</span>
+            </div>
+            <div class="text-[10px] font-bold text-[#FBBF24]">🔒 Property of ConnectLn</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Reusable SVG Defs (Rainbow Gradient, Icons, Filters) -->
+    <svg width="0" height="0" class="absolute">
+      <defs>
+        <!-- Rainbow Pixel Mascot Horizontal Gradient -->
+        <linearGradient id="rainbowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#FF3B30" />
+          <stop offset="18%" stop-color="#FF9500" />
+          <stop offset="34%" stop-color="#FFCC00" />
+          <stop offset="50%" stop-color="#34C759" />
+          <stop offset="66%" stop-color="#00C7BE" />
+          <stop offset="82%" stop-color="#4A90E2" />
+          <stop offset="100%" stop-color="#FF2D95" />
+        </linearGradient>
+
+        <!-- Soft Glow Filter for Active Nodes & Particles -->
+        <filter id="glowFilter" x="-35%" y="-35%" width="170%" height="170%">
+          <feGaussianBlur stdDeviation="4" result="blur" />
+          <feComposite in="SourceGraphic" in2="blur" operator="over" />
+        </filter>
+
+        <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.07" />
+        </filter>
+
+        <!-- Rainbow Mascot Symbol (centered at 0,0, size ~58x44) -->
+        <g id="rainbowMascot">
+          <rect x="-29" y="-3" width="7" height="6" rx="1" fill="#FF3B30" />
+          <rect x="22" y="-3" width="7" height="6" rx="1" fill="#FF2D95" />
+          <rect x="-22" y="-21" width="10" height="6" rx="1" fill="#FF4F28" />
+          <rect x="12" y="-21" width="10" height="6" rx="1" fill="#E935A1" />
+          <rect x="-22" y="-15" width="44" height="27" rx="2" fill="url(#rainbowGrad)" />
+          <rect x="-22" y="12" width="6" height="8" rx="1" fill="#FF3B30" />
+          <rect x="-11" y="12" width="6" height="8" rx="1" fill="#FFCC00" />
+          <rect x="5" y="12" width="6" height="8" rx="1" fill="#00C7BE" />
+          <rect x="16" y="12" width="6" height="8" rx="1" fill="#FF2D95" />
+        </g>
+
+        <!-- Mini Rainbow Mascot for Agentic AI Sub-agents -->
+        <g id="miniRainbowMascot">
+          <rect x="-13" y="-1.5" width="3" height="3" rx="0.5" fill="#FF3B30" />
+          <rect x="10" y="-1.5" width="3" height="3" rx="0.5" fill="#FF2D95" />
+          <rect x="-10" y="-9.5" width="4.5" height="3" rx="0.5" fill="#FF4F28" />
+          <rect x="5.5" y="-9.5" width="4.5" height="3" rx="0.5" fill="#E935A1" />
+          <rect x="-10" y="-7" width="20" height="12.5" rx="1" fill="url(#rainbowGrad)" />
+          <rect x="-10" y="5.5" width="2.8" height="3.5" rx="0.5" fill="#FF3B30" />
+          <rect x="-5" y="5.5" width="2.8" height="3.5" rx="0.5" fill="#FFCC00" />
+          <rect x="2.2" y="5.5" width="2.8" height="3.5" rx="0.5" fill="#00C7BE" />
+          <rect x="7.2" y="5.5" width="2.8" height="3.5" rx="0.5" fill="#FF2D95" />
+          <rect x="-4.5" y="-3.5" width="2.4" height="5.5" rx="0.5" fill="#FFFFFF" />
+          <rect x="2.1" y="-3.5" width="2.4" height="5.5" rx="0.5" fill="#FFFFFF" />
+        </g>
+
+        <!-- Prompt Speech Bubble Icon -->
+        <g id="promptIcon">
+          <rect x="-19" y="-18" width="24" height="22" rx="5" fill="#DCE8D8" opacity="0.7" />
+          <path d="M -14 4 L -18 10 L -9 4 Z" fill="#DCE8D8" opacity="0.7" />
+          <rect x="-8" y="-13" width="26" height="24" rx="5" fill="#63C15A" />
+          <path d="M 10 11 L 15 17 L 4 11 Z" fill="#63C15A" />
+          <rect x="-2" y="-7" width="14" height="2.4" rx="1.2" fill="#FFFFFF" />
+          <rect x="-2" y="-2" width="14" height="2.4" rx="1.2" fill="#FFFFFF" />
+          <rect x="-2" y="3" width="10" height="2.4" rx="1.2" fill="#FFFFFF" />
+        </g>
+
+        <!-- Answer Speech Bubble Icon -->
+        <g id="answerIcon">
+          <rect x="-3" y="-9" width="24" height="21" rx="5" fill="#CBE2FC" opacity="0.85" />
+          <path d="M 13 12 L 18 18 L 8 12 Z" fill="#CBE2FC" opacity="0.85" />
+          <rect x="-18" y="-17" width="27" height="24" rx="5" fill="#1D93FF" />
+          <path d="M -11 7 L -16 14 L -4 7 Z" fill="#1D93FF" />
+          <rect x="-12" y="-11" width="15" height="2.5" rx="1.2" fill="#FFFFFF" />
+          <rect x="-12" y="-5.5" width="15" height="2.5" rx="1.2" fill="#FFFFFF" />
+          <rect x="-12" y="0" width="10" height="2.5" rx="1.2" fill="#FFFFFF" />
+        </g>
+
+        <!-- Task Clipboard Icon -->
+        <g id="taskIcon">
+          <rect x="-15" y="-18" width="28" height="34" rx="3.5" fill="#5B9BD5" />
+          <rect x="-12" y="-14" width="22" height="27" rx="2" fill="#FFFFFF" />
+          <rect x="-7" y="-21" width="12" height="5" rx="1.5" fill="#8FAADC" />
+          <rect x="-4" y="-19.5" width="6" height="2" rx="1" fill="#FFFFFF" />
+          <path d="M -9 -7 L -7.5 -5.5 L -4.5 -8.5" stroke="#ED7D31" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="-2" y="-8" width="9" height="2" rx="1" fill="#BFBFBF" />
+          <path d="M -9 0 L -7.5 1.5 L -4.5 -1.5" stroke="#ED7D31" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="-2" y="-1" width="9" height="2" rx="1" fill="#BFBFBF" />
+          <path d="M -9 7 L -7.5 8.5 L -4.5 5.5" stroke="#ED7D31" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="-2" y="6" width="6" height="2" rx="1" fill="#BFBFBF" />
+          <g transform="translate(8, 2) rotate(32)">
+            <rect x="-2.2" y="-11" width="4.4" height="17" rx="1" fill="#FF7A2F" />
+            <rect x="-2.2" y="-13" width="4.4" height="2.5" rx="0.8" fill="#FFC1B8" />
+            <polygon points="-2.2,6 2.2,6 0,10.5" fill="#F4C794" />
+            <polygon points="-0.9,8.7 0.9,8.7 0,10.5" fill="#4A4A4A" />
+          </g>
+        </g>
+
+        <!-- Done Green Checkmark Icon -->
+        <g id="doneIcon">
+          <circle cx="0" cy="0" r="18" fill="#A9E39B" opacity="0.55" />
+          <circle cx="0" cy="0" r="14" fill="#5AC248" />
+          <path d="M -6 0.5 L -1.8 4.8 L 6.8 -4.5" stroke="#FFFFFF" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+      </defs>
+    </svg>
+
+    <!-- CARD 1: LLM -->
+    <section id="card-llm" class="tier-card tier-llm" onclick="focusTier(0)">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center">
+          <span class="tier-badge badge-llm">LLM</span>
+          <span class="tier-subtitle">the model</span>
+        </div>
+        <span id="status-llm" class="text-xs font-mono font-semibold text-[#9A7432] opacity-80">Prompt → Model → Answer</span>
+      </div>
+
+      <svg viewBox="0 0 760 112" class="diagram-svg">
+        <line x1="150" y1="54" x2="328" y2="54" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />
+        <line id="llm-line-1" x1="150" y1="54" x2="328" y2="54" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M 320 46 L 330 54 L 320 62" fill="none" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+
+        <line x1="418" y1="54" x2="596" y2="54" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round" />
+        <line id="llm-line-2" x1="418" y1="54" x2="596" y2="54" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M 588 46 L 598 54 L 588 62" fill="none" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+
+        <circle id="llm-dot-1" cx="150" cy="54" r="5.5" fill="#D97724" filter="url(#glowFilter)" opacity="0" />
+        <circle id="llm-dot-2" cx="418" cy="54" r="5.5" fill="#1D93FF" filter="url(#glowFilter)" opacity="0" />
+
+        <g id="llm-node-prompt" transform="translate(88, 54)">
+          <rect x="-58" y="-44" width="116" height="88" rx="7" fill="#F8E7C9" stroke="#D8C29D" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#promptIcon" transform="translate(0, -10)" />
+          <text x="0" y="30" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Prompt</text>
+        </g>
+
+        <g id="llm-mascot-wrap" transform="translate(373, 54)">
+          <circle id="llm-mascot-aura" cx="0" cy="0" r="35" fill="url(#rainbowGrad)" opacity="0" filter="url(#glowFilter)" />
+          <g id="llm-mascot-body">
+            <use href="#rainbowMascot" />
+            <g id="llm-eyes">
+              <rect x="-10" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+              <rect x="5" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+            </g>
+          </g>
+        </g>
+
+        <g id="llm-node-answer" transform="translate(662, 54)">
+          <rect id="llm-answer-rect" x="-58" y="-44" width="116" height="88" rx="7" fill="#F8E7C9" stroke="#D8C29D" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#answerIcon" transform="translate(0, -10)" />
+          <text x="0" y="30" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Answer</text>
+        </g>
+      </svg>
+
+      <div class="tier-caption">knows only its training data</div>
+    </section>
+
+    <!-- CARD 2: RAG -->
+    <section id="card-rag" class="tier-card tier-rag" onclick="focusTier(1)">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center">
+          <span class="tier-badge badge-rag">RAG</span>
+          <span class="tier-subtitle">+ retrieval</span>
+        </div>
+        <span id="status-rag" class="text-xs font-mono font-semibold text-[#3B6BC9] opacity-80">Prompt → Retrieve Docs → Model → Answer</span>
+      </div>
+
+      <svg viewBox="0 0 760 112" class="diagram-svg">
+        <line x1="150" y1="52" x2="232" y2="52" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M 224 44 L 234 52 L 224 60" fill="none" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+        <line x1="292" y1="52" x2="365" y2="52" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+        <line x1="432" y1="52" x2="602" y2="52" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+
+        <circle id="rag-dot-1" cx="150" cy="52" r="5" fill="#3B82F6" filter="url(#glowFilter)" opacity="0" />
+        <circle id="rag-dot-2" cx="292" cy="52" r="5.5" fill="#06B6D4" filter="url(#glowFilter)" opacity="0" />
+        <circle id="rag-dot-3" cx="432" cy="52" r="5.5" fill="#1D93FF" filter="url(#glowFilter)" opacity="0" />
+
+        <g id="rag-node-prompt" transform="translate(88, 54)">
+          <rect x="-58" y="-44" width="116" height="88" rx="7" fill="#E3EEFF" stroke="#B4CEF5" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#promptIcon" transform="translate(0, -10)" />
+          <text x="0" y="30" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Prompt</text>
+        </g>
+
+        <g id="rag-node-docs" transform="translate(263, 48)">
+          <rect x="-15" y="-20" width="30" height="44" rx="2" fill="#89B4F8" />
+          <rect id="rag-bar-1" x="-23" y="-26" width="46" height="13" rx="2.5" fill="#465670" />
+          <circle id="rag-led-1a" cx="-16" cy="-19.5" r="2" fill="#63B3ED" />
+          <circle id="rag-led-1b" cx="-10" cy="-19.5" r="2" fill="#63B3ED" />
+          <rect id="rag-bar-2" x="-23" y="-6.5" width="46" height="13" rx="2.5" fill="#465670" />
+          <circle id="rag-led-2a" cx="-16" cy="0" r="2" fill="#63B3ED" />
+          <circle id="rag-led-2b" cx="-10" cy="0" r="2" fill="#63B3ED" />
+          <rect id="rag-bar-3" x="-23" y="13" width="46" height="13" rx="2.5" fill="#465670" />
+          <circle id="rag-led-3a" cx="-16" cy="19.5" r="2" fill="#63B3ED" />
+          <circle id="rag-led-3b" cx="-10" cy="19.5" r="2" fill="#63B3ED" />
+          <text x="0" y="45" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">your docs</text>
+        </g>
+
+        <g id="rag-mascot-wrap" transform="translate(399, 52) scale(0.84)">
+          <circle id="rag-mascot-aura" cx="0" cy="0" r="36" fill="url(#rainbowGrad)" opacity="0" filter="url(#glowFilter)" />
+          <g id="rag-mascot-body">
+            <use href="#rainbowMascot" />
+            <g id="rag-eyes">
+              <rect x="-10" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+              <rect x="5" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+            </g>
+          </g>
+        </g>
+
+        <g id="rag-node-answer" transform="translate(662, 54)">
+          <rect id="rag-answer-rect" x="-58" y="-44" width="116" height="88" rx="7" fill="#E3EEFF" stroke="#B4CEF5" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#answerIcon" transform="translate(0, -10)" />
+          <text x="0" y="30" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Answer</text>
+        </g>
+      </svg>
+
+      <div class="tier-caption">answers from your docs</div>
+    </section>
+
+    <!-- CARD 3: AI AGENT -->
+    <section id="card-agent" class="tier-card tier-agent" onclick="focusTier(2)">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center">
+          <span class="tier-badge badge-agent">AI Agent</span>
+          <span class="tier-subtitle">+ tools in a loop</span>
+        </div>
+        <span id="status-agent" class="text-xs font-mono font-semibold text-[#C23B9B] opacity-80">Task → Model ⇄ [Search, Code, API] → Done</span>
+      </div>
+
+      <svg viewBox="0 0 760 124" class="diagram-svg">
+        <line x1="150" y1="62" x2="262" y2="62" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+        <line id="agent-branch-0" x1="316" y1="62" x2="394" y2="21" stroke="#1E1B18" stroke-width="2.3" stroke-linecap="round" />
+        <line id="agent-branch-1" x1="316" y1="62" x2="394" y2="62" stroke="#1E1B18" stroke-width="2.3" stroke-linecap="round" />
+        <line id="agent-branch-2" x1="316" y1="62" x2="394" y2="103" stroke="#1E1B18" stroke-width="2.3" stroke-linecap="round" />
+        <line x1="476" y1="62" x2="602" y2="62" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+
+        <ellipse id="agent-loop-ring" cx="375" cy="62" rx="68" ry="48" fill="none" stroke="#EC4899" stroke-width="1.8" stroke-dasharray="5 5" opacity="0" />
+
+        <circle id="agent-dot-task" cx="150" cy="62" r="5.5" fill="#EC4899" filter="url(#glowFilter)" opacity="0" />
+        <circle id="agent-dot-tool" cx="316" cy="62" r="5" fill="#F43F5E" filter="url(#glowFilter)" opacity="0" />
+        <circle id="agent-dot-done" cx="476" cy="62" r="5.5" fill="#22C55E" filter="url(#glowFilter)" opacity="0" />
+
+        <g id="agent-node-task" transform="translate(88, 62)">
+          <rect x="-58" y="-44" width="116" height="88" rx="7" fill="#FDE2F3" stroke="#EAB8D9" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#taskIcon" transform="translate(0, -10)" />
+          <text x="0" y="31" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Task</text>
+        </g>
+
+        <g id="agent-mascot-wrap" transform="translate(289, 62) scale(0.84)">
+          <circle id="agent-mascot-aura" cx="0" cy="0" r="36" fill="url(#rainbowGrad)" opacity="0" filter="url(#glowFilter)" />
+          <g id="agent-mascot-body">
+            <use href="#rainbowMascot" />
+            <g id="agent-eyes">
+              <rect x="-10" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+              <rect x="5" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+            </g>
+          </g>
+        </g>
+
+        <g id="agent-tool-0" transform="translate(435, 21)">
+          <rect id="agent-tool-rect-0" x="-41" y="-15" width="82" height="30" rx="5" fill="#FFFFFF" stroke="#E7C2DC" stroke-width="1.5" filter="url(#cardShadow)" />
+          <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#2A2522">Search</text>
+        </g>
+
+        <g id="agent-tool-1" transform="translate(435, 62)">
+          <rect id="agent-tool-rect-1" x="-41" y="-15" width="82" height="30" rx="5" fill="#FFFFFF" stroke="#E7C2DC" stroke-width="1.5" filter="url(#cardShadow)" />
+          <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#2A2522">Code</text>
+        </g>
+
+        <g id="agent-tool-2" transform="translate(435, 103)">
+          <rect id="agent-tool-rect-2" x="-41" y="-15" width="82" height="30" rx="5" fill="#FFFFFF" stroke="#E7C2DC" stroke-width="1.5" filter="url(#cardShadow)" />
+          <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#2A2522">API</text>
+        </g>
+
+        <g id="agent-node-done" transform="translate(662, 62)">
+          <rect id="agent-done-rect" x="-58" y="-44" width="116" height="88" rx="7" fill="#FDE2F3" stroke="#EAB8D9" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#doneIcon" transform="translate(0, -10)" />
+          <text x="0" y="31" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Done</text>
+        </g>
+      </svg>
+
+      <div class="tier-caption">acts until the task is done</div>
+    </section>
+
+    <!-- CARD 4: AGENTIC AI -->
+    <section id="card-agentic" class="tier-card tier-agentic" onclick="focusTier(3)">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center">
+          <span class="tier-badge badge-agentic">Agentic AI</span>
+          <span class="tier-subtitle">+ coordination</span>
+        </div>
+        <span id="status-agentic" class="text-xs font-mono font-semibold text-[#237B33] opacity-80">Task → Lead Agent → [research, build, review] → Done</span>
+      </div>
+
+      <svg viewBox="0 0 760 128" class="diagram-svg">
+        <line x1="150" y1="64" x2="195" y2="64" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" />
+
+        <line x1="250" y1="64" x2="348" y2="21" stroke="#1E1B18" stroke-width="2.2" stroke-linecap="round" />
+        <line x1="250" y1="64" x2="348" y2="64" stroke="#1E1B18" stroke-width="2.2" stroke-linecap="round" />
+        <line x1="250" y1="64" x2="348" y2="107" stroke="#1E1B18" stroke-width="2.2" stroke-linecap="round" />
+
+        <line id="agentic-coord-line" x1="412" y1="36" x2="412" y2="92" stroke="#22A835" stroke-width="1.8" stroke-dasharray="3 3" opacity="0.4" />
+
+        <line x1="476" y1="21" x2="600" y2="64" stroke="#1E1B18" stroke-width="2.2" stroke-linecap="round" />
+        <line x1="476" y1="64" x2="600" y2="64" stroke="#1E1B18" stroke-width="2.2" stroke-linecap="round" />
+        <line x1="476" y1="107" x2="600" y2="64" stroke="#1E1B18" stroke-width="2.2" stroke-linecap="round" />
+
+        <path d="M 591 55 L 601 64 L 591 73" fill="none" stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+
+        <circle id="agentic-dot-task" cx="150" cy="64" r="5" fill="#16A34A" filter="url(#glowFilter)" opacity="0" />
+        <circle id="agentic-dispatch-0" cx="250" cy="64" r="4.5" fill="#16A34A" opacity="0" />
+        <circle id="agentic-dispatch-1" cx="250" cy="64" r="4.5" fill="#16A34A" opacity="0" />
+        <circle id="agentic-dispatch-2" cx="250" cy="64" r="4.5" fill="#16A34A" opacity="0" />
+
+        <circle id="agentic-green-dot-0" cx="575" cy="55" r="5.5" fill="#167928" />
+        <circle id="agentic-green-dot-1" cx="538" cy="64" r="5.5" fill="#167928" />
+        <circle id="agentic-green-dot-2" cx="512" cy="94" r="5.5" fill="#167928" />
+
+        <g id="agentic-node-task" transform="translate(88, 64)">
+          <rect x="-58" y="-44" width="116" height="88" rx="7" fill="#DCF6E0" stroke="#A9DFB2" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#taskIcon" transform="translate(0, -10)" />
+          <text x="0" y="31" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Task</text>
+        </g>
+
+        <g id="agentic-mascot-wrap" transform="translate(223, 64) scale(0.84)">
+          <circle id="agentic-mascot-aura" cx="0" cy="0" r="36" fill="url(#rainbowGrad)" opacity="0" filter="url(#glowFilter)" />
+          <g id="agentic-mascot-body">
+            <use href="#rainbowMascot" />
+            <g id="agentic-eyes">
+              <rect x="-10" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+              <rect x="5" y="-8" width="5" height="12" rx="1" fill="#FFFFFF" />
+            </g>
+          </g>
+        </g>
+
+        <g id="agentic-sub-0" transform="translate(412, 21)">
+          <rect id="agentic-sub-rect-0" x="-64" y="-15" width="128" height="30" rx="5" fill="#FFFFFF" stroke="#B6E3BE" stroke-width="1.5" filter="url(#cardShadow)" />
+          <g id="agentic-mini-0" transform="translate(-43, 0)">
+            <use href="#miniRainbowMascot" />
+          </g>
+          <text x="12" y="5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#2A2522">research</text>
+        </g>
+
+        <g id="agentic-sub-1" transform="translate(412, 64)">
+          <rect id="agentic-sub-rect-1" x="-64" y="-15" width="128" height="30" rx="5" fill="#FFFFFF" stroke="#B6E3BE" stroke-width="1.5" filter="url(#cardShadow)" />
+          <g id="agentic-mini-1" transform="translate(-43, 0)">
+            <use href="#miniRainbowMascot" />
+          </g>
+          <text x="4" y="5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#2A2522">build</text>
+        </g>
+
+        <g id="agentic-sub-2" transform="translate(412, 107)">
+          <rect id="agentic-sub-rect-2" x="-64" y="-15" width="128" height="30" rx="5" fill="#FFFFFF" stroke="#B6E3BE" stroke-width="1.5" filter="url(#cardShadow)" />
+          <g id="agentic-mini-2" transform="translate(-43, 0)">
+            <use href="#miniRainbowMascot" />
+          </g>
+          <text x="8" y="5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#2A2522">review</text>
+        </g>
+
+        <g id="agentic-node-done" transform="translate(662, 64)">
+          <rect id="agentic-done-rect" x="-58" y="-44" width="116" height="88" rx="7" fill="#DCF6E0" stroke="#A9DFB2" stroke-width="1.5" filter="url(#cardShadow)" />
+          <use href="#doneIcon" transform="translate(0, -10)" />
+          <text x="0" y="31" text-anchor="middle" font-size="14.5" font-weight="600" fill="#2A2522">Done</text>
+        </g>
+      </svg>
+
+      <div class="tier-caption">many agents, one goal</div>
+    </section>
+  </div>
+
+  <script>
+    let isPlaying = true;
+    let speedMultiplier = 1.0;
+    let mode = 'all';
+    let storyTierIndex = 0;
+    let storyTimer = 0;
+    let lastTimestamp = performance.now();
+
+    const tierTime = [0.0, 0.22, 0.0, 0.0];
+    const tierDuration = [3.2, 4.0, 5.6, 4.4];
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function clamp01(t) {
+      return Math.max(0, Math.min(1, t));
+    }
+
+    // TIER 1: LLM
+    const llmDot1 = document.getElementById('llm-dot-1');
+    const llmDot2 = document.getElementById('llm-dot-2');
+    const llmMascotBody = document.getElementById('llm-mascot-body');
+    const llmMascotAura = document.getElementById('llm-mascot-aura');
+    const llmEyes = document.getElementById('llm-eyes');
+    const llmNodePrompt = document.getElementById('llm-node-prompt');
+    const llmNodeAnswer = document.getElementById('llm-node-answer');
+    const llmAnswerRect = document.getElementById('llm-answer-rect');
+    const statusLlm = document.getElementById('status-llm');
+
+    function updateLLM(p, now) {
+      const bob = Math.sin(now * 0.005) * 2;
+      let mascotScale = 1;
+      let eyeX = 0;
+
+      const promptScale = p < 0.15 ? 1 + Math.sin((p / 0.15) * Math.PI) * 0.045 : 1;
+      llmNodePrompt.setAttribute('transform', `translate(88, 54) scale(${promptScale.toFixed(3)})`);
+
+      if (p < 0.35) {
+        const t = easeInOutCubic(clamp01(p / 0.35));
+        llmDot1.setAttribute('cx', lerp(150, 328, t));
+        llmDot1.setAttribute('opacity', Math.sin(t * Math.PI) * 0.95 + 0.15);
+        eyeX = -2.5;
+        statusLlm.textContent = '1. Sending prompt...';
+      } else {
+        llmDot1.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.32 && p < 0.60) {
+        const t = (p - 0.32) / 0.28;
+        mascotScale = 1 + Math.sin(t * Math.PI * 2) * 0.08;
+        llmMascotAura.setAttribute('opacity', (Math.sin(t * Math.PI) * 0.45).toFixed(2));
+        eyeX = lerp(-2.5, 2.5, clamp01(t));
+        statusLlm.textContent = '2. LLM generating from training weights...';
+      } else {
+        llmMascotAura.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.56 && p < 0.88) {
+        const t = easeInOutCubic(clamp01((p - 0.56) / 0.32));
+        llmDot2.setAttribute('cx', lerp(418, 596, t));
+        llmDot2.setAttribute('opacity', Math.sin(t * Math.PI) * 0.95 + 0.15);
+        eyeX = 2.5;
+        statusLlm.textContent = '3. Streaming answer...';
+      } else {
+        llmDot2.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.85) {
+        const t = (p - 0.85) / 0.15;
+        const ansScale = 1 + Math.sin(t * Math.PI) * 0.055;
+        llmNodeAnswer.setAttribute('transform', `translate(662, 54) scale(${ansScale.toFixed(3)})`);
+        llmAnswerRect.setAttribute('stroke', '#D97724');
+        llmAnswerRect.setAttribute('stroke-width', '2.5');
+        statusLlm.textContent = '✓ Answered (training data only)';
+      } else {
+        llmNodeAnswer.setAttribute('transform', 'translate(662, 54) scale(1)');
+        llmAnswerRect.setAttribute('stroke', '#D8C29D');
+        llmAnswerRect.setAttribute('stroke-width', '1.5');
+      }
+
+      llmMascotBody.setAttribute('transform', `translate(0, ${bob.toFixed(2)}) scale(${mascotScale.toFixed(3)})`);
+      llmEyes.setAttribute('transform', `translate(${eyeX.toFixed(2)}, 0)`);
+    }
+
+    // TIER 2: RAG
+    const ragDot1 = document.getElementById('rag-dot-1');
+    const ragDot2 = document.getElementById('rag-dot-2');
+    const ragDot3 = document.getElementById('rag-dot-3');
+    const ragBar1 = document.getElementById('rag-bar-1');
+    const ragBar2 = document.getElementById('rag-bar-2');
+    const ragBar3 = document.getElementById('rag-bar-3');
+    const ragLeds = [
+      [document.getElementById('rag-led-1a'), document.getElementById('rag-led-1b')],
+      [document.getElementById('rag-led-2a'), document.getElementById('rag-led-2b')],
+      [document.getElementById('rag-led-3a'), document.getElementById('rag-led-3b')]
+    ];
+    const ragMascotBody = document.getElementById('rag-mascot-body');
+    const ragMascotAura = document.getElementById('rag-mascot-aura');
+    const ragEyes = document.getElementById('rag-eyes');
+    const ragNodeAnswer = document.getElementById('rag-node-answer');
+    const ragAnswerRect = document.getElementById('rag-answer-rect');
+    const statusRag = document.getElementById('status-rag');
+
+    function updateRAG(p, now) {
+      const bob = Math.sin(now * 0.005 + 1.2) * 2;
+      let mascotScale = 1;
+      let eyeX = 0;
+
+      if (p < 0.22) {
+        const t = easeInOutCubic(clamp01(p / 0.22));
+        ragDot1.setAttribute('cx', lerp(150, 232, t));
+        ragDot1.setAttribute('opacity', 1);
+        eyeX = -2.5;
+        statusRag.textContent = '1. Querying your docs...';
+      } else {
+        ragDot1.setAttribute('opacity', 0);
+      }
+
+      const bars = [ragBar1, ragBar2, ragBar3];
+      if (p >= 0.20 && p < 0.44) {
+        const scanT = (p - 0.20) / 0.24;
+        const activeIdx = Math.floor(scanT * 3);
+        bars.forEach((bar, i) => {
+          const isLit = i === activeIdx;
+          bar.setAttribute('fill', isLit ? '#2B6CB0' : '#465670');
+          ragLeds[i][0].setAttribute('fill', isLit ? '#4FD1C5' : '#63B3ED');
+          ragLeds[i][1].setAttribute('fill', isLit ? '#68D391' : '#63B3ED');
+        });
+        eyeX = -2;
+        statusRag.textContent = '2. Retrieving matching chunks from your docs...';
+      } else {
+        bars.forEach((bar, i) => {
+          bar.setAttribute('fill', '#465670');
+          ragLeds[i][0].setAttribute('fill', '#63B3ED');
+          ragLeds[i][1].setAttribute('fill', '#63B3ED');
+        });
+      }
+
+      if (p >= 0.42 && p < 0.60) {
+        const t = easeInOutCubic(clamp01((p - 0.42) / 0.18));
+        ragDot2.setAttribute('cx', lerp(292, 365, t));
+        ragDot2.setAttribute('opacity', 1);
+        eyeX = -1;
+      } else {
+        ragDot2.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.56 && p < 0.74) {
+        const t = (p - 0.56) / 0.18;
+        mascotScale = 1 + Math.sin(t * Math.PI * 2) * 0.08;
+        ragMascotAura.setAttribute('opacity', (Math.sin(t * Math.PI) * 0.45).toFixed(2));
+        eyeX = lerp(-1, 2.5, clamp01(t));
+        statusRag.textContent = '3. Augmented generation with retrieved docs...';
+      } else {
+        ragMascotAura.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.70 && p < 0.90) {
+        const t = easeInOutCubic(clamp01((p - 0.70) / 0.20));
+        ragDot3.setAttribute('cx', lerp(432, 602, t));
+        ragDot3.setAttribute('opacity', 1);
+        eyeX = 2.5;
+      } else {
+        ragDot3.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.88) {
+        const t = (p - 0.88) / 0.12;
+        const ansScale = 1 + Math.sin(t * Math.PI) * 0.055;
+        ragNodeAnswer.setAttribute('transform', `translate(662, 54) scale(${ansScale.toFixed(3)})`);
+        ragAnswerRect.setAttribute('stroke', '#3B82F6');
+        ragAnswerRect.setAttribute('stroke-width', '2.5');
+        statusRag.textContent = '✓ Grounded answer from your docs';
+      } else {
+        ragNodeAnswer.setAttribute('transform', 'translate(662, 54) scale(1)');
+        ragAnswerRect.setAttribute('stroke', '#B4CEF5');
+        ragAnswerRect.setAttribute('stroke-width', '1.5');
+      }
+
+      ragMascotBody.setAttribute('transform', `translate(0, ${bob.toFixed(2)}) scale(${mascotScale.toFixed(3)})`);
+      ragEyes.setAttribute('transform', `translate(${eyeX.toFixed(2)}, 0)`);
+    }
+
+    // TIER 3: AI AGENT
+    const agentDotTask = document.getElementById('agent-dot-task');
+    const agentDotTool = document.getElementById('agent-dot-tool');
+    const agentDotDone = document.getElementById('agent-dot-done');
+    const agentLoopRing = document.getElementById('agent-loop-ring');
+    const agentMascotBody = document.getElementById('agent-mascot-body');
+    const agentMascotAura = document.getElementById('agent-mascot-aura');
+    const agentEyes = document.getElementById('agent-eyes');
+    const agentToolRects = [
+      document.getElementById('agent-tool-rect-0'),
+      document.getElementById('agent-tool-rect-1'),
+      document.getElementById('agent-tool-rect-2')
+    ];
+    const agentBranches = [
+      document.getElementById('agent-branch-0'),
+      document.getElementById('agent-branch-1'),
+      document.getElementById('agent-branch-2')
+    ];
+    const agentNodeDone = document.getElementById('agent-node-done');
+    const agentDoneRect = document.getElementById('agent-done-rect');
+    const statusAgent = document.getElementById('status-agent');
+    const toolTargetsY = [21, 62, 103];
+    const toolNames = ['Search', 'Code', 'API'];
+
+    function updateAgent(p, now) {
+      const bob = Math.sin(now * 0.005 + 2.4) * 2;
+      let mascotScale = 1;
+      let eyeX = 0;
+      let eyeY = 0;
+
+      agentToolRects.forEach((rect, i) => {
+        rect.setAttribute('fill', '#FFFFFF');
+        rect.setAttribute('stroke', '#E7C2DC');
+        rect.setAttribute('stroke-width', '1.5');
+        agentBranches[i].setAttribute('stroke', '#1E1B18');
+        agentBranches[i].setAttribute('stroke-width', '2.3');
+      });
+
+      if (p < 0.16) {
+        const t = easeInOutCubic(clamp01(p / 0.16));
+        agentDotTask.setAttribute('cx', lerp(150, 262, t));
+        agentDotTask.setAttribute('opacity', 1);
+        eyeX = -2.5;
+        statusAgent.textContent = '1. Receiving task...';
+      } else {
+        agentDotTask.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.16 && p < 0.76) {
+        const loopProgress = (p - 0.16) / 0.60;
+        const toolIdx = Math.min(2, Math.floor(loopProgress * 3));
+        const subT = (loopProgress * 3) - toolIdx;
+
+        agentLoopRing.setAttribute('opacity', '0.45');
+        agentLoopRing.setAttribute('stroke-dashoffset', (now * -0.04).toFixed(1));
+        agentMascotAura.setAttribute('opacity', '0.35');
+        mascotScale = 1 + Math.sin(subT * Math.PI) * 0.06;
+
+        const targetY = toolTargetsY[toolIdx];
+        let branchT = 0;
+        if (subT < 0.5) {
+          branchT = easeInOutCubic(subT / 0.5);
+          agentDotTool.setAttribute('fill', '#EC4899');
+          statusAgent.textContent = `Loop ${toolIdx + 1}/3: Calling ${toolNames[toolIdx]} tool...`;
+        } else {
+          branchT = 1 - easeInOutCubic((subT - 0.5) / 0.5);
+          agentDotTool.setAttribute('fill', '#8B5CF6');
+          statusAgent.textContent = `Loop ${toolIdx + 1}/3: Observing ${toolNames[toolIdx]} result...`;
+        }
+
+        agentDotTool.setAttribute('cx', lerp(316, 394, branchT));
+        agentDotTool.setAttribute('cy', lerp(62, targetY, branchT));
+        agentDotTool.setAttribute('opacity', 1);
+
+        agentBranches[toolIdx].setAttribute('stroke', '#DB2777');
+        agentBranches[toolIdx].setAttribute('stroke-width', '2.8');
+        if (subT >= 0.28 && subT <= 0.75) {
+          agentToolRects[toolIdx].setAttribute('fill', '#FDF2F8');
+          agentToolRects[toolIdx].setAttribute('stroke', '#DB2777');
+          agentToolRects[toolIdx].setAttribute('stroke-width', '2.4');
+        }
+
+        eyeX = 2.2;
+        eyeY = (toolIdx - 1) * 1.8;
+      } else {
+        agentDotTool.setAttribute('opacity', 0);
+        agentLoopRing.setAttribute('opacity', 0);
+        agentMascotAura.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.76 && p < 0.90) {
+        const t = easeInOutCubic(clamp01((p - 0.76) / 0.14));
+        agentDotDone.setAttribute('cx', lerp(476, 602, t));
+        agentDotDone.setAttribute('opacity', 1);
+        eyeX = 2.5;
+        statusAgent.textContent = 'Task verified complete → Finishing...';
+      } else {
+        agentDotDone.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.88) {
+        const t = (p - 0.88) / 0.12;
+        const doneScale = 1 + Math.sin(t * Math.PI) * 0.06;
+        agentNodeDone.setAttribute('transform', `translate(662, 62) scale(${doneScale.toFixed(3)})`);
+        agentDoneRect.setAttribute('stroke', '#22C55E');
+        agentDoneRect.setAttribute('stroke-width', '2.6');
+        statusAgent.textContent = '✓ Done (acted in a loop until complete)';
+      } else {
+        agentNodeDone.setAttribute('transform', 'translate(662, 62) scale(1)');
+        agentDoneRect.setAttribute('stroke', '#EAB8D9');
+        agentDoneRect.setAttribute('stroke-width', '1.5');
+      }
+
+      agentMascotBody.setAttribute('transform', `translate(0, ${bob.toFixed(2)}) scale(${mascotScale.toFixed(3)})`);
+      agentEyes.setAttribute('transform', `translate(${eyeX.toFixed(2)}, ${eyeY.toFixed(2)})`);
+    }
+
+    // TIER 4: AGENTIC AI
+    const agenticDotTask = document.getElementById('agentic-dot-task');
+    const agenticDispatches = [
+      document.getElementById('agentic-dispatch-0'),
+      document.getElementById('agentic-dispatch-1'),
+      document.getElementById('agentic-dispatch-2')
+    ];
+    const agenticGreenDots = [
+      document.getElementById('agentic-green-dot-0'),
+      document.getElementById('agentic-green-dot-1'),
+      document.getElementById('agentic-green-dot-2')
+    ];
+    const agenticSubRects = [
+      document.getElementById('agentic-sub-rect-0'),
+      document.getElementById('agentic-sub-rect-1'),
+      document.getElementById('agentic-sub-rect-2')
+    ];
+    const agenticMinis = [
+      document.getElementById('agentic-mini-0'),
+      document.getElementById('agentic-mini-1'),
+      document.getElementById('agentic-mini-2')
+    ];
+    const agenticMascotBody = document.getElementById('agentic-mascot-body');
+    const agenticMascotAura = document.getElementById('agentic-mascot-aura');
+    const agenticEyes = document.getElementById('agentic-eyes');
+    const agenticCoordLine = document.getElementById('agentic-coord-line');
+    const agenticNodeDone = document.getElementById('agentic-node-done');
+    const agenticDoneRect = document.getElementById('agentic-done-rect');
+    const statusAgentic = document.getElementById('status-agentic');
+    const subY = [21, 64, 107];
+
+    function updateAgentic(p, now) {
+      const bob = Math.sin(now * 0.005 + 3.6) * 2;
+      let mascotScale = 1;
+      let eyeX = 0;
+
+      agenticMinis.forEach((mini, idx) => {
+        const miniBob = Math.sin(now * 0.008 + idx * 1.4) * 1.6;
+        mini.setAttribute('transform', `translate(-43, ${miniBob.toFixed(2)})`);
+      });
+
+      agenticCoordLine.setAttribute('stroke-dashoffset', (now * -0.03).toFixed(1));
+
+      if (p < 0.16) {
+        const t = easeInOutCubic(clamp01(p / 0.16));
+        agenticDotTask.setAttribute('cx', lerp(150, 195, t));
+        agenticDotTask.setAttribute('opacity', 1);
+        eyeX = -2;
+        statusAgentic.textContent = '1. Lead agent decomposing goal...';
+      } else {
+        agenticDotTask.setAttribute('opacity', 0);
+      }
+
+      if (p >= 0.15 && p < 0.38) {
+        const t = (p - 0.15) / 0.23;
+        mascotScale = 1 + Math.sin(t * Math.PI) * 0.08;
+        agenticMascotAura.setAttribute('opacity', '0.4');
+        eyeX = 2.2;
+
+        agenticDispatches.forEach((dot, i) => {
+          const staggeredT = clamp01((t - i * 0.08) / 0.84);
+          const eased = easeInOutCubic(staggeredT);
+          dot.setAttribute('cx', lerp(250, 348, eased));
+          dot.setAttribute('cy', lerp(64, subY[i], eased));
+          dot.setAttribute('opacity', staggeredT > 0 && staggeredT < 1 ? 1 : 0);
+        });
+        statusAgentic.textContent = '2. Delegating to research, build & review agents...';
+      } else {
+        agenticMascotAura.setAttribute('opacity', 0);
+        agenticDispatches.forEach(dot => dot.setAttribute('opacity', 0));
+      }
+
+      agenticSubRects.forEach((rect, i) => {
+        const start = 0.28 + i * 0.06;
+        const end = 0.68 + i * 0.06;
+        if (p >= start && p <= end) {
+          rect.setAttribute('fill', '#F0FDF4');
+          rect.setAttribute('stroke', '#22C55E');
+          rect.setAttribute('stroke-width', '2.2');
+        } else {
+          rect.setAttribute('fill', '#FFFFFF');
+          rect.setAttribute('stroke', '#B6E3BE');
+          rect.setAttribute('stroke-width', '1.5');
+        }
+      });
+
+      const streamBase = (p * 1.35) % 1;
+      const staggerOffsets = [0.78, 0.50, 0.26];
+      agenticGreenDots.forEach((gDot, i) => {
+        let lineT;
+        if (p >= 0.38 && p < 0.88) {
+          const raw = (p - 0.38) / 0.50;
+          lineT = clamp01((raw - i * 0.12) / 0.76);
+        } else {
+          lineT = (streamBase + staggerOffsets[i]) % 1;
+        }
+        const eased = easeInOutCubic(lineT);
+        gDot.setAttribute('cx', lerp(476, 594, eased));
+        gDot.setAttribute('cy', lerp(subY[i], 64, eased));
+      });
+
+      if (p >= 0.38 && p < 0.86) {
+        statusAgentic.textContent = '3. Agents coordinating & converging results...';
+      }
+
+      if (p >= 0.85) {
+        const t = (p - 0.85) / 0.15;
+        const doneScale = 1 + Math.sin(t * Math.PI) * 0.065;
+        agenticNodeDone.setAttribute('transform', `translate(662, 64) scale(${doneScale.toFixed(3)})`);
+        agenticDoneRect.setAttribute('stroke', '#16A34A');
+        agenticDoneRect.setAttribute('stroke-width', '2.6');
+        statusAgentic.textContent = '✓ Done (many agents, one goal)';
+      } else {
+        agenticNodeDone.setAttribute('transform', 'translate(662, 64) scale(1)');
+        agenticDoneRect.setAttribute('stroke', '#A9DFB2');
+        agenticDoneRect.setAttribute('stroke-width', '1.5');
+      }
+
+      agenticMascotBody.setAttribute('transform', `translate(0, ${bob.toFixed(2)}) scale(${mascotScale.toFixed(3)})`);
+      agenticEyes.setAttribute('transform', `translate(${eyeX.toFixed(2)}, 0)`);
+    }
+
+    const tierCards = [
+      document.getElementById('card-llm'),
+      document.getElementById('card-rag'),
+      document.getElementById('card-agent'),
+      document.getElementById('card-agentic')
+    ];
+
+    function updateSpotlightClasses() {
+      tierCards.forEach((card, idx) => {
+        if (mode === 'story') {
+          card.classList.toggle('dimmed', idx !== storyTierIndex);
+          card.classList.toggle('spotlight', idx === storyTierIndex);
+        } else {
+          card.classList.remove('dimmed', 'spotlight');
+        }
+      });
+    }
+
+    function animate(now) {
+      const dt = Math.min(0.1, (now - lastTimestamp) / 1000) * speedMultiplier;
+      lastTimestamp = now;
+
+      if (isPlaying) {
+        if (mode === 'all') {
+          for (let i = 0; i < 4; i++) {
+            tierTime[i] = (tierTime[i] + dt / tierDuration[i]) % 1;
+          }
+        } else {
+          storyTimer += dt / tierDuration[storyTierIndex];
+          if (storyTimer >= 1) {
+            storyTimer = 0;
+            storyTierIndex = (storyTierIndex + 1) % 4;
+            updateSpotlightClasses();
+          }
+          tierTime[storyTierIndex] = storyTimer;
+        }
+      }
+
+      updateLLM(tierTime[0], now);
+      updateRAG(tierTime[1], now);
+      updateAgent(tierTime[2], now);
+      updateAgentic(tierTime[3], now);
+
+      requestAnimationFrame(animate);
+    }
+
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+    const btnModeAll = document.getElementById('btnModeAll');
+    const btnModeStory = document.getElementById('btnModeStory');
+    const speedBtns = document.querySelectorAll('.speed-btn');
+    const controlBar = document.getElementById('controlBar');
+    const btnHideUI = document.getElementById('btnHideUI');
+    const btnRestoreUI = document.getElementById('btnRestoreUI');
+
+    btnPlayPause.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playIcon.textContent = isPlaying ? '⏸' : '▶';
+      playText.textContent = isPlaying ? 'Playing' : 'Paused';
+      btnPlayPause.classList.toggle('active', isPlaying);
+    });
+
+    btnModeAll.addEventListener('click', () => {
+      mode = 'all';
+      btnModeAll.classList.add('active');
+      btnModeStory.classList.remove('active');
+      updateSpotlightClasses();
+    });
+
+    btnModeStory.addEventListener('click', () => {
+      mode = 'story';
+      storyTimer = 0;
+      tierTime[storyTierIndex] = 0;
+      btnModeStory.classList.add('active');
+      btnModeAll.classList.remove('active');
+      updateSpotlightClasses();
+    });
+
+    speedBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        speedMultiplier = parseFloat(btn.dataset.speed);
+        speedBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    window.focusTier = function(idx) {
+      tierTime[idx] = 0;
+      if (mode === 'story') {
+        storyTierIndex = idx;
+        storyTimer = 0;
+        updateSpotlightClasses();
+      }
+      if (!isPlaying) {
+        isPlaying = true;
+        playIcon.textContent = '⏸';
+        playText.textContent = 'Playing';
+        btnPlayPause.classList.add('active');
+      }
+    };
+
+    btnHideUI.addEventListener('click', () => {
+      controlBar.classList.add('hidden');
+      btnRestoreUI.classList.remove('hidden');
+    });
+
+    btnRestoreUI.addEventListener('click', () => {
+      controlBar.classList.remove('hidden');
+      btnRestoreUI.classList.add('hidden');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        controlBar.classList.remove('hidden');
+        btnRestoreUI.classList.add('hidden');
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        btnPlayPause.click();
+      }
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

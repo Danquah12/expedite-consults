@@ -1,0 +1,99 @@
+openapi: 3.1.0
+info:
+  title: VibeLoop Platform API
+  version: 1.0.0
+  description: SRS v1.0 Modular Backend API (NestJS + Supabase + Cloudflare Stream)
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local Development
+paths:
+  /feed:
+    get:
+      summary: Ranked For You feed (FEED-01)
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        '200': { description: Cursor-paginated ranked public videos }
+  /feed/following:
+    get:
+      summary: Following feed (FEED-02)
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        '200': { description: Videos from followed creators }
+  /videos/upload-session:
+    post:
+      summary: Create authorized Cloudflare Stream direct upload (VID-01)
+      responses:
+        '201': { description: Signed upload URL and videoId }
+  /videos:
+    post:
+      summary: Publish/update video metadata, hashtags & visibility (VID-04)
+      responses:
+        '201': { description: Video record saved }
+  /videos/{id}:
+    get:
+      summary: Retrieve video details (VID-03)
+      responses:
+        '200': { description: Video details }
+    delete:
+      summary: Delete owned video & Cloudflare Stream asset (VID-04)
+      responses:
+        '204': { description: Deleted }
+  /videos/{id}/likes:
+    post:
+      summary: Like video (SOC-01)
+      responses:
+        '201': { description: Liked }
+    delete:
+      summary: Unlike video (SOC-01)
+      responses:
+        '204': { description: Unliked }
+  /videos/{id}/comments:
+    get:
+      summary: List threaded comments (SOC-02)
+      responses:
+        '200': { description: Cursor-paginated comments }
+    post:
+      summary: Create comment or reply (SOC-02)
+      responses:
+        '201': { description: Comment created }
+  /users/{id}/follow:
+    post:
+      summary: Follow or unfollow creator (SOC-03)
+      responses:
+        '200': { description: Updated follow state }
+  /search:
+    get:
+      summary: Search usernames, captions, and hashtags (DISC-01)
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Matching users, hashtags, and videos }
+  /reports:
+    post:
+      summary: Report inappropriate video, comment, or user (SAFE-01)
+      responses:
+        '201': { description: Report queued }
+  /blocks:
+    post:
+      summary: Block user (SAFE-02)
+      responses:
+        '201': { description: User blocked }
+  /admin/reports:
+    get:
+      summary: List moderation queue (ADMIN-01)
+      responses:
+        '200': { description: Open and in-review reports }
+  /admin/reports/{id}/resolve:
+    post:
+      summary: Record moderation decision & write immutable audit log (ADMIN-01, ADMIN-02)
+      responses:
+        '200': { description: Moderation action applied and logged }

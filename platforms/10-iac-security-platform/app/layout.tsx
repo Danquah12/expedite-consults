@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import { DeveloperAssistAgent } from "@/components/DeveloperAssistAgent";
 
 export const metadata: Metadata = {
-  title: { default: "IaC Security Platform", template: "%s | IaC Security" },
-  description: "Scan Terraform, CloudFormation, Pulumi, and Ansible infrastructure code for security misconfigurations before deployment. Shift security left into your CI/CD pipeline.",
+  title: "AXIOM IaC | Terraform & Cloud Infrastructure Security Platform",
+  description: "Next-generation Infrastructure as Code (IaC) security with 1-click HCL auto-fixes, live drift detection, and multi-cloud OPA governance.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-        style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}>
-        {children}
+    <html lang="en" className="dark">
+      <body className="min-h-screen flex flex-col antialiased">
+        <Navbar />
+        <main className="flex-1">
+          {children}
+        </main>
+        <Footer />
+        <DeveloperAssistAgent />
       </body>
     </html>
   );

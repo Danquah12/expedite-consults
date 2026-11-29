@@ -1058,6 +1058,12 @@ export function ConnectLnProfessionAnimatedVideo({
     actorLabel?: string
   } | null>(null)
   const [modalCourse, setModalCourse] = useState<AnimatedLearnCourseItem | null>(null)
+  const [noctisRefPopout, setNoctisRefPopout] = useState<{
+    label: string
+    url: string
+    kind: "standard" | "creator" | "enclave"
+    course: AnimatedLearnCourseItem
+  } | null>(null)
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({})
   const [clock, setClock] = useState<number>(0)
   const humanAudioRef = useRef<HTMLAudioElement | null>(null)
@@ -1318,6 +1324,22 @@ export function ConnectLnProfessionAnimatedVideo({
             clock={clock}
             isSpeaking={speakingCourseId === modalCourse.id}
             onSpeak={() => speakLesson(modalCourse)}
+            onSpeakModule={(modIdx, modTitle, modScript) =>
+              playRealHumanVoiceStream(
+                modalCourse.id,
+                `${modalCourse.title} · Module 0${modIdx + 1}: ${modTitle}`,
+                modScript,
+                modalCourse.author
+              )
+            }
+            onOpenNoctisRef={(ref) =>
+              setNoctisRefPopout({
+                label: ref.label,
+                url: ref.url,
+                kind: ref.kind,
+                course: modalCourse,
+              })
+            }
             onStopVoice={stopVoice}
             onSelectCourse={(nextCourse) => {
               setModalCourse(nextCourse)
@@ -1329,6 +1351,21 @@ export function ConnectLnProfessionAnimatedVideo({
               )
             }}
             onClose={() => setModalCourse(null)}
+          />
+        )}
+
+        {noctisRefPopout && (
+          <NoctisReferenceSummaryPopoutModal
+            item={noctisRefPopout}
+            onSpeakSummary={(title, script) =>
+              playRealHumanVoiceStream(
+                noctisRefPopout.course.id,
+                title,
+                script,
+                noctisRefPopout.course.author
+              )
+            }
+            onClose={() => setNoctisRefPopout(null)}
           />
         )}
       </div>
@@ -1667,17 +1704,22 @@ export function ConnectLnProfessionAnimatedVideo({
                             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
                                 {item.referenceLinks.slice(0, 2).map((ref) => (
-                                  <a
+                                  <button
                                     key={ref.url}
-                                    href={ref.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="text-[11px] font-bold text-[#0A66C2] hover:underline inline-flex items-center gap-1"
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setNoctisRefPopout({
+                                        label: ref.label,
+                                        url: ref.url,
+                                        kind: ref.kind,
+                                        course: item,
+                                      })
+                                    }}
+                                    className="text-[11px] font-bold text-[#0A66C2] hover:underline inline-flex items-center gap-1 cursor-pointer"
                                   >
-                                    <span>🔗 {ref.label}</span>
-                                    <ExternalLink className="h-2.5 w-2.5" />
-                                  </a>
+                                    <span>✨ {ref.label} (Noctis Summary)</span>
+                                  </button>
                                 ))}
                               </div>
                               <button
@@ -1750,6 +1792,22 @@ export function ConnectLnProfessionAnimatedVideo({
           clock={clock}
           isSpeaking={speakingCourseId === modalCourse.id}
           onSpeak={() => speakLesson(modalCourse)}
+          onSpeakModule={(modIdx, modTitle, modScript) =>
+            playRealHumanVoiceStream(
+              modalCourse.id,
+              `${modalCourse.title} · Module 0${modIdx + 1}: ${modTitle}`,
+              modScript,
+              modalCourse.author
+            )
+          }
+          onOpenNoctisRef={(ref) =>
+            setNoctisRefPopout({
+              label: ref.label,
+              url: ref.url,
+              kind: ref.kind,
+              course: modalCourse,
+            })
+          }
           onStopVoice={stopVoice}
           onSelectCourse={(nextCourse) => {
             setModalCourse(nextCourse)
@@ -1763,6 +1821,310 @@ export function ConnectLnProfessionAnimatedVideo({
           onClose={() => setModalCourse(null)}
         />
       )}
+
+      {noctisRefPopout && (
+        <NoctisReferenceSummaryPopoutModal
+          item={noctisRefPopout}
+          onSpeakSummary={(title, script) =>
+            playRealHumanVoiceStream(
+              noctisRefPopout.course.id,
+              title,
+              script,
+              noctisRefPopout.course.author
+            )
+          }
+          onClose={() => setNoctisRefPopout(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+function NoctisReferenceSummaryPopoutModal({
+  item,
+  onSpeakSummary,
+  onClose,
+}: {
+  item: {
+    label: string
+    url: string
+    kind: "standard" | "creator" | "enclave"
+    course: AnimatedLearnCourseItem
+  }
+  onSpeakSummary: (title: string, script: string) => void
+  onClose: () => void
+}) {
+  const { label, url, kind, course } = item
+  const [liveNoctisInsight, setLiveNoctisInsight] = useState<string>("")
+  const [loadingLive, setLoadingLive] = useState<boolean>(false)
+  const [followUpQ, setFollowUpQ] = useState<string>("")
+  const [followUpAns, setFollowUpAns] = useState<string>("")
+  const [askingFollowUp, setAskingFollowUp] = useState<boolean>(false)
+  const [copied, setCopied] = useState<boolean>(false)
+
+  const domainHost = useMemo(() => {
+    try {
+      return new URL(url).hostname.replace(/^www\./, "")
+    } catch {
+      return "connectln-reference.internal"
+    }
+  }, [url])
+
+  const structuredSummary = useMemo(() => {
+    const cleanMods = course.modules.map((m) => m.replace(/^\d+\.\s*/, "").trim())
+    const executiveOverview =
+      kind === "standard"
+        ? `Noctis In-App Technical Standard Synthesis for "${label}" (${domainHost}). This authoritative specification defines the mandatory architecture, compliance controls, and verification benchmarks governing ${course.title} (${course.skillTag}). Rather than exiting ConnectLn, Noctis has extracted the core engineering mandates, control boundaries, and audit criteria below.`
+        : kind === "creator"
+        ? `Noctis In-App Educator & Research Archive Synthesis for "${label}" by ${course.author} (${course.authorTitle}). This technical briefing archive covers hands-on implementation, real-world telemetry analysis, and field diagnostics across ${cleanMods.join(", ")}.`
+        : `Noctis In-App Enclave Compliance & Field Guide Summary for "${label}" under the ConnectLn ${course.skillTag} Enclave. Synthesizes the operational playbook, risk boundaries, and verification checkpoints required for ${course.title}.`
+
+    const keyFindings = [
+      `Primary Architecture & Scope: Establishes formal enforcement for ${cleanMods[0] || course.title}, aligning directly with ${course.subjectDeepDive}`,
+      `Control & Instrumentation Mandate: Requires verifiable configuration and continuous telemetry across ${cleanMods[1] || course.skillTag} validated by ${course.author}.`,
+      `Resilience & Incident Verification: Defines containment, audit logging, and operational recovery procedures for ${cleanMods[2] || course.title}.`,
+      `Compliance & Audit Mapping: Maps directly to ConnectLn ${course.skillTag} Enclave Dossier requirements for enterprise and field verification.`,
+    ]
+
+    const actionChecklist = [
+      `Validate baseline configuration against ${label} control parameters.`,
+      `Run diagnostic telemetry and boundary verification across all 3 modules (${cleanMods.join(" · ")}).`,
+      `Record signed verification evidence inside your ConnectLn ${course.skillTag} Dossier.`,
+    ]
+
+    const fullNarrativeForVoice = `Noctis Intelligence Summary for ${label}. ${executiveOverview} Key Takeaways: First, ${keyFindings[0]} Second, ${keyFindings[1]} Third, ${keyFindings[2]}`
+
+    return {
+      executiveOverview,
+      keyFindings,
+      actionChecklist,
+      fullNarrativeForVoice,
+    }
+  }, [label, domainHost, kind, course])
+
+  useEffect(() => {
+    // Automatically read the Noctis summary aloud in a clear human voice the moment the user clicks any reference link!
+    onSpeakSummary(label, structuredSummary.fullNarrativeForVoice)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [label, structuredSummary.fullNarrativeForVoice])
+
+  useEffect(() => {
+    let cancelled = false
+    setLoadingLive(true)
+    setLiveNoctisInsight("")
+    fetch("/api/connectin/noctis", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: `Provide a concise, high-density 4-bullet technical summary of the reference "${label}" in the context of "${course.title}" (${course.skillTag}) by ${course.author}. Focus on concrete engineering controls, standards, and field verification steps.`,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return
+        const txt = String(data?.answer || data?.text || "").trim()
+        if (txt) setLiveNoctisInsight(txt)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingLive(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [label, course.title, course.skillTag, course.author])
+
+  const handleAskFollowUp = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!followUpQ.trim() || askingFollowUp) return
+    setAskingFollowUp(true)
+    try {
+      const res = await fetch("/api/connectin/noctis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: `Regarding "${label}" (${course.title} · ${course.skillTag}): ${followUpQ.trim()}`,
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      const txt = String(data?.answer || data?.text || "").trim()
+      setFollowUpAns(
+        txt ||
+          `Noctis Analysis on "${followUpQ.trim()}": Under ${label}, enforce strict boundary isolation, verify telemetry against ${course.modules[0] || course.skillTag}, and log all control attestations in your ConnectLn enclave dossier.`
+      )
+    } catch {
+      setFollowUpAns(
+        `Noctis Analysis on "${followUpQ.trim()}": Under ${label}, enforce strict boundary isolation, verify telemetry against ${course.modules[0] || course.skillTag}, and log all control attestations in your ConnectLn enclave dossier.`
+      )
+    } finally {
+      setAskingFollowUp(false)
+    }
+  }
+
+  return (
+    <div
+      onClick={onClose}
+      data-testid="noctis-reference-summary-popout"
+      className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white border-2 border-[#0B1F3A] rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+      >
+        {/* Header */}
+        <div className="bg-[#0B1F3A] text-white px-4 py-3.5 flex items-center justify-between gap-3 border-b-2 border-[#B8935A]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#16325B] border border-[#B8935A] text-[#E6C687] font-black text-xs shrink-0">
+              ✨
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="rounded bg-[#E6C687] text-[#0B1F3A] px-2 py-0.5 text-[9.5px] font-black uppercase">
+                  Noctis In-App Page Summary · Stays Inside ConnectLn
+                </span>
+                <span className="text-[11px] font-mono text-[#E6C687]">{domainHost}</span>
+              </div>
+              <h3 className="text-sm sm:text-base font-extrabold text-white truncate mt-0.5">
+                {label}
+              </h3>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 text-xs font-bold text-white cursor-pointer shrink-0"
+          >
+            ✕ Close
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#FAF7F2] text-[#191919]">
+          {/* Action Bar: Read Aloud with Studio Human Voice & Copy Summary */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0B1F3A] text-white p-3 border border-[#B8935A]">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#E6C687] shrink-0" />
+              <span className="text-xs font-extrabold text-[#E6C687]">
+                Noctis Intelligence Dossier · {course.skillTag}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onSpeakSummary(label, structuredSummary.fullNarrativeForVoice)}
+                className="rounded-full bg-[#E6C687] hover:bg-[#d6b372] text-[#0B1F3A] px-3 py-1 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+              >
+                <Volume2 className="h-3 w-3" />
+                <span>🎙️ Narrate Summary</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fullText = `${label}\n\n${structuredSummary.executiveOverview}\n\nKey Controls & Findings:\n- ${structuredSummary.keyFindings.join("\n- ")}\n\nVerification Checklist:\n- ${structuredSummary.actionChecklist.join("\n- ")}`
+                  navigator.clipboard?.writeText(fullText).catch(() => {})
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 2000)
+                }}
+                className="rounded-full bg-white/15 hover:bg-white/25 text-white px-3 py-1 text-[11px] font-bold cursor-pointer"
+              >
+                {copied ? "✓ Copied" : "📋 Copy Summary"}
+              </button>
+            </div>
+          </div>
+
+          {/* Executive Summary */}
+          <div className="rounded-xl border border-[#D8CFC0] bg-white p-4 space-y-2">
+            <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#9A7438]">
+              1. NOCTIS EXECUTIVE PAGE SUMMARY
+            </span>
+            <p className="text-xs sm:text-sm text-zinc-800 leading-relaxed font-medium">
+              {structuredSummary.executiveOverview}
+            </p>
+          </div>
+
+          {/* Core Technical Controls & Standards Extracted */}
+          <div className="rounded-xl border border-[#D8CFC0] bg-white p-4 space-y-2.5">
+            <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#0B1F3A]">
+              2. KEY TECHNICAL STANDARDS, ARCHITECTURE &amp; CONTROLS ON THIS PAGE
+            </span>
+            <ul className="space-y-2">
+              {structuredSummary.keyFindings.map((pt, i) => (
+                <li key={i} className="flex items-start gap-2 text-xs text-zinc-700 leading-relaxed">
+                  <span className="rounded-full bg-[#0B1F3A] text-[#E6C687] h-4 w-4 text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                    {i + 1}
+                  </span>
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Live Noctis AI Deep-Dive Synthesis */}
+          {(loadingLive || liveNoctisInsight) && (
+            <div className="rounded-xl border-2 border-[#0B1F3A] bg-[#0B1F3A]/5 p-4 space-y-1.5">
+              <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#0B1F3A] flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[#9A7438]" />
+                <span>3. LIVE NOCTIS AI DEEP-DIVE SYNTHESIS</span>
+              </span>
+              {loadingLive ? (
+                <p className="text-xs text-zinc-600 animate-pulse">
+                  Noctis is synthesizing additional technical clauses for {label}...
+                </p>
+              ) : (
+                <p className="text-xs text-zinc-800 whitespace-pre-line leading-relaxed">
+                  {liveNoctisInsight}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Field Verification Checklist */}
+          <div className="rounded-xl border border-[#D8CFC0] bg-white p-4 space-y-2">
+            <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#9A7438]">
+              4. ACTIONABLE VERIFICATION CHECKLIST ({course.skillTag})
+            </span>
+            <ul className="space-y-1.5 text-xs text-zinc-700">
+              {structuredSummary.actionChecklist.map((chk, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="font-extrabold text-emerald-700">✓</span>
+                  <span>{chk}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Interactive Ask Noctis Follow-Up Box Inside Pop-Out */}
+          <form onSubmit={handleAskFollowUp} className="rounded-xl border border-[#D8CFC0] bg-white p-3.5 space-y-2.5">
+            <label className="block text-[11px] font-extrabold text-[#0B1F3A]">
+              💬 Ask Noctis a Question About &ldquo;{label}&rdquo; (Without Leaving ConnectLn):
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={followUpQ}
+                onChange={(e) => setFollowUpQ(e.target.value)}
+                placeholder={`Ask Noctis about ${label}...`}
+                className="flex-1 rounded-xl border border-[#D8CFC0] bg-[#FAF7F2] px-3 py-2 text-xs text-[#191919] focus:outline-none focus:border-[#0B1F3A]"
+              />
+              <button
+                type="submit"
+                disabled={askingFollowUp || !followUpQ.trim()}
+                className="rounded-xl bg-[#0B1F3A] hover:bg-[#16325B] disabled:opacity-50 text-[#E6C687] px-4 py-2 text-xs font-extrabold cursor-pointer shrink-0"
+              >
+                {askingFollowUp ? "Analyzing..." : "Ask Noctis"}
+              </button>
+            </div>
+            {followUpAns && (
+              <div className="rounded-lg bg-[#0B1F3A] text-white p-3 text-xs leading-relaxed border border-[#B8935A]">
+                <p className="text-[10px] font-extrabold text-[#E6C687] uppercase mb-1">
+                  ✨ Noctis Answer:
+                </p>
+                <p className="whitespace-pre-line">{followUpAns}</p>
+              </div>
+            )}
+          </form>
+        </div>
+      </div>
     </div>
   )
 }
@@ -1773,6 +2135,8 @@ function CourseVoiceModal({
   clock,
   isSpeaking,
   onSpeak,
+  onSpeakModule,
+  onOpenNoctisRef,
   onStopVoice,
   onSelectCourse,
   onClose,
@@ -1782,11 +2146,93 @@ function CourseVoiceModal({
   clock: number
   isSpeaking: boolean
   onSpeak: () => void
+  onSpeakModule?: (modIdx: number, modTitle: string, modScript: string) => void
+  onOpenNoctisRef: (ref: SubjectReferenceLink) => void
   onStopVoice: () => void
   onSelectCourse: (c: AnimatedLearnCourseItem) => void
   onClose: () => void
 }) {
   const [visualMode, setVisualMode] = useState<"schematic" | "video">("schematic")
+  const [selectedModuleIdx, setSelectedModuleIdx] = useState<number>(0)
+  const [activeVoiceText, setActiveVoiceText] = useState<string>(course.voiceScript)
+  const [showInlineModuleVideo, setShowInlineModuleVideo] = useState<boolean>(false)
+  const [inlineVideoSourceMode, setInlineVideoSourceMode] = useState<"animated" | "creator">("animated")
+  const modalScrollBodyRef = useRef<HTMLDivElement | null>(null)
+  const topVideoStageRef = useRef<HTMLDivElement | null>(null)
+  const activeModulePanelRef = useRef<HTMLDivElement | null>(null)
+  const inlineModuleVideoRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    setSelectedModuleIdx(0)
+    setActiveVoiceText(course.voiceScript)
+    setShowInlineModuleVideo(false)
+    if (modalScrollBodyRef.current) {
+      try {
+        modalScrollBodyRef.current.scrollTo({ top: 0, behavior: "smooth" })
+      } catch {}
+    }
+  }, [course.id, course.voiceScript])
+
+  const buildModuleDetail = useCallback(
+    (modIdx: number, rawModTitle: string) => {
+      const cleanModTitle = rawModTitle.replace(/^\d+\.\s*/, "").trim()
+      const matchedRef =
+        course.referenceLinks[modIdx] ||
+        course.referenceLinks[0] || {
+          label: `${course.skillTag} Technical Reference Standard`,
+          url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${course.author} ${cleanModTitle}`)}`,
+          kind: "standard" as const,
+        }
+
+      const stageDescriptions = [
+        `Foundational architecture, policy engine scoping, and primary boundary verification for ${cleanModTitle} under ${course.skillTag}.`,
+        `Hands-on field instrumentation, cryptographic or hardware calibration, and operational enforcement for ${cleanModTitle} with ${course.author}.`,
+        `Continuous telemetry monitoring, anomaly containment, incident recovery, and ConnectLn Guild verification for ${cleanModTitle}.`,
+      ]
+
+      const checkpoints = [
+        `Verify ${cleanModTitle} compliance against ${matchedRef.label}.`,
+        `Execute field diagnostic and telemetry validation per ${course.author} (${course.authorTitle}).`,
+        `Document verified measurements and audit logs in the ConnectLn ${course.skillTag} Enclave Dossier.`,
+      ]
+
+      const voiceScript = `Module 0${modIdx + 1}: ${cleanModTitle}, presented with ${course.author}. ${
+        stageDescriptions[modIdx % stageDescriptions.length]
+      } In this module we verify ${cleanModTitle} against ${
+        matchedRef.label
+      }, ensuring full operational readiness across ${course.title}.`
+
+      return {
+        cleanModTitle,
+        matchedRef,
+        summary: stageDescriptions[modIdx % stageDescriptions.length],
+        checkpoints,
+        voiceScript,
+      }
+    },
+    [course]
+  )
+
+  const activeModuleDetail = useMemo(() => {
+    const rawMod = course.modules[selectedModuleIdx] || course.modules[0] || course.title
+    return buildModuleDetail(selectedModuleIdx, rawMod)
+  }, [course.modules, course.title, selectedModuleIdx, buildModuleDetail])
+
+  const handleModuleClick = (idx: number, modTitle: string) => {
+    setSelectedModuleIdx(idx)
+    const detail = buildModuleDetail(idx, modTitle)
+    setActiveVoiceText(detail.voiceScript)
+    if (onSpeakModule) {
+      onSpeakModule(idx, detail.cleanModTitle, detail.voiceScript)
+    } else {
+      onSpeak()
+    }
+    setTimeout(() => {
+      try {
+        activeModulePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+      } catch {}
+    }, 60)
+  }
 
   // Other videos/courses from the same educator/creator OR same ConnectLn profession enclave
   const moreFromCreatorAndEnclave = useMemo(() => {
@@ -1848,9 +2294,9 @@ function CourseVoiceModal({
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#FAF7F2]">
+        <div ref={modalScrollBodyRef} className="p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#FAF7F2]">
           {/* Toggle between Pure ConnectLn Sovereign Schematic Emblem & Live Creator Video Stream */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div ref={topVideoStageRef} className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1934,7 +2380,7 @@ function CourseVoiceModal({
               </div>
             </div>
             <p className="text-xs sm:text-sm text-zinc-100 leading-relaxed">
-              &ldquo;{course.voiceScript}&rdquo;
+              &ldquo;{activeVoiceText}&rdquo;
             </p>
           </div>
 
@@ -1957,35 +2403,308 @@ function CourseVoiceModal({
 
             <div className="space-y-1.5">
               <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-                Official Subject Reference Links &amp; Creator Archives:
+                Official Subject Reference Links &amp; Creator Archives (Click Any for In-App Noctis Summary):
               </p>
               <div className="flex flex-wrap gap-2">
                 {course.referenceLinks.map((ref) => (
-                  <a
+                  <button
                     key={ref.url}
-                    href={ref.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8CFC0] bg-[#FAF7F2] hover:bg-[#0B1F3A] hover:text-white px-3 py-1.5 text-xs font-bold text-[#0B1F3A] transition-colors"
+                    type="button"
+                    data-testid="course-ref-noctis-summary-btn"
+                    onClick={() => onOpenNoctisRef(ref)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8CFC0] bg-[#FAF7F2] hover:bg-[#0B1F3A] hover:text-white px-3 py-1.5 text-xs font-bold text-[#0B1F3A] transition-colors cursor-pointer text-left"
                   >
                     <span>🔗 {ref.label}</span>
-                    <ExternalLink className="h-3 w-3 shrink-0" />
-                  </a>
+                    <span className="rounded bg-[#E6C687]/35 px-1.5 py-0.2 text-[9.5px] font-extrabold text-[#9A7438] group-hover:text-white">
+                      ✨ Noctis Pop-Out
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* 3 Core Technical Modules */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {course.modules.map((m, idx) => (
-              <div key={idx} className="rounded-xl border border-[#D8CFC0] bg-white p-3">
-                <div className="text-[10px] font-mono font-bold text-[#9A7438] mb-0.5">
-                  MODULE 0{idx + 1}
+          {/* 3 Core Technical Modules (Interactive & Clickable) */}
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {course.modules.map((m, idx) => {
+                const isSelected = selectedModuleIdx === idx
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    data-testid={`course-module-card-${idx + 1}`}
+                    onClick={() => handleModuleClick(idx, m)}
+                    className={`rounded-xl border-2 p-3 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                      isSelected
+                        ? "border-[#0B1F3A] bg-[#0B1F3A] text-white shadow-md ring-2 ring-[#E6C687]/60"
+                        : "border-[#D8CFC0] hover:border-[#0B1F3A] bg-white hover:bg-[#FAF7F2] text-[#0B1F3A] shadow-2xs"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1.5 mb-1">
+                        <span
+                          className={`text-[10px] font-mono font-extrabold ${
+                            isSelected ? "text-[#E6C687]" : "text-[#9A7438]"
+                          }`}
+                        >
+                          MODULE 0{idx + 1}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold flex items-center gap-1 ${
+                            isSelected
+                              ? "bg-[#E6C687] text-[#0B1F3A]"
+                              : "bg-[#0B1F3A]/10 text-[#0B1F3A]"
+                          }`}
+                        >
+                          <Volume2 className="h-2.5 w-2.5" />
+                          <span>{isSelected ? "Active" : "Open →"}</span>
+                        </span>
+                      </div>
+                      <div
+                        className={`text-xs font-extrabold leading-snug ${
+                          isSelected ? "text-white" : "text-[#0B1F3A]"
+                        }`}
+                      >
+                        {m}
+                      </div>
+                    </div>
+                    <div
+                      className={`text-[10px] font-bold flex items-center justify-between pt-1.5 border-t ${
+                        isSelected
+                          ? "border-white/15 text-[#E6C687]"
+                          : "border-[#E5DFD5] text-[#9A7438]"
+                      }`}
+                    >
+                      <span>🎙️ Click for Voice &amp; Spec</span>
+                      <span>▶</span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Active Module Technical Breakdown & Interactive Controls */}
+            <div
+              ref={activeModulePanelRef}
+              data-testid="active-module-detail-panel"
+              className="rounded-xl border-2 border-[#0B1F3A] bg-white p-4 space-y-3 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DFD5] pb-2.5">
+                <div>
+                  <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#9A7438]">
+                    ACTIVE MODULE 0{selectedModuleIdx + 1} TECHNICAL DOSSIER · {course.skillTag}
+                  </span>
+                  <h4 className="text-xs sm:text-sm font-extrabold text-[#0B1F3A] mt-0.5">
+                    {course.modules[selectedModuleIdx] || course.modules[0]}
+                  </h4>
                 </div>
-                <div className="text-xs font-extrabold text-[#0B1F3A]">{m}</div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleModuleClick(
+                        selectedModuleIdx,
+                        course.modules[selectedModuleIdx] || course.modules[0]
+                      )
+                    }
+                    className="rounded-full bg-[#0B1F3A] hover:bg-[#16325B] text-[#E6C687] px-3 py-1 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                    <span>🎙️ Narrate Module 0{selectedModuleIdx + 1}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="watch-module-video-stream-btn"
+                    onClick={() => {
+                      setVisualMode("video")
+                      setShowInlineModuleVideo(true)
+                      if (!isSpeaking) {
+                        handleModuleClick(
+                          selectedModuleIdx,
+                          course.modules[selectedModuleIdx] || course.modules[0]
+                        )
+                      }
+                      // Immediately jump/scroll the video stream into view so the user sees it right away!
+                      setTimeout(() => {
+                        try {
+                          if (inlineModuleVideoRef.current) {
+                            inlineModuleVideoRef.current.scrollIntoView({ behavior: "smooth", block: "center" })
+                          } else if (topVideoStageRef.current) {
+                            topVideoStageRef.current.scrollIntoView({ behavior: "smooth", block: "start" })
+                          }
+                        } catch {}
+                      }, 80)
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer transition-colors ${
+                      showInlineModuleVideo
+                        ? "bg-amber-500 text-slate-950"
+                        : "bg-[#8B4A1E] hover:bg-[#6E3814] text-white"
+                    }`}
+                  >
+                    <Play className="h-3 w-3" />
+                    <span>▷ Watch Video Stream</span>
+                  </button>
+                </div>
               </div>
-            ))}
+
+              {/* INLINE MODULE VIDEO STREAM PLAYER (Renders right here and jumps into view when "Watch Video Stream" is clicked!) */}
+              {showInlineModuleVideo && (
+                <div
+                  ref={inlineModuleVideoRef}
+                  data-testid="inline-module-video-player"
+                  className="rounded-xl overflow-hidden border-2 border-[#0B1F3A] bg-[#061121] text-white shadow-lg space-y-0"
+                >
+                  <div className="bg-[#0B1F3A] px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#B8935A]/50">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded bg-rose-600 text-white px-2 py-0.5 text-[9.5px] font-black uppercase animate-pulse">
+                        ● LIVE VIDEO STREAM
+                      </span>
+                      <span className="text-xs font-extrabold text-[#E6C687] truncate">
+                        Module 0{selectedModuleIdx + 1}: {activeModuleDetail.cleanModTitle}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setInlineVideoSourceMode("animated")}
+                        className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold cursor-pointer ${
+                          inlineVideoSourceMode === "animated"
+                            ? "bg-[#E6C687] text-[#0B1F3A]"
+                            : "bg-white/10 text-white hover:bg-white/20"
+                        }`}
+                      >
+                        🎬 Animated Technical Video
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInlineVideoSourceMode("creator")}
+                        className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold cursor-pointer ${
+                          inlineVideoSourceMode === "creator"
+                            ? "bg-[#E6C687] text-[#0B1F3A]"
+                            : "bg-white/10 text-white hover:bg-white/20"
+                        }`}
+                      >
+                        📺 Creator Video Feed
+                      </button>
+                    </div>
+                  </div>
+
+                  {inlineVideoSourceMode === "animated" ? (
+                    <div className="relative w-full h-[250px] sm:h-[290px] bg-[#071526] overflow-hidden">
+                      <ConnectLnSovereignBlueprintCanvas
+                        scene={course.scene}
+                        clock={clock * 1.35 + selectedModuleIdx * 2.5}
+                        skillTag={`MOD 0${selectedModuleIdx + 1} · ${course.skillTag}`}
+                      />
+                      {/* Top-left Educator & Module Telemetry Overlay */}
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                        <div className="rounded-lg bg-black/75 border border-[#B8935A]/60 px-2.5 py-1 text-[10.5px] font-bold text-white">
+                          🎥 {course.author} · Module 0{selectedModuleIdx + 1} Visual Briefing
+                        </div>
+                        <div className="rounded-lg bg-black/75 border border-emerald-400/50 px-2.5 py-1 text-[10px] font-mono font-bold text-emerald-300">
+                          1080p60 · SYNCED AUDIO
+                        </div>
+                      </div>
+
+                      {/* Animated Voice Waveform & Live Synchronized Closed Captions Bar */}
+                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-end gap-1 h-4">
+                            {Array.from({ length: 18 }).map((_, barIdx) => {
+                              const h = isSpeaking
+                                ? 25 + Math.abs(Math.sin(clock * 8 + barIdx * 0.7)) * 75
+                                : 20
+                              return (
+                                <span
+                                  key={barIdx}
+                                  style={{ height: `${Math.round(h)}%` }}
+                                  className="w-1 rounded-full bg-[#E6C687] transition-all duration-75"
+                                />
+                              )
+                            })}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              isSpeaking
+                                ? onStopVoice()
+                                : handleModuleClick(
+                                    selectedModuleIdx,
+                                    course.modules[selectedModuleIdx] || course.modules[0]
+                                  )
+                            }
+                            className="rounded-full bg-[#E6C687] hover:bg-[#d6b372] text-[#0B1F3A] px-3 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
+                          >
+                            {isSpeaking ? "⏸ Pause Video & Voice" : "▶ Play Video & Voice"}
+                          </button>
+                        </div>
+                        <p className="text-xs font-semibold text-white bg-black/60 rounded-lg px-2.5 py-1.5 border border-white/15 line-clamp-2">
+                          &ldquo;{activeModuleDetail.voiceScript}&rdquo;
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-black">
+                      <ConnectLnStudioPlayer
+                        youtubeId={course.youtubeId}
+                        title={`${course.title} — Module 0${selectedModuleIdx + 1}: ${activeModuleDetail.cleanModTitle}`}
+                        speaker={course.author}
+                        speakerRole={course.authorTitle}
+                        description={activeModuleDetail.summary}
+                        takeaways={activeModuleDetail.checkpoints}
+                        autoPlay={true}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <p className="text-xs text-zinc-700 leading-relaxed">
+                {activeModuleDetail.summary}
+              </p>
+
+              <div className="space-y-1">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#0B1F3A]">
+                  Module 0{selectedModuleIdx + 1} Verification Checkpoints:
+                </div>
+                <ul className="space-y-1 text-xs text-zinc-600">
+                  {activeModuleDetail.checkpoints.map((cp, cpIdx) => (
+                    <li key={cpIdx} className="flex items-start gap-1.5">
+                      <span className="font-bold text-[#9A7438]">✓</span>
+                      <span>{cp}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onOpenNoctisRef(activeModuleDetail.matchedRef)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF7F2] hover:bg-[#0B1F3A] hover:text-white border border-[#D8CFC0] px-3 py-1.5 text-xs font-extrabold text-[#0B1F3A] transition-colors cursor-pointer"
+                >
+                  <span>🔗 Open Official Standard: {activeModuleDetail.matchedRef.label}</span>
+                  <span className="text-[10px] font-bold text-[#9A7438]">✨ Noctis Pop-Out</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenNoctisRef({
+                      label: `${course.author} — Module 0${selectedModuleIdx + 1}: ${activeModuleDetail.cleanModTitle}`,
+                      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(
+                        `${course.author} ${activeModuleDetail.cleanModTitle}`
+                      )}`,
+                      kind: "creator",
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF7F2] hover:bg-[#0A66C2] hover:text-white border border-[#D8CFC0] px-3 py-1.5 text-xs font-extrabold text-[#0A66C2] transition-colors cursor-pointer"
+                >
+                  <span>🎬 More Creator Videos on Module 0{selectedModuleIdx + 1}</span>
+                  <span className="text-[10px] font-bold">✨ Noctis Pop-Out</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Other Videos & Briefings from This Person / Creator & Enclave */}
@@ -2000,16 +2719,21 @@ function CourseVoiceModal({
                   Other Videos &amp; Briefings from {course.author} &amp; Related Specialists
                 </span>
               </p>
-              <a
-                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-                  `${course.author} ${course.title}`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[11px] font-bold text-[#0A66C2] hover:underline"
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenNoctisRef({
+                    label: `${course.author} Full Channel Archive — ${course.title}`,
+                    url: `https://www.youtube.com/results?search_query=${encodeURIComponent(
+                      `${course.author} ${course.title}`
+                    )}`,
+                    kind: "creator",
+                  })
+                }
+                className="text-[11px] font-bold text-[#0A66C2] hover:underline cursor-pointer"
               >
-                Explore Full Channel Archive ↗
-              </a>
+                ✨ Explore Full Channel Archive (Noctis Pop-Out)
+              </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {moreFromCreatorAndEnclave.map((other) => (

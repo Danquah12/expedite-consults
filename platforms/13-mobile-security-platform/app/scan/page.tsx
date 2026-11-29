@@ -1,8 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { Smartphone, Play, CheckCircle2, Upload } from "lucide-react";
 
 const SAMPLE_APPS = [
@@ -154,13 +152,12 @@ function ScanProgress({ app }: { app: typeof SAMPLE_APPS[0] }) {
 
 type Step = "input" | "scanning";
 export default function ScanPage() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>("input");
   const [app,  setApp]  = useState(SAMPLE_APPS[0]);
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      
       <main className="flex-1 pt-24 pb-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
@@ -204,8 +201,7 @@ export default function ScanPage() {
                     ))}
                   </div>
                 </div>
-                <input type="file" ref={fileInputRef} accept=".apk,.ipa,.xapk,.zip" className="hidden" onChange={(e) => { if (e.target.files && e.target.files[0]) { const f = e.target.files[0]; setApp({ name: f.name.replace(/\.[^/.]+$/, ""), bundle: "com.custom." + f.name.toLowerCase().replace(/[^a-z0-9]/g, ""), platform: f.name.endsWith(".ipa") ? "iOS" : "Android", type: f.name.endsWith(".ipa") ? "IPA" : "APK", size: (f.size / (1024*1024)).toFixed(1) + " MB", icon: f.name.endsWith(".ipa") ? "🍎" : "🤖" }); } }} />
-                <div onClick={() => fileInputRef.current?.click()} className="rounded-xl p-4 border-2 border-dashed flex flex-col items-center gap-2 cursor-pointer hover:border-pink-500/60 transition-all"
+                <div className="rounded-xl p-4 border-2 border-dashed flex flex-col items-center gap-2"
                   style={{ borderColor: "var(--border)" }}>
                   <Upload className="w-6 h-6" style={{ color: "var(--muted)" }} />
                   <span className="text-sm" style={{ color: "var(--muted)" }}>Upload your own APK / IPA / XAPK</span>
@@ -233,7 +229,7 @@ export default function ScanPage() {
           </div>
         </div>
       </main>
-      <Footer />
+      
     </div>
   );
 }

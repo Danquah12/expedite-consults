@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  --obsidian: #07070a;
+  --obsidian-card: #101016;
+  --crimson: #ef4444;
+  --crimson-deep: #dc2626;
+  --surface-light: #ffffff;
+  --surface-muted: #f8fafc;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #07070a;
+  color: #f8fafc;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-oswald), ui-sans-serif, system-ui, sans-serif;
+}
+
+.hero-radial-glow {
+  background:
+    radial-gradient(circle at 72% 45%, rgba(220, 38, 38, 0.24) 0%, rgba(220, 38, 38, 0.08) 34%, transparent 65%),
+    radial-gradient(circle at 18% 22%, rgba(239, 68, 68, 0.12) 0%, transparent 45%),
+    #07070a;
+}
+
+.crimson-cta-glow {
+  box-shadow: 0 10px 30px -6px rgba(239, 68, 68, 0.55);
+}
+
+.crimson-cta-glow:hover {
+  box-shadow: 0 14px 36px -4px rgba(239, 68, 68, 0.72);
+}

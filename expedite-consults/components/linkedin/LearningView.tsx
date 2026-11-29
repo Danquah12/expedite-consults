@@ -64,6 +64,7 @@ import {
 } from "@/lib/learning-roadmap-whitepapers"
 import { UserProfile } from "@/lib/linkedin-data"
 import { ConnectInVideoWheel } from "@/components/linkedin/ConnectInVideoWheel"
+import { ConnectLnProfessionAnimatedVideo } from "@/components/linkedin/ConnectLnProfessionAnimatedVideo"
 import {
   Dialog,
   DialogContent,
@@ -609,6 +610,14 @@ export function LearningView({
           </div>
         )}
       </div>
+
+      {/* ConnectLn Learn Workspace: Animated Course Shelves, My Library (Saved 255 / In Progress 94) & Voice Role Play */}
+      <ConnectLnProfessionAnimatedVideo
+        mode="full_learn"
+        userName={user?.name || "Kwesi"}
+        enclaveId={user?.professionEnclave || "trades_construction"}
+        professionTitle={user?.headline}
+      />
 
       {/* Expedite Consults Educational Video Talk Wheel */}
       <ConnectInVideoWheel

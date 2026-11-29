@@ -1,24 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import { DeveloperAssistAgent } from "@/components/DeveloperAssistAgent";
 
 export const metadata: Metadata = {
-  title: { default: "SCA Platform — Software Composition Analysis", template: "%s | SCA Platform" },
-  description: "Enterprise-grade Software Composition Analysis. Detect vulnerable open-source dependencies, license violations, and supply chain risks across your entire codebase.",
-  keywords: ["SCA", "software composition analysis", "dependency scanning", "CVE", "license compliance", "supply chain security", "SBOM", "open source security"],
+  title: "AXIOM SCA | Software Supply Chain & Malicious Package Security Platform",
+  description: "Next-generation Software Composition Analysis (SCA) with call-graph reachability, malicious package defense, and AI-BOM license auditing.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-        style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}
-      >
-        {children}
+    <html lang="en" className="dark">
+      <body className="min-h-screen flex flex-col antialiased">
+        <Navbar />
+        <main className="flex-1">
+          {children}
+        </main>
+        <Footer />
+        <DeveloperAssistAgent />
       </body>
     </html>
   );

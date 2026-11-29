@@ -1,0 +1,8 @@
+.data
+**/node_modules
+**/.next
+**/.turbo
+turbo.json
+apps/mobile
+apps/api
+supabase

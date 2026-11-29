@@ -1,0 +1,14 @@
+{
+  "schema": "TrePath-TrustAnchor-v2.21.0",
+  "organization": "Expedite Consults Ltd",
+  "key_id": "TP-ORG-ED25519-2026-01",
+  "algorithm": "Ed25519 (RFC 8032 / RFC 8410 SPKI)",
+  "status": "ACTIVE",
+  "created_at": "2026-11-24T13:52:24.738Z",
+  "rotation_policy_days": 365,
+  "revoked_key_ids": [],
+  "spki_der_bytes": 44,
+  "public_key_fingerprint_sha256": "74da73697d619c165e9856d728c76b11a0efd76ab3604ed4cba7a94e476629ce",
+  "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADOyvgjHa8ocGbuDkVXLlCNU78P3T2LbcwQIDAxytnqo=\n-----END PUBLIC KEY-----",
+  "public_key_url": "https://trepath-2-0.vercel.app/.well-known/trepath-pubkey.pem"
+}

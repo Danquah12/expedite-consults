@@ -1,0 +1,386 @@
+{
+  "rooms": [
+    {
+      "id": "tv-3635",
+      "hostUserId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "hostUsername": "kasiedu",
+      "hostDisplayName": "Odenkyem",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "panel_grid",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Live Guest Dial-In • Open Press & Audience Q&A",
+        "showTicker": true,
+        "tickerText": "BREAKING • Welcome to VibeLoop Live TV • Remote guests join via 1-click browser link • Submit live press questions below • Up to 4 hours continuous broadcast recording"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-14T02:05:36.703Z",
+      "updatedAt": "2026-11-14T02:40:19.863Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-1e0ed94d",
+          "authorName": "@alex_builds",
+          "organization": "Press / Audience",
+          "text": "Analyses of the Post Covid Era",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T02:15:13.539Z"
+        },
+        {
+          "id": "q-1a1d1cc1",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T02:05:36.703Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-9023",
+      "hostUserId": "00000000-0000-4000-8000-000000000002",
+      "hostUsername": "alex_builds",
+      "hostDisplayName": "Alex Rivera",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Live Guest Dial-In • Open Press & Audience Q&A",
+        "showTicker": true,
+        "tickerText": "BREAKING • Welcome to VibeLoop Live TV • Remote guests join via 1-click browser link • Submit live press questions below • Up to 4 hours continuous broadcast recording"
+      },
+      "featuredQuestionId": "q-9699bed6",
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-14T02:16:09.707Z",
+      "updatedAt": "2026-11-14T02:24:50.613Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-9699bed6",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T02:16:09.707Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-8828",
+      "hostUserId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "hostUsername": "kasiedu",
+      "hostDisplayName": "Odenkyem",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "ended",
+      "layout": "panel_grid",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Live Guest Dial-In • Open Press & Audience Q&A",
+        "showTicker": true,
+        "tickerText": "BREAKING • Welcome to VibeLoop Live TV • Remote guests join via 1-click browser link • Submit live press questions below • Up to 4 hours continuous broadcast recording"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": "vid-3846",
+      "startedLiveAt": "2026-11-14T02:40:45.869Z",
+      "createdAt": "2026-11-14T02:40:30.070Z",
+      "updatedAt": "2026-11-14T02:40:59.188Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-a35fbfe5",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T02:40:30.070Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-6911",
+      "hostUserId": null,
+      "hostUsername": "studio_anchor",
+      "hostDisplayName": "Studio Anchor",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Hosted on VibeLoop TV • Dial-in Guests & Live Press Q&A",
+        "showTicker": true,
+        "tickerText": "LIVE ON VIBELOOP TV • Live News Conference & Exclusive Interview • Reporters and viewers can submit questions in the Live Press Q&A box"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-14T12:39:00.814Z",
+      "updatedAt": "2026-11-14T23:33:49.410Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T12:39:00.814Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-bj7f",
+      "hostUserId": null,
+      "hostUsername": "studio_anchor",
+      "hostDisplayName": "Studio Anchor",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Hosted on VibeLoop TV • Dial-in Guests & Live Press Q&A",
+        "showTicker": true,
+        "tickerText": "LIVE ON VIBELOOP TV • Live News Conference & Exclusive Interview • Reporters and viewers can submit questions in the Live Press Q&A box"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-14T23:26:31.494Z",
+      "updatedAt": "2026-11-14T23:26:33.983Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T23:26:31.494Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-standby-bj7f",
+      "hostUserId": null,
+      "hostUsername": "studio_anchor",
+      "hostDisplayName": "Studio Anchor",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Hosted on VibeLoop TV • Dial-in Guests & Live Press Q&A",
+        "showTicker": true,
+        "tickerText": "LIVE ON VIBELOOP TV • Live News Conference & Exclusive Interview • Reporters and viewers can submit questions in the Live Press Q&A box"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-14T23:26:36.635Z",
+      "updatedAt": "2026-11-14T23:26:38.623Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T23:26:36.635Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-fyrn",
+      "hostUserId": null,
+      "hostUsername": "studio_anchor",
+      "hostDisplayName": "Studio Anchor",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Hosted on VibeLoop TV • Dial-in Guests & Live Press Q&A",
+        "showTicker": true,
+        "tickerText": "LIVE ON VIBELOOP TV • Live News Conference & Exclusive Interview • Reporters and viewers can submit questions in the Live Press Q&A box"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-14T23:29:55.545Z",
+      "updatedAt": "2026-11-14T23:29:58.697Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T23:29:55.545Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-standby-fyrn",
+      "hostUserId": null,
+      "hostUsername": "studio_anchor",
+      "hostDisplayName": "Studio Anchor",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Hosted on VibeLoop TV • Dial-in Guests & Live Press Q&A",
+        "showTicker": true,
+        "tickerText": "LIVE ON VIBELOOP TV • Live News Conference & Exclusive Interview • Reporters and viewers can submit questions in the Live Press Q&A box"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-14T23:30:01.036Z",
+      "updatedAt": "2026-11-14T23:30:03.134Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-14T23:30:01.036Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-2917",
+      "hostUserId": null,
+      "hostUsername": "kasiedu",
+      "hostDisplayName": "Odenkyem",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Hosted on VibeLoop TV • Dial-in Guests & Live Press Q&A",
+        "showTicker": true,
+        "tickerText": "LIVE ON VIBELOOP TV • Live News Conference & Exclusive Interview • Reporters and viewers can submit questions in the Live Press Q&A box"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-15T02:07:45.595Z",
+      "updatedAt": "2026-11-15T02:36:05.473Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-15T02:07:45.595Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-4123",
+      "hostUserId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "hostUsername": "kasiedu",
+      "hostDisplayName": "Odenkyem",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Live Guest Dial-In • Open Press & Audience Q&A",
+        "showTicker": true,
+        "tickerText": "BREAKING • Welcome to VibeLoop Live TV • Remote guests join via 1-click browser link • Submit live press questions below • Up to 4 hours continuous broadcast recording"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-15T02:40:06.381Z",
+      "updatedAt": "2026-11-15T02:40:26.009Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-15T02:40:06.381Z"
+        }
+      ]
+    },
+    {
+      "id": "tv-verify-room",
+      "hostUserId": null,
+      "hostUsername": "studio_anchor",
+      "hostDisplayName": "Studio Anchor",
+      "hostPeerId": null,
+      "title": "Live News Conference & Exclusive Interview",
+      "status": "rehearsal",
+      "layout": "split_interview",
+      "lowerThird": {
+        "showLowerThird": true,
+        "badge": "LIVE INTERVIEW",
+        "headline": "Live News Conference & Exclusive Interview",
+        "subline": "Hosted on VibeLoop TV • Dial-in Guests & Live Press Q&A",
+        "showTicker": true,
+        "tickerText": "LIVE ON VIBELOOP TV • Live News Conference & Exclusive Interview • Reporters and viewers can submit questions in the Live Press Q&A box"
+      },
+      "featuredQuestionId": null,
+      "publishedVideoId": null,
+      "startedLiveAt": null,
+      "createdAt": "2026-11-15T12:19:04.440Z",
+      "updatedAt": "2026-11-15T12:19:04.440Z",
+      "participants": [],
+      "questions": [
+        {
+          "id": "q-welcome",
+          "authorName": "Press Desk",
+          "organization": "VibeLoop Newsroom",
+          "text": "Welcome to the broadcast! What is the headline takeaway for viewers tuning in today?",
+          "featuredCount": 0,
+          "createdAt": "2026-11-15T12:19:04.440Z"
+        }
+      ]
+    }
+  ]
+}

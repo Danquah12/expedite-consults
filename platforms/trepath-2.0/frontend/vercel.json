@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
+  "daemons": {
+    "active-scanner": {
+      "root": "worker-daemon/",
+      "entrypoint": "Dockerfile",
+      "instances": {
+        "iad1": 1
+      },
+      "resources": {
+        "requests": {
+          "memory": "2Gi"
+        }
+      },
+      "terminationGracePeriodSeconds": 30
+    }
+  },
+  "functions": {
+    "api/passive-assess.ts": {
+      "maxDuration": 60
+    },
+    "api/assessments/index.ts": {
+      "maxDuration": 90
+    },
+    "api/benchmark/acceptance-suite.ts": {
+      "maxDuration": 120
+    },
+    "api/benchmark/regression-suite.ts": {
+      "maxDuration": 120
+    },
+    "api/benchmark/lab-run.ts": {
+      "maxDuration": 300
+    }
+  }
+}

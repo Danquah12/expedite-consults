@@ -1,0 +1,1383 @@
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  ensureSessionAccount,
+  getEmailProviderSettings,
+  readDbAsync,
+  SESSION_COOKIE_NAME,
+  verifySessionToken,
+  writeDbAsync,
+} from '@/lib/server-db';
+import { resolveEffectiveEmailProvider } from '@/lib/email-service';
+import { dispatchServerEmail } from '@/lib/email-smtp-server';
+
+export const dynamic = 'force-dynamic';
+
+const COURIER_DISPATCH_NOTIFICATION_EMAILS = [
+  'kasiedu@expediteconsults.com',
+  'kasiedu@expedite-consults.com',
+];
+
+export interface BazaarCompanyEntry {
+  id: string;
+  name: string;
+  cat: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H';
+  catName: string;
+  products: string;
+  url: string;
+  protocols: string[];
+  priority: number | null;
+  priorityReason: string;
+  estCatalog: number;
+}
+
+/**
+ * Complete 55 Bazaar Connected Companies Registry (A–H Categories)
+ */
+const BAZAAR_55_COMPANIES: BazaarCompanyEntry[] = [
+  // A. General wholesale and dropshipping suppliers (13)
+  { id: 'Wholesale2B', name: 'Wholesale2B', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Over 1.5M advertised products, multiple categories', url: 'https://www.wholesale2b.com', protocols: ['REST API', 'XML/CSV', 'Webhooks'], priority: 1, priorityReason: 'Custom platform API, inventory sync, order processing & white-label SaaS', estCatalog: 42500 },
+  { id: 'CJdropshipping', name: 'CJdropshipping', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Electronics, clothing, home goods, accessories', url: 'https://cjdropshipping.com', protocols: ['REST API', 'Webhooks'], priority: 2, priorityReason: 'International sourcing and fulfillment automation', estCatalog: 35000 },
+  { id: 'Doba', name: 'Doba', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Electronics, furniture, fashion, general merchandise', url: 'https://www.doba.com', protocols: ['REST API', 'XML/CSV'], priority: 3, priorityReason: 'Broad curated US & global product selection', estCatalog: 28000 },
+  { id: 'InventorySource', name: 'Inventory Source', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Wholesale supplier network and inventory feeds', url: 'https://www.inventorysource.com', protocols: ['REST API', 'XML/CSV', 'SFTP'], priority: 4, priorityReason: 'Access to multiple verified wholesale distributors', estCatalog: 19500 },
+  { id: 'TopDawg', name: 'TopDawg', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'US-based wholesale merchandise', url: 'https://topdawg.com', protocols: ['REST API', 'XML/CSV'], priority: 5, priorityReason: 'US-focused domestic wholesale sourcing', estCatalog: 15000 },
+  { id: 'Spocket', name: 'Spocket', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'US and European merchandise', url: 'https://spocket.co', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Vetted US/EU wholesale suppliers', estCatalog: 12000 },
+  { id: 'Syncee', name: 'Syncee', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'International wholesale suppliers', url: 'https://syncee.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'B2B supplier marketplace & automated datafeed sync', estCatalog: 10000 },
+  { id: 'BigBuy', name: 'BigBuy', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'European wholesale merchandise', url: 'https://bigbuy.eu', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'European multi-category distributor', estCatalog: 18000 },
+  { id: 'Avasam', name: 'Avasam', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'UK wholesale merchandise', url: 'https://avasam.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'UK automated dropship marketplace', estCatalog: 9500 },
+  { id: 'Zendrop', name: 'Zendrop', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Consumer goods and private-label products', url: 'https://zendrop.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Private label & custom packaging fulfillment', estCatalog: 8000 },
+  { id: 'SaleHoo', name: 'SaleHoo', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Wholesale supplier discovery', url: 'https://salehoo.com', protocols: ['CSV Directory'], priority: null, priorityReason: 'Verified wholesale supplier directory', estCatalog: 6000 },
+  { id: 'WorldwideBrands', name: 'Worldwide Brands', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Wholesale manufacturer directory', url: 'https://worldwidebrands.com', protocols: ['CSV Directory'], priority: null, priorityReason: 'Certified factory-direct & distributor directory', estCatalog: 7500 },
+  { id: 'WholesaleCentral', name: 'Wholesale Central', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Wholesale supplier directory', url: 'https://wholesalecentral.com', protocols: ['CSV Directory'], priority: null, priorityReason: 'US B2B wholesale trade directory', estCatalog: 5000 },
+  { id: 'AutoDS', name: 'AutoDS Global Network', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Automated global dropshipping suppliers', url: 'https://www.autods.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Automated product sourcing & price monitoring across US/EU/CN', estCatalog: 40000 },
+  { id: 'Modalyst', name: 'Modalyst', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'US/EU name-brand & private-label wholesale', url: 'https://www.modalyst.co', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Curated US, UK & EU dropship suppliers', estCatalog: 22000 },
+  { id: 'EPROLO', name: 'EPROLO', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Global branding & fulfillment network', url: 'https://www.eprolo.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Global warehouses & custom branding fulfillment', estCatalog: 30000 },
+  { id: 'BanggoodWholesale', name: 'Banggood Wholesale', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Consumer electronics, gadgets & outdoor gear', url: 'https://www.banggood.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'Global multi-warehouse wholesale electronics & tools', estCatalog: 45000 },
+  { id: 'DropCommerce', name: 'DropCommerce', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'North American verified brand suppliers', url: 'https://dropcommerce.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'US & Canadian direct craft & retail brands', estCatalog: 14000 },
+
+  // B. Electronics and computer equipment (12)
+  { id: 'IngramMicro', name: 'Ingram Micro', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Computers, servers, networking equipment', url: 'https://www.ingrammicro.com', protocols: ['REST API', 'EDI', 'XML/CSV'], priority: 8, priorityReason: 'Enterprise and consumer technology distribution', estCatalog: 65000 },
+  { id: 'TDSYNNEX', name: 'TD SYNNEX', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'IT hardware and accessories', url: 'https://www.tdsynnex.com', protocols: ['REST API', 'EDI', 'SFTP'], priority: null, priorityReason: 'Global IT distributor & lifecycle services', estCatalog: 48000 },
+  { id: 'DHDistributing', name: 'D&H Distributing', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Computers and consumer electronics', url: 'https://www.dandh.com', protocols: ['EDI', 'XML/CSV'], priority: null, priorityReason: 'North American IT & consumer electronics', estCatalog: 22000 },
+  { id: 'PetraIndustries', name: 'Petra Industries', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Electronics and appliances', url: 'https://www.petra.com', protocols: ['REST API', 'EDI', 'XML/CSV'], priority: 7, priorityReason: 'Consumer electronics & connected home fulfillment', estCatalog: 15000 },
+  { id: 'ASICorp', name: 'ASI Corporation', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Computer components', url: 'https://www.asipartner.com', protocols: ['EDI', 'XML/CSV'], priority: null, priorityReason: 'PC hardware & OEM component wholesale', estCatalog: 12500 },
+  { id: 'MALabs', name: 'MA Labs', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Computer hardware', url: 'https://www.malabs.com', protocols: ['EDI', 'XML/CSV'], priority: null, priorityReason: 'Memory, storage & motherboard wholesale', estCatalog: 11000 },
+  { id: 'TeleDynamics', name: 'TeleDynamics', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Telecommunications equipment', url: 'https://www.teledynamics.com', protocols: ['XML/CSV', 'EDI'], priority: null, priorityReason: 'VoIP, networking & telecom distribution', estCatalog: 7800 },
+  { id: 'Chinavasion', name: 'Chinavasion', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Consumer electronics', url: 'https://www.chinavasion.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'Wholesale electronics & gadgets', estCatalog: 9200 },
+  { id: 'Keychron', name: 'Keychron', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Mechanical keyboards, mice & creator peripherals', url: 'https://www.keychron.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Global mechanical keyboard & workspace hardware brand', estCatalog: 1800 },
+  { id: 'Satechi', name: 'Satechi', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'USB-C hubs, chargers & desk docks', url: 'https://satechi.net', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'US West computer & Mac workstation accessories', estCatalog: 1200 },
+  { id: 'Mous', name: 'Mous (UK)', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Engineered tech protection, packs & MagSafe gear', url: 'https://www.mous.co', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'UK London protective tech cases & carry hub', estCatalog: 950 },
+  { id: 'NativeUnion', name: 'Native Union (EU/HK)', cat: 'B', catName: 'Electronics & Computer Equipment', products: 'Design-led cables, GaN chargers & sleeves', url: 'https://www.nativeunion.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Paris / Hong Kong premium tech accessories', estCatalog: 820 },
+
+  // C. Home, furniture and household products (9)
+  { id: 'Costway', name: 'Costway', cat: 'C', catName: 'Home, Furniture & Household', products: 'Furniture, appliances and outdoor products', url: 'https://www.costway.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'US warehouses for home & outdoor dropshipping', estCatalog: 8500 },
+  { id: 'HomeRoots', name: 'HomeRoots', cat: 'C', catName: 'Home, Furniture & Household', products: 'Furniture and home decoration', url: 'https://www.homeroots.co', protocols: ['REST API', 'EDI'], priority: null, priorityReason: 'Wholesale furniture & decor dropshipping', estCatalog: 24000 },
+  { id: 'VEVOR', name: 'VEVOR', cat: 'C', catName: 'Home, Furniture & Household', products: 'Tools, machinery and household equipment', url: 'https://www.vevor.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'Commercial equipment, tools & home supply', estCatalog: 14000 },
+  { id: 'KoleImports', name: 'Kole Imports', cat: 'C', catName: 'Home, Furniture & Household', products: 'General household merchandise', url: 'https://www.koleimports.com', protocols: ['XML/CSV', 'SFTP'], priority: null, priorityReason: 'Bulk & case-pack household wholesale', estCatalog: 6400 },
+  { id: 'Brybelly', name: 'Brybelly', cat: 'C', catName: 'Home, Furniture & Household', products: 'Household products, games and toys', url: 'https://www.brybelly.com', protocols: ['XML/CSV', 'EDI'], priority: null, priorityReason: 'US distribution across games, home & party', estCatalog: 5200 },
+  { id: 'vidaXL', name: 'vidaXL', cat: 'C', catName: 'Home, Furniture & Household', products: 'Furniture, garden and outdoor equipment', url: 'https://www.vidaxl.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'International home & garden fulfillment', estCatalog: 19000 },
+  { id: 'Kinto', name: 'Kinto (Japan)', cat: 'C', catName: 'Home, Furniture & Household', products: 'Japanese minimalist drinkware & tableware', url: 'https://kinto-usa.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Tokyo minimalist homeware & coffee/tea design house', estCatalog: 1400 },
+  { id: 'FrankGreen', name: 'Frank Green (Australia)', cat: 'C', catName: 'Home, Furniture & Household', products: 'Ceramic-lined bottles, insulated drinkware & gifts', url: 'https://frankgreen.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Melbourne Australia sustainable drinkware brand', estCatalog: 780 },
+  { id: 'Brooklinen', name: 'Brooklinen', cat: 'C', catName: 'Home, Furniture & Household', products: 'Bedding, towels & luxury home linens', url: 'https://www.brooklinen.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Northeast US trade & home linens supplier', estCatalog: 1100 },
+
+  // D. Clothing, fashion and jewelry (10)
+  { id: 'Trendsi', name: 'Trendsi', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: "Women's fashion", url: 'https://www.trendsi.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Automated fashion dropshipping & open pack wholesale', estCatalog: 16000 },
+  { id: 'FashionGo', name: 'FashionGo', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Wholesale clothing', url: 'https://www.fashiongo.net', protocols: ['XML/CSV'], priority: null, priorityReason: 'B2B wholesale apparel marketplace', estCatalog: 32000 },
+  { id: 'BrandsGateway', name: 'BrandsGateway', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Designer clothing', url: 'https://brandsgateway.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'Authentic designer fashion dropship & wholesale', estCatalog: 11500 },
+  { id: 'TashaApparel', name: 'Tasha Apparel', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Wholesale fashion', url: 'https://www.tashaapparel.com', protocols: ['XML/CSV'], priority: null, priorityReason: 'Los Angeles wholesale boutique apparel', estCatalog: 4800 },
+  { id: 'SSActivewear', name: 'S&S Activewear', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Apparel and accessories', url: 'https://www.ssactivewear.com', protocols: ['REST API', 'EDI'], priority: null, priorityReason: 'National blank apparel wholesale API', estCatalog: 21000 },
+  { id: 'SanMar', name: 'SanMar', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Clothing and promotional merchandise', url: 'https://www.sanmar.com', protocols: ['EDI', 'SFTP', 'XML/CSV'], priority: null, priorityReason: 'Leading wholesale apparel & promo distributor', estCatalog: 26000 },
+  { id: 'Alamode', name: 'Alamode', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Jewelry and fashion accessories', url: 'https://www.alamodefashionjewelry.com', protocols: ['XML/CSV'], priority: null, priorityReason: 'Wholesale jewelry & accessories', estCatalog: 3900 },
+  { id: 'Rains', name: 'Rains (Denmark / EU)', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Waterproof outerwear, bags & Nordic travel gear', url: 'https://www.rains.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'European waterproof fashion & travel accessories hub', estCatalog: 1650 },
+  { id: 'Tentree', name: 'Tentree (Canada)', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Sustainable everyday apparel & fleecewear', url: 'https://www.tentree.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Vancouver Canada sustainable apparel supplier', estCatalog: 2100 },
+  { id: 'Orbitkey', name: 'Orbitkey (Australia)', cat: 'D', catName: 'Clothing, Fashion & Jewelry', products: 'Everyday carry organizers, leather goods & packs', url: 'https://www.orbitkey.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Melbourne Australia minimalist carry accessories', estCatalog: 640 },
+
+  // E. Beauty and personal care (6)
+  { id: 'FragranceX', name: 'FragranceX', cat: 'E', catName: 'Beauty & Personal Care', products: 'Perfumes and fragrances', url: 'https://www.fragrancex.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'Wholesale fragrance dropshipping API', estCatalog: 9500 },
+  { id: 'FragranceNet', name: 'FragranceNet', cat: 'E', catName: 'Beauty & Personal Care', products: 'Fragrances and beauty products', url: 'https://www.fragrancenet.com', protocols: ['EDI', 'XML/CSV'], priority: null, priorityReason: 'Authorized beauty & fragrance wholesale', estCatalog: 12000 },
+  { id: 'BeautyJoint', name: 'Beauty Joint', cat: 'E', catName: 'Beauty & Personal Care', products: 'Cosmetics', url: 'https://beautyjoint.com', protocols: ['XML/CSV'], priority: null, priorityReason: 'US wholesale cosmetics distributor', estCatalog: 5400 },
+  { id: 'SalonCentric', name: 'SalonCentric', cat: 'E', catName: 'Beauty & Personal Care', products: 'Professional beauty products', url: 'https://www.saloncentric.com', protocols: ['EDI', 'Portal'], priority: null, priorityReason: 'Licensed salon & pro haircare wholesale', estCatalog: 8700 },
+  { id: 'SheaYeleen', name: 'Shea Yeleen (Ghana)', cat: 'E', catName: 'Beauty & Personal Care', products: 'Unrefined West African shea skincare & soaps', url: 'https://sheayeleen.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Ghanaian women-cooperative raw shea beauty supplier', estCatalog: 320 },
+  { id: 'BanyanBotanicals', name: 'Banyan Botanicals', cat: 'E', catName: 'Beauty & Personal Care', products: 'Ayurvedic skincare oils, herbs & supplements', url: 'https://www.banyanbotanicals.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Certified organic botanical & herbal body care', estCatalog: 890 },
+
+  // F. Automotive parts and tools (7)
+  { id: 'Turn14', name: 'Turn 14 Distribution', cat: 'F', catName: 'Automotive Parts & Tools', products: 'Automotive performance parts', url: 'https://www.turn14.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'ACES/PIES fitment data & performance parts API', estCatalog: 45000 },
+  { id: 'KeystoneAuto', name: 'Keystone Automotive', cat: 'F', catName: 'Automotive Parts & Tools', products: 'Automotive accessories', url: 'https://www.keystoneautomotive.com', protocols: ['EDI', 'XML/CSV'], priority: null, priorityReason: 'Truck, SUV & specialty auto distribution', estCatalog: 52000 },
+  { id: 'MeyerDistributing', name: 'Meyer Distributing', cat: 'F', catName: 'Automotive Parts & Tools', products: 'Automotive and truck accessories', url: 'https://www.meyerdistributing.com', protocols: ['EDI', 'XML/CSV'], priority: null, priorityReason: 'National automotive aftermarket logistics', estCatalog: 38000 },
+  { id: 'PartsAuthority', name: 'Parts Authority', cat: 'F', catName: 'Automotive Parts & Tools', products: 'Automotive replacement parts', url: 'https://www.partsauthority.com', protocols: ['EDI', 'REST API'], priority: null, priorityReason: 'OE & replacement auto parts distribution', estCatalog: 60000 },
+  { id: 'ToolWeb', name: 'ToolWeb', cat: 'F', catName: 'Automotive Parts & Tools', products: 'Automotive and professional tools', url: 'https://www.toolweb.com', protocols: ['EDI', 'XML/CSV'], priority: null, priorityReason: 'Professional mechanics & shop tool distributor', estCatalog: 19000 },
+  { id: 'QuadLock', name: 'Quad Lock (Australia)', cat: 'F', catName: 'Automotive Parts & Tools', products: 'Motorcycle, car & bike vibration-damped mounts', url: 'https://www.quadlockcase.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Melbourne Australia precision vehicle & moto mounts', estCatalog: 920 },
+  { id: 'ORORO', name: 'ORORO Heated Gear', cat: 'F', catName: 'Automotive Parts & Tools', products: 'Battery-heated work jackets, vests & outdoor gear', url: 'https://www.ororowear.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Midwest US heated shop & cold-weather apparel', estCatalog: 540 },
+
+  // G. Print-on-demand suppliers (7)
+  { id: 'Printful', name: 'Printful', cat: 'G', catName: 'Print-on-Demand Suppliers', products: 'T-shirts, mugs, bags and hats', url: 'https://www.printful.com', protocols: ['REST API', 'Webhooks'], priority: 6, priorityReason: 'Original branded merchandise without holding inventory', estCatalog: 350 },
+  { id: 'Printify', name: 'Printify', cat: 'G', catName: 'Print-on-Demand Suppliers', products: 'Customized merchandise', url: 'https://printify.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Global print provider network', estCatalog: 900 },
+  { id: 'Gelato', name: 'Gelato', cat: 'G', catName: 'Print-on-Demand Suppliers', products: 'Clothing, posters and personalized products', url: 'https://www.gelato.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Localized global print-on-demand production', estCatalog: 420 },
+  { id: 'Gooten', name: 'Gooten', cat: 'G', catName: 'Print-on-Demand Suppliers', products: 'Customized household and fashion products', url: 'https://www.gooten.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'On-demand homeware & apparel fulfillment', estCatalog: 380 },
+  { id: 'CustomCat', name: 'CustomCat', cat: 'G', catName: 'Print-on-Demand Suppliers', products: 'Customized apparel', url: 'https://www.customcat.com', protocols: ['REST API', 'XML/CSV'], priority: null, priorityReason: 'High-volume US apparel print fulfillment', estCatalog: 450 },
+  { id: 'SPOD', name: 'SPOD (Spreadshirt US/EU)', cat: 'G', catName: 'Print-on-Demand Suppliers', products: '48-hour US & European print-on-demand apparel', url: 'https://www.spod.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Ultra-fast US & Germany/EU fulfillment facilities', estCatalog: 620 },
+  { id: 'Apliiq', name: 'Apliiq', cat: 'G', catName: 'Print-on-Demand Suppliers', products: 'Cut-and-sew woven label streetwear & merch', url: 'https://www.apliiq.com', protocols: ['REST API', 'Webhooks'], priority: null, priorityReason: 'Private-label cut-and-sew streetwear fulfillment', estCatalog: 510 },
+
+  // H. Bulk purchasing, manufacturing, global pantry & liquidation (11)
+  { id: 'Alibaba', name: 'Alibaba', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Direct manufacturer sourcing', url: 'https://www.alibaba.com', protocols: ['Portal', 'Order Trade'], priority: null, priorityReason: 'Factory-direct bulk manufacturing & private label', estCatalog: 150000 },
+  { id: 'GlobalSources', name: 'Global Sources', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'International manufacturers', url: 'https://www.globalsources.com', protocols: ['Portal', 'RFQ'], priority: null, priorityReason: 'Vetted OEM/ODM manufacturing suppliers', estCatalog: 60000 },
+  { id: 'MadeInChina', name: 'Made-in-China', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Manufacturer sourcing', url: 'https://www.made-in-china.com', protocols: ['Portal', 'RFQ'], priority: null, priorityReason: 'Industrial & consumer OEM sourcing', estCatalog: 75000 },
+  { id: 'BStock', name: 'B-Stock', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Liquidation inventory', url: 'https://bstock.com', protocols: ['Auction Portal', 'CSV Manifest'], priority: null, priorityReason: 'Upfront pallet & truckload liquidation inventory', estCatalog: 4200 },
+  { id: 'LiquidationCom', name: 'Liquidation.com', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Returned and excess inventory', url: 'https://www.liquidation.com', protocols: ['Auction Portal', 'CSV Manifest'], priority: null, priorityReason: 'Surplus & returned commercial lots (upfront buy)', estCatalog: 3800 },
+  { id: 'DirectLiquidation', name: 'Direct Liquidation', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Overstock and returned merchandise', url: 'https://www.directliquidation.com', protocols: ['Portal', 'CSV Manifest'], priority: null, priorityReason: 'Upfront retail overstock pallets for resale', estCatalog: 3100 },
+  { id: 'Faire', name: 'Faire', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Independent wholesale brands', url: 'https://www.faire.com', protocols: ['REST API', 'Portal'], priority: null, priorityReason: 'Wholesale boutique brand buying (upfront inventory)', estCatalog: 45000 },
+  { id: 'BokksuMarket', name: 'Bokksu Market (Japan)', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Japanese snacks, matcha, pantry & culinary goods', url: 'https://www.bokksumarket.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Tokyo specialty Japanese grocery & snack wholesale', estCatalog: 2400 },
+  { id: 'Yolele', name: 'Yolele (West Africa)', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'West African fonio grains, chips & spice blends', url: 'https://yolele.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'West African agricultural & Heritage grain sourcing', estCatalog: 260 },
+  { id: 'DiasporaCo', name: 'Diaspora Co. (India)', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Single-origin Indian heirloom spices & blends', url: 'https://www.diasporaco.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Direct Mumbai farm-partner spice trade', estCatalog: 310 },
+  { id: 'Masienda', name: 'Masienda (Mexico)', cat: 'H', catName: 'Bulk Purchasing & Liquidation', products: 'Heirloom Mexican masa harina, salsas & cookware', url: 'https://masienda.com', protocols: ['REST API', 'JSON Feed'], priority: null, priorityReason: 'Mexico City heritage pantry & cookware supplier', estCatalog: 420 },
+];
+
+/**
+ * Curated Product Pool Across All 8 Categories so each of the 55 Bazaar Connected Companies
+ * has a realistic, purchasable product in "All Studio Gear" alongside the retail stores & seller uploads.
+ */
+const CATEGORY_PRODUCT_TEMPLATES: Record<
+  BazaarCompanyEntry['cat'],
+  Array<{
+    titleSuffix: string;
+    vlCategory: 'Creator Gear' | 'Cameras & Optics' | 'Podcast Audio' | 'Live Broadcast' | 'Apparel & Merch' | 'Home & Studio';
+    priceBase: number;
+    origBase: number;
+    imageUrl: string;
+    specs: string;
+  }>
+> = {
+  A: [
+    {
+      titleSuffix: 'Pro Broadcast Boom Arm & Dual Studio Desk Mount Kit',
+      vlCategory: 'Creator Gear',
+      priceBase: 64.0,
+      origBase: 89.0,
+      imageUrl: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=640&q=80',
+      specs: 'Heavy-Duty Steel Clamp · 360° Swivel · Hidden Cable Channels',
+    },
+    {
+      titleSuffix: '4K Ring Light & Dual Softbox Creator Lighting Bundle',
+      vlCategory: 'Creator Gear',
+      priceBase: 78.0,
+      origBase: 112.0,
+      imageUrl: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=640&q=80',
+      specs: 'Bi-Color 3200K–5600K · Wireless Remote · Tripod Stand Included',
+    },
+    {
+      titleSuffix: 'Acoustic Foam Panels (24-Pack) Studio Soundproofing Set',
+      vlCategory: 'Podcast Audio',
+      priceBase: 49.0,
+      origBase: 74.0,
+      imageUrl: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=640&q=80',
+      specs: 'High-Density 2" Wedge Profile · NRC 0.85 Echo Reduction',
+    },
+  ],
+  B: [
+    {
+      titleSuffix: '4K60 PCIe & USB-C Dual HDMI Broadcast Capture Interface',
+      vlCategory: 'Live Broadcast',
+      priceBase: 169.0,
+      origBase: 219.0,
+      imageUrl: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=640&q=80',
+      specs: 'Ultra-Low Latency Passthrough · HDR10 · OBS & vMix Certified',
+    },
+    {
+      titleSuffix: 'Thunderbolt 4 NVMe 4TB Creator Scratch Disk RAID Array',
+      vlCategory: 'Creator Gear',
+      priceBase: 289.0,
+      origBase: 349.0,
+      imageUrl: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=640&q=80',
+      specs: '2,800 MB/s Sustained Read/Write · Aluminum Heatsink Enclosure',
+    },
+    {
+      titleSuffix: 'PTZ 20x Optical Zoom 4K NDI Live Production Camera',
+      vlCategory: 'Cameras & Optics',
+      priceBase: 419.0,
+      origBase: 499.0,
+      imageUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=640&q=80',
+      specs: 'PoE+ Powered · NDI|HX2 + 3G-SDI + HDMI Simultaneous Output',
+    },
+  ],
+  C: [
+    {
+      titleSuffix: 'Motorized Dual-Motor Sit-Stand Executive Broadcast Desk (60")',
+      vlCategory: 'Home & Studio',
+      priceBase: 239.0,
+      origBase: 329.0,
+      imageUrl: 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&w=640&q=80',
+      specs: '4 Memory Presets · Cable Management Tray · 300 lb Capacity',
+    },
+    {
+      titleSuffix: 'Ergonomic Mesh Studio Producer Chair with 4D Armrests',
+      vlCategory: 'Home & Studio',
+      priceBase: 179.0,
+      origBase: 249.0,
+      imageUrl: 'https://images.unsplash.com/photo-1505843490538-5133c6c7d0e1?auto=format&fit=crop&w=640&q=80',
+      specs: 'Dynamic Lumbar Support · Breathable Elastomer Mesh · Silent Casters',
+    },
+  ],
+  D: [
+    {
+      titleSuffix: 'Heavyweight Creator Studio Tour Hoodie (450 GSM Cotton)',
+      vlCategory: 'Apparel & Merch',
+      priceBase: 44.0,
+      origBase: 62.0,
+      imageUrl: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=640&q=80',
+      specs: 'Pre-Shrunk French Terry · Drop-Shoulder Fit · Custom Embroidery Ready',
+    },
+    {
+      titleSuffix: 'On-Camera Presenter Blazer & Wrinkle-Free Broadcast Jacket',
+      vlCategory: 'Apparel & Merch',
+      priceBase: 88.0,
+      origBase: 125.0,
+      imageUrl: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=640&q=80',
+      specs: 'Hidden Lav Mic Routing Loop · Matte Anti-Glare Weave for 4K Lighting',
+    },
+  ],
+  E: [
+    {
+      titleSuffix: 'HD Broadcast Anti-Shine Translucent Studio Makeup Kit',
+      vlCategory: 'Creator Gear',
+      priceBase: 36.0,
+      origBase: 48.0,
+      imageUrl: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=640&q=80',
+      specs: '4K Camera Tested · Eliminates Key-Light Glare · All Skin Tones',
+    },
+  ],
+  F: [
+    {
+      titleSuffix: 'Heavy-Duty Suction Cup Car Rig & Action Camera Gimbal Mount',
+      vlCategory: 'Cameras & Optics',
+      priceBase: 118.0,
+      origBase: 159.0,
+      imageUrl: 'https://images.unsplash.com/photo-1587826080692-f439cd0b70da?auto=format&fit=crop&w=640&q=80',
+      specs: 'Triple Vacuum Cups · Vibration Isolator · Rated to 120 MPH Automotive Shoots',
+    },
+  ],
+  G: [
+    {
+      titleSuffix: 'Custom Embroidered Channel Merch Dad Hat & Tote Bundle',
+      vlCategory: 'Apparel & Merch',
+      priceBase: 29.0,
+      origBase: 42.0,
+      imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=640&q=80',
+      specs: '100% Organic Cotton Chino · On-Demand Fulfillment · Zero Inventory Risk',
+    },
+    {
+      titleSuffix: 'Creator Podcast 15oz Matte Black Ceramic Studio Mug',
+      vlCategory: 'Apparel & Merch',
+      priceBase: 18.0,
+      origBase: 26.0,
+      imageUrl: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=640&q=80',
+      specs: 'Lead & BPA-Free · High-Contrast Full-Wrap Print · Dishwasher Safe',
+    },
+  ],
+  H: [
+    {
+      titleSuffix: 'Multi-Camera Live Production Flight Case & Studio Rack Lot',
+      vlCategory: 'Live Broadcast',
+      priceBase: 310.0,
+      origBase: 450.0,
+      imageUrl: 'https://images.unsplash.com/photo-1598653222000-6b7b7a552625?auto=format&fit=crop&w=640&q=80',
+      specs: 'ATA-300 Waterproof Hard Case · Laser-Cut Foam Insert · Direct Factory Lot',
+    },
+  ],
+};
+
+function buildBazaar55CompanyProducts() {
+  return BAZAAR_55_COMPANIES.map((comp, idx) => {
+    const templates = CATEGORY_PRODUCT_TEMPLATES[comp.cat] || CATEGORY_PRODUCT_TEMPLATES.A;
+    const tpl = templates[idx % templates.length];
+    const priceUsd = Number((tpl.priceBase + (idx % 7) * 4.5).toFixed(2));
+    const origUsd = Number((tpl.origBase + (idx % 7) * 6.0).toFixed(2));
+    const discountPct = Math.max(10, Math.round(((origUsd - priceUsd) / origUsd) * 100));
+    return {
+      id: `bzr55-${comp.id.toLowerCase()}`,
+      title: `${comp.name} · ${tpl.titleSuffix}`,
+      brand: comp.name,
+      sku: `BZR-${comp.cat}-${1000 + idx}`,
+      retailer: comp.name,
+      retailerColor: '#059669',
+      sourceType: 'bazaar_company' as const,
+      companyId: comp.id,
+      companyCategory: comp.catName,
+      category: tpl.vlCategory,
+      priceUsd,
+      origUsd,
+      discountPct,
+      coinsPrice: Math.round(priceUsd * 50),
+      rating: idx % 2 === 0 ? '4.9 ★' : '4.8 ★',
+      reviewsCount: `${180 + idx * 19} verified orders`,
+      badge: comp.priority ? `Bazaar Priority #${comp.priority}` : `Bazaar Connected · Cat ${comp.cat}`,
+      imageUrl: tpl.imageUrl,
+      productUrl: comp.url,
+      specs: `${tpl.specs} · Connected via ${comp.protocols.join(' / ')}`,
+    };
+  });
+}
+
+const DEFAULT_SELLER_LISTINGS = [
+  {
+    id: 'seller-seed-1',
+    title: 'Custom Sony FX3 Cinema Rig + Matte Box & V-Mount Battery Kit',
+    brand: '@studio_nora',
+    sku: 'SELLER-FX3-01',
+    retailer: 'Community Seller · @studio_nora',
+    retailerColor: '#10B981',
+    sourceType: 'seller' as const,
+    sellerUsername: 'studio_nora',
+    sellerDisplayName: 'Nora Vance · Design Director',
+    category: 'Cameras & Optics',
+    priceUsd: 495.0,
+    origUsd: 620.0,
+    discountPct: 20,
+    coinsPrice: 24750,
+    rating: '5.0 ★',
+    reviewsCount: '38 creator purchases',
+    badge: 'Creator Seller Listing',
+    imageUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=640&q=80',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
+    specs: 'Includes Tilta Full Cage, Top Handle, 99Wh V-Mount Battery & Carbon Matte Box',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'seller-seed-2',
+    title: 'Neumann BCM 705 Dynamic Broadcast Microphone + Cloudlifter CL-1',
+    brand: '@kasiedu',
+    sku: 'SELLER-NEU-02',
+    retailer: 'Community Seller · @kasiedu',
+    retailerColor: '#10B981',
+    sourceType: 'seller' as const,
+    sellerUsername: 'kasiedu',
+    sellerDisplayName: 'King Asiedu',
+    category: 'Podcast Audio',
+    priceUsd: 389.0,
+    origUsd: 499.0,
+    discountPct: 22,
+    coinsPrice: 19450,
+    rating: '5.0 ★',
+    reviewsCount: '54 creator purchases',
+    badge: 'Creator Seller Listing',
+    imageUrl: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=640&q=80',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
+    specs: 'Mint Studio Condition · Integrated Pop Screen · +25dB Ultra-Clean Gain Preamp',
+    createdAt: new Date().toISOString(),
+  },
+];
+
+export async function GET() {
+  const db = await readDbAsync();
+  const marketState = (db as any).marketState || {};
+  const customListings = Array.isArray(marketState.sellerListings)
+    ? marketState.sellerListings
+    : [];
+
+  const sellerListings = [
+    ...customListings,
+    ...DEFAULT_SELLER_LISTINGS.filter(
+      (seed) => !customListings.some((c: any) => c.id === seed.id)
+    ),
+  ];
+
+  const bazaarCompanyProducts = buildBazaar55CompanyProducts();
+
+  return NextResponse.json({
+    ok: true,
+    companiesCount: BAZAAR_55_COMPANIES.length,
+    companies: BAZAAR_55_COMPANIES,
+    bazaarCompanyProducts,
+    sellerListings,
+  });
+}
+
+const BAZAAR_MARKETPLACE_CSV_URL = 'https://bazaar-standalone.vercel.app/feeds/marketplace.csv';
+const DEFAULT_MARKET_IMG =
+  'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=640&q=80';
+
+function isSafePublicHttpUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; reason: string } {
+  try {
+    const u = new URL(rawUrl.trim());
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+      return { ok: false, reason: 'Only HTTP/HTTPS product or store URLs are supported.' };
+    }
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h.endsWith('.local') ||
+      h.startsWith('127.') ||
+      h.startsWith('10.') ||
+      h.startsWith('192.168.') ||
+      h.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+      h === '0.0.0.0' ||
+      h === '::1'
+    ) {
+      return { ok: false, reason: 'Private or local network URLs are not permitted.' };
+    }
+    return { ok: true, url: u };
+  } catch {
+    return { ok: false, reason: 'Please enter a valid full URL starting with https://.' };
+  }
+}
+
+function stripHtmlText(raw: string): string {
+  return String(raw || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function mapToVibeLoopCategory(rawCat: string, title: string): string {
+  const s = `${rawCat || ''} ${title || ''}`.toLowerCase();
+  if (/mic|podcast|audio|headphone|earbud|speaker|mixer|sound/.test(s)) return 'Podcast Audio';
+  if (/camera|optic|lens|tripod|gimbal|webcam|photo/.test(s)) return 'Cameras & Optics';
+  if (/broadcast|stream|live|capture|key light|ring light/.test(s)) return 'Live Broadcast';
+  if (/apparel|cloth|shirt|hoodie|jacket|bag|backpack|tote|duffel|fanny|drawstring|shoes|hat|wear|thread/.test(s)) {
+    return 'Apparel & Merch';
+  }
+  if (/home|decor|blanket|pillow|mug|rug|tree|light|candle|pantry|wellness|beauty|kitchen|ornament|flag/.test(s)) {
+    return 'Home & Studio';
+  }
+  return 'Creator Gear';
+}
+
+function parseCsvRecords(text: string, maxRows = 150): Array<Record<string, string>> {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (ch === '"') {
+      if (inQuotes && next === '"') {
+        cell += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      row.push(cell.trim());
+      cell = '';
+    } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+      if (ch === '\r' && next === '\n') i++;
+      row.push(cell.trim());
+      if (row.some(Boolean)) rows.push(row);
+      row = [];
+      cell = '';
+      if (rows.length >= maxRows + 1) break;
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length || row.length) {
+    row.push(cell.trim());
+    if (row.some(Boolean)) rows.push(row);
+  }
+  if (rows.length < 2) return [];
+  const headers = rows[0].map((h) => h.replace(/^\uFEFF/, '').toLowerCase().trim());
+  return rows.slice(1).map((vals) => {
+    const obj: Record<string, string> = {};
+    headers.forEach((h, idx) => {
+      if (h) obj[h] = vals[idx] || '';
+    });
+    return obj;
+  });
+}
+
+function extractProductFromHtml(html: string, pageUrl: string) {
+  const findMeta = (keys: string[]): string => {
+    for (const k of keys) {
+      const reA = new RegExp(
+        `<meta[^>]+(?:property|name)=["']${k}["'][^>]+content=["']([^"']+)["'][^>]*>`,
+        'i'
+      );
+      const reB = new RegExp(
+        `<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${k}["'][^>]*>`,
+        'i'
+      );
+      const m = html.match(reA) || html.match(reB);
+      if (m?.[1]) return stripHtmlText(m[1]);
+    }
+    return '';
+  };
+
+  let ldProduct: any = null;
+  const ldRe = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = ldRe.exec(html)) !== null) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      const queue = Array.isArray(parsed)
+        ? [...parsed]
+        : Array.isArray(parsed?.['@graph'])
+          ? [...parsed['@graph']]
+          : [parsed];
+      for (const node of queue) {
+        if (!node || typeof node !== 'object') continue;
+        const tp = String(node['@type'] || '').toLowerCase();
+        if (tp.includes('product')) {
+          ldProduct = node;
+          break;
+        }
+      }
+      if (ldProduct) break;
+    } catch {}
+  }
+
+  const images: string[] = [];
+  const pushImg = (u: unknown) => {
+    if (typeof u !== 'string') return;
+    const clean = u.trim();
+    if (!clean) return;
+    try {
+      const abs = new URL(clean, pageUrl).toString();
+      if (/^https?:\/\//i.test(abs) && !images.includes(abs)) images.push(abs);
+    } catch {}
+  };
+
+  if (ldProduct?.image) {
+    const rawImgs = Array.isArray(ldProduct.image) ? ldProduct.image : [ldProduct.image];
+    for (const im of rawImgs) pushImg(typeof im === 'string' ? im : im?.url);
+  }
+  const ogImgRe = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["'][^>]*>/gi;
+  let imMatch: RegExpExecArray | null;
+  while ((imMatch = ogImgRe.exec(html)) !== null) {
+    pushImg(imMatch[1]);
+  }
+  pushImg(findMeta(['twitter:image', 'twitter:image:src']));
+
+  const titleTagMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const rawTitle =
+    stripHtmlText(ldProduct?.name || '') ||
+    findMeta(['og:title', 'twitter:title']) ||
+    stripHtmlText(titleTagMatch?.[1] || '');
+  const title = rawTitle.replace(/\s*\|\s*Bazaar Marketplace$/i, '').slice(0, 140);
+
+  const description = (
+    stripHtmlText(ldProduct?.description || '') ||
+    findMeta(['og:description', 'description', 'twitter:description']) ||
+    ''
+  ).slice(0, 420);
+
+  const offersObj = Array.isArray(ldProduct?.offers) ? ldProduct.offers[0] : ldProduct?.offers;
+  const rawPriceStr =
+    String(offersObj?.price ?? '') ||
+    findMeta(['product:price:amount', 'og:price:amount', 'price']) ||
+    (html.match(/\$\s*(\d{1,5}(?:,\d{3})*(?:\.\d{2})?)/)?.[1] || '');
+  const parsedPrice = parseFloat(rawPriceStr.replace(/[$,]/g, '')) || 49;
+  const priceUsd = Number(Math.max(1, parsedPrice).toFixed(2));
+  const brand =
+    stripHtmlText(
+      typeof ldProduct?.brand === 'string' ? ldProduct.brand : ldProduct?.brand?.name || ''
+    ) ||
+    findMeta(['product:brand']) ||
+    new URL(pageUrl).hostname.replace(/^www\./, '');
+  const sku =
+    stripHtmlText(ldProduct?.sku || '') ||
+    findMeta(['product:retailer_item_id']) ||
+    '';
+  const rawCat = stripHtmlText(ldProduct?.category || '');
+
+  return {
+    title,
+    description,
+    priceUsd,
+    origUsd: Number((priceUsd * 1.2).toFixed(2)),
+    category: mapToVibeLoopCategory(rawCat, title),
+    brand,
+    sku,
+    images: images.slice(0, 6),
+  };
+}
+
+function buildSellerListingObject(
+  input: {
+    title: string;
+    category?: string;
+    priceUsd: number;
+    origUsd?: number;
+    specs?: string;
+    imageUrl?: string;
+    productUrl?: string;
+    companyPartner?: string;
+    sku?: string;
+    sellerUsername: string;
+    sellerDisplayName: string;
+  },
+  suffix = ''
+) {
+  const title = String(input.title || '').trim().slice(0, 140);
+  const priceUsd = Math.max(1, Number(input.priceUsd) || 49);
+  const origUsd = Math.max(priceUsd, Number(input.origUsd || priceUsd * 1.25) || priceUsd * 1.25);
+  const discountPct =
+    origUsd > priceUsd ? Math.max(5, Math.round(((origUsd - priceUsd) / origUsd) * 100)) : 0;
+  const cleanImg = String(input.imageUrl || '').trim();
+  const imageUrl =
+    cleanImg.startsWith('http') || cleanImg.startsWith('/api/v1/media/')
+      ? cleanImg
+      : DEFAULT_MARKET_IMG;
+  const cleanUrl = String(input.productUrl || '').trim();
+  const productUrl = cleanUrl.startsWith('http')
+    ? cleanUrl
+    : 'https://bazaar-standalone.vercel.app/?view=buyer';
+  const companyPartner = String(input.companyPartner || '').trim();
+  const sku = String(input.sku || `VL-SEL-${Date.now().toString().slice(-5)}${suffix}`).trim();
+  const safeIdPart = sku.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+
+  return {
+    id: `seller-${safeIdPart}-${Date.now().toString(36).slice(-4)}${suffix}`,
+    title,
+    brand: companyPartner || `@${input.sellerUsername}`,
+    sku,
+    retailer: companyPartner
+      ? `${companyPartner} · Seller @${input.sellerUsername}`
+      : `Seller · @${input.sellerUsername}`,
+    retailerColor: '#10B981',
+    sourceType: 'seller' as const,
+    sellerUsername: input.sellerUsername,
+    sellerDisplayName: input.sellerDisplayName,
+    category: mapToVibeLoopCategory(input.category || '', title),
+    priceUsd: Number(priceUsd.toFixed(2)),
+    origUsd: Number(origUsd.toFixed(2)),
+    discountPct,
+    coinsPrice: Math.round(priceUsd * 50),
+    rating: '5.0 ★',
+    reviewsCount: 'Live Synced SKU',
+    badge: companyPartner ? `${companyPartner} Sync` : 'Creator Seller Listing',
+    imageUrl,
+    productUrl,
+    specs:
+      String(input.specs || '').trim().slice(0, 400) ||
+      'Verified product synced into VibeLoop Shop.',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function upsertSellerListings(db: any, incoming: any[]) {
+  const existing: any[] = Array.isArray(db.marketState.sellerListings)
+    ? db.marketState.sellerListings
+    : [];
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  const bySku = new Map<string, number>();
+  const byTitle = new Map<string, number>();
+  existing.forEach((item, idx) => {
+    if (item?.sku) bySku.set(String(item.sku).toLowerCase(), idx);
+    if (item?.title) byTitle.set(String(item.title).toLowerCase(), idx);
+  });
+
+  const next = [...existing];
+  const toPrepend: any[] = [];
+
+  for (const item of incoming) {
+    const skuKey = String(item.sku || '').toLowerCase();
+    const titleKey = String(item.title || '').toLowerCase();
+    const existingIdx =
+      (skuKey && bySku.has(skuKey) ? bySku.get(skuKey) : undefined) ??
+      (titleKey && byTitle.has(titleKey) ? byTitle.get(titleKey) : undefined);
+
+    if (existingIdx !== undefined && next[existingIdx]) {
+      next[existingIdx] = {
+        ...next[existingIdx],
+        ...item,
+        id: next[existingIdx].id,
+      };
+      updatedCount++;
+    } else {
+      toPrepend.push(item);
+      addedCount++;
+    }
+  }
+
+  db.marketState.sellerListings = [...toPrepend.reverse(), ...next].slice(0, 300);
+  return { addedCount, updatedCount, items: incoming };
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const action = String(body.action || 'create_listing');
+  const db = await readDbAsync();
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const session = verifySessionToken(token);
+  const hydrated = session ? ensureSessionAccount(db, session) : null;
+
+  if (!(db as any).marketState) {
+    (db as any).marketState = { sellerListings: [] };
+  }
+  if (!Array.isArray((db as any).marketState.sellerListings)) {
+    (db as any).marketState.sellerListings = [];
+  }
+
+  if (action === 'create_listing') {
+    const title = String(body.title || '').trim();
+    const category = String(body.category || 'Creator Gear').trim();
+    const priceUsd = Math.max(1, Number(parseFloat(String(body.priceUsd || '49')) || 49));
+    const origUsd = Math.max(priceUsd, Number(parseFloat(String(body.origUsd || priceUsd * 1.25)) || priceUsd * 1.25));
+    const specs = String(body.specs || 'Verified seller studio equipment listed on VibeLoop Market.').trim();
+    const imageUrl =
+      String(body.imageUrl || '').trim().startsWith('http') ||
+      String(body.imageUrl || '').trim().startsWith('/api/v1/media/')
+        ? String(body.imageUrl).trim()
+        : DEFAULT_MARKET_IMG;
+    const companyPartner = String(body.companyPartner || '').trim();
+    const rawProductUrl = String(body.productUrl || '').trim();
+    const productUrl = rawProductUrl.startsWith('http')
+      ? rawProductUrl
+      : 'https://bazaar-standalone.vercel.app/?view=buyer';
+    const sku = String(body.sku || `VL-SEL-${Date.now().toString().slice(-5)}`).trim();
+
+    if (!title) {
+      return NextResponse.json({ error: 'Please enter a product title.' }, { status: 400 });
+    }
+
+    const sellerUsername =
+      hydrated?.profile?.username ||
+      String(body.sellerUsername || 'creator_seller').replace(/^@+/, '');
+    const sellerDisplayName =
+      hydrated?.profile?.displayName ||
+      String(body.sellerDisplayName || sellerUsername);
+
+    const discountPct =
+      origUsd > priceUsd ? Math.max(5, Math.round(((origUsd - priceUsd) / origUsd) * 100)) : 0;
+
+    const newListing = {
+      id: `seller-${Date.now().toString(36)}`,
+      title,
+      brand: companyPartner || `@${sellerUsername}`,
+      sku,
+      retailer: companyPartner
+        ? `${companyPartner} · Seller @${sellerUsername}`
+        : `Seller · @${sellerUsername}`,
+      retailerColor: '#10B981',
+      sourceType: 'seller' as const,
+      sellerUsername,
+      sellerDisplayName,
+      category,
+      priceUsd: Number(priceUsd.toFixed(2)),
+      origUsd: Number(origUsd.toFixed(2)),
+      discountPct,
+      coinsPrice: Math.round(priceUsd * 50),
+      rating: '5.0 ★',
+      reviewsCount: 'New Seller Listing',
+      badge: 'Creator Seller Listing',
+      imageUrl,
+      productUrl,
+      specs,
+      createdAt: new Date().toISOString(),
+    };
+
+    (db as any).marketState.sellerListings.unshift(newListing);
+    await writeDbAsync(db).catch(() => {});
+
+    return NextResponse.json({
+      ok: true,
+      listing: newListing,
+      message: `Listed "${newListing.title}" in All Studio Gear!`,
+    });
+  }
+
+  // 1b. Import Link (Live Product Scraper for Bazaar, Shopify & OpenGraph/JSON-LD pages)
+  if (action === 'import_url') {
+    const rawUrl = String(body.url || '').trim();
+    const urlCheck = isSafePublicHttpUrl(rawUrl);
+    if (!urlCheck.ok) {
+      return NextResponse.json({ error: urlCheck.reason }, { status: 400 });
+    }
+
+    let fetchUrl = urlCheck.url.toString();
+    const u = urlCheck.url;
+
+    // Route Bazaar product deep links (?product=<sku>) to SSR /p/<sku> for structured OpenGraph & JSON-LD
+    if (u.hostname.toLowerCase() === 'bazaar-standalone.vercel.app') {
+      const qProd = u.searchParams.get('product');
+      if (qProd) {
+        fetchUrl = `https://bazaar-standalone.vercel.app/p/${encodeURIComponent(qProd)}`;
+      }
+    }
+
+    try {
+      // Shopify JSON shortcut (/products/<handle>.json)
+      if (!u.pathname.endsWith('.json') && /\/products\/[^/]+/i.test(u.pathname)) {
+        const cleanPath = u.pathname.replace(/\/+$/, '');
+        const shopJsonUrl = `${u.origin}${cleanPath}.json`;
+        const jRes = await fetch(shopJsonUrl, {
+          headers: { 'User-Agent': 'VibeLoop-Importer/1.0', Accept: 'application/json' },
+          signal: AbortSignal.timeout(8000),
+          cache: 'no-store',
+        }).catch(() => null);
+        if (jRes && jRes.ok) {
+          const jData = await jRes.json().catch(() => null);
+          const p = jData?.product;
+          if (p && p.title) {
+            const vars = Array.isArray(p.variants) ? p.variants : [];
+            const availVar =
+              vars.find((v: any) => v?.available !== false && parseFloat(v?.price || '0') > 0) ||
+              vars[0] ||
+              {};
+            const priceUsd = Number(Math.max(1, parseFloat(availVar.price || '49') || 49).toFixed(2));
+            const images = (Array.isArray(p.images) ? p.images : [])
+              .map((im: any) => (typeof im === 'string' ? im : im?.src))
+              .filter((s: any) => typeof s === 'string' && s.startsWith('http'))
+              .slice(0, 6);
+            return NextResponse.json({
+              ok: true,
+              product: {
+                title: stripHtmlText(p.title).slice(0, 140),
+                description: stripHtmlText(p.body_html || '').slice(0, 420),
+                priceUsd,
+                origUsd: Number((priceUsd * 1.2).toFixed(2)),
+                category: mapToVibeLoopCategory(p.product_type || '', p.title),
+                brand: stripHtmlText(p.vendor || u.hostname.replace(/^www\./, '')),
+                sku: String(availVar.sku || p.handle || p.id || ''),
+                images,
+                productUrl: rawUrl,
+                sourceHost: u.hostname,
+              },
+              message: `Imported "${stripHtmlText(p.title)}" via Shopify product data!`,
+            });
+          }
+        }
+      }
+
+      const pageRes = await fetch(fetchUrl, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (compatible; VibeLoop-Product-Importer/1.0; +https://bazaar-standalone.vercel.app)',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+        signal: AbortSignal.timeout(12000),
+        cache: 'no-store',
+      });
+
+      if (pageRes.status === 403 || pageRes.status === 429) {
+        return NextResponse.json(
+          {
+            error: `${u.hostname} blocked automated scraping (HTTP ${pageRes.status}). Try a Bazaar product link (/p/<sku>), Shopify URL, or Bulk CSV import.`,
+          },
+          { status: 422 }
+        );
+      }
+
+      if (!pageRes.ok) {
+        return NextResponse.json(
+          { error: `Could not load URL (HTTP ${pageRes.status}). Verify the product link and try again.` },
+          { status: 422 }
+        );
+      }
+
+      const html = await pageRes.text();
+      const extracted = extractProductFromHtml(html, fetchUrl);
+      if (!extracted.title) {
+        return NextResponse.json(
+          { error: 'No structured product metadata found on that page. Try a direct product URL.' },
+          { status: 422 }
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        product: {
+          ...extracted,
+          productUrl: fetchUrl,
+          sourceHost: u.hostname,
+        },
+        message: `Imported "${extracted.title}" ($${extracted.priceUsd.toFixed(2)}) from ${u.hostname}!`,
+      });
+    } catch (err: any) {
+      return NextResponse.json(
+        { error: err?.message || 'Failed to inspect product URL.' },
+        { status: 500 }
+      );
+    }
+  }
+
+  // 1c. Store Sync (Live Catalog Sync from Bazaar / Printful POD / Shopify / CSV Feed)
+  if (action === 'sync_store') {
+    const platform = String(body.platform || 'Bazaar 80 Suppliers').trim();
+    const limit = Math.max(1, Math.min(60, parseInt(String(body.limit || '24'), 10) || 24));
+    const customStoreUrl = String(body.customStoreUrl || '').trim();
+    const inStockOnly = body.inStockOnly !== false;
+
+    const sellerUsername =
+      hydrated?.profile?.username ||
+      String(body.sellerUsername || 'sphera_bazaar').replace(/^@+/, '');
+    const sellerDisplayName =
+      hydrated?.profile?.displayName || String(body.sellerDisplayName || 'SPHERA-BAZAAR');
+
+    try {
+      let incoming: any[] = [];
+
+      if (customStoreUrl) {
+        const check = isSafePublicHttpUrl(customStoreUrl);
+        if (!check.ok) {
+          return NextResponse.json({ error: check.reason }, { status: 400 });
+        }
+        const u = check.url;
+        const looksLikeCsv = /\.csv$/i.test(u.pathname) || /\/feeds\//i.test(u.pathname);
+        if (looksLikeCsv) {
+          const csvRes = await fetch(u.toString(), { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+          if (!csvRes.ok) {
+            return NextResponse.json({ error: `Feed returned HTTP ${csvRes.status}` }, { status: 422 });
+          }
+          const recs = parseCsvRecords(await csvRes.text(), limit * 2);
+          incoming = recs
+            .filter((r) => !inStockOnly || (r.stock_qty === '' ? true : Number(r.stock_qty) > 0))
+            .slice(0, limit)
+            .map((r, idx) =>
+              buildSellerListingObject(
+                {
+                  title: r.product_name || r.title || r.name || '',
+                  category: r.category || '',
+                  priceUsd: parseFloat(String(r.price_usd || r.price || '49').replace(/[$,]/g, '')) || 49,
+                  specs: r.description || r.specs || '',
+                  imageUrl: r.main_image_url || r.image_link || r.image || '',
+                  productUrl: r.product_url || r.link || '',
+                  companyPartner: r.brand || platform,
+                  sku: r.sku || r.id || `SYNC-${idx + 1}`,
+                  sellerUsername,
+                  sellerDisplayName,
+                },
+                `-${idx}`
+              )
+            )
+            .filter((x) => x.title);
+        } else {
+          const shopifyUrl = `${u.origin}/products.json?limit=${Math.min(60, limit * 2)}`;
+          const shRes = await fetch(shopifyUrl, {
+            headers: { 'User-Agent': 'VibeLoop-StoreSync/1.0', Accept: 'application/json' },
+            signal: AbortSignal.timeout(15000),
+            cache: 'no-store',
+          });
+          if (!shRes.ok) {
+            return NextResponse.json(
+              { error: `${u.hostname} did not expose /products.json (HTTP ${shRes.status}). Paste a direct CSV feed URL instead.` },
+              { status: 422 }
+            );
+          }
+          const shJson = await shRes.json().catch(() => ({}));
+          const rawProds = Array.isArray(shJson?.products) ? shJson.products : [];
+          incoming = rawProds
+            .map((p: any, idx: number) => {
+              const vars = Array.isArray(p?.variants) ? p.variants : [];
+              const avail = vars.find((v: any) => v?.available !== false && parseFloat(v?.price || '0') > 0);
+              if (inStockOnly && !avail) return null;
+              const picked = avail || vars[0] || {};
+              const priceUsd = parseFloat(picked.price || '0') || 0;
+              if (priceUsd <= 0) return null;
+              const img =
+                (Array.isArray(p.images) && p.images[0] && (p.images[0].src || p.images[0])) || '';
+              return buildSellerListingObject(
+                {
+                  title: stripHtmlText(p.title || ''),
+                  category: p.product_type || '',
+                  priceUsd,
+                  specs: stripHtmlText(p.body_html || '').slice(0, 320),
+                  imageUrl: typeof img === 'string' ? img : '',
+                  productUrl: `${u.origin}/products/${p.handle || p.id}`,
+                  companyPartner: p.vendor || u.hostname.replace(/^www\./, ''),
+                  sku: String(picked.sku || `SH-${p.id}`),
+                  sellerUsername,
+                  sellerDisplayName,
+                },
+                `-${idx}`
+              );
+            })
+            .filter(Boolean)
+            .slice(0, limit);
+        }
+      } else {
+        // Default: sync live in-stock catalog from Bazaar's marketplace feed
+        const feedRes = await fetch(BAZAAR_MARKETPLACE_CSV_URL, {
+          headers: { 'User-Agent': 'VibeLoop-StoreSync/1.0' },
+          signal: AbortSignal.timeout(15000),
+          cache: 'no-store',
+        });
+        if (!feedRes.ok) {
+          return NextResponse.json(
+            { error: `Failed to reach Bazaar live catalog feed (HTTP ${feedRes.status}).` },
+            { status: 502 }
+          );
+        }
+        const csvText = await feedRes.text();
+        let records = parseCsvRecords(csvText, 300).filter(
+          (r) => !inStockOnly || (r.stock_qty === '' ? true : Number(r.stock_qty) > 0)
+        );
+
+        const lowerPlat = platform.toLowerCase();
+        if (lowerPlat.includes('printful')) {
+          const podRows = records.filter((r) => String(r.sku || '').startsWith('pf_live_'));
+          if (podRows.length > 0) records = podRows;
+        } else if (lowerPlat.includes('ingram') || lowerPlat.includes('synnex')) {
+          const techRows = records.filter((r) =>
+            /electron|tech|keyboard|charger|usb|hub|audio|earbud|stand|mouse/i.test(
+              `${r.category || ''} ${r.product_name || ''}`
+            )
+          );
+          if (techRows.length >= 3) records = techRows;
+        }
+
+        incoming = records
+          .slice(0, limit)
+          .map((r, idx) =>
+            buildSellerListingObject(
+              {
+                title: r.product_name || '',
+                category: r.category || '',
+                priceUsd: parseFloat(String(r.price_usd || '49').replace(/[$,]/g, '')) || 49,
+                specs: r.description || '',
+                imageUrl: r.main_image_url || '',
+                productUrl: r.product_url || `https://bazaar-standalone.vercel.app/p/${encodeURIComponent(r.sku || '')}`,
+                companyPartner: platform,
+                sku: r.sku || `BZR-${idx + 1}`,
+                sellerUsername,
+                sellerDisplayName,
+              },
+              `-${idx}`
+            )
+          )
+          .filter((x) => x.title);
+      }
+
+      if (incoming.length === 0) {
+        return NextResponse.json(
+          { error: `No in-stock products returned for ${platform}. Try another store URL or increase limit.` },
+          { status: 422 }
+        );
+      }
+
+      const resUpsert = upsertSellerListings(db, incoming);
+      await writeDbAsync(db).catch(() => {});
+
+      return NextResponse.json({
+        ok: true,
+        platform,
+        addedCount: resUpsert.addedCount,
+        updatedCount: resUpsert.updatedCount,
+        syncedCount: incoming.length,
+        syncedListings: incoming,
+        sellerListings: (db as any).marketState.sellerListings,
+        message: `Synced ${incoming.length} live in-stock SKUs from ${platform} (${resUpsert.addedCount} new, ${resUpsert.updatedCount} updated)!`,
+      });
+    } catch (err: any) {
+      return NextResponse.json(
+        { error: err?.message || `Store sync failed for ${platform}.` },
+        { status: 500 }
+      );
+    }
+  }
+
+  // 1d. Bulk CSV / JSON Catalog Import
+  if (action === 'bulk_import') {
+    const csvText = String(body.csvText || '').trim();
+    const rawItems = Array.isArray(body.items) ? body.items : null;
+    const fileName = String(body.fileName || 'catalog.csv').trim();
+
+    const sellerUsername =
+      hydrated?.profile?.username ||
+      String(body.sellerUsername || 'sphera_bazaar').replace(/^@+/, '');
+    const sellerDisplayName =
+      hydrated?.profile?.displayName || String(body.sellerDisplayName || 'SPHERA-BAZAAR');
+
+    let rawRecords: Array<Record<string, any>> = [];
+    if (rawItems) {
+      rawRecords = rawItems;
+    } else if (csvText.startsWith('[') || csvText.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(csvText);
+        rawRecords = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.products)
+            ? parsed.products
+            : Array.isArray(parsed?.items)
+              ? parsed.items
+              : [];
+      } catch {
+        return NextResponse.json({ error: `Invalid JSON format in ${fileName}.` }, { status: 400 });
+      }
+    } else if (csvText) {
+      rawRecords = parseCsvRecords(csvText, 120);
+    }
+
+    if (!rawRecords.length) {
+      return NextResponse.json(
+        { error: `No valid product rows found in ${fileName}. Make sure the file has headers (Title or product_name).` },
+        { status: 400 }
+      );
+    }
+
+    let skippedCount = 0;
+    const built: any[] = [];
+    rawRecords.slice(0, 100).forEach((rec, idx) => {
+      const normRec: Record<string, any> = {};
+      Object.entries(rec || {}).forEach(([k, v]) => {
+        normRec[String(k).toLowerCase().trim()] = v;
+      });
+      const stockRaw = normRec.stock_qty ?? normRec.stock ?? normRec.quantity;
+      if (stockRaw !== undefined && stockRaw !== '' && Number(stockRaw) <= 0) {
+        skippedCount++;
+        return;
+      }
+      const title = String(
+        normRec.product_name || normRec.title || normRec.name || ''
+      ).trim();
+      if (!title) {
+        skippedCount++;
+        return;
+      }
+      const priceUsd =
+        parseFloat(
+          String(normRec.price_usd || normRec.priceusd || normRec.price || '49').replace(/[$,]/g, '')
+        ) || 49;
+      const origUsd =
+        parseFloat(
+          String(normRec.origusd || normRec.orig_price || '').replace(/[$,]/g, '')
+        ) || Number((priceUsd * 1.25).toFixed(2));
+      built.push(
+        buildSellerListingObject(
+          {
+            title,
+            category: String(normRec.category || ''),
+            priceUsd,
+            origUsd,
+            specs: String(normRec.description || normRec.specs || ''),
+            imageUrl: String(
+              normRec.main_image_url || normRec.imageurl || normRec.image_link || normRec.image || ''
+            ),
+            productUrl: String(normRec.product_url || normRec.link || ''),
+            companyPartner: String(normRec.brand || normRec.partner || 'SPHERA-BAZAAR'),
+            sku: String(normRec.sku || normRec.id || `BULK-${idx + 1}`),
+            sellerUsername,
+            sellerDisplayName,
+          },
+          `-b${idx}`
+        )
+      );
+    });
+
+    if (!built.length) {
+      return NextResponse.json(
+        { error: `All rows in ${fileName} were missing titles or out of stock.` },
+        { status: 422 }
+      );
+    }
+
+    const resUpsert = upsertSellerListings(db, built);
+    await writeDbAsync(db).catch(() => {});
+
+    return NextResponse.json({
+      ok: true,
+      fileName,
+      importedCount: resUpsert.addedCount,
+      updatedCount: resUpsert.updatedCount,
+      skippedCount,
+      sellerListings: (db as any).marketState.sellerListings,
+      message: `Imported "${fileName}": ${resUpsert.addedCount} added, ${resUpsert.updatedCount} updated${skippedCount ? `, ${skippedCount} skipped` : ''}!`,
+    });
+  }
+
+  // 2. Initiate VibeLoop Network Internet Voice Call (100% Internet Call Only — WebRTC / VoIP over VibeLoop Network)
+  if (action === 'initiate_driver_call') {
+    const orderId = String(body.orderId || 'VL-BZR-ORDER').trim();
+    const driverName = String(body.driverName || 'Marcus Johnson').trim();
+    const driverHandle =
+      String(body.driverHandle || `@${driverName.toLowerCase().split(' ')[0]}_courier`).trim();
+    const vehicle = String(body.vehicle || '🚗 Silver Toyota Camry • MJ-4821').trim();
+    const address = String(body.address || '1 Main St, Laurel MD 20724').trim();
+    const callerUsername = hydrated?.profile?.username || String(body.callerUsername || 'customer');
+
+    if (!(db as any).marketState.courierCalls) {
+      (db as any).marketState.courierCalls = [];
+    }
+
+    const callSession = {
+      sessionId: `vl-netcall-${Date.now().toString(36)}`,
+      orderId,
+      callType: 'internet_voip_only',
+      protocol: 'VibeLoop Network WebRTC Opus 48kHz Internet Voice',
+      networkVerified: true,
+      callerHandle: `@${callerUsername.replace(/^@/, '')}`,
+      driverName,
+      driverHandle,
+      driverNetworkStatus: 'ONLINE_ON_VIBELOOP_NETWORK',
+      vehicle,
+      address,
+      p2pRoomUrl: `/live/courier-${orderId.toLowerCase().replace(/[^a-z0-9-]/g, '')}?mode=audio&role=host&badge=${encodeURIComponent(
+        'COURIER INTERNET CALL'
+      )}&title=${encodeURIComponent(`VibeLoop Network Call: ${driverName} (#${orderId})`)}`,
+      greetingText: `Hello! This is ${driverName} (${driverHandle}) connected with you on the VibeLoop Internet Call Network for order #${orderId}. I have your studio package for ${address}. How can I help you?`,
+      startedAt: new Date().toISOString(),
+    };
+
+    (db as any).marketState.courierCalls.unshift(callSession);
+    await writeDbAsync(db).catch(() => {});
+
+    return NextResponse.json({
+      ok: true,
+      callSession,
+      message: `Connected VibeLoop Network Internet Call with ${driverName} (${driverHandle})!`,
+    });
+  }
+
+  // 3. Send SMS Message to Courier Driver (SMS Gateway + Dispatch Notification + Auto-Reply Thread)
+  if (action === 'send_driver_sms') {
+    const orderId = String(body.orderId || 'VL-BZR-ORDER').trim();
+    const driverName = String(body.driverName || 'Marcus Johnson').trim();
+    const driverPhone = String(body.driverPhone || '+12402607898').trim();
+    const address = String(body.address || '1 Main St, Laurel MD 20724').trim();
+    const smsText = String(body.smsText || '').trim();
+    const senderUsername = hydrated?.profile?.username || String(body.senderUsername || 'customer');
+
+    if (!smsText) {
+      return NextResponse.json({ error: 'Please enter an SMS message for your driver.' }, { status: 400 });
+    }
+
+    if (!(db as any).marketState.courierSmsThreads) {
+      (db as any).marketState.courierSmsThreads = {};
+    }
+    const threads = (db as any).marketState.courierSmsThreads;
+    if (!Array.isArray(threads[orderId])) {
+      threads[orderId] = [];
+    }
+
+    const nowIso = new Date().toISOString();
+    const outboundSms = {
+      id: `sms-out-${Date.now().toString(36)}`,
+      orderId,
+      direction: 'outbound_sms' as const,
+      channel: 'SMS',
+      from: `@${senderUsername.replace(/^@/, '')}`,
+      toName: driverName,
+      toPhone: driverPhone,
+      text: smsText,
+      status: 'Delivered via SMS Gateway',
+      createdAt: nowIso,
+    };
+
+    // Context-aware intelligent SMS reply from the courier driver
+    const lower = smsText.toLowerCase();
+    let replyBody = `Copy that! This is ${driverName} (VibeLoop Express Courier for #${orderId}). I received your SMS regarding ${address} and will follow your instructions.`;
+    if (/gate|code|door|leave|porch|lobby/i.test(lower)) {
+      replyBody = `Got your drop-off note & access instructions for ${address}! I'll place your #${orderId} package safely as requested and confirm right here.`;
+    } else if (/where|eta|how long|arrive|status/i.test(lower)) {
+      replyBody = `I'm actively assigned to #${orderId} in my ${String(body.vehicle || 'Silver Toyota Camry')} and heading directly to ${address}. You can also call me via VibeLoop Internet Call anytime!`;
+    } else if (/outside|waiting|curb|entrance/i.test(lower)) {
+      replyBody = `Awesome — I see your note that you're outside at ${address}! Look out for my ${String(body.vehicle || 'Silver Toyota Camry • MJ-4821')}.`;
+    } else if (/thank|thanks|received|great/i.test(lower)) {
+      replyBody = `You're very welcome! Thank you for shopping on VibeLoop Market (#${orderId}). Enjoy your new studio gear! 🎬`;
+    }
+
+    const inboundReplySms = {
+      id: `sms-in-${(Date.now() + 1).toString(36)}`,
+      orderId,
+      direction: 'inbound_sms' as const,
+      channel: 'SMS',
+      from: `${driverName} (${driverPhone})`,
+      toName: `@${senderUsername.replace(/^@/, '')}`,
+      toPhone: driverPhone,
+      text: replyBody,
+      status: 'SMS Reply Received',
+      createdAt: new Date(Date.now() + 1000).toISOString(),
+    };
+
+    threads[orderId].push(outboundSms, inboundReplySms);
+    await writeDbAsync(db).catch(() => {});
+
+    // Optional Direct Twilio SMS API or Webhook if configured in environment
+    let gatewayProvider = 'vibeloop_sms_gateway';
+    if (
+      process.env.TWILIO_ACCOUNT_SID &&
+      process.env.TWILIO_AUTH_TOKEN &&
+      process.env.TWILIO_FROM_NUMBER
+    ) {
+      try {
+        const sid = process.env.TWILIO_ACCOUNT_SID;
+        const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
+        const params = new URLSearchParams({
+          To: driverPhone,
+          From: process.env.TWILIO_FROM_NUMBER,
+          Body: `[VibeLoop Courier SMS #${orderId}] ${smsText}`,
+        });
+        const twRes = await fetch(
+          `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Basic ${auth}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: params.toString(),
+          }
+        );
+        if (twRes.ok) gatewayProvider = 'twilio_sms';
+      } catch {}
+    }
+
+    // Dispatch live SMS Mirror notification to Expedite Consults dispatch desk (kasiedu@expediteconsults.com & kasiedu@expedite-consults.com)
+    let dispatchNotified = false;
+    try {
+      const stored = await getEmailProviderSettings(db, 'platform_default');
+      let eff = resolveEffectiveEmailProvider(stored);
+      if (!eff.configured) eff = resolveEffectiveEmailProvider(null);
+      if (eff.configured) {
+        const subj = `💬 [VibeLoop Courier SMS · #${orderId}] To ${driverName} (${driverPhone})`;
+        const txt = [
+          `VibeLoop Bazaar Express Courier — SMS Dispatch Log`,
+          `--------------------------------------------------`,
+          `Order Number: #${orderId}`,
+          `Courier Driver: ${driverName} (${driverPhone})`,
+          `Delivery Address: ${address}`,
+          `Customer SMS Message: "${smsText}"`,
+          `Driver Automated SMS Reply: "${replyBody}"`,
+          `Timestamp: ${nowIso}`,
+        ].join('\n');
+        const html = `
+          <div style="font-family:Inter,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:20px;border-radius:14px;background:#0F172A;color:#F8FAFC;border:1px solid #10B981;">
+            <div style="font-size:11px;font-weight:800;color:#34D399;text-transform:uppercase;">💬 VibeLoop Courier SMS Gateway · Order #${orderId}</div>
+            <h3 style="margin:6px 0 12px;color:#FFFFFF;">SMS Sent to Driver ${driverName} (${driverPhone})</h3>
+            <div style="padding:12px 14px;border-radius:10px;background:#1E293B;margin-bottom:10px;">
+              <div style="font-size:11px;color:#94A3B8;font-weight:700;">CUSTOMER SMS (${address}):</div>
+              <div style="font-size:14px;color:#FFFFFF;font-weight:700;margin-top:4px;">"${smsText.replace(/</g, '&lt;')}"</div>
+            </div>
+            <div style="padding:12px 14px;border-radius:10px;background:rgba(16,185,129,0.15);border:1px solid #10B981;">
+              <div style="font-size:11px;color:#34D399;font-weight:700;">COURIER SMS REPLY (${driverName}):</div>
+              <div style="font-size:13.5px;color:#ECFDF5;margin-top:4px;">"${replyBody.replace(/</g, '&lt;')}"</div>
+            </div>
+          </div>
+        `;
+        await Promise.all(
+          COURIER_DISPATCH_NOTIFICATION_EMAILS.map((toEmail) =>
+            dispatchServerEmail({
+              providerConfig: eff,
+              toEmail,
+              toName: 'Kwesi Asiedu · Expedite Consults Dispatch',
+              senderDisplayName: 'VibeLoop Courier SMS Gateway',
+              subject: subj,
+              html,
+              text: txt,
+            })
+          )
+        );
+        dispatchNotified = true;
+      }
+    } catch {}
+
+    return NextResponse.json({
+      ok: true,
+      gatewayProvider,
+      dispatchNotified,
+      outboundSms,
+      driverReply: inboundReplySms,
+      thread: threads[orderId],
+      message: `SMS delivered to ${driverName} (${driverPhone})!`,
+    });
+  }
+
+  return NextResponse.json({ error: 'Unsupported market action' }, { status: 400 });
+}

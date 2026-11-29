@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { PlatformVisitTracker } from "@/components/platform-tracker";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -92,6 +93,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/brand/connectln-icon.png?v=5" />
       </head>
       <body className="antialiased min-h-screen" suppressHydrationWarning>
+        <PlatformVisitTracker />
         <Providers>{children}</Providers>
       </body>
     </html>

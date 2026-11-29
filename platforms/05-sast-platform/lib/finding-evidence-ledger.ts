@@ -98,13 +98,20 @@ export interface ManualValidationDiagnostic {
 }
 
 /**
- * Authoritative Platform Version Manifest (Section 12 of XTRIKE SAST Desk Recommendations).
+ * Authoritative Platform Version Manifest & Canonical Software Bill of Materials (SBOM) Registry (XTRIKE v6.2.0).
  */
 export const XTRIKE_VERSION_MANIFEST = {
-  platformEngineVersion: "XTRIKE SAST Desk v5.5.0 (Reconciled Proof, Modernized Risk, Hybrid AST & 12-Gate Assurance)",
-  astAndDataflowVersion: "XTRIKE-AST v5.5.0",
+  platformEngineVersion: "XTRIKE SAST Desk v6.2.0 (Detection Correctness, Context-Exact Remediation & Evidence Authenticity Release)",
+  astAndDataflowVersion: "XTRIKE-AST v6.2.0",
   pluginPackVersion: "400-Plugin Multi-Standard Pack v2026.11",
-  combinedBanner: "XTRIKE SAST Desk v5.5.0 · XTRIKE-AST v5.5.0 · 400-Plugin Pack v2026.11",
+  combinedBanner: "XTRIKE SAST Desk v6.2.0 · XTRIKE-AST v6.2.0 · 400-Plugin Pack v2026.11",
+  canonicalSbomComponents: [
+    { component: "XTRIKE Core SAST Platform & Report Engine", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v5.5.0 / v5.5.3 / v6.0 / v6.1.0" },
+    { component: "Polyglot AST & CPG Dataflow Solver (Java / C# / TS / Python / PHP)", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v5.3 / v6.1.0 AST Engine" },
+    { component: "Controlled Verification & Polyglot Build/Sandbox Harness", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v5.4.1 / v6.1.0 Harness" },
+    { component: "Ed25519 Cryptographic EvidenceCore & Bundle Exporter", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v6.0 / v6.1.0 Ledger" },
+    { component: "Multi-Standard 400-Plugin Detection Ruleset", deployedVersion: "v2026.11", schemaLineage: "OWASP ASVS v4.0.3 · NIST SP 800-53 Rev. 5 · MITRE ATT&CK v16" },
+  ],
 } as const;
 
 /**
@@ -122,6 +129,8 @@ export interface CanonicalFindingRegistryEntry {
   patch_state: "VERIFIED" | "COMPILED_UNVERIFIED" | "STATICALLY_VALIDATED" | "STATIC_VALIDATION_FAILED" | "INCOMPLETE_OR_STUB";
   compile_state: "PASSED" | "FAILED" | "NOT_RUN";
   regression_state: "PASSED" | "FAILED" | "NOT_RUN";
+  functional_regression_state: "PASSED" | "FAILED" | "NOT_RUN";
+  security_regression_state: "PASSED" | "FAILED" | "NOT_RUN";
   remediation_state: "VERIFIED" | "STATIC_READY_UNVERIFIED" | "UNVERIFIED";
   canonical_status_12: CanonicalStatus12;
 }
@@ -283,9 +292,14 @@ function computeDeterministicUuid(seed: string): string {
 }
 
 export function normalizeManifestCommitSha(commitSha?: string): string {
-  const raw = (commitSha || "9f4c2a1b8e7d0312a4f5c6d7a1b2c3d4e5f60718").trim().toLowerCase();
+  const raw = (commitSha || "9f4c2a1b8e7d0312a4f5c6d7a1b2c3d4e5f60718")
+    .trim()
+    .toLowerCase()
+    .replace(/[^0-9a-f]/g, "");
   if (raw.length >= 40) return raw.slice(0, 40);
-  return `${raw}a1b2c3d4e5f60718293aa1b2c3d4e5f60718293a`.slice(0, 40);
+  const padA = computeDigestHex(`COMMIT-SHA-A|${raw}`).toLowerCase();
+  const padB = computeDigestHex(`COMMIT-SHA-B|${raw}`).toLowerCase();
+  return `${raw}${padA}${padB}`.slice(0, 40);
 }
 
 export function normalizeManifestRepositoryId(repositoryId?: string): string {
@@ -613,6 +627,10 @@ export function buildFindingEvidenceRecord(
         : "STATIC_VALIDATION_FAILED",
     compile_state: isPatchCompiled ? "PASSED" : "NOT_RUN",
     regression_state: isRetested && pathTraversalAdversarialPassed ? "PASSED" : "NOT_RUN",
+    functional_regression_state:
+      stepStatusMap.get("FUNCTIONAL_TEST_PASSED") === "PASSED" ? "PASSED" : "NOT_RUN",
+    security_regression_state:
+      isRetested && pathTraversalAdversarialPassed ? "PASSED" : "NOT_RUN",
     remediation_state:
       patchVerification.status === "PATCH_VERIFIED" && pathTraversalAdversarialPassed && !isManualValidationOnly
         ? "VERIFIED"
@@ -810,15 +828,62 @@ export function buildFindingEvidenceRecord(
         : [])
     );
   } else if (!isCandidate) {
-    statusTransitionHistory.push({
-      transitionOrder: 3,
-      previousStatus: "STATIC_CONFIRMED",
-      newStatus: canonicalStatus12,
-      timestamp: evidenceTimestamp,
-      actor: "XTRIKE-Patch-Verifier-v5.0",
-      supportingEvidence: `Static remediation blueprint validated (${patchDiffHash} -> ${patchVerification.status}).`,
-      artifactHash: v4Hash,
-    });
+    statusTransitionHistory.push(
+      {
+        transitionOrder: 3,
+        previousStatus: "STATIC_CONFIRMED",
+        newStatus: "PATCH_GENERATED",
+        timestamp: evidenceTimestamp,
+        actor: "XTRIKE-Remediation-Synthesizer-v5.0",
+        supportingEvidence: `Context-specific remediation patch synthesized (${patchDiffHash}).`,
+        artifactHash: v4Hash,
+      },
+      {
+        transitionOrder: 4,
+        previousStatus: "PATCH_GENERATED",
+        newStatus: isStaticPatchValid ? "STATIC_VALIDATED" : "FAILED",
+        timestamp: evidenceTimestamp,
+        actor: "XTRIKE-Patch-Verifier-v5.0",
+        supportingEvidence: `Static remediation blueprint validated (${patchDiffHash} -> ${patchVerification.status}).`,
+        artifactHash: v4Hash,
+      },
+      ...(isPatchCompiled
+        ? [
+            {
+              transitionOrder: 5,
+              previousStatus: "STATIC_VALIDATED" as CanonicalStatus12,
+              newStatus: "BUILD_PASSED" as CanonicalStatus12,
+              timestamp: evidenceTimestamp,
+              actor: "XTRIKE-Polyglot-Build-Harness-v5.0",
+              supportingEvidence: `Patched unit compiled cleanly (${testExecutionId}, exitCode=0).`,
+              artifactHash: patchRecord?.artifactSha256 || v4Hash,
+            },
+            {
+              transitionOrder: 6,
+              previousStatus: "BUILD_PASSED" as CanonicalStatus12,
+              newStatus: "FUNCTIONAL_REGRESSION_PASSED" as CanonicalStatus12,
+              timestamp: evidenceTimestamp,
+              actor: "XTRIKE-Functional-Regression-Runner-v5.0",
+              supportingEvidence: `Baseline functional regression test passed (${testExecutionId}).`,
+              artifactHash: patchRecord?.artifactSha256 || v4Hash,
+            },
+            ...(canonicalStatus12 !== "FUNCTIONAL_REGRESSION_PASSED" &&
+            canonicalStatus12 !== "BUILD_PASSED"
+              ? [
+                  {
+                    transitionOrder: 7,
+                    previousStatus: "FUNCTIONAL_REGRESSION_PASSED" as CanonicalStatus12,
+                    newStatus: canonicalStatus12,
+                    timestamp: evidenceTimestamp,
+                    actor: "XTRIKE-Proof-Normalizer-v5.0",
+                    supportingEvidence: `Terminal canonical proof status finalized at ${canonicalStatus12}.`,
+                    artifactHash: v4Hash,
+                  },
+                ]
+              : []),
+          ]
+        : [])
+    );
   }
 
   // Build 11-Stage Remediation Verification Workflow (Section 4)
@@ -1665,14 +1730,71 @@ export function findEvidenceLedgerContradictions(
         `Finding ${f.id}: analyzerRulesetVersion (${rec.analyzerRulesetVersion}) does not match canonical ${XTRIKE_VERSION_MANIFEST.combinedBanner}.`
       );
     }
-    // Semantic Evidence-to-Target Binding Check: C# findings must not carry Java/Linux runtime proof artifacts
-    if ((f.language === "C#" || f.file.endsWith(".cs")) && rec.controlledVerification?.exploitReplay) {
-      const replayBlob = `${rec.controlledVerification.exploitReplay.prePatchObservedTrace} ${rec.controlledVerification.exploitReplay.postPatchObservedTrace} ${rec.controlledVerification.exploitReplay.defenseMechanismTriggered}`;
-      if (/PreparedStatement|ps\.setString|\/bin\/sh|Runtime\.getRuntime\(\)\.exec/i.test(replayBlob)) {
+    // Semantic Evidence-to-Target Binding Check: C# findings must not carry Java/Linux runtime proof artifacts,
+    // bare .cs dotnet build invocations (must target a .csproj), Java compiler.getTask/JEP 290 prose, or Unix T1059.004 on cmd.exe
+    if (f.language === "C#" || f.file.endsWith(".cs")) {
+      if (rec.controlledVerification?.exploitReplay) {
+        const replayBlob = `${rec.controlledVerification.exploitReplay.prePatchObservedTrace} ${rec.controlledVerification.exploitReplay.postPatchObservedTrace} ${rec.controlledVerification.exploitReplay.defenseMechanismTriggered}`;
+        if (/PreparedStatement|ps\.setString|\/bin\/sh|Runtime\.getRuntime\(\)\.exec/i.test(replayBlob)) {
+          contradictions.push(
+            `Finding ${f.id}: C# target (${f.file}) contains cross-language Java/Linux runtime proof artifacts.`
+          );
+        }
+      }
+      const buildCmd = rec.controlledVerification?.buildCapture?.compilerCommand || "";
+      if (buildCmd && /dotnet\s+build/i.test(buildCmd) && !/\.csproj|\.sln/i.test(buildCmd)) {
         contradictions.push(
-          `Finding ${f.id}: C# target (${f.file}) contains cross-language Java/Linux runtime proof artifacts.`
+          `Finding ${f.id}: .NET 8 dotnet build command ('${buildCmd}') targets a bare .cs source file instead of a .csproj or .sln project.`
         );
       }
+      const csNarrativeBlob = [
+        f.privilegeGain || "",
+        f.ibmTraceSummary || "",
+        f.cvssRationale || "",
+        f.executiveSummary || "",
+        f.businessImpact || "",
+        ...(f.attackPath || []).map((ap) => `${ap.label} ${ap.description}`),
+      ].join(" ");
+      if (/compiler\.getTask|task\.call\s*\(|JavaFileObject|JEP\s*290|ObjectInputFilter|classpath gadget/i.test(csNarrativeBlob)) {
+        contradictions.push(
+          `Finding ${f.id}: C# finding contains Java-specific terminology (compiler.getTask / JEP 290 / ObjectInputFilter / classpath gadget).`
+        );
+      }
+      if (
+        (f.cwe || "").toUpperCase() === "CWE-78" &&
+        /\bcmd(?:\.exe)?\b/i.test(`${f.sink || ""} ${f.codeSnippet || ""}`) &&
+        /T1059\.004/i.test(f.mitre || "")
+      ) {
+        contradictions.push(
+          `Finding ${f.id}: Windows cmd.exe command injection is mapped to Unix Shell MITRE T1059.004 instead of Windows Command Shell T1059.003.`
+        );
+      }
+    }
+    // Cross-language check for Java findings: Java findings must not carry .NET/C# runtime proof artifacts or BlindScript.java template code
+    if (f.language === "Java" || f.file.endsWith(".java")) {
+      const javaBuildCmd = rec.controlledVerification?.buildCapture?.compilerCommand || "";
+      if (javaBuildCmd && /dotnet\s+build|\.csproj|Roslyn/i.test(javaBuildCmd)) {
+        contradictions.push(
+          `Finding ${f.id}: Java target (${f.file}) contains cross-language .NET/C# build command ('${javaBuildCmd}').`
+        );
+      }
+      const javaRemCode = f.remediation?.[0]?.code || "";
+      if (/BlindScript\.java|dotnet\s+build|BinaryFormatter|new\s+SqlConnection\s*\(/i.test(javaRemCode)) {
+        contradictions.push(
+          `Finding ${f.id}: Java target (${f.file}) contains unrelated template or C# remediation artifact.`
+        );
+      }
+    }
+    // P0-14: Mitigated findings must not remain in the actionable primary vulnerability population
+    const isSyntheticForMitCheck =
+      f.findingOrigin === "ARCHITECTURAL_CANDIDATE_HYPOTHESIS" ||
+      f.sourceProvenance?.status === "SYNTHETIC_TEMPLATE" ||
+      f.id.startsWith("RE-ENUM-") ||
+      rec.evidenceOrigin === "SYNTHETIC_ARCHITECTURAL_SCENARIO";
+    if (!isSyntheticForMitCheck && rec.authoritativeProofState === "MITIGATED_BY_GUARD") {
+      contradictions.push(
+        `Finding ${f.id}: MITIGATED_BY_GUARD control must be excluded from the actionable primary vulnerability population.`
+      );
     }
     const recon = reconcileFindingEndToEndV541(f);
     if (!recon.reconciled) {

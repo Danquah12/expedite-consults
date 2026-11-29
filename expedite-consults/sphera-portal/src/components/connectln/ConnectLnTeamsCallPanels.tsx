@@ -30,6 +30,10 @@ import {
   Voicemail,
   X,
 } from "lucide-react"
+import {
+  UniversalVoiceSessionHandle,
+  startUniversalVoiceCapture,
+} from "@/lib/connectln-universal-voice"
 
 export interface CommTeamsStateClient {
   raised_hands: Array<{ user_id: string; name: string; raised_at_ms: number }>
@@ -1594,109 +1598,105 @@ export function TeamsVoicemailRecorderModal({
   const [transcript, setTranscript] = useState("")
   const [sending, setSending] = useState(false)
   const [error, setError] = useState("")
-  const recRef = useRef<MediaRecorder | null>(null)
+  const sessionRef = useRef<UniversalVoiceSessionHandle | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const speechRef = useRef<any>(null)
+  const audioDataUrlRef = useRef<string>("")
+  const transcriptRef = useRef<string>("")
 
-  const cleanup = () => {
+  const cleanup = async (): Promise<{ audioDataUrl: string; transcript: string }> => {
     if (timerRef.current) clearInterval(timerRef.current)
     timerRef.current = null
-    try {
-      speechRef.current?.stop?.()
-    } catch {}
-    if (recRef.current && recRef.current.state !== "inactive") {
+
+    let finalizedUrl = audioDataUrlRef.current || audioDataUrl
+    let finalizedTranscript = transcriptRef.current || transcript
+
+    if (sessionRef.current) {
+      const s = sessionRef.current
+      sessionRef.current = null
       try {
-        recRef.current.stop()
+        const res = await s.stop()
+        if (res.audioDataUrl) {
+          finalizedUrl = res.audioDataUrl
+          audioDataUrlRef.current = res.audioDataUrl
+          setAudioDataUrl(res.audioDataUrl)
+        }
+        if (res.transcript) {
+          finalizedTranscript = res.transcript
+          transcriptRef.current = res.transcript
+          setTranscript(res.transcript)
+        }
       } catch {}
     }
+
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop())
       streamRef.current = null
     }
     setRecording(false)
+    return { audioDataUrl: finalizedUrl, transcript: finalizedTranscript }
   }
-
-  useEffect(() => {
-    if (!open) {
-      cleanup()
-      setSec(0)
-      setAudioDataUrl("")
-      setTranscript("")
-      setError("")
-    }
-  }, [open])
-
-  if (!open) return null
 
   const startRec = async () => {
     setError("")
     setAudioDataUrl("")
+    audioDataUrlRef.current = ""
     setSec(0)
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-      streamRef.current = stream
-      const chunks: BlobPart[] = []
-      const mr = new MediaRecorder(stream)
-      recRef.current = mr
-      mr.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data)
-      }
-      mr.onstop = () => {
-        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" })
-        const reader = new FileReader()
-        reader.onload = () => {
-          setAudioDataUrl(String(reader.result || ""))
-        }
-        reader.readAsDataURL(blob)
-        stream.getTracks().forEach((t) => t.stop())
-      }
-      mr.start(250)
+      const session = await startUniversalVoiceCapture({
+        initialTranscript: transcript.trim(),
+        onTranscriptChange: (liveTxt) => {
+          transcriptRef.current = liveTxt
+          setTranscript(liveTxt)
+        },
+        stopStreamOnFinish: true,
+      })
+      sessionRef.current = session
+      streamRef.current = session.stream
       setRecording(true)
+      if (timerRef.current) clearInterval(timerRef.current)
       timerRef.current = setInterval(() => setSec((s) => s + 1), 1000)
-
-      const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-      if (SpeechRec) {
-        try {
-          const sr = new SpeechRec()
-          sr.continuous = true
-          sr.interimResults = false
-          sr.onresult = (ev: any) => {
-            const added = Array.from(ev.results)
-              .slice(ev.resultIndex)
-              .map((r: any) => r[0]?.transcript || "")
-              .join(" ")
-              .trim()
-            if (added) {
-              setTranscript((prev) => (prev ? `${prev} ${added}` : added))
-            }
-          }
-          sr.start()
-          speechRef.current = sr
-        } catch {}
-      }
     } catch {
       setError("Microphone access unavailable — type a voicemail note below instead.")
     }
   }
 
+  useEffect(() => {
+    if (!open) {
+      void cleanup()
+      setSec(0)
+      setAudioDataUrl("")
+      audioDataUrlRef.current = ""
+      setTranscript("")
+      transcriptRef.current = ""
+      setError("")
+    } else {
+      // Auto-start recording the user's microphone immediately when the Calls Voicemail modal opens
+      void startRec()
+    }
+  }, [open])
+
+  if (!open) return null
+
   const stopRec = () => {
-    cleanup()
+    void cleanup()
   }
 
   const handleSendVoicemail = async () => {
-    if (!audioDataUrl && !transcript.trim()) {
-      setError("Record a voice message or type a short note first.")
-      return
-    }
     setSending(true)
     setError("")
     try {
+      const captured = await cleanup()
+      const resolvedAudio = captured.audioDataUrl || audioDataUrlRef.current || audioDataUrl
+      const resolvedTranscript = (transcript.trim() || captured.transcript || transcriptRef.current || "").trim()
+      const durationVal = Math.max(1, sec || 5)
+      const hasRealMicAudio = Boolean(resolvedAudio && resolvedAudio.startsWith("data:audio/") && resolvedAudio.length > 100)
       const cleanTranscript =
-        transcript.trim() ||
-        `Hi ${recipientName}, sorry I missed you on ConnectLn. Please call or message me back when you are free.`
-      const durationVal = Math.max(3, sec || 8)
-      let finalAudioUrl = audioDataUrl
+        resolvedTranscript ||
+        (hasRealMicAudio
+          ? `🎙️ Live recorded voice message (${durationVal}s) from ${callerName}`
+          : `Hi ${recipientName}, sorry I missed you on ConnectLn. Please call or message me back when you are free.`)
+      let finalAudioUrl = hasRealMicAudio ? resolvedAudio : ""
 
       // Ensure a recorded playable audio dataUrl is always attached even if hardware mic was unavailable
       if (!finalAudioUrl || !finalAudioUrl.startsWith("data:audio/")) {
@@ -1713,6 +1713,28 @@ export function TeamsVoicemailRecorderModal({
             }
             finalAudioUrl = `data:audio/mpeg;base64,${btoa(bin)}`
           }
+        } catch {}
+      }
+
+      // Also save into connectln_studio_call_logs_v1 so it appears immediately in Calls -> Recent
+      if (typeof window !== "undefined") {
+        try {
+          const raw = window.localStorage.getItem("connectln_studio_call_logs_v1")
+          const prev = raw ? JSON.parse(raw) : []
+          const list = Array.isArray(prev) ? prev : []
+          const nowTimeStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+          const newEntry = {
+            id: `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: recipientName,
+            avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(recipientName)}&backgroundColor=7c4225`,
+            direction: "outgoing",
+            type: "audio",
+            timeLabel: `${nowTimeStr} · Voicemail ${durationVal}s`,
+            voicemailAudioDataUrl: finalAudioUrl,
+            voicemailTranscript: cleanTranscript,
+          }
+          window.localStorage.setItem("connectln_studio_call_logs_v1", JSON.stringify([newEntry, ...list].slice(0, 40)))
+          window.dispatchEvent(new CustomEvent("connectln:call-logs-updated"))
         } catch {}
       }
 
@@ -1739,7 +1761,7 @@ export function TeamsVoicemailRecorderModal({
       }
 
       // Also deliver BOTH the transcribed words and the attached recorded voicemail audio directly into the person's message box / inbox!
-      const safeTr = cleanTranscript.replace(/[\r\n|[\]]+/g, " ").trim().slice(0, 240)
+      const safeTr = cleanTranscript.replace(/[\r\n|[\]]+/g, " ").trim().slice(0, 2000)
       const voiceMarker = `[[VOICE|${durationVal}|${safeTr}|${finalAudioUrl || ""}]]`
       const attachmentName = `Voicemail_${recipientName.replace(/\s+/g, "_")}_${durationVal}s.mp3`
       await fetch("/api/connectin/messages", {

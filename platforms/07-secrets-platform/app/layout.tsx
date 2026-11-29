@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import { DeveloperAssistAgent } from "@/components/DeveloperAssistAgent";
 
 export const metadata: Metadata = {
-  title: { default: "Secrets Security Platform", template: "%s | Secrets Platform" },
-  description: "Detect, validate, and remediate exposed secrets, API keys, credentials, and private keys across your entire codebase, git history, CI/CD, and container images.",
+  title: "AXIOM Secrets | Leaked Credential & Honeytoken Security Platform",
+  description: "Enterprise Secrets Detection platform with deep Git history traversal, automated provider key revocation, and decoy honeytoken defense.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-        style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}>
-        {children}
+    <html lang="en" className="dark">
+      <body className="min-h-screen flex flex-col antialiased">
+        <Navbar />
+        <main className="flex-1">
+          {children}
+        </main>
+        <Footer />
+        <DeveloperAssistAgent />
       </body>
     </html>
   );

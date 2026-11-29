@@ -1,0 +1,22 @@
+version: "3.9"
+
+services:
+  trepath-active-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: trepath-2-21-active-worker
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - TREPATH_WORKER_ID=worker-cloud-iad1-01
+      - TREPATH_WORKER_REGION=iad1
+      - TREPATH_CONTROL_PLANE_URL=https://trepath-2-0.vercel.app
+      - TREPATH_WORKER_HMAC_SECRET=${TREPATH_WORKER_HMAC_SECRET}
+      - TREPATH_QUEUE_DB=/var/lib/trepath-worker/queue/jobs.sqlite
+    volumes:
+      - trepath_worker_state:/var/lib/trepath-worker
+
+volumes:
+  trepath_worker_state:

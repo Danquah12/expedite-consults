@@ -1,74 +1,158 @@
 "use client";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Package, Menu, X, ChevronRight, BarChart3 } from "lucide-react";
+import { Package, Sparkles, Layers, ExternalLink } from "lucide-react";
 
 const NAV_LINKS = [
-  { label: "Home",      href: "/" },
-  { label: "Scan",      href: "/scan" },
+  { label: "Overview", href: "/" },
+  { label: "Scan Dependencies", href: "/scan" },
+  { label: "Malicious Packages", href: "/malicious-packages", badge: "PROTECT" },
+  { label: "Dependency Reachability", href: "/dependency-graph", badge: "GRAPH" },
+  { label: "AI Supply Chain", href: "/ai-supply-chain", badge: "AI-BOM" },
+  { label: "License Compliance", href: "/license-compliance" },
+  { label: "Safe Upgrades", href: "/auto-upgrade", badge: "1-CLICK" },
   { label: "Dashboard", href: "/dashboard" },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b"
-      style={{ borderColor: "var(--border)", background: "rgba(10,15,26,0.85)", backdropFilter: "blur(12px)" }}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ background: "rgba(16,185,129,0.15)", border: "1px solid rgba(16,185,129,0.3)" }}>
-              <Package className="w-4 h-4" style={{ color: "var(--primary)" }} />
+    <>
+      <div style={{
+        background: "linear-gradient(90deg, #7c3aed 0%, #ff6b00 50%, #00f0ff 100%)",
+        padding: "4px 16px",
+        fontSize: 11,
+        fontWeight: 800,
+        textAlign: "center",
+        color: "#070414",
+        letterSpacing: "0.04em",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8
+      }}>
+        <span style={{ background: "#070414", color: "#00f0ff", padding: "1px 6px", borderRadius: 4, fontSize: 9.5 }}>
+          ★ GARTNER LEADER
+        </span>
+        <span>
+          AXIOM SCA &middot; Software Supply Chain Security, Malicious Package Guard &amp; Call-Graph Reachability
+        </span>
+      </div>
+
+      <header
+        style={{
+          height: 60,
+          background: "rgba(14, 8, 38, 0.85)",
+          backdropFilter: "blur(16px)",
+          borderBottom: "1px solid rgba(139, 92, 246, 0.25)",
+          position: "sticky",
+          top: 0,
+          zIndex: 50
+        }}
+      >
+        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "0 20px", height: "100%", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
+            <div style={{
+              width: 34,
+              height: 34,
+              borderRadius: 8,
+              background: "linear-gradient(135deg, #8b5cf6 0%, #ff6b00 100%)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: "0 0 15px rgba(139, 92, 246, 0.5)"
+            }}>
+              <Package size={18} color="#070414" />
             </div>
-            <div className="flex flex-col leading-none">
-              <span className="text-sm font-bold text-white">SCA Platform</span>
-              <span className="text-[10px]" style={{ color: "var(--muted)" }}>Platform 6 of 34</span>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ fontSize: 14, fontWeight: 900, letterSpacing: "0.06em", color: "#f8fafc" }}>
+                  AXIOM <span style={{ color: "#ff6b00" }}>SCA</span>
+                </span>
+                <span style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  padding: "1px 5px",
+                  borderRadius: 4,
+                  background: "rgba(255, 107, 0, 0.15)",
+                  color: "#ff6b00",
+                  border: "1px solid rgba(255, 107, 0, 0.3)"
+                }}>
+                  SUPPLY CHAIN v4.2
+                </span>
+              </div>
+              <div style={{ fontSize: 10, color: "var(--muted)" }}>
+                Open Source &amp; Dependency Security &middot; Platform 06
+              </div>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1">
-            {NAV_LINKS.map(link => (
-              <Link key={link.href} href={link.href}
-                className="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200"
-                style={{ color: pathname === link.href ? "var(--primary)" : "var(--muted)", background: pathname === link.href ? "rgba(16,185,129,0.08)" : "transparent" }}>
-                {link.label}
-              </Link>
-            ))}
+          <nav className="hidden lg:flex items-center gap-1">
+            {NAV_LINKS.map(link => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: active ? 800 : 600,
+                    color: active ? "#00f0ff" : "#cbd5e1",
+                    background: active ? "rgba(0, 240, 255, 0.12)" : "transparent",
+                    border: active ? "1px solid rgba(0, 240, 255, 0.3)" : "1px solid transparent",
+                    textDecoration: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6
+                  }}
+                >
+                  <span>{link.label}</span>
+                  {link.badge && (
+                    <span style={{
+                      fontSize: 8.5,
+                      fontWeight: 800,
+                      padding: "1px 4px",
+                      borderRadius: 3,
+                      background: link.badge === "PROTECT" ? "rgba(244, 63, 94, 0.25)" : "rgba(139, 92, 246, 0.25)",
+                      color: link.badge === "PROTECT" ? "#f43f5e" : "#c4b5fd"
+                    }}>
+                      {link.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
           </nav>
 
-          <div className="hidden md:flex items-center gap-3">
-            <Link href="/dashboard"
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #10b981, #059669)", color: "#fff" }}>
-              <BarChart3 className="w-3.5 h-3.5" />
-              View Dashboard
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            
+
+            <Link
+              href="/scan"
+              style={{
+                background: "linear-gradient(135deg, #8b5cf6, #ff6b00)",
+                color: "#ffffff",
+                padding: "6px 14px",
+                borderRadius: 6,
+                fontSize: 12,
+                fontWeight: 800,
+                textDecoration: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                boxShadow: "0 0 15px rgba(139, 92, 246, 0.4)"
+              }}
+            >
+              <Sparkles size={13} />
+              <span>Scan SBOM</span>
             </Link>
           </div>
-
-          <button className="md:hidden p-2 rounded-lg" style={{ color: "var(--muted)" }}
-            onClick={() => setOpen(!open)}>
-            {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
         </div>
-      </div>
-
-      {open && (
-        <div className="md:hidden border-t" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
-          <div className="px-4 py-4 space-y-1">
-            {NAV_LINKS.map(link => (
-              <Link key={link.href} href={link.href} onClick={() => setOpen(false)}
-                className="flex items-center justify-between px-4 py-3 rounded-lg text-sm font-medium"
-                style={{ color: pathname === link.href ? "var(--primary)" : "var(--muted)", background: pathname === link.href ? "rgba(16,185,129,0.08)" : "transparent" }}>
-                {link.label}<ChevronRight className="w-4 h-4" />
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-    </header>
+      </header>
+    </>
   );
 }

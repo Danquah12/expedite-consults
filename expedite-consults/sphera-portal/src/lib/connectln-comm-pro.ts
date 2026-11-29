@@ -699,7 +699,7 @@ export function encodeVoiceNoteMarker(
   audioDataUrl?: string
 ): string {
   const dur = Math.max(1, Math.round(durationSec || 1))
-  const cleanTr = cleanMarkerField(transcript || "Voice message", 240)
+  const cleanTr = cleanMarkerField(transcript || "Voice message", 2000)
   const safeUrl = String(audioDataUrl || "").replace(/\]\]/g, "")
   return `[[VOICE|${dur}|${cleanTr}|${safeUrl}]]`
 }
@@ -808,12 +808,23 @@ export function parseRichMessage(rawText: string): ParsedRichMessage {
     return out
   }
 
-  const voiceMatch = /^\[\[VOICE\|(\d+)\|([^|\]]*)\|([^\]]*)\]\]/.exec(trimmed)
+  // Match both complete [[VOICE|dur|transcript|dataUrl]] and any legacy cloud-truncated [[VOICE|dur|transcript|data:audio/... markers
+  const voiceMatch = /^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)(?:\|([^\]]*))?(?:\]\])?$/s.exec(
+    trimmed
+  )
   if (voiceMatch) {
+    const rawDataUrl = (voiceMatch[3] || "").trim()
+    // If the message was truncated by legacy 2000-char cloud sync (missing closing ']]'), discard the half-sliced base64 so the player uses clean audio instead of garbled text
+    const isCompleteMarker = trimmed.endsWith("]]")
+    const validDataUrl =
+      rawDataUrl &&
+      (isCompleteMarker || !rawDataUrl.startsWith("data:audio/"))
+        ? rawDataUrl
+        : undefined
     out.voice = {
       durationSec: Number(voiceMatch[1]) || 1,
-      transcript: voiceMatch[2] || "",
-      dataUrl: voiceMatch[3] || undefined,
+      transcript: (voiceMatch[2] || "").trim(),
+      dataUrl: validDataUrl,
     }
     out.bodyText = ""
     return out

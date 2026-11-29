@@ -5956,7 +5956,16 @@ export function ConnectLnWhatsAppCallModal({
                   )}
                   <button
                     type="button"
-                    onClick={() => setShowVoicemailModal(true)}
+                    onClick={() => {
+                      stopOutgoingCallerRingbackTone()
+                      if (typeof window !== "undefined") {
+                        ;(window as any).__connectlnCallSilenceActive = false
+                      }
+                      if (localStreamRef.current) {
+                        localStreamRef.current.getAudioTracks().forEach((t) => t.stop())
+                      }
+                      setShowVoicemailModal(true)
+                    }}
                     className="rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer shadow-md flex items-center gap-1.5"
                   >
                     <Voicemail className="h-3.5 w-3.5" />

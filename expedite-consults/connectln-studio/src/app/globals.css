@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #0B0D12;
+  --color-obsidian-card: #12151E;
+  --color-obsidian-elevated: #171B26;
+  --color-slate-border: #1F2430;
+  --color-header-light: #EEF0F4;
+  --color-royal-blue: #3B6EF6;
+  --color-royal-blue-deep: #2563EB;
+  --color-soft-blue: #7BA4FF;
+  --color-live-desk: #22C55E;
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #0B0D12;
+  color: #F8FAFC;
+}
+
+body {
+  background-color: #0B0D12;
+  color: #F8FAFC;
+  font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Subtle engineering grid background helper */
+.bg-obsidian-grid {
+  background-image:
+    linear-gradient(to right, rgba(59, 110, 246, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 110, 246, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0B0D12;
+}
+::-webkit-scrollbar-thumb {
+  background: #1F2430;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3B6EF6;
+}

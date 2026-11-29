@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { firebaseKvGetItem, firebaseKvSetItem } from "@/lib/connectin-firebase-kv"
+import { sendOwnerRevenueAlert } from "@/lib/connectin-email"
 
 const PLANS_BILLING_MAP = "connectln_plans_billing_v1"
 
@@ -86,6 +87,19 @@ export async function POST(req: NextRequest) {
     })
 
     await firebaseKvSetItem(PLANS_BILLING_MAP, userKey, next)
+    if (next.planId !== "free") {
+      try {
+        await sendOwnerRevenueAlert({
+          eventLabel: next.status === "enterprise_requested" ? "Enterprise Plan Request" : "Plan Subscription Activated",
+          hubEventType: "subscription_started",
+          itemTitle: `${next.planName} (${next.billingCycle}, ${next.seats} seat${next.seats > 1 ? "s" : ""})`,
+          customerName: String(body?.userName || body?.userKey || "ConnectLn Member"),
+          customerEmail: String(body?.userEmail || ""),
+          referenceId: userKey,
+          pagePath: "/connectin",
+        })
+      } catch {}
+    }
     return NextResponse.json({ ok: true, plan: next })
   } catch (err) {
     console.error("[plans POST] Error:", err)

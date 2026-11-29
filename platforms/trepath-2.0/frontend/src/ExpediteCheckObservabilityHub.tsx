@@ -150,7 +150,7 @@ export default function ExpediteCheckObservabilityHub({
         return `${window.location.origin}/api/v1`
       }
     }
-    return 'https://actively-commissioners-notre-leo.trycloudflare.com/api/v1'
+    return ''
   }, [apiBase])
 
   // Top-level interactive states
@@ -185,7 +185,7 @@ export default function ExpediteCheckObservabilityHub({
       role: 'ai',
       text: `Hello! I am **Noctis**, running directly inside your **XTRIKE SAST & Expedite Check Platform** pop-up via the Noctis API (\`/api/noctis\` · \`https://www.dstrike.app/noctis\`).
 
-I have full access to all **XTRIKE SAST, Expedite Check & TrePath 2.14 assets, apps, and resources**:
+I have full access to all **XTRIKE SAST, Expedite Check & TrePath 2.22.0 assets, apps, and resources**:
 • **401 SAST Plugins** (\`PLG-001\`–\`PLG-401\`) & **2,000+ Monitoring Collectors**
 • **All Workspace & Live Scan Findings** (\`F-001\`–\`F-027\` + Scan #${initialScanId} active session)
 • **SAST & DAST Posture KPIs, 710 Repository Mesh Nodes & \`xtrike-sast-cli v4.2.0\`**
@@ -657,7 +657,7 @@ Click any observability item on screen or ask me any question below and I will f
     - Install: \`curl -fsSL https://05-sast-platform.vercel.app/api/xtrike-package?pkg=xtrike-sast-cli_4.2.0_darwin_arm64.tar.gz -o xtrike-sast-cli_4.2.0_darwin_arm64.tar.gz && tar -xzf xtrike-sast-cli_4.2.0_darwin_arm64.tar.gz && sudo mv xtrike-sast /usr/local/bin/\`
   - **Docker / Helm & GitHub Actions (OCI Container / Helm Chart v4.2.0 · Enterprise Runner):** \`xtrike-sast-ci-workflow.yml\` (SHA-256: \`5e91f04a8832c7d1...\`)
     - Install: \`curl -fsSL https://05-sast-platform.vercel.app/api/xtrike-package?pkg=xtrike-sast-ci-workflow.yml -o .github/workflows/xtrike-sast.yml && xtrike-sast scan --repo . --engines xql,deepflow,structsca,ast-query --sarif xtrike-results.sarif\`
-- **Initialize & Start All 4 XTRIKE SAST & TrePath 2.14 Engines:**
+- **Initialize & Start All 4 XTRIKE SAST & TrePath 2.22.0 Engines:**
   \`\`\`bash
   xtrike-sast --version
   xtrike-sast init --profile ptes-nist-800-115
@@ -970,7 +970,7 @@ ${buildNoctisPlatformLedgers()}`
                 openKnowledgeDrawer(
                   'Company • Expedite Consults',
                   'Expedite Consults — Autonomous Cyber Defense & Hybrid Observability',
-                  'Engineering enterprise-grade observability (Expedite Check) and autonomous security validation (TrePath 2.14 + Noctis AI).',
+                  'Engineering enterprise-grade observability (Expedite Check) and autonomous security validation (TrePath 2.22.0 + Noctis AI).',
                   [
                     'Six interconnected assurance engines: Discovery, EVE 3.0, PEVE 2.14, AttackGraph, RTEX 2.14, and EvidenceCore 2.14.',
                     'Full-stack hybrid monitoring across Cloud, Kubernetes, Linux, Windows, Active Directory, and On-Premises data centers.',
@@ -986,7 +986,7 @@ ${buildNoctisPlatformLedgers()}`
               onClick={() =>
                 openKnowledgeDrawer(
                   'Partner Ecosystem',
-                  'Expedite Check & TrePath 2.14 Technology Partners',
+                  'Expedite Check & TrePath 2.22.0 Technology Partners',
                   'Native integrations across OpenTelemetry, Greenbone GVM, OWASP ZAP, ProjectDiscovery Nuclei, and Cloud KMS.',
                   [
                     'OpenTelemetry (OTLP gRPC/HTTP) native RED metrics & distributed trace ingestion.',
@@ -1159,7 +1159,7 @@ ${buildNoctisPlatformLedgers()}`
                       onClick={() =>
                         openKnowledgeDrawer(
                           'Documentation • User Guide',
-                          'Expedite Check & TrePath 2.14 Operator Guide',
+                          'Expedite Check & TrePath 2.22.0 Operator Guide',
                           'Complete reference for Hybrid IT Monitoring, RED Application Telemetry, Synthetic UX, and Autonomous Security Validation.',
                           [
                             '1. Hybrid Discovery & 7-State Sensor Reconciliation: WebPulse, Protocol Enum, Nuclei, OWASP ZAP, Nmap, and OpenVAS/GVM.',
@@ -1202,7 +1202,7 @@ ${buildNoctisPlatformLedgers()}`
                       onClick={() =>
                         openKnowledgeDrawer(
                           'Documentation • Changelog (Werks)',
-                          'Changelog (Werks) — TrePath 2.14 & Expedite Check Release Notes',
+                          'Changelog (Werks) — TrePath 2.22.0 & Expedite Check Release Notes',
                           'Build: TP214-BUILD-20261104-AUTONOMOUS-ASSURANCE-PLATFORM • Commit: 9c8e4d12a7f3',
                           [
                             'Werk #21401: Added Scan #44 7-State EVE Execution Taxonomy & 6-Condition AttackGraph Correlation Gate (fixed PATH-00023).',
@@ -1364,7 +1364,7 @@ ${buildNoctisPlatformLedgers()}`
                           openKnowledgeDrawer(
                             'Best Practices • Engineering Blog',
                             'Why WAF HTTP 403 Masking Is Not True Remediation (RTEX 2.14)',
-                            'How TrePath 2.14 combines XTRIKE AST verification with deterministic boundary replay.',
+                            'How TrePath 2.22.0 combines XTRIKE AST verification with deterministic boundary replay.',
                             [
                               'Negative Control (RTEX-NEG-WAF403): Edge WAF rule blocks ?tenant_id=... with HTTP 403 while order_repo.py:L84 remains unparameterized -> REJECTED.',
                               'Positive Control #1 (RTEX-VER-SQLI001): SQLAlchemy bound parameter :tenant_id verified in AST & runtime -> REMEDIATION_VERIFIED.',
@@ -1891,7 +1891,7 @@ ${buildNoctisPlatformLedgers()}`
                 {brandMode === 'expedite-check'
                   ? 'Expedite Check • Hybrid IT & Autonomous Security Observability'
                   : brandMode === 'expedite-pulse'
-                  ? 'Expedite Pulse • TrePath 2.14 Six-Engine Assurance'
+                  ? 'Expedite Pulse • TrePath 2.22.0 Six-Engine Assurance'
                   : 'Noctis Observe • AI-Driven Hybrid Telemetry'}
               </div>
               <h1 className="text-3xl sm:text-[42px] font-extrabold tracking-tight text-white leading-[1.15]">
@@ -1974,7 +1974,7 @@ ${buildNoctisPlatformLedgers()}`
                       </button>
                       <button
                         onClick={() => selectSecurityTab('overview')}
-                        title="Open TrePath 2.14 Settings & ROE Console"
+                        title="Open TrePath 2.22.0 Settings & ROE Console"
                       >
                         <Settings className="w-3.5 h-3.5 hover:text-white cursor-pointer" />
                       </button>
@@ -2412,7 +2412,7 @@ ${buildNoctisPlatformLedgers()}`
                                     badge: cell.state,
                                     category: 'Hybrid Fleet · Honeycomb Host Node',
                                     status: cell.state,
-                                    summary: `${cell.host} (${cell.id}): ${cell.detail}. Monitored across infrastructure, OpenTelemetry RED spans, and TrePath 2.14 security sensors.`,
+                                    summary: `${cell.host} (${cell.id}): ${cell.detail}. Monitored across infrastructure, OpenTelemetry RED spans, and TrePath 2.22.0 security sensors.`,
                                     guardSpec:
                                       'Enforces 2D Rules of Engagement (Scope Inclusion x Active Exploitation Permission) and 7-state sensor reconciliation.',
                                     metrics: [
@@ -2835,7 +2835,7 @@ ${buildNoctisPlatformLedgers()}`
                           >
                             <option value="Hybrid Fleet & Lab: RED">Hybrid Fleet &amp; Lab: RED</option>
                             <option value="Astronomy shop: RED">Astronomy shop: RED</option>
-                            <option value="TrePath 2.14 OrderSvc: RED">TrePath 2.14 OrderSvc: RED</option>
+                            <option value="TrePath 2.22.0 OrderSvc: RED">TrePath 2.22.0 OrderSvc: RED</option>
                           </select>
                           <div className="relative flex items-center">
                             <Filter className="w-3 h-3 text-cyan-400 absolute left-2" />
@@ -4318,7 +4318,7 @@ ${buildNoctisPlatformLedgers()}`
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                  Expedite Check &amp; TrePath 2.14 Editions
+                  Expedite Check &amp; TrePath 2.22.0 Editions
                 </span>
                 <h3 className="text-2xl font-extrabold text-white mt-0.5">
                   Full-Stack Hybrid Observability &amp; Autonomous Security Assurance
@@ -4353,7 +4353,7 @@ ${buildNoctisPlatformLedgers()}`
                 </p>
               </div>
               <div className="border border-indigo-400/50 rounded-xl p-4 space-y-2 bg-gradient-to-b from-[#131c3d] to-[#0b1328] text-white">
-                <div className="font-bold text-indigo-300">Expedite Check + TrePath 2.14</div>
+                <div className="font-bold text-indigo-300">Expedite Check + TrePath 2.22.0</div>
                 <div className="text-xs text-slate-400">Autonomous Cyber Assurance</div>
                 <div className="text-xl font-extrabold text-white">Enterprise Assurance</div>
                 <p className="text-xs text-slate-300">

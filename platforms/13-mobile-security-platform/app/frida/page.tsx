@@ -1,7 +1,5 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { 
   Terminal, Play, Square, Copy, Check, Shield, Cpu, RefreshCw, 
   Smartphone, Code, Zap, Key, Lock, Eye, Download, Flame,
@@ -724,7 +722,7 @@ export default function FridaStudioPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0a060d] text-white">
-      <Navbar />
+      
       <main className="flex-1 pt-20 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
         {/* Header */}
         <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-pink-500/20 pb-6">
@@ -1244,7 +1242,7 @@ export default function FridaStudioPage() {
           </div>
         )}
       </main>
-      <Footer />
+      
     </div>
   );
 }

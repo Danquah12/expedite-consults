@@ -3,8 +3,6 @@ import { Suspense, useState } from "react";
 import { useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { SECRETS, SCAN_SUMMARY } from "@/data/secrets";
 import { severityColor, severityBg, severityBorder, severityGlow, statusColor, statusBg, validationColor, locationIcon, formatAge } from "@/lib/utils";
 import { AlertTriangle, ExternalLink, Flame, ShieldAlert, Clock, CheckCircle2, Shield, KeyRound, Terminal, RefreshCw, X, Play, Zap } from "lucide-react";
@@ -371,13 +369,13 @@ function DashboardContent() {
 export default function DashboardPage() {
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      
       <main className="flex-1 pt-24 pb-24">
         <Suspense fallback={<div className="text-center py-24" style={{ color: "var(--muted)" }}>Loading...</div>}>
           <DashboardContent />
         </Suspense>
       </main>
-      <Footer />
+      
     </div>
   );
 }

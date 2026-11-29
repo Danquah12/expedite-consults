@@ -1891,6 +1891,8 @@ function isCallAudioExemptElement(el: HTMLMediaElement): boolean {
     return true
   }
   if (el.dataset?.connectlnCallAudio === "true") return true
+  if (el.dataset?.connectlnVoicemail === "true") return true
+  if (el instanceof HTMLAudioElement && el.controls) return true
   if (el.srcObject) return true
   return false
 }

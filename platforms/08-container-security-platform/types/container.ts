@@ -78,7 +78,7 @@ export interface ContainerImage {
 
   // Meta
   scannedAt:     string;
-  scanner:       string;   // "ContainerShield + LayerDissector + Syft"
+  scanner:       string;   // "Trivy + Grype + Syft"
   owner:         string;
   slaDeadline:   string;
 }

@@ -415,9 +415,12 @@ export function computeSeparatedExposureRiskV552(
     .map((a) => `${a.findingId} ${a.originalReportedCwe}`)
     .join(", ");
 
+  const reproducedCount = adjudicated.filter((a) => a.runtimeSandboxState === "REPRODUCED").length;
+  const guardConfirmedCount = Math.max(0, confirmedCount - reproducedCount);
+
   const disclosureBanner = isWebGoatBaseline
     ? `Authoritative Confirmed Production Code Risk Index: ${authoritativeConfirmedProductionRiskScore}/100 (derived strictly from ${confirmedCount} confirmed server-side vulnerability [SAST-001 CWE-89]; ${excludedCount} adjudicated false-positive/test-client items [SAST-002 import + SAST-003..007 PathTraversalIntegrationTest] carry 0 weight; ${syntheticCount} synthetic hypotheses isolated).`
-    : `Authoritative Primary Repository Observed Risk Index for ${targetName || "Target Repository"}@${(commitSha || "").slice(0, 12) || "HEAD"}: ${authoritativeConfirmedProductionRiskScore}/100 (reconciled with Executive Risk Worksheet: ${ws ? `${ws.primaryCodeWeightedSum}/${ws.primaryNormalizationCeiling} weighted pts across ${ws.primaryFindingsCount} primary repository findings` : `${confirmedCount} confirmed finding(s)`}; ${confirmedCount} runtime/dataflow-confirmed [${confirmedIdsLabel || "none"}], ${candidateCount} manual-validation candidate(s) [${candidateCount * 6}/100 candidate sub-index]; ${syntheticCount} synthetic architectural hypotheses isolated at ${ws ? ws.combinedPostureRiskScore : 14}/100 combined posture).`;
+    : `Authoritative Primary Repository Observed Risk Index for ${targetName || "Target Repository"}@${(commitSha || "").slice(0, 12) || "HEAD"}: ${authoritativeConfirmedProductionRiskScore}/100 (reconciled with Executive Risk Worksheet: ${ws ? `${ws.primaryCodeWeightedSum}/${ws.primaryNormalizationCeiling} weighted pts across ${ws.primaryFindingsCount} primary repository findings` : `${confirmedCount} confirmed finding(s)`}; ${reproducedCount} runtime-reproduced + ${guardConfirmedCount} guard/config-confirmed = ${confirmedCount} confirmed [${confirmedIdsLabel || "none"}], ${candidateCount} manual-validation candidate(s) [${candidateCount * 6}/100 candidate sub-index]; ${syntheticCount} synthetic architectural hypotheses isolated at ${ws ? ws.combinedPostureRiskScore : 14}/100 combined posture).`;
 
   return {
     preAdjudicationRawScore: isWebGoatBaseline ? 55 : authoritativeConfirmedProductionRiskScore,

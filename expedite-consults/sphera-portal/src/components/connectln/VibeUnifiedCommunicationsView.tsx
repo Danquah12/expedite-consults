@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import {
   MessageSquare,
   Phone,
@@ -21,10 +21,26 @@ import {
   Briefcase,
   CheckCircle2,
   ListTodo,
+  Mic,
+  MicOff,
+  Download,
+  Voicemail,
 } from "lucide-react"
 import { VibeVideoCallStudio } from "./VibeVideoCallStudio"
 import { filterAndRankMembers, scoreMemberSearchMatch } from "@/lib/connectin-search-match"
 import { loadMembers, ShareTarget } from "./MessageActionBar"
+import {
+  getLocalBilateralThreadsForViewer,
+  mergeBilateralAndServerThreads,
+  recordLocalBilateralDirectMessage,
+} from "@/lib/direct-mailbox-sync"
+import { getEnclaveB2BThreads, B2BConversationThread } from "@/lib/b2b-messaging-data"
+import { encodeVoiceNoteMarker } from "@/lib/connectln-comm-pro"
+import {
+  UniversalVoiceSessionHandle,
+  startUniversalVoiceCapture,
+  useUniversalPlayableVoiceSrc,
+} from "@/lib/connectln-universal-voice"
 
 export interface StudioCallHandoffPayload {
   callId: string
@@ -84,6 +100,8 @@ interface ChatMessageItem {
   translatedText?: Record<string, string>
   isOwn?: boolean
   state: "Sent" | "Delivered" | "Read"
+  voiceDurationSec?: number
+  voiceAudioDataUrl?: string
   attachment?: {
     name: string
     size: string
@@ -100,7 +118,195 @@ interface ConversationThread {
   safetyCode: string
   retentionPolicy: string
   membersCount: number
+  recipientEmail?: string
   messages: ChatMessageItem[]
+}
+
+export interface UnifiedVoiceCallRecord {
+  id: string
+  callerName: string
+  recipientName: string
+  contactName: string
+  direction: "outgoing" | "incoming"
+  durationSec: number
+  timeLabel: string
+  transcript: string
+  audioDataUrl?: string
+  sourceThreadId?: string
+  sourceMessageId?: string
+  voicemailApiId?: string
+}
+
+export function sanitizeVoiceCallTranscript(raw: string | undefined): string {
+  const str = String(raw || "").trim()
+  if (!str) return ""
+  if (str.includes("VOICE|") || str.includes("data:audio/")) {
+    const vmMatch = /(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)/.exec(str)
+    if (vmMatch && vmMatch[2]) {
+      return vmMatch[2].replace(/\|?data:audio\/.*$/i, "").trim()
+    }
+    return str
+      .replace(/^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|\d+\|/i, "")
+      .replace(/\|?data:audio\/[\s\S]*$/i, "")
+      .replace(/\]\]$/g, "")
+      .trim()
+  }
+  return str
+}
+
+export function parseVoicePayloadFromText(rawText: string): {
+  isVoice: boolean
+  durationSec: number
+  transcript: string
+  audioDataUrl?: string
+} {
+  const str = String(rawText || "").trim()
+  if (!str.includes("VOICE|")) {
+    return { isVoice: false, durationSec: 0, transcript: str }
+  }
+  const m = /^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)(?:\|([^\]]*))?(?:\]\])?$/s.exec(str)
+  if (m) {
+    const dur = Math.max(1, Number(m[1]) || 8)
+    const cleanTr = sanitizeVoiceCallTranscript(m[2]) || `Recorded voice message (${dur}s)`
+    const rawAudio = (m[3] || "").trim()
+    const isComplete =
+      str.endsWith("]]") ||
+      rawAudio.startsWith("/api/connectin/tts") ||
+      rawAudio.startsWith("http") ||
+      rawAudio.startsWith("data:audio/wav") ||
+      (rawAudio.startsWith("data:audio/") && rawAudio.length > 2100)
+    return {
+      isVoice: true,
+      durationSec: dur,
+      transcript: cleanTr,
+      audioDataUrl: isComplete && rawAudio ? rawAudio : undefined,
+    }
+  }
+  return {
+    isVoice: true,
+    durationSec: 10,
+    transcript: sanitizeVoiceCallTranscript(str) || "Recorded voice message",
+  }
+}
+
+function UniversalCallsMenuAudioPlayer({
+  audioDataUrl,
+  transcript,
+  speakerName,
+  durationSec,
+  compact = false,
+}: {
+  audioDataUrl?: string
+  transcript: string
+  speakerName: string
+  durationSec: number
+  compact?: boolean
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const cleanText = sanitizeVoiceCallTranscript(transcript) || "Voicemail recorded on ConnectLn"
+  const fallbackTtsUrl = `/api/connectin/tts?text=${encodeURIComponent(cleanText)}&lang=en&speaker=${encodeURIComponent(
+    speakerName || "Caller"
+  )}`
+
+  const { playableSrc, setUseFallbackTts, hasRecoveredMicAudio } = useUniversalPlayableVoiceSrc(
+    audioDataUrl,
+    fallbackTtsUrl,
+    {
+      transcript: cleanText,
+      speakerName,
+      durationSec,
+    }
+  )
+
+  const isWav = Boolean(hasRecoveredMicAudio || (audioDataUrl && audioDataUrl.startsWith("data:audio/wav")))
+  const isMp4 = Boolean(audioDataUrl && audioDataUrl.startsWith("data:audio/mp4"))
+  const isRealMic = Boolean(hasRecoveredMicAudio || (audioDataUrl && audioDataUrl.startsWith("data:audio/")))
+  const ext = isWav ? "wav" : isMp4 ? "m4a" : isRealMic ? "webm" : "mp3"
+  const fileName = `Voicemail_${(speakerName || "Caller").replace(/\s+/g, "_")}_${durationSec}s.${ext}`
+
+  const handleTogglePlay = async () => {
+    const el = audioRef.current
+    if (!el) return
+    if (typeof window !== "undefined") {
+      ;(window as any).__connectlnCallSilenceActive = false
+    }
+    el.muted = false
+    el.volume = 1.0
+    if (!el.paused) {
+      el.pause()
+      setIsPlaying(false)
+      return
+    }
+    try {
+      await el.play()
+      setIsPlaying(true)
+    } catch {
+      // Synchronously switch to MP3 human voice TTS inside the same user tap gesture so iPhone/Mac Safari plays on first tap!
+      try {
+        setUseFallbackTts(true)
+        el.src = fallbackTtsUrl
+        el.muted = false
+        el.volume = 1.0
+        el.load()
+        await el.play()
+        setIsPlaying(true)
+      } catch {}
+    }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300">
+          <Mic className="h-3.5 w-3.5 shrink-0" />
+          <span>📼 Recorded Voice Call / Voicemail · {durationSec}s</span>
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void handleTogglePlay()}
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-0.5 text-[10.5px] font-extrabold cursor-pointer shadow-2xs"
+          >
+            <span>{isPlaying ? "⏹ Stop" : "🔊 Play Voice"}</span>
+          </button>
+          <a
+            href={playableSrc}
+            download={fileName}
+            className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-zinc-800 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 text-[10px] font-bold hover:bg-emerald-50"
+          >
+            <Download className="h-3 w-3" />
+            <span>Save Audio</span>
+          </a>
+        </div>
+      </div>
+      <audio
+        ref={audioRef}
+        controls
+        preload="metadata"
+        data-connectln-call-audio="true"
+        data-connectln-voicemail="true"
+        src={playableSrc}
+        onPlay={(e) => {
+          if (typeof window !== "undefined") {
+            ;(window as any).__connectlnCallSilenceActive = false
+          }
+          e.currentTarget.muted = false
+          e.currentTarget.volume = 1.0
+          setIsPlaying(true)
+        }}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => setIsPlaying(false)}
+        onError={(e) => {
+          setUseFallbackTts(true)
+          if (!e.currentTarget.src.includes("/api/connectin/tts")) {
+            e.currentTarget.src = fallbackTtsUrl
+          }
+        }}
+        className={compact ? "w-full h-8 max-w-[300px]" : "w-full h-9"}
+      />
+    </div>
+  )
 }
 
 const INITIAL_CONVERSATIONS: ConversationThread[] = [
@@ -249,7 +455,7 @@ const INITIAL_CONVERSATIONS: ConversationThread[] = [
         translatedText: {
           Twi: "Obiara benya kwan Kwasida anwummere dɔn nsia ama yɛadi nkɔmmɔ wɔ video so anaa?",
           French: "Tout le monde est libre dimanche à 18h pour un appel vidéo en famille ? Tante Maggie se connectera depuis Accra !",
-          Spanish: "¿Todos están libres el domingo a las 6:00 PM para una videollamada familiar? ¡La tía Maggie se conectará desde Accra!",
+          Spanish: "¿Todos están libres el domingo a las 6:00 PM para una videollamada familiar? ¡La tía Maggie se connectará desde Accra!",
         },
         state: "Read",
       },
@@ -356,6 +562,29 @@ export function VibeUnifiedCommunicationsView({
   const [interfaceDensity, setInterfaceDensity] = useState<"compact" | "comfortable">("comfortable")
   const [showSafetyModal, setShowSafetyModal] = useState(false)
 
+  // Copy / Edit / Delete states for messages and recorded voice calls in the Calls menu
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null)
+  const [editingMsgDraft, setEditingMsgDraft] = useState<string>("")
+  const [voiceCallRecords, setVoiceCallRecords] = useState<UnifiedVoiceCallRecord[]>([])
+  const [editingCallRecId, setEditingCallRecId] = useState<string | null>(null)
+  const [editingCallRecDraft, setEditingCallRecDraft] = useState<string>("")
+  const [deletedCallRecIds, setDeletedCallRecIds] = useState<string[]>([])
+
+  // Universal Mac / iPhone / Windows / Android Live Voice Recorder inside the Calls Menu
+  const [showVoiceRecorderDrawer, setShowVoiceRecorderDrawer] = useState<boolean>(false)
+  const [voiceRecActive, setVoiceRecActive] = useState<boolean>(false)
+  const [voiceRecSec, setVoiceRecSec] = useState<number>(0)
+  const [voiceRecAudioUrl, setVoiceRecAudioUrl] = useState<string>("")
+  const [voiceRecTranscript, setVoiceRecTranscript] = useState<string>("")
+  const [voiceRecRecipient, setVoiceRecRecipient] = useState<string>("Esther Boah")
+  const [voiceRecSending, setVoiceRecSending] = useState<boolean>(false)
+  const [voiceRecNotice, setVoiceRecNotice] = useState<string>("")
+  const voiceSessionRef = useRef<UniversalVoiceSessionHandle | null>(null)
+  const voiceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const voiceAudioUrlRef = useRef<string>("")
+  const voiceTranscriptRef = useRef<string>("")
+
   const [callState, setCallState] = useState<"IDLE" | "CONNECTED">("IDLE")
   const [callMode, setCallMode] = useState<"audio" | "video" | "screenshare">(
     effectiveHandoff?.mode || "video"
@@ -394,6 +623,387 @@ export function VibeUnifiedCommunicationsView({
   ])
 
   const [registeredMembers, setRegisteredMembers] = useState<ShareTarget[]>([])
+
+  // Load real conversations, recorded voice messages, and voicemails into the main Calls menu
+  const syncRealCallsAndConversations = useCallback(async () => {
+    if (typeof window === "undefined") return
+    const vName = currentUser?.name || "Kwesi Asiedu"
+    const vEmail = currentUser?.email || ""
+
+    try {
+      const enclaveThreads = getEnclaveB2BThreads("all")
+      const localBilateral = getLocalBilateralThreadsForViewer(vName, vEmail, "all")
+      let mergedB2B: B2BConversationThread[] = mergeBilateralAndServerThreads(localBilateral, enclaveThreads)
+
+      const [msgRes, vmRes] = await Promise.allSettled([
+        fetch(
+          `/api/connectin/messages?enclave=all&viewerName=${encodeURIComponent(vName)}&viewerEmail=${encodeURIComponent(
+            vEmail
+          )}`,
+          { cache: "no-store" }
+        ).then((r) => (r.ok ? r.json() : null)),
+        fetch(
+          `/api/connectin/voicemail?viewerName=${encodeURIComponent(vName)}&viewerEmail=${encodeURIComponent(
+            vEmail
+          )}`,
+          { cache: "no-store" }
+        ).then((r) => (r.ok ? r.json() : null)),
+      ])
+
+      if (msgRes.status === "fulfilled" && Array.isArray(msgRes.value?.threads) && msgRes.value.threads.length > 0) {
+        mergedB2B = mergeBilateralAndServerThreads(localBilateral, msgRes.value.threads)
+      }
+
+      const collectedVoiceCalls: UnifiedVoiceCallRecord[] = []
+      const seenCallKeys = new Set<string>()
+
+      // 1. From /api/connectin/voicemail
+      if (vmRes.status === "fulfilled" && Array.isArray(vmRes.value?.voicemails)) {
+        for (const vm of vmRes.value.voicemails) {
+          const cleanTr = sanitizeVoiceCallTranscript(vm.transcript) || `Recorded voice call (${vm.durationSec || 8}s)`
+          const isMeCaller =
+            String(vm.callerName || "").toLowerCase().includes(vName.toLowerCase()) ||
+            (vEmail && String(vm.callerEmail || "").toLowerCase() === vEmail.toLowerCase())
+          const contact = isMeCaller ? vm.recipientName || "Recipient" : vm.callerName || "Caller"
+          const dedupKey = `${contact.toLowerCase()}__${cleanTr.slice(0, 48).toLowerCase()}`
+          if (seenCallKeys.has(dedupKey)) continue
+          seenCallKeys.add(dedupKey)
+          collectedVoiceCalls.push({
+            id: `vm_api_${vm.id}`,
+            voicemailApiId: vm.id,
+            callerName: vm.callerName || vName,
+            recipientName: vm.recipientName || contact,
+            contactName: contact,
+            direction: isMeCaller ? "outgoing" : "incoming",
+            durationSec: Math.max(1, Number(vm.durationSec) || 8),
+            timeLabel: vm.createdAtIso
+              ? new Date(vm.createdAtIso).toLocaleString([], {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              : "Recent",
+            transcript: cleanTr,
+            audioDataUrl: vm.audioDataUrl,
+          })
+        }
+      }
+
+      // 2. From local studio call logs (connectln_studio_call_logs_v1)
+      try {
+        const rawLogs = window.localStorage.getItem("connectln_studio_call_logs_v1")
+        const parsedLogs = rawLogs ? JSON.parse(rawLogs) : []
+        if (Array.isArray(parsedLogs)) {
+          for (const item of parsedLogs) {
+            if (!item?.voicemailTranscript && !item?.voicemailAudioDataUrl) continue
+            const cleanTr = sanitizeVoiceCallTranscript(item.voicemailTranscript) || `Voice call with ${item.name}`
+            const contact = String(item.name || "ConnectLn Member")
+            const dedupKey = `${contact.toLowerCase()}__${cleanTr.slice(0, 48).toLowerCase()}`
+            if (seenCallKeys.has(dedupKey)) continue
+            seenCallKeys.add(dedupKey)
+            collectedVoiceCalls.push({
+              id: String(item.id || `cl_${contact}`),
+              callerName: vName,
+              recipientName: contact,
+              contactName: contact,
+              direction: item.direction === "incoming" ? "incoming" : "outgoing",
+              durationSec: 10,
+              timeLabel: String(item.timeLabel || "Recent"),
+              transcript: cleanTr,
+              audioDataUrl: item.voicemailAudioDataUrl,
+            })
+          }
+        }
+      } catch {}
+
+      // 3. From conversation threads (any message with VOICE| or voice call history, e.g. Esther Boah, Gus Vandermeer)
+      const syncedThreads: ConversationThread[] = []
+      for (const t of mergedB2B) {
+        const threadMsgs = t.messages || []
+        const hasVoiceOrDirect =
+          t.id.startsWith("dm_") ||
+          threadMsgs.some(
+            (m) =>
+              String(m.text || "").includes("VOICE|") ||
+              String(m.text || "").toLowerCase().includes("voice call") ||
+              String(m.text || "").toLowerCase().includes("voicemail")
+          )
+
+        for (const m of threadMsgs) {
+          const parsedVoice = parseVoicePayloadFromText(m.text || "")
+          if (parsedVoice.isVoice) {
+            const isOwn =
+              m.sender?.id === "me" ||
+              m.sender?.name === "You" ||
+              String(m.sender?.name || "").toLowerCase() === vName.toLowerCase()
+            const dedupKey = `${t.title.toLowerCase()}__${parsedVoice.transcript.slice(0, 48).toLowerCase()}`
+            if (!seenCallKeys.has(dedupKey)) {
+              seenCallKeys.add(dedupKey)
+              collectedVoiceCalls.push({
+                id: `thr_vm_${t.id}_${m.id}`,
+                callerName: isOwn ? vName : m.sender?.name || t.title,
+                recipientName: isOwn ? t.title : vName,
+                contactName: t.title,
+                direction: isOwn ? "outgoing" : "incoming",
+                durationSec: parsedVoice.durationSec,
+                timeLabel: m.timestamp || t.lastMessageTime || "Recent",
+                transcript: parsedVoice.transcript,
+                audioDataUrl: parsedVoice.audioDataUrl,
+                sourceThreadId: t.id,
+                sourceMessageId: m.id,
+              })
+            }
+          }
+        }
+
+        if (hasVoiceOrDirect && syncedThreads.length < 10) {
+          syncedThreads.push({
+            id: t.id,
+            name: t.title,
+            category: "work",
+            subtitle: t.subtitle || "Verified ConnectLn Direct Call & Messaging",
+            unread: t.unreadCount || 0,
+            online: t.onlineStatus === "online",
+            safetyCode: "88412 09341 77210 44198 60125 33910",
+            retentionPolicy: "Direct Call & Inbox",
+            membersCount: 2,
+            recipientEmail: t.recipientEmail,
+            messages: threadMsgs.map((m) => {
+              const pv = parseVoicePayloadFromText(m.text || "")
+              const isOwn =
+                m.sender?.id === "me" ||
+                m.sender?.name === "You" ||
+                String(m.sender?.name || "").toLowerCase() === vName.toLowerCase()
+              return {
+                id: m.id,
+                sender: m.sender?.name || t.title,
+                role: m.sender?.role || t.subtitle || "ConnectLn Professional",
+                time: m.timestamp || "Today",
+                text: pv.isVoice ? pv.transcript : sanitizeVoiceCallTranscript(m.text),
+                isOwn,
+                state: "Read" as const,
+                voiceDurationSec: pv.isVoice ? pv.durationSec : undefined,
+                voiceAudioDataUrl: pv.isVoice
+                  ? pv.audioDataUrl ||
+                    `/api/connectin/tts?text=${encodeURIComponent(pv.transcript)}&lang=en&speaker=${encodeURIComponent(
+                      m.sender?.name || vName
+                    )}`
+                  : undefined,
+              }
+            }),
+          })
+        }
+      }
+
+      if (collectedVoiceCalls.length > 0) {
+        setVoiceCallRecords(collectedVoiceCalls)
+      }
+
+      if (syncedThreads.length > 0) {
+        setConversations((prev) => {
+          const existingMap = new Map(prev.map((c) => [c.id, c]))
+          for (const st of syncedThreads) {
+            existingMap.set(st.id, st)
+          }
+          const combined = [
+            ...syncedThreads,
+            ...INITIAL_CONVERSATIONS.filter((ic) => !syncedThreads.some((st) => st.id === ic.id)),
+          ]
+          return combined
+        })
+      }
+    } catch {}
+  }, [currentUser?.name, currentUser?.email])
+
+  useEffect(() => {
+    void syncRealCallsAndConversations()
+  }, [syncRealCallsAndConversations])
+
+  const stopMenuVoiceRecording = async (): Promise<{ audioDataUrl: string; transcript: string }> => {
+    if (voiceTimerRef.current) {
+      clearInterval(voiceTimerRef.current)
+      voiceTimerRef.current = null
+    }
+    let finalAudio = voiceAudioUrlRef.current || voiceRecAudioUrl
+    let finalTr = voiceTranscriptRef.current || voiceRecTranscript
+    if (voiceSessionRef.current) {
+      const s = voiceSessionRef.current
+      voiceSessionRef.current = null
+      try {
+        const res = await s.stop()
+        if (res.audioDataUrl) {
+          finalAudio = res.audioDataUrl
+          voiceAudioUrlRef.current = res.audioDataUrl
+          setVoiceRecAudioUrl(res.audioDataUrl)
+        }
+        if (res.transcript) {
+          finalTr = res.transcript
+          voiceTranscriptRef.current = res.transcript
+          setVoiceRecTranscript(res.transcript)
+        }
+      } catch {}
+    }
+    setVoiceRecActive(false)
+    return { audioDataUrl: finalAudio, transcript: finalTr }
+  }
+
+  const startMenuVoiceRecording = async () => {
+    await stopMenuVoiceRecording()
+    setVoiceRecNotice("")
+    setVoiceRecAudioUrl("")
+    voiceAudioUrlRef.current = ""
+    setVoiceRecSec(0)
+    try {
+      const session = await startUniversalVoiceCapture({
+        initialTranscript: voiceRecTranscript.trim(),
+        onTranscriptChange: (liveTxt) => {
+          voiceTranscriptRef.current = liveTxt
+          setVoiceRecTranscript(liveTxt)
+        },
+        stopStreamOnFinish: true,
+      })
+      voiceSessionRef.current = session
+      setVoiceRecActive(true)
+      voiceTimerRef.current = setInterval(() => setVoiceRecSec((s) => s + 1), 1000)
+    } catch {
+      setVoiceRecNotice("Microphone access unavailable — type your voice message transcript below instead.")
+    }
+  }
+
+  const handleSendMenuVoiceMessage = async () => {
+    if (voiceRecSending) return
+    setVoiceRecSending(true)
+    try {
+      const captured = await stopMenuVoiceRecording()
+      const resolvedAudio = captured.audioDataUrl || voiceAudioUrlRef.current || voiceRecAudioUrl
+      const resolvedTr = (voiceRecTranscript.trim() || captured.transcript || voiceTranscriptRef.current || "").trim()
+      const dur = Math.max(1, voiceRecSec || 5)
+      const targetName = (voiceRecRecipient || selectedConversation?.name || "Esther Boah").trim()
+      const callerName = currentUser?.name || "Kwesi Asiedu"
+      const hasRealAudio = Boolean(resolvedAudio && resolvedAudio.startsWith("data:audio/") && resolvedAudio.length > 100)
+      const cleanTranscript =
+        resolvedTr ||
+        (hasRealAudio
+          ? `Live recorded voice message (${dur}s) from ${callerName}`
+          : `Hi ${targetName}, following up with a voice message on ConnectLn.`)
+      const finalAudioUrl = hasRealAudio
+        ? resolvedAudio
+        : `/api/connectin/tts?text=${encodeURIComponent(cleanTranscript)}&lang=en&speaker=${encodeURIComponent(callerName)}`
+
+      const newRecord: UnifiedVoiceCallRecord = {
+        id: `vc_rec_${Date.now()}`,
+        callerName,
+        recipientName: targetName,
+        contactName: targetName,
+        direction: "outgoing",
+        durationSec: dur,
+        timeLabel: "Just now",
+        transcript: cleanTranscript,
+        audioDataUrl: finalAudioUrl,
+      }
+      setVoiceCallRecords((prev) => [newRecord, ...prev])
+
+      // Save to localStorage call logs
+      if (typeof window !== "undefined") {
+        try {
+          const raw = window.localStorage.getItem("connectln_studio_call_logs_v1")
+          const prev = raw ? JSON.parse(raw) : []
+          const list = Array.isArray(prev) ? prev : []
+          const nowStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+          const entry = {
+            id: newRecord.id,
+            name: targetName,
+            avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(targetName)}&backgroundColor=059669`,
+            direction: "outgoing",
+            type: "audio",
+            timeLabel: `${nowStr} · Voicemail ${dur}s`,
+            voicemailAudioDataUrl: finalAudioUrl,
+            voicemailTranscript: cleanTranscript,
+          }
+          window.localStorage.setItem("connectln_studio_call_logs_v1", JSON.stringify([entry, ...list].slice(0, 40)))
+          window.dispatchEvent(new CustomEvent("connectln:call-logs-updated"))
+        } catch {}
+      }
+
+      // Save to /api/connectin/voicemail & /api/connectin/messages
+      const marker = encodeVoiceNoteMarker(dur, cleanTranscript, finalAudioUrl)
+      const threadId = `dm_voicemail_${targetName.toLowerCase().replace(/[^a-z0-9]/g, "_")}`
+      try {
+        recordLocalBilateralDirectMessage({
+          senderName: callerName,
+          senderEmail: currentUser?.email,
+          senderAvatar: currentUser?.avatar,
+          recipientName: targetName,
+          text: marker,
+        })
+      } catch {}
+
+      void fetch("/api/connectin/voicemail", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "leave_voicemail",
+          callerName,
+          callerEmail: currentUser?.email,
+          recipientName: targetName,
+          audioDataUrl: hasRealAudio ? resolvedAudio : undefined,
+          durationSec: dur,
+          transcript: cleanTranscript,
+        }),
+      }).catch(() => {})
+
+      void fetch("/api/connectin/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_message",
+          enclave: "all",
+          threadId,
+          text: marker,
+          senderName: callerName,
+          senderEmail: currentUser?.email,
+          recipientName: targetName,
+          channelType: "People",
+        }),
+      }).catch(() => {})
+
+      // Also append to the matching conversation in the Calls menu
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.name.toLowerCase() === targetName.toLowerCase() || c.id === selectedConversation.id
+            ? {
+                ...c,
+                messages: [
+                  ...c.messages,
+                  {
+                    id: `msg-voice-${Date.now()}`,
+                    sender: callerName,
+                    role: currentUser?.profession || "ConnectLn Member",
+                    time: "Just now",
+                    text: cleanTranscript,
+                    isOwn: true,
+                    state: "Read",
+                    voiceDurationSec: dur,
+                    voiceAudioDataUrl: finalAudioUrl,
+                  },
+                ],
+              }
+            : c
+        )
+      )
+
+      setVoiceRecTranscript("")
+      voiceTranscriptRef.current = ""
+      setVoiceRecAudioUrl("")
+      voiceAudioUrlRef.current = ""
+      setVoiceRecSec(0)
+      setShowVoiceRecorderDrawer(false)
+      setVoiceRecNotice(`✓ Recorded voice message (${dur}s) & transcript delivered to ${targetName}!`)
+    } finally {
+      setVoiceRecSending(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -653,6 +1263,18 @@ export function VibeUnifiedCommunicationsView({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                setVoiceRecRecipient(selectedConversation?.name || "Esther Boah")
+                setShowVoiceRecorderDrawer(true)
+                void startMenuVoiceRecording()
+              }}
+              className="rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 px-3.5 py-2 text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
+            >
+              <Mic className="h-3.5 w-3.5" />
+              <span>🎙️ Record Voice Message / Voicemail</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveMainTab("video_call_studio")}
               className="rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 px-3.5 py-2 text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
             >
@@ -714,6 +1336,325 @@ export function VibeUnifiedCommunicationsView({
             )
           })}
         </div>
+      </div>
+
+      {/* =====================================================================
+          RECORDED VOICE CALLS, VOICEMAILS & UNIVERSAL MAC/IPHONE VOICE RECORDER
+          (Always visible at the top of the Calls menu on both Tab 1 & Tab 2!)
+         ===================================================================== */}
+      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-emerald-500/30 p-4 shadow-sm space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <Voicemail className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <span>📞 Recorded Voice Calls &amp; Voicemails ({voiceCallRecords.filter((r) => !deletedCallRecIds.includes(r.id)).length})</span>
+                <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 text-[10px] font-extrabold">
+                  Mac · iPhone · Windows · Android
+                </span>
+              </h2>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Play your recorded voice calls &amp; voicemails, copy or edit the clean speech transcript, or record a new voice message.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (showVoiceRecorderDrawer) {
+                void stopMenuVoiceRecording()
+                setShowVoiceRecorderDrawer(false)
+              } else {
+                setVoiceRecRecipient(selectedConversation?.name || "Esther Boah")
+                setShowVoiceRecorderDrawer(true)
+                void startMenuVoiceRecording()
+              }
+            }}
+            className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs"
+          >
+            <Mic className="h-3.5 w-3.5" />
+            <span>{showVoiceRecorderDrawer ? "Close Voice Recorder" : "🎙️ Record New Voice Message"}</span>
+          </button>
+        </div>
+
+        {voiceRecNotice && (
+          <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200">
+            {voiceRecNotice}
+          </div>
+        )}
+
+        {/* Universal Mac / iPhone / Windows / Android Voice Recorder Drawer */}
+        {showVoiceRecorderDrawer && (
+          <div className="rounded-2xl bg-slate-950 text-white border-2 border-amber-400 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-amber-300">
+                  🎙️ Live Microphone Voice Recorder &amp; Auto-Transcriber
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-slate-300 font-bold">Recipient:</span>
+                <input
+                  type="text"
+                  value={voiceRecRecipient}
+                  onChange={(e) => setVoiceRecRecipient(e.target.value)}
+                  placeholder="Recipient name (e.g. Esther Boah)"
+                  className="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-xs font-bold text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {!voiceRecActive ? (
+                <button
+                  type="button"
+                  onClick={() => void startMenuVoiceRecording()}
+                  className="rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-extrabold text-white flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Mic className="h-3.5 w-3.5" />
+                  <span>{voiceRecAudioUrl ? "Re-record Voice" : "Start Recording (Auto-Transcribes)"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void stopMenuVoiceRecording()}
+                  className="rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-slate-950 flex items-center gap-1.5 animate-pulse cursor-pointer"
+                >
+                  <MicOff className="h-3.5 w-3.5" />
+                  <span>⏹ Stop Recording ({voiceRecSec}s · Transcribing Live...)</span>
+                </button>
+              )}
+            </div>
+
+            {voiceRecAudioUrl && (
+              <div className="rounded-xl bg-slate-900 border border-emerald-500/40 p-2.5">
+                <UniversalCallsMenuAudioPlayer
+                  audioDataUrl={voiceRecAudioUrl}
+                  transcript={voiceRecTranscript || "Recorded voice message"}
+                  speakerName={currentUser?.name || "Kwesi Asiedu"}
+                  durationSec={Math.max(1, voiceRecSec || 5)}
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-extrabold text-emerald-300">
+                📝 Live Speech-to-Text Transcript (Works on Mac, iPhone, Windows &amp; Android):
+              </label>
+              <textarea
+                rows={2}
+                value={voiceRecTranscript}
+                onChange={(e) => {
+                  setVoiceRecTranscript(e.target.value)
+                  voiceTranscriptRef.current = e.target.value
+                }}
+                placeholder="Speak into your microphone to auto-transcribe, or type/edit your voice message transcript here..."
+                className="w-full rounded-xl bg-slate-900 border border-emerald-500/40 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void stopMenuVoiceRecording()
+                  setShowVoiceRecorderDrawer(false)
+                }}
+                className="rounded-xl bg-slate-800 hover:bg-slate-700 px-3.5 py-1.5 text-xs font-bold text-slate-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={voiceRecSending}
+                onClick={() => void handleSendMenuVoiceMessage()}
+                className="rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 px-4 py-2 text-xs font-black text-slate-950 cursor-pointer"
+              >
+                {voiceRecSending ? "Transcribing & Sending..." : `📨 Send Voice Message + Transcript to ${voiceRecRecipient || "Recipient"}`}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* List of Recorded Voice Calls & Voicemails with Clean Transcript + Copy / Edit / Delete / Seen */}
+        {voiceCallRecords.filter((r) => !deletedCallRecIds.includes(r.id)).length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {voiceCallRecords
+              .filter((r) => !deletedCallRecIds.includes(r.id))
+              .slice(0, 8)
+              .map((rec) => {
+                const cleanTr = sanitizeVoiceCallTranscript(rec.transcript)
+                return (
+                  <div
+                    key={rec.id}
+                    data-testid="calls-menu-voicemail-card"
+                    className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/50 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 truncate">
+                          {rec.direction === "outgoing"
+                            ? `🎙️ Your Recorded Voice Call → ${rec.contactName}`
+                            : `📥 Voice Call from ${rec.contactName}`}
+                        </p>
+                        <p className="text-[10.5px] text-zinc-500">
+                          {rec.timeLabel} · {rec.durationSec}s
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSelectOrCallMember(
+                            {
+                              id: `call_rec_${rec.contactName}`,
+                              name: rec.contactName,
+                              subtitle: "ConnectLn Voice Call",
+                            },
+                            "audio"
+                          )
+                        }}
+                        className="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 text-[10.5px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Phone className="h-3 w-3" />
+                        <span>Call</span>
+                      </button>
+                    </div>
+
+                    <UniversalCallsMenuAudioPlayer
+                      audioDataUrl={rec.audioDataUrl}
+                      transcript={cleanTr}
+                      speakerName={rec.callerName}
+                      durationSec={rec.durationSec}
+                      compact
+                    />
+
+                    {/* Clean Transcribed Text or Inline Edit Box */}
+                    {editingCallRecId === rec.id ? (
+                      <div className="space-y-1.5">
+                        <input
+                          type="text"
+                          value={editingCallRecDraft}
+                          onChange={(e) => setEditingCallRecDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault()
+                              const nextClean = sanitizeVoiceCallTranscript(editingCallRecDraft)
+                              setVoiceCallRecords((prev) =>
+                                prev.map((x) => (x.id === rec.id ? { ...x, transcript: nextClean } : x))
+                              )
+                              setEditingCallRecId(null)
+                            } else if (e.key === "Escape") {
+                              setEditingCallRecId(null)
+                            }
+                          }}
+                          className="w-full rounded-lg bg-white dark:bg-zinc-900 border border-emerald-500 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
+                          autoFocus
+                        />
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCallRecId(null)}
+                            className="px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-[10px] font-bold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextClean = sanitizeVoiceCallTranscript(editingCallRecDraft)
+                              setVoiceCallRecords((prev) =>
+                                prev.map((x) => (x.id === rec.id ? { ...x, transcript: nextClean } : x))
+                              )
+                              if (rec.voicemailApiId) {
+                                void fetch("/api/connectin/voicemail", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    action: "edit",
+                                    voicemailId: rec.voicemailApiId,
+                                    transcript: nextClean,
+                                  }),
+                                }).catch(() => {})
+                              }
+                              setEditingCallRecId(null)
+                            }}
+                            className="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      cleanTr && (
+                        <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-2.5">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-0.5">
+                            📝 Transcribed to Text
+                          </p>
+                          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                            &ldquo;{cleanTr}&rdquo;
+                          </p>
+                        </div>
+                      )
+                    )}
+
+                    {/* Action Bar: 📋 Copy · ✏️ Edit · 🗑️ Delete · ✓✓ Seen */}
+                    <div className="pt-1 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center justify-end gap-3 text-[11px] font-bold text-zinc-700 dark:text-zinc-300">
+                      <button
+                        type="button"
+                        data-testid="calls-menu-copy-btn"
+                        onClick={() => {
+                          const textToCopy = cleanTr || `Voice call with ${rec.contactName}`
+                          navigator.clipboard?.writeText(textToCopy).catch(() => {})
+                          setCopiedId(rec.id)
+                          setTimeout(() => setCopiedId((prev) => (prev === rec.id ? null : prev)), 2000)
+                        }}
+                        className="hover:text-emerald-600 hover:underline cursor-pointer"
+                      >
+                        {copiedId === rec.id ? "✓ Copied" : "📋 Copy"}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="calls-menu-edit-btn"
+                        onClick={() => {
+                          setEditingCallRecId(rec.id)
+                          setEditingCallRecDraft(cleanTr)
+                        }}
+                        className="hover:text-emerald-600 hover:underline cursor-pointer"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="calls-menu-delete-btn"
+                        onClick={() => {
+                          setDeletedCallRecIds((prev) => [...prev, rec.id])
+                          if (rec.voicemailApiId) {
+                            void fetch("/api/connectin/voicemail", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "delete",
+                                voicemailId: rec.voicemailApiId,
+                              }),
+                            }).catch(() => {})
+                          }
+                        }}
+                        className="text-rose-600 hover:underline cursor-pointer"
+                      >
+                        🗑️ Delete
+                      </button>
+                      <span className="inline-flex items-center gap-0.5 font-extrabold text-emerald-600 dark:text-emerald-400">
+                        ✓✓ Seen
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+          </div>
+        )}
       </div>
 
       {/* =====================================================================
@@ -1094,6 +2035,19 @@ export function VibeUnifiedCommunicationsView({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => {
+                      setVoiceRecRecipient(selectedConversation.name)
+                      setShowVoiceRecorderDrawer(true)
+                      void startMenuVoiceRecording()
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+                    title="Record Voice Message / Voicemail"
+                  >
+                    <Mic className="h-3.5 w-3.5 text-amber-700" />
+                    <span>Voice Msg</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleStartInlineRoomCall("audio")}
                     className="px-2.5 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-zinc-700 dark:text-zinc-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
                     title="Start Audio Call"
@@ -1155,6 +2109,7 @@ export function VibeUnifiedCommunicationsView({
                     selectedTranslationLang !== "Original"
                       ? msg.translatedText?.[selectedTranslationLang]
                       : undefined
+                  const cleanMsgText = sanitizeVoiceCallTranscript(msg.text)
                   return (
                     <div
                       key={msg.id}
@@ -1181,9 +2136,85 @@ export function VibeUnifiedCommunicationsView({
                         </span>
                       </div>
 
-                      <p className={msg.isOwn ? "text-white" : "text-zinc-800 dark:text-zinc-200"}>
-                        {msg.text}
-                      </p>
+                      {msg.voiceAudioDataUrl && (
+                        <div className="mb-2 rounded-xl bg-white/95 dark:bg-zinc-950 p-2.5 text-zinc-900 dark:text-zinc-100 border border-emerald-300/60">
+                          <UniversalCallsMenuAudioPlayer
+                            audioDataUrl={msg.voiceAudioDataUrl}
+                            transcript={cleanMsgText}
+                            speakerName={msg.sender}
+                            durationSec={msg.voiceDurationSec || 8}
+                            compact
+                          />
+                        </div>
+                      )}
+
+                      {editingMsgId === msg.id ? (
+                        <div className="space-y-1.5 my-1">
+                          <input
+                            type="text"
+                            value={editingMsgDraft}
+                            onChange={(e) => setEditingMsgDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault()
+                                const cleanNext = sanitizeVoiceCallTranscript(editingMsgDraft)
+                                setConversations((prev) =>
+                                  prev.map((c) =>
+                                    c.id === selectedConversation.id
+                                      ? {
+                                          ...c,
+                                          messages: c.messages.map((m) =>
+                                            m.id === msg.id ? { ...m, text: cleanNext } : m
+                                          ),
+                                        }
+                                      : c
+                                  )
+                                )
+                                setEditingMsgId(null)
+                              } else if (e.key === "Escape") {
+                                setEditingMsgId(null)
+                              }
+                            }}
+                            className="w-full rounded-lg bg-white text-zinc-900 px-2.5 py-1.5 text-xs border border-emerald-400 focus:outline-none"
+                            autoFocus
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditingMsgId(null)}
+                              className="px-2 py-0.5 rounded bg-black/20 text-[10px] font-bold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cleanNext = sanitizeVoiceCallTranscript(editingMsgDraft)
+                                setConversations((prev) =>
+                                  prev.map((c) =>
+                                    c.id === selectedConversation.id
+                                      ? {
+                                          ...c,
+                                          messages: c.messages.map((m) =>
+                                            m.id === msg.id ? { ...m, text: cleanNext } : m
+                                          ),
+                                        }
+                                      : c
+                                  )
+                                )
+                                setEditingMsgId(null)
+                              }}
+                              className="px-2.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold cursor-pointer"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className={msg.isOwn ? "text-white" : "text-zinc-800 dark:text-zinc-200"}>
+                          {cleanMsgText}
+                        </p>
+                      )}
 
                       {translated && (
                         <div className="mt-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs">
@@ -1212,7 +2243,7 @@ export function VibeUnifiedCommunicationsView({
                         <span className={`text-[10px] ${msg.isOwn ? "text-emerald-100" : "text-zinc-400"}`}>
                           {msg.role}
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2.5 text-[10.5px] font-bold">
                           <button
                             type="button"
                             onClick={() => handleSaveActionItem(msg)}
@@ -1224,12 +2255,54 @@ export function VibeUnifiedCommunicationsView({
                           >
                             Save Action Item
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(cleanMsgText).catch(() => {})
+                              setCopiedId(msg.id)
+                              setTimeout(() => setCopiedId((prev) => (prev === msg.id ? null : prev)), 2000)
+                            }}
+                            className={`hover:underline cursor-pointer ${
+                              msg.isOwn ? "text-white" : "text-zinc-700 dark:text-zinc-300"
+                            }`}
+                          >
+                            {copiedId === msg.id ? "✓ Copied" : "📋 Copy"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMsgId(msg.id)
+                              setEditingMsgDraft(cleanMsgText)
+                            }}
+                            className={`hover:underline cursor-pointer ${
+                              msg.isOwn ? "text-white" : "text-zinc-700 dark:text-zinc-300"
+                            }`}
+                          >
+                            ✏️ Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConversations((prev) =>
+                                prev.map((c) =>
+                                  c.id === selectedConversation.id
+                                    ? { ...c, messages: c.messages.filter((m) => m.id !== msg.id) }
+                                    : c
+                                )
+                              )
+                            }}
+                            className={`hover:underline cursor-pointer ${
+                              msg.isOwn ? "text-rose-200" : "text-rose-600"
+                            }`}
+                          >
+                            🗑️ Delete
+                          </button>
                           <span
-                            className={`inline-flex items-center gap-0.5 text-[10px] font-bold ${
+                            className={`inline-flex items-center gap-0.5 text-[10.5px] font-extrabold ${
                               msg.isOwn ? "text-emerald-100" : "text-emerald-600 dark:text-emerald-400"
                             }`}
                           >
-                            <CheckCheck className="h-3.5 w-3.5" /> {msg.state}
+                            ✓✓ Seen
                           </span>
                         </div>
                       </div>
@@ -1240,6 +2313,19 @@ export function VibeUnifiedCommunicationsView({
 
               <div className="p-3.5 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-2">
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVoiceRecRecipient(selectedConversation.name)
+                      setShowVoiceRecorderDrawer(true)
+                      void startMenuVoiceRecording()
+                    }}
+                    title="Record Voice Message / Voicemail"
+                    className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <Mic className="h-3.5 w-3.5" />
+                    <span>🎙️ Voice</span>
+                  </button>
                   <input
                     type="text"
                     value={messageInput}

@@ -1,0 +1,974 @@
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  extractHashtags,
+  generateTimedCaptions,
+  getSoundTrackById,
+  normalizeTakeawayCard,
+  TIP_TIERS,
+} from '@vibeloop/shared';
+import {
+  buildFeedForViewer,
+  deleteUserDraft,
+  ensureSessionAccount,
+  normalizeUsername,
+  pushNotification,
+  randomUUID,
+  readDbAsync,
+  SESSION_COOKIE_NAME,
+  usernameKey,
+  verifySessionToken,
+  writeDb,
+  writeDbAsync,
+} from '@/lib/server-db';
+import {
+  normalizeFilterPreset,
+  normalizeShareBorderStyle,
+  normalizeVideoEffectsConfig,
+  normalizeVideoTextOverlay,
+} from '@/lib/video-effects';
+import {
+  mongoDeleteFeedComment,
+  mongoInsertFeedComment,
+  mongoListFeedCommentsForVideos,
+  mongoToggleLikeFeedComment,
+} from '@/lib/mongodb-live';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const mode = req.nextUrl.searchParams.get('mode') === 'following' ? 'following' : 'for_you';
+  const q = req.nextUrl.searchParams.get('q') || '';
+  const onlyVideoId = req.nextUrl.searchParams.get('videoId') || '';
+  const cursorParam = req.nextUrl.searchParams.get('cursor');
+  const limitParam = req.nextUrl.searchParams.get('limit');
+  const guestClientId = req.nextUrl.searchParams.get('clientId') || '';
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const session = verifySessionToken(token);
+  const viewerLikeKey = session?.sub || guestClientId || '';
+
+  const db = await readDbAsync();
+  if (session) {
+    ensureSessionAccount(db, session);
+  }
+  let allItems = buildFeedForViewer(db, session?.sub || null, mode, q);
+  if (onlyVideoId) {
+    allItems = allItems.filter((it) => it.id === onlyVideoId);
+  }
+
+  // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item
+  try {
+    const videoIds = allItems.map((it) => it.id);
+    if (videoIds.length > 0) {
+      const mongoComments = await mongoListFeedCommentsForVideos(videoIds);
+      if (Array.isArray(mongoComments) && mongoComments.length > 0) {
+        const byVid = new Map<string, any[]>();
+        for (const mc of mongoComments) {
+          if (!mc || mc.status === 'removed') continue;
+          const list = byVid.get(mc.videoId) || [];
+          list.push(mc);
+          byVid.set(mc.videoId, list);
+        }
+        allItems = allItems.map((it) => {
+          const extras = byVid.get(it.id) || [];
+          if (extras.length === 0) {
+            return {
+              ...it,
+              commentsCount: it.comments.length,
+              comments: it.comments.map((c: any) => ({
+                ...c,
+                likedByViewer: viewerLikeKey ? (c.likedBy || []).includes(viewerLikeKey) : false,
+              })),
+            };
+          }
+          const byId = new Map<string, any>();
+          for (const c of it.comments) {
+            byId.set(c.id, c);
+          }
+          for (const mc of extras) {
+            const { _id, ...cleanMc } = mc;
+            byId.set(mc.id, { ...(byId.get(mc.id) || {}), ...cleanMc });
+          }
+          const mergedComments = Array.from(byId.values())
+            .filter((c) => c.status !== 'removed')
+            .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+            .map((c) => ({
+              ...c,
+              likesCount: typeof c.likesCount === 'number' ? c.likesCount : (c.likedBy || []).length,
+              likedByViewer: viewerLikeKey ? (c.likedBy || []).includes(viewerLikeKey) : false,
+            }));
+          return {
+            ...it,
+            comments: mergedComments,
+            commentsCount: mergedComments.length,
+          };
+        });
+      } else {
+        allItems = allItems.map((it) => ({
+          ...it,
+          commentsCount: it.comments.length,
+        }));
+      }
+    }
+  } catch {}
+
+  // Enrich every item with VLPIN (Spotlight Pin), VLX (Cut & Extend parent), and VLR (Resonance Score)
+  const rawVideoById = new Map(db.videos.map((v) => [v.id, v as any]));
+  allItems = allItems.map((it) => {
+    const raw = rawVideoById.get(it.id) || {};
+    const watchSec = Number(raw.vlrWatchSecondsTotal || 0);
+    const comp = Number(it.completionRate || 0.65);
+    const vlrScore = Number(
+      (
+        comp * 40 +
+        Math.min(35, watchSec * 0.4) +
+        (it.likesCount || 0) * 4 +
+        (it.commentsCount || 0) * 6 +
+        (it.sharesCount || 0) * 5
+      ).toFixed(1)
+    );
+    return {
+      ...it,
+      vlpin: Boolean(raw.vlpin),
+      vlxSourceVideoId: raw.vlxSourceVideoId || null,
+      vlrWatchSecondsTotal: watchSec,
+      vlrScore,
+    };
+  });
+
+  const noStoreHeaders = { 'Cache-Control': 'no-store, max-age=0' };
+
+  if (cursorParam !== null || limitParam !== null) {
+    const cursor = Math.max(0, parseInt(cursorParam || '0', 10) || 0);
+    const limit = Math.min(50, Math.max(1, parseInt(limitParam || '10', 10) || 10));
+    const items = allItems.slice(cursor, cursor + limit);
+    const nextCursor = cursor + limit < allItems.length ? cursor + limit : null;
+    return NextResponse.json(
+      { items, nextCursor, total: allItems.length },
+      { headers: noStoreHeaders }
+    );
+  }
+  return NextResponse.json(
+    { items: allItems, nextCursor: null, total: allItems.length },
+    { headers: noStoreHeaders }
+  );
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json();
+  const action = String(body.action || '');
+  const db = await readDbAsync();
+
+  // FEED-01: Watch-Time Telemetry — real, persisted counters (saves are compare-and-swap in Postgres,
+  // so concurrent views/posts merge safely instead of overwriting each other)
+  if (action === 'log_view') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (vid) {
+      vid.viewsCount += 1;
+      const hasRatio = Number.isFinite(Number(body.completionRatio));
+      const ratio = Math.min(1, Math.max(0, Number(body.completionRatio)));
+      if (hasRatio) {
+        vid.completionRate = Number(
+          ((vid.completionRate * (vid.viewsCount - 1) + ratio) / vid.viewsCount).toFixed(3)
+        );
+      }
+      const addWatchSec = Math.max(0, Math.min(600, Number(body.watchSeconds || 0)));
+      if (addWatchSec > 0) {
+        (vid as any).vlrWatchSecondsTotal =
+          Number((vid as any).vlrWatchSecondsTotal || 0) + addWatchSec;
+      }
+      await writeDbAsync(db);
+    }
+    return NextResponse.json({ logged: true });
+  }
+
+  if (action === 'share_video') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (vid) {
+      vid.sharesCount += 1;
+      await writeDbAsync(db);
+    }
+    return NextResponse.json({ shared: true, sharesCount: vid?.sharesCount || 0 });
+  }
+
+  if (action === 'attach_share_mp4') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    const mp4Url = String(body.shareMp4Url || '');
+    const coverUrl = body.coverUrl ? String(body.coverUrl) : '';
+    const isValidLocalMp4 =
+      ((mp4Url.startsWith('/api/v1/media/') || mp4Url.startsWith('/api/v1/videos/file/')) &&
+        mp4Url.endsWith('.mp4')) ||
+      /^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/.+\.mp4(\?.*)?$/i.test(mp4Url);
+    const isValidCover =
+      !coverUrl ||
+      coverUrl.startsWith('/api/v1/media/') ||
+      /^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/.+\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(coverUrl);
+    if (vid && isValidLocalMp4 && isValidCover) {
+      vid.shareMp4Url = mp4Url;
+      vid.shareWatermarkVersion = Number(body.shareWatermarkVersion || 5);
+      vid.shareBorderStyle = normalizeShareBorderStyle(body.shareBorderStyle);
+      if (coverUrl) {
+        vid.coverUrl = coverUrl;
+      }
+      await writeDbAsync(db);
+      return NextResponse.json({
+        updated: true,
+        shareMp4Url: mp4Url,
+        coverUrl: vid.coverUrl || null,
+        shareWatermarkVersion: vid.shareWatermarkVersion,
+        shareBorderStyle: vid.shareBorderStyle,
+      });
+    }
+    return NextResponse.json({ error: 'Invalid share MP4 URL' }, { status: 400 });
+  }
+
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const session = verifySessionToken(token);
+  const ensured = session ? ensureSessionAccount(db, session) : null;
+  const actorProfile = session
+    ? ensured?.profile || db.profiles.find((p) => p.userId === session.sub)
+    : null;
+
+  // SOC-02: Create Comment or Threaded Reply (Supports BOTH Signed-In Users & Guest Visitors, persisted in MongoDB Atlas + Neon)
+  if (action === 'comment') {
+    const text = String(body.body || '').trim();
+    if (!text || text.length > 500) {
+      return NextResponse.json({ error: 'Comment must be 1–500 characters.' }, { status: 400 });
+    }
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid) return NextResponse.json({ error: 'Video not found' }, { status: 404 });
+
+    const rawGuestName = String(body.guestName || '').trim().slice(0, 36);
+    const cleanGuestHandle = rawGuestName
+      ? rawGuestName.toLowerCase().replace(/[^a-z0-9_.]/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'guest'
+      : 'guest_viewer';
+    const guestClientId =
+      String(body.guestClientId || '').trim().slice(0, 48) ||
+      `guest_${randomUUID().slice(0, 10)}`;
+
+    const effectiveAuthorId = session?.sub || guestClientId;
+    const effectiveUsername =
+      actorProfile?.username || session?.username || cleanGuestHandle;
+    const effectiveDisplayName =
+      actorProfile?.displayName ||
+      session?.displayName ||
+      rawGuestName ||
+      'Guest Viewer';
+    const effectiveAvatarColor =
+      actorProfile?.avatarColor || session?.avatarColor || '#38BDF8';
+    const effectiveAvatarUrl = actorProfile?.avatarUrl || null;
+    const effectiveHandle = `@${effectiveUsername}`;
+
+    const parentId = body.parentId ? String(body.parentId) : null;
+    const parentComment = parentId ? db.comments.find((c) => c.id === parentId) : null;
+    const slideBadge = body.slideBadge ? String(body.slideBadge).slice(0, 64) : null;
+    const nowIso = new Date().toISOString();
+    const commentId = randomUUID();
+
+    const newCommentRecord = {
+      id: commentId,
+      videoId: vid.id,
+      authorId: effectiveAuthorId,
+      authorUsername: effectiveUsername,
+      authorDisplayName: effectiveDisplayName,
+      authorAvatarColor: effectiveAvatarColor,
+      authorAvatarUrl: effectiveAvatarUrl,
+      parentId,
+      body: text,
+      slideBadge,
+      likesCount: 0,
+      likedBy: [] as string[],
+      status: 'visible' as const,
+      createdAt: nowIso,
+    };
+
+    // 1. Atomic Zero-Contention Write to MongoDB Atlas `feed_comments`
+    await mongoInsertFeedComment(newCommentRecord).catch(() => {});
+
+    // 2. Mirror into Feed DB + Trigger Creator / Reply / @Mention Notifications
+    db.comments.push(newCommentRecord);
+    vid.commentsCount = db.comments.filter(
+      (c) => c.videoId === vid.id && c.status !== 'removed'
+    ).length;
+
+    const primaryNotifiedId = parentComment ? parentComment.authorId : vid.creatorId;
+    if (parentComment && parentComment.authorId !== effectiveAuthorId) {
+      pushNotification(db, {
+        recipientId: parentComment.authorId,
+        actorId: session?.sub || null,
+        type: 'reply',
+        entityId: vid.id,
+        message: `${effectiveHandle} replied to your comment: "${text.slice(0, 48)}"`,
+      });
+    } else if (vid.creatorId !== effectiveAuthorId) {
+      pushNotification(db, {
+        recipientId: vid.creatorId,
+        actorId: session?.sub || null,
+        type: 'comment',
+        entityId: vid.id,
+        message: `${effectiveHandle} commented on your video: "${text.slice(0, 48)}"`,
+      });
+    }
+
+    const mentionedKeys = new Set<string>();
+    const mentionRegex = /@([a-zA-Z0-9_.]{3,30})/g;
+    let mMatch: RegExpExecArray | null;
+    while ((mMatch = mentionRegex.exec(text)) !== null) {
+      mentionedKeys.add(usernameKey(normalizeUsername(mMatch[1])));
+    }
+    for (const mKey of mentionedKeys) {
+      const targetProf = db.profiles.find((p) => usernameKey(p.username) === mKey);
+      if (
+        targetProf &&
+        targetProf.userId !== effectiveAuthorId &&
+        targetProf.userId !== primaryNotifiedId
+      ) {
+        pushNotification(db, {
+          recipientId: targetProf.userId,
+          actorId: session?.sub || null,
+          type: 'mention',
+          entityId: vid.id,
+          message: `${effectiveHandle} mentioned you in a comment: "${text.slice(0, 48)}"`,
+        });
+      }
+    }
+
+    await writeDbAsync(db).catch(() => {});
+    return NextResponse.json({
+      created: true,
+      commentId,
+      comment: {
+        ...newCommentRecord,
+        likedByViewer: false,
+      },
+    });
+  }
+
+  // Toggle Like on a Feed Comment (Supports Signed-In Users & Guest Visitors)
+  if (action === 'like_comment') {
+    const commentId = String(body.commentId || '').trim();
+    const actorKey =
+      session?.sub || String(body.guestClientId || '').trim().slice(0, 48);
+    if (!commentId || !actorKey) {
+      return NextResponse.json({ error: 'Missing commentId' }, { status: 400 });
+    }
+    const mongoLike = await mongoToggleLikeFeedComment(commentId, actorKey).catch(
+      () => null
+    );
+    const localC = db.comments.find((x) => x.id === commentId);
+    if (localC) {
+      const arr = Array.isArray(localC.likedBy) ? localC.likedBy : [];
+      const has = arr.includes(actorKey);
+      localC.likedBy = has ? arr.filter((k) => k !== actorKey) : [...arr, actorKey];
+      localC.likesCount = localC.likedBy.length;
+      await writeDbAsync(db).catch(() => {});
+      return NextResponse.json({
+        liked: mongoLike ? mongoLike.liked : !has,
+        likesCount: mongoLike ? mongoLike.likesCount : localC.likesCount,
+      });
+    }
+    if (mongoLike) {
+      return NextResponse.json(mongoLike);
+    }
+    return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
+  }
+
+  // SOC-02: Delete Own Comment (or Video Creator Moderation)
+  if (action === 'delete_comment') {
+    const commentId = String(body.commentId || '').trim();
+    const requesterKey =
+      session?.sub || String(body.guestClientId || '').trim().slice(0, 48);
+    if (!commentId || !requesterKey) {
+      return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
+    }
+    const deletedMongo = await mongoDeleteFeedComment(commentId, requesterKey).catch(
+      () => false
+    );
+    const c = db.comments.find((x) => x.id === commentId);
+    const vid = c ? db.videos.find((v) => v.id === c.videoId) : null;
+    const canDeleteLocal =
+      c && (c.authorId === requesterKey || (session?.sub && vid?.creatorId === session.sub));
+
+    if (!canDeleteLocal && !deletedMongo) {
+      return NextResponse.json({ error: 'Cannot delete this comment (SOC-02)' }, { status: 403 });
+    }
+    if (c) {
+      c.status = 'removed';
+      if (vid) {
+        vid.commentsCount = Math.max(
+          0,
+          db.comments.filter((item) => item.videoId === vid.id && item.status !== 'removed').length
+        );
+      }
+      await writeDbAsync(db).catch(() => {});
+    }
+    return NextResponse.json({ deleted: true });
+  }
+
+  if (!session) {
+    return NextResponse.json(
+      { error: 'Please sign in first to interact or publish.' },
+      { status: 401 }
+    );
+  }
+
+  const actorHandle = actorProfile ? `@${actorProfile.username}` : 'Someone';
+
+  // SOC-01: Toggle Like + Notification (NOTIF-01)
+  if (action === 'toggle_like') {
+    const idx = db.likes.findIndex(
+      (l) => l.userId === session.sub && l.videoId === body.videoId
+    );
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid) return NextResponse.json({ error: 'Video not found' }, { status: 404 });
+
+    if (idx >= 0) {
+      db.likes.splice(idx, 1);
+      vid.likesCount = Math.max(0, vid.likesCount - 1);
+    } else {
+      db.likes.push({ userId: session.sub, videoId: body.videoId });
+      vid.likesCount += 1;
+      pushNotification(db, {
+        recipientId: vid.creatorId,
+        actorId: session.sub,
+        type: 'like',
+        entityId: vid.id,
+        message: `${actorHandle} liked your video "${vid.caption.slice(0, 42)}"`,
+      });
+    }
+    await writeDbAsync(db);
+    return NextResponse.json({ liked: idx < 0, likesCount: vid.likesCount });
+  }
+
+  // SOC-04: Toggle Bookmark
+  if (action === 'toggle_bookmark') {
+    const idx = db.bookmarks.findIndex(
+      (b) => b.userId === session.sub && b.videoId === body.videoId
+    );
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid) return NextResponse.json({ error: 'Video not found' }, { status: 404 });
+
+    if (idx >= 0) {
+      db.bookmarks.splice(idx, 1);
+      vid.bookmarksCount = Math.max(0, vid.bookmarksCount - 1);
+    } else {
+      db.bookmarks.push({ userId: session.sub, videoId: body.videoId });
+      vid.bookmarksCount += 1;
+    }
+    await writeDbAsync(db);
+    return NextResponse.json({ bookmarked: idx < 0, bookmarksCount: vid.bookmarksCount });
+  }
+
+  // SOC-03: Toggle Follow + Notification (NOTIF-01)
+  if (action === 'toggle_follow') {
+    const targetId = String(body.creatorId || '');
+    if (targetId === session.sub) {
+      return NextResponse.json({ error: 'Cannot follow yourself (SOC-03)' }, { status: 400 });
+    }
+    const idx = db.follows.findIndex(
+      (f) => f.followerId === session.sub && f.followedId === targetId
+    );
+    const meProf = db.profiles.find((p) => p.userId === session.sub);
+    const targetProf = db.profiles.find((p) => p.userId === targetId);
+    if (idx >= 0) {
+      db.follows.splice(idx, 1);
+      if (meProf) meProf.followingCount = Math.max(0, meProf.followingCount - 1);
+      if (targetProf) targetProf.followersCount = Math.max(0, targetProf.followersCount - 1);
+    } else {
+      db.follows.push({ followerId: session.sub, followedId: targetId });
+      if (meProf) meProf.followingCount += 1;
+      if (targetProf) targetProf.followersCount += 1;
+      pushNotification(db, {
+        recipientId: targetId,
+        actorId: session.sub,
+        type: 'follow',
+        entityId: session.sub,
+        message: `${actorHandle} started following you`,
+      });
+    }
+    await writeDbAsync(db);
+    return NextResponse.json({ following: idx < 0 });
+  }
+
+  // VID-01..VID-04 + TV Broadcast Mode: Publish Video (60s Short | 30m Segment | Up to 4 Hours / 14,400s TV Broadcast & News Conference)
+  if (action === 'publish_video') {
+    const caption = String(body.caption || '').trim().slice(0, 500);
+    const broadcastMode: 'short' | 'segment' | 'tv_broadcast' =
+      body.broadcastMode === 'tv_broadcast'
+        ? 'tv_broadcast'
+        : body.broadcastMode === 'segment'
+        ? 'segment'
+        : 'short';
+    const isLongForm =
+      Boolean(body.duetOfVideoId) || broadcastMode === 'tv_broadcast' || broadcastMode === 'segment';
+    const maxAllowedSec = isLongForm ? 14400 : 60; // Up to 4 Hours (14,400s) for TV News Conferences, Interviews & Duets
+    const rawDuration = Number(body.duration || 15);
+    if (rawDuration > maxAllowedSec + 0.5) {
+      return NextResponse.json(
+        { error: `Maximum duration for this format is ${maxAllowedSec} seconds.` },
+        { status: 400 }
+      );
+    }
+    const duration = Math.min(maxAllowedSec, Math.max(1, Number(rawDuration.toFixed(1))));
+    const visibility = ['public', 'followers_only', 'private'].includes(body.visibility)
+      ? body.visibility
+      : 'public';
+    const parsedTags = extractHashtags(caption);
+    const tags = parsedTags.length > 0 ? parsedTags : ['creators'];
+    const resolvedTrack = getSoundTrackById(String(body.soundTrackId || 'original'));
+    const customCues = Array.isArray(body.captions)
+      ? body.captions
+          .filter((c: any) => c && String(c.text || '').trim())
+          .map((c: any) => ({
+            startSec: Math.max(0, Number(c.startSec || 0)),
+            endSec: Math.min(duration, Math.max(0.5, Number(c.endSec || duration))),
+            text: String(c.text).trim().slice(0, 140),
+          }))
+      : [];
+    const rawSpokenTranscript = String(body.spokenTranscript || body.transcript || '').trim();
+    const finalCaptions =
+      customCues.length > 0
+        ? customCues
+        : rawSpokenTranscript
+        ? generateTimedCaptions(rawSpokenTranscript, duration)
+        : [];
+
+    const duetOfVideoId = body.duetOfVideoId ? String(body.duetOfVideoId) : null;
+    const parentVid = duetOfVideoId ? db.videos.find((v) => v.id === duetOfVideoId) : null;
+    const duetLayout = parentVid
+      ? body.duetLayout === 'pip_corner'
+        ? ('pip_corner' as const)
+        : ('split_50_50' as const)
+      : null;
+    const takeawayCard = normalizeTakeawayCard(body.takeawayCard);
+
+    const rawShareMp4 = body.shareMp4Url ? String(body.shareMp4Url) : '';
+    const validPreStampedMp4 =
+      ((rawShareMp4.startsWith('/api/v1/media/') || rawShareMp4.startsWith('/api/v1/videos/file/')) &&
+        rawShareMp4.endsWith('.mp4')) ||
+      /^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/.+\.mp4(\?.*)?$/i.test(rawShareMp4)
+        ? rawShareMp4
+        : undefined;
+
+    const newVid = {
+      id: 'vid-' + Math.floor(200 + Math.random() * 8000),
+      creatorId: session.sub,
+      caption: caption || 'New clip on VibeLoop #creators',
+      hashtags: tags,
+      visibility,
+      status: 'published' as const,
+      duration,
+      videoUrl: body.videoUrl ? String(body.videoUrl) : null,
+      mimeType: body.mimeType ? String(body.mimeType) : null,
+      sizeBytes: body.sizeBytes ? Number(body.sizeBytes) : null,
+      trimStart: Number(body.trimStart || 0),
+      trimEnd: Number(body.trimEnd || duration),
+      coverUrl:
+        typeof body.coverUrl === 'string' &&
+        (body.coverUrl.startsWith('/api/v1/media/') ||
+          /^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/.+$/i.test(body.coverUrl))
+          ? body.coverUrl
+          : null,
+      coverTimeSec: Math.max(0, Number(body.coverTimeSec || 0)),
+      filterPreset: normalizeFilterPreset(body.filterPreset),
+      effectsConfig: normalizeVideoEffectsConfig(body.effectsConfig),
+      textOverlay: normalizeVideoTextOverlay(body.textOverlay),
+      voiceoverUrl:
+        typeof body.voiceoverUrl === 'string' &&
+        (body.voiceoverUrl.startsWith('/api/v1/media/') ||
+          /^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/.+$/i.test(body.voiceoverUrl))
+          ? body.voiceoverUrl
+          : null,
+      voiceoverVolume: Math.min(1, Math.max(0, Number(body.voiceoverVolume ?? 1))),
+      originalVolume: Math.min(1, Math.max(0, Number(body.originalVolume ?? 1))),
+      soundTrackId: resolvedTrack.id,
+      captions: finalCaptions,
+      duetOfVideoId: parentVid ? parentVid.id : null,
+      duetLayout,
+      replyToComment:
+        body.replyToComment &&
+        typeof body.replyToComment.commentId === 'string' &&
+        typeof body.replyToComment.authorUsername === 'string'
+          ? {
+              commentId: String(body.replyToComment.commentId).slice(0, 64),
+              authorUsername: String(body.replyToComment.authorUsername).replace(/^@/, '').slice(0, 32),
+              excerpt: String(body.replyToComment.excerpt || '').slice(0, 120),
+            }
+          : null,
+      broadcastMode,
+      duetsCount: 0,
+      takeawayCard,
+      ...(validPreStampedMp4
+        ? {
+            shareMp4Url: validPreStampedMp4,
+            shareWatermarkVersion: Number(body.shareWatermarkVersion || 2),
+          }
+        : {}),
+      hue1: Number(body.hue1 || 150),
+      hue2: (Number(body.hue1 || 150) + 75) % 360,
+      viewsCount: 0,
+      completionRate: 0,
+      likesCount: 0,
+      commentsCount: 0,
+      bookmarksCount: 0,
+      sharesCount: 0,
+      publishedAt: new Date().toISOString(),
+    };
+    db.videos.unshift(newVid);
+
+    if (parentVid) {
+      parentVid.duetsCount = (parentVid.duetsCount || 0) + 1;
+      pushNotification(db, {
+        recipientId: parentVid.creatorId,
+        actorId: session.sub,
+        type: 'duet',
+        entityId: newVid.id,
+        message: `🎭 ${actorHandle} recorded a Duet reaction with your video!`,
+      });
+    }
+    if (newVid.replyToComment) {
+      const repliedAuthor = db.profiles.find(
+        (p) => usernameKey(p.username) === usernameKey(newVid.replyToComment!.authorUsername)
+      );
+      if (repliedAuthor && repliedAuthor.userId !== session.sub) {
+        pushNotification(db, {
+          recipientId: repliedAuthor.userId,
+          actorId: session.sub,
+          type: 'reply',
+          entityId: newVid.id,
+          message: `📹 ${actorHandle} replied to your comment with a video!`,
+        });
+      }
+    }
+
+    // Carry over Live Presentation Comments into the published Feed Broadcast's Comments panel!
+    if (Array.isArray(body.liveComments) && body.liveComments.length > 0) {
+      const liveSlice = body.liveComments.slice(-100);
+      for (const lc of liveSlice) {
+        const cBody = String(lc?.body || '').trim().slice(0, 500);
+        if (!cBody) continue;
+        const rawAuthor = String(lc?.authorName || 'Live Viewer').trim().slice(0, 36);
+        const handleClean =
+          String(lc?.authorHandle || rawAuthor)
+            .toLowerCase()
+            .replace(/^@/, '')
+            .replace(/[^a-z0-9_.]/g, '_')
+            .slice(0, 24) || 'live_viewer';
+        const slideBadge =
+          typeof lc?.slideIndex === 'number'
+            ? `📊 Slide ${lc.slideIndex + 1}${lc.slideTitle ? `: ${String(lc.slideTitle).slice(0, 36)}` : ''}`
+            : '🔴 Live Broadcast';
+        const carried = {
+          id: String(lc?.id || randomUUID()),
+          videoId: newVid.id,
+          authorId: String(lc?.authorId || `live_${handleClean}`),
+          authorUsername: handleClean,
+          authorDisplayName: rawAuthor,
+          authorAvatarColor: String(lc?.avatarColor || '#38BDF8'),
+          authorAvatarUrl: null,
+          parentId: lc?.parentId ? String(lc.parentId) : null,
+          body: cBody,
+          slideBadge,
+          likesCount: 0,
+          likedBy: [] as string[],
+          status: 'visible' as const,
+          createdAt: lc?.createdAt ? String(lc.createdAt) : new Date().toISOString(),
+        };
+        db.comments.push(carried);
+        await mongoInsertFeedComment(carried).catch(() => {});
+      }
+      newVid.commentsCount = db.comments.filter(
+        (c) => c.videoId === newVid.id && c.status !== 'removed'
+      ).length;
+    }
+
+    await writeDbAsync(db);
+    if (typeof body.draftId === 'string' && body.draftId.trim()) {
+      await deleteUserDraft(db, session.sub, body.draftId.trim()).catch(() => {});
+    }
+    return NextResponse.json({ video: newVid });
+  }
+
+  // Phase 2: Edit CC Captions & Audio Track on an Existing Clip
+  if (action === 'update_video_enhancements') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid || vid.creatorId !== session.sub) {
+      return NextResponse.json({ error: 'Only the video creator can edit captions or audio.' }, { status: 403 });
+    }
+    if (body.soundTrackId !== undefined) {
+      vid.soundTrackId = getSoundTrackById(String(body.soundTrackId)).id;
+    }
+    if (Array.isArray(body.captions)) {
+      vid.captions = body.captions
+        .filter((c: any) => c && String(c.text || '').trim())
+        .map((c: any) => ({
+          startSec: Math.max(0, Number(c.startSec || 0)),
+          endSec: Math.max(0.5, Number(c.endSec || vid.duration || 15)),
+          text: String(c.text).trim().slice(0, 140),
+        }));
+    } else if (typeof body.transcriptText === 'string') {
+      vid.captions = generateTimedCaptions(body.transcriptText, vid.duration || 15);
+    }
+    if (body.takeawayCard !== undefined) {
+      vid.takeawayCard = normalizeTakeawayCard(body.takeawayCard);
+    }
+    if (body.effectsConfig !== undefined) {
+      vid.effectsConfig = normalizeVideoEffectsConfig(body.effectsConfig);
+    }
+    if (body.filterPreset !== undefined) {
+      vid.filterPreset = normalizeFilterPreset(body.filterPreset);
+    }
+    if (body.textOverlay !== undefined) {
+      vid.textOverlay = normalizeVideoTextOverlay(body.textOverlay);
+    }
+    // Invalidate any cached pre-baked share MP4 so updated captions/audio bake cleanly on next share
+    vid.shareMp4Url = null;
+    vid.shareWatermarkVersion = 0;
+    await writeDbAsync(db);
+    return NextResponse.json({ updated: true, video: vid });
+  }
+
+  // Live Stage Video FX Studio: Save or Apply Video Effects Config, Filter Preset, Stickers & Text Overlay onto any video
+  if (action === 'update_video_effects') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid) {
+      return NextResponse.json({ error: 'Video not found' }, { status: 404 });
+    }
+    if (body.effectsConfig !== undefined) {
+      vid.effectsConfig = normalizeVideoEffectsConfig(body.effectsConfig);
+    }
+    if (body.filterPreset !== undefined) {
+      vid.filterPreset = normalizeFilterPreset(body.filterPreset);
+    }
+    if (body.textOverlay !== undefined) {
+      vid.textOverlay = normalizeVideoTextOverlay(body.textOverlay);
+    }
+    vid.shareMp4Url = null;
+    vid.shareWatermarkVersion = 0;
+    await writeDbAsync(db);
+    return NextResponse.json({
+      updated: true,
+      videoId: vid.id,
+      effectsConfig: vid.effectsConfig,
+      filterPreset: vid.filterPreset,
+      textOverlay: vid.textOverlay,
+    });
+  }
+
+  // Phase 2: Creator Tipping & Monetization (MON-01)
+  if (action === 'send_tip') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid) {
+      return NextResponse.json({ error: 'Video not found' }, { status: 404 });
+    }
+    if (vid.creatorId === session.sub) {
+      return NextResponse.json({ error: 'You cannot send a tip to your own video.' }, { status: 400 });
+    }
+
+    const tier = TIP_TIERS.find((t) => t.id === body.tierId) || TIP_TIERS[0];
+    const senderProf = db.profiles.find((p) => p.userId === session.sub);
+    if (!senderProf) {
+      return NextResponse.json({ error: 'Sender profile not found' }, { status: 404 });
+    }
+
+    const currentCoins = typeof senderProf.coinBalance === 'number' ? senderProf.coinBalance : 1500;
+    if (currentCoins < tier.coins) {
+      return NextResponse.json(
+        { error: `Insufficient coin balance (${currentCoins} coins). Top up free demo coins in Creator Studio!` },
+        { status: 400 }
+      );
+    }
+
+    senderProf.coinBalance = currentCoins - tier.coins;
+    if (!Array.isArray(db.tips)) db.tips = [];
+    const note = String(body.note || '').trim().slice(0, 140);
+
+    db.tips.unshift({
+      id: randomUUID(),
+      senderId: session.sub,
+      recipientId: vid.creatorId,
+      videoId: vid.id,
+      tierId: tier.id,
+      coins: tier.coins,
+      note,
+      createdAt: new Date().toISOString(),
+    });
+
+    pushNotification(db, {
+      recipientId: vid.creatorId,
+      actorId: session.sub,
+      type: 'tip',
+      entityId: vid.id,
+      message: `${tier.icon} ${actorHandle} sent a ${tier.coins}-Coin ${tier.label} tip${note ? `: "${note}"` : '!'}`,
+    });
+
+    await writeDbAsync(db);
+    return NextResponse.json({
+      tipped: true,
+      coinsSpent: tier.coins,
+      remainingBalance: senderProf.coinBalance,
+    });
+  }
+
+  // VLPIN: VibeLoop Spotlight Pin (pin up to 3 top videos to creator profile)
+  if (action === 'toggle_vlpin') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid || vid.creatorId !== session.sub) {
+      return NextResponse.json({ error: 'Not authorized to VLPIN this video' }, { status: 403 });
+    }
+    const currentlyPinned = Boolean((vid as any).vlpin);
+    if (!currentlyPinned) {
+      const pinnedCount = db.videos.filter(
+        (v) => v.creatorId === session.sub && v.status === 'published' && Boolean((v as any).vlpin)
+      ).length;
+      if (pinnedCount >= 3) {
+        return NextResponse.json(
+          { error: 'You can pin up to 3 VLPIN Spotlight videos on your profile.' },
+          { status: 400 }
+        );
+      }
+    }
+    (vid as any).vlpin = !currentlyPinned;
+    await writeDbAsync(db);
+    return NextResponse.json({ vlpin: Boolean((vid as any).vlpin) });
+  }
+
+  // VLDM: VibeLoop Direct Loop (1-tap send video into a VibeLoop creator's Inbox)
+  if (action === 'send_vldm') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    const targetUsername = String(body.recipientUsername || '').trim().replace(/^@/, '');
+    const targetProf = db.profiles.find(
+      (p) => p.username.toLowerCase() === targetUsername.toLowerCase()
+    );
+    if (!vid || !targetProf) {
+      return NextResponse.json({ error: 'Recipient or video not found' }, { status: 404 });
+    }
+    const senderProf = db.profiles.find((p) => p.userId === session.sub);
+    const actorUsername = senderProf?.username || 'vibeloop_user';
+    const note = String(body.note || '').trim().slice(0, 120);
+    vid.sharesCount = (vid.sharesCount || 0) + 1;
+    pushNotification(db, {
+      recipientId: targetProf.userId,
+      actorId: session.sub,
+      type: 'comment',
+      entityId: vid.id,
+      message: `⚡ VLDM Direct Loop from @${actorUsername}: shared "${(vid.caption || 'Video').slice(0, 48)}" with you${note ? ` — "${note}"` : ''}`,
+    });
+    await writeDbAsync(db);
+    return NextResponse.json({ sent: true, recipientUsername: targetProf.username });
+  }
+
+  // VID-04: Creator Publish / Unpublish / Delete Own Video
+  if (action === 'toggle_publish_video') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid || vid.creatorId !== session.sub) {
+      return NextResponse.json({ error: 'Not authorized (VID-04)' }, { status: 403 });
+    }
+    vid.status = vid.status === 'published' ? 'unpublished' : 'published';
+    await writeDbAsync(db);
+    return NextResponse.json({ status: vid.status });
+  }
+
+  if (action === 'delete_video') {
+    const vid = db.videos.find((v) => v.id === body.videoId);
+    if (!vid || vid.creatorId !== session.sub) {
+      return NextResponse.json({ error: 'Not authorized (VID-04)' }, { status: 403 });
+    }
+    vid.status = 'removed';
+    await writeDbAsync(db);
+    return NextResponse.json({ deleted: true });
+  }
+
+  // FEED-02: Not Interested / Hide Creator / Mute Creator
+  if (action === 'not_interested') {
+    const videoId = String(body.videoId || '');
+    const meProf = db.profiles.find((p) => p.userId === session.sub);
+    if (meProf && videoId) {
+      if (!Array.isArray(meProf.notInterestedVideoIds)) meProf.notInterestedVideoIds = [];
+      if (!meProf.notInterestedVideoIds.includes(videoId)) {
+        meProf.notInterestedVideoIds.push(videoId);
+        await writeDbAsync(db);
+      }
+    }
+    return NextResponse.json({ hidden: true, videoId });
+  }
+
+  if (action === 'hide_creator') {
+    const creatorId = String(body.creatorId || '');
+    const meProf = db.profiles.find((p) => p.userId === session.sub);
+    if (meProf && creatorId && creatorId !== session.sub) {
+      if (!Array.isArray(meProf.hiddenCreatorIds)) meProf.hiddenCreatorIds = [];
+      if (!meProf.hiddenCreatorIds.includes(creatorId)) {
+        meProf.hiddenCreatorIds.push(creatorId);
+        await writeDbAsync(db);
+      }
+    }
+    return NextResponse.json({ hidden: true, creatorId });
+  }
+
+  if (action === 'mute_creator') {
+    const creatorId = String(body.creatorId || '');
+    const meProf = db.profiles.find((p) => p.userId === session.sub);
+    let muted = false;
+    if (meProf && creatorId && creatorId !== session.sub) {
+      if (!Array.isArray(meProf.mutedCreatorIds)) meProf.mutedCreatorIds = [];
+      const idx = meProf.mutedCreatorIds.indexOf(creatorId);
+      if (idx >= 0) {
+        meProf.mutedCreatorIds.splice(idx, 1);
+        muted = false;
+      } else {
+        meProf.mutedCreatorIds.push(creatorId);
+        muted = true;
+      }
+      await writeDbAsync(db);
+    }
+    return NextResponse.json({ muted, creatorId });
+  }
+
+  // SAFE-02: Block Creator Directly
+  if (action === 'block_user') {
+    const targetUserId = String(body.targetUserId || '');
+    if (!targetUserId || targetUserId === session.sub) {
+      return NextResponse.json({ error: 'Invalid block target' }, { status: 400 });
+    }
+    const exists = db.blocks.some(
+      (b) => b.blockerId === session.sub && b.blockedId === targetUserId
+    );
+    if (!exists) {
+      db.blocks.push({ blockerId: session.sub, blockedId: targetUserId });
+      db.follows = db.follows.filter(
+        (f) =>
+          !(f.followerId === session.sub && f.followedId === targetUserId) &&
+          !(f.followerId === targetUserId && f.followedId === session.sub)
+      );
+      await writeDbAsync(db);
+    }
+    return NextResponse.json({ blocked: true });
+  }
+
+  // SAFE-01 & SAFE-02: Report Content + Optional Block
+  if (action === 'report') {
+    const reason = String(body.reason || 'Inappropriate content').trim();
+    db.reports.unshift({
+      id: 'rep-' + Math.floor(910 + Math.random() * 890),
+      reporterId: session.sub,
+      targetType: body.targetType || 'video',
+      targetId: String(body.targetId || ''),
+      reason,
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    });
+
+    if (body.alsoBlockCreatorId && body.alsoBlockCreatorId !== session.sub) {
+      const exists = db.blocks.some(
+        (b) => b.blockerId === session.sub && b.blockedId === body.alsoBlockCreatorId
+      );
+      if (!exists) {
+        db.blocks.push({ blockerId: session.sub, blockedId: body.alsoBlockCreatorId });
+      }
+    }
+    await writeDbAsync(db);
+    return NextResponse.json({ reported: true });
+  }
+
+  return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+}

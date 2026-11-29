@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8 AI Governance Frameworks Explained in One Page — Animated Infographic</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #F4F6FA;
+      color: #1A2333;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .poster-wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 16px 36px;
+    }
+
+    .banner-box {
+      position: relative;
+      display: inline-block;
+      background: #07090E;
+      color: #FFFFFF;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      padding: 8px 26px;
+      text-transform: uppercase;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+    }
+
+    .frameworks-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (min-width: 680px) {
+      .frameworks-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 1120px) {
+      .frameworks-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .fw-card {
+      display: flex;
+      flex-direction: column;
+      border-radius: 10px;
+      overflow: hidden;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, opacity 0.3s ease;
+      cursor: pointer;
+    }
+    .fw-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(15, 35, 75, 0.14);
+    }
+    .fw-card.dimmed {
+      opacity: 0.35;
+      filter: grayscale(0.25);
+    }
+    .fw-card.spotlight {
+      transform: translateY(-3px) scale(1.01);
+      box-shadow: 0 16px 34px rgba(15, 35, 75, 0.22), 0 0 0 2.5px #2563EB;
+      z-index: 10;
+    }
+
+    .theme-navy {
+      background: linear-gradient(180deg, #E8F1FA 0%, #DCEAF7 100%);
+      border: 1.5px solid #90B4D9;
+    }
+    .theme-navy .fw-header {
+      background: linear-gradient(90deg, #0D3C6E 0%, #144D8A 100%);
+      color: #FFFFFF;
+    }
+    .theme-navy .fw-pill {
+      border: 1px solid #86AED6;
+      color: #1B3A5C;
+      background: #FFFFFF;
+    }
+    .theme-navy .accent-label {
+      color: #0D4A85;
+    }
+
+    .theme-purple {
+      background: linear-gradient(180deg, #F3EAFC 0%, #EADCF9 100%);
+      border: 1.5px solid #BD9BE5;
+    }
+    .theme-purple .fw-header {
+      background: linear-gradient(90deg, #6B1D9E 0%, #7F24B8 100%);
+      color: #FFFFFF;
+    }
+    .theme-purple .fw-pill {
+      border: 1px solid #B692E0;
+      color: #48186E;
+      background: #FFFFFF;
+    }
+    .theme-purple .accent-label {
+      color: #6B1D9E;
+    }
+
+    .fw-header {
+      font-size: 1.05rem;
+      font-weight: 800;
+      text-align: center;
+      padding: 8px 10px;
+      letter-spacing: -0.01em;
+    }
+
+    .fw-desc {
+      font-size: 12px;
+      line-height: 1.32;
+      font-weight: 600;
+      color: #263040;
+      padding: 8px 11px 6px;
+      min-height: 44px;
+    }
+
+    .fw-diagram-box {
+      background: #FFFFFF;
+      border-top: 1px solid rgba(0, 0, 0, 0.07);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+      margin: 0 7px;
+      border-radius: 7px;
+      padding: 6px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+
+    .fw-footer {
+      padding: 8px 10px 10px;
+      font-size: 11.3px;
+      line-height: 1.33;
+      color: #232B38;
+    }
+
+    .fw-pill {
+      display: inline-block;
+      font-size: 9.8px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .control-bar {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid #CBD5E1;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    .ctrl-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      transition: all 0.15s ease;
+    }
+    .ctrl-btn:hover {
+      background: #E2E8F0;
+    }
+    .ctrl-btn.active {
+      background: #0D3C6E;
+      color: #FFFFFF;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="topControls" class="sticky top-2 z-50 mx-auto max-w-[1240px] px-4 pt-1 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="control-bar rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <button id="btnPlay" class="ctrl-btn active flex items-center gap-1">
+        <span id="playIcon">⏸</span>
+        <span id="playLabel">Animating All 8</span>
+      </button>
+      <div class="h-4 w-[1px] bg-slate-300 mx-1"></div>
+      <button id="btnAllMode" class="ctrl-btn active">Simultaneous</button>
+      <button id="btnTourMode" class="ctrl-btn">Guided Tour (1→8)</button>
+      <div class="h-4 w-[1px] bg-slate-300 mx-1"></div>
+      <span class="text-[11px] font-semibold text-slate-500">Speed:</span>
+      <button data-spd="0.6" class="ctrl-btn spd-btn">0.6x</button>
+      <button data-spd="1" class="ctrl-btn spd-btn active">1x</button>
+      <button data-spd="1.6" class="ctrl-btn spd-btn">1.6x</button>
+    </div>
+
+    <div class="control-bar rounded-xl px-3 py-1.5 flex items-center gap-2 pointer-events-auto">
+      <span class="text-[11px] font-medium text-slate-500 hidden sm:inline">Click any card to spotlight</span>
+      <button id="btnClean" class="ctrl-btn text-xs">🎥 Clean View</button>
+    </div>
+  </div>
+
+  <button id="btnRestore" class="hidden fixed top-3 right-3 z-50 bg-slate-900/75 text-white text-xs px-3 py-1.5 rounded-full hover:bg-slate-900">
+    Show Controls
+  </button>
+
+  <div class="poster-wrap">
+    <header class="text-center mb-4 relative">
+      <div class="inline-flex flex-col items-center">
+        <div class="relative mb-1">
+          <div class="absolute -inset-x-4 -bottom-2 h-4 bg-gradient-to-r from-[#4F75E8] via-[#7A5AF8] to-[#22C1C3] opacity-75 -rotate-1 rounded"></div>
+          <div class="banner-box text-xl sm:text-3xl md:text-[32px] tracking-tight relative z-10">
+            8 AI GOVERNANCE FRAMEWORKS
+          </div>
+        </div>
+        <div class="relative mt-0.5">
+          <div class="absolute -inset-x-3 -bottom-1.5 h-3 bg-gradient-to-r from-[#14B8A6] to-[#6366F1] opacity-75 rotate-1 rounded"></div>
+          <div class="banner-box text-lg sm:text-2xl md:text-[27px] tracking-tight relative z-10 -rotate-[0.6deg]">
+            EXPLAINED IN ONE PAGE
+          </div>
+        </div>
+      </div>
+
+      <!-- Official ConnectLn Ownership Badge on Right -->
+      <div class="mt-2 sm:mt-0 sm:absolute sm:right-2 sm:bottom-5 inline-flex items-center gap-2 bg-[#1C1916] border-2 border-[#D97706] rounded-full px-3.5 py-1.5 shadow-md">
+        <span class="w-6 h-6 rounded-md bg-gradient-to-br from-[#F59E0B] to-[#B45309] text-[#12100E] text-[11px] font-black flex items-center justify-center">C</span>
+        <div class="text-left leading-tight">
+          <div class="text-[11px] font-extrabold text-white">ConnectLn Original</div>
+          <div class="text-[9px] font-bold text-[#FBBF24]">🔒 Property of ConnectLn</div>
+        </div>
+      </div>
+
+      <p class="text-xs sm:text-sm font-bold text-slate-800 mt-2.5 mb-1">
+        What each one is, how it is structured, and when to reach for it.
+      </p>
+    </header>
+
+    <div class="frameworks-grid">
+
+      <!-- 1. NIST AI RMF -->
+      <article class="fw-card theme-navy" onclick="selectCard(0)">
+        <div class="fw-header">NIST AI RMF</div>
+        <div class="fw-desc">
+          Four functions. Govern sits at the centre; Map, Measure, Manage loop around it.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <circle cx="130" cy="128" r="88" fill="none" stroke="#1E3A5F" stroke-width="2" />
+            <line id="nist-spoke-0" x1="130" y1="84" x2="130" y2="56" stroke="#64748B" stroke-width="1.5" stroke-dasharray="3 3" />
+            <line id="nist-spoke-1" x1="168" y1="150" x2="188" y2="174" stroke="#64748B" stroke-width="1.5" stroke-dasharray="3 3" />
+            <line id="nist-spoke-2" x1="92" y1="150" x2="72" y2="174" stroke="#64748B" stroke-width="1.5" stroke-dasharray="3 3" />
+
+            <circle id="nist-orbit-dot" cx="130" cy="40" r="5.5" fill="#0D4A85" />
+            <circle id="nist-govern-pulse" cx="130" cy="128" r="44" fill="none" stroke="#2563EB" stroke-width="2" opacity="0" />
+
+            <circle cx="130" cy="128" r="44" fill="#EBF3FC" stroke="#1E4E8C" stroke-width="1.8" />
+            <text x="130" y="113" text-anchor="middle" font-size="12" font-weight="800" fill="#0D3C6E">Govern</text>
+            <text x="130" y="125" text-anchor="middle" font-size="8.8" font-weight="600" fill="#334155">culture ·</text>
+            <text x="130" y="136" text-anchor="middle" font-size="8.8" font-weight="600" fill="#334155">policy · roles ·</text>
+            <text x="130" y="147" text-anchor="middle" font-size="8.8" font-weight="600" fill="#334155">oversight</text>
+
+            <text x="130" y="185" text-anchor="middle" font-size="8.3" font-weight="600" fill="#475569">cross-cutting: runs</text>
+            <text x="130" y="195" text-anchor="middle" font-size="8.3" font-weight="600" fill="#475569">through all three</text>
+
+            <g id="nist-node-map">
+              <rect x="82" y="14" width="96" height="40" rx="5" fill="#FFFFFF" stroke="#6495ED" stroke-width="1.5" />
+              <text x="130" y="31" text-anchor="middle" font-size="11" font-weight="800" fill="#0D3C6E">MAP</text>
+              <text x="130" y="44" text-anchor="middle" font-size="8.5" font-weight="600" fill="#334155">context &amp; risks</text>
+            </g>
+
+            <g id="nist-node-measure">
+              <rect x="148" y="198" width="98" height="40" rx="5" fill="#FFFFFF" stroke="#6495ED" stroke-width="1.5" />
+              <text x="197" y="215" text-anchor="middle" font-size="11" font-weight="800" fill="#0D3C6E">Measure</text>
+              <text x="197" y="228" text-anchor="middle" font-size="8.5" font-weight="600" fill="#334155">test &amp; track</text>
+            </g>
+
+            <g id="nist-node-manage">
+              <rect x="14" y="198" width="98" height="40" rx="5" fill="#FFFFFF" stroke="#6495ED" stroke-width="1.5" />
+              <text x="63" y="215" text-anchor="middle" font-size="11" font-weight="800" fill="#0D3C6E">Manage</text>
+              <text x="63" y="228" text-anchor="middle" font-size="8.5" font-weight="600" fill="#334155">prioritise &amp; act</text>
+            </g>
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">VOLUNTARY · NIST (US)</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> a shared risk language across tech, risk and business</p>
+          <p><strong class="accent-label">Key Fact</strong> AI RMF 1.0 (Jan 2023), plus a GenAI Profile, NIST AI 600-1 (Jul 2024)</p>
+        </div>
+      </article>
+
+      <!-- 2. EU AI Act -->
+      <article class="fw-card theme-purple" onclick="selectCard(1)">
+        <div class="fw-header">EU AI Act</div>
+        <div class="fw-desc">
+          A risk-tier law. The higher the tier, the heavier the obligations.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <g id="eu-tier-0">
+              <rect id="eu-rect-0" x="56" y="8" width="148" height="36" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+              <text x="130" y="21" text-anchor="middle" font-size="10" font-weight="800" fill="#6B1D9E">Unacceptable</text>
+              <text x="130" y="31" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">banned outright</text>
+              <text x="130" y="40" text-anchor="middle" font-size="8" font-weight="600" fill="#64748B">e.g. social scoring</text>
+            </g>
+
+            <g id="eu-tier-1">
+              <rect id="eu-rect-1" x="40" y="47" width="180" height="36" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+              <text x="130" y="60" text-anchor="middle" font-size="10" font-weight="800" fill="#6B1D9E">High risk</text>
+              <text x="130" y="70" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">strict duties</text>
+              <text x="130" y="79" text-anchor="middle" font-size="8" font-weight="600" fill="#64748B">risk mgmt · data · oversight</text>
+            </g>
+
+            <g id="eu-tier-2">
+              <rect id="eu-rect-2" x="24" y="86" width="212" height="36" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+              <text x="130" y="99" text-anchor="middle" font-size="10" font-weight="800" fill="#6B1D9E">Limited risk</text>
+              <text x="130" y="109" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">transparency duties</text>
+              <text x="130" y="118" text-anchor="middle" font-size="8" font-weight="600" fill="#64748B">disclose AI · label content</text>
+            </g>
+
+            <g id="eu-tier-3">
+              <rect id="eu-rect-3" x="10" y="125" width="240" height="36" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+              <text x="130" y="138" text-anchor="middle" font-size="10" font-weight="800" fill="#6B1D9E">Minimal risk</text>
+              <text x="130" y="148" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">no new duties</text>
+              <text x="130" y="157" text-anchor="middle" font-size="8" font-weight="600" fill="#64748B">e.g. spam filters</text>
+            </g>
+
+            <text x="12" y="177" font-size="9" font-weight="800" fill="#1E293B">Timeline · as amended by 2026 Omnibus</text>
+            <line x1="20" y1="192" x2="240" y2="192" stroke="#7F24B8" stroke-width="2" />
+            <path d="M 235 188 L 242 192 L 235 196" fill="none" stroke="#7F24B8" stroke-width="2" />
+
+            <circle id="eu-ms-0" cx="35" cy="192" r="4" fill="#7F24B8" />
+            <circle id="eu-ms-1" cx="95" cy="192" r="4" fill="#7F24B8" />
+            <circle id="eu-ms-2" cx="158" cy="192" r="4" fill="#7F24B8" />
+            <circle id="eu-ms-3" cx="220" cy="192" r="4" fill="#7F24B8" />
+
+            <circle id="eu-time-dot" cx="35" cy="192" r="6" fill="#D946EF" />
+
+            <text x="35" y="206" text-anchor="middle" font-size="8" font-weight="800" fill="#6B1D9E">Feb 2025</text>
+            <text x="35" y="216" text-anchor="middle" font-size="7.5" fill="#334155">bans</text>
+            <text x="35" y="225" text-anchor="middle" font-size="7.5" fill="#334155">apply</text>
+
+            <text x="95" y="206" text-anchor="middle" font-size="8" font-weight="800" fill="#6B1D9E">Aug 2025</text>
+            <text x="95" y="216" text-anchor="middle" font-size="7.5" fill="#334155">GPAI model</text>
+            <text x="95" y="225" text-anchor="middle" font-size="7.5" fill="#334155">rules</text>
+
+            <text x="158" y="206" text-anchor="middle" font-size="8" font-weight="800" fill="#6B1D9E">Dec 2027</text>
+            <text x="158" y="216" text-anchor="middle" font-size="7.5" fill="#334155">High-risk</text>
+            <text x="158" y="225" text-anchor="middle" font-size="7.5" fill="#334155">(Annex III)</text>
+
+            <text x="220" y="206" text-anchor="middle" font-size="8" font-weight="800" fill="#6B1D9E">Aug 2028</text>
+            <text x="220" y="216" text-anchor="middle" font-size="7.5" fill="#334155">High-risk in</text>
+            <text x="220" y="225" text-anchor="middle" font-size="7.5" fill="#334155">products</text>
+
+            <text x="130" y="243" text-anchor="middle" font-size="8.2" font-weight="700" fill="#334155">Applies to providers AND deployers</text>
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">LAW · EU REG. 2024/1689</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> classifying every AI use case before you build it</p>
+          <p><strong class="accent-label">Key Fact</strong> Omnibus (Reg. 2026/1744) moved high-risk dates to Dec 2027 / Aug 2028</p>
+        </div>
+      </article>
+
+      <!-- 3. ISO/IEC 42001 -->
+      <article class="fw-card theme-navy" onclick="selectCard(2)">
+        <div class="fw-header">ISO/IEC 42001</div>
+        <div class="fw-desc">
+          A management system for AI, run as a Plan-Do-Check-Act loop.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <rect x="64" y="38" width="132" height="122" rx="8" fill="none" stroke="#1E3A5F" stroke-width="2" />
+            <circle id="iso-aims-circle" cx="130" cy="99" r="24" fill="#EBF3FC" stroke="#144D8A" stroke-width="1.8" />
+            <text x="130" y="103" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0D3C6E">AIMS</text>
+
+            <g id="iso-node-0">
+              <rect id="iso-rect-0" x="14" y="10" width="102" height="58" rx="5" fill="#FFFFFF" stroke="#7BA6D8" stroke-width="1.5" />
+              <text x="65" y="25" text-anchor="middle" font-size="11" font-weight="800" fill="#0D3C6E">Plan</text>
+              <text x="65" y="37" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">clauses 4–6,</text>
+              <text x="65" y="47" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">context ·</text>
+              <text x="65" y="57" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">leaders, risk</text>
+            </g>
+
+            <g id="iso-node-1">
+              <rect id="iso-rect-1" x="144" y="10" width="102" height="58" rx="5" fill="#FFFFFF" stroke="#7BA6D8" stroke-width="1.5" />
+              <text x="195" y="25" text-anchor="middle" font-size="11" font-weight="800" fill="#0D3C6E">Do</text>
+              <text x="195" y="38" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">clauses 7–8,</text>
+              <text x="195" y="48" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">support ·</text>
+              <text x="195" y="58" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">operation</text>
+            </g>
+
+            <g id="iso-node-2">
+              <rect id="iso-rect-2" x="144" y="130" width="102" height="56" rx="5" fill="#FFFFFF" stroke="#7BA6D8" stroke-width="1.5" />
+              <text x="195" y="145" text-anchor="middle" font-size="11" font-weight="800" fill="#0D3C6E">Check</text>
+              <text x="195" y="157" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">clause 9,</text>
+              <text x="195" y="167" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">monitor · audit,</text>
+              <text x="195" y="177" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">mgmt review</text>
+            </g>
+
+            <g id="iso-node-3">
+              <rect id="iso-rect-3" x="14" y="130" width="102" height="56" rx="5" fill="#FFFFFF" stroke="#7BA6D8" stroke-width="1.5" />
+              <text x="65" y="145" text-anchor="middle" font-size="11" font-weight="800" fill="#0D3C6E">Act</text>
+              <text x="65" y="158" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">clause 10, fix ·</text>
+              <text x="65" y="169" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">improve</text>
+            </g>
+
+            <circle id="iso-pdca-dot" cx="130" cy="38" r="5" fill="#0D4A85" />
+
+            <rect x="14" y="194" width="110" height="36" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.2" />
+            <text x="69" y="210" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">Annex A</text>
+            <text x="69" y="222" text-anchor="middle" font-size="8.2" font-weight="600" fill="#475569">38 controls</text>
+
+            <rect x="136" y="194" width="110" height="36" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.2" />
+            <text x="191" y="210" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">Certifiable</text>
+            <text x="191" y="222" text-anchor="middle" font-size="8.2" font-weight="600" fill="#475569">3rd-party audit</text>
+
+            <text x="130" y="244" text-anchor="middle" font-size="8.2" font-weight="700" fill="#475569">AI Management System = AIMS</text>
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">CERTIFIABLE STANDARD · ISO/IEC</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> proving AI governance to clients, auditors, regulators</p>
+          <p><strong class="accent-label">Key Fact</strong> Published Dec 2023. The first AI management system standard</p>
+        </div>
+      </article>
+
+      <!-- 4. OWASP LLM Top 10 -->
+      <article class="fw-card theme-purple" onclick="selectCard(3)">
+        <div class="fw-header">OWASP LLM Top 10</div>
+        <div class="fw-desc">
+          The ten biggest security risks in LLM apps, mapped to where they strike.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <line x1="62" y1="23" x2="88" y2="23" stroke="#334155" stroke-width="1.8" />
+            <line x1="158" y1="23" x2="188" y2="23" stroke="#334155" stroke-width="1.8" />
+            <line x1="123" y1="40" x2="123" y2="54" stroke="#334155" stroke-width="1.8" />
+            <line x1="42" y1="48" x2="214" y2="48" stroke="#334155" stroke-width="1.6" />
+            <line x1="42" y1="48" x2="42" y2="54" stroke="#334155" stroke-width="1.6" />
+            <line x1="214" y1="48" x2="214" y2="54" stroke="#334155" stroke-width="1.6" />
+
+            <rect id="owasp-arch-0" x="10" y="10" width="52" height="26" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.3" />
+            <text x="36" y="26" text-anchor="middle" font-size="9.5" font-weight="800" fill="#48186E">User</text>
+
+            <rect id="owasp-arch-1" x="88" y="6" width="70" height="34" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.3" />
+            <text x="123" y="19" text-anchor="middle" font-size="9.5" font-weight="800" fill="#48186E">App</text>
+            <text x="123" y="29" text-anchor="middle" font-size="7.2" fill="#475569">system prompt</text>
+
+            <rect id="owasp-arch-2" x="188" y="10" width="58" height="26" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.3" />
+            <text x="217" y="26" text-anchor="middle" font-size="9.5" font-weight="800" fill="#48186E">LLM</text>
+
+            <rect id="owasp-arch-3" x="10" y="54" width="66" height="32" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.3" />
+            <text x="43" y="67" text-anchor="middle" font-size="9" font-weight="800" fill="#48186E">Output</text>
+            <text x="43" y="78" text-anchor="middle" font-size="7.2" fill="#475569">downstream</text>
+
+            <rect id="owasp-arch-4" x="88" y="54" width="70" height="32" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.3" />
+            <text x="123" y="67" text-anchor="middle" font-size="9" font-weight="800" fill="#48186E">Tools</text>
+            <text x="123" y="78" text-anchor="middle" font-size="7.2" fill="#475569">agent actions</text>
+
+            <rect id="owasp-arch-5" x="174" y="54" width="74" height="32" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.3" />
+            <text x="211" y="67" text-anchor="middle" font-size="9" font-weight="800" fill="#48186E">Vector DB</text>
+            <text x="211" y="78" text-anchor="middle" font-size="7.2" fill="#475569">RAG</text>
+
+            <rect id="owasp-arch-6" x="10" y="92" width="165" height="19" rx="3" fill="#F3E8FF" stroke="#9F67E0" stroke-width="1.2" stroke-dasharray="3 2" />
+            <text x="92" y="105" text-anchor="middle" font-size="8.8" font-weight="700" fill="#48186E">Supply chain</text>
+            <text x="208" y="105" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">feeds ↑</text>
+
+            <rect id="owasp-row-hi" x="8" y="115" width="244" height="12.5" rx="2.5" fill="#F3E8FF" />
+
+            <g font-size="8.2" font-weight="600" fill="#1E293B">
+              <text x="12" y="124"><tspan font-weight="800" fill="#6B1D9E">LLM01</tspan>   Prompt Injection</text>
+              <text x="12" y="137"><tspan font-weight="800" fill="#6B1D9E">LLM02</tspan>   Sensitive Info Disclosure</text>
+              <text x="12" y="150"><tspan font-weight="800" fill="#6B1D9E">LLM03</tspan>   Supply Chain</text>
+              <text x="12" y="163"><tspan font-weight="800" fill="#6B1D9E">LLM04</tspan>   Data &amp; Model Poisoning</text>
+              <text x="12" y="176"><tspan font-weight="800" fill="#6B1D9E">LLM05</tspan>   Improper Output Handling</text>
+              <text x="12" y="189"><tspan font-weight="800" fill="#6B1D9E">LLM06</tspan>   Excessive Agency</text>
+              <text x="12" y="202"><tspan font-weight="800" fill="#6B1D9E">LLM07</tspan>   System Prompt Leakage</text>
+              <text x="12" y="215"><tspan font-weight="800" fill="#6B1D9E">LLM08</tspan>   Vector &amp; Embedding Weaknesses</text>
+              <text x="12" y="228"><tspan font-weight="800" fill="#6B1D9E">LLM09</tspan>   Misinformation</text>
+              <text x="12" y="241"><tspan font-weight="800" fill="#6B1D9E">LLM10</tspan>   Unbounded Consumption</text>
+            </g>
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">SECURITY LIST · OWASP 2025</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> threat-modelling every LLM app and agent before launch</p>
+          <p><strong class="accent-label">Key Fact</strong> New in 2025: System Prompt Leakage, Vector &amp; Embedding Weaknesses</p>
+        </div>
+      </article>
+
+      <!-- 5. Model Cards -->
+      <article class="fw-card theme-navy" onclick="selectCard(4)">
+        <div class="fw-header">Model Cards</div>
+        <div class="fw-desc">
+          A short, standard fact sheet that ships with every model or agent.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <rect x="14" y="6" width="106" height="24" rx="4" fill="#EBF3FC" stroke="#5B8AC6" stroke-width="1.4" />
+            <text x="67" y="21" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0D3C6E">Trained model</text>
+            <line x1="67" y1="30" x2="67" y2="42" stroke="#0D3C6E" stroke-width="1.8" />
+
+            <rect x="14" y="42" width="232" height="156" rx="6" fill="#FFFFFF" stroke="#5B8AC6" stroke-width="1.6" />
+            <text x="130" y="57" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0D3C6E">Model Card</text>
+
+            <rect id="mc-row-hi" x="20" y="63" width="220" height="13" rx="2.5" fill="#E0EEFF" />
+
+            <g font-size="8.5" font-weight="600" fill="#1E293B">
+              <text x="26" y="72"><tspan font-weight="800" fill="#0D4A85">01</tspan>  Model details</text>
+              <text x="26" y="86"><tspan font-weight="800" fill="#0D4A85">02</tspan>  Intended use</text>
+              <text x="26" y="100"><tspan font-weight="800" fill="#0D4A85">03</tspan>  Factors</text>
+              <text x="26" y="114"><tspan font-weight="800" fill="#0D4A85">04</tspan>  Metrics</text>
+              <text x="26" y="128"><tspan font-weight="800" fill="#0D4A85">05</tspan>  Evaluation data</text>
+              <text x="26" y="142"><tspan font-weight="800" fill="#0D4A85">06</tspan>  Training data</text>
+              <text x="26" y="156"><tspan font-weight="800" fill="#0D4A85">07</tspan>  Quantitative analyses</text>
+              <text x="26" y="170"><tspan font-weight="800" fill="#0D4A85">08</tspan>  Ethical considerations</text>
+              <text x="26" y="184"><tspan font-weight="800" fill="#0D4A85">09</tspan>  Caveats &amp; recommendations</text>
+            </g>
+
+            <line x1="48" y1="198" x2="48" y2="216" stroke="#1E3A5F" stroke-width="1.8" />
+            <line x1="130" y1="198" x2="130" y2="216" stroke="#1E3A5F" stroke-width="1.8" />
+            <line x1="212" y1="198" x2="212" y2="216" stroke="#1E3A5F" stroke-width="1.8" />
+
+            <circle id="mc-dot-0" cx="48" cy="204" r="3.5" fill="#0D4A85" />
+            <circle id="mc-dot-1" cx="130" cy="204" r="3.5" fill="#0D4A85" />
+            <circle id="mc-dot-2" cx="212" cy="204" r="3.5" fill="#0D4A85" />
+
+            <rect id="mc-out-0" x="12" y="216" width="72" height="26" rx="4" fill="#F8FAFC" stroke="#7BA6D8" stroke-width="1.3" />
+            <text x="48" y="232" text-anchor="middle" font-size="8.8" font-weight="700" fill="#0F172A">👤 Users</text>
+
+            <rect id="mc-out-1" x="92" y="216" width="76" height="26" rx="4" fill="#F8FAFC" stroke="#7BA6D8" stroke-width="1.3" />
+            <text x="130" y="232" text-anchor="middle" font-size="8.8" font-weight="700" fill="#0F172A">📋 Auditors</text>
+
+            <rect id="mc-out-2" x="174" y="216" width="76" height="26" rx="4" fill="#F8FAFC" stroke="#7BA6D8" stroke-width="1.3" />
+            <text x="212" y="232" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0F172A">🏛️ Regulators</text>
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">DOCUMENTATION · MITCHELL ET AL.</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> telling people what a model is for, and what it isn't</p>
+          <p><strong class="accent-label">Key Fact</strong> Proposed in 2019; nine standard sections, shown above</p>
+        </div>
+      </article>
+
+      <!-- 6. Impact Assessment -->
+      <article class="fw-card theme-purple" onclick="selectCard(5)">
+        <div class="fw-header">Impact Assessment</div>
+        <div class="fw-desc">
+          A structured look at who an AI system could help or harm, before and after launch.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <line x1="124" y1="24" x2="124" y2="226" stroke="#6B1D9E" stroke-width="2" />
+            <path d="M 212 226 L 234 226 L 234 64 L 212 64" fill="none" stroke="#7F24B8" stroke-width="1.8" />
+            <path d="M 217 60 L 210 64 L 217 68" fill="none" stroke="#7F24B8" stroke-width="1.8" />
+            <text x="244" y="145" text-anchor="middle" font-size="8" font-weight="700" fill="#6B1D9E" transform="rotate(90, 244, 145)">re-run on change</text>
+
+            <circle id="ia-loop-dot" cx="234" cy="226" r="4.5" fill="#D946EF" opacity="0" />
+
+            <g id="ia-step-0">
+              <circle cx="24" cy="24" r="9" fill="#1E1B18" />
+              <text x="24" y="27.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">1</text>
+              <rect id="ia-rect-0" x="40" y="9" width="172" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.4" />
+              <text x="126" y="22" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">Describe system &amp;</text>
+              <text x="126" y="33" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">context</text>
+            </g>
+
+            <g id="ia-step-1">
+              <circle cx="24" cy="64" r="9" fill="#1E1B18" />
+              <text x="24" y="67.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">2</text>
+              <rect id="ia-rect-1" x="40" y="49" width="172" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.4" />
+              <text x="126" y="67" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">Identify affected people</text>
+            </g>
+
+            <g id="ia-step-2">
+              <circle cx="24" cy="104" r="9" fill="#1E1B18" />
+              <text x="24" y="107.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">3</text>
+              <rect id="ia-rect-2" x="40" y="89" width="172" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.4" />
+              <text x="126" y="102" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">Assess benefits &amp;</text>
+              <text x="126" y="113" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">harms</text>
+            </g>
+
+            <g id="ia-step-3">
+              <circle cx="24" cy="144" r="9" fill="#1E1B18" />
+              <text x="24" y="147.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">4</text>
+              <rect id="ia-rect-3" x="40" y="129" width="172" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.4" />
+              <text x="126" y="147" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">Mitigate &amp; decide</text>
+            </g>
+
+            <g id="ia-step-4">
+              <circle cx="24" cy="184" r="9" fill="#1E1B18" />
+              <text x="24" y="187.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">5</text>
+              <rect id="ia-rect-4" x="40" y="169" width="172" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.4" />
+              <text x="126" y="182" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">Document the</text>
+              <text x="126" y="193" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">assessment</text>
+            </g>
+
+            <g id="ia-step-5">
+              <circle cx="24" cy="224" r="9" fill="#1E1B18" />
+              <text x="24" y="227.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">6</text>
+              <rect id="ia-rect-5" x="40" y="209" width="172" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.4" />
+              <text x="126" y="227" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1E293B">Monitor &amp; re-assess</text>
+            </g>
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">GUIDANCE · ISO/IEC 42005:2025</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> high-stakes uses: hiring, lending, health, public services</p>
+          <p><strong class="accent-label">Key Fact</strong> EU AI Act also requires a rights impact assessment from some deployers</p>
+        </div>
+      </article>
+
+      <!-- 7. Three Lines Model -->
+      <article class="fw-card theme-navy" onclick="selectCard(6)">
+        <div class="fw-header">Three Lines Model</div>
+        <div class="fw-desc">
+          Who builds AI, who challenges it, and who independently assures it.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <rect id="tl-box-0" x="72" y="6" width="116" height="22" rx="4" fill="#FFFFFF" stroke="#6495ED" stroke-width="1.3" />
+            <text x="130" y="20" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0D3C6E">Stakeholders</text>
+            <line x1="130" y1="28" x2="130" y2="40" stroke="#0D3C6E" stroke-width="1.6" />
+
+            <rect id="tl-box-1" x="16" y="40" width="228" height="34" rx="5" fill="#EBF3FC" stroke="#4F81BD" stroke-width="1.5" />
+            <text x="130" y="54" text-anchor="middle" font-size="10" font-weight="800" fill="#0D3C6E">Governing body</text>
+            <text x="130" y="66" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">board · AI oversight committee</text>
+
+            <line x1="65" y1="74" x2="65" y2="96" stroke="#1E3A5F" stroke-width="1.6" />
+            <line x1="108" y1="74" x2="108" y2="96" stroke="#1E3A5F" stroke-width="1.6" />
+            <line x1="202" y1="74" x2="202" y2="96" stroke="#1E3A5F" stroke-width="1.6" />
+            <text x="48" y="88" font-size="7.5" font-weight="700" fill="#334155">direct ↓</text>
+            <text x="112" y="88" font-size="7.5" font-weight="700" fill="#334155">↑ report</text>
+            <text x="206" y="88" font-size="7.5" font-weight="700" fill="#334155">↑ assure</text>
+
+            <rect x="14" y="96" width="136" height="106" rx="5" fill="#F8FAFC" stroke="#7BA6D8" stroke-width="1.4" />
+            <text x="82" y="110" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0D3C6E">Management</text>
+
+            <rect id="tl-line-1" x="22" y="116" width="120" height="38" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+            <text x="82" y="128" text-anchor="middle" font-size="8.8" font-weight="800" fill="#0F172A">1st line</text>
+            <text x="82" y="139" text-anchor="middle" font-size="7.6" fill="#334155">AI product &amp;</text>
+            <text x="82" y="148" text-anchor="middle" font-size="7.6" fill="#334155">delivery teams</text>
+
+            <rect id="tl-line-2" x="22" y="159" width="120" height="38" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+            <text x="82" y="171" text-anchor="middle" font-size="8.8" font-weight="800" fill="#0F172A">2nd line</text>
+            <text x="82" y="182" text-anchor="middle" font-size="7.6" fill="#334155">AI risk, compliance,</text>
+            <text x="82" y="191" text-anchor="middle" font-size="7.6" fill="#334155">privacy</text>
+
+            <rect id="tl-line-3" x="158" y="96" width="88" height="106" rx="5" fill="#FFFFFF" stroke="#7BA6D8" stroke-width="1.4" />
+            <text x="202" y="122" text-anchor="middle" font-size="9.2" font-weight="800" fill="#0D3C6E">3rd line</text>
+            <text x="202" y="135" text-anchor="middle" font-size="8" fill="#334155">internal</text>
+            <text x="202" y="146" text-anchor="middle" font-size="8" fill="#334155">audit</text>
+            <line x1="172" y1="156" x2="232" y2="156" stroke="#CBD5E1" stroke-width="1" />
+            <text x="202" y="170" text-anchor="middle" font-size="7.8" font-weight="600" fill="#334155">independent</text>
+            <text x="202" y="181" text-anchor="middle" font-size="7.8" font-weight="600" fill="#334155">assurance</text>
+
+            <rect id="tl-ext" x="14" y="210" width="232" height="32" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="4 2" />
+            <text x="130" y="224" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1E293B">👁️ External assurance</text>
+            <text x="130" y="235" text-anchor="middle" font-size="8.2" font-weight="600" fill="#475569">providers</text>
+
+            <circle id="tl-signal-dot" cx="65" cy="85" r="4.5" fill="#2563EB" />
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">OPERATING MODEL · IIA (2020)</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> splitting AI ownership, oversight and assurance cleanly</p>
+          <p><strong class="accent-label">Key Fact</strong> Updated the older 'three lines of defence' in July 2020</p>
+        </div>
+      </article>
+
+      <!-- 8. OECD AI Principles -->
+      <article class="fw-card theme-purple" onclick="selectCard(7)">
+        <div class="fw-header">OECD AI Principles</div>
+        <div class="fw-desc">
+          Five values every AI policy should trace back to, turned into controls.
+        </div>
+        <div class="fw-diagram-box">
+          <svg viewBox="0 0 260 250" class="w-full h-auto">
+            <line x1="132" y1="24" x2="152" y2="24" stroke="#7F24B8" stroke-width="1.6" />
+            <line x1="132" y1="59" x2="152" y2="59" stroke="#7F24B8" stroke-width="1.6" />
+            <line x1="132" y1="94" x2="152" y2="94" stroke="#7F24B8" stroke-width="1.6" />
+            <line x1="132" y1="129" x2="152" y2="129" stroke="#7F24B8" stroke-width="1.6" />
+            <line x1="132" y1="164" x2="152" y2="164" stroke="#7F24B8" stroke-width="1.6" />
+            <line x1="152" y1="24" x2="152" y2="164" stroke="#7F24B8" stroke-width="2" />
+            <line x1="152" y1="24" x2="166" y2="24" stroke="#7F24B8" stroke-width="1.8" />
+
+            <line x1="208" y1="40" x2="208" y2="175" stroke="#6B1D9E" stroke-width="1.8" />
+
+            <rect id="oecd-val-0" x="10" y="9" width="122" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.3" />
+            <text x="71" y="22" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">Inclusive growth</text>
+            <text x="71" y="32" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">&amp; well-being</text>
+
+            <rect id="oecd-val-1" x="10" y="44" width="122" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.3" />
+            <text x="71" y="57" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">Human rights,</text>
+            <text x="71" y="67" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">fairness, privacy</text>
+
+            <rect id="oecd-val-2" x="10" y="79" width="122" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.3" />
+            <text x="71" y="92" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">Transparency &amp;</text>
+            <text x="71" y="102" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">explainability</text>
+
+            <rect id="oecd-val-3" x="10" y="114" width="122" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.3" />
+            <text x="71" y="127" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">Robustness,</text>
+            <text x="71" y="137" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1E293B">security, safety</text>
+
+            <rect id="oecd-val-4" x="10" y="149" width="122" height="30" rx="4" fill="#FFFFFF" stroke="#B692E0" stroke-width="1.3" />
+            <text x="71" y="167" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1E293B">Accountability</text>
+
+            <text x="71" y="192" text-anchor="middle" font-size="7.8" font-weight="700" fill="#475569">5 values-based</text>
+            <text x="71" y="201" text-anchor="middle" font-size="7.8" font-weight="700" fill="#475569">principles</text>
+
+            <rect id="oecd-ctrl-0" x="166" y="10" width="84" height="28" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+            <text x="208" y="27" text-anchor="middle" font-size="8.8" font-weight="800" fill="#6B1D9E">AI policy</text>
+
+            <rect id="oecd-ctrl-1" x="166" y="54" width="84" height="32" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+            <text x="208" y="68" text-anchor="middle" font-size="8.5" font-weight="800" fill="#6B1D9E">Controls &amp;</text>
+            <text x="208" y="79" text-anchor="middle" font-size="8.5" font-weight="800" fill="#6B1D9E">reviews</text>
+
+            <rect id="oecd-ctrl-2" x="166" y="102" width="84" height="28" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+            <text x="208" y="119" text-anchor="middle" font-size="8.8" font-weight="800" fill="#6B1D9E">Metrics</text>
+
+            <rect id="oecd-ctrl-3" x="166" y="146" width="84" height="32" rx="4" fill="#FAF5FF" stroke="#9F67E0" stroke-width="1.4" />
+            <text x="208" y="160" text-anchor="middle" font-size="8.5" font-weight="800" fill="#6B1D9E">Board</text>
+            <text x="208" y="171" text-anchor="middle" font-size="8.5" font-weight="800" fill="#6B1D9E">reporting</text>
+
+            <circle id="oecd-dot" cx="152" cy="24" r="4.5" fill="#9333EA" />
+
+            <rect id="oecd-trust-box" x="10" y="212" width="240" height="28" rx="5" fill="#F0FDF4" stroke="#4ADE80" stroke-width="1.5" />
+            <text x="130" y="229" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803D">✓  Trustworthy AI, in practice</text>
+          </svg>
+        </div>
+        <div class="fw-footer">
+          <span class="fw-pill">PRINCIPLES · OECD</span>
+          <p class="mb-1"><strong class="accent-label">Use it for</strong> anchoring your AI policy in an international reference</p>
+          <p><strong class="accent-label">Key Fact</strong> Adopted 2019, updated May 2024; the basis of the G20 AI Principles</p>
+        </div>
+      </article>
+
+    </div>
+  </div>
+
+  <script>
+    let isPlaying = true;
+    let speed = 1.0;
+    let mode = 'all';
+    let tourIdx = 0;
+    let tourClock = 0;
+    let lastTime = performance.now();
+
+    const cards = document.querySelectorAll('.fw-card');
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    const nistOrbitDot = document.getElementById('nist-orbit-dot');
+    const nistGovernPulse = document.getElementById('nist-govern-pulse');
+    function animateNIST(t) {
+      const angle = (t * Math.PI * 2) - Math.PI / 2;
+      const cx = 130 + Math.cos(angle) * 88;
+      const cy = 128 + Math.sin(angle) * 88;
+      nistOrbitDot.setAttribute('cx', cx.toFixed(1));
+      nistOrbitDot.setAttribute('cy', cy.toFixed(1));
+
+      const pulseT = (t * 2) % 1;
+      nistGovernPulse.setAttribute('r', lerp(44, 68, pulseT).toFixed(1));
+      nistGovernPulse.setAttribute('opacity', ((1 - pulseT) * 0.65).toFixed(2));
+    }
+
+    const euRects = [0, 1, 2, 3].map(i => document.getElementById(`eu-rect-${i}`));
+    const euTimeDot = document.getElementById('eu-time-dot');
+    function animateEU(t) {
+      const activeTier = Math.floor(t * 4) % 4;
+      euRects.forEach((r, idx) => {
+        if (idx === activeTier) {
+          r.setAttribute('fill', '#F3E8FF');
+          r.setAttribute('stroke', '#6B1D9E');
+          r.setAttribute('stroke-width', '2.2');
+        } else {
+          r.setAttribute('fill', '#FAF5FF');
+          r.setAttribute('stroke', '#9F67E0');
+          r.setAttribute('stroke-width', '1.4');
+        }
+      });
+
+      const tx = lerp(35, 220, t);
+      euTimeDot.setAttribute('cx', tx.toFixed(1));
+    }
+
+    const isoRects = [0, 1, 2, 3].map(i => document.getElementById(`iso-rect-${i}`));
+    const isoDot = document.getElementById('iso-pdca-dot');
+    const isoPath = [
+      { x: 64, y: 38 },
+      { x: 196, y: 38 },
+      { x: 196, y: 160 },
+      { x: 64, y: 160 }
+    ];
+    function animateISO(t) {
+      const seg = Math.floor(t * 4) % 4;
+      const sub = (t * 4) - seg;
+      const p1 = isoPath[seg];
+      const p2 = isoPath[(seg + 1) % 4];
+      isoDot.setAttribute('cx', lerp(p1.x, p2.x, sub).toFixed(1));
+      isoDot.setAttribute('cy', lerp(p1.y, p2.y, sub).toFixed(1));
+
+      isoRects.forEach((r, idx) => {
+        if (idx === seg) {
+          r.setAttribute('fill', '#EBF3FC');
+          r.setAttribute('stroke', '#0D3C6E');
+          r.setAttribute('stroke-width', '2.2');
+        } else {
+          r.setAttribute('fill', '#FFFFFF');
+          r.setAttribute('stroke', '#7BA6D8');
+          r.setAttribute('stroke-width', '1.5');
+        }
+      });
+    }
+
+    const owaspRowHi = document.getElementById('owasp-row-hi');
+    const owaspArch = [0, 1, 2, 3, 4, 5, 6].map(i => document.getElementById(`owasp-arch-${i}`));
+    const owaspStrikeMap = [0, 2, 6, 6, 3, 4, 1, 5, 2, 2];
+    function animateOWASP(t) {
+      const rowIdx = Math.floor(t * 10) % 10;
+      const yPos = 115 + rowIdx * 13;
+      owaspRowHi.setAttribute('y', yPos.toFixed(1));
+
+      const targetArch = owaspStrikeMap[rowIdx];
+      owaspArch.forEach((box, idx) => {
+        if (idx === targetArch) {
+          box.setAttribute('fill', '#F3E8FF');
+          box.setAttribute('stroke', '#6B1D9E');
+          box.setAttribute('stroke-width', '2.3');
+        } else {
+          box.setAttribute('fill', '#FAF5FF');
+          box.setAttribute('stroke', '#9F67E0');
+          box.setAttribute('stroke-width', '1.3');
+        }
+      });
+    }
+
+    const mcRowHi = document.getElementById('mc-row-hi');
+    const mcDots = [0, 1, 2].map(i => document.getElementById(`mc-dot-${i}`));
+    function animateModelCards(t) {
+      const secIdx = Math.floor(t * 9) % 9;
+      mcRowHi.setAttribute('y', (63 + secIdx * 14).toFixed(1));
+
+      const dropY = lerp(198, 215, (t * 3) % 1);
+      mcDots.forEach(d => d.setAttribute('cy', dropY.toFixed(1)));
+    }
+
+    const iaRects = [0, 1, 2, 3, 4, 5].map(i => document.getElementById(`ia-rect-${i}`));
+    const iaLoopDot = document.getElementById('ia-loop-dot');
+    function animateImpact(t) {
+      if (t < 0.78) {
+        const stepIdx = Math.min(5, Math.floor((t / 0.78) * 6));
+        iaRects.forEach((r, idx) => {
+          r.setAttribute('fill', idx === stepIdx ? '#F3E8FF' : '#FFFFFF');
+          r.setAttribute('stroke', idx === stepIdx ? '#6B1D9E' : '#B692E0');
+          r.setAttribute('stroke-width', idx === stepIdx ? '2.2' : '1.4');
+        });
+        iaLoopDot.setAttribute('opacity', 0);
+      } else {
+        const loopT = (t - 0.78) / 0.22;
+        iaLoopDot.setAttribute('opacity', 1);
+        iaLoopDot.setAttribute('cx', '234');
+        iaLoopDot.setAttribute('cy', lerp(226, 64, loopT).toFixed(1));
+      }
+    }
+
+    const tlBoxes = [
+      document.getElementById('tl-box-1'),
+      document.getElementById('tl-line-1'),
+      document.getElementById('tl-line-2'),
+      document.getElementById('tl-line-3'),
+      document.getElementById('tl-ext')
+    ];
+    const tlSignalDot = document.getElementById('tl-signal-dot');
+    const tlWaypoints = [
+      { x: 65, y: 74 },
+      { x: 65, y: 135 },
+      { x: 65, y: 178 },
+      { x: 202, y: 145 },
+      { x: 202, y: 74 }
+    ];
+    function animateThreeLines(t) {
+      const seg = Math.floor(t * 5) % 5;
+      const sub = (t * 5) - seg;
+      const p1 = tlWaypoints[seg];
+      const p2 = tlWaypoints[(seg + 1) % 5];
+      tlSignalDot.setAttribute('cx', lerp(p1.x, p2.x, sub).toFixed(1));
+      tlSignalDot.setAttribute('cy', lerp(p1.y, p2.y, sub).toFixed(1));
+
+      tlBoxes.forEach((b, idx) => {
+        b.setAttribute('stroke-width', idx === seg ? '2.3' : '1.3');
+      });
+    }
+
+    const oecdVals = [0, 1, 2, 3, 4].map(i => document.getElementById(`oecd-val-${i}`));
+    const oecdCtrls = [0, 1, 2, 3].map(i => document.getElementById(`oecd-ctrl-${i}`));
+    const oecdDot = document.getElementById('oecd-dot');
+    function animateOECD(t) {
+      const valIdx = Math.floor(t * 5) % 5;
+      oecdVals.forEach((v, idx) => {
+        v.setAttribute('fill', idx === valIdx ? '#F3E8FF' : '#FFFFFF');
+        v.setAttribute('stroke', idx === valIdx ? '#6B1D9E' : '#B692E0');
+      });
+
+      const ctrlIdx = Math.floor(t * 4) % 4;
+      oecdCtrls.forEach((c, idx) => {
+        c.setAttribute('stroke-width', idx === ctrlIdx ? '2.3' : '1.4');
+      });
+
+      oecdDot.setAttribute('cx', '208');
+      oecdDot.setAttribute('cy', lerp(24, 165, t).toFixed(1));
+    }
+
+    let globalClock = 0;
+    function tick(now) {
+      const dt = Math.min(0.1, (now - lastTime) / 1000) * speed;
+      lastTime = now;
+
+      if (isPlaying) {
+        globalClock = (globalClock + dt / 4.2) % 1;
+        if (mode === 'tour') {
+          tourClock += dt / 3.8;
+          if (tourClock >= 1) {
+            tourClock = 0;
+            tourIdx = (tourIdx + 1) % 8;
+            syncCardClasses();
+          }
+        }
+      }
+
+      animateNIST(globalClock);
+      animateEU((globalClock + 0.12) % 1);
+      animateISO((globalClock + 0.25) % 1);
+      animateOWASP((globalClock + 0.37) % 1);
+      animateModelCards((globalClock + 0.50) % 1);
+      animateImpact((globalClock + 0.62) % 1);
+      animateThreeLines((globalClock + 0.75) % 1);
+      animateOECD((globalClock + 0.87) % 1);
+
+      requestAnimationFrame(tick);
+    }
+
+    function syncCardClasses() {
+      cards.forEach((c, idx) => {
+        if (mode === 'tour') {
+          c.classList.toggle('dimmed', idx !== tourIdx);
+          c.classList.toggle('spotlight', idx === tourIdx);
+        } else {
+          c.classList.remove('dimmed', 'spotlight');
+        }
+      });
+    }
+
+    window.selectCard = function(idx) {
+      if (mode === 'tour' && tourIdx === idx) {
+        mode = 'all';
+        document.getElementById('btnAllMode').classList.add('active');
+        document.getElementById('btnTourMode').classList.remove('active');
+      } else {
+        mode = 'tour';
+        tourIdx = idx;
+        tourClock = 0;
+        document.getElementById('btnTourMode').classList.add('active');
+        document.getElementById('btnAllMode').classList.remove('active');
+      }
+      syncCardClasses();
+    };
+
+    const btnPlay = document.getElementById('btnPlay');
+    const playIcon = document.getElementById('playIcon');
+    const playLabel = document.getElementById('playLabel');
+    const btnAllMode = document.getElementById('btnAllMode');
+    const btnTourMode = document.getElementById('btnTourMode');
+    const spdBtns = document.querySelectorAll('.spd-btn');
+    const topControls = document.getElementById('topControls');
+    const btnClean = document.getElementById('btnClean');
+    const btnRestore = document.getElementById('btnRestore');
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playIcon.textContent = isPlaying ? '⏸' : '▶';
+      playLabel.textContent = isPlaying ? 'Animating All 8' : 'Paused';
+      btnPlay.classList.toggle('active', isPlaying);
+    });
+
+    btnAllMode.addEventListener('click', () => {
+      mode = 'all';
+      btnAllMode.classList.add('active');
+      btnTourMode.classList.remove('active');
+      syncCardClasses();
+    });
+
+    btnTourMode.addEventListener('click', () => {
+      mode = 'tour';
+      tourClock = 0;
+      btnTourMode.classList.add('active');
+      btnAllMode.classList.remove('active');
+      syncCardClasses();
+    });
+
+    spdBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        speed = parseFloat(btn.dataset.spd);
+        spdBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    btnClean.addEventListener('click', () => {
+      topControls.classList.add('hidden');
+      btnRestore.classList.remove('hidden');
+    });
+
+    btnRestore.addEventListener('click', () => {
+      topControls.classList.remove('hidden');
+      btnRestore.classList.add('hidden');
+    });
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

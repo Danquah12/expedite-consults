@@ -1,7 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { FINDINGS } from "@/data/findings";
 import { sevColor, sevBg, sevBorder, platformColor, platformBg, categoryIcon } from "@/lib/utils";
 import { ArrowLeft, Clock, User, Smartphone } from "lucide-react";
@@ -24,7 +22,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      
       <main className="flex-1 pt-24 pb-24">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm hover:text-white transition-colors"
@@ -128,7 +126,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
       </main>
-      <Footer />
+      
     </div>
   );
 }

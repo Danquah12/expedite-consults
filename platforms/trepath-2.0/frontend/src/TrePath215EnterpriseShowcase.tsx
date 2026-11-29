@@ -298,7 +298,7 @@ export default function TrePath215EnterpriseShowcase({
                     : 'INTERNAL RELEASE & CLI VERIFIED • 202/202 PHYSICAL BYTES HASHED • EXTERNAL AUDIT PENDING'}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-bold">
-                  TrePath 2.19.4 Reconciliation Release (TP219.4)
+                  TrePath 2.22.0 Operational Scanner &amp; Validation Assurance (TP222.0)
                 </span>
               </div>
 
@@ -307,7 +307,7 @@ export default function TrePath215EnterpriseShowcase({
                   ? `🔄 Starting Fresh Scan from 0 (${scanProgress}% Complete)...`
                   : viewMode === 'simple'
                   ? '🛡️ How Safe Are Your Websites Today?'
-                  : 'TrePath 2.19.4 (TP219.4) — Scan #76 Post-Render PDF Gate & Physical Byte CLI Verification'}
+                  : 'TrePath 2.22.0 (TP222.0) — 7-Engine Cloud Workers, Firecracker Lab, 25 Fail-Closed Gates & Detached Ed25519 Bundles'}
               </h1>
 
               <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">

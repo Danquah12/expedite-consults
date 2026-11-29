@@ -1539,7 +1539,7 @@ export function reconstructAttackPathsV60(
         privilegedOperation:
           canConfirmMultiChain && cmdi
             ? `Chained OS Command Execution (${cmdi.id} :: ${cmdi.sink || cmdi.cwe}) under service account`
-            : "Unrestricted relational table read/write & credential extraction",
+            : "Unauthorized SELECT result-set disclosure on queried table (DB write/DDL privileges not established in read-only harness)",
       },
       predicates: {
         attackerControlsInput: true,

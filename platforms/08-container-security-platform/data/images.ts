@@ -39,7 +39,7 @@ export const IMAGES: ContainerImage[] = [
       { framework: "PCI DSS", ref: "6.3.3", description: "Install applicable patches within defined timeframes" },
       { framework: "CIS Docker", ref: "4.1", description: "Create a user for the container" },
     ],
-    scannedAt: "2026-08-20T22:00:00Z", scanner: "ContainerShield v0.46 + LayerDissector + Syft",
+    scannedAt: "2026-08-20T22:00:00Z", scanner: "Trivy v0.46 + Grype + Syft",
     owner: "Platform Team", slaDeadline: "2026-08-21",
   },
   {
@@ -71,7 +71,7 @@ export const IMAGES: ContainerImage[] = [
       "Enable readOnlyRootFilesystem in securityContext",
     ],
     complianceRefs: [{ framework: "NIST 800-53", ref: "SI-2", description: "Flaw Remediation" }],
-    scannedAt: "2026-08-20T22:01:00Z", scanner: "ContainerShield v0.46",
+    scannedAt: "2026-08-20T22:01:00Z", scanner: "Trivy v0.46",
     owner: "Auth Team", slaDeadline: "2026-08-25",
   },
   {
@@ -103,7 +103,7 @@ export const IMAGES: ContainerImage[] = [
       "Add USER 1001 and clean apt cache",
     ],
     complianceRefs: [{ framework: "PCI DSS", ref: "6.3.3", description: "Install applicable patches" }],
-    scannedAt: "2026-08-20T22:02:00Z", scanner: "ContainerShield v0.46 + LayerDissector",
+    scannedAt: "2026-08-20T22:02:00Z", scanner: "Trivy v0.46 + Grype",
     owner: "ML Team", slaDeadline: "2026-08-28",
   },
   {
@@ -129,7 +129,7 @@ export const IMAGES: ContainerImage[] = [
       "Rebuild and redeploy — this is a small image (43 MB), change is fast",
     ],
     complianceRefs: [],
-    scannedAt: "2026-08-20T22:03:00Z", scanner: "ContainerShield v0.46",
+    scannedAt: "2026-08-20T22:03:00Z", scanner: "Trivy v0.46",
     owner: "Frontend Team", slaDeadline: "2026-08-28",
   },
 ];

@@ -1,8 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { Shield, Play, CheckCircle2, ChevronRight, Server } from "lucide-react";
 
 const SAMPLE_CLUSTERS = [
@@ -159,7 +157,6 @@ function AuditProgress({ cluster, onComplete }: { cluster: string; onComplete: (
 type Step = "input" | "scanning";
 
 export default function ScanPage() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [step,    setStep]    = useState<Step>("input");
   const [cluster, setCluster] = useState("");
   const router = useRouter();
@@ -169,7 +166,7 @@ export default function ScanPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      
       <main className="flex-1 pt-24 pb-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
@@ -232,7 +229,7 @@ export default function ScanPage() {
           </div>
         </div>
       </main>
-      <Footer />
+      
     </div>
   );
 }

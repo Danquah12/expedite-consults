@@ -1,0 +1,30 @@
+{
+  "rewrites": [
+    { "source": "/api/v1/(.*)", "destination": "https://sphera-backend-alpha.vercel.app/api/v1/$1" },
+    { "source": "/api/product-feed.xml", "destination": "/api/product-feed?format=google" },
+    { "source": "/feeds/google.xml", "destination": "/api/product-feed?format=google" },
+    { "source": "/feeds/meta.csv", "destination": "/api/product-feed?format=meta" },
+    { "source": "/feeds/pinterest.csv", "destination": "/api/product-feed?format=pinterest" },
+    { "source": "/feeds/marketplace.csv", "destination": "/api/product-feed?format=tiktok" },
+    { "source": "/shipping-policy", "destination": "/api/policy?page=shipping" },
+    { "source": "/return-policy", "destination": "/api/policy?page=returns" },
+    { "source": "/privacy-policy", "destination": "/api/policy?page=privacy" },
+    { "source": "/terms", "destination": "/api/policy?page=terms" },
+    { "source": "/contact", "destination": "/api/policy?page=contact" },
+    { "source": "/api/business-market", "destination": "/api/adapters/feed-import?mode=market" },
+    { "source": "/business", "destination": "/business.html" },
+    { "source": "/business/(.*)", "destination": "/business.html" },
+    { "source": "/p", "destination": "/api/product-feed?format=directory" },
+    { "source": "/p/:id", "destination": "/api/product-feed?format=page&id=:id" },
+    { "source": "/((?!api/|business|business-app\\.js).*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+      ]
+    }
+  ]
+}

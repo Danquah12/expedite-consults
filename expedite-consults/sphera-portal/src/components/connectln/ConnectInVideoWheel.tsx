@@ -780,10 +780,12 @@ export function ConnectInVideoWheel({
         </span>
       </div>
 
-      {/* ConnectLn Original 60fps Animated Workflow Video Studio for All 22 Enclaves & 300+ Professions */}
-      {showAnimatedProfessionStudio && (
-        <div className="mb-3.5">
+      {/* Clean Toggle: Either ConnectLn Learn Animated Courses (with Voice) OR Studio Video Stage — Zero Double-Stacking Clutter */}
+      {showAnimatedProfessionStudio ? (
+        <div className="mb-3">
           <ConnectLnProfessionAnimatedVideo
+            mode="home_compact"
+            userName={user?.name || "Kwesi"}
             enclaveId={
               selectedFilter !== "all" && selectedFilter !== "my_enclave" && selectedFilter !== "my_profession"
                 ? selectedFilter
@@ -801,10 +803,7 @@ export function ConnectInVideoWheel({
             }
           />
         </div>
-      )}
-
-      {/* Featured Inline 16:9 Profession Video Stage — Directly Shows the Video for the Logged-In User's Profession */}
-      {assignedUserVideo && (
+      ) : assignedUserVideo && (
         <div ref={heroStageRef} className="mb-3 rounded-2xl border border-amber-500/50 bg-[#141210] overflow-hidden shadow-lg">
           <div className="p-2.5 sm:px-3.5 sm:py-2.5 bg-gradient-to-r from-[#26201A] via-[#2B241D] to-[#1F1B18] border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">

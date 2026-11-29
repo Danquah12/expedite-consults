@@ -1,0 +1,295 @@
+/* VibeLoop — responsive layer for phones (Android / iOS / others) & tablets.
+   The app styles are inline, so these rules use class hooks + attribute selectors with !important.
+   NOTE: React serialises inline styles with or without a space after the colon (SSR vs client),
+   so selectors either match on the VALUE only or list both forms. */
+
+html, body { overflow-x: hidden; max-width: 100vw; }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+img, video, canvas, svg { max-width: 100%; }
+button, a, summary, label { touch-action: manipulation; }
+
+/* ================= Design tokens (spec v1.0) ================= */
+:root {
+  --bg-base: #10131D;
+  --bg-surface: #1C2030;
+  --bg-elevated: #282D40;
+  --text-primary: #FAFAFA;
+  --text-secondary: #A8AEC2;
+  --brand: #7466F5;
+  --border: #34394C;
+  --radius-card: 16px;
+  --radius-button: 12px;
+  --radius-modal: 24px;
+  --tap: 44px;               /* minimum touch target */
+  --gutter: 16px;
+  --motion: 200ms;
+}
+
+/* Accessibility: visible keyboard focus + 44px targets on touch devices */
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (pointer: coarse) {
+  button, a[role="button"], input, select { min-height: var(--tap); }
+}
+
+/* ================= Five-tab navigation ================= */
+.vl-tab {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: var(--radius-button);
+  background: transparent; border: 0; color: var(--text-secondary);
+  font: inherit; font-size: 15px; font-weight: 700; text-decoration: none;
+  cursor: pointer; min-height: var(--tap);
+  transition: background var(--motion) ease, color var(--motion) ease;
+}
+.vl-tab:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.vl-tab-active { background: rgba(116, 102, 245, 0.12); color: var(--brand); }
+.vl-create-plus {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 26px; border-radius: 9px;
+  background: var(--brand); color: #10131D;
+}
+.vl-tab-create { color: var(--text-primary); }
+.vl-badge {
+  position: absolute; top: 4px; left: 28px;
+  min-width: 18px; padding: 1px 5px; border-radius: 999px;
+  background: #F43F5E; color: #fff; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center;
+}
+
+.vl-no-scrollbar::-webkit-scrollbar { display: none; }
+.vl-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Feed selector */
+.vl-feed-tabs { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.vl-feed-tab {
+  background: none; border: 0; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600;
+  color: var(--text-secondary); padding: 8px 12px; min-height: var(--tap);
+  border-bottom: 2px solid transparent;
+}
+.vl-feed-tab-on { color: var(--text-primary); border-bottom-color: var(--brand); font-weight: 800; }
+.vl-feed-sep { color: var(--border); }
+
+/* ---------- Tablets & small laptops (≤ 1024px) ---------- */
+@media (max-width: 1024px) {
+  .vl-workspace {
+    grid-template-columns: minmax(0, 1fr) !important;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 12px !important;
+    gap: 14px !important;
+  }
+  .vl-workspace > *, .vl-center, .vl-center > * { min-width: 0; max-width: 100%; }
+  .vl-comments { width: 100% !important; box-sizing: border-box; }
+  .vl-nav {
+    flex-direction: row !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .vl-nav::-webkit-scrollbar { display: none; }
+  .vl-nav > * { flex: 0 0 auto; white-space: nowrap; }
+
+  /* Two-column page layouts (sidebar + content) in Studio / Inbox / Discover / Live / Live room */
+  [style*="210px 1fr"],
+  [style*="1fr 370px"],
+  [style*="1.15fr 0.85fr"],
+  [style*="240px 1fr"],
+  [style*="1fr 1.3fr"],
+  [style*="1.3fr 1fr"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [style*="display: grid"] > *, [style*="display:grid"] > * { min-width: 0; }
+
+  /* Padded full-width wrappers must include their padding in the 100% width */
+  [style*="max-width: 1240px"], [style*="max-width:1240px"],
+  [style*="max-width: 1360px"], [style*="max-width:1360px"],
+  [style*="max-width: 1120px"], [style*="max-width:1120px"],
+  [style*="max-width: 1180px"], [style*="max-width:1180px"],
+  [style*="max-width: 1380px"], [style*="max-width:1380px"],
+  main { box-sizing: border-box; max-width: 100vw; }
+
+  nav[style*="flex-direction: column"],
+  nav[style*="flex-direction:column"] {
+    flex-direction: row !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  nav[style*="flex-direction: column"] > *,
+  nav[style*="flex-direction:column"] > * { flex: 0 0 auto; white-space: nowrap; }
+}
+
+/* ---------- Phones (≤ 768px) ---------- */
+@media (max-width: 768px) {
+  /* Dynamic viewport height so iOS Safari / Android Chrome toolbars never cut the player */
+  .vl-root { min-height: 100dvh !important; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+
+  /* iOS zooms into inputs below 16px — keep every field at 16px */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* Header: logo + actions on row 1, full-width search on row 2 */
+  header { flex-wrap: wrap; height: auto !important; gap: 8px !important; }
+  .vl-header {
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px !important;
+  }
+  .vl-search { order: 3; flex: 1 1 100% !important; max-width: none !important; }
+  .vl-actions { gap: 6px !important; flex-wrap: wrap; }
+  .vl-actions a, .vl-actions button { padding: 8px 12px !important; }
+  header[style*="padding"] { padding-left: 12px !important; padding-right: 12px !important; }
+
+  /* Home navigation becomes a fixed bottom tab bar (thumb reachable) */
+  .vl-nav {
+    position: fixed !important;
+    left: 0; right: 0; bottom: 0;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box;
+    z-index: 45;
+    border-radius: 0 !important;
+    border-left: none !important; border-right: none !important; border-bottom: none !important;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) !important;
+    background: rgba(11, 11, 15, 0.96) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    gap: 4px !important;
+  }
+  .vl-nav { justify-content: space-around; overflow: visible; }
+  .vl-nav .vl-tab {
+    flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px;
+    padding: 6px 2px !important; font-size: 11px !important; font-weight: 700; text-align: center; border-radius: 10px;
+  }
+  .vl-nav .vl-badge { left: auto; right: calc(50% - 24px); top: 2px; }
+
+  .vl-workspace { padding: 8px !important; gap: 10px !important; }
+  .vl-center { width: 100%; }
+
+  /* Player: fill the phone width and the visible height under the header/tab bar */
+  .vl-stage-w { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
+  .vl-stage {
+    height: calc(100dvh - 285px) !important;
+    min-height: 420px;
+    max-height: 820px;
+    border-radius: 20px !important;
+    touch-action: pan-x;           /* vertical swipes switch clips instead of scrolling the page */
+    -webkit-user-select: none;
+  }
+  .vl-stage.vl-stage-tv {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    touch-action: pan-y !important;
+  }
+  .vl-toolbar { flex-wrap: wrap; border-radius: 16px !important; gap: 6px; }
+  /* Compact action rail so every button fits on short phone screens */
+  .vl-rail { gap: 4px !important; bottom: 56px !important; transform: scale(0.86); transform-origin: bottom right; }
+  .vl-rail.vl-rail-tv { bottom: auto !important; transform: none !important; gap: 8px !important; }
+  .vl-toolbar > div { flex-wrap: wrap; justify-content: flex-end; }
+
+  /* Toast: centred above the tab bar */
+  [style*="z-index: 80"][style*="bottom: 24px"],
+  [style*="z-index:80"][style*="bottom:24px"] {
+    left: 12px !important; right: 12px !important;
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    text-align: center;
+  }
+
+  /* Modals become bottom sheets */
+  [style*="z-index: 70"], [style*="z-index:70"] {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+  [style*="z-index: 70"] > div, [style*="z-index:70"] > div {
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: 92dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 20px 20px 0 0 !important;
+    padding: 16px !important;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important;
+    box-sizing: border-box;
+  }
+
+  /* Multi-column grids collapse */
+  .vl-create-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
+  .vl-create-preview { width: 176px !important; height: 268px !important; }
+  [style*="repeat(4, 1fr)"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  [style*="170px 1fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  [style*="1fr 1fr auto"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  [style*="1fr 1fr 1fr"], [style*="repeat(3, 1fr)"] { gap: 6px !important; }
+
+  /* Content pages (auth, profile, admin, discover, studio, inbox, live) */
+  main { padding-left: 14px !important; padding-right: 14px !important; box-sizing: border-box; min-width: 0; }
+  main[style*="max-width"] { margin-top: 16px !important; }
+  [style*="max-width: 1240px"], [style*="max-width:1240px"],
+  [style*="max-width: 1120px"], [style*="max-width:1120px"],
+  [style*="max-width: 1180px"], [style*="max-width:1180px"],
+  [style*="max-width: 1380px"], [style*="max-width:1380px"] {
+    padding-left: 10px !important; padding-right: 10px !important;
+    box-sizing: border-box;
+  }
+  [style*="minmax(235px, 1fr)"], [style*="minmax(240px, 1fr)"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  [style*="minmax(340px, 1fr)"], [style*="minmax(210px, 1fr)"], [style*="minmax(220px, 1fr)"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [style*="height: 330px"], [style*="height:330px"], [style*="height: 290px"], [style*="height:290px"] {
+    height: 240px !important;
+  }
+
+  /* Wide tables / code never force sideways page scroll */
+  table { display: block; overflow-x: auto; }
+  .vl-hide-sm { display: none !important; }
+}
+
+/* ---------- Small phones (≤ 380px) ---------- */
+@media (max-width: 380px) {
+  .vl-nav .vl-tab { font-size: 10.5px !important; }
+  .vl-actions a, .vl-actions button { padding: 7px 10px !important; font-size: 12px !important; }
+  [style*="minmax(235px, 1fr)"], [style*="minmax(240px, 1fr)"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* ---------- Landscape phones: shorter header, player uses full height ---------- */
+@media (max-width: 920px) and (max-height: 500px) and (orientation: landscape) {
+  .vl-stage { height: calc(100dvh - 90px) !important; min-height: 260px; }
+  .vl-header { padding-top: 4px !important; padding-bottom: 4px !important; }
+}
+
+/* ---------- Respect reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- Selectable Platform-Wide Background Wallpaper ---------- */
+html[data-vl-bg-active="1"] body {
+  background-color: #030C1D !important;
+}
+html[data-vl-bg-active="1"] .vl-root,
+html[data-vl-bg-active="1"] div[style*="min-height: 100vh"][style*="#10131D"],
+html[data-vl-bg-active="1"] div[style*="min-height:100vh"][style*="#10131D"],
+html[data-vl-bg-active="1"] div[style*="min-height: 100vh"][style*="rgb(16, 19, 29)"],
+html[data-vl-bg-active="1"] div[style*="min-height:100vh"][style*="rgb(16, 19, 29)"],
+html[data-vl-bg-active="1"] main[style*="min-height: 100vh"] {
+  background: transparent !important;
+}
+html[data-vl-bg-active="1"] header[style*="#10131D"],
+html[data-vl-bg-active="1"] header[style*="rgb(16, 19, 29)"] {
+  background: rgba(10, 15, 30, 0.82) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+@media (max-width: 768px) {
+  .vl-bg-fab-wrap {
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    left: 10px !important;
+  }
+}

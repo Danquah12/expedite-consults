@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --color-cream: #FAF9F7;
+  --color-ivory: #F3F1EC;
+  --color-card: #FFFFFF;
+  --color-sand: #E5E0D8;
+  --color-espresso: #1B2A4A;
+  --color-ink: #1B2A4A;
+  --color-muted: #5A6475;
+  --color-gold: #B8935A;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FAF9F7;
+    color: #1B2A4A;
+  }
+
+  body {
+    background-color: #FAF9F7;
+    color: #1B2A4A;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+@keyframes floatPetal {
+  0% {
+    transform: translateY(-10%) translateX(0px) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(115%) translateX(18px) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@keyframes floatPetalAlt {
+  0% {
+    transform: translateY(-10%) translateX(0px) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(115%) translateX(-20px) rotate(-180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sealPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 4px 16px rgba(184, 147, 90, 0.35);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 6px 24px rgba(184, 147, 90, 0.55);
+  }
+}
+
+@keyframes gentleBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+.animate-float-petal {
+  animation: floatPetal 7s ease-in-out infinite;
+}
+
+.animate-float-petal-alt {
+  animation: floatPetalAlt 8.5s ease-in-out infinite;
+}
+
+.animate-seal-pulse {
+  animation: sealPulse 2.4s ease-in-out infinite;
+}
+
+.animate-gentle-bounce {
+  animation: gentleBounce 1.8s ease-in-out infinite;
+}
+
+.perspective-1000 {
+  perspective: 1100px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}

@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "VibeLoop",
+    "slug": "vibeloop",
+    "scheme": "vibeloop",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#09090B",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.vibeloop.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "VibeLoop uses your camera to record short 9:16 videos.",
+        "NSMicrophoneUsageDescription": "VibeLoop uses your microphone to capture audio with your videos.",
+        "NSPhotoLibraryUsageDescription": "VibeLoop lets you upload short MP4/MOV clips from your library."
+      }
+    },
+    "android": {
+      "package": "app.vibeloop.mobile",
+      "permissions": ["CAMERA", "RECORD_AUDIO", "READ_MEDIA_VIDEO"]
+    },
+    "plugins": ["expo-router", "expo-camera", "expo-video"]
+  }
+}

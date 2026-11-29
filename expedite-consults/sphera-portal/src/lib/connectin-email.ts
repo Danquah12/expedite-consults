@@ -801,3 +801,75 @@ export async function sendConnectLnSecurityAlertEmail(
   }
 }
 
+export async function sendOwnerRevenueAlert(params: {
+  eventLabel: string
+  hubEventType: "subscription_started" | "checkout_submit" | "payment_completed"
+  itemTitle: string
+  amountUsd?: number
+  customerName?: string
+  customerEmail?: string
+  referenceId?: string
+  pagePath?: string
+}) {
+  const ownerEmail = (process.env.OWNER_ALERT_EMAIL || "kasiedu@expediteconsults.com").trim()
+  const amt = Number(params.amountUsd || 0)
+  const amtText = amt > 0 ? `$${amt.toFixed(2)}` : ""
+
+  try {
+    const resend = getResendClient()
+    if (resend) {
+      const fromAddress = resolveResendFromAddress("ConnectLn Billing")
+      const subject = `💰 [ConnectLn] ${params.eventLabel}${amtText ? ` (${amtText})` : ""} — ${params.itemTitle}`
+      const plainText = [
+        `ConnectLn / Sphera Revenue & Billing Alert`,
+        `Event: ${params.eventLabel}`,
+        `Item / Plan: ${params.itemTitle}`,
+        amtText ? `Amount: ${amtText}` : "",
+        params.customerName || params.customerEmail
+          ? `Customer: ${params.customerName || "Member"}${params.customerEmail ? ` (${params.customerEmail})` : ""}`
+          : "",
+        params.referenceId ? `Reference: ${params.referenceId}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
+
+      const html = `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;background:#faf8f5;padding:24px;color:#1c1917;">
+          <div style="background:#ffffff;border:1px solid #e7e1d8;border-radius:16px;padding:24px;">
+            <div style="font-size:11px;font-weight:700;color:#3f6b54;text-transform:uppercase;letter-spacing:0.05em;">CONNECTLN · REVENUE ALERT</div>
+            <h2 style="margin:8px 0 12px;font-size:20px;color:#1c1917;">${escapeEmailHtml(params.eventLabel)}${amtText ? ` (${amtText})` : ""}</h2>
+            <p style="margin:0 0 14px;font-size:14px;color:#57534e;"><strong>${escapeEmailHtml(params.itemTitle)}</strong></p>
+            ${params.customerName || params.customerEmail ? `<p style="margin:0 0 8px;font-size:13px;">Customer: <strong>${escapeEmailHtml(params.customerName || "Member")}</strong> ${params.customerEmail ? `(${escapeEmailHtml(params.customerEmail)})` : ""}</p>` : ""}
+            ${params.referenceId ? `<p style="margin:0;font-size:12px;color:#6b655e;">Reference: ${escapeEmailHtml(params.referenceId)}</p>` : ""}
+          </div>
+        </div>
+      `
+      await resend.emails.send({
+        from: fromAddress,
+        to: [ownerEmail],
+        replyTo: params.customerEmail && EMAIL_FORMAT_RE.test(params.customerEmail) ? params.customerEmail : DEFAULT_FROM_EMAIL,
+        subject,
+        text: plainText,
+        html,
+      })
+    }
+  } catch (err) {
+    console.warn("[sendOwnerRevenueAlert WARN]", err)
+  }
+
+  fetch("https://bazaar-standalone.vercel.app/api/order-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "track_event",
+      platform: "sphera",
+      eventType: params.hubEventType,
+      productName: params.itemTitle,
+      price: amt,
+      buyerEmail: params.customerEmail || "",
+      source: "Direct",
+      pagePath: params.pagePath || "/connectin",
+    }),
+  }).catch(() => {})
+}
+

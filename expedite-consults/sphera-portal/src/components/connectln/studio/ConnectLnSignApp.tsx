@@ -127,6 +127,8 @@ export function ConnectLnSignApp({
   } | null>(null)
 
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
+  const [returnedToSenderMsg, setReturnedToSenderMsg] = useState<string | null>(null)
+  const [sendingBackToSender, setSendingBackToSender] = useState(false)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const isDrawingRef = useRef(false)
@@ -343,6 +345,124 @@ export function ConnectLnSignApp({
         ? "All signatures complete — agreement sealed with SHA-256 certificate!"
         : `Signature recorded for ${targetSigner?.name || "signer"}`
     )
+  }
+
+  const handleOneClickSign = async (signerId: string) => {
+    if (!activeEnv) return
+    if (activeEnv.status === "completed") {
+      notify("This agreement is already executed and sealed")
+      return
+    }
+    const targetSigner = activeEnv.signers.find((s) => s.id === signerId)
+    if (!targetSigner) return
+    const nowIso = new Date().toISOString()
+    const typedName = targetSigner.name || user.name || "Authorized Signer"
+    const fontName = SIGNATURE_FONTS[0]?.label || "Executive Script"
+
+    const nextSigners = activeEnv.signers.map((s) =>
+      s.id === signerId
+        ? {
+            ...s,
+            status: "signed" as const,
+            signedAt: nowIso,
+            typedSignature: typedName,
+            signatureFont: fontName,
+          }
+        : s
+    )
+
+    const allSigned = nextSigners.every((s) => s.status === "signed")
+    const nextAudit = [
+      ...activeEnv.auditTrail,
+      {
+        id: `aud_${Date.now()}_1click`,
+        timestamp: nowIso,
+        actor: typedName,
+        action: "1-Click Signature Populated",
+        detail: `${typedName} (${targetSigner.email || ""}) populated their signature in 1 click.`,
+      },
+      ...(allSigned
+        ? [
+            {
+              id: `aud_${Date.now()}_seal`,
+              timestamp: nowIso,
+              actor: "ConnectLn Sign Engine",
+              action: "Sealed & Completed",
+              detail: "All signatories executed. Cryptographic SHA-256 seal applied.",
+            },
+          ]
+        : []),
+    ]
+
+    const nextChecks = allSigned
+      ? activeEnv.requiredChecks.map((c) => ({ ...c, checked: true }))
+      : activeEnv.requiredChecks
+
+    const updatedBase: SignEnvelopeRecord = {
+      ...activeEnv,
+      status: allSigned ? "completed" : "sent",
+      signers: nextSigners,
+      requiredChecks: nextChecks,
+      auditTrail: nextAudit,
+      completedAt: allSigned ? nowIso : undefined,
+      updatedAt: nowIso,
+    }
+    const hash = allSigned ? await computeSignEnvelopeHash(updatedBase) : undefined
+    const finalRecord: SignEnvelopeRecord = { ...updatedBase, documentSha256: hash }
+
+    setEnvelopes((prev) =>
+      prev.map((env) => (env.id === activeEnv.id ? finalRecord : env))
+    )
+    setReturnedToSenderMsg(null)
+    notify(`✒️ Signed in 1 click as ${typedName} — ready to Send Back to Sender!`)
+  }
+
+  const handleSendBackToSender = async () => {
+    if (!activeEnv || sendingBackToSender) return
+    setSendingBackToSender(true)
+    try {
+      const pendingSigner =
+        activeEnv.signers.find(
+          (s) => s.status !== "signed" && user.email && s.email.toLowerCase() === user.email.toLowerCase()
+        ) || activeEnv.signers.find((s) => s.status !== "signed")
+      if (pendingSigner) {
+        await handleOneClickSign(pendingSigner.id)
+      }
+      const senderLabel = activeEnv.authorName || "Original Sender"
+      const nowIso = new Date().toISOString()
+      updateActiveEnv((env) => ({
+        ...env,
+        auditTrail: [
+          ...env.auditTrail,
+          {
+            id: `aud_${Date.now()}_ret`,
+            timestamp: nowIso,
+            actor: user.name || "Recipient Signer",
+            action: "Sent Signed Document Back to Sender",
+            detail: `Returned executed copy of "${env.title}" (${env.envelopeCode}) back to ${senderLabel}.`,
+          },
+        ],
+      }))
+      await fetch("/api/connectin/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_message",
+          enclave: "all",
+          title: senderLabel,
+          recipientName: senderLabel,
+          subject: `Signed & Returned: ${activeEnv.title} (${activeEnv.envelopeCode})`,
+          senderName: user.name || "Recipient Signer",
+          senderEmail: user.email || "",
+          text: `${user.name || "Recipient"} has signed "${activeEnv.title}" (${activeEnv.envelopeCode}) and sent the executed document back to ${senderLabel}.`,
+        }),
+      }).catch(() => {})
+      const msg = `✓ Signed document & audit certificate sent back to ${senderLabel}!`
+      setReturnedToSenderMsg(msg)
+      notify(`📨 ${msg}`)
+    } finally {
+      setSendingBackToSender(false)
+    }
   }
 
   const handleSendForSignature = () => {
@@ -760,11 +880,28 @@ export function ConnectLnSignApp({
             {activeEnv?.status !== "completed" && (
               <button
                 type="button"
-                onClick={() => openSignModalFor()}
+                onClick={() => {
+                  const nextPending =
+                    activeEnv?.signers.find((s) => s.status !== "signed") || activeEnv?.signers[0]
+                  if (nextPending) void handleOneClickSign(nextPending.id)
+                  else openSignModalFor()
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#4338CA] hover:bg-[#3730A3] text-white px-3.5 py-1.5 text-xs font-extrabold shadow-xs cursor-pointer"
               >
                 <PenTool className="h-3.5 w-3.5" />
-                Sign Now
+                1-Click Sign
+              </button>
+            )}
+
+            {activeEnv?.signers.some((s) => s.status === "signed") && (
+              <button
+                type="button"
+                onClick={() => void handleSendBackToSender()}
+                disabled={sendingBackToSender}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-1.5 text-xs font-extrabold shadow-xs cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {sendingBackToSender ? "Sending..." : "Send Back to Sender"}
               </button>
             )}
 
@@ -1010,14 +1147,23 @@ export function ConnectLnSignApp({
                                 </span>
                               )
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => openSignModalFor(signer.id)}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#4338CA] hover:bg-[#3730A3] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer"
-                              >
-                                <PenTool className="h-3.5 w-3.5" />
-                                Click to Sign as {signer.name}
-                              </button>
+                              <div className="flex flex-wrap items-center justify-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleOneClickSign(signer.id)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#4338CA] hover:bg-[#3730A3] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                                >
+                                  <PenTool className="h-3.5 w-3.5" />
+                                  1-Click Sign as {signer.name}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openSignModalFor(signer.id)}
+                                  className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                >
+                                  Draw / Custom
+                                </button>
+                              </div>
                             )}
                           </div>
 
@@ -1036,6 +1182,22 @@ export function ConnectLnSignApp({
                       )
                     })}
                   </div>
+                  {activeEnv.signers.some((s) => s.status === "signed") && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/30 px-4 py-3">
+                      <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                        {returnedToSenderMsg || `Ready to return signed "${activeEnv.title}" to ${activeEnv.authorName || "Sender"}`}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleSendBackToSender()}
+                        disabled={sendingBackToSender}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-extrabold shadow-xs cursor-pointer"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        {sendingBackToSender ? "Sending..." : `Send Back to ${activeEnv.authorName || "Sender"} ➤`}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

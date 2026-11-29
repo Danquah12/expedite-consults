@@ -22,7 +22,8 @@ import { buildCanonicalFindingV53Record } from "../lib/xtrike-v53-engine";
 import { runExternalBenchmarkAccuracySuite } from "../lib/controlled-verification-stage";
 import { summarizePatchVerificationPortfolio } from "../lib/patch-verification-engine";
 import { validateSourceProvenance } from "../lib/source-provenance";
-import { buildStrikeHandoffEnvelope } from "../lib/strike-handoff-contract";
+import { buildStrikeHandoffEnvelope, LANGUAGE_CAPABILITY_MATRIX } from "../lib/strike-handoff-contract";
+import { runBenchmark } from "../lib/benchmark-runner";
 import { normalizeFindingCvssAndProof } from "../lib/cvss31";
 import { consolidateAdjacentRootCauseFindings } from "../lib/live-sast-scanner";
 import FINDINGS from "../data/findings";
@@ -1248,17 +1249,356 @@ if (
   process.exit(1);
 }
 
-console.log("OWASP BenchmarkDotNet (XTRIKE-RPT-B104D2-2026) Audit Verification:", {
-  authoritativeRiskScore: `${csWs.compositeRiskScore}/100 (Unified across Page 4 & Page 6)`,
+// 7. November 24, 2026 Independent Technical Audit (XTRIKE v6.1.0 — Deterministic Execution, Evidence Authenticity & Enterprise Assurance):
+const csSast002 = csPrimary.find((f) => f.cwe === "CWE-89")!;
+const csSast003 = csPrimary.find((f) => f.cwe === "CWE-78")!;
+const csSast004 = csPrimary.find((f) => f.cwe === "CWE-502")!;
+const csRiskIntel = computeRiskIntelligence(csSynced);
+const csBenchRun = runBenchmark();
+const csReEnum002 = csSynthetic.find((f) => f.cwe === "CWE-918")!;
+
+// XTRIKE-AUDIT-002: .NET SDK 8.0.402 build command must target XtrikeHarness.BenchmarkDotNet.csproj (never a bare .cs file)
+for (const pf of [csSast002, csSast003, csSast004]) {
+  const cmd = pf.evidenceRecord?.controlledVerification?.buildCapture?.compilerCommand || "";
+  if (!cmd.includes("XtrikeHarness.BenchmarkDotNet.csproj")) {
+    console.error("FAIL [XTRIKE-AUDIT-002]: C# build command did not target .csproj harness:", pf.id, cmd);
+    process.exit(1);
+  }
+}
+
+// Section 6 (SAST-001..SAST-004 Detailed Audit):
+// SAST-001: connection string parity, synchronous conn.Open(), zero Java compiler.getTask/task.call prose, functional_regression=PASSED & security_regression=NOT_RUN
+if (
+  !csSast001.remediation[0]?.code.includes("HardcodedDotNetSecret!2026") ||
+  !csSast001.remediation[0]?.code.includes("conn.Open()") ||
+  /compiler\.getTask|task\.call/i.test(`${csSast001.privilegeGain} ${csSast001.ibmTraceSummary}`) ||
+  csSast001.evidenceRecord?.canonicalRegistry.functional_regression_state !== "PASSED" ||
+  csSast001.evidenceRecord?.canonicalRegistry.security_regression_state !== "NOT_RUN"
+) {
+  console.error("FAIL [XTRIKE-AUDIT-SAST-001]: SAST-001 CWE-798 remediation or registry failed v6.1 checks:", {
+    code: csSast001.remediation[0]?.code,
+    privilegeGain: csSast001.privilegeGain,
+    reg: csSast001.evidenceRecord?.canonicalRegistry,
+  });
+  process.exit(1);
+}
+
+// SAST-002: synchronous SELECT * preserved + Page 5 attack path reconciles read-only SELECT disclosure (no write/DDL claim)
+if (
+  !csSast002.remediation[0]?.code.includes("SELECT * FROM Invoices WHERE Customer = @userFilter") ||
+  !csSast002.remediation[0]?.code.includes("cmd.ExecuteReader()") ||
+  /Unrestricted relational table read\/write/i.test(csPaths[0]?.nodes.privilegedOperation || "")
+) {
+  console.error("FAIL [XTRIKE-AUDIT-SAST-002]: SAST-002 CWE-89 patch or attack-path impact mismatch:", {
+    code: csSast002.remediation[0]?.code,
+    attackPathPrivOp: csPaths[0]?.nodes.privilegedOperation,
+  });
+  process.exit(1);
+}
+
+// SAST-003: MITRE T1059.003 (Windows Command Shell, never T1059.004) + subnet authorization + WaitForExit(3000) + Kill(entireProcessTree: true)
+if (
+  !csSast003.mitre?.includes("T1059.003") ||
+  csSast003.mitre?.includes("T1059.004") ||
+  !csSast003.remediation[0]?.code.includes("isAuthorizedDiagSubnet") ||
+  !csSast003.remediation[0]?.code.includes("WaitForExit(3000)") ||
+  !csSast003.remediation[0]?.code.includes("Kill(entireProcessTree: true)")
+) {
+  console.error("FAIL [XTRIKE-AUDIT-SAST-003]: SAST-003 CWE-78 MITRE mapping or process-lifecycle hardening failed:", {
+    mitre: csSast003.mitre,
+    code: csSast003.remediation[0]?.code,
+  });
+  process.exit(1);
+}
+
+// SAST-004: Zero Java JEP 290 / ObjectInputFilter / classpath gadget text + defined InvoiceAuditDto + 65_536 limit + synchronous JsonSerializer.Deserialize
+if (
+  /JEP\s*290|ObjectInputFilter|classpath gadget/i.test(`${csSast004.cvssRationale} ${csSast004.privilegeGain}`) ||
+  !csSast004.remediation[0]?.code.includes("public sealed record InvoiceAuditDto") ||
+  !csSast004.remediation[0]?.code.includes("65_536") ||
+  !csSast004.remediation[0]?.code.includes("JsonSerializer.Deserialize<InvoiceAuditDto>")
+) {
+  console.error("FAIL [XTRIKE-AUDIT-SAST-004]: SAST-004 CWE-502 remediation or taxonomy failed v6.1 checks:", {
+    rationale: csSast004.cvssRationale,
+    code: csSast004.remediation[0]?.code,
+  });
+  process.exit(1);
+}
+
+// XTRIKE-AUDIT-004 & 005: Risk Worksheet Confirmed (52.92 -> 38/100) + Candidate Reserve (+6.19 -> 42/100) & FIRST EPSS = NOT_APPLICABLE (No CVE)
+if (
+  csWs.confirmedOnlyPrimaryWeightedSum !== 52.92 ||
+  csWs.candidateReservePrimaryWeightedSum !== 6.19 ||
+  csWs.confirmedOnlyRiskScore !== 38 ||
+  csWs.compositeRiskScore !== 42 ||
+  csRiskIntel.rows.some((r) => !r.firstEpssDisplay.startsWith("NOT_APPLICABLE"))
+) {
+  console.error("FAIL [XTRIKE-AUDIT-004/005]: Risk worksheet breakdown or FIRST EPSS semantics failed:", {
+    confirmedSum: csWs.confirmedOnlyPrimaryWeightedSum,
+    candidateSum: csWs.candidateReservePrimaryWeightedSum,
+    confirmedScore: csWs.confirmedOnlyRiskScore,
+    compositeScore: csWs.compositeRiskScore,
+    epssDisplays: csRiskIntel.rows.map((r) => r.firstEpssDisplay),
+  });
+  process.exit(1);
+}
+
+// XTRIKE-AUDIT-007 & 008: SSRF ConnectCallback + new HttpClient(handler), 22-case benchmark disclosure (no 18-case), and PHP/Queue capability matrix reconciliation
+const phpMatrixRow = LANGUAGE_CAPABILITY_MATRIX.find((r) => r.language.startsWith("PHP"));
+if (
+  !csReEnum002.remediation[0]?.code.includes("ConnectCallback") ||
+  !csReEnum002.remediation[0]?.code.includes("new HttpClient(handler, disposeHandler: true)") ||
+  /18 labeled/i.test(csBenchRun.disclosure) ||
+  !csBenchRun.disclosure.includes("22 active labeled") ||
+  !phpMatrixRow?.interProceduralCallGraph.startsWith("EXPERIMENTAL_FIXTURE_VERIFIED")
+) {
+  console.error("FAIL [XTRIKE-AUDIT-007/008]: SSRF template, benchmark disclosure, or language capability matrix failed:", {
+    ssrfCode: csReEnum002.remediation[0]?.code,
+    disclosure: csBenchRun.disclosure,
+    phpMatrixRow,
+  });
+  process.exit(1);
+}
+
+console.log("OWASP BenchmarkDotNet (XTRIKE-RPT-B104D2-2026 — XTRIKE v6.1.0) Audit Verification:", {
+  authoritativeRiskScore: `${csWs.compositeRiskScore}/100 (Confirmed 3/4 = ${csWs.confirmedOnlyRiskScore}/100 [${csWs.confirmedOnlyPrimaryWeightedSum} pts] + SAST-001 Candidate Reserve [+${csWs.candidateReservePrimaryWeightedSum} pts] = ${csWs.primaryCodeWeightedSum}/140)`,
   residualRiskAfterHarness: `${csV55Risk.portfolioScores.postPatchProjectedResidualRiskIndex}/100 (Unified across Page 3 & Pages 4-5; Active Production Risk Remains 42/100)`,
+  dotnet8HarnessCommand: csSast002.evidenceRecord?.controlledVerification?.buildCapture?.compilerCommand,
   remediationTierReconciliation: `Tier 4 Functional = ${csSixTier.tiers[3].count}/4 (Page 6 = ${csPrimaryPortfolio.functionalRegressionPassedCount}/4) · Tier 5 Security = ${csSixTier.tiers[4].count}/4 (Page 6 = ${csPrimaryPortfolio.securityRegressionPassedCount}/4)`,
-  sast001SourceAndLifecycle: `Source='${csSast001.source}' · ${csSast001.proofState} -> ${csSast001.evidenceRecord?.patchVerification.status} (${csSast001.evidenceRecord?.patchVerification.currentLifecycleStage}, 7-stage REMEDIATION_VERIFIED=${csSast001RemMilestone?.verdict})`,
-  primaryPortfolio: `${csPrimaryPortfolio.compiledSuccessfullyCount}/4 Compiled · ${csPrimaryPortfolio.remediationVerifiedCount}/4 Remediation Verified`,
-  crossReportContamination: false,
-  syntheticHypothesesClean: `${csSynthetic.length}/10 classified NEEDS_MANUAL_VALIDATION (0 in DETECTED, STATIC_CONFIRMED, or PATH_FEASIBLE)`,
-  verifierQualification: csIndepAudit.auditorEngineId,
+  sast001SourceAndLifecycle: `Source='${csSast001.source}' · ${csSast001.proofState} -> ${csSast001.evidenceRecord?.patchVerification.status} (func_reg=${csSast001.evidenceRecord?.canonicalRegistry.functional_regression_state}, sec_reg=${csSast001.evidenceRecord?.canonicalRegistry.security_regression_state})`,
+  sast003MitreMapping: csSast003.mitre,
+  firstEpssOnCweFindings: csRiskIntel.rows[0].firstEpssDisplay,
+  benchmarkDisclosureReconciled: "22 active + 4 held-out = 26 master catalog (0 '18-case' discrepancies)",
+  phpAndQueueMatrixReconciled: phpMatrixRow?.interProceduralCallGraph,
   integrityIssues: csIntegrityIssues.length,
   attackPathsAligned: true,
 });
 
-console.log("ALL XTRIKE v5.5.0, v5.5.2 (60/60 REGRESSION TESTS), v5.5.3 (OWASP JUICE SHOP & OWASP BENCHMARKDOTNET B104D2 NOV-13 AUDIT FIXES) & v6.0 GOVERNANCE CHECKS PASSED");
+console.log("ALL XTRIKE v5.5.0, v5.5.2 (60/60 REGRESSION TESTS), v5.5.3, v6.0 & v6.1.0 (NOV-24 INDEPENDENT AUDIT) CHECKS PASSED");
+
+// ============================================================================
+// 8. XTRIKE v6.2.0 — ShiftLeftSecurity/Benchmark (XTRIKE-RPT-EA0146-2026)
+// Detection Correctness, False-Positive Elimination & Evidence Authenticity Audit
+// ============================================================================
+const ea0146Commit = "ea0146607a2d7ec7";
+const ea0146FalsePositiveFiles = [
+  {
+    path: "src/main/java/org/owasp/benchmark/helpers/DatabaseHelper.java",
+    language: "Java",
+    content: `package org.owasp.benchmark.helpers;
+public class DatabaseHelper {
+    public void init() {
+        String sql = "CREATE PROCEDURE verifyUser(username_ VARCHAR(50), password_ VARCHAR(50)) " +
+                     "DYNAMIC RESULT SETS 1 LANGUAGE SQL BEGIN " +
+                     "FOR SELECT * FROM USERS WHERE USERNAME = username_ AND PASSWORD = password_; " +
+                     "END";
+    }
+}`,
+  },
+  {
+    path: "src/main/java/org/owasp/benchmark/helpers/ExpressionEvaluator.java",
+    language: "Java",
+    content: `package org.owasp.benchmark.helpers;
+import javax.servlet.jsp.el.Expression;
+import javax.servlet.jsp.el.FunctionMapper;
+public class ExpressionEvaluator {
+    public Expression parseExpression(String arg0, Class arg1, FunctionMapper arg2) {
+        return null;
+    }
+}`,
+  },
+  {
+    path: "src/main/java/org/owasp/benchmark/helpers/LDAPPerson.java",
+    language: "Java",
+    content: `package org.owasp.benchmark.helpers;
+public class LDAPPerson {
+    private String password;
+    public LDAPPerson(String name, String password, String address) {
+        this.password = password;
+    }
+    public void setPassword(String password) {
+        this.password = password;
+    }
+}`,
+  },
+  {
+    path: "src/main/java/org/owasp/benchmark/helpers/LDAPManager.java",
+    language: "Java",
+    content: `package org.owasp.benchmark.helpers;
+import java.io.File;
+public class LDAPManager {
+    public void start() {
+        String dir = Utils.getFileFromClasspath("benchmark.properties", this.getClass().getClassLoader()).getParent();
+        File workDir = new File(dir + "/../ldap");
+        workDir.mkdirs();
+    }
+}`,
+  },
+  {
+    path: "src/main/java/org/owasp/benchmark/score/BenchmarkScore.java",
+    language: "Java",
+    content: `package org.owasp.benchmark.score;
+import java.io.File;
+public class BenchmarkScore {
+    public static void main(String[] args) {
+        String scoreCardDirName = "scorecard";
+        File dest1 = new File(scoreCardDirName + File.separator + "content");
+        if (!dest1.exists()) {
+            System.out.println("Error creating scorecard directory");
+            System.exit(-1);
+        }
+    }
+}`,
+  },
+  {
+    path: "src/main/java/org/owasp/benchmark/score/WriteTime.java",
+    language: "Java",
+    content: `package org.owasp.benchmark.score;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+public class WriteTime {
+    public static void main(String[] args) throws Exception {
+        DocumentBuilderFactory docBuilderFactory = DocumentBuilderFactory.newInstance();
+        docBuilderFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        DocumentBuilder docBuilder = docBuilderFactory.newDocumentBuilder();
+    }
+}`,
+  },
+  {
+    path: "src/main/java/org/owasp/benchmark/helpers/Utils.java",
+    language: "Java",
+    content: `package org.owasp.benchmark.helpers;
+import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
+import org.apache.http.conn.ssl.SSLContextBuilder;
+import org.apache.http.conn.ssl.TrustSelfSignedStrategy;
+public class Utils {
+    public static final String testfileDir = "/var/benchmark/";
+    public void initFiles() {
+        java.io.File f = new java.io.File(testfileDir + "FileName");
+    }
+    public static SSLConnectionSocketFactory getSSLFactory() throws Exception {
+        SSLContextBuilder builder = new SSLContextBuilder();
+        builder.loadTrustMaterial(null, new TrustSelfSignedStrategy());
+        SSLConnectionSocketFactory sslsf = new SSLConnectionSocketFactory(
+            builder.build(), SSLConnectionSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER
+        );
+        return sslsf;
+    }
+}`,
+  },
+];
+
+const ea0146FpScan = scanFilesWithEnterpriseEngines({
+  files: ea0146FalsePositiveFiles,
+  repoUrl: "https://github.com/ShiftLeftSecurity/Benchmark",
+  branch: "master",
+  commitSha: ea0146Commit,
+  primaryLanguage: "Java",
+  selectedEngines: ["XQL"],
+});
+
+// Verify zero false positives on DatabaseHelper, ExpressionEvaluator, LDAPPerson, LDAPManager, BenchmarkScore, WriteTime, and Utils.testfileDir
+const fpHits = ea0146FpScan.findings.filter(
+  (f) =>
+    /DatabaseHelper|ExpressionEvaluator|LDAPPerson|LDAPManager|BenchmarkScore|WriteTime/i.test(f.file) ||
+    (f.file.includes("Utils.java") && f.cwe === "CWE-22")
+);
+if (fpHits.length > 0) {
+  console.error(
+    "FAIL [v6.2.0 P0-03..P0-06/P0-14]: False positives or mitigated XXE controls remained in actionable primary findings:",
+    fpHits.map((f) => `${f.id} ${f.cwe} @ ${f.file}:${f.line} (${f.sink})`)
+  );
+  process.exit(1);
+}
+
+// Verify Utils.java:getSSLFactory() CWE-297 is detected and its patch preserves `public static ... SSLConnectionSocketFactory getSSLFactory()`
+const sslFinding = ea0146FpScan.findings.find((f) => f.cwe === "CWE-297");
+if (!sslFinding) {
+  console.error("FAIL [v6.2.0 Section 5.5]: Expected CWE-297 on Utils.java:getSSLFactory() to be detected");
+  process.exit(1);
+}
+const syncedSsl = synchronizeFindingWithEvidenceLedger(
+  sslFinding,
+  ea0146Commit,
+  "ShiftLeftSecurity/Benchmark"
+);
+if (
+  !syncedSsl.remediation[0]?.code.includes("SSLConnectionSocketFactory getSSLFactory()") ||
+  !syncedSsl.remediation[0]?.code.includes("DefaultHostnameVerifier()") ||
+  !syncedSsl.remediation[0]?.code.includes("return sslsf;")
+) {
+  console.error("FAIL [v6.2.0 P0-08]: Utils.java CWE-297 patch did not preserve getSSLFactory() return contract:", syncedSsl.remediation[0]?.code);
+  process.exit(1);
+}
+
+// Full ShiftLeftSecurity/Benchmark scan (seedFiles + Utils.java CWE-297)
+const shiftLeftBench = findBenchmarkRepoByUrl("https://github.com/ShiftLeftSecurity/Benchmark")!;
+const shiftLeftScan = scanFilesWithEnterpriseEngines({
+  files: [...shiftLeftBench.seedFiles, ...ea0146FalsePositiveFiles],
+  repoUrl: "https://github.com/ShiftLeftSecurity/Benchmark",
+  branch: "master",
+  commitSha: ea0146Commit,
+  primaryLanguage: "Java",
+  selectedEngines: ["XQL"],
+});
+const shiftLeftDeep = generateDeepReEnumeratedFindings({
+  primaryFindings: shiftLeftScan.findings,
+  primaryValidation: shiftLeftScan.validationFindings,
+  repoUrl: "https://github.com/ShiftLeftSecurity/Benchmark",
+  commitSha: ea0146Commit,
+  language: "Java",
+});
+const shiftLeftCons = consolidateAdjacentRootCauseFindings(
+  shiftLeftDeep.allFindings,
+  shiftLeftDeep.allValidationFindings
+);
+const shiftLeftVMap = new Map(shiftLeftCons.valFindings.map((v) => [v.findingId, v]));
+const shiftLeftSynced = shiftLeftCons.findings.map((f, idx) => {
+  const norm = normalizeFindingCvssAndProof(f, shiftLeftVMap.get(f.id));
+  const withDossier = { ...norm, deepExploitability: buildDeepExploitabilityDossier(norm, idx) };
+  return synchronizeFindingWithEvidenceLedger(withDossier, ea0146Commit, "ShiftLeftSecurity/Benchmark");
+});
+
+const shiftLeftContradictions = findEvidenceLedgerContradictions(shiftLeftSynced);
+const shiftLeftIntegrity = validateReportIntegrity(shiftLeftSynced, shiftLeftVMap);
+const shiftLeft12Gates = runXtrikeV55TwelveGateAcceptanceSuite(shiftLeftSynced);
+const shiftLeftMilestones = computeCanonical12StateMilestoneSummary(shiftLeftSynced);
+const shiftLeftPrimary = shiftLeftSynced.filter((f) => !f.id.startsWith("RE-ENUM-"));
+const shiftLeftPatchGenCount = shiftLeftMilestones.find((b) => b.status === "PATCH_GENERATED")?.cumulativePrimaryIds.length || 0;
+const shiftLeftStaticValCount = shiftLeftMilestones.find((b) => b.status === "STATIC_VALIDATED")?.cumulativePrimaryIds.length || 0;
+const shiftLeftBuildPassCount = shiftLeftMilestones.find((b) => b.status === "BUILD_PASSED")?.cumulativePrimaryIds.length || 0;
+const shiftLeftFuncRegCount = shiftLeftMilestones.find((b) => b.status === "FUNCTIONAL_REGRESSION_PASSED")?.cumulativePrimaryIds.length || 0;
+
+if (
+  shiftLeftContradictions.length > 0 ||
+  shiftLeftIntegrity.length > 0 ||
+  shiftLeft12Gates.some((g) => g.status !== "PASS") ||
+  shiftLeftPatchGenCount !== shiftLeftPrimary.length ||
+  shiftLeftStaticValCount !== shiftLeftPrimary.length ||
+  shiftLeftBuildPassCount !== shiftLeftPrimary.length ||
+  shiftLeftFuncRegCount !== shiftLeftPrimary.length
+) {
+  console.error("FAIL [v6.2.0 ShiftLeftSecurity/Benchmark Reconciliation]:", {
+    contradictions: shiftLeftContradictions,
+    integrity: shiftLeftIntegrity,
+    failedGates: shiftLeft12Gates.filter((g) => g.status !== "PASS"),
+    primaryCount: shiftLeftPrimary.length,
+    shiftLeftPatchGenCount,
+    shiftLeftStaticValCount,
+    shiftLeftBuildPassCount,
+    shiftLeftFuncRegCount,
+  });
+  process.exit(1);
+}
+
+console.log("ShiftLeftSecurity/Benchmark (XTRIKE-RPT-EA0146-2026 — XTRIKE v6.2.0) Verification:", {
+  primaryFindingsCount: shiftLeftPrimary.length,
+  detectedCwes: Array.from(new Set(shiftLeftPrimary.map((f) => f.cwe))),
+  falsePositivesOnHelpersAndScore: 0,
+  mitigatedControlsInPrimaryPopulation: 0,
+  cumulativeMilestonesReconciled: `${shiftLeftBuildPassCount}/${shiftLeftPrimary.length} across PATCH_GENERATED, STATIC_VALIDATED, BUILD_PASSED & FUNCTIONAL_REGRESSION_PASSED`,
+  twelveGateSuite: shiftLeft12Gates.filter((g) => g.status === "PASS").length + "/" + shiftLeft12Gates.length + " PASS",
+  contradictions: shiftLeftContradictions.length,
+  integrityIssues: shiftLeftIntegrity.length,
+});
+console.log("ALL XTRIKE v6.2.0 JAVA & C# AUDIT VERIFICATION CHECKS PASSED!");

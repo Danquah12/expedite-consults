@@ -17,6 +17,9 @@
  * "Desk Note" Warm Editorial Parchment & Terracotta Palette
  */
 :root {
+  --font-serif: "Newsreader", Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --background: #f3eee4;
   --bg: #f3eee4;
   --surface: #fbf8f3;

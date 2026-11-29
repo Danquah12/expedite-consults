@@ -1,0 +1,3927 @@
+{
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "admin@vibeloop.app",
+      "passwordHash": "3bca09b66f567c5b5644d7c113dcae09:d124a17542aa7e69d9251dbcc82f024c74510fca705b22b80ba685709435edbeb0311e36a9f6ff87b8c8a830a2db069054eef94ceaf51ed3954c749698383907",
+      "role": "admin",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-13T22:09:27.755Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "email": "alex@vibeloop.app",
+      "passwordHash": "bafc032297ad7d75b42009561d9fd72f:cf7628898feb5fc807ad773c611b0cf8b8843f2f35f5ffdbcc7b03dd33d6592cbfb822594124f15d719e352d503986873e6dd32ea7e89ccf83a1a6ed20dac40a",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-13T22:09:27.755Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "email": "maya@vibeloop.app",
+      "passwordHash": "7c98ba20555017ca29bb73c4b4468132:874c0ba1e2091947771d7190d85e3f869367d0aea907cdefa2eb71232c45265cdf5428c197eafabdd79dac6cf16868837d87c452419862c8c0565e5fc4a2ef9e",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-13T22:09:27.755Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "email": "nora@vibeloop.app",
+      "passwordHash": "4fdc717d3f489c4ee95bcec59112788e:412acf1bb62819166cd0e4921c4cf601a4793f0b94862a1b05ff5e2c82ecb317f468a20ebffaf2b8e0f0177f9ae4d8f5b6ba1c8b63d63a97d69539622593ac66",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-13T22:09:27.755Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "email": "kenji@vibeloop.app",
+      "passwordHash": "e7d8496ca6543546ade27627d792ef18:280ed76b76e02414faf2f326a82dff73d0157b36dd2a7fd644eae22b105b2a4f4128889e919e2547c05deb360a1e549f00a219269fa04b4020ae88db7721c687",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-13T22:09:27.755Z"
+    },
+    {
+      "id": "50804081-20d5-4f91-a42d-5a00a9065be2",
+      "email": "asiedudanquah@gmail.com",
+      "passwordHash": "ef3c46d2cf628d61390a84c2ecac4504:56cfd3b278bc51dc55409891af38786f03b7f87fe8eb711cda91a2a55c7bd72bc402ab9f9d875ab7b2251a78d00b374f1200c5bf78eece01490aec2e3589d63d",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-13T22:11:49.837Z"
+    },
+    {
+      "id": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "email": "kasiedu@expediteconsults.com",
+      "passwordHash": "d507d3c5de329fbd1d80ae80465f02be:9a2456617feaeb02dd04e401fa96afe4d35dcd024b128a533e44fa1c37e414d3f4ba08c20f814ff3db7e8a55fc5d1a71c09397cfb09933a81e9ffe4f24e63072",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T01:39:04.850Z"
+    },
+    {
+      "id": "feb18f71-e475-4dc3-90c2-b9ae496aef28",
+      "email": "du470541@example.com",
+      "passwordHash": "1bde9c43b803a6a447ea8e418a7862ec:0f829ad74e69261a9882999c496ccb0e01ab98d2fd8426f64a1d78cd1eeef2bff3a4c6cf724081b280130983988648bc5615642bb4d776a6c733cd54467daa2b",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T19:27:51.738Z"
+    },
+    {
+      "id": "9fc13ce1-6c6a-4378-bf51-2f49de0d696a",
+      "email": "du545805@example.com",
+      "passwordHash": "479ef3606cbf1454698e23c3de878f0f:eb4b60c42b5c9927d85518ee1cdf1434d591c50ebeb1b81c1fc506e75d36d9a190c4ba12123ca2f6d6793065eedca8351db3a202d52e54c21080376f17598eef",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T19:29:05.839Z"
+    },
+    {
+      "id": "b8684f4e-0937-4ee1-ab0b-866b9af748de",
+      "email": "du583248@example.com",
+      "passwordHash": "39da8252faea1a89103b79ba627e1895:646c535b8ada6fece76c1b8aa3d5c8ad2b5d7fd710f0d621f85408e3aae1dc8d5fb8103bbe91197b7abc028db59eeeda8c8a628ae596305a90c58bf304593f8e",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T19:29:43.277Z"
+    },
+    {
+      "id": "e3171505-3101-433a-898e-0ada2c10933a",
+      "email": "e2e.creator.mwgurjy0@example.com",
+      "passwordHash": "f1d532db3a3c7013c20e1ba01228e7ed:624681fd03e2fb47fc2ada068b3b2efd9ecb4286676e42cf13755b2b26301b792db0f4faf2cd1e63af6581f2ebde16e08bd793df7d7551bd4370f6716430ef20",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T20:23:01.395Z"
+    },
+    {
+      "id": "64d0df02-30dd-4565-98d4-4ec06c8e8ad1",
+      "email": "step4_mwgy6y4a@example.com",
+      "passwordHash": "2945976e7bf435f6a0392163364ab4b4:49fc679c05de998d21a91d31095f523f106255a5d473fc37d06be18d1a4c6bfbc3a6df2dbbdb4275cd258643f87dfca4b4dd0af0fe216067441730f0c292e8d9",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T21:58:57.415Z"
+    },
+    {
+      "id": "033c5d34-7e03-42c5-9763-8429436c9406",
+      "email": "step4_mwgy7x6a@example.com",
+      "passwordHash": "e22d7d7863a06318079a382c3e943185:0adbfe8198381efcb24d202c0d724a8381af41fb154604ace989de1ff0c8af56de63370a467f00d9ff117f5e1dbc8e875f0555ec54f2ec0b25860280efeeca65",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T21:59:41.341Z"
+    },
+    {
+      "id": "7201d09d-a90d-4a5e-b627-e77c2198c2ab",
+      "email": "step4_mwgy94o9@example.com",
+      "passwordHash": "070551477c8fb3886fd2d03bad224c05:cfb186bab0021c2552bea0075cbf2ce6f8e3964555b7bc6efd99f52353e0ddbbb1893d3e100a3c75e62d1286ed1c1a263787e7b6eb61232d2bf675ba1e767ca7",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T22:00:38.532Z"
+    },
+    {
+      "id": "793dd8c3-c8a7-437c-8610-742c757a83c6",
+      "email": "step4_mwgyapor@example.com",
+      "passwordHash": "48a575afdfe1e5bf4b12fd3206dcba09:517e784eddf2472135e3132078d39ec0f07a562e500964a22b7ad34e70236b64db92cc41fbb728d659a75cbd02b6e0df8074f75a5019a8e00cffef918b224eaa",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T22:01:51.665Z"
+    },
+    {
+      "id": "93a41007-73aa-4f38-ab86-9a4e47728013",
+      "email": "step4_mwgycoc6@example.com",
+      "passwordHash": "d80f7f7df4a316fe42ad842d05c5c7e5:f6bd2fb87e19959cb81d23c37f43c18c0ff7fe4a486f998e097f8de65cd4f7b85b64a08449535c77600c6d7d02b1af2ad139856df64609db9b1f6f3022bd1956",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T22:03:24.135Z"
+    },
+    {
+      "id": "4b5f0f45-b834-4dbe-a089-26c63e76ae72",
+      "email": "fxstudio.mwgzqopi@example.com",
+      "passwordHash": "a80776d37d260459444af989e607cf54:06a4c58472f15c31c7cb16a22f8977db5a4b385e263a205916358bda0b0aab0f28a96fdaf43d031eeb5bda0d8a6635fb666934ea0ddf5fc24bf827525ca9ec91",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T22:42:18.436Z"
+    },
+    {
+      "id": "373752c6-a9b9-4687-95b7-b07c16eb9f71",
+      "email": "fxstudio.mwgztg95@example.com",
+      "passwordHash": "f0cfcb2b5cdebdb572e756717a4a8bf9:69dda53c5bc803dd0a0b401affc62305813a863efc9a4f18133aabc4e2175c52be834ab16488c2ba7d593ef7005d4c34326354fbb6eec15fb198bac3adc1854c",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T22:44:27.267Z"
+    },
+    {
+      "id": "235ead13-43a7-4cba-85d4-67125059bad3",
+      "email": "sharefx.mwh1bj7f@example.com",
+      "passwordHash": "a0a116c8e22e0bf3ae6c0c4ecc730458:f6fd70a8b15b42bbe3d7d659c8a36a22d3d6e034c854f9d6f6f56d0c5da8c22f9e6e54b955b3be765eaa4eb40eb02d1aa16b49612a7a7b4f3ff36088e0309b45",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T23:26:40.454Z"
+    },
+    {
+      "id": "b203e00b-e7a0-431e-9aa4-9135ad08593a",
+      "email": "sharefx.mwh1fyrn@example.com",
+      "passwordHash": "31500204b2ce5e8d133b620e7e24c9a2:44efd12eaaeeb95995fdae58f32416e4721f9d5ffac4a0c1b74e4998b1fa8f08daba7c10d7496bc5edd996ace524ed0c251fc2085b5680f287d973a28c3b1072",
+      "role": "user",
+      "status": "active",
+      "emailVerified": true,
+      "createdAt": "2026-11-14T23:30:05.031Z"
+    }
+  ],
+  "profiles": [
+    {
+      "userId": "00000000-0000-4000-8000-000000000001",
+      "username": "staff_admin",
+      "displayName": "VibeLoop Trust & Safety",
+      "bio": "Platform operations & community safety moderator.",
+      "avatarColor": "#A3E635",
+      "privacy": "public",
+      "onboardingTags": [
+        "microlearning",
+        "design",
+        "filmmaking"
+      ],
+      "followersCount": 120,
+      "followingCount": 5,
+      "updatedAt": "2026-11-13T22:15:19.651Z",
+      "coinBalance": 1500,
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "username": "alex_builds",
+      "displayName": "Alex Rivera",
+      "bio": "Building short-form creative tech & community stories.",
+      "avatarColor": "#A3E635",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking",
+        "culinary"
+      ],
+      "followersCount": 1420,
+      "followingCount": 2,
+      "updatedAt": "2026-11-13T22:09:27.755Z",
+      "coinBalance": 1500,
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000003",
+      "username": "maya_motion",
+      "displayName": "Maya Lin",
+      "bio": "Cinematographer • 60s lighting & storytelling lessons.",
+      "avatarColor": "#22D3EE",
+      "privacy": "public",
+      "onboardingTags": [
+        "filmmaking",
+        "cinematic"
+      ],
+      "followersCount": 8941,
+      "followingCount": 310,
+      "updatedAt": "2026-11-13T22:09:27.755Z",
+      "coinBalance": 1500,
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000004",
+      "username": "studio_nora",
+      "displayName": "Nora Vance",
+      "bio": "Product Designer sharing bite-sized UI/UX teardowns.",
+      "avatarColor": "#8B5CF6",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning"
+      ],
+      "followersCount": 5312,
+      "followingCount": 195,
+      "updatedAt": "2026-11-13T22:09:27.755Z",
+      "coinBalance": 1500,
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000005",
+      "username": "chef_kenji",
+      "displayName": "Kenji Sato",
+      "bio": "45-second weeknight pantry meals & knife skills.",
+      "avatarColor": "#F43F5E",
+      "privacy": "public",
+      "onboardingTags": [
+        "culinary",
+        "microlearning"
+      ],
+      "followersCount": 14200,
+      "followingCount": 88,
+      "updatedAt": "2026-11-13T22:09:27.755Z",
+      "coinBalance": 1500,
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "50804081-20d5-4f91-a42d-5a00a9065be2",
+      "username": "jappiah",
+      "displayName": "John Appiah",
+      "bio": "I am a computer scientist",
+      "avatarColor": "#22D3EE",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 1,
+      "updatedAt": "2026-11-13T22:12:49.575Z",
+      "coinBalance": 1500,
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "username": "kasiedu",
+      "displayName": "Odenkyem",
+      "bio": "",
+      "avatarColor": "#A3E635",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 1,
+      "updatedAt": "2026-11-14T01:39:04.850Z",
+      "coinBalance": 500,
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "feb18f71-e475-4dc3-90c2-b9ae496aef28",
+      "username": "du_470541",
+      "displayName": "Duet Test",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T19:27:51.767Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "9fc13ce1-6c6a-4378-bf51-2f49de0d696a",
+      "username": "du_545805",
+      "displayName": "Duet Test",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T19:29:05.866Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "b8684f4e-0937-4ee1-ab0b-866b9af748de",
+      "username": "du_583248",
+      "displayName": "Duet Test",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T19:29:43.311Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "e3171505-3101-433a-898e-0ada2c10933a",
+      "username": "e2e_mwgurjy0",
+      "displayName": "E2E Studio",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T20:23:01.522Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "64d0df02-30dd-4565-98d4-4ec06c8e8ad1",
+      "username": "step4_mwgy6y4a",
+      "displayName": "Step 4 Tester",
+      "bio": "Testing playlists & video replies",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T21:58:58.070Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": [],
+      "avatarUrl": "/api/v1/media/test-avatar.png"
+    },
+    {
+      "userId": "033c5d34-7e03-42c5-9763-8429436c9406",
+      "username": "step4_mwgy7x6a",
+      "displayName": "Step 4 Tester",
+      "bio": "Testing playlists & video replies",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T21:59:41.391Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": [],
+      "avatarUrl": "/api/v1/media/test-avatar.png"
+    },
+    {
+      "userId": "7201d09d-a90d-4a5e-b627-e77c2198c2ab",
+      "username": "step4_mwgy94o9",
+      "displayName": "Step 4 Tester",
+      "bio": "Testing playlists & video replies",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T22:00:38.617Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": [],
+      "avatarUrl": "/api/v1/media/test-avatar.png"
+    },
+    {
+      "userId": "793dd8c3-c8a7-437c-8610-742c757a83c6",
+      "username": "step4_mwgyapor",
+      "displayName": "Step 4 Tester",
+      "bio": "Testing playlists & video replies",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T22:01:51.755Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": [],
+      "avatarUrl": "/api/v1/media/test-avatar.png"
+    },
+    {
+      "userId": "93a41007-73aa-4f38-ab86-9a4e47728013",
+      "username": "step4_mwgycoc6",
+      "displayName": "Step 4 Tester",
+      "bio": "Testing playlists & video replies",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T22:03:25.065Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": [],
+      "avatarUrl": "/api/v1/media/test-avatar.png"
+    },
+    {
+      "userId": "4b5f0f45-b834-4dbe-a089-26c63e76ae72",
+      "username": "fx_mwgzqopi",
+      "displayName": "Effects Studio E2E",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T22:42:18.463Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "373752c6-a9b9-4687-95b7-b07c16eb9f71",
+      "username": "fx_mwgztg95",
+      "displayName": "Effects Studio E2E",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T22:44:27.295Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "235ead13-43a7-4cba-85d4-67125059bad3",
+      "username": "sfx_mwh1bj7f",
+      "displayName": "Share FX Tester",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T23:26:40.483Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    },
+    {
+      "userId": "b203e00b-e7a0-431e-9aa4-9135ad08593a",
+      "username": "sfx_mwh1fyrn",
+      "displayName": "Share FX Tester",
+      "bio": "",
+      "avatarColor": "#7466F5",
+      "privacy": "public",
+      "onboardingTags": [
+        "design",
+        "microlearning",
+        "filmmaking"
+      ],
+      "followersCount": 0,
+      "followingCount": 0,
+      "coinBalance": 1500,
+      "updatedAt": "2026-11-14T23:30:05.060Z",
+      "notInterestedVideoIds": [],
+      "hiddenCreatorIds": [],
+      "mutedCreatorIds": []
+    }
+  ],
+  "videos": [
+    {
+      "id": "vid-3674",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "📺 BREAKING NEWS: Live News Conference & Exclusive Interview #VibeLoopTV #LiveInterview #NewsConference",
+      "hashtags": [
+        "vibelooptv",
+        "liveinterview",
+        "newsconference"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 232,
+      "videoUrl": "/api/v1/media/sample-1171.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 69179548,
+      "trimStart": 0,
+      "trimEnd": 232,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "effectsConfig": null,
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "tv_broadcast",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 1,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-15T12:18:58.023Z"
+    },
+    {
+      "id": "vid-691",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "📺 BREAKING NEWS: Live News Conference & Exclusive Interview #VibeLoopTV #LiveInterview #NewsConference",
+      "hashtags": [
+        "vibelooptv",
+        "liveinterview",
+        "newsconference"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 232,
+      "videoUrl": "/api/v1/media/sample-1171.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 69179548,
+      "trimStart": 0,
+      "trimEnd": 232,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "effectsConfig": null,
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "tv_broadcast",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 0,
+      "completionRate": 0,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-15T12:17:33.969Z"
+    },
+    {
+      "id": "vid-6250",
+      "creatorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "caption": "Shot on VibeLoop #creators",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 27,
+      "videoUrl": "/api/v1/media/7ef14983-ffc2-48d0-951a-bebf29567395.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 3184429,
+      "trimStart": 0,
+      "trimEnd": 27,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "effectsConfig": {
+        "schemaVersion": 1,
+        "playbackRate": 1,
+        "crop": {
+          "aspect": "original",
+          "zoom": 1,
+          "panY": 0
+        },
+        "appliedEffects": [],
+        "stickers": [],
+        "voiceEffectId": null,
+        "noiseCleanup": false,
+        "translatedLanguage": null,
+        "translatedCaptions": []
+      },
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 2.08,
+          "text": "just to send this video to"
+        },
+        {
+          "startSec": 2.08,
+          "endSec": 4.15,
+          "text": "see why I wasn't able to"
+        },
+        {
+          "startSec": 4.15,
+          "endSec": 6.23,
+          "text": "post the other one to what's"
+        },
+        {
+          "startSec": 6.23,
+          "endSec": 8.31,
+          "text": "up maybe it's because I recorded"
+        },
+        {
+          "startSec": 8.31,
+          "endSec": 10.38,
+          "text": "it on the other side and"
+        },
+        {
+          "startSec": 10.38,
+          "endSec": 12.46,
+          "text": "I was not able to that"
+        },
+        {
+          "startSec": 12.46,
+          "endSec": 14.54,
+          "text": "place is not configured for WhatsApp"
+        },
+        {
+          "startSec": 14.54,
+          "endSec": 16.62,
+          "text": "and other stuff and so maybe"
+        },
+        {
+          "startSec": 16.62,
+          "endSec": 18.69,
+          "text": "that is the reason and so"
+        },
+        {
+          "startSec": 18.69,
+          "endSec": 20.77,
+          "text": "I'm just checking this to see"
+        },
+        {
+          "startSec": 20.77,
+          "endSec": 22.85,
+          "text": "if it's working very well let"
+        },
+        {
+          "startSec": 22.85,
+          "endSec": 24.92,
+          "text": "me stop it and just say"
+        },
+        {
+          "startSec": 24.92,
+          "endSec": 27,
+          "text": "it again"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 58,
+      "hue2": 133,
+      "viewsCount": 2,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-15T02:37:57.428Z",
+      "shareMp4Url": "/api/v1/media/broadcast-ad61bae1-2852-4f53-a62f-20df3df36df9.mp4",
+      "shareWatermarkVersion": 5,
+      "shareBorderStyle": "vibeloop_signature"
+    },
+    {
+      "id": "vid-6419",
+      "creatorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "caption": "Shot on VibeLoop #creators",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 189,
+      "videoUrl": "/api/v1/media/broadcast-5972c2b2-7db5-4e1c-8053-c641c8f3a3b0.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 42535564,
+      "trimStart": 0,
+      "trimEnd": 189,
+      "coverUrl": "/api/v1/media/a1d46b7a-cc61-4e5e-803c-90361116e76b.jpg",
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "effectsConfig": {
+        "schemaVersion": 1,
+        "playbackRate": 1,
+        "crop": {
+          "aspect": "original",
+          "zoom": 1,
+          "panY": 0
+        },
+        "appliedEffects": [],
+        "stickers": [],
+        "voiceEffectId": null,
+        "noiseCleanup": false,
+        "translatedLanguage": null,
+        "translatedCaptions": []
+      },
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "segment",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 22,
+      "hue2": 97,
+      "viewsCount": 3,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 2,
+      "publishedAt": "2026-11-15T02:29:29.415Z"
+    },
+    {
+      "id": "vid-3301",
+      "creatorId": "b203e00b-e7a0-431e-9aa4-9135ad08593a",
+      "caption": "Share FX Bake Verification #sharefx_mwh1fyrn",
+      "hashtags": [
+        "sharefx_mwh1fyrn"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 2,
+      "videoUrl": "/api/v1/media/9dfeb1d4-ff5a-4ec4-9cf9-cca46cbf4ce7.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 104718,
+      "trimStart": 0,
+      "trimEnd": 2,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "nightvision",
+      "effectsConfig": {
+        "schemaVersion": 1,
+        "playbackRate": 1,
+        "crop": {
+          "aspect": "original",
+          "zoom": 1,
+          "panY": 0
+        },
+        "appliedEffects": [
+          {
+            "effectId": "filter.nightvision",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "intensity": 85
+            }
+          },
+          {
+            "effectId": "adjust.color_tuning",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "brightness": 40,
+              "contrast": 40,
+              "saturation": 0,
+              "vignette": 0
+            }
+          },
+          {
+            "effectId": "ar.heart_glasses",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "color": "#FB7185",
+              "scale": 100,
+              "yOffset": 0
+            }
+          },
+          {
+            "effectId": "ai.anime_stylize",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "inkStrength": 75,
+              "vibrance": 80
+            }
+          }
+        ],
+        "stickers": [
+          {
+            "id": "stk-mwh1geie-9",
+            "emoji": "🔥",
+            "xPct": 34,
+            "yPct": 26,
+            "scale": 1
+          }
+        ],
+        "voiceEffectId": null,
+        "noiseCleanup": false,
+        "translatedLanguage": "es",
+        "translatedCaptions": [
+          {
+            "startSec": 0,
+            "endSec": 1,
+            "text": "Bienvenido to VibeLoop Estudio Effects baked"
+          },
+          {
+            "startSec": 1,
+            "endSec": 2,
+            "text": "into every shared video"
+          }
+        ]
+      },
+      "textOverlay": {
+        "text": "STUDIO FX BAKED!",
+        "style": "pill",
+        "position": "center",
+        "color": "#FFFFFF"
+      },
+      "voiceoverUrl": "/api/v1/media/60e8dc14-090b-4391-9657-4fcfa80bd209.webm",
+      "voiceoverVolume": 1,
+      "originalVolume": 0.35,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 1,
+          "text": "Welcome to VibeLoop Studio Effects baked"
+        },
+        {
+          "startSec": 1,
+          "endSec": 2,
+          "text": "into every shared video"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 216,
+      "hue2": 291,
+      "viewsCount": 2,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T23:30:21.145Z",
+      "shareMp4Url": "/api/v1/media/2b1e85ae-b014-4214-a968-bcd0cae2b9b1.mp4",
+      "shareWatermarkVersion": 4
+    },
+    {
+      "id": "vid-7548",
+      "creatorId": "373752c6-a9b9-4687-95b7-b07c16eb9f71",
+      "caption": "Effects Studio E2E Clip #vibeloopfx",
+      "hashtags": [
+        "vibeloopfx"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 2,
+      "videoUrl": "/api/v1/media/0e8fd591-6c3e-4871-94bf-1a3c31391e89.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 115405,
+      "trimStart": 0,
+      "trimEnd": 2,
+      "coverUrl": "/api/v1/media/b2ba3da4-f38c-4fdb-9e35-0a82fb95f01f.jpg",
+      "coverTimeSec": 0.822929,
+      "filterPreset": "cyberpunk",
+      "effectsConfig": {
+        "schemaVersion": 1,
+        "playbackRate": 1.25,
+        "crop": {
+          "aspect": "9:16",
+          "zoom": 1,
+          "panY": 0
+        },
+        "appliedEffects": [
+          {
+            "effectId": "filter.cyberpunk",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "intensity": 85
+            }
+          },
+          {
+            "effectId": "adjust.color_tuning",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "brightness": 40,
+              "contrast": 0,
+              "saturation": 0,
+              "vignette": 0
+            }
+          },
+          {
+            "effectId": "transition.fade",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "durationSec": 0.8
+            }
+          },
+          {
+            "effectId": "motion.rgb_glitch",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "intensity": 65
+            }
+          },
+          {
+            "effectId": "ar.heart_glasses",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "color": "#FB7185",
+              "scale": 100,
+              "yOffset": 0
+            }
+          },
+          {
+            "effectId": "ai.anime_stylize",
+            "version": "1.0.0",
+            "enabled": true,
+            "params": {
+              "inkStrength": 75,
+              "vibrance": 80
+            }
+          }
+        ],
+        "stickers": [
+          {
+            "id": "stk-mwgztqhe-85",
+            "emoji": "🔥",
+            "xPct": 34,
+            "yPct": 26,
+            "scale": 1
+          }
+        ],
+        "voiceEffectId": null,
+        "noiseCleanup": true,
+        "translatedLanguage": "es",
+        "translatedCaptions": [
+          {
+            "startSec": 0,
+            "endSec": 1,
+            "text": "Hola bienvenido to VibeLoop Effects Estudio"
+          },
+          {
+            "startSec": 1,
+            "endSec": 2,
+            "text": "gracias you for watchingdelicious"
+          }
+        ]
+      },
+      "textOverlay": {
+        "text": "Studio FX Live",
+        "style": "pill",
+        "position": "center",
+        "color": "#FFFFFF"
+      },
+      "voiceoverUrl": "/api/v1/media/18d22184-9cbe-4522-adff-f221d3a129f9.wav",
+      "voiceoverVolume": 1,
+      "originalVolume": 0.35,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 1,
+          "text": "Hello welcome to VibeLoop Effects Studio"
+        },
+        {
+          "startSec": 1,
+          "endSec": 2,
+          "text": "thank you for watchingdelicious"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 50,
+      "hue2": 125,
+      "viewsCount": 1,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T22:44:46.848Z"
+    },
+    {
+      "id": "vid-3033",
+      "creatorId": "93a41007-73aa-4f38-ab86-9a4e47728013",
+      "caption": "Replying to @step4_mwgycoc6 with a video! #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 10,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 10,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 10,
+          "text": "Replying to @step4_mwgycoc6 with a video!"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": {
+        "commentId": "2359d6f5-97c9-4b62-b0b0-6cdeaefc6203",
+        "authorUsername": "step4_mwgycoc6",
+        "excerpt": "Awesome breakdown @step4_mwgycoc6"
+      },
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 0,
+      "completionRate": 0,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T22:03:26.351Z"
+    },
+    {
+      "id": "vid-5365",
+      "creatorId": "93a41007-73aa-4f38-ab86-9a4e47728013",
+      "caption": "Step 4 test clip #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 12,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 12,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 12,
+          "text": "Step 4 test clip"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 1,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 1,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T22:03:25.872Z"
+    },
+    {
+      "id": "vid-4235",
+      "creatorId": "793dd8c3-c8a7-437c-8610-742c757a83c6",
+      "caption": "Replying to @step4_mwgyapor with a video! #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 10,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 10,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 10,
+          "text": "Replying to @step4_mwgyapor with a video!"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": {
+        "commentId": "c10edcda-342a-4bec-8140-e02d2adaa89c",
+        "authorUsername": "step4_mwgyapor",
+        "excerpt": "Awesome breakdown @step4_mwgyapor"
+      },
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 0,
+      "completionRate": 0,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T22:01:51.880Z"
+    },
+    {
+      "id": "vid-3097",
+      "creatorId": "793dd8c3-c8a7-437c-8610-742c757a83c6",
+      "caption": "Step 4 test clip #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 12,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 12,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 12,
+          "text": "Step 4 test clip"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 1,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 1,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T22:01:51.802Z"
+    },
+    {
+      "id": "vid-3305",
+      "creatorId": "7201d09d-a90d-4a5e-b627-e77c2198c2ab",
+      "caption": "Replying to @step4_mwgy94o9 with a video! #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 10,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 10,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 10,
+          "text": "Replying to @step4_mwgy94o9 with a video!"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": {
+        "commentId": "68a3b5e2-974e-4e82-a442-2076c0abd6fd",
+        "authorUsername": "step4_mwgy94o9",
+        "excerpt": "Awesome breakdown @step4_mwgy94o9"
+      },
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 0,
+      "completionRate": 0,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T22:00:38.729Z"
+    },
+    {
+      "id": "vid-8126",
+      "creatorId": "7201d09d-a90d-4a5e-b627-e77c2198c2ab",
+      "caption": "Step 4 test clip #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 12,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 12,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 12,
+          "text": "Step 4 test clip"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 1,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 1,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T22:00:38.656Z"
+    },
+    {
+      "id": "vid-5030",
+      "creatorId": "033c5d34-7e03-42c5-9763-8429436c9406",
+      "caption": "Step 4 test clip #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 12,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 12,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 12,
+          "text": "Step 4 test clip"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 0,
+      "completionRate": 0,
+      "likesCount": 0,
+      "commentsCount": 1,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T21:59:41.411Z"
+    },
+    {
+      "id": "vid-3220",
+      "creatorId": "64d0df02-30dd-4565-98d4-4ec06c8e8ad1",
+      "caption": "Step 4 test clip #step4",
+      "hashtags": [
+        "step4"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 12,
+      "videoUrl": null,
+      "mimeType": null,
+      "sizeBytes": null,
+      "trimStart": 0,
+      "trimEnd": 12,
+      "coverUrl": null,
+      "coverTimeSec": 0,
+      "filterPreset": "none",
+      "textOverlay": null,
+      "voiceoverUrl": null,
+      "voiceoverVolume": 1,
+      "originalVolume": 1,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 12,
+          "text": "Step 4 test clip"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "replyToComment": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 0,
+      "completionRate": 0,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T21:58:59.350Z"
+    },
+    {
+      "id": "vid-7164",
+      "creatorId": "e3171505-3101-433a-898e-0ada2c10933a",
+      "caption": "#lighting",
+      "hashtags": [
+        "lighting"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 2,
+      "videoUrl": "/api/v1/media/dd06b8d9-b88a-466f-a7e0-2a6acfbfe89d.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 128789,
+      "trimStart": 0,
+      "trimEnd": 2,
+      "coverUrl": "/api/v1/media/1b7111f6-01bb-4bdd-985c-496f0b3efc02.jpg",
+      "coverTimeSec": 1.090254,
+      "filterPreset": "vivid",
+      "textOverlay": {
+        "text": "Lighting Breakdown",
+        "style": "neon",
+        "position": "center",
+        "color": "#FFFFFF"
+      },
+      "voiceoverUrl": "/api/v1/media/7c5464c5-f1df-43f4-a720-e1c0c800bae5.webm",
+      "voiceoverVolume": 1,
+      "originalVolume": 0.35,
+      "soundTrackId": "original",
+      "captions": [],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 41,
+      "hue2": 116,
+      "viewsCount": 2,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-14T20:23:29.091Z"
+    },
+    {
+      "id": "vid-webm-tone",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Tone test #qa",
+      "hashtags": [
+        "qa"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 8,
+      "videoUrl": "/api/v1/media/tone-test.webm",
+      "mimeType": "video/webm",
+      "sizeBytes": 100000,
+      "trimStart": 0,
+      "trimEnd": 8,
+      "soundTrackId": "original",
+      "captions": [],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 200,
+      "hue2": 270,
+      "viewsCount": 1,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T19:29:05.578Z"
+    },
+    {
+      "id": "vid-tone-test",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Tone test #qa",
+      "hashtags": [
+        "qa"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 8,
+      "videoUrl": "/api/v1/media/tone-test.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 100000,
+      "trimStart": 0,
+      "trimEnd": 8,
+      "soundTrackId": "original",
+      "captions": [],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 200,
+      "hue2": 270,
+      "viewsCount": 2,
+      "completionRate": 0.88,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T19:27:26.607Z"
+    },
+    {
+      "id": "vid-sample-4881",
+      "creatorId": "00000000-0000-4000-8000-000000000005",
+      "caption": "Sunflower field in full bloom 🌻 #nature #sunny #relax",
+      "hashtags": [
+        "nature",
+        "sunny",
+        "relax"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 23,
+      "videoUrl": "/api/v1/media/sample-4881.mov",
+      "mimeType": "video/quicktime",
+      "sizeBytes": 7784239,
+      "trimStart": 0,
+      "trimEnd": 23,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 11.5,
+          "text": "Sunflower field in"
+        },
+        {
+          "startSec": 11.5,
+          "endSec": 23,
+          "text": "full bloom 🌻"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 55,
+      "hue2": 130,
+      "viewsCount": 1397,
+      "completionRate": 0.9099999999999999,
+      "likesCount": 513,
+      "commentsCount": 0,
+      "bookmarksCount": 177,
+      "sharesCount": 8,
+      "publishedAt": "2026-11-13T17:46:36.558Z"
+    },
+    {
+      "id": "vid-sample-4832",
+      "creatorId": "00000000-0000-4000-8000-000000000004",
+      "caption": "Walking into the city — back-view B-roll #lifestyle #cinematic #filmmaking",
+      "hashtags": [
+        "lifestyle",
+        "cinematic",
+        "filmmaking"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 10,
+      "videoUrl": "/api/v1/media/sample-4832.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 3137314,
+      "trimStart": 0,
+      "trimEnd": 10,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 5,
+          "text": "Walking into the city"
+        },
+        {
+          "startSec": 5,
+          "endSec": 10,
+          "text": "— back-view B-roll"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 240,
+      "hue2": 315,
+      "viewsCount": 8584,
+      "completionRate": 0.8999999999999999,
+      "likesCount": 776,
+      "commentsCount": 0,
+      "bookmarksCount": 34,
+      "sharesCount": 21,
+      "publishedAt": "2026-11-13T18:41:36.331Z"
+    },
+    {
+      "id": "vid-sample-45905",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Drone follow shot over an open-pit mine #drone #cinematic #industrial",
+      "hashtags": [
+        "drone",
+        "cinematic",
+        "industrial"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 12,
+      "videoUrl": "/api/v1/media/sample-45905.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 3953140,
+      "trimStart": 0,
+      "trimEnd": 12,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 6,
+          "text": "Drone follow shot over"
+        },
+        {
+          "startSec": 6,
+          "endSec": 12,
+          "text": "an open-pit mine"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 30,
+      "hue2": 105,
+      "viewsCount": 7285,
+      "completionRate": 0.87,
+      "likesCount": 125,
+      "commentsCount": 0,
+      "bookmarksCount": 145,
+      "sharesCount": 40,
+      "publishedAt": "2026-11-13T19:36:36.244Z"
+    },
+    {
+      "id": "vid-sample-4120",
+      "creatorId": "00000000-0000-4000-8000-000000000005",
+      "caption": "Crocodiles basking in the sun 🐊 #wildlife #nature #documentary",
+      "hashtags": [
+        "wildlife",
+        "nature",
+        "documentary"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 18,
+      "videoUrl": "/api/v1/media/sample-4120.mov",
+      "mimeType": "video/quicktime",
+      "sizeBytes": 6047492,
+      "trimStart": 0,
+      "trimEnd": 18,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 9,
+          "text": "Crocodiles basking in"
+        },
+        {
+          "startSec": 9,
+          "endSec": 18,
+          "text": "the sun 🐊"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 110,
+      "hue2": 185,
+      "viewsCount": 9240,
+      "completionRate": 0.86,
+      "likesCount": 520,
+      "commentsCount": 0,
+      "bookmarksCount": 50,
+      "sharesCount": 45,
+      "publishedAt": "2026-11-13T20:31:36.120Z"
+    },
+    {
+      "id": "vid-sample-4115",
+      "creatorId": "00000000-0000-4000-8000-000000000003",
+      "caption": "Above the clouds — alpine peaks ⛰ #travel #nature #drone",
+      "hashtags": [
+        "travel",
+        "nature",
+        "drone"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 20,
+      "videoUrl": "/api/v1/media/sample-4115.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 7195050,
+      "trimStart": 0,
+      "trimEnd": 20,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 10,
+          "text": "Above the clouds —"
+        },
+        {
+          "startSec": 10,
+          "endSec": 20,
+          "text": "alpine peaks ⛰"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 200,
+      "hue2": 275,
+      "viewsCount": 9055,
+      "completionRate": 0.9299999999999999,
+      "likesCount": 455,
+      "commentsCount": 0,
+      "bookmarksCount": 15,
+      "sharesCount": 30,
+      "publishedAt": "2026-11-13T21:26:35.954Z"
+    },
+    {
+      "id": "vid-sample-24071",
+      "creatorId": "00000000-0000-4000-8000-000000000004",
+      "caption": "Big city thoughts from the office window 🏙 #business #cinematic #lifestyle",
+      "hashtags": [
+        "business",
+        "cinematic",
+        "lifestyle"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 9,
+      "videoUrl": "/api/v1/media/sample-24071.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 3040963,
+      "trimStart": 0,
+      "trimEnd": 9,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 4.5,
+          "text": "Big city thoughts from"
+        },
+        {
+          "startSec": 4.5,
+          "endSec": 9,
+          "text": "the office window 🏙"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 215,
+      "hue2": 290,
+      "viewsCount": 9427,
+      "completionRate": 0.9299999999999999,
+      "likesCount": 683,
+      "commentsCount": 0,
+      "bookmarksCount": 107,
+      "sharesCount": 58,
+      "publishedAt": "2026-11-13T22:21:35.755Z"
+    },
+    {
+      "id": "vid-sample-39767",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Family trail walk — real life B-roll #family #outdoors #storytelling",
+      "hashtags": [
+        "family",
+        "outdoors",
+        "storytelling"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 10,
+      "videoUrl": "/api/v1/media/sample-39767.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 3472936,
+      "trimStart": 0,
+      "trimEnd": 10,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 5,
+          "text": "Family trail walk —"
+        },
+        {
+          "startSec": 5,
+          "endSec": 10,
+          "text": "real life B-roll"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 140,
+      "hue2": 215,
+      "viewsCount": 5179,
+      "completionRate": 0.9299999999999999,
+      "likesCount": 431,
+      "commentsCount": 0,
+      "bookmarksCount": 179,
+      "sharesCount": 26,
+      "publishedAt": "2026-11-13T23:16:35.671Z"
+    },
+    {
+      "id": "vid-sample-34563",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "City traffic at dusk — try this look on your phone #city #cinematic #filmmaking",
+      "hashtags": [
+        "city",
+        "cinematic",
+        "filmmaking"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 10,
+      "videoUrl": "/api/v1/media/sample-34563.mov",
+      "mimeType": "video/quicktime",
+      "sizeBytes": 3816502,
+      "trimStart": 0,
+      "trimEnd": 10,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 5,
+          "text": "City traffic at dusk — try"
+        },
+        {
+          "startSec": 5,
+          "endSec": 10,
+          "text": "this look on your phone"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 260,
+      "hue2": 335,
+      "viewsCount": 1631,
+      "completionRate": 0.85,
+      "likesCount": 279,
+      "commentsCount": 0,
+      "bookmarksCount": 151,
+      "sharesCount": 14,
+      "publishedAt": "2026-11-14T00:11:35.575Z"
+    },
+    {
+      "id": "vid-sample-1181",
+      "creatorId": "00000000-0000-4000-8000-000000000005",
+      "caption": "Blossoms in the breeze 🌸 #nature #spring #relax",
+      "hashtags": [
+        "nature",
+        "spring",
+        "relax"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 18,
+      "videoUrl": "/api/v1/media/sample-1181.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 5244725,
+      "trimStart": 0,
+      "trimEnd": 18,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 9,
+          "text": "Blossoms in the"
+        },
+        {
+          "startSec": 9,
+          "endSec": 18,
+          "text": "breeze 🌸"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 95,
+      "hue2": 170,
+      "viewsCount": 8497,
+      "completionRate": 0.87,
+      "likesCount": 113,
+      "commentsCount": 0,
+      "bookmarksCount": 77,
+      "sharesCount": 28,
+      "publishedAt": "2026-11-14T01:06:35.468Z"
+    },
+    {
+      "id": "vid-sample-1171",
+      "creatorId": "00000000-0000-4000-8000-000000000004",
+      "caption": "Pink bokeh lights — instant mood for any edit ✨ #filmmaking #cinematic #design",
+      "hashtags": [
+        "filmmaking",
+        "cinematic",
+        "design"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 30,
+      "videoUrl": "/api/v1/media/sample-1171.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 9367058,
+      "trimStart": 0,
+      "trimEnd": 30,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 15,
+          "text": "Pink bokeh lights — instant"
+        },
+        {
+          "startSec": 15,
+          "endSec": 30,
+          "text": "mood for any edit ✨"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 330,
+      "hue2": 45,
+      "viewsCount": 8171,
+      "completionRate": 0.89,
+      "likesCount": 883,
+      "commentsCount": 0,
+      "bookmarksCount": 207,
+      "sharesCount": 82,
+      "publishedAt": "2026-11-14T02:01:35.322Z"
+    },
+    {
+      "id": "vid-sample-1166",
+      "creatorId": "00000000-0000-4000-8000-000000000003",
+      "caption": "Paddleboard calm before sunset 🏄 #travel #ocean #slowliving",
+      "hashtags": [
+        "travel",
+        "ocean",
+        "slowliving"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 25,
+      "videoUrl": "/api/v1/media/sample-1166.mov",
+      "mimeType": "video/quicktime",
+      "sizeBytes": 7345801,
+      "trimStart": 0,
+      "trimEnd": 25,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 12.5,
+          "text": "Paddleboard calm before"
+        },
+        {
+          "startSec": 12.5,
+          "endSec": 25,
+          "text": "sunset 🏄"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 205,
+      "hue2": 280,
+      "viewsCount": 7942,
+      "completionRate": 0.84,
+      "likesCount": 818,
+      "commentsCount": 0,
+      "bookmarksCount": 172,
+      "sharesCount": 63,
+      "publishedAt": "2026-11-14T02:56:35.055Z"
+    },
+    {
+      "id": "vid-sample-1164",
+      "creatorId": "00000000-0000-4000-8000-000000000003",
+      "caption": "Waves rolling in at golden hour 🌊 #nature #ocean #cinematic",
+      "hashtags": [
+        "nature",
+        "ocean",
+        "cinematic"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 21,
+      "videoUrl": "/api/v1/media/sample-1164.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 7589749,
+      "trimStart": 0,
+      "trimEnd": 21,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 10.5,
+          "text": "Waves rolling in at"
+        },
+        {
+          "startSec": 10.5,
+          "endSec": 21,
+          "text": "golden hour 🌊"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 190,
+      "hue2": 265,
+      "viewsCount": 7868,
+      "completionRate": 0.82,
+      "likesCount": 792,
+      "commentsCount": 0,
+      "bookmarksCount": 158,
+      "sharesCount": 57,
+      "publishedAt": "2026-11-14T03:51:34.854Z"
+    },
+    {
+      "id": "vid-3846",
+      "creatorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "caption": "📺 LIVE INTERVIEW: Live News Conference & Exclusive Interview #VibeLoopTV #LiveInterview #NewsConference",
+      "hashtags": [
+        "vibelooptv",
+        "liveinterview",
+        "newsconference"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 13,
+      "videoUrl": "/api/v1/media/broadcast-d32ce00a-61c4-4bfd-ba33-2b868c3bf1bd.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 4237073,
+      "trimStart": 0,
+      "trimEnd": 13,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 6.5,
+          "text": "📺 LIVE INTERVIEW: Live News Conference"
+        },
+        {
+          "startSec": 6.5,
+          "endSec": 13,
+          "text": "& Exclusive Interview"
+        }
+      ],
+      "duetOfVideoId": null,
+      "duetLayout": null,
+      "broadcastMode": "tv_broadcast",
+      "duetsCount": 0,
+      "takeawayCard": {
+        "title": "LIVE INTERVIEW — Broadcast Summary",
+        "bullets": [
+          "Live News Conference & Exclusive Interview",
+          "Live Guest Dial-In • Open Press & Audience Q&A",
+          "1 Press & Audience Q&A items"
+        ],
+        "ctaLabel": "",
+        "ctaUrl": ""
+      },
+      "shareMp4Url": "/api/v1/media/broadcast-d32ce00a-61c4-4bfd-ba33-2b868c3bf1bd.mp4",
+      "shareWatermarkVersion": 2,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 6,
+      "completionRate": 0.887,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-14T02:40:59.175Z"
+    },
+    {
+      "id": "vid-4406",
+      "creatorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "caption": "🎭 Duet with @alex_builds — Testing Vibe Loop #duet",
+      "hashtags": [
+        "duet"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 63,
+      "videoUrl": "/api/v1/media/66c9b6a1-d060-41a4-9388-e89720318a4d.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 11942795,
+      "trimStart": 0,
+      "trimEnd": 63,
+      "soundTrackId": "trk-acoustic",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 31.5,
+          "text": "🎭 Duet with @alex_builds — Testing"
+        },
+        {
+          "startSec": 31.5,
+          "endSec": 63,
+          "text": "Vibe Loop"
+        }
+      ],
+      "duetOfVideoId": "vid-6400",
+      "duetLayout": "split_50_50",
+      "broadcastMode": "tv_broadcast",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "shareMp4Url": "/api/v1/media/66c9b6a1-d060-41a4-9388-e89720318a4d.mp4",
+      "shareWatermarkVersion": 2,
+      "hue1": 126,
+      "hue2": 201,
+      "viewsCount": 12,
+      "completionRate": 0.884,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 53,
+      "publishedAt": "2026-11-14T01:58:45.903Z"
+    },
+    {
+      "id": "vid-6343",
+      "creatorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "caption": "🎭 Duet with @alex_builds — Shot on VibeLoop #creators #duet",
+      "hashtags": [
+        "creators",
+        "duet"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 79,
+      "videoUrl": "/api/v1/media/b283628e-0dc5-463f-b0cc-60a99c06c194.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 14827121,
+      "trimStart": 0,
+      "trimEnd": 79,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 39.5,
+          "text": "🎭 Duet with @alex_builds — Shot"
+        },
+        {
+          "startSec": 39.5,
+          "endSec": 79,
+          "text": "on VibeLoop"
+        }
+      ],
+      "duetOfVideoId": "vid-6269",
+      "duetLayout": "split_50_50",
+      "broadcastMode": "tv_broadcast",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "shareMp4Url": "/api/v1/media/b283628e-0dc5-463f-b0cc-60a99c06c194.mp4",
+      "shareWatermarkVersion": 2,
+      "hue1": 218,
+      "hue2": 293,
+      "viewsCount": 4,
+      "completionRate": 0.89,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 2,
+      "publishedAt": "2026-11-14T01:44:02.841Z"
+    },
+    {
+      "id": "vid-5614",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "🎭 Duet with @alex_builds — Testing Vibe Loop #duet",
+      "hashtags": [
+        "duet"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 83,
+      "videoUrl": "/api/v1/media/e2ff4933-6eaf-48eb-9822-0d7337ad9c71.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 19292252,
+      "trimStart": 0,
+      "trimEnd": 83,
+      "soundTrackId": "trk-acoustic",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 41.5,
+          "text": "🎭 Duet with @alex_builds — Testing"
+        },
+        {
+          "startSec": 41.5,
+          "endSec": 83,
+          "text": "Vibe Loop"
+        }
+      ],
+      "duetOfVideoId": "vid-6400",
+      "duetLayout": "split_50_50",
+      "broadcastMode": "tv_broadcast",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "shareMp4Url": "/api/v1/media/e2ff4933-6eaf-48eb-9822-0d7337ad9c71.mp4",
+      "shareWatermarkVersion": 2,
+      "hue1": 175,
+      "hue2": 250,
+      "viewsCount": 5,
+      "completionRate": 0.888,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 4,
+      "publishedAt": "2026-11-14T01:19:07.966Z"
+    },
+    {
+      "id": "vid-5157",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "🎭 Duet with @alex_builds — Shot on VibeLoop #creators #duet",
+      "hashtags": [
+        "creators",
+        "duet"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 23,
+      "videoUrl": "/api/v1/media/0f8d2dbd-ffd7-4d6a-8671-8b070c848857.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 6124370,
+      "trimStart": 0,
+      "trimEnd": 23,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 11.5,
+          "text": "🎭 Duet with @alex_builds — Shot"
+        },
+        {
+          "startSec": 11.5,
+          "endSec": 23,
+          "text": "on VibeLoop"
+        }
+      ],
+      "duetOfVideoId": "vid-3931",
+      "duetLayout": "split_50_50",
+      "broadcastMode": "tv_broadcast",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "shareMp4Url": "/api/v1/media/0f8d2dbd-ffd7-4d6a-8671-8b070c848857.mp4",
+      "shareWatermarkVersion": 2,
+      "hue1": 68,
+      "hue2": 143,
+      "viewsCount": 3,
+      "completionRate": 0.893,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-14T01:10:28.476Z"
+    },
+    {
+      "id": "vid-5016",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "🎭 Duet with @alex_builds — Testing Vibe Loop #duet",
+      "hashtags": [
+        "duet"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 146,
+      "videoUrl": "/api/v1/media/f2cc8bc7-dd1c-419a-b127-64248677b7be.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 31461702,
+      "trimStart": 0,
+      "trimEnd": 146,
+      "soundTrackId": "trk-acoustic",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 73,
+          "text": "🎭 Duet with @alex_builds — Testing"
+        },
+        {
+          "startSec": 73,
+          "endSec": 146,
+          "text": "Vibe Loop"
+        }
+      ],
+      "duetOfVideoId": "vid-6400",
+      "duetLayout": "split_50_50",
+      "broadcastMode": "short",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 53,
+      "hue2": 128,
+      "viewsCount": 7,
+      "completionRate": 0.886,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-14T00:56:19.700Z",
+      "shareMp4Url": "/api/v1/media/c8566459-9d09-4730-85e5-ce3430a620a6.mp4",
+      "shareWatermarkVersion": 2
+    },
+    {
+      "id": "vid-3055",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "🎭 Duet with @alex_builds — Testing Vibe Loop #duet",
+      "hashtags": [
+        "duet"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 60,
+      "videoUrl": "/api/v1/media/05b7cdfa-b818-4d58-9a78-bbd2e8874e54.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 13472428,
+      "trimStart": 0,
+      "trimEnd": 60,
+      "soundTrackId": "trk-acoustic",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 30,
+          "text": "🎭 Duet with @alex_builds — Testing"
+        },
+        {
+          "startSec": 30,
+          "endSec": 60,
+          "text": "Vibe Loop"
+        }
+      ],
+      "duetOfVideoId": "vid-6400",
+      "duetLayout": "split_50_50",
+      "duetsCount": 0,
+      "takeawayCard": null,
+      "hue1": 104,
+      "hue2": 179,
+      "viewsCount": 10,
+      "completionRate": 0.884,
+      "likesCount": 0,
+      "commentsCount": 1,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-14T00:37:44.357Z",
+      "shareMp4Url": "/api/v1/media/0a176464-9962-428f-9153-36fea6be6cac.mp4",
+      "shareWatermarkVersion": 2
+    },
+    {
+      "id": "vid-3931",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Shot on VibeLoop #creators",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 45,
+      "videoUrl": "/api/v1/media/ffe7b129-9cd2-449b-a537-668fb781362f.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 91339026,
+      "trimStart": 0,
+      "trimEnd": 45,
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 45,
+          "text": "Shot on VibeLoop"
+        }
+      ],
+      "hue1": 94,
+      "hue2": 169,
+      "viewsCount": 18,
+      "completionRate": 0.884,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 4,
+      "publishedAt": "2026-11-14T00:11:01.109Z",
+      "duetsCount": 1,
+      "shareMp4Url": "/api/v1/media/5ec323b0-b35b-4b59-9be8-aed002f0489f.mp4",
+      "shareWatermarkVersion": 2
+    },
+    {
+      "id": "vid-6400",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Testing Vibe Loop",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 60,
+      "videoUrl": "/api/v1/media/e3b73d78-6aad-43ae-8d11-ce028a3792f9.webm",
+      "mimeType": "video/webm",
+      "sizeBytes": 12854187,
+      "trimStart": 0,
+      "trimEnd": 60,
+      "soundTrackId": "trk-acoustic",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 60,
+          "text": "Testing Vibe Loop"
+        }
+      ],
+      "hue1": 304,
+      "hue2": 19,
+      "viewsCount": 18,
+      "completionRate": 0.884,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 8,
+      "publishedAt": "2026-11-13T23:27:47.336Z",
+      "shareMp4Url": "/api/v1/media/a9fe9e79-2c08-4f82-9e7e-db5bf28f8b51.mp4",
+      "duetsCount": 4,
+      "takeawayCard": null,
+      "shareWatermarkVersion": 2
+    },
+    {
+      "id": "vid-1618",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Shot on VibeLoop #creators",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 60,
+      "videoUrl": "/api/v1/media/2032ec59-a08a-4ae8-ae49-6b04e9ec69fb.webm",
+      "mimeType": "video/webm",
+      "sizeBytes": 12857005,
+      "trimStart": 0,
+      "trimEnd": 60,
+      "hue1": 150,
+      "hue2": 225,
+      "viewsCount": 11,
+      "completionRate": 0.884,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 2,
+      "publishedAt": "2026-11-13T23:05:48.275Z",
+      "soundTrackId": "trk-lofi",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 60,
+          "text": "Shot on VibeLoop"
+        }
+      ],
+      "duetsCount": 0
+    },
+    {
+      "id": "vid-6269",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Shot on VibeLoop #creators",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 45,
+      "videoUrl": "/api/v1/media/b60cf04a-c41c-446b-b89f-a8b2dcc6619f.mp4",
+      "mimeType": "video/mp4",
+      "sizeBytes": 91339026,
+      "trimStart": 0,
+      "trimEnd": 45,
+      "hue1": 47,
+      "hue2": 122,
+      "viewsCount": 20,
+      "completionRate": 0.884,
+      "likesCount": 0,
+      "commentsCount": 2,
+      "bookmarksCount": 1,
+      "sharesCount": 3,
+      "publishedAt": "2026-11-13T22:43:01.857Z",
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 45,
+          "text": "Shot on VibeLoop"
+        }
+      ],
+      "duetsCount": 1,
+      "shareMp4Url": "/api/v1/media/07b9666b-dbf3-4143-85ec-3f7180e8d321.mp4",
+      "shareWatermarkVersion": 2
+    },
+    {
+      "id": "vid-875",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Shot on VibeLoop #creators",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 15,
+      "videoUrl": "/api/v1/media/313016d2-70f9-4d8a-9a8d-7d591a5e71a8.webm",
+      "mimeType": "video/webm",
+      "sizeBytes": 320002,
+      "trimStart": 0,
+      "trimEnd": 15,
+      "hue1": 166,
+      "hue2": 241,
+      "viewsCount": 34,
+      "completionRate": 0.884,
+      "likesCount": 1,
+      "commentsCount": 1,
+      "bookmarksCount": 1,
+      "sharesCount": 0,
+      "publishedAt": "2026-11-13T22:28:16.597Z",
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 15,
+          "text": "Shot on VibeLoop"
+        }
+      ],
+      "duetsCount": 0
+    },
+    {
+      "id": "vid-3942",
+      "creatorId": "00000000-0000-4000-8000-000000000002",
+      "caption": "Shot on VibeLoop #creators",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "removed",
+      "duration": 15,
+      "videoUrl": "/api/v1/media/b2d7b86b-b526-42d1-a614-021c8be15908.webm",
+      "mimeType": "video/webm",
+      "sizeBytes": 32904512,
+      "trimStart": 0,
+      "trimEnd": 15,
+      "hue1": 316,
+      "hue2": 31,
+      "viewsCount": 16,
+      "completionRate": 0.884,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-13T22:27:29.416Z",
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 15,
+          "text": "Shot on VibeLoop"
+        }
+      ],
+      "duetsCount": 0
+    },
+    {
+      "id": "vid-726",
+      "creatorId": "50804081-20d5-4f91-a42d-5a00a9065be2",
+      "caption": "I like to tell the story about Jesus",
+      "hashtags": [
+        "creators"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 30,
+      "hue1": 145,
+      "hue2": 220,
+      "viewsCount": 19,
+      "completionRate": 0.883,
+      "likesCount": 0,
+      "commentsCount": 0,
+      "bookmarksCount": 0,
+      "sharesCount": 1,
+      "publishedAt": "2026-11-13T22:14:27.050Z",
+      "soundTrackId": "original",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 15,
+          "text": "I like to tell the story"
+        },
+        {
+          "startSec": 15,
+          "endSec": 30,
+          "text": "about Jesus"
+        }
+      ],
+      "duetsCount": 0
+    },
+    {
+      "id": "vid-101",
+      "creatorId": "00000000-0000-4000-8000-000000000003",
+      "caption": "3 smartphone lighting tricks that instantly upgrade your 9:16 clips #filmmaking #behindthescenes",
+      "hashtags": [
+        "filmmaking",
+        "behindthescenes"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 38,
+      "hue1": 198,
+      "hue2": 278,
+      "viewsCount": 4844,
+      "completionRate": 0.91,
+      "likesCount": 1842,
+      "commentsCount": 2,
+      "bookmarksCount": 413,
+      "sharesCount": 96,
+      "publishedAt": "2026-11-13T20:09:27.894Z",
+      "soundTrackId": "trk-cinematic",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 19,
+          "text": "3 smartphone lighting tricks that instantly"
+        },
+        {
+          "startSec": 19,
+          "endSec": 38,
+          "text": "upgrade your 9:16 clips"
+        }
+      ],
+      "duetsCount": 0,
+      "takeawayCard": {
+        "title": "3-Point Smartphone Lighting Checklist",
+        "bullets": [
+          "Place key lamp 45° off-axis above eye level",
+          "Bounce harsh desk LED off a white wall for soft diffusion",
+          "Add a warm back-corner accent lamp for depth separation"
+        ],
+        "ctaLabel": "Explore #filmmaking Clips →",
+        "ctaUrl": "/discover?q=%23filmmaking"
+      }
+    },
+    {
+      "id": "vid-102",
+      "creatorId": "00000000-0000-4000-8000-000000000005",
+      "caption": "Crispy 45-second chili garlic noodles from pantry staples #culinary #microlearning",
+      "hashtags": [
+        "culinary",
+        "microlearning"
+      ],
+      "visibility": "public",
+      "status": "held_for_review",
+      "duration": 45,
+      "hue1": 16,
+      "hue2": 342,
+      "viewsCount": 9150,
+      "completionRate": 0.94,
+      "likesCount": 3290,
+      "commentsCount": 1,
+      "bookmarksCount": 890,
+      "sharesCount": 210,
+      "publishedAt": "2026-11-13T17:09:27.894Z",
+      "soundTrackId": "trk-acoustic",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 22.5,
+          "text": "Crispy 45-second chili garlic noodles from"
+        },
+        {
+          "startSec": 22.5,
+          "endSec": 45,
+          "text": "pantry staples"
+        }
+      ],
+      "duetsCount": 0,
+      "takeawayCard": {
+        "title": "45-Second Chili Garlic Noodle Ingredients",
+        "bullets": [
+          "2 tbsp minced garlic + 1 tbsp chili crisp in hot neutral oil",
+          "1 tbsp light soy sauce + 1 tsp black vinegar",
+          "Toss boiled noodles with 2 tbsp starchy noodle water"
+        ],
+        "ctaLabel": "More #culinary Recipes →",
+        "ctaUrl": "/discover?q=%23culinary"
+      }
+    },
+    {
+      "id": "vid-103",
+      "creatorId": "00000000-0000-4000-8000-000000000004",
+      "caption": "Designing thumb-friendly mobile navigation in under 60 seconds #design #microlearning",
+      "hashtags": [
+        "design",
+        "microlearning"
+      ],
+      "visibility": "public",
+      "status": "published",
+      "duration": 52,
+      "hue1": 152,
+      "hue2": 215,
+      "viewsCount": 3268,
+      "completionRate": 0.86,
+      "likesCount": 960,
+      "commentsCount": 1,
+      "bookmarksCount": 305,
+      "sharesCount": 45,
+      "publishedAt": "2026-11-13T21:09:27.894Z",
+      "soundTrackId": "trk-lofi",
+      "captions": [
+        {
+          "startSec": 0,
+          "endSec": 26,
+          "text": "Designing thumb-friendly mobile navigation in under"
+        },
+        {
+          "startSec": 26,
+          "endSec": 52,
+          "text": "60 seconds"
+        }
+      ],
+      "duetsCount": 0,
+      "takeawayCard": {
+        "title": "Thumb-Friendly Mobile UI Rules",
+        "bullets": [
+          "Keep primary actions inside the bottom 35% thumb arc",
+          "Minimum 44×44px touch targets with 8px spacing",
+          "Move destructive controls out of one-handed swipe paths"
+        ],
+        "ctaLabel": "Browse #design Teardowns →",
+        "ctaUrl": "/discover?q=%23design"
+      }
+    }
+  ],
+  "follows": [
+    {
+      "followerId": "00000000-0000-4000-8000-000000000002",
+      "followedId": "00000000-0000-4000-8000-000000000003"
+    },
+    {
+      "followerId": "00000000-0000-4000-8000-000000000002",
+      "followedId": "00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "followerId": "50804081-20d5-4f91-a42d-5a00a9065be2",
+      "followedId": "00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "followerId": "00000000-0000-4000-8000-000000000001",
+      "followedId": "00000000-0000-4000-8000-000000000003"
+    },
+    {
+      "followerId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "followedId": "00000000-0000-4000-8000-000000000004"
+    }
+  ],
+  "likes": [
+    {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "videoId": "vid-102"
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "videoId": "vid-875"
+    }
+  ],
+  "bookmarks": [
+    {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "videoId": "vid-101"
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000001",
+      "videoId": "vid-101"
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "videoId": "vid-875"
+    },
+    {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "videoId": "vid-6269"
+    }
+  ],
+  "comments": [
+    {
+      "id": "c-1",
+      "videoId": "vid-101",
+      "authorId": "00000000-0000-4000-8000-000000000004",
+      "body": "Bouncing a desk lamp off a white wall works every single time!",
+      "createdAt": "2026-11-13T21:09:27.894Z"
+    },
+    {
+      "id": "c-2",
+      "videoId": "vid-101",
+      "authorId": "00000000-0000-4000-8000-000000000003",
+      "body": "100% — soft diffused key light with zero gear budget.",
+      "createdAt": "2026-11-13T21:39:27.894Z"
+    },
+    {
+      "id": "66e31141-349b-46f1-9174-dea42bb715d7",
+      "videoId": "vid-6269",
+      "authorId": "00000000-0000-4000-8000-000000000002",
+      "parentId": null,
+      "body": "I like this video",
+      "status": "visible",
+      "createdAt": "2026-11-13T22:46:25.647Z"
+    },
+    {
+      "id": "92d99f37-30a3-4cff-8a61-438a4fafe4ff",
+      "videoId": "vid-875",
+      "authorId": "00000000-0000-4000-8000-000000000002",
+      "parentId": null,
+      "body": "How about you!",
+      "status": "visible",
+      "createdAt": "2026-11-13T22:46:51.127Z"
+    },
+    {
+      "id": "9f27a943-0bbb-4f69-b7b7-6b04f983d0e6",
+      "videoId": "vid-6269",
+      "authorId": "00000000-0000-4000-8000-000000000002",
+      "parentId": null,
+      "body": "I like the comments",
+      "status": "visible",
+      "createdAt": "2026-11-13T22:47:03.606Z"
+    },
+    {
+      "id": "5bceede1-5d23-4415-97b8-ec48d5dba703",
+      "videoId": "vid-3055",
+      "authorId": "00000000-0000-4000-8000-000000000002",
+      "parentId": null,
+      "body": "I like this video, very insightful",
+      "status": "visible",
+      "createdAt": "2026-11-14T00:47:08.908Z"
+    },
+    {
+      "id": "117efab3-cfdf-49fa-8299-71bb1590c081",
+      "videoId": "vid-5030",
+      "authorId": "033c5d34-7e03-42c5-9763-8429436c9406",
+      "parentId": null,
+      "body": "Awesome breakdown @step4_mwgy7x6a #step4",
+      "status": "visible",
+      "createdAt": "2026-11-14T21:59:42.005Z"
+    },
+    {
+      "id": "68a3b5e2-974e-4e82-a442-2076c0abd6fd",
+      "videoId": "vid-8126",
+      "authorId": "7201d09d-a90d-4a5e-b627-e77c2198c2ab",
+      "parentId": null,
+      "body": "Awesome breakdown @step4_mwgy94o9 #step4",
+      "status": "visible",
+      "createdAt": "2026-11-14T22:00:38.708Z"
+    },
+    {
+      "id": "c10edcda-342a-4bec-8140-e02d2adaa89c",
+      "videoId": "vid-3097",
+      "authorId": "793dd8c3-c8a7-437c-8610-742c757a83c6",
+      "parentId": null,
+      "body": "Awesome breakdown @step4_mwgyapor #step4",
+      "status": "visible",
+      "createdAt": "2026-11-14T22:01:51.856Z"
+    },
+    {
+      "id": "2359d6f5-97c9-4b62-b0b0-6cdeaefc6203",
+      "videoId": "vid-5365",
+      "authorId": "93a41007-73aa-4f38-ab86-9a4e47728013",
+      "parentId": null,
+      "body": "Awesome breakdown @step4_mwgycoc6 #step4",
+      "status": "visible",
+      "createdAt": "2026-11-14T22:03:26.335Z"
+    }
+  ],
+  "blocks": [],
+  "reports": [
+    {
+      "id": "rep-901",
+      "reporterId": "00000000-0000-4000-8000-000000000004",
+      "targetType": "video",
+      "targetId": "vid-102",
+      "reason": "Automated check: verify recipe safety disclaimer",
+      "status": "resolved_restricted",
+      "createdAt": "2026-11-13T21:54:27.894Z"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "334c63bf-3753-4847-b668-a9733a9a8432",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "actorHandle": "@staff_admin",
+      "action": "restrict_visibility",
+      "resourceType": "video",
+      "resourceId": "vid-102",
+      "reason": "Automated check: verify recipe safety disclaimer",
+      "createdAt": "2026-11-13T22:15:03.062Z"
+    },
+    {
+      "id": "aud-1",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "actorHandle": "@staff_admin",
+      "action": "approve",
+      "resourceType": "video",
+      "resourceId": "vid-101",
+      "reason": "Initial creator seed verification passed",
+      "createdAt": "2026-11-13T19:09:27.894Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "d3806df9-9150-45d4-b05f-e1db1f9c7880",
+      "recipientId": "00000000-0000-4000-8000-000000000002",
+      "actorId": null,
+      "type": "mention",
+      "entityId": "vl-4dfd7yxj",
+      "message": "📩 Jane Producer (jane.producer@bbc.co.uk) RSVP'd to your email invite \"Alex Rivera invited you to join VibeLoop\": \"Count me in for the broadcast!\"",
+      "readAt": null,
+      "createdAt": "2026-11-15T14:46:24.969Z"
+    },
+    {
+      "id": "37ffc8f9-7fb2-4b60-a0ed-663a8536a165",
+      "recipientId": "00000000-0000-4000-8000-000000000002",
+      "actorId": null,
+      "type": "mention",
+      "entityId": "vl-fjk5pawx",
+      "message": "📩 Jane Producer (jane.producer@bbc.co.uk) RSVP'd to your email invite \"Alex Rivera invited you to join VibeLoop\": \"Count me in for the broadcast!\"",
+      "readAt": null,
+      "createdAt": "2026-11-15T14:45:34.012Z"
+    },
+    {
+      "id": "14bc0abc-780c-4449-9733-0a693a91d6ca",
+      "recipientId": "b203e00b-e7a0-431e-9aa4-9135ad08593a",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T23:30:08.637Z"
+    },
+    {
+      "id": "1dac5106-266e-4dd4-9519-72a340908c38",
+      "recipientId": "b203e00b-e7a0-431e-9aa4-9135ad08593a",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T23:30:08.637Z"
+    },
+    {
+      "id": "5526605f-bf85-4944-b171-797ef82d39db",
+      "recipientId": "373752c6-a9b9-4687-95b7-b07c16eb9f71",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:44:29.703Z"
+    },
+    {
+      "id": "8a368c72-4f37-43b2-a9d6-2afc6ed8b13c",
+      "recipientId": "373752c6-a9b9-4687-95b7-b07c16eb9f71",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:44:29.703Z"
+    },
+    {
+      "id": "5669493f-a869-4566-88e5-1390fa1acf37",
+      "recipientId": "4b5f0f45-b834-4dbe-a089-26c63e76ae72",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:42:22.447Z"
+    },
+    {
+      "id": "2d1520cf-1a53-4a4f-8a28-6962ce0df784",
+      "recipientId": "4b5f0f45-b834-4dbe-a089-26c63e76ae72",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:42:22.447Z"
+    },
+    {
+      "id": "757d2793-7f64-4453-a072-b745cae60b66",
+      "recipientId": "93a41007-73aa-4f38-ab86-9a4e47728013",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "like",
+      "entityId": "vid-3033",
+      "message": "@studio_nora liked your video \"Replying to @step4_mwgycoc6 with a video! \"",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:03:29.055Z"
+    },
+    {
+      "id": "001a823c-704b-4e14-a929-5868eb18b7d5",
+      "recipientId": "93a41007-73aa-4f38-ab86-9a4e47728013",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:03:29.055Z"
+    },
+    {
+      "id": "5789f92a-6efd-49e1-b4a7-01bec6d0ba63",
+      "recipientId": "793dd8c3-c8a7-437c-8610-742c757a83c6",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "like",
+      "entityId": "vid-4235",
+      "message": "@studio_nora liked your video \"Replying to @step4_mwgyapor with a video! \"",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:01:52.832Z"
+    },
+    {
+      "id": "d5a53e70-f3f0-4608-9848-dec7b74d2785",
+      "recipientId": "793dd8c3-c8a7-437c-8610-742c757a83c6",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:01:52.832Z"
+    },
+    {
+      "id": "6d7b2d68-5f48-4bef-9243-3f28723f11ec",
+      "recipientId": "7201d09d-a90d-4a5e-b627-e77c2198c2ab",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "like",
+      "entityId": "vid-3305",
+      "message": "@studio_nora liked your video \"Replying to @step4_mwgy94o9 with a video! \"",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:00:42.354Z"
+    },
+    {
+      "id": "79de1c9e-15cc-46a0-86ac-2f7de3c2e227",
+      "recipientId": "7201d09d-a90d-4a5e-b627-e77c2198c2ab",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T22:00:42.354Z"
+    },
+    {
+      "id": "0a2a376a-7d1d-4d3f-81c4-ad2ebeea48d5",
+      "recipientId": "e3171505-3101-433a-898e-0ada2c10933a",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T20:23:05.110Z"
+    },
+    {
+      "id": "4d1eb3ee-3a7c-403d-9bb1-d9c3ac4bb3ea",
+      "recipientId": "e3171505-3101-433a-898e-0ada2c10933a",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T20:23:05.110Z"
+    },
+    {
+      "id": "edf8bd19-6bf2-40ff-8522-3d09449998b4",
+      "recipientId": "b8684f4e-0937-4ee1-ab0b-866b9af748de",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T19:29:44.176Z"
+    },
+    {
+      "id": "a701319d-e42b-40b2-9b83-bdf40535a630",
+      "recipientId": "b8684f4e-0937-4ee1-ab0b-866b9af748de",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T19:29:44.176Z"
+    },
+    {
+      "id": "8f93f11c-672a-40d3-bca4-69f177bbc1d9",
+      "recipientId": "9fc13ce1-6c6a-4378-bf51-2f49de0d696a",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T19:29:06.818Z"
+    },
+    {
+      "id": "47ddb9de-8ae7-4e92-a3f1-520e67802e62",
+      "recipientId": "9fc13ce1-6c6a-4378-bf51-2f49de0d696a",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T19:29:06.818Z"
+    },
+    {
+      "id": "33b52a5c-a1d1-495a-9b53-efe61527b131",
+      "recipientId": "feb18f71-e475-4dc3-90c2-b9ae496aef28",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T19:27:54.277Z"
+    },
+    {
+      "id": "6170f6ee-1254-4c12-a6e3-74c95473ad99",
+      "recipientId": "feb18f71-e475-4dc3-90c2-b9ae496aef28",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T19:27:54.277Z"
+    },
+    {
+      "id": "a1041444-ca10-4d00-98b3-7152c6cdc71b",
+      "recipientId": "00000000-0000-4000-8000-000000000002",
+      "actorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "type": "duet",
+      "entityId": "vid-4406",
+      "message": "🎭 @kasiedu recorded a Duet reaction with your video!",
+      "readAt": null,
+      "createdAt": "2026-11-14T01:58:45.904Z"
+    },
+    {
+      "id": "056bfcf0-bf19-4745-a99f-9dfafbbaae98",
+      "recipientId": "00000000-0000-4000-8000-000000000004",
+      "actorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "type": "tip",
+      "entityId": "vid-103",
+      "message": "👑 @kasiedu sent a 1000-Coin Super Patron tip!",
+      "readAt": null,
+      "createdAt": "2026-11-14T01:52:19.393Z"
+    },
+    {
+      "id": "4dc6c38e-2522-4355-b2c9-65cce940718d",
+      "recipientId": "00000000-0000-4000-8000-000000000004",
+      "actorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "type": "follow",
+      "entityId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "message": "@kasiedu started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T01:51:59.613Z"
+    },
+    {
+      "id": "86866a01-9466-4c37-95b6-b8ccf80caff1",
+      "recipientId": "00000000-0000-4000-8000-000000000002",
+      "actorId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "type": "duet",
+      "entityId": "vid-6343",
+      "message": "🎭 @kasiedu recorded a Duet reaction with your video!",
+      "readAt": null,
+      "createdAt": "2026-11-14T01:44:02.841Z"
+    },
+    {
+      "id": "d2daa79e-5f01-4069-9a24-adcf2343bad0",
+      "recipientId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "comment",
+      "entityId": "vid-103",
+      "message": "@studio_nora mentioned you in #microlearning creators",
+      "readAt": null,
+      "createdAt": "2026-11-14T01:39:35.032Z"
+    },
+    {
+      "id": "cb278839-2561-4e3d-8edd-961d5060ce95",
+      "recipientId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-14T01:39:35.032Z"
+    },
+    {
+      "id": "27c23bdc-96b8-48f9-bb90-e34d3659eb8b",
+      "recipientId": "00000000-0000-4000-8000-000000000002",
+      "actorId": "00000000-0000-4000-8000-000000000004",
+      "type": "like",
+      "entityId": "vid-875",
+      "message": "@studio_nora liked your video \"Shot on VibeLoop #creators\"",
+      "readAt": null,
+      "createdAt": "2026-11-13T22:38:30.982Z"
+    },
+    {
+      "id": "71f62ef3-0b82-476c-a700-be64818e426f",
+      "recipientId": "00000000-0000-4000-8000-000000000002",
+      "actorId": "00000000-0000-4000-8000-000000000003",
+      "type": "follow",
+      "entityId": "00000000-0000-4000-8000-000000000003",
+      "message": "@maya_motion started following you",
+      "readAt": null,
+      "createdAt": "2026-11-13T22:38:30.982Z"
+    }
+  ],
+  "tips": [
+    {
+      "id": "94fa2e6f-8c36-4919-abe3-afe318765023",
+      "senderId": "0855eec7-c0ed-40a9-a64c-369ae18e3d80",
+      "recipientId": "00000000-0000-4000-8000-000000000004",
+      "videoId": "vid-103",
+      "tierId": "patron",
+      "coins": 1000,
+      "note": "",
+      "createdAt": "2026-11-14T01:52:19.393Z"
+    }
+  ],
+  "drafts": [],
+  "playlists": [],
+  "podcastEpisodes": [
+    {
+      "id": "pod-ep-101",
+      "creatorId": "usr-admin-1",
+      "creatorUsername": "staff_admin",
+      "creatorDisplayName": "VibeLoop Editorial Desk",
+      "creatorAvatarColor": "#7466F5",
+      "showTitle": "VibeLoop Briefing Room",
+      "episodeNumber": 14,
+      "title": "The Future of Creator Television, Live Press Rooms & Independent Media",
+      "description": "How independent anchors, educators, and creators are combining short-form social feeds, 4-hour Live TV broadcasts, and long-form podcasts on one unified stage.",
+      "category": "News & Politics",
+      "mediaKind": "audio",
+      "mediaUrl": null,
+      "accentHue": 252,
+      "durationSec": 1840,
+      "chapters": [
+        {
+          "timeSec": 0,
+          "title": "Cold Open & Headlines"
+        },
+        {
+          "timeSec": 210,
+          "title": "Why Creators Are Launching Own Networks"
+        },
+        {
+          "timeSec": 780,
+          "title": "Live Guest Dial-In & Press Q&A Breakdown"
+        },
+        {
+          "timeSec": 1420,
+          "title": "Listener Questions & Closing"
+        }
+      ],
+      "playsCount": 1285,
+      "likesCount": 214,
+      "likedByUserIds": [],
+      "comments": [
+        {
+          "id": "pcom-1",
+          "authorId": "usr-creator-2",
+          "authorUsername": "studio_nora",
+          "authorDisplayName": "Nora Vance",
+          "authorAvatarColor": "#21C9B7",
+          "body": "Having Live TV, short clips, and full podcast episodes in one studio workflow is a game changer.",
+          "createdAt": "2026-11-14T22:06:57.639Z"
+        }
+      ],
+      "publishedAt": "2026-11-14T19:06:57.639Z",
+      "updatedAt": "2026-11-15T03:06:58.764Z"
+    },
+    {
+      "id": "pod-ep-102",
+      "creatorId": "usr-creator-1",
+      "creatorUsername": "maya_motion",
+      "creatorDisplayName": "Maya Lin",
+      "creatorAvatarColor": "#F59E0B",
+      "showTitle": "Creative Signal Podcast",
+      "episodeNumber": 28,
+      "title": "Building a One-Person Production Studio: Mic Setup, Lighting & Storytelling",
+      "description": "A practical walkthrough of affordable dynamic microphones, room acoustics, lighting framing for video podcasts, and structuring episodes that keep listeners hooked.",
+      "category": "Education",
+      "mediaKind": "audio",
+      "mediaUrl": null,
+      "accentHue": 36,
+      "durationSec": 2190,
+      "chapters": [
+        {
+          "timeSec": 0,
+          "title": "Intro: Audio First Mindset"
+        },
+        {
+          "timeSec": 340,
+          "title": "USB vs XLR Dynamic Mics Under $150"
+        },
+        {
+          "timeSec": 1050,
+          "title": "Framing Video Podcasts in Small Rooms"
+        },
+        {
+          "timeSec": 1760,
+          "title": "Publishing Clips to Grow Your Show"
+        }
+      ],
+      "playsCount": 942,
+      "likesCount": 168,
+      "likedByUserIds": [],
+      "comments": [],
+      "publishedAt": "2026-11-14T05:06:57.639Z",
+      "updatedAt": "2026-11-14T05:06:57.639Z"
+    },
+    {
+      "id": "pod-ep-103",
+      "creatorId": "usr-creator-2",
+      "creatorUsername": "studio_nora",
+      "creatorDisplayName": "Nora Vance",
+      "creatorAvatarColor": "#21C9B7",
+      "showTitle": "Shipped & Scaled",
+      "episodeNumber": 9,
+      "title": "AI Agents, Multimodal Video Tools & What Founders Should Build Next",
+      "description": "Deep dive into real-time AI dubbing, studio visual effects pipelines, and sustainable monetization models for creator-led startups.",
+      "category": "Tech & AI",
+      "mediaKind": "audio",
+      "mediaUrl": null,
+      "accentHue": 174,
+      "durationSec": 2640,
+      "chapters": [
+        {
+          "timeSec": 0,
+          "title": "State of Multimodal AI"
+        },
+        {
+          "timeSec": 520,
+          "title": "Browser-Native Media Pipelines"
+        },
+        {
+          "timeSec": 1480,
+          "title": "Founder Playbook & Q&A"
+        }
+      ],
+      "playsCount": 1530,
+      "likesCount": 289,
+      "likedByUserIds": [],
+      "comments": [],
+      "publishedAt": "2026-11-13T13:06:57.639Z",
+      "updatedAt": "2026-11-13T13:06:57.639Z"
+    }
+  ],
+  "emailInvites": [
+    {
+      "id": "inv-bf4991f4-9ad3-44c2-af50-7f9763048518",
+      "code": "vl-p5qca7b5",
+      "batchId": "batch-a541d323",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "alex.guest@stanford.edu",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:46:23.466Z",
+      "updatedAt": "2026-11-15T14:46:23.466Z"
+    },
+    {
+      "id": "inv-4ad59205-c605-4eb5-956c-9fc203ed9acf",
+      "code": "vl-mxejrsp6",
+      "batchId": "batch-a541d323",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "director@bloomberg.com",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:46:23.466Z",
+      "updatedAt": "2026-11-15T14:46:23.466Z"
+    },
+    {
+      "id": "inv-ebca8880-e444-467b-bed5-2b6744c16445",
+      "code": "vl-tmrz3rwa",
+      "batchId": "batch-a541d323",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "marcus@nytimes.com",
+      "recipientName": "Marcus Anchor",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:46:23.466Z",
+      "updatedAt": "2026-11-15T14:46:23.466Z"
+    },
+    {
+      "id": "inv-70c41182-f8d2-4fb2-bc31-b7465f3129e6",
+      "code": "vl-cqpzrz3m",
+      "batchId": "batch-a541d323",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "jane.producer@bbc.co.uk",
+      "recipientName": "Jane Producer",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:46:23.466Z",
+      "updatedAt": "2026-11-15T14:46:23.466Z"
+    },
+    {
+      "id": "inv-6885ae04-1ded-4358-9034-cee8d2a650cf",
+      "code": "vl-fkwmebz3",
+      "batchId": "batch-95c0f93e",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "alex.guest@stanford.edu",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:46:23.408Z",
+      "updatedAt": "2026-11-15T14:46:23.408Z"
+    },
+    {
+      "id": "inv-114ba389-3cd3-471b-acc9-ff683d9aefa9",
+      "code": "vl-9e5knpdk",
+      "batchId": "batch-95c0f93e",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "director@bloomberg.com",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:46:23.408Z",
+      "updatedAt": "2026-11-15T14:46:23.408Z"
+    },
+    {
+      "id": "inv-dfe62b9c-a435-4821-9f36-e37cb3cbc6ce",
+      "code": "vl-6st5wmx5",
+      "batchId": "batch-95c0f93e",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "marcus@nytimes.com",
+      "recipientName": "Marcus Anchor",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:46:23.408Z",
+      "updatedAt": "2026-11-15T14:46:23.408Z"
+    },
+    {
+      "id": "inv-b98b1fb8-6ce2-45a9-9515-58857fd2e511",
+      "code": "vl-4dfd7yxj",
+      "batchId": "batch-95c0f93e",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "jane.producer@bbc.co.uk",
+      "recipientName": "Jane Producer",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "rsvp_yes",
+      "opensCount": 2,
+      "createdAt": "2026-11-15T14:46:23.408Z",
+      "updatedAt": "2026-11-15T14:46:24.963Z",
+      "firstOpenedAt": "2026-11-15T14:46:23.961Z",
+      "rsvpName": "Jane Producer",
+      "rsvpEmail": "jane.producer@bbc.co.uk",
+      "rsvpNote": "Count me in for the broadcast!",
+      "rsvpAt": "2026-11-15T14:46:24.963Z"
+    },
+    {
+      "id": "inv-8cbf9305-2c8b-4af2-bd01-9c6ff097aed5",
+      "code": "vl-ahd67b6q",
+      "batchId": "batch-7947b817",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "alex.guest@stanford.edu",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:45:30.415Z",
+      "updatedAt": "2026-11-15T14:45:30.415Z"
+    },
+    {
+      "id": "inv-494b5680-f276-4656-b41d-579b10a401dc",
+      "code": "vl-bpspa8aj",
+      "batchId": "batch-7947b817",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "director@bloomberg.com",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:45:30.415Z",
+      "updatedAt": "2026-11-15T14:45:30.415Z"
+    },
+    {
+      "id": "inv-be79ba71-143a-4a34-abe8-d8d07558af6a",
+      "code": "vl-b7nvfpxw",
+      "batchId": "batch-7947b817",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "marcus@nytimes.com",
+      "recipientName": "Marcus Anchor",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:45:30.415Z",
+      "updatedAt": "2026-11-15T14:45:30.415Z"
+    },
+    {
+      "id": "inv-dfe1d8ba-2d80-4b5a-a417-5330eecab71b",
+      "code": "vl-mz4d6ck3",
+      "batchId": "batch-7947b817",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "jane.producer@bbc.co.uk",
+      "recipientName": "Jane Producer",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "mail_client",
+      "providerUsed": "gmail_web",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:45:30.415Z",
+      "updatedAt": "2026-11-15T14:45:30.415Z"
+    },
+    {
+      "id": "inv-49ca9721-1dbf-4903-92a3-a6830adb34b1",
+      "code": "vl-wen7t3fp",
+      "batchId": "batch-62a1a850",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "alex.guest@stanford.edu",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:45:30.356Z",
+      "updatedAt": "2026-11-15T14:45:30.356Z"
+    },
+    {
+      "id": "inv-597aec6a-031e-465d-a981-148523036531",
+      "code": "vl-zeabnthy",
+      "batchId": "batch-62a1a850",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "director@bloomberg.com",
+      "recipientName": null,
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:45:30.356Z",
+      "updatedAt": "2026-11-15T14:45:30.356Z"
+    },
+    {
+      "id": "inv-ee1709ff-9de5-4a1c-ba76-e4095aa672ea",
+      "code": "vl-nys9cnff",
+      "batchId": "batch-62a1a850",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "marcus@nytimes.com",
+      "recipientName": "Marcus Anchor",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "sent",
+      "opensCount": 0,
+      "createdAt": "2026-11-15T14:45:30.356Z",
+      "updatedAt": "2026-11-15T14:45:30.356Z"
+    },
+    {
+      "id": "inv-56013464-d9ab-4d35-b3d7-02a636e62e7e",
+      "code": "vl-fjk5pawx",
+      "batchId": "batch-62a1a850",
+      "senderId": "00000000-0000-4000-8000-000000000002",
+      "senderUsername": "alex_builds",
+      "senderDisplayName": "Alex Rivera",
+      "senderAvatarColor": "#A3E635",
+      "senderEmail": "alex@vibeloop.app",
+      "recipientEmail": "jane.producer@bbc.co.uk",
+      "recipientName": "Jane Producer",
+      "inviteKind": "platform_join",
+      "templateTone": "vip_invite",
+      "subject": "Alex Rivera invited you to join VibeLoop — Short Video, Live TV & Podcasts",
+      "headline": "Alex Rivera invited you to join VibeLoop",
+      "personalMessage": "Hi! I'd love for you to join me on VibeLoop (@alex_builds), where we watch short-form clips, tune into Live TV interviews, and listen to creator podcasts. Click below to accept your invite in 30 seconds!",
+      "targetPath": "/auth",
+      "targetLabel": "✨ Accept Invitation & Join VibeLoop →",
+      "entityId": null,
+      "coverImageUrl": null,
+      "deliveryChannel": "copied_rich",
+      "providerUsed": "clipboard",
+      "status": "rsvp_yes",
+      "opensCount": 2,
+      "createdAt": "2026-11-15T14:45:30.356Z",
+      "updatedAt": "2026-11-15T14:45:34.007Z",
+      "firstOpenedAt": "2026-11-15T14:45:30.913Z",
+      "rsvpName": "Jane Producer",
+      "rsvpEmail": "jane.producer@bbc.co.uk",
+      "rsvpNote": "Count me in for the broadcast!",
+      "rsvpAt": "2026-11-15T14:45:34.007Z"
+    }
+  ]
+}

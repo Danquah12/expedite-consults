@@ -1,0 +1,21 @@
+name: VibeLoop Sprint 1 CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verify:
+    name: Ranking Engine Tests & SRS Coverage Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run 100-Pt Feed Ranking Unit Tests
+        run: npm test
+      - name: Verify SRS Schema, Endpoints & Screen Coverage
+        run: npm run lint:sql

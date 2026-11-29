@@ -228,13 +228,22 @@ export default function BazaarPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsCreateOpen(true)}
-          className="h-11 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-black text-xs shadow-[0_0_20px_rgba(251,191,36,0.35)] hover:scale-105 transition-transform flex items-center gap-2"
-        >
-          <Plus size={16} strokeWidth={3} />
-          <span>List an Item Free</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href="/connectin?tab=workbusiness"
+            className="h-11 px-5 rounded-2xl bg-[#0D9488] hover:bg-teal-500 text-white font-black text-xs shadow-[0_0_20px_rgba(13,148,136,0.35)] transition-all flex items-center gap-2"
+          >
+            <ShoppingBag size={15} />
+            <span>🏢 ConnectLn Business · Seller Center</span>
+          </a>
+          <button
+            onClick={() => setIsCreateOpen(true)}
+            className="h-11 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-black text-xs shadow-[0_0_20px_rgba(251,191,36,0.35)] hover:scale-105 transition-transform flex items-center gap-2 cursor-pointer"
+          >
+            <Plus size={16} strokeWidth={3} />
+            <span>List an Item Free</span>
+          </button>
+        </div>
       </div>
 
       {/* ── Search & Filter Tabs ──────────────────────────────────── */}

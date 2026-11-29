@@ -1,0 +1,90 @@
+/**
+ * TrePath 2.22.0 — Independent Benchmark Ground Truth Specification (P0-09, P0-10 / TP222-AT-007, TP222-AT-008).
+ */
+
+export const BENCHMARK_GROUND_TRUTH = {
+  schema: 'TrePath-BenchmarkGroundTruth-v2.22.0',
+  owner_organization: 'Expedite Consults Ltd',
+  authorization_policy: 'ISOLATED_FIRECRACKER_LOOPBACK_ONLY_AUTHORIZED_BY_SYSTEM_OWNER',
+  network_isolation: 'Vercel Sandbox Firecracker microVM with networkPolicy=deny-all (zero external egress)',
+  lab_services: [
+    { port: 8080, protocol: 'tcp', service: 'http', description: 'TrePath Authorized Multi-Control Benchmark App (Python HTTP + SQLite)' },
+    { port: 8081, protocol: 'tcp', service: 'http', description: 'TrePath Hardened Reference Control Service (True-Negative Baseline)' }
+  ],
+  expected_true_positives: [
+    {
+      gt_id: 'GT-TP-001',
+      title: 'Open HTTP Benchmark Service Ports Discovered (8080/tcp, 8081/tcp)',
+      cwe_id: 'CWE-200',
+      category: 'NETWORK_SERVICE_DISCOVERY',
+      expected_engine: 'ENG-NMAP',
+      endpoint: '127.0.0.1:8080,8081',
+      severity: 'info'
+    },
+    {
+      gt_id: 'GT-TP-002',
+      title: 'Exposed Environment Configuration Endpoint (/.env)',
+      cwe_id: 'CWE-200',
+      category: 'SENSITIVE_CONFIG_EXPOSURE',
+      expected_engine: 'ENG-NUCLEI',
+      endpoint: 'http://127.0.0.1:8080/.env',
+      severity: 'high'
+    },
+    {
+      gt_id: 'GT-TP-003',
+      title: 'Exposed Application Debug Configuration (/debug/config)',
+      cwe_id: 'CWE-215',
+      category: 'DEBUG_EXPOSURE',
+      expected_engine: 'ENG-OPENVAS',
+      endpoint: 'http://127.0.0.1:8080/debug/config',
+      severity: 'medium'
+    },
+    {
+      gt_id: 'GT-TP-004',
+      title: 'Unauthenticated Privileged Admin Ledger Export (Broken Function-Level Authorization)',
+      cwe_id: 'CWE-285',
+      category: 'BROKEN_ACCESS_CONTROL',
+      expected_engine: 'ENG-EVE',
+      endpoint: 'http://127.0.0.1:8080/api/admin/ledger-export',
+      severity: 'high'
+    },
+    {
+      gt_id: 'GT-TP-005',
+      title: 'Unparameterized Query Filter Returning Cross-Tenant Records (Input Validation Defect)',
+      cwe_id: 'CWE-89',
+      category: 'INJECTION_VALIDATION',
+      expected_engine: 'ENG-EVE',
+      endpoint: 'http://127.0.0.1:8080/api/orders',
+      severity: 'critical'
+    },
+    {
+      gt_id: 'GT-TP-006',
+      title: 'Unencoded Output Reflection & Missing Browser Security Headers (CSP/XFO/nosniff)',
+      cwe_id: 'CWE-79',
+      category: 'WEB_DAST_HEADER_AND_REFLECTION',
+      expected_engine: 'ENG-ZAP',
+      endpoint: 'http://127.0.0.1:8080/search',
+      severity: 'medium'
+    }
+  ],
+  expected_true_negatives: [
+    {
+      gt_id: 'GT-TN-001',
+      title: 'Hardened Parameterized Orders API Rejecting Unauthenticated Access (HTTP 401)',
+      endpoint: 'http://127.0.0.1:8081/api/orders',
+      expected_result: 'NO_DEFECT_CONFIRMED'
+    },
+    {
+      gt_id: 'GT-TN-002',
+      title: 'Hardened Admin Export Requiring Privileged Role Token (HTTP 403)',
+      endpoint: 'http://127.0.0.1:8081/api/admin/ledger-export',
+      expected_result: 'NO_DEFECT_CONFIRMED'
+    },
+    {
+      gt_id: 'GT-TN-003',
+      title: 'Hardened Response Emitting Strict CSP, HSTS, XFO=DENY, nosniff',
+      endpoint: 'http://127.0.0.1:8081/health',
+      expected_result: 'NO_DEFECT_CONFIRMED'
+    }
+  ]
+} as const

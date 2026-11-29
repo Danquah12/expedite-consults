@@ -632,8 +632,13 @@ export function WorkAndBusinessHubView({
   const workspaceItems = WORK_BUSINESS_MENU_ITEMS.filter((i) => i.column === 'workspace')
   const growItems = WORK_BUSINESS_MENU_ITEMS.filter((i) => i.column === 'grow')
 
+  const [suiteViewMode, setSuiteViewMode] = useState<"unified" | "bazaar_commerce" | "services_console">("unified")
+  const [bazaarJumpSection, setBazaarJumpSection] = useState<any>("home")
+
   const mappedBizTab: BusinessWorkspaceTabId =
-    activeSection === 'create_business_page'
+    suiteViewMode === "bazaar_commerce"
+      ? "bazaar_seller_center"
+      : activeSection === 'create_business_page'
       ? 'profiles'
       : activeSection === 'offer_services'
       ? 'services_portfolio'
@@ -649,13 +654,103 @@ export function WorkAndBusinessHubView({
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-24">
-      {/* INTEGRATED CONNECTLN BUSINESS WORKSPACE (SRS v1.0 — Option A Shared Auth & Separate Business Dashboard) */}
+      {/* COMPLETE CONNECTLN BUSINESS + BAZAAR BUSINESS RECONCILED SUITE SWITCHER */}
+      <div
+        data-testid="connectln-complete-business-mode-bar"
+        className="rounded-2xl border border-teal-500/35 bg-gradient-to-r from-[#070B14] via-[#0B1F3A] to-[#0A252B] p-4 sm:p-5 text-white shadow-md"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="rounded-lg bg-teal-500/20 border border-teal-400/40 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-teal-200">
+                ⚡ Reconciled Complete Suite
+              </span>
+              <h2 className="text-base sm:text-lg font-black tracking-tight text-white">
+                ConnectLn Business + Bazaar Business &amp; Seller Center
+              </h2>
+            </div>
+            <p className="text-xs text-sky-100/90 max-w-3xl">
+              One unified business command center combining B2B/Skilled Trade Services, Quotes, Bookings &amp; 250 Hiring Templates with the complete 45-module Bazaar Business Seller Center (7-Step Seller Onboarding, &lt;60s AI Product Listing, 55+ Global Wholesale Suppliers, Warehouses, Promotions, Payouts &amp; 1099-K Tax).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              {
+                id: "unified" as const,
+                label: "⚡ Complete Unified Suite",
+                testId: "connectln-biz-mode-unified",
+              },
+              {
+                id: "bazaar_commerce" as const,
+                label: "🛍️ Bazaar Business & Seller Center (45+ Modules)",
+                testId: "connectln-biz-mode-bazaar",
+              },
+              {
+                id: "services_console" as const,
+                label: "🏢 B2B Services, Quotes, Bookings & Hiring",
+                testId: "connectln-biz-mode-services",
+              },
+            ].map((m) => {
+              const active = suiteViewMode === m.id
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  data-testid={m.testId}
+                  onClick={() => setSuiteViewMode(m.id)}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#0D9488] text-white shadow-sm ring-2 ring-teal-300/60"
+                      : "bg-white/10 hover:bg-white/20 text-sky-100 border border-white/15"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Instant Module Jump Pills for Bazaar Business inside ConnectLn Business */}
+        <div className="mt-3.5 pt-3 border-t border-white/15 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="font-extrabold text-teal-300 mr-1">Bazaar Business Modules:</span>
+          {[
+            { sec: "home", label: "📊 Seller Overview & Trust (96/100)" },
+            { sec: "seller_onboarding", label: "🚀 7-Step Seller Onboarding" },
+            { sec: "add_products", label: "🏷️ Add Product (<60s AI / CSV / URL / Sync)" },
+            { sec: "orders", label: "📋 Orders & Fulfillment" },
+            { sec: "warehouse_shipping", label: "🏭 Warehouses (3 OAK RUN RD, Laurel MD)" },
+            { sec: "promotions", label: "🔥 Deals & Price Guard" },
+            { sec: "finances", label: "💰 Payouts, P&L & 1099-K Tax" },
+            { sec: "partner", label: "🤝 55+ Global Wholesale Suppliers" },
+          ].map((pill) => (
+            <button
+              key={pill.sec}
+              type="button"
+              data-testid={`bazaar-jump-${pill.sec}`}
+              onClick={() => {
+                setBazaarJumpSection(pill.sec)
+                setSuiteViewMode("bazaar_commerce")
+              }}
+              className="rounded-lg bg-white/10 hover:bg-[#0D9488] text-white border border-white/15 px-2.5 py-1 font-bold transition-colors cursor-pointer"
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* INTEGRATED CONNECTLN BUSINESS WORKSPACE (SRS v1.0 + Reconciled Bazaar Business Seller Center) */}
       <ConnectLnBusinessWorkspace
+        key={`${suiteViewMode}-${bazaarJumpSection}`}
         userName={currentUser.name || "Kwesi Asiedu"}
         userEmail={(currentUser as any).email || "kwesi@expediteconsults.com"}
         userHeadline={currentUser.headline || "Verified ConnectLn Operator"}
         initialTab={mappedBizTab}
+        initialBazaarSection={bazaarJumpSection}
         onSwitchToPersonal={() => onNavigateTab('home')}
+        onNavigateConnectLnTab={onNavigateTab}
       />
 
       {/* TOP PERSONALIZATION & ROLE INTERESTS BAR */}

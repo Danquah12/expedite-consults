@@ -35,6 +35,7 @@ import {
 import { PROFESSION_ENCLAVES, findEnclaveById } from "@/lib/connectin-professions"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { UserProfile } from "@/lib/linkedin-data"
+import { ConnectLnProfessionAnimatedVideo } from "./ConnectLnProfessionAnimatedVideo"
 
 interface ConnectInVideoWheelProps {
   className?: string
@@ -296,9 +297,12 @@ export function ConnectInVideoWheel({
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#35302B] pb-3.5">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center justify-center h-6 w-6 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">
               🎡
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500 text-zinc-950 text-[10px] font-black uppercase tracking-wider shadow-xs">
+              🔒 Property of ConnectLn · ConnectLn Original
             </span>
             <h2 className="font-bold text-sm sm:text-base text-white tracking-wide flex items-center gap-2">
               <span>{title}</span>
@@ -391,6 +395,16 @@ export function ConnectInVideoWheel({
         ))}
       </div>
 
+      {/* Clean ConnectLn Learn Animated Courses & Field Systems Shelf (With Spoken Voice) */}
+      <div className="mb-3">
+        <ConnectLnProfessionAnimatedVideo
+          mode="home_compact"
+          userName={user?.name || "Kwesi"}
+          enclaveId={effectiveEnclaveId}
+          professionTitle={user?.headline}
+        />
+      </div>
+
       {/* The Wheel Horizontal Scrolling Track */}
       <div
         ref={trackRef}
@@ -473,6 +487,13 @@ export function ConnectInVideoWheel({
                     </div>
                   </div>
 
+                  {/* ConnectLn Ownership Badge Top Left */}
+                  <div className="absolute top-2 left-2.5 z-10">
+                    <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-wider text-amber-300 bg-black/85 px-2 py-0.5 rounded-full border border-amber-500/40 shadow-sm">
+                      🔒 Property of ConnectLn
+                    </span>
+                  </div>
+
                   {/* Category & Enclave Pill Over Thumbnail */}
                   <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-1">
                     <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-amber-300 bg-black/75 px-2 py-0.5 rounded border border-amber-500/30 backdrop-blur-xs truncate">
@@ -528,11 +549,16 @@ export function ConnectInVideoWheel({
                     {activeVideo.serialPlate}
                   </span>
                   <div>
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider bg-amber-500 text-zinc-950 px-2 py-0.5 rounded-full">
+                        🔒 Property of ConnectLn · ConnectLn Original
+                      </span>
+                    </div>
                     <h2 className="font-bold text-sm sm:text-base text-white truncate max-w-md sm:max-w-xl">
                       {activeVideo.title}
                     </h2>
                     <p className="text-xs text-zinc-400 truncate">
-                      {activeVideo.speaker} · {activeVideo.speakerTitle}
+                      ConnectLn Original · {activeVideo.speaker} · {activeVideo.speakerTitle}
                     </p>
                   </div>
                 </div>

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ConnectLn Sovereign Field Systems &amp; All-Professions Classroom</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      background: #141210;
+      color: #181512;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-[#141210] via-[#1C1815] to-[#FAF7F2]">
+
+  <!-- ===================================================================== -->
+  <!-- CONNECTLN SOVEREIGN FORGED TOP BAR (100% UNIQUE HEXAGONAL EMBLEM)     -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-[#141210]/95 backdrop-blur-md border-b-2 border-[#A64532] px-4 sm:px-6 py-3 text-[#F5F0EB]">
+    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Unique ConnectLn Hexagonal Anvil-Compass Guild Crest -->
+        <svg width="38" height="38" viewBox="0 0 40 40" class="shrink-0">
+          <polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="#1F1B17" stroke="#F59E0B" stroke-width="2.5" />
+          <circle cx="20" cy="20" r="10.5" fill="none" stroke="#A64532" stroke-width="1.6" stroke-dasharray="3 2" />
+          <polygon points="20,7 23,17 33,20 23,23 20,33 17,23 7,20 17,17" fill="#FBBF24" />
+          <circle cx="20" cy="20" r="3.2" fill="#171513" stroke="#F59E0B" stroke-width="1.2" />
+        </svg>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-black text-base sm:text-lg tracking-tight text-white">ConnectLn Sovereign Field Systems Studio</span>
+            <span class="rounded-full bg-amber-500 text-zinc-950 px-2.5 py-0.5 text-[10px] font-black uppercase">
+              ⬢ 22 Enclaves · 240+ Professions · Property of ConnectLn
+            </span>
+          </div>
+          <p class="text-[11px] text-[#D6D1C7]">
+            Custom ConnectLn dual-engine theatre: 60fps interactive engineering blueprints + real human practitioner videos + verified standards links + 24kHz studio human voice
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <select id="voiceGenderSelect" class="rounded-full bg-[#25211D] text-amber-300 border border-amber-500/50 px-3 py-1.5 text-xs font-extrabold focus:outline-none cursor-pointer">
+          <option value="male">🎙️ Studio Human Voice: Andrew (Male)</option>
+          <option value="female">🎙️ Studio Human Voice: Ava (Female)</option>
+        </select>
+
+        <a href="/connectin" class="rounded-full bg-[#A64532] hover:bg-[#8C3828] text-white px-4 py-1.5 text-xs font-black shadow-sm">
+          ← Back to ConnectLn Portal
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1400px] mx-auto p-4 sm:p-6 space-y-5">
+    <!-- Enclave & Search Filter Bar -->
+    <div class="rounded-2xl bg-[#1A1714] border-2 border-[#A64532]/80 p-4 text-white shadow-lg">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <select id="enclaveFilter" class="rounded-xl bg-[#25211D] text-white border border-amber-500/40 px-3.5 py-2 text-xs font-extrabold focus:outline-none cursor-pointer">
+          <option value="all">🌐 All 22 ConnectLn Enclaves (Complete Field Catalog)</option>
+          <option value="tech_cybersecurity">🛡️ Cybersecurity, OT/SCADA Data Diodes &amp; Red Team</option>
+          <option value="agriculture_natural_resources">🌲 Forestry H425 Harvester, Agronomy &amp; Fisheries</option>
+          <option value="trades_construction">🔨 Skilled Trades: 400A NEC, HVAC/R, 6G Welding &amp; Carpentry</option>
+          <option value="healthcare_medicine">🩺 Healthcare: ICU Trauma, RUSH POCUS &amp; USP &lt;797&gt; PharmD</option>
+          <option value="automotive_mechanics">🔧 Auto, Heavy Diesel J1939 &amp; 800V EV Powertrain</option>
+          <option value="manufacturing_industrial">🏭 Manufacturing, 5-Axis Titanium CNC &amp; CMM Metrology</option>
+          <option value="telecom_digital_infrastructure">📡 DirecTV SWM-30, FOA Fiber Splicing &amp; FAA Part 145</option>
+        </select>
+
+        <input id="searchBox" type="text" placeholder="Search any ConnectLn profession, field equation, standard, or creator..." class="rounded-xl bg-[#25211D] text-white placeholder:text-zinc-400 border border-white/20 px-3.5 py-2 text-xs font-semibold focus:outline-none focus:border-amber-400" />
+      </div>
+    </div>
+
+    <!-- Active Studio Human Voice Banner -->
+    <div id="voiceBanner" class="hidden rounded-xl bg-[#171513] text-white px-4 py-2.5 border-2 border-amber-500 items-center justify-between gap-2 text-xs shadow-lg">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="rounded bg-amber-500 text-zinc-950 px-2 py-0.5 text-[10px] font-black uppercase">🎙️ Studio Human Voice</span>
+        <span id="voiceBannerText" class="font-bold text-amber-300 truncate"></span>
+      </div>
+      <button type="button" onclick="stopStudioVoice()" class="rounded-full bg-rose-600 px-3 py-0.5 text-[11px] font-bold text-white cursor-pointer">Stop</button>
+    </div>
+
+    <!-- Cards Grid -->
+    <div id="subjectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </main>
+
+  <!-- Sovereign 3-Pane Classroom Modal -->
+  <div id="classroomModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div id="classroomContent" class="bg-white border-2 border-[#171513] rounded-2xl max-w-[1360px] w-full max-h-[94vh] overflow-hidden shadow-2xl flex flex-col"></div>
+  </div>
+
+  <script>
+    const SUBJECTS = [
+      {
+        id: "ot-scada",
+        serial: "CLN-SEC-501",
+        enclaveId: "tech_cybersecurity",
+        enclaveLabel: "🛡️ Cybersecurity, OT/SCADA & Red Team",
+        duration: "19h 19m",
+        title: "OT/SCADA Hardware Data Diode Defense, Active Directory Tier-0 Hardening & Incident Containment",
+        creator: "CISA / NIST ICS Working Group & Open Offensive Security Researchers",
+        role: "Principal OT/ICS Security Architect (GICSP / OSCP / CISSP)",
+        ytId: "zs7jjD7vAaQ",
+        formula: "NIST SP 800-82 Rev. 3 · IEC 62443-3-3 SL-4 · Hardware Optical Diode: TX LED → Fiber → RX Photodiode",
+        summary: "Field-verified architectures to defend critical infrastructure (substations, water treatment, manufacturing cells) and enterprise Active Directory enclaves using Purdue Model Level 0–3 hardware optical data diodes, BloodHound Tier-0 isolation, and Cilium eBPF.",
+        narration: "Welcome to ConnectLn Sovereign Field Systems. In this course, we explore operational technology security, unidirectional optical data diodes, and Active Directory Tier-Zero incident containment. A transmitting LED sends Modbus and DNP3 historian telemetry across a single fiber strand to a receiving photodiode with no physical return conductor.",
+        links: [
+          { label: "NIST SP 800-82 Rev. 3 — Guide to Operational Technology (OT) Security", url: "https://csrc.nist.gov/pubs/sp/800/82/r3/final", auth: "NIST.gov" },
+          { label: "MITRE ATT&CK for Industrial Control Systems (ICS) Matrix", url: "https://attack.mitre.org/matrices/ics/", auth: "MITRE.org" },
+          { label: "CISA Cross-Sector Cybersecurity Performance Goals", url: "https://www.cisa.gov/cross-sector-cybersecurity-performance-goals", auth: "CISA.gov" }
+        ],
+        moreVideos: [
+          { title: "Critical Infrastructure SCADA/ICS Air-Gap & Unidirectional Data Diodes", ytId: "zs7jjD7vAaQ", dur: "5:00" },
+          { title: "Active Directory Lateral Movement, BloodHound & Kerberos Tier-0 Defense", ytId: "tRCvagjqx3c", dur: "5:15" },
+          { title: "Production Kubernetes Hardening & Cilium eBPF Kernel Observability", ytId: "slJP_CS5XcE", dur: "4:55" }
+        ]
+      },
+      {
+        id: "h425-forestry",
+        serial: "CLN-AGR-101",
+        enclaveId: "agriculture_natural_resources",
+        enclaveLabel: "🌲 Agri, Forestry & Silviculture",
+        duration: "14h 20m",
+        title: "H425 Cut-to-Length Timber Harvester: 2,800 PSI Hydraulic Felling, 5 m/s Delimbing & StanForD Optical Scaling",
+        creator: "U.S. Forest Service & Mechanized Silviculture Field Guild",
+        role: "Certified Cut-to-Length Harvester Operator & Cruising Forester (SAF)",
+        ytId: "8aOy6HpXuLk",
+        formula: "StanForD 2010 Optical Bucking · Scribner Decimal C: V = (0.79·D² - 2·D - 4)×(L/16) · OSHA 1910.266",
+        summary: "The felling chainsaw bar is the simplest subsystem on a modern H425 harvester head. 2,800 PSI proportional hydraulic arms clamp the spruce base while spiked feed rollers accelerate the stem at 5 m/s through 4 delimbing knives and optical board-foot encoders.",
+        narration: "In mechanized cut-to-length forestry, the chainsaw is the simplest thing happening on the H425 harvester head. Two thousand eight hundred PSI hydraulic grab arms clamp the spruce trunk while spiked steel feed rollers pull the stem at five meters per second through four curved delimbing knives.",
+        links: [
+          { label: "OSHA 1910.266 — Mechanized Logging & Felling Operations Standard", url: "https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.266", auth: "OSHA.gov" },
+          { label: "USDA Forest Service — Cut-to-Length Harvester Productivity", url: "https://www.fs.usda.gov/", auth: "USDA.gov" },
+          { label: "Sustainable Forestry Initiative (SFI) Fiber Sourcing Standard", url: "https://forests.org/", auth: "SFI" }
+        ],
+        moreVideos: [
+          { title: "Foresters & Silviculture Timber Stand Cruising in the Field", ytId: "8aOy6HpXuLk", dur: "5:12" },
+          { title: "Precision Agronomy, RTK GPS Auto-Steer & Variable-Rate Soil Telemetry", ytId: "XRJ1XI2GrLM", dur: "5:00" },
+          { title: "Cornell Master Beekeeping & Commercial Pollination Telemetry", ytId: "1kvtOmzDkfc", dur: "4:45" }
+        ]
+      },
+      {
+        id: "electrical-400a",
+        serial: "CLN-TRD-204",
+        enclaveId: "trades_construction",
+        enclaveLabel: "🔨 Skilled Trades: Electrical & Lineman",
+        duration: "18h 45m",
+        title: "Class-320 (400A) Service Distribution, NEC Article 250 Grounding Electrode Bonding & True-RMS Multimeter Diagnostics",
+        creator: "Becky Stern (DigiKey Electronics) & IBEW Journeyman Linework Directorate",
+        role: "Licensed Master Electrician & Electronics Lab Educator",
+        ytId: "DLO1LMjQN34",
+        formula: "NEC 2026 Art. 250.66 GEC Sizing · Voltage Drop: VD = (2·K·I·L)/CM < 3% · NFPA 70E Arc-Flash Boundary",
+        summary: "Upgrading commercial and heavy residential services to Class-320 (400A) with NEC Article 250 grounding electrode system (GES) bonding, neutral-to-ground isolation, and CAT IV True-RMS multimeter diagnostics.",
+        narration: "In this ConnectLn Electrical Guild briefing, we combine Becky Stern's DigiKey multimeter diagnostics with 400-amp service panel upgrades and NEC Article 250 grounding electrode bonding.",
+        links: [
+          { label: "DigiKey & Becky Stern — How to Use a Multimeter", url: "https://www.digikey.com/en/videos/d/digi-key-electronics/how-to-use-a-multimeter-electronics-with-becky-stern-digikey", auth: "DigiKey.com" },
+          { label: "NFPA 70 (NEC) & NFPA 70E Workplace Electrical Safety", url: "https://www.nfpa.org/codes-and-standards/nfpa-70-standard-development/70", auth: "NFPA.org" },
+          { label: "OSHA 1926 Subpart K — Construction Electrical Standards", url: "https://www.osha.gov/laws-regs/regulations/standardnumber/1926/1926SubpartK", auth: "OSHA.gov" }
+        ],
+        moreVideos: [
+          { title: "How to Use a Multimeter: Voltage, Resistance, Current & Continuity", ytId: "DLO1LMjQN34", dur: "6:14" },
+          { title: "200A & 400A Electrical Service Panel Upgrades & NEC 250 Bonding", ytId: "gDozp7t7A0Y", dur: "4:35" },
+          { title: "IBEW High-Voltage Lineman Apprenticeship & Hot-Stick Substation Work", ytId: "Tsok2MiPtHY", dur: "5:20" }
+        ]
+      },
+      {
+        id: "hvac-bryan-orr",
+        serial: "CLN-TRD-308",
+        enclaveId: "trades_construction",
+        enclaveLabel: "❄️ Skilled Trades: Mechanical & HVAC/R",
+        duration: "16h 10m",
+        title: "Vapor-Compression Refrigeration Cycle, TXV Superheat/Subcooling Diagnostics & Air Handler Static Pressure",
+        creator: "Bryan Orr (HVAC School) & Commercial Chiller Guild",
+        role: "Master HVAC/R Technician & Technical Field Educator",
+        ytId: "VJX0LyxRV0E",
+        formula: "Superheat: SH = T_suction - T_sat(low) [8–12°F] · Subcooling: SC = T_sat(high) - T_liquid [10–14°F] · EPA 608",
+        summary: "Commissioning commercial HVAC/R systems across Scroll Compressor, Condenser, TXV Metering Device, and Evaporator Coil using digital manifold gauges and psychrometric enthalpy.",
+        narration: "Featuring open field instruction from Bryan Orr at HVAC School, this ConnectLn mechanical blueprint traces refrigerant phase change across the compressor, condenser, TXV, and evaporator.",
+        links: [
+          { label: "HVAC School (Bryan Orr) — Refrigeration Cycle 101", url: "https://www.hvacrschool.com/videos/refrigeration-cycle-101/", auth: "HVACRSchool.com" },
+          { label: "Trane — Air Handler Static Pressure & Filtration", url: "https://www.trane.com/residential/how-to-change-a-furnace-filter-video/", auth: "Trane.com" },
+          { label: "US EPA Section 608 Refrigerant Recovery Regulations", url: "https://www.epa.gov/section608", auth: "EPA.gov" }
+        ],
+        moreVideos: [
+          { title: "Refrigeration Cycle 101: Compressor, Condenser, TXV & Evaporator", ytId: "VJX0LyxRV0E", dur: "5:42" },
+          { title: "Commercial VRF Chiller Blueprints & Psychrometric Diagnostics", ytId: "DQrtax63_gI", dur: "5:04" },
+          { title: "Air Handler Static Pressure & Filter Airflow Alignment", ytId: "uKneslTwJdY", dur: "3:48" }
+        ]
+      },
+      {
+        id: "welding-6g",
+        serial: "CLN-TRD-412",
+        enclaveId: "trades_construction",
+        enclaveLabel: "🔥 Skilled Trades: 6G Welding & Carpentry",
+        duration: "19h 30m",
+        title: "ASME 6G Pipe Welding (GTAW Root / SMAW Cap), MIG/TIG/Stick Metallurgy & Speed-Square Timber Layout",
+        creator: "Miller Welders, Way of the Wrench (CWB Group) & This Old House",
+        role: "Certified Welding Inspector (CWI) & Master Finish Carpenter",
+        ytId: "OWThL97tq3k",
+        formula: "AWS D1.1 / ASME Sec. IX 6G · Heat Input: HI = (V×A×60)/(1000×Travel Speed) · IPC/UPC",
+        summary: "Combines multi-process arc metallurgy (MIG, Stick, TIG) from Miller Welders and CWB Group with precision structural framing layout from This Old House.",
+        narration: "Curated from open field demonstrations by Miller Welders, Way of the Wrench at CWB Group, and This Old House, covering 6G pipe welding and speed-square layout.",
+        links: [
+          { label: "CWB Group & Way of the Wrench — Electric Welding Safety", url: "https://www.cwbgroup.org/resources/videos/electric-welding-safety-how-to-be-safe", auth: "CWBGroup.org" },
+          { label: "This Old House — How to Use a Speed Square", url: "https://www.thisoldhouse.com/tools/how-to-use-a-speed-square", auth: "ThisOldHouse.com" },
+          { label: "Roto-Rooter — Main Water Shutoff & Plumbing Isolation", url: "https://www.rotorooter.com/plumbing-videos/flooding/how-to-shut-off-your-water/", auth: "RotoRooter.com" }
+        ],
+        moreVideos: [
+          { title: "Welding Basics: Comparing MIG, Stick & TIG Welding", ytId: "OWThL97tq3k", dur: "6:10" },
+          { title: "Electric Welding Safety: PPE, Screens & Hot-Work Prep", ytId: "A14OejQiDvQ", dur: "5:45" },
+          { title: "Carpentry Basics: Marking 90° & 45° Angles with a Speed Square", ytId: "gNhWpuWvtEA", dur: "4:18" }
+        ]
+      },
+      {
+        id: "icu-pocus-pharm",
+        serial: "CLN-MED-701",
+        enclaveId: "healthcare_medicine",
+        enclaveLabel: "🩺 Healthcare: ICU, Pharmacy & Physicians",
+        duration: "21h 05m",
+        title: "Level-1 ICU Septic Shock Resuscitation, RUSH Bedside Ultrasound & PharmD USP <797> Bayesian Vancomycin Dosing",
+        creator: "ASHP Clinical Pharmacists, AACN Critical Care Nurses & ACEP Physicians",
+        role: "Attending Intensivist (MD), Clinical Pharmacist (PharmD) & Trauma RN (CCRN)",
+        ytId: "x4Y_2fpET0U",
+        formula: "MAP = [(2×DBP)+SBP]/3 ≥ 65 mmHg · Vancomycin AUC₂₄/MIC = 400–600 · USP <797> ISO Class 5",
+        summary: "Multi-disciplinary ICU care: RUSH bedside ultrasound exam, Bayesian AUC/MIC Vancomycin dosing, USP <797> sterile IV compounding, and norepinephrine titration.",
+        narration: "In this ConnectLn Healthcare Enclave briefing, our Attending Physician, Clinical Pharmacist, and Critical Care Nurse coordinate a Level-One septic shock resuscitation.",
+        links: [
+          { label: "NIH DailyMed — Official FDA Drug Labels & Dosing Monographs", url: "https://dailymed.nlm.nih.gov/", auth: "NIH.gov" },
+          { label: "USP General Chapter <797> — Sterile Compounding", url: "https://www.usp.org/compounding/general-chapter-797", auth: "USP.org" },
+          { label: "Surviving Sepsis Campaign Clinical Guidelines", url: "https://www.sccm.org/SurvivingSepsisCampaign", auth: "SCCM.org" }
+        ],
+        moreVideos: [
+          { title: "Clinical Pharmacist Masterclass: Pharmacokinetics & USP <797> IVs", ytId: "x4Y_2fpET0U", dur: "5:38" },
+          { title: "Attending Physician Rounds: Bedside RUSH Ultrasound & Sepsis", ytId: "6Ixvw0PpE6s", dur: "5:50" },
+          { title: "ICU Critical Care Nursing: Hemodynamic Telemetry & SBAR", ytId: "aJKt5o5szVU", dur: "5:45" }
+        ]
+      }
+    ];
+
+    let activeAudio = null;
+
+    window.playStudioVoice = function(idx, evt) {
+      if (evt) evt.stopPropagation();
+      const s = SUBJECTS[idx];
+      if (!s) return;
+      stopStudioVoice();
+      const gender = document.getElementById("voiceGenderSelect").value || "male";
+      const url = `/api/connectin/tts?lang=en&gender=${gender}&text=${encodeURIComponent(s.narration)}`;
+      document.getElementById("voiceBanner").classList.remove("hidden");
+      document.getElementById("voiceBanner").classList.add("flex");
+      document.getElementById("voiceBannerText").textContent = `${gender === 'female' ? 'Ava' : 'Andrew'} (24kHz Studio Human Voice) · ${s.title}`;
+      activeAudio = new Audio(url);
+      activeAudio.onended = () => stopStudioVoice();
+      activeAudio.play().catch(() => {});
+    };
+
+    window.stopStudioVoice = function() {
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+      }
+      document.getElementById("voiceBanner").classList.add("hidden");
+      document.getElementById("voiceBanner").classList.remove("flex");
+    };
+
+    window.openClassroom = function(idx, ytOverride) {
+      const s = SUBJECTS[idx];
+      if (!s) return;
+      const yt = ytOverride || s.ytId;
+      const modal = document.getElementById("classroomModal");
+      const content = document.getElementById("classroomContent");
+      modal.classList.remove("hidden");
+      content.innerHTML = `
+        <div class="bg-[#171513] text-white px-5 py-3.5 border-b-2 border-[#A64532] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="rounded bg-amber-500 text-zinc-950 px-2 py-0.5 text-[10px] font-black uppercase">⬢ ${s.serial} · Property of ConnectLn</span>
+            <h3 class="text-sm sm:text-base font-black text-white truncate">${s.title}</h3>
+          </div>
+          <button onclick="document.getElementById('classroomModal').classList.add('hidden')" class="rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 text-xs font-bold text-white cursor-pointer">✕ Close</button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-5 bg-[#FAF7F2]">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8 rounded-xl overflow-hidden border-2 border-[#171513] bg-black aspect-video">
+              <iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&modestbranding=1&cc_load_policy=1" class="w-full h-full border-0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            </div>
+            <div class="lg:col-span-4 space-y-3">
+              <div class="rounded-xl bg-[#171513] text-white p-4 border border-[#A64532]">
+                <div class="text-xs font-black text-amber-400 uppercase mb-1">Practitioner &amp; Studio Human Voice</div>
+                <div class="text-sm font-extrabold">${s.creator}</div>
+                <div class="text-xs text-zinc-300 mt-0.5">${s.role}</div>
+                <button onclick="playStudioVoice(${idx}, event)" class="mt-3 w-full rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 py-2 text-xs font-black cursor-pointer">🎙️ Play 24kHz Studio Human Voice</button>
+              </div>
+              <div class="rounded-xl bg-white border border-[#DED6C6] p-3.5">
+                <div class="text-xs font-black uppercase text-[#9A3412] mb-2">More Videos from This Creator</div>
+                <div class="space-y-1.5">
+                  ${s.moreVideos.map(v => `
+                    <button onclick="openClassroom(${idx}, '${v.ytId}')" class="w-full text-left rounded-lg border border-[#E5DEC9] hover:border-[#A64532] bg-[#FAF7F2] p-2 text-xs font-bold text-[#181512] flex items-center justify-between gap-2 cursor-pointer">
+                      <span class="truncate">▶ ${v.title}</span>
+                      <span class="font-mono-code text-[10px] text-[#9A3412] shrink-0">${v.dur}</span>
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-white border border-[#DED6C6] p-4 space-y-2">
+            <div class="font-mono-code text-xs font-bold text-[#9A3412] bg-amber-50 border border-amber-200 p-2.5 rounded-lg">📐 Governing Equation &amp; Standard: ${s.formula}</div>
+            <p class="text-xs sm:text-sm text-[#3D3630] leading-relaxed">${s.summary}</p>
+            <div class="pt-2">
+              <div class="text-xs font-black uppercase text-[#181512] mb-1.5">Verified External Reference Links:</div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                ${s.links.map(l => `
+                  <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-[#DED6C6] hover:border-[#A64532] bg-[#FAF7F2] p-2.5 text-xs font-bold text-[#9A3412] hover:underline block">
+                    • ${l.label} (${l.auth} ↗)
+                  </a>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    function renderGrid() {
+      const enc = document.getElementById("enclaveFilter").value;
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const filtered = SUBJECTS.filter(s => {
+        if (enc !== "all" && s.enclaveId !== enc) return false;
+        if (q && !(`${s.title} ${s.creator} ${s.formula}`.toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      document.getElementById("subjectsGrid").innerHTML = filtered.map((s, idx) => `
+        <article onclick="openClassroom(${SUBJECTS.indexOf(s)})" class="rounded-2xl border-2 border-[#DED6C6] hover:border-[#A64532] bg-white p-4 shadow-md cursor-pointer transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="font-mono-code text-[10.5px] font-black px-2 py-0.5 rounded bg-[#171513] text-[#FBBF24]">⬢ ${s.serial}</span>
+              <span class="text-[11px] font-extrabold text-[#9A3412]">${s.enclaveLabel}</span>
+            </div>
+            <h3 class="text-sm sm:text-base font-black text-[#181512] hover:text-[#A64532] leading-snug">${s.title}</h3>
+            <div class="text-xs font-bold text-[#4A423B] mt-1">${s.creator}</div>
+            <div class="mt-2 rounded-lg bg-[#FAF7F2] border border-[#DED6C6] p-2 font-mono-code text-[10.5px] font-bold text-[#7C2D12]">📐 ${s.formula}</div>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-[#F0EAE0] flex items-center justify-between gap-2">
+            <button onclick="playStudioVoice(${SUBJECTS.indexOf(s)}, event)" class="rounded-full bg-[#171513] hover:bg-zinc-800 text-[#FBBF24] border border-[#A64532] px-3 py-1 text-[11px] font-black cursor-pointer">🎙️ Studio Human Voice</button>
+            <span class="text-xs font-black text-[#A64532]">${s.links.length} Links · ${s.moreVideos.length} Videos →</span>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    document.getElementById("enclaveFilter").addEventListener("change", renderGrid);
+    document.getElementById("searchBox").addEventListener("input", renderGrid);
+    renderGrid();
+  </script>
+</body>
+</html>

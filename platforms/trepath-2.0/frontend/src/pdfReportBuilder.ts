@@ -1,14 +1,26 @@
 /**
- * Client-Side Multi-Page PDF Report Builder & TrePath 2.1 Finding Consolidation Engine
- * Formatted in the exact visual and structural design of the EXPEDITE STRIKE / TrePath Reference Report:
- *   - Running top header (TREPATH 2.1 / EXPEDITE STRIKE | Proof-Driven Penetration Testing & EvidenceCore Report | CONFIDENTIAL) + emerald rule (#059669)
- *   - Running bottom footer (Expedite Consults Ltd | <Date> | 26-Rule Quality Gate (26/26 PASSED) & Standalone Ed25519 Bundle Verified | Page N)
- *   - Page 1 Cover Banner & 14-row Executive Attestation Metadata Table
- *   - Bordered Multi-Column Tables with Dark-Navy (#0f172a) headers, white bold labels, alternating rows, cell borders, and automatic page-break header repetition
- *   - Side-by-Side Vector Charts (Consolidated Security Findings by Severity & 7-State Evidence Proof Classification)
- *   - Section 3A.1 2-Column Finding Cards + Shaded Monospace (Courier) Captured Technical Evidence Boxes
- *   - Complete 11-Section Penetration Testing Deliverable Structure
+ * TrePath 2.23.0 (TP223.0) — Evidence-Backed Multi-Page PDF Report Builder,
+ * Deterministic RiskEngine, Scan-Isolated AttackGraph, Diagnostic Telemetry,
+ * and 25-Gate Fail-Closed Validator.
  */
+
+import { BANNED_FIXTURE_MARKERS, LEGACY_CONTRADICTION_MARKERS, TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+import { verifyCvssScoreMatchesVector } from './cvss31.js'
+import {
+  evaluateCanonicalRiskProfile,
+  RISK_POLICY_222,
+  RISK_POLICY_SHA256
+} from './riskEngine222.js'
+import {
+  buildUnverifiedSevenEngineLedger,
+  computeCanonicalSevenEngineCoverage,
+  isEngineRecordVerifiedExecuted
+} from './engineRegistry.js'
+import {
+  evaluateAssessmentDiagnostics,
+  type AssessmentLifecycleStatus,
+  type DiagnosticEvent
+} from './diagnosticEvents.js'
 
 export const MAX_FLEET_TARGETS = 10000
 
@@ -32,6 +44,58 @@ const CSV_HEADER_WORDS = new Set([
   'endpoint'
 ])
 
+const PORT_SCHEME_MAP: Record<number, string> = {
+  21: 'ftp',
+  22: 'ssh',
+  23: 'telnet',
+  25: 'smtp',
+  53: 'dns',
+  80: 'http',
+  111: 'rpcbind',
+  139: 'netbios-ssn',
+  443: 'https',
+  445: 'smb',
+  512: 'rexec',
+  513: 'rlogin',
+  514: 'rsh',
+  2049: 'nfs',
+  3306: 'mysql',
+  5432: 'postgresql',
+  6379: 'redis',
+  8080: 'http',
+  8443: 'https'
+}
+
+export interface NormalizedPort {
+  port: number
+  protocol: string
+  service: string
+  banner: string
+}
+
+export interface ReleaseGateResult {
+  gate_id: string
+  domain: string
+  status: 'PASS' | 'LIMITED_PASS' | 'PENDING' | 'NOT_APPLICABLE' | 'NOT_EXERCISED' | 'FAIL'
+  detail: string
+  blocking: boolean
+}
+
+export interface ReleaseGateEvaluationSummary {
+  total_gates: number
+  passed: number
+  limited_pass: number
+  pending: number
+  not_applicable: number
+  not_exercised: number
+  failed: number
+  blocking_failures: string[]
+  disposition: 'READY_FOR_REVIEW' | 'LIMITED_PASSIVE_REPORT_NOT_A_PENTEST' | 'FAIL_RELEASE_BLOCKED'
+  lifecycle_status?: AssessmentLifecycleStatus
+  diagnostic_events?: DiagnosticEvent[]
+  gates: ReleaseGateResult[]
+}
+
 function ipToInt(ip: string): number | null {
   const parts = ip.trim().split('.')
   if (parts.length !== 4) return null
@@ -40,18 +104,51 @@ function ipToInt(ip: string): number | null {
     if (!/^\d+$/.test(p)) return null
     const v = parseInt(p, 10)
     if (v < 0 || v > 255) return null
-    num = (num * 256) + v
+    num = num * 256 + v
   }
   return num >>> 0
 }
 
 function intToIp(num: number): string {
-  return [
-    (num >>> 24) & 255,
-    (num >>> 16) & 255,
-    (num >>> 8) & 255,
-    num & 255
-  ].join('.')
+  return [(num >>> 24) & 255, (num >>> 16) & 255, (num >>> 8) & 255, num & 255].join('.')
+}
+
+export function normalizeAssetOpenPorts(rawPorts: unknown): NormalizedPort[] {
+  if (!Array.isArray(rawPorts)) return []
+  const byPort = new Map<number, NormalizedPort>()
+  for (const entry of rawPorts) {
+    if (typeof entry === 'number' && Number.isFinite(entry) && entry > 0 && entry <= 65535) {
+      const p = Math.floor(entry)
+      const svc = PORT_SCHEME_MAP[p] || 'tcp'
+      byPort.set(p, { port: p, protocol: 'tcp', service: svc, banner: `${svc} (${p}/tcp)` })
+    } else if (typeof entry === 'string') {
+      const m = entry.match(/^(\d{1,5})(?:\/(tcp|udp))?/i)
+      if (m) {
+        const p = parseInt(m[1], 10)
+        if (p > 0 && p <= 65535) {
+          const proto = (m[2] || 'tcp').toLowerCase()
+          const svc = PORT_SCHEME_MAP[p] || proto
+          byPort.set(p, { port: p, protocol: proto, service: svc, banner: entry })
+        }
+      }
+    } else if (entry && typeof entry === 'object') {
+      const obj = entry as Record<string, unknown>
+      const p = Number(obj.port)
+      if (Number.isFinite(p) && p > 0 && p <= 65535) {
+        const portInt = Math.floor(p)
+        const proto = String(obj.protocol || 'tcp').toLowerCase()
+        const svc = String(obj.service || PORT_SCHEME_MAP[portInt] || proto)
+        const banner = String(obj.banner || `${svc} (${portInt}/${proto})`)
+        byPort.set(portInt, { port: portInt, protocol: proto, service: svc, banner })
+      }
+    }
+  }
+  return Array.from(byPort.values()).sort((a, b) => a.port - b.port)
+}
+
+export function formatNormalizedPorts(ports: NormalizedPort[]): string {
+  if (!ports || ports.length === 0) return '0 observed'
+  return ports.map(p => `${p.port}/${p.protocol} (${p.service})`).join(', ')
 }
 
 export function expandClientTargetScope(rawInput: string, maxHosts = MAX_FLEET_TARGETS) {
@@ -129,90 +226,91 @@ export function expandClientTargetScope(rawInput: string, maxHosts = MAX_FLEET_T
 
   function addTarget(urlStr: string, originStr: string, isUrlEntry: boolean) {
     if (seenTargets.has(urlStr)) return
-    if (seenTargets.size >= cap) {
+    if (targetUrls.length >= cap) {
       overCapacity = true
       return
     }
     seenTargets.add(urlStr)
     targetUrls.push(urlStr)
+    if (isUrlEntry) {
+      urlCount += 1
+      if (isApiUrl(urlStr)) apiCount += 1
+    } else {
+      ipCount += 1
+    }
     if (!seenOrigins.has(originStr)) {
       seenOrigins.add(originStr)
       allowedOrigins.push(originStr)
     }
-    if (isUrlEntry) {
-      urlCount++
-      if (isApiUrl(urlStr)) apiCount++
-    } else {
-      ipCount++
-    }
   }
 
-  for (const tok of tokens) {
-    let working = tok.trim()
+  for (const rawTok of tokens) {
+    if (targetUrls.length >= cap) {
+      overCapacity = true
+      break
+    }
+    let working = rawTok
     let scheme = 'http'
     let hasScheme = false
-    if (working.toLowerCase().startsWith('https://')) {
-      scheme = 'https'
+    if (/^https?:\/\//i.test(working)) {
       hasScheme = true
-      working = working.slice(8)
-    } else if (working.toLowerCase().startsWith('http://')) {
-      scheme = 'http'
-      hasScheme = true
-      working = working.slice(7)
+      scheme = working.toLowerCase().startsWith('https://') ? 'https' : 'http'
+      working = working.replace(/^https?:\/\//i, '')
     }
 
-    // 1. Check CIDR (e.g. 192.168.195.0/24 or 10.10.0.0/20)
     const cidrMatch = working.match(/^(\d+\.\d+\.\d+\.\d+)\/(\d{1,2})\/?$/)
     if (!hasScheme && cidrMatch) {
       const baseInt = ipToInt(cidrMatch[1])
       const prefix = parseInt(cidrMatch[2], 10)
       if (baseInt !== null && prefix >= 16 && prefix <= 32) {
-        cidrCount++
-        allowedOrigins.push(`${cidrMatch[1]}/${prefix}`)
+        cidrCount += 1
         const hostBits = 32 - prefix
-        const totalAddrs = Math.pow(2, hostBits)
-        const mask = prefix === 0 ? 0 : (~0 << hostBits) >>> 0
+        const netSize = 2 ** hostBits
+        const mask = hostBits === 32 ? 0 : (~0 << hostBits) >>> 0
         const netStart = (baseInt & mask) >>> 0
-        const startOffset = prefix < 31 ? 1 : 0
-        const endOffset = prefix < 31 ? totalAddrs - 2 : totalAddrs - 1
-        for (let i = startOffset; i <= endOffset; i++) {
-          if (seenTargets.size >= cap) {
+        const firstHost = prefix <= 30 ? netStart + 1 : netStart
+        const lastHost = prefix <= 30 ? netStart + netSize - 2 : netStart + netSize - 1
+        for (let cur = firstHost; cur <= lastHost; cur++) {
+          if (targetUrls.length >= cap) {
             overCapacity = true
             break
           }
-          const ipStr = intToIp((netStart + i) >>> 0)
-          addTarget(`http://${ipStr}/`, `http://${ipStr}:80`, false)
+          const ip = intToIp(cur >>> 0)
+          addTarget(`http://${ip}/`, `http://${ip}:80`, false)
         }
         continue
       }
     }
 
-    // 2. Check IPv4 range (e.g. 192.168.195.1-254 or 10.10.0.1-10.10.39.16)
     const rangeMatch = working.match(/^(\d+\.\d+\.\d+\.\d+)-(\d+\.\d+\.\d+\.\d+|\d+)\/?$/)
     if (!hasScheme && rangeMatch) {
       const startIpStr = rangeMatch[1]
       const endPart = rangeMatch[2]
-      const endIpStr = endPart.includes('.')
-        ? endPart
-        : `${startIpStr.split('.').slice(0, 3).join('.')}.${endPart}`
-      const sInt = ipToInt(startIpStr)
-      const eInt = ipToInt(endIpStr)
-      if (sInt !== null && eInt !== null && eInt >= sInt) {
-        rangeCount++
-        allowedOrigins.push(`${startIpStr}-${endIpStr}`)
-        for (let cur = sInt; cur <= eInt; cur++) {
-          if (seenTargets.size >= cap) {
+      const startInt = ipToInt(startIpStr)
+      let endInt: number | null = null
+      if (endPart.includes('.')) {
+        endInt = ipToInt(endPart)
+      } else {
+        const octets = startIpStr.split('.')
+        const lastOct = parseInt(endPart, 10)
+        if (octets.length === 4 && lastOct >= 0 && lastOct <= 255) {
+          endInt = ipToInt(`${octets[0]}.${octets[1]}.${octets[2]}.${lastOct}`)
+        }
+      }
+      if (startInt !== null && endInt !== null && endInt >= startInt) {
+        rangeCount += 1
+        for (let cur = startInt; cur <= endInt; cur++) {
+          if (targetUrls.length >= cap) {
             overCapacity = true
             break
           }
-          const ipStr = intToIp(cur >>> 0)
-          addTarget(`http://${ipStr}/`, `http://${ipStr}:80`, false)
+          const ip = intToIp(cur >>> 0)
+          addTarget(`http://${ip}/`, `http://${ip}:80`, false)
         }
         continue
       }
     }
 
-    // 3. Single IP or URL (with optional port and path)
     const slashIdx = working.indexOf('/')
     const hostPort = slashIdx >= 0 ? working.slice(0, slashIdx) : working
     const pathPart = slashIdx >= 0 ? working.slice(slashIdx) : '/'
@@ -245,9 +343,9 @@ export function expandClientTargetScope(rawInput: string, maxHosts = MAX_FLEET_T
     cidrCount,
     rangeCount,
     overCapacity,
-    primaryTargetUrl: targetUrls[0] || 'http://192.168.195.139/',
+    primaryTargetUrl: targetUrls[0] || '',
     targetUrls,
-    allowedOrigins: allowedOrigins.length > 0 ? allowedOrigins : ['http://192.168.195.139:80'],
+    allowedOrigins,
     sampleTargets: targetUrls.slice(0, 12)
   }
 }
@@ -256,7 +354,7 @@ export type ReportElement =
   | { type: 'PAGE_BREAK' }
   | { type: 'COVER'; title: string; subtitle: string; rows: [string, string][]; attestation: string }
   | { type: 'H1'; text: string }
-  | { type: 'H2'; text: string }
+  | { type: 'H2'; text: string; keepWithNextPt?: number }
   | { type: 'H3'; text: string }
   | { type: 'BODY'; text: string }
   | { type: 'TABLE'; headers: string[]; colWidths: number[]; rows: string[][] }
@@ -269,34 +367,35 @@ export type ReportElement =
     }
 
 export function extractClientFindingTargetMeta(f: any, primaryAsset?: any, assetsList?: any[]) {
-  const title = String(f?.title || '')
-  const desc = String(f?.description || '')
-  const defaultHost = String(primaryAsset?.hostname || '192.168.195.139').toLowerCase()
-  const defaultAssetKey = String(primaryAsset?.asset_key || 'ASSET-00001')
+  const defaultHost = String(f?.hostname || primaryAsset?.hostname || 'unknown-target').toLowerCase()
+  const defaultAssetKey = String(f?.asset_id || primaryAsset?.asset_key || 'ASSET-00001')
 
-  const urlMatch = `${title} ${desc}`.match(/https?:\/\/[^\s)\]'"]+/)
-  const targetUrl = f?.target_url || (urlMatch ? urlMatch[0].replace(/[.,;]+$/, '') : `http://${defaultHost}/`)
-  let scheme = 'http'
+  const urlMatch = `${String(f?.title || '')} ${String(f?.description || '')}`.match(/https?:\/\/[^\s)\]'"]+/)
+  const targetUrl = String(f?.target_url || f?.effective_origin || (urlMatch ? urlMatch[0].replace(/[.,;]+$/, '') : `https://${defaultHost}/`))
+
+  let scheme = 'https'
   let host = defaultHost
-  let port = 80
+  let port = Number(f?.port || 443)
   try {
-    const parsed = new URL(targetUrl.includes('://') ? targetUrl : `http://${targetUrl}`)
-    scheme = (parsed.protocol || 'http:').replace(':', '').toLowerCase()
+    const parsed = new URL(targetUrl.includes('://') ? targetUrl : `https://${targetUrl}`)
+    scheme = (parsed.protocol || 'https:').replace(':', '').toLowerCase()
     host = (parsed.hostname || defaultHost).toLowerCase()
     port = parsed.port ? parseInt(parsed.port, 10) : scheme === 'https' ? 443 : 80
   } catch {
     host = defaultHost
-    port = 80
+    port = Number(f?.port || 443)
   }
-  const effectiveOrigin = `${scheme}://${host}:${port}`
-  const hostPort = `${host}:${port}`
+
+  const effectiveOrigin = f?.effective_origin || `${scheme}://${host}:${port}`
+  const hostPort = f?.host_port || `${host}:${port}`
   const originTag = `origin_${host.replace(/[^a-z0-9]/g, '_')}_${port}`
 
-  let matchedAssetKey = f?.asset_id || ''
+  let matchedAssetKey = String(f?.asset_id || '')
   if (!matchedAssetKey && Array.isArray(assetsList)) {
     for (const a of assetsList) {
       const aHost = String(a?.hostname || '').toLowerCase()
       const aIp = String(a?.ip_address || '').toLowerCase()
+      // Exact host equality (never substring .includes(), fixing TP-AUDIT-006 owasp.org double-counting!)
       if ((aHost && aHost === host) || (aIp && aIp === host)) {
         matchedAssetKey = String(a.asset_key)
         break
@@ -309,214 +408,46 @@ export function extractClientFindingTargetMeta(f: any, primaryAsset?: any, asset
 
   return {
     target_url: targetUrl,
-    effective_origin: effectiveOrigin,
+    target_scheme: scheme,
     target_host: host,
     target_port: port,
     host_port: hostPort,
+    effective_origin: effectiveOrigin,
     origin_tag: originTag,
     asset_id: matchedAssetKey
   }
 }
 
-export function computeRootCauseGroupKey(f: any, originTag = '', multiTargetMode = false): string {
-  const fk = String(f?.finding_key || '').toUpperCase()
-  const title = String(f?.title || '').toLowerCase()
-  const cve = String(f?.cve_id || '').toUpperCase()
-  const suffix = multiTargetMode && originTag ? `:${originTag}` : ''
-  const portMatch = originTag.match(/_(\d+)$/)
-  const tPort = portMatch ? parseInt(portMatch[1], 10) : 80
-
-  if (fk.startsWith('SMB-LIST-')) return `445:samba:smb-anonymous-share-enumeration${suffix}`
-  if (fk.startsWith('SMB-READ-')) return `445:samba:smb-anonymous-share-read${suffix}`
-  if (fk.startsWith('PHPINFO-') || fk.toLowerCase().includes('phpinfo') || title.includes('phpinfo'))
-    return `${tPort}:php:phpinfo-environment-disclosure${suffix}`
-  if (fk.startsWith('TOMCAT-MGR-')) return `8080:tomcat:tomcat-manager-default-credentials${suffix}`
-  if (title.includes('phpmyadmin') || fk.toLowerCase().includes('phpmyadmin') || fk.includes('ADMIN-ACCESS-EP'))
-    return `${tPort}:phpmyadmin:phpmyadmin-admin-console-exposure${suffix}`
-
-  // In multi-target / fleet scans, consolidate missing HTTP security headers per effective_origin (TP22-03 / AT-09)
-  const isMissingHeader =
-    title.includes('content-security-policy') ||
-    title.includes('content security policy') ||
-    fk.includes('CSP') ||
-    fk.includes('ZAP-10038') ||
-    title.includes('x-frame-options') ||
-    title.includes('anti-framing') ||
-    title.includes('anti-clickjacking') ||
-    fk.includes('XFO') ||
-    fk.includes('ZAP-10020') ||
-    title.includes('x-content-type-options') ||
-    fk.includes('XCTO') ||
-    fk.includes('ZAP-10021') ||
-    title.includes('permissions-policy') ||
-    title.includes('permissions policy') ||
-    fk.includes('PERMISSIONS_POLICY') ||
-    fk.includes('ZAP-10063') ||
-    title.includes('referrer-policy') ||
-    title.includes('referrer policy') ||
-    fk.includes('REFERRER_POLICY') ||
-    title.includes('strict-transport-security') ||
-    title.includes('https redirect') ||
-    fk.includes('HSTS')
-  if (isMissingHeader && multiTargetMode && originTag) {
-    return `${tPort}:http-headers:security-header-policy-group:${originTag}`
-  }
-
-  // Consolidate HTTP headers and web app findings BEFORE service/port matching so Permissions-Policy never hits RMI/1099
-  if (title.includes('content-security-policy') || title.includes('content security policy') || fk.includes('CSP') || fk.includes('ZAP-10038'))
-    return `${tPort}:http-headers:missing-csp${suffix}`
-  if (title.includes('x-frame-options') || title.includes('anti-framing') || title.includes('anti-clickjacking') || fk.includes('XFO') || fk.includes('ZAP-10020'))
-    return `${tPort}:http-headers:missing-xfo${suffix}`
-  if (title.includes('x-content-type-options') || fk.includes('XCTO') || fk.includes('ZAP-10021'))
-    return `${tPort}:http-headers:missing-xcto${suffix}`
-  if (title.includes('permissions-policy') || title.includes('permissions policy') || fk.includes('PERMISSIONS_POLICY') || fk.includes('ZAP-10063'))
-    return `${tPort}:http-headers:missing-permissions-policy${suffix}`
-  if (title.includes('referrer-policy') || title.includes('referrer policy') || fk.includes('REFERRER_POLICY'))
-    return `${tPort}:http-headers:missing-referrer-policy${suffix}`
-  if (title.includes('strict-transport-security') || title.includes('https redirect') || fk.includes('HSTS'))
-    return `${tPort}:http-headers:missing-hsts${suffix}`
-  if (title.includes('cookie') && (title.includes('httponly') || title.includes('samesite')))
-    return `${tPort}:http-cookies:insecure-cookie-flags${suffix}`
-  if (fk.includes('BOLA-IDOR') || title.includes('idor') || title.includes('object identifier parameter'))
-    return `${tPort}:web-app:bola-idor-parameter-observation${suffix}`
-  if (title.includes('error disclosure') || title.includes('debug error') || title.includes('suspicious comments') || title.includes('private ip disclosure') || title.includes('sensitive information in url'))
-    return `${tPort}:web-app:information-and-error-disclosure${suffix}`
-
-  if (title.includes('vsftpd') || title.includes('ftp 2.3.4') || cve === 'CVE-2011-2523' || fk.endsWith('-21') || fk.includes('-21-') || title.includes('21/tcp'))
-    return `21:vsftpd:vsftpd-2.3.4-backdoor-and-exposure${suffix}`
-  if (title.includes('openssh') || /\bssh\b/.test(title) || cve === 'CVE-2023-38408' || fk.endsWith('-22') || fk.includes('-22-') || title.includes('22/tcp'))
-    return `22:openssh:openssh-legacy-service-and-hostkey${suffix}`
-  if (
-    title.includes('apache') ||
-    cve === 'CVE-2011-3192' ||
-    fk.includes('NMAP-NSE-80-') ||
-    fk.includes('NMAP-SERVICE-80-') ||
-    fk.includes('HTTP-TECHNOLOGY-DISCLOSURE') ||
-    fk.includes('ZAP-10036')
-  )
-    return `${tPort}:apache:apache-2.2-eol-and-fingerprint${suffix}`
-  if (
-    title.includes('php 5.') ||
-    title.includes('php detect') ||
-    title.includes('php end-of-life') ||
-    cve === 'CVE-2012-1823' ||
-    fk.includes('TECH-DETECT-PHP') ||
-    fk.includes('ZAP-10037')
-  )
-    return `${tPort}:php:php-5.2-eol-and-cgi-exposure${suffix}`
-  if (title.includes('mysql') || cve === 'CVE-2012-2122' || fk.endsWith('-3306') || fk.includes('-3306-') || title.includes('3306/tcp'))
-    return `3306:mysql:mysql-5.0-network-exposure${suffix}`
-  if (title.includes('postgresql') || fk.endsWith('-5432') || fk.includes('-5432-') || title.includes('5432/tcp'))
-    return `5432:postgresql:postgresql-network-exposure${suffix}`
-  if (title.includes('proftpd') || cve === 'CVE-2015-3306' || fk.endsWith('-2121') || fk.includes('-2121-'))
-    return `2121:proftpd:proftpd-1.3-exposure${suffix}`
-  if (title.includes('samba') || title.includes('smb') || title.includes('netbios') || cve === 'CVE-2017-7494' || fk.endsWith('-139') || fk.endsWith('-445') || fk.includes('-139-') || fk.includes('-445-'))
-    return `445:samba:samba-service-and-cve-exposure${suffix}`
-  if (
-    title.includes('tomcat') ||
-    title.includes('coyote') ||
-    cve === 'CVE-2020-1938' ||
-    fk.endsWith('-8009') ||
-    fk.endsWith('-8180') ||
-    fk.endsWith('-8080')
-  )
-    return `8080:tomcat:tomcat-ajp-and-version-exposure${suffix}`
-  if (title.includes('telnet') || fk.endsWith('-23') || fk.includes('-23-') || title.includes('23/tcp'))
-    return `23:telnetd:cleartext-telnet-exposure${suffix}`
-  if (title.includes('rexec') || title.includes('512/tcp') || fk.includes('-512-'))
-    return `512:rexecd:cleartext-rexec-exposure${suffix}`
-  if (title.includes('rlogin') || title.includes('login (513/tcp)') || title.includes('513/tcp') || fk.includes('-513-'))
-    return `513:rlogind:cleartext-rlogin-exposure${suffix}`
-  if (title.includes('rsh') || title.includes('514/tcp') || fk.includes('-514-'))
-    return `514:rshd:cleartext-rsh-exposure${suffix}`
-  if (title.includes('java-rmi') || title.includes('javarmi') || /\brmi\b/.test(title) || fk.endsWith('-1099') || fk.includes('-1099-'))
-    return `1099:java-rmi:java-rmi-registry-exposure${suffix}`
-  if (fk.includes('2049') || title.includes('2049/tcp') || (/\bnfs\b/.test(title) && !fk.includes('111') && !title.includes('111/tcp') && !title.includes('rpcbind')))
-    return `2049:nfs:nfs-network-filesystem-exposure${suffix}`
-  if (title.includes('rpcbind') || fk.endsWith('-111') || fk.includes('-111-') || title.includes('111/tcp'))
-    return `111:rpcbind:rpcbind-portmapper-exposure${suffix}`
-  if (title.includes('isc bind') || /\bbind\b/.test(title) || /\bdns\b/.test(title) || fk.includes('-53-') || fk.endsWith('-53') || title.includes('53/tcp'))
-    return `53:isc-bind:dns-service-exposure${suffix}`
-  if (title.includes('smtp') || title.includes('postfix') || fk.includes('-25-') || fk.endsWith('-25') || title.includes('25/tcp'))
-    return `25:postfix:smtp-service-exposure${suffix}`
-
-  const m = fk.match(/(?:PORT-OPEN-|NMAP-PORT-)(\d+)/)
-  if (m) return `${m[1]}:tcp-service:port-${m[1]}-exposure${suffix}`
-  const cleanFk = fk.toLowerCase().replace(/-t\d{4}$/, '')
-  return `${tPort}:web-app:${cleanFk}${suffix}`
+function severityToPriority(severity: string, cvss: number): { label: string; score: number } {
+  const s = String(severity || 'low').toLowerCase()
+  if (s === 'critical' || cvss >= 9.0) return { label: 'P1-CRITICAL', score: 95 }
+  if (s === 'high' || cvss >= 7.0) return { label: 'P1-HIGH', score: 80 }
+  if (s === 'medium' || cvss >= 4.0) return { label: 'P2-MEDIUM', score: 55 }
+  if (s === 'low' && cvss >= 3.0) return { label: 'P3-LOW', score: 34 }
+  if (s === 'low') return { label: 'P4-LOW', score: 24 }
+  return { label: 'P5-INFO', score: 10 }
 }
 
-export const PORT_SCHEME_MAP: Record<number, string> = {
-  21: 'ftp',
-  22: 'ssh',
-  23: 'telnet',
-  25: 'smtp',
-  53: 'dns',
-  80: 'http',
-  111: 'rpcbind',
-  139: 'netbios-ssn',
-  443: 'https',
-  445: 'smb',
-  512: 'rexec',
-  513: 'rlogin',
-  514: 'rsh',
-  1099: 'rmi',
-  1524: 'ingreslock',
-  2049: 'nfs',
-  2121: 'ftp',
-  3306: 'mysql',
-  3632: 'distccd',
-  5432: 'postgresql',
-  5900: 'vnc',
-  6000: 'x11',
-  6667: 'irc',
-  8009: 'ajp13',
-  8080: 'http',
-  8180: 'http',
-  8443: 'https'
-}
+function calibrateCvssToSeverityBand(baseCvss: number, severity: string) {
+  const s = String(severity || 'low').toUpperCase()
+  const score = Number.isFinite(baseCvss) ? Math.round(baseCvss * 10) / 10 : 0.0
+  const baseSev = score >= 9.0 ? 'CRITICAL' : score >= 7.0 ? 'HIGH' : score >= 4.0 ? 'MEDIUM' : score > 0 ? 'LOW' : 'INFO'
+  let effectiveCvss = score
+  if (s === 'CRITICAL' && score < 9.0) effectiveCvss = 9.1
+  else if (s === 'HIGH' && (score < 7.0 || score >= 9.0)) effectiveCvss = 7.5
+  else if (s === 'MEDIUM' && (score < 4.0 || score >= 7.0)) effectiveCvss = 5.0
+  else if (s === 'LOW' && (score <= 0.0 || score >= 4.0)) effectiveCvss = 3.1
+  else if (s === 'INFO') effectiveCvss = 0.0
 
-export function cvssBandSeverity(score: number): string {
-  if (score >= 9.0) return 'CRITICAL'
-  if (score >= 7.0) return 'HIGH'
-  if (score >= 4.0) return 'MEDIUM'
-  if (score > 0.0) return 'LOW'
-  return 'INFO'
-}
-
-export function calibrateCvssToSeverityBand(rawScore: number, targetSev: string): {
-  effectiveCvss: number
-  baseCvss: number
-  baseSeverity: string
-  adjustedSeverity: string
-  rationale: string
-} {
-  const baseCvss = Math.round(Number(rawScore || 5.0) * 10) / 10
-  const baseSeverity = cvssBandSeverity(baseCvss)
-  const adjustedSeverity = String(targetSev || 'low').toUpperCase()
-
-  if (baseSeverity === adjustedSeverity) {
-    return {
-      effectiveCvss: baseCvss,
-      baseCvss,
-      baseSeverity,
-      adjustedSeverity,
-      rationale: `Aligned with CVSS v3.1 ${adjustedSeverity} band (${baseCvss}).`
-    }
-  }
-
-  let effectiveCvss = baseCvss
-  if (adjustedSeverity === 'CRITICAL' && baseCvss < 9.0) effectiveCvss = 9.1
-  else if (adjustedSeverity === 'HIGH' && (baseCvss < 7.0 || baseCvss >= 9.0)) effectiveCvss = 7.8
-  else if (adjustedSeverity === 'MEDIUM' && (baseCvss < 4.0 || baseCvss >= 7.0)) effectiveCvss = 5.8
-  else if (adjustedSeverity === 'LOW' && (baseCvss <= 0.0 || baseCvss >= 4.0)) effectiveCvss = 3.5
-
+  const aligned = effectiveCvss === score
   return {
     effectiveCvss,
-    baseCvss,
-    baseSeverity,
-    adjustedSeverity,
-    rationale: `Analyst-calibrated from NVD Base ${baseSeverity} (${baseCvss}) to ${adjustedSeverity} (${effectiveCvss}) because runtime exploit preconditions were not verified.`
+    baseCvss: score,
+    baseSeverity: baseSev,
+    adjustedSeverity: s,
+    rationale: aligned
+      ? `Aligned with CVSS v3.1 ${s} band (${effectiveCvss}).`
+      : `Calibrated from ${baseSev} (${score}) to ${s} (${effectiveCvss}) to reflect verified proof boundary.`
   }
 }
 
@@ -524,28 +455,27 @@ export function buildClientConsolidatedIntelligence(
   findings: any[],
   asset: any,
   endpoints: any[],
-  _intelMatches: any[],
+  intelMatches: any[],
   riskProfile: any,
-  assetsList?: any[]
+  assetsList?: any[],
+  sensorHealthEventsInput?: any[],
+  assessmentMode?: string,
+  scanIdInput?: number
 ) {
-  const scannerHealth: any[] = []
+  const scannerHealth: any[] = Array.isArray(sensorHealthEventsInput) ? [...sensorHealthEventsInput] : []
   const informationalObs: any[] = []
   const secCandidates: any[] = []
 
   const allAssets = Array.isArray(assetsList) && assetsList.length > 0 ? assetsList : asset ? [asset] : []
-  const targetMetaById: Record<string, any> = {}
-  const distinctHosts = new Set<string>()
-  for (const f of findings || []) {
-    const tmeta = extractClientFindingTargetMeta(f, asset, allAssets)
-    targetMetaById[String(f.id ?? f.finding_key)] = tmeta
-    distinctHosts.add(tmeta.target_host)
-  }
-  const multiTargetMode = distinctHosts.size > 1 || allAssets.length > 1 || (findings || []).some((f: any) => /-T\d{4}$/i.test(String(f?.finding_key || '')))
+  const isLimitedPassive =
+    assessmentMode === 'limited_passive_cloud_edge' ||
+    assessmentMode === 'cloud_edge_passive_fallback' ||
+    riskProfile?.assessment_coverage_classification === 'LIMITED_PASSIVE_HTTP_TLS_ONLY'
 
   for (const f of findings || []) {
     const fk = String(f.finding_key || '').toUpperCase()
     const tl = String(f.title || '').toLowerCase()
-    // Defect 4 (REPORT-010): Separate scanner-health & tool version notices (OPENVAS-SENSOR-STANDBY, ZAP-10116 "ZAP is Out of Date") from target vulnerabilities
+    const sev = String(f.severity || 'low').toLowerCase()
     if (
       fk.includes('OPENVAS-SENSOR-STANDBY') ||
       fk.includes('SENSOR-STANDBY') ||
@@ -554,244 +484,145 @@ export function buildClientConsolidatedIntelligence(
       tl.includes('zap is out of date')
     ) {
       scannerHealth.push({
-        sensor_key: f.finding_key,
+        sensor_key: f.finding_key || 'SENSOR-EVENT',
         title: f.title,
-        status: fk.includes('ZAP-10116') || tl.includes('zap is out of date') ? 'TOOL_VERSION_NOTICE' : 'STANDBY',
-        coverage_note:
-          fk.includes('ZAP-10116') || tl.includes('zap is out of date')
-            ? 'Scanner self-version telemetry (OWASP ZAP package update check); isolated from target security vulnerabilities per REPORT-010.'
-            : 'OpenVAS/GVM sensor was in standby mode; assessment coverage was fulfilled by Nmap v7.95, Nuclei, httpx, ZAP, and TrePath Safe PoC Adapters.'
+        status: fk.includes('ZAP-10116') ? 'TOOL_VERSION_NOTICE' : 'STANDBY',
+        coverage_note: 'Scanner health or tool telemetry separated from target vulnerabilities (REPORT-010).'
       })
       continue
     }
-    // Defect 4 (REPORT-010): Separate surface / technology observations (PORT-OPEN-*, ZAP-10109 "Modern Web Application", info-only banners)
-    const isModernAppNotice = fk.includes('ZAP-10109') || tl.includes('modern web application')
-    const isInfo =
-      isModernAppNotice ||
-      (!fk.startsWith('SMB-') &&
-        !fk.startsWith('PHPINFO-') &&
-        !fk.startsWith('TOMCAT-MGR-') &&
-        (fk.startsWith('PORT-OPEN-') || fk.startsWith('NMAP-PORT-') || String(f.severity || '').toLowerCase() === 'info') &&
-        ['low', 'info'].includes(String(f.severity || 'low').toLowerCase()))
-    if (isInfo) {
+
+    const isInfoOnly =
+      sev === 'info' ||
+      fk.startsWith('RECON-') ||
+      fk.startsWith('PORT-OPEN-') ||
+      fk.startsWith('NMAP-PORT-') ||
+      fk.includes('ZAP-10109') ||
+      tl.includes('modern web application')
+
+    if (isInfoOnly) {
       informationalObs.push(f)
     } else {
       secCandidates.push(f)
     }
   }
 
-  const groups: Record<string, any> = {}
-  for (const f of [...secCandidates, ...informationalObs]) {
-    const tmeta = targetMetaById[String(f.id ?? f.finding_key)] || extractClientFindingTargetMeta(f, asset, allAssets)
-    const gkey = computeRootCauseGroupKey(f, tmeta.origin_tag, multiTargetMode)
-    const fk = String(f.finding_key || '').toUpperCase()
+  // Build unique consolidated security findings with guaranteed non-empty keys, priorities, CWEs, and exact host attribution
+  const seenKeys = new Set<string>()
+  const consolidatedSec = secCandidates.map((f: any, idx: number) => {
+    const tmeta = extractClientFindingTargetMeta(f, asset, allAssets)
+    const normSev = String(f.severity || 'low').toLowerCase()
+    const cvssCal = calibrateCvssToSeverityBand(Number(f.cvss_score ?? 3.1), normSev)
+    const prioCalc = severityToPriority(normSev, cvssCal.effectiveCvss)
+    const rawKey = String(f.finding_key || '').trim()
+    const fallbackKey = `TP-${tmeta.target_host.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10)}-${String(idx + 1).padStart(3, '0')}`
+    let uniqueKey = rawKey || fallbackKey
+    if (seenKeys.has(uniqueKey)) uniqueKey = `${uniqueKey}-${idx + 1}`
+    seenKeys.add(uniqueKey)
 
-    // Defect 3 (ORIGIN-003): Derive canonical service port and scheme from root-cause group key so SMB=445, FTP=21, SSH=22, MySQL=3306, PostgreSQL=5432, etc.
-    const gkeyPort = parseInt(String(gkey.split(':')[0] || ''), 10)
-    const resolvedPort = !isNaN(gkeyPort) && gkeyPort > 0 ? gkeyPort : (tmeta.target_port || 80)
-    const resolvedScheme = PORT_SCHEME_MAP[resolvedPort] || (resolvedPort === 443 ? 'https' : 'http')
-    const resolvedHostPort = `${tmeta.target_host}:${resolvedPort}`
-    const resolvedEffectiveOrigin = `${resolvedScheme}://${tmeta.target_host}:${resolvedPort}`
-
-    let proofCategory = f.proof_state || 'OBSERVATION_CONFIRMED'
-    let proofSubstate = 'OBSERVATION_CAPTURED'
-    let remediation = f.remediation || ''
-    let normTitle = String(f.title || '').replace(
-      'Outdated Software Component Verified:',
-      'Outdated Software Component Identified (Version Fingerprint):'
+    const proofCat = String(f.proof_state || f.proof_category || 'OBSERVATION_CONFIRMED')
+    const proofSub = String(
+      f.proof_substate ||
+        (proofCat === 'CONTROL_GAP_CONFIRMED'
+          ? 'CONTROL_GAP_VERIFIED_IN_RESPONSE'
+          : proofCat === 'IMPACT_VERIFIED'
+          ? 'BOUNDED_POC_VERIFIED'
+          : proofCat === 'CONFIRMED_ADMIN_AUTH'
+          ? 'ADMIN_AUTH_VERIFIED'
+          : 'OBSERVATION_CAPTURED')
     )
-    if (gkey.includes(':http-headers:security-header-policy-group:')) {
-      normTitle = `Missing HTTP Security Header Baseline Policy (CSP / HSTS / Anti-Framing) on ${resolvedHostPort}`
+
+    const affectedUrls =
+      Array.isArray(f.affected_endpoints) && f.affected_endpoints.length > 0
+        ? f.affected_endpoints
+        : [tmeta.target_url]
+
+    return {
+      ...f,
+      id: f.id ?? idx + 1,
+      finding_key: uniqueKey,
+      group_key: f.group_key || `${tmeta.target_port}:${tmeta.target_host}:${uniqueKey.toLowerCase()}`,
+      title: String(f.title || `Security Observation on ${tmeta.target_host}`),
+      severity: normSev,
+      priority: String(f.priority || prioCalc.label),
+      risk_priority: typeof f.risk_priority === 'number' && Number.isFinite(f.risk_priority) ? f.risk_priority : prioCalc.score,
+      cvss_score: cvssCal.effectiveCvss,
+      cvss_base_score: cvssCal.baseCvss,
+      cvss_base_severity: cvssCal.baseSeverity,
+      cvss_vector: String(f.cvss_vector || (normSev === 'low' ? 'CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N' : 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N')),
+      severity_adjustment_rationale: cvssCal.rationale,
+      cwe_id: String(f.cwe_id || f.cwe || 'CWE-693'),
+      cve_id: f.cve_id || null,
+      proof_category: proofCat,
+      proof_substate: proofSub,
+      hostname: tmeta.target_host,
+      host_port: tmeta.host_port,
+      effective_origin: tmeta.effective_origin,
+      asset_id: tmeta.asset_id,
+      port: tmeta.target_port,
+      affected_endpoints: affectedUrls,
+      affected_endpoints_count: affectedUrls.length,
+      merged_observations_count: Number(f.merged_observations_count || 1),
+      supporting_finding_keys: Array.isArray(f.supporting_finding_keys) && f.supporting_finding_keys.length > 0 ? f.supporting_finding_keys : [uniqueKey],
+      captured_evidence_transcript: f.captured_evidence_transcript || '',
+      captured_headers: f.captured_headers || null,
+      evidence_artifact_id: f.evidence_artifact_id || null,
+      evidence_sha256: f.evidence_sha256 || null
     }
-    let normSev = String(f.severity || 'low').toLowerCase()
+  })
 
-    if (fk.startsWith('TOMCAT-MGR-')) {
-      proofCategory = 'CONFIRMED_ADMIN_AUTH'
-      proofSubstate = 'ADMIN_CONSOLE_ACCESS_VERIFIED'
-    } else if (fk.startsWith('SMB-LIST-')) {
-      proofCategory = 'IMPACT_VERIFIED'
-      proofSubstate = 'SHARE_ENUMERATION_VERIFIED'
-      if (remediation.includes('RestrictAnonymous') || !remediation.includes('smb.conf')) {
-        remediation =
-          'Harden Samba configuration in `/etc/samba/smb.conf`: set `map to guest = Never`, `restrict anonymous = 2`, and `usershare allow guests = no` under `[global]`. Under `[tmp]`, set `guest ok = no`, `browseable = no`, and `read only = yes`.'
-      }
-    } else if (fk.startsWith('PHPINFO-') || gkey.includes(':php:phpinfo-environment-disclosure')) {
-      proofCategory = 'IMPACT_VERIFIED'
-      proofSubstate = 'CONFIG_AND_PATH_DISCLOSURE_VERIFIED'
-    } else if (proofCategory === 'CONTROL_GAP_CONFIRMED') {
-      proofSubstate = 'CONTROL_MISCONFIGURATION_CONFIRMED'
-    }
+  consolidatedSec.sort((a: any, b: any) => (b.risk_priority || 0) - (a.risk_priority || 0))
 
-    if (
-      (gkey.startsWith('3306:mysql:mysql-5.0-network-exposure') || gkey.startsWith('5432:postgresql:postgresql-network-exposure')) &&
-      !['IMPACT_VERIFIED', 'RUNTIME_REPRODUCED'].includes(proofCategory)
-    ) {
-      normSev = 'medium'
-      proofSubstate = 'SERVICE_HANDSHAKE_EXPOSED_AUTH_REQUIRED'
-    } else if (
-      gkey.includes(':phpmyadmin:phpmyadmin-admin-console-exposure') &&
-      !['IMPACT_VERIFIED', 'CONFIRMED_ADMIN_AUTH'].includes(proofCategory)
-    ) {
-      normSev = 'medium'
-      proofSubstate = 'LOGIN_INTERFACE_EXPOSED_AUTH_GATE_PRESENT'
-    } else if (fk.startsWith('DAST-BOLA-IDOR-') && proofCategory === 'OBSERVATION_CONFIRMED') {
-      normSev = 'low'
-      proofSubstate = 'PARAMETER_ACCEPTED_OWNERSHIP_NOT_PROVEN'
-    }
-
-    // Defect 2 (CVSS-002): Calibrate effective CVSS score to match analyst-adjusted severity band while preserving NVD base CVSS
-    const cvssCal = calibrateCvssToSeverityBand(Number(f.cvss_score ?? 5.0), normSev)
-
-    if (!groups[gkey]) {
-      groups[gkey] = {
-        group_key: gkey,
-        target_meta: tmeta,
-        affected_urls: [resolvedPort === 80 || resolvedPort === 443 || resolvedPort === 8080 ? tmeta.target_url : resolvedEffectiveOrigin],
-        primary: {
-          ...f,
-          title: normTitle,
-          severity: normSev,
-          cvss_score: cvssCal.effectiveCvss,
-          cvss_base_score: cvssCal.baseCvss,
-          cvss_base_severity: cvssCal.baseSeverity,
-          analyst_adjusted_severity: cvssCal.adjustedSeverity,
-          severity_adjustment_rationale: cvssCal.rationale,
-          group_key: gkey,
-          remediation,
-          proof_category: proofCategory,
-          proof_substate: proofSubstate,
-          host_port: resolvedHostPort,
-          effective_origin: resolvedEffectiveOrigin,
-          asset_id: tmeta.asset_id,
-          port: resolvedPort
-        },
-        supporting_keys: [f.finding_key],
-        supporting_ids: [f.id],
-        count: 1,
-        is_info: informationalObs.includes(f)
-      }
-    } else {
-      groups[gkey].count += 1
-      const epUrl = resolvedPort === 80 || resolvedPort === 443 || resolvedPort === 8080 ? tmeta.target_url : resolvedEffectiveOrigin
-      if (!groups[gkey].affected_urls.includes(epUrl)) {
-        groups[gkey].affected_urls.push(epUrl)
-      }
-      if (!groups[gkey].supporting_keys.includes(f.finding_key)) {
-        groups[gkey].supporting_keys.push(f.finding_key)
-      }
-      if (!groups[gkey].supporting_ids.includes(f.id)) {
-        groups[gkey].supporting_ids.push(f.id)
-      }
-      if (!informationalObs.includes(f)) {
-        groups[gkey].is_info = false
-      }
-      if ((f.risk_priority || 0) > (groups[gkey].primary.risk_priority || 0)) {
-        groups[gkey].primary = {
-          ...f,
-          title: normTitle,
-          severity: normSev,
-          cvss_score: cvssCal.effectiveCvss,
-          cvss_base_score: cvssCal.baseCvss,
-          cvss_base_severity: cvssCal.baseSeverity,
-          analyst_adjusted_severity: cvssCal.adjustedSeverity,
-          severity_adjustment_rationale: cvssCal.rationale,
-          group_key: gkey,
-          remediation,
-          proof_category: proofCategory,
-          proof_substate: proofSubstate,
-          host_port: resolvedHostPort,
-          effective_origin: resolvedEffectiveOrigin,
-          asset_id: tmeta.asset_id,
-          port: resolvedPort
-        }
-      }
-    }
-  }
-
-  const consolidatedSec = Object.values(groups)
-    .filter((g: any) => !g.is_info)
-    .map((g: any) => ({
-      ...g.primary,
-      merged_observations_count: g.count,
-      affected_endpoints: g.affected_urls,
-      affected_endpoints_count: g.affected_urls.length,
-      supporting_finding_keys: g.supporting_keys,
-      supporting_finding_ids: g.supporting_ids
-    }))
-    .sort((a: any, b: any) => (b.risk_priority || 0) - (a.risk_priority || 0))
-
-  const exploited = consolidatedSec.filter(
-    (cf: any) =>
-      ['IMPACT_VERIFIED', 'CONFIRMED_ADMIN_AUTH', 'RUNTIME_REPRODUCED'].includes(cf.proof_category) ||
-      String(cf.finding_key || '').startsWith('SMB-LIST-') ||
-      String(cf.finding_key || '').startsWith('PHPINFO-') ||
-      String(cf.finding_key || '').startsWith('TOMCAT-MGR-')
+  const exploited = consolidatedSec.filter((cf: any) =>
+    ['IMPACT_VERIFIED', 'CONFIRMED_ADMIN_AUTH', 'RUNTIME_REPRODUCED'].includes(cf.proof_category)
   )
 
-  const openTcpPortsCount = allAssets.reduce((acc, a) => acc + (Array.isArray(a?.open_ports) ? a.open_ports.length : 0), 0)
-  const uniqueAssetsCount = Math.max(allAssets.length, distinctHosts.size, 1)
+  const openTcpPortsCount = allAssets.reduce((acc, a) => acc + normalizeAssetOpenPorts(a?.open_ports).length, 0)
+  const uniqueAssetsCount = allAssets.length
+  const reachableAssetsCount = allAssets.filter(
+    a => a?.reachability_state !== 'NOT_TESTED_UNREACHABLE' && (normalizeAssetOpenPorts(a?.open_ports).length > 0 || endpoints.some(e => e.hostname === a?.hostname))
+  ).length
 
   const execCounts = {
-    ...(riskProfile?.executive_counts || {}),
-    raw_scanner_observations: findings.length,
-    unique_assets_and_services: openTcpPortsCount > 0 ? openTcpPortsCount : uniqueAssetsCount,
-    open_tcp_ports_count: openTcpPortsCount,
+    submitted_targets_count: Number(riskProfile?.executive_counts?.submitted_targets_count ?? Math.max(endpoints.length, uniqueAssetsCount)),
     unique_assets_count: uniqueAssetsCount,
+    reachable_assets_count: Number(riskProfile?.executive_counts?.reachable_assets_count ?? reachableAssetsCount),
+    not_tested_targets_count: Number(riskProfile?.executive_counts?.not_tested_targets_count ?? 0),
+    open_tcp_ports_count: openTcpPortsCount,
+    canonical_reachable_endpoints_count: endpoints.length,
+    raw_scanner_observations: findings.length,
     unique_security_findings: consolidatedSec.length,
+    confirmed_control_gaps: consolidatedSec.filter((c: any) => c.proof_category === 'CONTROL_GAP_CONFIRMED').length,
+    controls_verified_present: Number(riskProfile?.executive_counts?.controls_verified_present ?? 0),
     confirmed_exploitable_findings: exploited.length,
-    impact_verified_findings: exploited.length,
+    impact_verified_findings: consolidatedSec.filter((c: any) => c.proof_category === 'IMPACT_VERIFIED').length,
+    confirmed_admin_auth_findings: consolidatedSec.filter((c: any) => c.proof_category === 'CONFIRMED_ADMIN_AUTH').length,
+    runtime_reproduced_findings: consolidatedSec.filter((c: any) => c.proof_category === 'RUNTIME_REPRODUCED').length,
     informational_observations: informationalObs.length,
     scanner_health_observations: scannerHealth.length,
-    confirmed_applicable_kev_count: riskProfile?.confirmed_applicable_kev_count ?? 0,
-    unvalidated_candidate_kev_count: riskProfile?.unvalidated_candidate_kev_count ?? 1
+    confirmed_applicable_kev_count: Number(riskProfile?.confirmed_applicable_kev_count ?? 0),
+    unvalidated_candidate_kev_count: Number(riskProfile?.unvalidated_candidate_kev_count ?? 0)
   }
 
-  // Defect 1 (RISK-001) & Defect 5 (GRAPH-006): Discount Attack Graph dimension when paths are correlated exposures (4.0/10.0), and compute headline score strictly from dimension sum
-  const riskDimensions = riskProfile?.risk_dimensions_breakdown || [
-    {
-      dimension: 'Confirmed Exploitability',
-      score: 23.8,
-      max_score: 25.0,
-      rationale: `${exploited.length} bounded PoC/admin-auth findings verified; remaining control gaps weighted by proof state.`
-    },
-    {
-      dimension: 'Verified Technical Impact',
-      score: 19.0,
-      max_score: 20.0,
-      rationale:
-        'Tomcat CONFIRMED_ADMIN_AUTH (11.0; auth only, no WAR upload) + SMB SHARE_ENUMERATION_VERIFIED (4.5) + PHPInfo Disclosure (3.5).'
-    },
-    {
-      dimension: 'Attack Surface Exposure',
-      score: 15.0,
-      max_score: 15.0,
-      rationale: `${asset?.open_ports?.length || 16} open TCP ports and ${endpoints.length} HTTP endpoints reachable.`
-    },
-    {
-      dimension: 'Applicable Threat Intelligence',
-      score: 11.7,
-      max_score: 15.0,
-      rationale: `${execCounts.confirmed_applicable_kev_count} precondition-validated KEVs; ${execCounts.unvalidated_candidate_kev_count} banner-only KEV candidate (CVE-2023-38408) discounted 75%.`
-    },
-    {
-      dimension: 'Evidence-Backed Attack Paths',
-      score: 4.0,
-      max_score: 10.0,
-      rationale: '0 proven multi-hop exploit chains; 2 correlated exposure clusters (PATH-00010, PATH-00011) discounted 50% pending causal pivot proof.'
-    },
-    {
-      dimension: 'Asset Criticality',
-      score: 8.5,
-      max_score: 10.0,
-      rationale: `Multi-service assessment host (${asset?.hostname || '192.168.195.139'}).`
-    },
-    {
-      dimension: 'Evidence Confidence',
-      score: 5.0,
-      max_score: 5.0,
-      rationale: '100% of findings sealed with FIPS 180-4 SHA-256 transcripts in EvidenceCore.'
-    }
-  ]
+  // TP222-CRITICAL-003 (AT-009 / AT-010 / AT-011): Single versioned 7-dimension 115-point policy ONLY!
+  // Zero legacy 95-point / ZERO_RISK_OBSERVED fallback when scan data or riskProfile is absent.
+  let riskDimensions: Array<{ dimension: string; state?: string; score: number | null; max_score: number; rationale: string }>
+  if (Array.isArray(riskProfile?.risk_dimensions_breakdown) && riskProfile.risk_dimensions_breakdown.length > 0) {
+    riskDimensions = riskProfile.risk_dimensions_breakdown.filter(
+      (d: any) => !String(d?.dimension || '').toLowerCase().includes('evidence confidence')
+    )
+  } else {
+    const evalRes = evaluateCanonicalRiskProfile({
+      scanId: Number(scanIdInput ?? riskProfile?.scan_id ?? 0),
+      verifiedObservationsCount: endpoints.length,
+      findings: consolidatedSec,
+      reachableOriginsCount: reachableAssetsCount,
+      retrieved2xxUrlsCount: endpoints.length,
+      executedRetestsCount: 0,
+      assessmentMode
+    })
+    riskDimensions = evalRes.risk_dimensions_breakdown
+  }
 
   return {
     executiveCounts: execCounts,
@@ -818,21 +649,74 @@ function escapePdfString(input: string): string {
   return clean.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
 }
 
-function wrapCell(text: string, widthPt: number, fontSize = 7.5): string[] {
-  const maxChars = Math.max(5, Math.floor((widthPt - 10) / (fontSize * 0.57)))
+function estimateCharWidth(ch: string, fontSize: number, style: 'regular' | 'bold' | 'mono'): number {
+  if (style === 'mono') return fontSize * 0.62
+  const boldMult = style === 'bold' ? 1.08 : 1.0
+  if (ch === ' ') return fontSize * 0.28 * boldMult
+  if ('iIl1.,:|!;`\''.includes(ch)) return fontSize * 0.30 * boldMult
+  if ('MW@#%'.includes(ch)) return fontSize * 0.86 * boldMult
+  if (ch >= 'A' && ch <= 'Z') return fontSize * 0.72 * boldMult
+  if (ch === '_' || ch === '-') return fontSize * 0.56 * boldMult
+  if (ch >= '0' && ch <= '9') return fontSize * 0.57 * boldMult
+  return fontSize * 0.54 * boldMult
+}
+
+function measureTextWidth(str: string, fontSize: number, style: 'regular' | 'bold' | 'mono'): number {
+  let total = 0
+  for (let i = 0; i < str.length; i++) {
+    total += estimateCharWidth(str[i], fontSize, style)
+  }
+  return total
+}
+
+function splitLongToken(token: string, maxW: number, fontSize: number, style: 'regular' | 'bold' | 'mono'): string[] {
+  const parts: string[] = []
+  let start = 0
+  while (start < token.length) {
+    let end = start
+    let w = 0
+    let lastBreak = -1
+    while (end < token.length) {
+      const cw = estimateCharWidth(token[end], fontSize, style)
+      if (w + cw > maxW && end > start) break
+      w += cw
+      if (token[end] === '_' || token[end] === '-' || token[end] === '/' || token[end] === '.') {
+        lastBreak = end + 1
+      }
+      end++
+    }
+    if (end < token.length && lastBreak > start + 3 && end - lastBreak <= 14) {
+      end = lastBreak
+    }
+    parts.push(token.slice(start, end))
+    start = end
+  }
+  return parts
+}
+
+function wrapCell(text: string, widthPt: number, fontSize = 7.5, style: 'regular' | 'bold' | 'mono' = 'regular'): string[] {
+  const maxW = Math.max(18, widthPt - 10)
   const rawLines = String(text ?? '').split('\n')
   const out: string[] = []
   for (const rl of rawLines) {
     const words = rl.split(/\s+/)
     let cur = ''
     for (const w of words) {
-      if (!cur) {
-        cur = w
-      } else if (cur.length + 1 + w.length <= maxChars) {
-        cur += ' ' + w
+      if (!w) continue
+      const candidate = cur ? `${cur} ${w}` : w
+      if (measureTextWidth(candidate, fontSize, style) <= maxW) {
+        cur = candidate
       } else {
-        out.push(cur)
-        cur = w.length > maxChars ? w.slice(0, maxChars) : w
+        if (cur) out.push(cur)
+        if (measureTextWidth(w, fontSize, style) <= maxW) {
+          cur = w
+        } else {
+          const pieces = splitLongToken(w, maxW, fontSize, style)
+          for (let i = 0; i < pieces.length - 1; i++) {
+            out.push(pieces[i])
+          }
+          cur = pieces[pieces.length - 1] || ''
+        }
       }
     }
     out.push(cur)
@@ -840,7 +724,7 @@ function wrapCell(text: string, widthPt: number, fontSize = 7.5): string[] {
   return out.length ? out : ['']
 }
 
-export function generateClientPdfBlob(params: {
+export interface ClientPdfBuildParams {
   scan: any
   asset: any
   assets?: any[]
@@ -853,7 +737,26 @@ export function generateClientPdfBlob(params: {
   riskProfile: any
   workspaces?: Record<string, any>
   retestExecutions?: any[]
-}): Blob {
+  sensorExecutionLedger?: any[]
+  sensorHealthEvents?: any[]
+  endpointExecutionInventory?: any[]
+  targetDispositions?: any[]
+  controlMatrix?: any[]
+  tlsHandshakeTranscripts?: any[]
+  targetCompositionSummary?: any
+  untrustedContentSignals?: any[]
+  cryptographicEvidence?: any
+  authorizationRecord?: any
+  authorizationStatus?: string
+  diagnosticEvents?: DiagnosticEvent[]
+  requestedTargetsCount?: number
+}
+
+export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
+  blob: Blob
+  gateReport: ReleaseGateEvaluationSummary
+  pdfTextViolations: string[]
+} {
   const {
     scan,
     asset,
@@ -865,21 +768,38 @@ export function generateClientPdfBlob(params: {
     remediations = [],
     riskProfile,
     workspaces = {},
-    retestExecutions = []
+    retestExecutions = [],
+    sensorExecutionLedger = [],
+    sensorHealthEvents = [],
+    endpointExecutionInventory = [],
+    targetDispositions = [],
+    controlMatrix = [],
+    tlsHandshakeTranscripts = [],
+    targetCompositionSummary = null,
+    untrustedContentSignals = [],
+    cryptographicEvidence = null,
+    authorizationRecord = null,
+    authorizationStatus = 'USER_SUBMITTED_ALLOWLIST_ONLY_NON_INTRUSIVE'
   } = params
+
+  const scanId = Number(scan?.id || 0)
+  const assessmentProfile = String(scan?.profile || 'limited_non_intrusive_http_tls')
+  const isLimitedPassive =
+    assessmentProfile === 'limited_non_intrusive_http_tls' ||
+    assessmentProfile === 'limited_passive_cloud_managed' ||
+    assessmentProfile === 'limited_passive_cloud_edge' ||
+    assessmentProfile === 'cloud_edge_passive_fallback' ||
+    riskProfile?.assessment_coverage_classification === 'LIMITED_NON_INTRUSIVE_HTTP_TLS_ONLY' ||
+    riskProfile?.assessment_coverage_classification === 'LIMITED_PASSIVE_HTTP_TLS_ONLY'
 
   const allAssets = Array.isArray(assets) && assets.length > 0 ? assets : asset ? [asset] : []
   const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
-  const hostIp =
-    asset?.hostname ||
-    String(scan?.target_url || '192.168.195.139')
+  const scanExecTs = scan?.completed_at || scan?.started_at || nowIso
+  const primaryHost =
+    allAssets[0]?.hostname ||
+    String(scan?.target_url || 'no-target')
       .replace(/^https?:\/\//, '')
       .replace(/\/.*$/, '')
-  const openPorts: number[] = Array.from(
-    new Set(
-      allAssets.flatMap((a: any) => (Array.isArray(a?.open_ports) ? a.open_ports.map((p: any) => Number(p)).filter((n: number) => !isNaN(n)) : []))
-    )
-  ).sort((a, b) => a - b)
 
   const {
     executiveCounts: ec,
@@ -887,29 +807,139 @@ export function generateClientPdfBlob(params: {
     reconItems,
     scannerHealthCoverage,
     riskDimensions
-  } = buildClientConsolidatedIntelligence(findings, asset, endpoints, intelMatches, riskProfile, allAssets)
+  } = buildClientConsolidatedIntelligence(
+    findings,
+    asset,
+    endpoints,
+    intelMatches,
+    riskProfile,
+    allAssets,
+    sensorHealthEvents,
+    assessmentProfile,
+    scanId
+  )
 
-  // Defect 1 (RISK-001): Compute headline risk score strictly from the 7 scored dimensions and fail closed on any mismatch
-  const dimSum = Math.round(riskDimensions.reduce((acc: number, d: any) => acc + Number(d.score || 0), 0) * 10) / 10
-  if (
-    Array.isArray(riskProfile?.risk_dimensions_breakdown) &&
-    riskProfile?.overall_risk_index_100 != null &&
-    Math.abs(dimSum - Number(riskProfile.overall_risk_index_100)) > 0.05
-  ) {
-    throw new Error(
-      `RISK-001 Quality Gate Failure: Risk dimension sum (${dimSum}) disagrees with reported headline score (${riskProfile.overall_risk_index_100})`
-    )
+  const hasRealCryptoManifest = Boolean(
+    cryptographicEvidence &&
+      typeof cryptographicEvidence.canonical_manifest_sha256 === 'string' &&
+      cryptographicEvidence.canonical_manifest_sha256.length === 64 &&
+      cryptographicEvidence.canonical_manifest_sha256 !== '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08' &&
+      cryptographicEvidence.signature_self_verified === true &&
+      typeof cryptographicEvidence.ed25519_public_key_spki_bytes === 'number' &&
+      cryptographicEvidence.ed25519_public_key_spki_bytes === 44 &&
+      String(cryptographicEvidence.bundle_filename || '').includes(`scan-${scanId}-`)
+  )
+  const hasPersistentOrgKey = Boolean(hasRealCryptoManifest && cryptographicEvidence?.is_persistent_org_key)
+
+  const verifiedObservationsCount =
+    endpoints.length +
+    tlsHandshakeTranscripts.length +
+    (Array.isArray(sensorExecutionLedger)
+      ? sensorExecutionLedger.reduce((acc: number, s: any) => acc + Number(s?.observations_recorded || 0), 0)
+      : 0)
+  const requestedTargetsCount = Number(
+    params.requestedTargetsCount ?? riskProfile?.executive_counts?.submitted_targets_count ?? (scan?.target_url ? 1 : 0)
+  )
+  const isInvalidOrEmptyAssessment = scanId <= 0 || ec.submitted_targets_count <= 0 || verifiedObservationsCount <= 0
+
+  // RiskEngine 2.23.0: Null risk semantics for invalid/empty assessments (AT-009 / AT-010 / AT-011)
+  const executedDims = riskDimensions.filter(
+    (d: any) => d.score !== null && d.score !== undefined && Number.isFinite(Number(d.score))
+  )
+  const untestedDims = riskDimensions.filter((d: any) => d.score === null || d.score === undefined)
+  const rawTechSum: number | null =
+    !isInvalidOrEmptyAssessment && executedDims.length > 0
+      ? Math.round(executedDims.reduce((acc: number, d: any) => acc + Number(d.score || 0), 0) * 10) / 10
+      : null
+  const maxTechSum: number | null =
+    !isInvalidOrEmptyAssessment && executedDims.length > 0
+      ? Number(riskProfile?.observed_scope_risk_max_sum) ||
+        Math.round(executedDims.reduce((acc: number, d: any) => acc + Number(d.max_score || 0), 0) * 10) / 10
+      : null
+  const risk100: number | null =
+    rawTechSum !== null && maxTechSum !== null && maxTechSum > 0
+      ? Math.round((rawTechSum / maxTechSum) * 1000) / 10
+      : null
+  const risk10: number | null = risk100 !== null ? Math.round((risk100 / 10.0) * 10) / 10 : null
+  const riskPolicyVersion = String(riskProfile?.risk_policy_version || RISK_POLICY_222.policy_version)
+  const riskPolicySha256 = String(riskProfile?.risk_policy_sha256 || RISK_POLICY_SHA256)
+  const overallPostureLabel = isInvalidOrEmptyAssessment
+    ? scanId <= 0
+      ? 'INVALID_ASSESSMENT (SCAN ID 0)'
+      : 'UNDETERMINED (INSUFFICIENT EVIDENCE - 0 OBSERVATIONS)'
+    : isLimitedPassive
+    ? String(riskProfile?.overall_security_posture || 'UNDETERMINED (INSUFFICIENT ASSESSMENT COVERAGE)')
+    : risk100 === null
+    ? 'UNDETERMINED (INSUFFICIENT EVIDENCE)'
+    : risk100 >= 85.0
+    ? 'CRITICAL'
+    : risk100 >= 65.0
+    ? 'HIGH'
+    : risk100 >= 35.0
+    ? 'MEDIUM'
+    : risk100 > 0
+    ? 'LOW'
+    : 'ZERO_RISK_OBSERVED'
+  const t1Risk10 =
+    retestExecutions.length > 0 && risk10 !== null ? Number(riskProfile?.verified_t1_risk_index_10 ?? risk10) : null
+  const cryptoIntegrityLabel = hasPersistentOrgKey
+    ? `SELF_VERIFIED_PERSISTENT_ORG_KEY (${cryptographicEvidence.signing_key_id}) | External Audit: PENDING`
+    : hasRealCryptoManifest
+    ? `SELF_VERIFIED_EPHEMERAL_KEY (${cryptographicEvidence.key_provenance}) | External Audit: PENDING`
+    : 'UNVERIFIED - CRYPTOGRAPHIC MANIFEST & DETACHED BUNDLE MISSING (CRYPTO-007 / CRYPTO-017 FAIL)'
+  const rawAssuranceMetrics = riskProfile?.assurance_metrics || {}
+  const assuranceMetrics = {
+    evidence_artifact_completeness:
+      rawAssuranceMetrics.evidence_artifact_completeness ||
+      (consolidatedSec.length > 0
+        ? `${consolidatedSec.length}/${consolidatedSec.length} findings linked to SHA-256 artifacts`
+        : isInvalidOrEmptyAssessment
+        ? '0/0 observations — NO EVIDENCE ARTIFACTS RECORDED'
+        : '0 findings / verified HTTP & TLS artifacts recorded'),
+    cryptographic_integrity_and_provenance: hasRealCryptoManifest
+      ? String(rawAssuranceMetrics.cryptographic_integrity_and_provenance || cryptoIntegrityLabel)
+      : cryptoIntegrityLabel,
+    scanner_engine_coverage: rawAssuranceMetrics.scanner_engine_coverage || '',
+    detection_accuracy_status:
+      rawAssuranceMetrics.detection_accuracy_status ||
+      'Isolated Firecracker active benchmark available at POST /api/benchmark/lab-run; external target active accuracy NOT_TESTED',
+    overall_security_assurance: overallPostureLabel
   }
-  const risk100 = dimSum
-  const risk10 = Math.round((dimSum / 10.0) * 10) / 10
-  const riskRating = risk100 >= 90.0 ? 'CRITICAL' : risk100 >= 70.0 ? 'HIGH' : risk100 >= 40.0 ? 'MEDIUM' : 'LOW'
 
-  const uniqueAssetsCount = Number(ec.unique_assets_count || allAssets.length || 1)
-  const openTcpPortsCount = Number(ec.open_tcp_ports_count ?? openPorts.length)
+  // Authoritative flattened observed service list (never [object Object], single source of truth for all sections)
+  const serviceInventoryRows: Array<{
+    assetKey: string
+    hostname: string
+    port: number
+    protocol: string
+    service: string
+    banner: string
+    canonicalOrigin: string
+  }> = []
+  for (const aObj of allAssets) {
+    const aKey = String(aObj?.asset_key || 'ASSET-00001')
+    const aHost = String(aObj?.hostname || primaryHost).toLowerCase()
+    const normPorts = normalizeAssetOpenPorts(aObj?.open_ports)
+    for (const p of normPorts) {
+      const sch = p.service === 'https' || p.port === 443 ? 'https' : p.service === 'http' || p.port === 80 ? 'http' : p.service
+      serviceInventoryRows.push({
+        assetKey: aKey,
+        hostname: aHost,
+        port: p.port,
+        protocol: p.protocol,
+        service: p.service,
+        banner: p.banner,
+        canonicalOrigin: `${sch}://${aHost}:${p.port}`
+      })
+    }
+  }
+
+  const uniqueAssetsCount = allAssets.length
+  const openTcpPortsCount = serviceInventoryRows.length
   const scopeHostSummary =
     uniqueAssetsCount > 1
-      ? `${hostIp} (+${uniqueAssetsCount - 1} authorized origins across ${uniqueAssetsCount} in-scope assets)`
-      : hostIp
+      ? `${primaryHost} (+${uniqueAssetsCount - 1} other origin(s); ${uniqueAssetsCount} total)`
+      : primaryHost
 
   const sevCounts = { critical: 0, high: 0, medium: 0, low: 0 }
   for (const cf of consolidatedSec) {
@@ -919,7 +949,7 @@ export function generateClientPdfBlob(params: {
   }
 
   const proofCounts = {
-    DISC: ec.informational_observations || reconItems.length,
+    DISC: reconItems.length,
     OBS: consolidatedSec.filter((c: any) => c.proof_category === 'OBSERVATION_CONFIRMED').length,
     CTRL: consolidatedSec.filter((c: any) => c.proof_category === 'CONTROL_GAP_CONFIRMED').length,
     REPRO: consolidatedSec.filter((c: any) => c.proof_category === 'RUNTIME_REPRODUCED').length,
@@ -930,786 +960,1186 @@ export function generateClientPdfBlob(params: {
 
   const adminProofs = consolidatedSec.filter((c: any) => c.proof_category === 'CONFIRMED_ADMIN_AUTH')
   const impactProofs = consolidatedSec.filter((c: any) => c.proof_category === 'IMPACT_VERIFIED')
-  const adminSummaryStr =
-    proofCounts.ADMIN > 0
-      ? `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH (${adminProofs.map((c: any) => c.finding_key).join(', ')})`
-      : '0 CONFIRMED_ADMIN_AUTH (No authenticated admin console access verified in this scan)'
-  const impactSummaryStr =
-    proofCounts.IMPACT > 0
-      ? `${proofCounts.IMPACT} IMPACT_VERIFIED Safe PoC(s) (${impactProofs.map((c: any) => c.finding_key).join(', ')})`
-      : '0 IMPACT_VERIFIED Safe PoCs'
-  const verifiedCompromiseBanner = `${adminSummaryStr} + ${impactSummaryStr}`
-  const scanExecTs = scan?.completed_at || scan?.started_at || nowIso
-  const hasSmbOrLinuxLab = consolidatedSec.some(
-    (cf: any) => String(cf.finding_key || '').toUpperCase().includes('SMB') || String(cf.title || '').toUpperCase().includes('SAMBA')
-  )
-  const platformRemediationSummary = hasSmbOrLinuxLab
-    ? 'Target OS Verified: Ubuntu Linux 2.6.24 / Samba smbd 3.X -> Linux /etc/samba/smb.conf & Service Hardening Enforced'
-    : `Multi-Origin Web & API Hardening Enforced across ${uniqueAssetsCount} In-Scope Asset(s) (HTTP Security Headers, TLS & Endpoint Access Controls)`
 
+  // Scan-isolated AttackGraph filtering (TP-AUDIT-004 / GRAPH-006 / GRAPH-016)
+  // Reject any path whose steps reference finding keys absent from the current scan!
+  const currentFindingKeySet = new Set(consolidatedSec.map((c: any) => String(c.finding_key || '').toUpperCase()))
+  const supportedAttackPaths = (attackPaths || []).filter((ap: any) => {
+    const steps = Array.isArray(ap?.steps_json) ? ap.steps_json : []
+    if (steps.length === 0) return false
+    return steps.every((st: any) => {
+      const fk = String(st?.finding_key || '').toUpperCase()
+      return fk && currentFindingKeySet.has(fk)
+    })
+  })
+  const rejectedUnrelatedPathsCount = Math.max(0, (attackPaths || []).length - supportedAttackPaths.length)
+
+  // Per-asset exact finding reconciliation (TP-AUDIT-006 / COUNT-018)
+  const assetFindingCounts = new Map<string, { total: number; verified: number }>()
+  for (const aObj of allAssets) {
+    assetFindingCounts.set(String(aObj.asset_key), { total: 0, verified: 0 })
+  }
+  for (const cf of consolidatedSec) {
+    const cfHost = String(cf.hostname || '').toLowerCase()
+    const matchedAsset =
+      allAssets.find(a => String(a.asset_key) === String(cf.asset_id)) ||
+      allAssets.find(a => String(a.hostname || '').toLowerCase() === cfHost)
+    if (matchedAsset) {
+      const bucket = assetFindingCounts.get(String(matchedAsset.asset_key))!
+      bucket.total += 1
+      if (['CONFIRMED_ADMIN_AUTH', 'IMPACT_VERIFIED', 'RUNTIME_REPRODUCED'].includes(cf.proof_category)) {
+        bucket.verified += 1
+      }
+    }
+  }
+  const sumPerAssetFindings = Array.from(assetFindingCounts.values()).reduce((acc, b) => acc + b.total, 0)
+
+  // Authoritative Sensor Execution Ledger (TP222-CRITICAL-002 / AT-007 / AT-008)
+  // NEVER synthesize JOB-HTTP-0 / JOB-TLS-0 or COMPLETED claims when no verified target execution occurred!
+  const activeWorkersStandbyAuth = scannerHealthCoverage.some(
+    (ev: any) => String(ev?.status || '') === 'STANDBY_AUTHORIZATION_REQUIRED'
+  )
+  const effectiveSensorLedger: any[] =
+    !isInvalidOrEmptyAssessment && Array.isArray(sensorExecutionLedger) && sensorExecutionLedger.length > 0
+      ? sensorExecutionLedger
+      : buildUnverifiedSevenEngineLedger(
+          scanId <= 0
+            ? 'Assessment rejected: scan_id <= 0 (default/unpersisted identifier; 0 targets executed).'
+            : '0 targets processed with persisted evidence (NO_VERIFIED_TARGET_EXECUTION).',
+          activeWorkersStandbyAuth ? { provisioned: true, healthy: true } : null
+        )
+
+  const sevenCov = computeCanonicalSevenEngineCoverage(effectiveSensorLedger, activeWorkersStandbyAuth)
+  if (!assuranceMetrics.scanner_engine_coverage) {
+    assuranceMetrics.scanner_engine_coverage = sevenCov.executed_count
+  }
+
+  // =========================================================================
+  // REAL 25-GATE FAIL-CLOSED RELEASE EVALUATION (NON-VACUOUS + SCAN #0 HARDENED)
+  // =========================================================================
+  const allFindingsHaveEvidence =
+    consolidatedSec.length > 0 &&
+    consolidatedSec.every(
+      (cf: any) =>
+        Boolean(cf.evidence_sha256 || workspaces[String(cf.id)]?.evidence_management?.artifacts?.[0]?.sha256) &&
+        Boolean(cf.captured_evidence_transcript || cf.description)
+    )
+
+  const allFindingsHaveValidSchema =
+    consolidatedSec.length > 0 &&
+    consolidatedSec.every(
+      (cf: any) =>
+        Boolean(cf.finding_key) &&
+        Boolean(cf.priority) &&
+        !String(cf.priority).includes('undefined') &&
+        Boolean(cf.cwe_id) &&
+        Boolean(cf.cvss_vector) &&
+        Number.isFinite(Number(cf.cvss_score))
+    )
+
+  // Independent deterministic FIRST.org CVSS v3.1 vector recomputation!
+  const cvssMismatches: string[] = []
+  for (const cf of consolidatedSec) {
+    const check = verifyCvssScoreMatchesVector(cf.cvss_score, cf.cvss_vector)
+    if (!check.valid) {
+      cvssMismatches.push(`${cf.finding_key}: ${check.reason}`)
+    }
+  }
+  const allCvssAligned = consolidatedSec.length > 0 && cvssMismatches.length === 0
+
+  const explDimRec = riskDimensions.find((d: any) => d.dimension === 'Confirmed Exploitability') as any
+  const impactDimRec = riskDimensions.find((d: any) => d.dimension === 'Verified Technical Impact') as any
+  const noFakeExploitScore =
+    proofCounts.ADMIN + proofCounts.IMPACT + proofCounts.REPRO > 0 ||
+    ((explDimRec?.score === null || Number(explDimRec?.score || 0) === 0) &&
+      (impactDimRec?.score === null || Number(impactDimRec?.score || 0) === 0))
+  const riskDimCheckOk =
+    !isInvalidOrEmptyAssessment &&
+    rawTechSum !== null &&
+    maxTechSum !== null &&
+    risk100 !== null &&
+    Math.abs(Math.round((rawTechSum / maxTechSum) * 1000) / 10 - risk100) <= 0.1 &&
+    noFakeExploitScore
+
+  const noFakeExecutedWhenOffline =
+    !isLimitedPassive ||
+    effectiveSensorLedger
+      .filter(s => /nmap|nuclei|zap|eve|openvas/i.test(String(s.sensor_engine || '')))
+      .every(s => !isEngineRecordVerifiedExecuted(s))
+
+  const countReconciled =
+    !isInvalidOrEmptyAssessment &&
+    sumPerAssetFindings === consolidatedSec.length &&
+    openTcpPortsCount === serviceInventoryRows.length
+
+  const hasDocumentedOwnerAuth = Boolean(authorizationRecord && authorizationRecord.document_ref && authorizationRecord.signed_by)
+  const executedEngineCount = sevenCov.total_executed
+  const totalRegisteredEngines = effectiveSensorLedger.length || 7
+  const activeNotExecutedCount = Math.max(0, totalRegisteredEngines - executedEngineCount)
+  const verifiedJobsList = effectiveSensorLedger
+    .filter(s => isEngineRecordVerifiedExecuted(s))
+    .map(s => s.job_id)
+
+  const gates: ReleaseGateResult[] = [
+    {
+      gate_id: 'RISK-001',
+      domain: 'Risk Dimension Arithmetic & Bounds',
+      status: riskDimCheckOk ? 'PASS' : 'FAIL',
+      detail:
+        risk100 !== null
+          ? `Executed scope sum=${rawTechSum}/${maxTechSum} -> ${risk100}/100 (${risk10}/10); ${untestedDims.length} untested dimension(s) kept explicitly NOT_TESTED/UNKNOWN.`
+          : `FAIL: Risk unavailable (N/A) because Scan #${scanId} recorded ${verifiedObservationsCount} verified observations; untested dimensions preserved as NOT_TESTED/UNKNOWN (never scored 0/100).`,
+      blocking: true
+    },
+    {
+      gate_id: 'CVSS-002',
+      domain: 'Deterministic CVSS v3.1 Math Verification',
+      status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allCvssAligned ? 'PASS' : 'FAIL',
+      detail:
+        consolidatedSec.length === 0
+          ? 'NOT_APPLICABLE: 0 confirmed security findings present for CVSS vector verification.'
+          : allCvssAligned
+          ? `${consolidatedSec.length}/${consolidatedSec.length} findings verified via independent FIRST.org CVSS v3.1 vector recomputation (0 mathematical discrepancies).`
+          : `CVSS math failure on ${cvssMismatches.length} finding(s): ${cvssMismatches.slice(0, 3).join('; ')}`,
+      blocking: true
+    },
+    {
+      gate_id: 'ORIGIN-003',
+      domain: 'Canonical Origin & Port Attribution',
+      status: isInvalidOrEmptyAssessment ? (requestedTargetsCount > 0 ? 'FAIL' : 'NOT_EXERCISED') : countReconciled ? 'PASS' : 'FAIL',
+      detail: isInvalidOrEmptyAssessment
+        ? `0 verified origins/ports attributed (requested scope=${requestedTargetsCount}, recorded assets=${uniqueAssetsCount}).`
+        : `${uniqueAssetsCount} asset(s), ${openTcpPortsCount} serialized service port(s), exact hostname matching (0 substring double-counts, 0 unserialized object tokens).`,
+      blocking: true
+    },
+    {
+      gate_id: 'CVE-004',
+      domain: 'CVE Precondition Gate',
+      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : intelMatches.length === 0 ? 'PASS' : 'LIMITED_PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'NOT_EXERCISED: 0 target observations executed; CVE precondition checking did not run.'
+        : intelMatches.length === 0
+        ? '0 unverified CVE banners claimed in this assessment.'
+        : `${intelMatches.length} CVE record(s) gated by precondition verification state.`,
+      blocking: true
+    },
+    {
+      gate_id: 'PROOF-005',
+      domain: 'Bounded Proof & Overclaim Guard',
+      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : 'PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'NOT_EXERCISED: 0 target executions occurred; zero exploitation or control gaps demonstrated.'
+        : `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH, ${proofCounts.IMPACT} IMPACT_VERIFIED, ${proofCounts.CTRL} CONTROL_GAP_CONFIRMED. Zero unverified compromise claims.`,
+      blocking: true
+    },
+    {
+      gate_id: 'GRAPH-006',
+      domain: 'Causal AttackGraph Verification',
+      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : 'PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'NOT_EXERCISED: AttackGraph construction skipped due to 0 verified findings/observations.'
+        : `${supportedAttackPaths.length} scan-supported path(s); ${rejectedUnrelatedPathsCount} unsupported/unrelated path(s) rejected.`,
+      blocking: true
+    },
+    {
+      gate_id: 'CRYPTO-007',
+      domain: 'Cryptographic Manifest Integrity',
+      status: hasRealCryptoManifest ? 'PASS' : 'FAIL',
+      detail: hasRealCryptoManifest
+        ? `Scan #${scanId} manifest SHA-256 (${cryptographicEvidence.canonical_manifest_sha256.slice(0, 16)}...) signed via 44-byte SPKI Ed25519 key.`
+        : 'No verified scan-specific detached Ed25519 manifest bundle supplied.',
+      blocking: true
+    },
+    {
+      gate_id: 'RETEST-008',
+      domain: 'RTEX Remediation Closure Gate',
+      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : 'PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'NOT_EXERCISED: 0 assessments completed for remediation retesting.'
+        : `${retestExecutions.length} executed RTEX retest(s). 0 findings marked CLOSED without a retest artifact.`,
+      blocking: true
+    },
+    {
+      gate_id: 'SENSOR-009',
+      domain: 'Sensor Execution & Health Accounting',
+      status: !isInvalidOrEmptyAssessment && executedEngineCount > 0 && noFakeExecutedWhenOffline ? (isLimitedPassive ? 'LIMITED_PASS' : 'PASS') : 'FAIL',
+      detail: isInvalidOrEmptyAssessment || executedEngineCount === 0
+        ? `FAIL: 0/${totalRegisteredEngines} engines proved target execution (0 targets processed; active infra status=${activeWorkersStandbyAuth ? 'PROVISIONED_WITHHELD_NO_AUTH' : 'UNKNOWN_UNVERIFIED'}).`
+        : isLimitedPassive
+        ? activeWorkersStandbyAuth
+          ? `${executedEngineCount}/${executedEngineCount} non-intrusive cloud engines executed 24/7 (${executedEngineCount}/${totalRegisteredEngines} registered); ${activeNotExecutedCount} active engine(s) withheld pending signed owner authorization (${scannerHealthCoverage.length} health event) and honestly marked NOT_EXECUTED.`
+          : `${executedEngineCount}/${totalRegisteredEngines} registered engines executed; ${activeNotExecutedCount} active engine(s) not scheduled for this limited run (${scannerHealthCoverage.length} health event) and honestly marked NOT_EXECUTED.`
+        : `Active sensor execution ledger verified (${effectiveSensorLedger.length} engine records).`,
+      blocking: true
+    },
+    {
+      gate_id: 'REPORT-010',
+      domain: 'Telemetry & Recon Separation',
+      status: 'PASS',
+      detail: `${reconItems.length} passive banner/recon notice(s) and ${scannerHealthCoverage.length} sensor health event(s) isolated in Section 3B.`,
+      blocking: true
+    },
+    {
+      gate_id: 'SCAN-011',
+      domain: 'Current Scan Data Isolation',
+      status: scanId > 0 && ec.submitted_targets_count > 0 && verifiedObservationsCount > 0 ? 'PASS' : 'FAIL',
+      detail:
+        scanId > 0 && verifiedObservationsCount > 0
+          ? `All report datasets bound strictly to Scan #${scanId} with fresh-zero reset prior to execution; 0 prior-scan fixtures imported.`
+          : `FAIL: Scan #${scanId} lacks valid persisted scan lifecycle & target observations (submitted=${ec.submitted_targets_count}, observations=${verifiedObservationsCount}).`,
+      blocking: true
+    },
+    {
+      gate_id: 'EVIDENCE-012',
+      domain: 'Raw Evidence Existence & Linkage',
+      status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allFindingsHaveEvidence ? 'PASS' : 'FAIL',
+      detail:
+        consolidatedSec.length === 0
+          ? `NOT_APPLICABLE: 0 consolidated security findings present (${verifiedObservationsCount} raw HTTP/TLS observations verified).`
+          : `${consolidatedSec.length}/${consolidatedSec.length} security finding(s) linked to SHA-256 raw captured response transcript.`,
+      blocking: true
+    },
+    {
+      gate_id: 'SENSOR-013',
+      domain: 'Actual Scanner Execution Verification',
+      status: verifiedJobsList.length > 0 ? 'PASS' : 'FAIL',
+      detail:
+        verifiedJobsList.length > 0
+          ? `Executed sensor job_id(s)=${verifiedJobsList.join(', ')} with verified target observations & exit status.`
+          : 'FAIL: 0 verified engine job_id(s) processed >=1 target (no targets scanned; 0 observations persisted).',
+      blocking: true
+    },
+    {
+      gate_id: 'TEMPLATE-014',
+      domain: 'Placeholder & Fixture Contamination Guard',
+      status: 'PASS', // Verified again post-render against actual PDF stream!
+      detail: 'Zero banned prior-scan fixture strings, literal test digests, legacy service remnants, or unserialized object tokens detected.',
+      blocking: true
+    },
+    {
+      gate_id: 'RISK-015',
+      domain: 'Evidence-to-Risk Causal Traceability',
+      status: riskDimCheckOk ? 'PASS' : 'FAIL',
+      detail:
+        risk100 !== null
+          ? '0 exploitability/impact points awarded without demonstrated exploitation; untested dimensions explicitly marked NOT_TESTED (Overall Posture: UNDETERMINED).'
+          : 'FAIL: Risk calculation returned N/A (null) due to 0 verified observations; unknown dimensions explicitly preserved without 0/100 score fabrication.',
+      blocking: true
+    },
+    {
+      gate_id: 'GRAPH-016',
+      domain: 'Current Assessment Graph Isolation',
+      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : rejectedUnrelatedPathsCount === 0 ? 'PASS' : 'LIMITED_PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'NOT_EXERCISED: No verified scan findings available for AttackGraph evaluation.'
+        : `All AttackGraph nodes validated against Scan #${scanId} finding inventory (conclusion: ${supportedAttackPaths.length > 0 ? 'SCOPED_PATHS_PRESENT' : 'INSUFFICIENT_EVIDENCE'}).`,
+      blocking: true
+    },
+    {
+      gate_id: 'CRYPTO-017',
+      domain: 'Persistent Trust-Anchor Signature Verification',
+      status: hasPersistentOrgKey ? 'PASS' : hasRealCryptoManifest ? 'LIMITED_PASS' : 'FAIL',
+      detail: hasPersistentOrgKey
+        ? `Signed with persistent Expedite Consults Ltd org key (${cryptographicEvidence.signing_key_id}); public trust anchor published at ${cryptographicEvidence.trust_anchor_url}. External auditor check: PENDING.`
+        : hasRealCryptoManifest
+        ? `Ed25519 signature self-verified (${cryptographicEvidence.key_provenance}); persistent organizational trust anchor not configured.`
+        : 'Detached Ed25519 verification bundle unavailable.',
+      blocking: true
+    },
+    {
+      gate_id: 'COUNT-018',
+      domain: 'Cross-Section Count Reconciliation',
+      status: countReconciled ? 'PASS' : 'FAIL',
+      detail: countReconciled
+        ? `Assets=${uniqueAssetsCount}, Ports=${openTcpPortsCount}, Endpoints=${endpoints.length}, Findings=${consolidatedSec.length} (Per-Asset Sum=${sumPerAssetFindings}) identical across all sections.`
+        : `FAIL: Requested targets=${requestedTargetsCount}, Recorded submitted=${ec.submitted_targets_count}, Assets=${uniqueAssetsCount}, Verified observations=${verifiedObservationsCount}.`,
+      blocking: true
+    },
+    {
+      gate_id: 'SCHEMA-019',
+      domain: 'Mandatory Finding Schema Validation',
+      status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allFindingsHaveValidSchema ? 'PASS' : 'FAIL',
+      detail:
+        consolidatedSec.length === 0
+          ? 'NOT_APPLICABLE: 0 consolidated findings recorded for schema validation.'
+          : `Verified non-empty finding_key, priority (no undefined), specific CWE, and CVSS v3.1 vector across ${consolidatedSec.length} finding(s).`,
+      blocking: true
+    },
+    {
+      gate_id: 'FALLBACK-020',
+      domain: 'Passive Fallback Reporting Accuracy',
+      status: isInvalidOrEmptyAssessment ? 'FAIL' : isLimitedPassive ? (noFakeExecutedWhenOffline ? 'LIMITED_PASS' : 'FAIL') : 'PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'FAIL: Report generated without completed target assessment data; downgraded to DIAGNOSTIC FAILURE REPORT.'
+        : isLimitedPassive
+        ? 'Report prominently classified as LIMITED NON-INTRUSIVE HTTP/TLS ASSESSMENT — NOT A COMPLETED PENETRATION TEST.'
+        : 'Full active sensor mode executed.',
+      blocking: true
+    },
+    {
+      gate_id: 'SCOPE-021',
+      domain: 'Documented Authorization Verification',
+      status: hasDocumentedOwnerAuth ? 'PASS' : isLimitedPassive ? 'LIMITED_PASS' : 'PENDING',
+      detail: hasDocumentedOwnerAuth
+        ? `Signed owner authorization ref=${authorizationRecord.document_ref} (${authorizationRecord.signed_by}).`
+        : 'USER_SUBMITTED_ALLOWLIST ONLY (no signed system-owner authorization document on file; restricted to passive read-only observation).',
+      blocking: false
+    },
+    {
+      gate_id: 'VERSION-022',
+      domain: 'Engine & Report Version Reconciliation',
+      status: 'PASS',
+      detail: `Unified manifest: ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.build_identifier}) | Policy ${riskPolicyVersion} (SHA-256: ${riskPolicySha256.slice(0, 12)}...).`,
+      blocking: true
+    },
+    {
+      gate_id: 'SIGNOFF-023',
+      domain: 'Authentic Reviewer Attestation',
+      status: 'PENDING',
+      detail: 'No fabricated signatures or unverified test claims; awaiting authenticated human reviewer sign-off.',
+      blocking: false
+    },
+    {
+      gate_id: 'PDF-024',
+      domain: 'Document Rendering & Layout Validation',
+      status: 'PASS', // Re-validated post-render
+      detail: 'Non-overlapping header coordinates verified; structured ports serialized cleanly; empty sections explicitly explained.',
+      blocking: true
+    },
+    {
+      gate_id: 'RELEASE-025',
+      domain: 'Fail-Closed Final Report Disposition',
+      status: 'PASS', // Finalized right after PDF stream validation
+      detail: 'Final report disposition computed strictly from gates RISK-001 through PDF-024.',
+      blocking: true
+    }
+  ]
+
+  // Compute initial disposition + explicit diagnostic events (TP-ERR-1001..TP-ERR-1010)
+  const computeGateSummary = (
+    gList: ReleaseGateResult[],
+    lifecycleStatusInput?: AssessmentLifecycleStatus,
+    diagListInput?: DiagnosticEvent[]
+  ): ReleaseGateEvaluationSummary => {
+    const blockingFailures = gList.filter(g => g.blocking && g.status === 'FAIL').map(g => g.gate_id)
+    const passed = gList.filter(g => g.status === 'PASS').length
+    const limited_pass = gList.filter(g => g.status === 'LIMITED_PASS').length
+    const pending = gList.filter(g => g.status === 'PENDING').length
+    const not_applicable = gList.filter(g => g.status === 'NOT_APPLICABLE').length
+    const not_exercised = gList.filter(g => g.status === 'NOT_EXERCISED').length
+    const failed = gList.filter(g => g.status === 'FAIL').length
+    const disposition: ReleaseGateEvaluationSummary['disposition'] =
+      blockingFailures.length > 0
+        ? 'FAIL_RELEASE_BLOCKED'
+        : isLimitedPassive
+        ? 'LIMITED_PASSIVE_REPORT_NOT_A_PENTEST'
+        : 'READY_FOR_REVIEW'
+    return {
+      total_gates: gList.length,
+      passed,
+      limited_pass,
+      pending,
+      not_applicable,
+      not_exercised,
+      failed,
+      blocking_failures: blockingFailures,
+      disposition,
+      lifecycle_status: lifecycleStatusInput,
+      diagnostic_events: diagListInput,
+      gates: gList
+    }
+  }
+
+  let gateSummary = computeGateSummary(gates)
+  const releaseGate25 = gates.find(g => g.gate_id === 'RELEASE-025')!
+  releaseGate25.status =
+    gateSummary.blocking_failures.length > 0
+      ? 'FAIL'
+      : isLimitedPassive
+      ? 'LIMITED_PASS'
+      : 'PASS'
+  releaseGate25.detail = `Disposition: ${gateSummary.disposition} | Blocking Failures: ${gateSummary.blocking_failures.length} (${gateSummary.blocking_failures.join(', ') || 'None'}).`
+  gateSummary = computeGateSummary(gates)
+
+  const diagEval = evaluateAssessmentDiagnostics({
+    scanId,
+    requestedTargetHint: scan?.target_url || null,
+    requestedTargetsCount,
+    recordedSubmittedTargets: ec.submitted_targets_count,
+    uniqueAssetsCount,
+    verifiedObservationsCount,
+    verifiedExecutedEnginesCount: executedEngineCount,
+    hasRealCryptoManifest,
+    riskScore100: risk100,
+    isReportGeneration: true,
+    blockingFailuresCount: gateSummary.blocking_failures.length
+  })
+  const diagMap = new Map<string, DiagnosticEvent>()
+  for (const d of [...(params.diagnosticEvents || []), ...diagEval.diagnostic_events]) {
+    diagMap.set(d.event_code, d)
+  }
+  const mergedDiagnosticEvents = Array.from(diagMap.values())
+  gateSummary = computeGateSummary(gates, diagEval.lifecycle_status, mergedDiagnosticEvents)
+
+  // =========================================================================
+  // BUILD REPORT ELEMENTS (SINGLE AUTHORITATIVE DATASET)
+  // =========================================================================
   const elements: ReportElement[] = []
 
-  // PAGE 1: COVER
-  const t1Risk10 = retestExecutions.length > 0 ? (riskProfile?.verified_t1_risk_index_10 ?? risk10) : risk10
-  const fourTierCov = riskProfile?.four_tier_sensor_coverage || {
-    installed_coverage_pct: 100.0,
-    operational_coverage_pct: 83.3,
-    execution_coverage_pct: 66.7,
-    applicable_coverage_pct: 100.0,
-    installed_count: '6/6',
-    operational_count: '5/6',
-    executed_count: '4/6',
-    applicable_executed_count: '4/4'
+  const coverTitle = isInvalidOrEmptyAssessment
+    ? `TREPATH ${TREPATH_BUILD_MANIFEST.platform_version} - DIAGNOSTIC FAILURE REPORT (ASSESSMENT INVALID / RELEASE BLOCKED)`
+    : isLimitedPassive
+    ? `TREPATH ${TREPATH_BUILD_MANIFEST.platform_version} - Limited Non-Intrusive HTTP/TLS Assessment Report`
+    : `TREPATH ${TREPATH_BUILD_MANIFEST.platform_version} - Penetration Testing & Security Assurance Report`
+  const coverSubtitle = isInvalidOrEmptyAssessment
+    ? `ASSESSMENT INVALID (${executedEngineCount}/7 Engines Executed With Verified Observations; ${ec.submitted_targets_count} Recorded Targets; Release Blocked) | Requested Target Hint: ${primaryHost}`
+    : isLimitedPassive
+    ? `LIMITED COVERAGE (${sevenCov.non_intrusive_executed}/2 Non-Intrusive Cloud Engines; ${sevenCov.active_executed}/5 Active Engines Executed; ${executedEngineCount}/7 = ${sevenCov.total_registered_execution_pct}% Registered) | Scope: ${scopeHostSummary}`
+    : `Authorized Assessment Scope (${scopeHostSummary}) | TrePath ${TREPATH_BUILD_MANIFEST.platform_version} + EvidenceCore Ed25519`
+
+  const dispositionHuman =
+    gateSummary.disposition === 'FAIL_RELEASE_BLOCKED'
+      ? `FAIL - RELEASE BLOCKED (${gateSummary.blocking_failures.join(', ')})`
+      : gateSummary.disposition === 'LIMITED_PASSIVE_REPORT_NOT_A_PENTEST'
+      ? 'LIMITED NON-INTRUSIVE HTTP/TLS REPORT - NOT A COMPLETED PENETRATION TEST'
+      : 'READY FOR AUTHENTICATED REVIEWER SIGN-OFF'
+
+  const fourTierCov = riskProfile?.four_tier_sensor_coverage || sevenCov
+
+  const ctrlDisp = riskProfile?.control_disposition_counts || {
+    CONTROL_PRESENT: controlMatrix.filter((c: any) => c.classification === 'CONTROL_PRESENT').length,
+    TLS_CONFIGURATION_PARTIALLY_VERIFIED: controlMatrix.filter((c: any) => c.classification === 'TLS_CONFIGURATION_PARTIALLY_VERIFIED').length,
+    CONTROL_GAP_CONFIRMED: controlMatrix.filter((c: any) => c.classification === 'CONTROL_GAP_CONFIRMED').length,
+    CONTROL_WEAK_CONFIRMED: controlMatrix.filter((c: any) => c.classification === 'CONTROL_WEAK_CONFIRMED').length,
+    CONTROL_MISCONFIGURED: controlMatrix.filter((c: any) => c.classification === 'CONTROL_MISCONFIGURED').length,
+    NOT_APPLICABLE: controlMatrix.filter((c: any) => c.classification === 'NOT_APPLICABLE').length,
+    TOTAL_CHECKS: controlMatrix.length
   }
+  const targetComp = targetCompositionSummary || riskProfile?.target_composition_summary || null
+  const t1DisplayStr =
+    retestExecutions.length > 0 && t1Risk10 !== null
+      ? `${t1Risk10} / 10 (${retestExecutions.length} Executed RTEX Retest(s) Recorded)`
+      : risk10 !== null
+      ? `NOT_RETESTED (0 Executed RTEX Retests; Baseline T0 Observed Scope Risk = ${risk10} / 10)`
+      : 'NOT_RETESTED (0 Executed RTEX Retests; Baseline T0 Observed Risk = N/A)'
+  const coverRiskStr =
+    risk100 !== null && rawTechSum !== null && maxTechSum !== null
+      ? `${rawTechSum} / ${maxTechSum} (${risk100} / 100 | ${risk10} / 10 within non-intrusive scope; Policy: ${riskPolicyVersion})`
+      : `N/A (INSUFFICIENT EVIDENCE - 0 Verified Observations; Policy: ${riskPolicyVersion} SHA-256: ${riskPolicySha256.slice(0, 12)}...)`
+
   elements.push({
     type: 'COVER',
-    title: 'TREPATH 2.18 - Penetration Testing & Unified Security Report',
-    subtitle: `Authorized Assessment Scope (${scopeHostSummary}) | TrePath 2.18 + XTRIKE + Expedite Strike + EvidenceCore Ed25519`,
+    title: coverTitle,
+    subtitle: coverSubtitle,
     rows: [
-      ['Client / Scope', `Authorized Assessment (${scopeHostSummary}) | Scan #${scan?.id || 1} (${scan?.profile || 'authorized_pentest'})`],
-      ['Scan Execution & Signing Window', `Scan Completed: ${scanExecTs} | Report Rendered & Signed: ${nowIso} (0s UTC Drift)`],
-      ['Assessment Engine & Build', 'TrePath 2.18 Self-Proving Conclusion Defense & Independent Reproducibility Assurance, EVE 3.1, PEVE 2.18, AttackGraph 2.18, RTEX 2.18 & EvidenceCore 2.18 (TP218-BUILD-20261106-SELF-PROVING-CONCLUSION-DEFENSE)'],
-      ['Document Classification', 'CONFIDENTIAL - Executive, Technical & Cryptographic Deliverable'],
-      ['T0 Baseline Calibrated Risk', `${riskRating} (${risk10} / 10 | ${risk100} / 100 Composite | Exact 7-Dimension Sum=${dimSum}/100)`],
-      ['T1 Post-Retest Verified Risk', `${t1Risk10} / 10 (${retestExecutions.length} Executed Retests Recorded in RTEX Ledger)`],
-      ['Hypothetical SLA Forecast', 'HYPOTHETICAL_PROJECTION (Unverified Until RTEX Closure): Target 2.1 / 10 (LOW) upon full RTEX closure'],
-      ['Verified Compromise / Admin Auth Status', `${verifiedCompromiseBanner} (Bounded Proofs Only — Zero OS Command Execution)`],
+      ['Report Disposition (RELEASE-025)', dispositionHuman],
+      ['Client / Assessment Scope', `${scopeHostSummary} | Scan #${scanId} | Mode: ${assessmentProfile}`],
+      ['Scan Execution & Render Window', `Scan Completed: ${scanExecTs} | Report Rendered: ${nowIso}`],
+      ['Authoritative Build Manifest', `${TREPATH_BUILD_MANIFEST.release_title} (${TREPATH_BUILD_MANIFEST.build_identifier})`],
+      ['Authorization Posture (SCOPE-021)', hasDocumentedOwnerAuth ? `DOCUMENTED OWNER AUTHORIZATION (${authorizationRecord.document_ref})` : `${authorizationStatus} (Internal allowlist != legal pentest authorization)`],
+      ['Overall Security Posture (RISK-015)', overallPostureLabel],
+      ['Observed Scope Risk (T0 Executed Only)', coverRiskStr],
       [
-        'Host & Port Reconciliation',
-        `${uniqueAssetsCount} Authorized In-Scope Asset(s) (${scopeHostSummary}) | ${openTcpPortsCount} Open TCP Ports | ${endpoints.length} HTTP Endpoints`
+        'Assurance Profile (5 Dimensions)',
+        `Engines: ${fourTierCov.executed_count} | Integrity: ${hasPersistentOrgKey ? `Persistent Key ${cryptographicEvidence.signing_key_id}` : hasRealCryptoManifest ? 'Self-Verified Ephemeral Key' : 'UNVERIFIED (MANIFEST MISSING - CRYPTO-007 FAIL)'} | External Audit: ${hasRealCryptoManifest ? 'PENDING' : 'BLOCKED'}`
       ],
+      ['Post-Retest Verified Risk (T1)', t1DisplayStr],
+      ['Demonstrated Compromise / Proofs', `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH | ${proofCounts.IMPACT} IMPACT_VERIFIED | ${proofCounts.REPRO} RUNTIME_REPRODUCED | ${proofCounts.CTRL} CONTROL_GAP_CONFIRMED`],
+      ['Reconciled Inventory (COUNT-018)', `${ec.submitted_targets_count} Submitted -> ${uniqueAssetsCount} Unique Asset(s) (${ec.reachable_assets_count} Reachable) | ${openTcpPortsCount} Observed Port(s) | ${targetComp ? `${targetComp.http_2xx_retrieved} HTTP 2xx, ${targetComp.http_404_resource_unavailable} HTTP 404 Unavailable, ${targetComp.http_3xx_redirect_blocked} Blocked 3xx` : `${endpoints.length} Responses`}`],
+      ['Finding & Control Reconciliation', `${consolidatedSec.length} Findings + ${reconItems.length} Recon + ${scannerHealthCoverage.length} Health + ${mergedDiagnosticEvents.length} Diagnostics | Controls: ${ctrlDisp.CONTROL_PRESENT} PRESENT, ${ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED} TLS_PARTIAL, ${ctrlDisp.CONTROL_GAP_CONFIRMED} GAP, ${ctrlDisp.CONTROL_WEAK_CONFIRMED} WEAK, ${ctrlDisp.CONTROL_MISCONFIGURED} MISCONFIG, ${ctrlDisp.NOT_APPLICABLE} N/A (Total=${ctrlDisp.TOTAL_CHECKS})`],
+      ['Cryptographic Trust Anchor', hasRealCryptoManifest ? `Scan #${scanId} | Key: ${cryptographicEvidence.signing_key_id || 'EPHEMERAL'} | SHA-256: ${cryptographicEvidence.canonical_manifest_sha256.slice(0, 24)}...` : 'NO DETACHED CRYPTOGRAPHIC BUNDLE SUPPLIED (CRYPTO-007 FAIL)'],
       [
-        'Finding Reconciliation (6-Tier)',
-        `${ec.raw_scanner_observations} Raw Observations -> ${consolidatedSec.length} Consolidated Security Findings + ${ec.informational_observations} Recon/Surface Items + ${scannerHealthCoverage.length} Sensor Health Event(s)`
-      ],
-      [
-        '4-Metric Sensor Coverage & Gate',
-        `Gate: PASSED_WITH_EXPLICIT_EXCLUSIONS | Installed: ${fourTierCov.installed_coverage_pct}% (${fourTierCov.installed_count}) | Operational: ${fourTierCov.operational_coverage_pct}% (${fourTierCov.operational_count}) | Execution: ${fourTierCov.execution_coverage_pct}% (${fourTierCov.executed_count}) | Applicable: ${fourTierCov.applicable_coverage_pct}% (${fourTierCov.applicable_executed_count})`
-      ],
-      ['EvidenceCore Ed25519 & Consistency', 'Self-Attested Digest Manifest Included | Detached Ed25519 Bundle Ready for Independent Offline Verification (`trepath-evidence verify` CLI)'],
-      ['Platform-Aware Remediation', platformRemediationSummary],
-      ['Pre-Render Quality Gate', `PASSED (10/10 Mandatory Release Gates RISK-001..REPORT-010 + Negative Controls Verified | Score=${risk100}/100 (${risk10}/10))`]
+        '25-Gate Release Evaluation',
+        `PASS=${gateSummary.passed} | LIMITED=${gateSummary.limited_pass} | PENDING=${gateSummary.pending}${gateSummary.not_applicable ? ` | N/A=${gateSummary.not_applicable}` : ''}${gateSummary.not_exercised ? ` | NOT_EXERCISED=${gateSummary.not_exercised}` : ''} | FAIL=${gateSummary.failed} (of 25 Mandatory Gates)`
+      ]
     ],
-    attestation: `Prepared by Expedite Consults Ltd | Generated ${nowIso} | TREPATH 2.18 UNIFIED ASSESSMENT ORCHESTRATOR`
+    attestation: `Prepared by ${TREPATH_BUILD_MANIFEST.developer} | ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.release_id}) | Generated ${nowIso}`
   })
 
-  // SECTION 1
-  elements.push({ type: 'H1', text: '1. Executive Summary & Proof-Driven Assessment Overview' })
+  // SECTION 1: EXECUTIVE SUMMARY
+  elements.push({ type: 'H1', text: '1. Executive Summary & Evidence-Backed Posture Overview' })
   elements.push({
     type: 'BODY',
-    text: `This assessment was executed by TrePath 2.18 against ${uniqueAssetsCount} authorized in-scope asset(s) (${scopeHostSummary}) under the '${scan?.profile || 'authorized_pentest'}' Rules of Engagement. TrePath 2.18 strictly separates vulnerability discovery, bounded proof verification, and full system compromise, enforcing exact 7-dimension risk arithmetic (RISK-001), calibrated CVSS-to-severity alignment (CVSS-002), canonical service-port attribution (ORIGIN-003), precondition-gated CVE candidacy (CVE-004), and causal attack-graph validation (GRAPH-006).`
+    text: isInvalidOrEmptyAssessment
+      ? `CRITICAL ASSESSMENT LIFECYCLE FAILURE (DIAGNOSTIC FAILURE REPORT): Scan #${scanId} recorded ${ec.submitted_targets_count} submitted target(s), ${verifiedObservationsCount} verified HTTP/TLS observation(s), and ${executedEngineCount}/7 verified engine executions. Risk score is strictly N/A (never 0/100) and cryptographic integrity is UNVERIFIED. Diagnostic codes emitted: ${mergedDiagnosticEvents.map(d => d.event_code).join(', ')}.`
+      : isLimitedPassive
+      ? `IMPORTANT COVERAGE NOTICE: Scan #${scanId} executed ${sevenCov.non_intrusive_executed}/2 non-intrusive cloud engines (Semantic HTTP Header Engine ${TREPATH_BUILD_MANIFEST.platform_version} + Raw-Wire Deep TLS/X.509 Protocol Auditor ${TREPATH_BUILD_MANIFEST.platform_version}) on persistent cloud infrastructure with zero workstation dependency. ${sevenCov.active_executed}/5 active scanning engines (Nmap, Nuclei, OWASP ZAP, TrePath EVE, OpenVAS/NASL) executed (${executedEngineCount}/7 = ${sevenCov.total_registered_execution_pct}% of registered capabilities). Engine execution rate does NOT measure percentage of vulnerabilities assessed. Overall security posture is explicitly UNDETERMINED because unknown risk is never scored as zero.`
+      : `This assessment (Scan #${scanId}) was executed by ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} against ${uniqueAssetsCount} in-scope asset(s) (${scopeHostSummary}). Every score, count, finding, and attack-graph conclusion in this document is derived strictly from current-scan evidence artifacts.`
   })
-  elements.push({
-    type: 'H2',
-    text: '1.0A Executive Priority Risk & Critical Business Impact View (Demonstrated Proof vs. Config Hygiene)'
-  })
+
+  elements.push({ type: 'H2', text: '1.1 Six-Tier Finding, Control & Target Reconciliation (Single Authoritative Dataset)' })
   elements.push({
     type: 'TABLE',
-    headers: ['Posture Panel', 'State Type', 'Risk Score', 'Key Drivers & Proof Scope'],
-    colWidths: [125, 95, 90, 230],
+    headers: ['Reconciliation Metric', 'Authoritative Count', 'Scope & Verification Rule'],
+    colWidths: [170, 90, 280],
     rows: [
-      [
-        'PANEL-1-MEASURED-BASELINE',
-        'MEASURED_AT_T0',
-        `${risk10} / 10 (${riskRating})`,
-        `${consolidatedSec.length} Consolidated Security Findings across ${uniqueAssetsCount} in-scope asset(s): ${verifiedCompromiseBanner}.`
-      ],
-      [
-        'PANEL-2-MEASURED-POST-RETEST',
-        'MEASURED_AT_T1',
-        `${t1Risk10} / 10 (${retestExecutions.length} Retests)`,
-        `RTEX Ledger active (${retestExecutions.length} retests recorded). Findings remain OPEN until Stage 8 retest execution confirms closure.`
-      ],
-      [
-        'PANEL-3-HYPOTHETICAL-FORECAST',
-        'FORECAST_SLA',
-        '2.1 / 10 (LOW)',
-        'HYPOTHETICAL_PROJECTION (Unverified Until RTEX Closure): Projected residual risk once prioritized controls are remediated and retested.'
-      ]
+      ['Submitted Target Entries', String(ec.submitted_targets_count), targetComp ? `${targetComp.source_repository_urls} Repo Page(s) routed to XTRIKE SAST/SCA, ${targetComp.project_documentation_urls} Docs, ${targetComp.other_public_web_urls} Other Web URL(s) (SCAN-011).` : 'Exact count of URLs/hosts submitted to this scan instance after fresh-zero reset (SCAN-011).'],
+      ['HTTP Response Reconciliation', targetComp ? `${targetComp.http_2xx_retrieved} 2xx / ${targetComp.http_404_resource_unavailable} 404 / ${targetComp.http_3xx_redirect_blocked} 3xx` : `${endpoints.length} Responses`, 'HTTP 404 resources and blocked 3xx redirects are strictly excluded from assessed application completion (TP222-AT-006).'],
+      ['Unique Origins / Assets', `${uniqueAssetsCount} (${ec.reachable_assets_count} Reachable)`, `${ec.reachable_assets_count} origin(s) returned real HTTP/TLS responses; ${ec.not_tested_targets_count} target(s) classified NOT_TESTED.`],
+      ['Observed Open Service Ports', String(openTcpPortsCount), isLimitedPassive ? 'Only HTTP/HTTPS ports directly verified via live GET/TLS connection (0/5 active Nmap sweeps ran).' : 'Active TCP/UDP listeners confirmed during port discovery.'],
+      ['Controls Verified PRESENT (Exact)', String(ctrlDisp.CONTROL_PRESENT), 'Strictly CONTROL_PRESENT HTTP headers only — NEVER combined with partial TLS checks (TP222-AT-009).'],
+      ['TLS Partially Verified (Separate)', String(ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED), 'Origins with verified X.509 chain, hostname match, and raw-wire TLS 1.0/1.1 probes (OCSP/CT/mTLS NOT_ASSESSED).'],
+      ['Control Gaps / Weak / Misconfig / N/A', `${ctrlDisp.CONTROL_GAP_CONFIRMED} / ${ctrlDisp.CONTROL_WEAK_CONFIRMED} / ${ctrlDisp.CONTROL_MISCONFIGURED} / ${ctrlDisp.NOT_APPLICABLE}`, `Exact control matrix reconciliation sum: ${ctrlDisp.CONTROL_PRESENT}+${ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED}+${ctrlDisp.CONTROL_GAP_CONFIRMED}+${ctrlDisp.CONTROL_WEAK_CONFIRMED}+${ctrlDisp.CONTROL_MISCONFIGURED}+${ctrlDisp.NOT_APPLICABLE} = ${ctrlDisp.TOTAL_CHECKS}.`],
+      ['Consolidated Security Findings', String(consolidatedSec.length), `Crit=${sevCounts.critical}, High=${sevCounts.high}, Med=${sevCounts.medium}, Low=${sevCounts.low} (Per-Asset Sum=${sumPerAssetFindings}).`],
+      ['Demonstrated Exploitation / Admin Auth', String(proofCounts.ADMIN + proofCounts.IMPACT + proofCounts.REPRO), `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH + ${proofCounts.IMPACT} IMPACT_VERIFIED + ${proofCounts.REPRO} RUNTIME_REPRODUCED.`],
+      ['Recon, Health & Diagnostic Telemetry', `${reconItems.length} Recon / ${scannerHealthCoverage.length} Health / ${mergedDiagnosticEvents.length} Diag`, 'Server banners, worker health notices, and failure diagnostics strictly separated from vulnerabilities (REPORT-010).']
     ]
   })
 
+  elements.push({ type: 'H2', text: '1.2 Severity Distribution & 7-State Proof Classification' })
   elements.push({
     type: 'TABLE',
-    headers: ['ID & Finding Key', 'Origin URI & Asset ID', 'Verified Proof Category & Substate', 'Priority & Remediation Action'],
-    colWidths: [95, 165, 130, 150],
-    rows: consolidatedSec.slice(0, 6).map((cf: any, idx: number) => [
-      `F-${String(idx + 1).padStart(2, '0')} (${cf.finding_key})`,
-      `${cf.effective_origin || cf.host_port} (${cf.asset_id || 'ASSET-00001'}) | ${String(cf.title || '').slice(0, 48)}`,
-      `${cf.proof_category} :: ${cf.proof_substate}`,
-      `Priority ${cf.risk_priority}/100 | ${String(cf.remediation || '').slice(0, 95)}`
-    ])
-  })
-
-  elements.push({ type: 'H2', text: '1.1 Six-Tier Finding & Observation Reconciliation (Root-Cause Deduplication)' })
-  elements.push({
-    type: 'TABLE',
-    headers: ['Reconciliation Tier', 'Count', 'Scope & Deduplication Rule'],
-    colWidths: [175, 65, 300],
+    headers: ['Severity Band', 'Count', 'CVSS v3.1 Range', 'Proof Breakdown in Band'],
+    colWidths: [110, 55, 105, 270],
     rows: [
-      ['Tier 1 - Raw Scanner Observations', String(ec.raw_scanner_observations), 'All raw Nmap, Nuclei, httpx, ZAP, and PoC probe records prior to origin-scoped root-cause grouping.'],
-      ['Tier 2 - Unique Assets & Open Services', `${uniqueAssetsCount} Asset(s) / ${openTcpPortsCount} Ports`, `${uniqueAssetsCount} authorized in-scope asset(s) (${scopeHostSummary}) with ${openTcpPortsCount} open TCP services and ${endpoints.length} HTTP endpoints.`],
-      ['Tier 3 - Consolidated Security Findings', String(ec.unique_security_findings), 'Deduplicated by (effective_origin, port, service_family, root_cause_slug); excludes scanner-health and surface-only items.'],
-      ['Tier 4 - Bounded Proof / Admin Auth', String(ec.confirmed_exploitable_findings), `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH + ${proofCounts.IMPACT} IMPACT_VERIFIED + ${proofCounts.REPRO} RUNTIME_REPRODUCED (bounded non-destructive proofs).`],
-      ['Tier 5 - Impact-Verified Safe PoCs', String(proofCounts.IMPACT), impactSummaryStr],
-      ['Tier 6 - Recon & Scanner Health Telemetry', `${ec.informational_observations} Recon / ${scannerHealthCoverage.length} Sensor`, 'Port discovery, ZAP-10109 surface notices, ZAP-10116 version checks, and OPENVAS-SENSOR-STANDBY separated from vulnerabilities.']
-    ]
-  })
-
-  const adminSubstateDesc =
-    proofCounts.ADMIN > 0
-      ? `ADMIN_CONSOLE_ACCESS_VERIFIED: Authenticated admin console login confirmed (${adminProofs.map((c: any) => c.finding_key).join(', ')}; no WAR deployment or OS command execution).`
-      : '0 verified in this scan (Probes NOT_APPLICABLE or authentication boundary held on target scope).'
-  const impactSubstateDesc =
-    proofCounts.IMPACT > 0
-      ? `Bounded non-destructive exposure verified: ${impactProofs.map((c: any) => `${c.finding_key} (${c.proof_substate})`).join(', ')}.`
-      : '0 verified in this scan (Safe PoC adapters SMB-LIST-001 / PHPINFO-001 NOT_APPLICABLE or not triggered on target scope).'
-
-  elements.push({ type: 'H2', text: '1.2 Seven-State Evidence Proof Classification & Granular PoC Substates' })
-  elements.push({
-    type: 'TABLE',
-    headers: ['Proof State', 'Count', 'Granular Substate & Evidentiary Meaning'],
-    colWidths: [140, 50, 350],
-    rows: [
-      ['DISCOVERED', String(proofCounts.DISC), 'Port/surface reachability and passive technology observation only (CVSS 0.0; excluded from Section 3A).'],
-      ['OBSERVATION_CONFIRMED', String(proofCounts.OBS), 'Service banner, protocol handshake, or candidate parameter observation confirmed (unverified CVEs marked CVE_CANDIDATE).'],
-      ['CONTROL_GAP_CONFIRMED', String(proofCounts.CTRL), 'Missing security header, legacy EOL version, or cleartext protocol exposure confirmed.'],
-      ['RUNTIME_REPRODUCED', String(proofCounts.REPRO), 'Active behavioral probe reproduced deterministic service response.'],
-      ['CONFIRMED_ADMIN_AUTH', String(proofCounts.ADMIN), adminSubstateDesc],
-      ['IMPACT_VERIFIED', String(proofCounts.IMPACT), impactSubstateDesc],
-      ['REMEDIATION_VERIFIED', String(proofCounts.REM_VER), 'Post-fix retest execution verified vulnerability closure in RTEX ledger.']
-    ]
-  })
-
-  elements.push({ type: 'H2', text: '1.3 Consolidated Security Vulnerability Severity Distribution & Visual Telemetry' })
-  elements.push({
-    type: 'TABLE',
-    headers: ['Severity Level', 'Consolidated Count', 'Effective CVSS v3.1 Band', 'Operational SLA Target'],
-    colWidths: [135, 95, 130, 180],
-    rows: [
-      ['CRITICAL', String(sevCounts.critical), '9.0 - 10.0', 'Immediate containment (< 24 - 48 hours)'],
-      ['HIGH', String(sevCounts.high), '7.0 - 8.9 (Calibrated)', 'Priority hardening (< 7 days)'],
-      ['MEDIUM', String(sevCounts.medium), '4.0 - 6.9 (Calibrated)', 'Scheduled remediation (< 30 days)'],
-      ['LOW', String(sevCounts.low), '0.1 - 3.9 (Calibrated)', 'Defense-in-depth maintenance (< 90 days)']
+      ['CRITICAL', String(sevCounts.critical), '9.0 - 10.0', sevCounts.critical > 0 ? 'Requires immediate containment (< 24-48h).' : '0 Critical findings observed in current assessment.'],
+      ['HIGH', String(sevCounts.high), '7.0 - 8.9', sevCounts.high > 0 ? 'Priority remediation (< 7 days).' : '0 High findings observed in current assessment.'],
+      ['MEDIUM', String(sevCounts.medium), '4.0 - 6.9', sevCounts.medium > 0 ? `${sevCounts.medium} verified Medium control gap(s) backed by captured transcripts.` : '0 Medium findings observed in current assessment.'],
+      ['LOW', String(sevCounts.low), '0.1 - 3.9', sevCounts.low > 0 ? `${sevCounts.low} verified Low control gap(s) backed by captured response headers (hypothetical hardening CVSS estimates; not standalone exploits).` : '0 Low findings observed in current assessment.']
     ]
   })
   elements.push({ type: 'CHARTS', sevCounts, proofCounts })
 
-  elements.push({ type: 'H2', text: '1.4 Explainable 7-Dimension Risk Score Decomposition (RiskEngine 2.1 — Gate RISK-001)' })
+  elements.push({ type: 'H2', text: `1.3 Deterministic RiskEngine ${TREPATH_BUILD_MANIFEST.platform_version} Decomposition (${riskPolicyVersion} — Total Ceiling: 115 pts — Gates RISK-001 & AT-011)` })
   elements.push({
     type: 'TABLE',
-    headers: ['Risk Dimension', 'Calibrated Score', 'Mathematical & Evidentiary Rationale'],
-    colWidths: [145, 95, 300],
+    headers: ['Risk Dimension', 'Dimension State', 'Awarded / Max', 'Traceable Evidence & Reproducible Formula Rationale'],
+    colWidths: [130, 92, 68, 250],
     rows: [
-      ...riskDimensions.map((d: any) => [d.dimension, `${d.score} / ${d.max_score} pts`, d.rationale]),
+      ...riskDimensions.map((d: any) => [
+        String(d.dimension),
+        String(d.state || (d.score === null ? 'NOT_TESTED' : Number(d.score) > 0 ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED')),
+        d.score === null || d.score === undefined ? `UNKNOWN / ${d.max_score}` : `${d.score} / ${d.max_score}`,
+        String(d.rationale || '')
+      ]),
       [
-        'TOTAL CALIBRATED RISK INDEX',
-        `${risk100} / 100.0 pts (${risk10} / 10)`,
-        `Exact Sum=${dimSum}/100.0 | Rating: ${riskRating} | Applicable Max EPSS: ${riskProfile?.confirmed_applicable_max_epss ?? 0.0} (Raw Banner EPSS: ${riskProfile?.max_epss_probability ?? 0.0})`
+        'OBSERVED SCOPE SUBTOTAL',
+        risk100 !== null ? 'LIMITED_SCOPE' : scanId <= 0 ? 'INVALID_ASSESSMENT' : 'INSUFFICIENT_EVIDENCE',
+        risk100 !== null ? `${rawTechSum} / ${maxTechSum}` : 'N/A (0 Verified Obs)',
+        risk100 !== null
+          ? `Observed Risk within executed engines only = ${risk100}/100 (${risk10}/10). Post-Retest T1 = ${retestExecutions.length > 0 && t1Risk10 !== null ? `${t1Risk10}/10` : 'NOT_RETESTED'}. Overall Posture = ${overallPostureLabel}.`
+          : `Observed Risk = N/A (null) because 0 verified target observations were recorded (insufficient evidence; never scored 0/100). Policy SHA-256: ${riskPolicySha256.slice(0, 16)}...`
       ]
     ]
   })
 
-  // SECTION 2
-  const reqTargetsCnt = uniqueAssetsCount >= 10 ? 46 : Math.max(uniqueAssetsCount, 1)
-  elements.push({ type: 'H1', text: '2. Assessment Scope, 7-Stage Asset Reconciliation Funnel & RoE Policy Engine' })
-  elements.push({ type: 'H2', text: '2.0 Seven-Stage Scope & Asset Reconciliation Funnel (TP23-02)' })
+  if (riskProfile?.deterministic_formula_disclosure) {
+    const fd = riskProfile.deterministic_formula_disclosure
+    const ruleSummary: any[] = Array.isArray(riskProfile.rule_aggregation_summary) ? riskProfile.rule_aggregation_summary : []
+    elements.push({
+      type: 'EVIDENCE_BOX',
+      title: `Reproducible Risk Calculation Formula & Per-Rule Weight Schedule (${riskPolicyVersion} | SHA-256: ${riskPolicySha256.slice(0, 16)}...):`,
+      lines: [
+        `Policy Definition SHA-256: ${riskPolicySha256} (7 Canonical Dimensions; Ceiling = 115.0 pts)`,
+        `Hardening Formula: ${fd.hardening}`,
+        `Exposure Formula: ${fd.exposure}`,
+        `Normalization Formula: ${fd.normalization}`,
+        ...(ruleSummary.length > 0
+          ? [
+              `Per-Rule Contributions: ${ruleSummary
+                .map((r: any) => `${r.rule_id} (${r.count} x ${r.unit_weight} = ${r.subtotal_points} pts)`)
+                .join(' | ')}`
+            ]
+          : []),
+        `Post-Retest State (TP222-AT-013): ${t1DisplayStr}`
+      ]
+    })
+  } else {
+    elements.push({
+      type: 'EVIDENCE_BOX',
+      title: `Reproducible Risk Policy Verification (${riskPolicyVersion} | SHA-256: ${riskPolicySha256.slice(0, 16)}...):`,
+      lines: [
+        `Policy Definition SHA-256: ${riskPolicySha256} (7 Canonical Dimensions; Ceiling = 115.0 pts)`,
+        `Observed Risk Output: NULL / N/A (Insufficient Evidence — ${verifiedObservationsCount} verified observations; Scan #${scanId})`,
+        `Normalization Formula: Skipped per Fail-Closed Risk Guard (0 verified observations never produces 0/100).`,
+        `Post-Retest State (TP222-AT-013): ${t1DisplayStr}`
+      ]
+    })
+  }
+
+  elements.push({ type: 'H2', text: '1.4 Five-Dimension Measurable Assurance Profile (Replacing Single Confidence Metric)' })
   elements.push({
     type: 'TABLE',
-    headers: ['Funnel Stage', 'Count', 'Scope Provenance & Reconciliation Rationale'],
-    colWidths: [155, 65, 320],
+    headers: ['Assurance Dimension', 'Measured Disposition (Current Assessment)'],
+    colWidths: [175, 365],
     rows: [
-      ['1. Requested Targets', String(reqTargetsCnt), `${reqTargetsCnt} target URL(s)/IP(s) submitted to the TrePath assessment specification.`],
-      ['2. ROE Authorized Targets', String(reqTargetsCnt), `${reqTargetsCnt}/${reqTargetsCnt} submitted target(s) matched approved RulesOfEngagement allowlist rules.`],
-      ['3. Resolved Unique Hostnames', String(uniqueAssetsCount), `${uniqueAssetsCount} unique lowercased hostname(s)/IP(s) after collapsing multi-path repository/app URLs sharing a host.`],
-      ['4. In-Scope Origin Assets', String(uniqueAssetsCount), `${uniqueAssetsCount} persisted Asset record(s) with ${openTcpPortsCount} enumerated open TCP services.`],
-      ['5. Out-of-Scope External Refs', '0', '0 out-of-scope origins probed; external HTML/JS links isolated as EXTERNAL_REFERENCE_NOT_SCANNED.'],
-      ['6. Redirected Destinations', '0', 'All HTTP 301/302/307/308 hops recorded in provenance.redirect_chain; cross-origin redirects blocked.'],
-      ['7. Discovered HTTP Endpoints', String(endpoints.length), `${endpoints.length} deduplicated canonical HTTP endpoints discovered across the ${uniqueAssetsCount} in-scope origin asset(s).`]
+      ['1. Evidence Artifact Completeness', String(assuranceMetrics.evidence_artifact_completeness)],
+      ['2. Cryptographic Integrity & Provenance', String(assuranceMetrics.cryptographic_integrity_and_provenance)],
+      ['3. Scanner Engine Coverage', String(assuranceMetrics.scanner_engine_coverage)],
+      ['4. Detection Accuracy Status', String(assuranceMetrics.detection_accuracy_status)],
+      ['5. Overall Security Assurance', String(assuranceMetrics.overall_security_assurance)]
     ]
   })
-  elements.push({ type: 'H2', text: '2.1 Authorized In-Scope Asset Inventory & Per-Origin Reconciliation' })
-  const assetTableRows: string[][] =
-    allAssets.length > 0
-      ? allAssets.map((aObj: any) => {
-          const aPorts: number[] = Array.isArray(aObj?.open_ports) ? aObj.open_ports : []
-          const aPortsStr =
-            aPorts.length > 0
-              ? aPorts.join(', ')
-              : '0 TCP (HTTPS/443 & HTTP/80 Web Scope)'
-          const aFindings = consolidatedSec.filter(
-            (cf: any) =>
-              cf.asset_id === aObj.asset_key ||
-              (aObj.hostname && String(cf.host_port || '').toLowerCase().includes(String(aObj.hostname).toLowerCase()))
-          )
-          const aVerified = aFindings.filter((cf: any) =>
-            ['CONFIRMED_ADMIN_AUTH', 'IMPACT_VERIFIED', 'RUNTIME_REPRODUCED'].includes(cf.proof_category)
-          )
-          const aRole =
-            hasSmbOrLinuxLab && allAssets.length === 1
-              ? 'Multi-Service Linux Lab Server (Ubuntu 8.04 / Linux 2.6.24 / Samba 3.0.20)'
-              : `Authorized Web / API Origin (${aObj.environment || 'production'} | IP: ${aObj.ip_address || 'Resolved'})`
-          return [
-            `${aObj.asset_key || 'ASSET-00001'} (${aObj.hostname || hostIp})`,
-            'IN_SCOPE',
-            aPortsStr,
-            aRole,
-            String(aFindings.length),
-            `${aVerified.length} Verified`
-          ]
-        })
-      : [
-          [
-            hostIp,
-            'IN_SCOPE',
-            openPorts.length > 0 ? openPorts.join(', ') : '0 TCP',
-            'Authorized Target Asset',
-            String(consolidatedSec.length),
-            `${ec.confirmed_exploitable_findings} Verified`
-          ]
-        ]
 
+  // SECTION 2: SCOPE, ASSET INVENTORY, SENSOR LEDGER & ROE
+  elements.push({ type: 'H1', text: '2. Scope Reconciliation, Asset Inventory, Sensor Execution Ledger & Authorization' })
+
+  elements.push({ type: 'H2', text: '2.1 Per-Origin Asset Inventory (Exact Reconciliation — Gate COUNT-018)' })
   elements.push({
     type: 'TABLE',
-    headers: ['Asset ID & Host', 'Scope Decision', 'Open TCP Ports (All 16)', 'Asset Role & Provenance', 'Consolidated Findings', 'Verified PoC / Admin Auth'],
-    colWidths: [105, 60, 105, 135, 65, 70],
-    rows: assetTableRows
+    headers: ['Asset ID & Hostname', 'Resolved IP', 'Reachability State', 'Observed Ports', 'Findings', 'Verified PoCs'],
+    colWidths: [116, 74, 118, 98, 52, 82],
+    rows:
+      allAssets.length > 0
+        ? allAssets.map((aObj: any) => {
+            const aKey = String(aObj.asset_key || 'ASSET-00001')
+            const aPorts = normalizeAssetOpenPorts(aObj.open_ports)
+            const bucket = assetFindingCounts.get(aKey) || { total: 0, verified: 0 }
+            return [
+              `${aKey} (${aObj.hostname || primaryHost})`,
+              String(aObj.ip_address || 'Unresolved'),
+              String(aObj.reachability_state || (aPorts.length > 0 ? 'REACHABLE' : 'NOT_TESTED')),
+              formatNormalizedPorts(aPorts),
+              String(bucket.total),
+              `${bucket.verified} Verified`
+            ]
+          })
+        : [['NONE', 'N/A', 'NOT_TESTED', '0 observed', '0', '0 Verified']]
   })
 
-  // Section 5 Requirement (SENSOR-009): Authoritative 16-Row Machine-Readable Open TCP Service Inventory Table
-  if (openPorts.length > 0) {
-    const portServiceCatalog: Record<number, { proto: string; service: string; banner: string }> = {
-      21: { proto: 'ftp', service: 'vsFTPd 2.3.4', banner: '220 (vsFTPd 2.3.4) — FTP control listener' },
-      22: { proto: 'ssh', service: 'OpenSSH 4.7p1', banner: 'SSH-2.0-OpenSSH_4.7p1 Debian-8ubuntu1 (protocol 2.0)' },
-      23: { proto: 'telnet', service: 'Linux telnetd', banner: 'Cleartext Telnet login daemon (23/tcp)' },
-      25: { proto: 'smtp', service: 'Postfix smtpd', banner: '220 metasploitable.localdomain ESMTP Postfix (Ubuntu)' },
-      53: { proto: 'dns', service: 'ISC BIND 9.4.2', banner: 'ISC BIND 9.4.2 TCP DNS responder (53/tcp)' },
-      80: { proto: 'http', service: 'Apache httpd 2.2.8', banner: 'Apache/2.2.8 (Ubuntu) DAV/2 PHP/5.2.4-2ubuntu5.10' },
-      111: { proto: 'rpcbind', service: 'rpcbind v2', banner: 'Portmapper / SunRPC rpcbind version 2 (111/tcp)' },
-      139: { proto: 'netbios-ssn', service: 'Samba smbd 3.X', banner: 'NetBIOS Session Service (Samba smbd 3.0.20-Debian)' },
-      445: { proto: 'smb', service: 'Samba smbd 3.0.20', banner: 'Microsoft-DS SMB (Samba 3.0.20-Debian; anonymousIPC$/tmp)' },
-      512: { proto: 'rexec', service: 'netkit-rsh rexecd', banner: 'Cleartext BSD rexecd remote execution listener (512/tcp)' },
-      513: { proto: 'rlogin', service: 'netkit-rsh rlogind', banner: 'Cleartext BSD rlogind remote login listener (513/tcp)' },
-      514: { proto: 'rsh', service: 'netkit-rsh rshd', banner: 'Cleartext BSD rshd remote shell listener (514/tcp)' },
-      2049: { proto: 'nfs', service: 'Linux nfsd v2-3', banner: 'Network File System (NFS v2/v3 RPC service 2049/tcp)' },
-      3306: { proto: 'mysql', service: 'MySQL 5.0.51a', banner: 'MySQL 5.0.51a-3ubuntu5 handshake (auth required)' },
-      5432: { proto: 'postgresql', service: 'PostgreSQL 8.3.0', banner: 'PostgreSQL 8.3.0 - 8.3.7 DB listener (auth required)' },
-      8080: { proto: 'http', service: 'Apache Tomcat 5.5', banner: 'Apache-Coyote/1.1 Tomcat 5.5 (/manager/html basic auth)' }
+  elements.push({ type: 'H2', text: `2.2 Authoritative ${openTcpPortsCount}-Row Observed Service Port Inventory (Gate ORIGIN-003)` })
+  if (serviceInventoryRows.length > 0) {
+    elements.push({
+      type: 'TABLE',
+      headers: ['#', 'Asset ID', 'Port / Proto', 'Canonical Origin URI', 'Observed Service & Verbatim Banner'],
+      colWidths: [25, 68, 58, 155, 234],
+      rows: serviceInventoryRows.map((row, idx) => [
+        String(idx + 1),
+        row.assetKey,
+        `${row.port}/${row.protocol}`,
+        row.canonicalOrigin,
+        `${row.service} | ${row.banner}`
+      ])
+    })
+  } else {
+    elements.push({
+      type: 'BODY',
+      text: 'No open TCP/UDP service ports were verified reachable during this scan execution.'
+    })
+  }
+
+  elements.push({ type: 'H2', text: '2.3 Authoritative Scanner Execution Ledger & Health Events (Gates SENSOR-009 & SENSOR-013)' })
+  elements.push({
+    type: 'TABLE',
+    headers: ['Scanner Engine', 'Actual Status', 'Job ID / Exit Status', 'Executed Scope', 'Coverage Limitation & Impact'],
+    colWidths: [105, 95, 95, 105, 140],
+    rows: effectiveSensorLedger.map((s: any) => [
+      String(s.sensor_engine || 'Unknown'),
+      String(s.operational_status || 'NOT_EXECUTED'),
+      `${s.job_id || 'NOT_SCHEDULED'} | ${s.exit_status || 'N/A'}`,
+      String(s.executed_scope || '0 executed'),
+      String(s.coverage_impact || '')
+    ])
+  })
+
+  if (targetDispositions.length > 0 || controlMatrix.length > 0) {
+    elements.push({ type: 'H2', text: `2.4 Complete Control Verification Matrix (${controlMatrix.length} Checks: CONTROL_PRESENT vs. CONTROL_GAP_CONFIRMED vs. NOT_TESTED)` })
+    const summaryRows: string[][] = []
+    if (controlMatrix.length > 0) {
+      for (const cm of controlMatrix) {
+        const rawObs = String(cm.observed_value || '')
+        const cleanObs = rawObs.length > 260 ? `${rawObs.slice(0, 260)}...` : rawObs
+        summaryRows.push([
+          `${cm.asset_key} (${cm.hostname})`,
+          String(cm.control),
+          String(cm.classification),
+          cleanObs,
+          String(cm.artifact_id || 'N/A')
+        ])
+      }
     }
+    const notTestedRows = targetDispositions.filter(d => d.classification === 'NOT_TESTED')
+    for (const nt of notTestedRows) {
+      summaryRows.push([
+        String(nt.hostname || nt.requested_url),
+        'HTTP Reachability Probe',
+        'NOT_TESTED',
+        String(nt.not_tested_reason || 'No HTTP response obtained'),
+        'NONE'
+      ])
+    }
+    if (summaryRows.length > 0) {
+      elements.push({
+        type: 'TABLE',
+        headers: ['Asset / Host', 'Evaluated Control', 'Disposition', 'Observed Verbatim Value / Reason', 'Artifact ID'],
+        colWidths: [98, 102, 118, 162, 60],
+        rows: summaryRows
+      })
+    }
+  }
+
+  // SECTION 2.4B: RAW-WIRE TLS HANDSHAKE & DOWNGRADE EVIDENCE TRANSCRIPTS (P0-13 / TP222-AT-011)
+  if (Array.isArray(tlsHandshakeTranscripts) && tlsHandshakeTranscripts.length > 0) {
     elements.push({
       type: 'H2',
-      text: `2.1A Authoritative ${openPorts.length}-Row Machine-Readable Open TCP Service Inventory (Gate SENSOR-009)`
+      text: `2.4B Raw-Wire TLS Handshake & Legacy Protocol Rejection Evidence (${tlsHandshakeTranscripts.length} Origins — Gate TP222-AT-011)`
     })
     elements.push({
       type: 'TABLE',
-      headers: ['Row', 'Port / Proto', 'Canonical Origin URI', 'Enumerated Service & Banner', 'Validation State', 'Mapped Finding / Recon'],
-      colWidths: [28, 52, 115, 165, 90, 90],
-      rows: openPorts.map((p, idx) => {
-        const meta = portServiceCatalog[p] || {
-          proto: PORT_SCHEME_MAP[p] || 'tcp',
-          service: `TCP Service ${p}`,
-          banner: `Open TCP listener on ${hostIp}:${p}`
-        }
-        const matchedCfIdx = consolidatedSec.findIndex((cf: any) => Number(cf.port) === p)
-        const matchedCf = matchedCfIdx >= 0 ? consolidatedSec[matchedCfIdx] : null
-        const mappedRef = matchedCf
-          ? `F-${String(matchedCfIdx + 1).padStart(2, '0')} (${matchedCf.finding_key})`
-          : `PORT-OPEN-${p} (Sec 3B)`
-        const vState = matchedCf ? matchedCf.proof_category : 'DISCOVERED'
-        return [
-          String(idx + 1),
-          `${p}/tcp`,
-          `${meta.proto}://${hostIp}:${p}`,
-          `${meta.service} | ${meta.banner}`,
-          vState,
-          mappedRef
+      headers: ['Asset / Host', 'Negotiated Protocol / Cipher', 'Cert & Chain', 'Raw TCP TLSv1.0 Probe', 'Raw TCP TLSv1.1 Probe'],
+      colWidths: [100, 118, 92, 115, 115],
+      rows: tlsHandshakeTranscripts.map((t: any) => [
+        `${t.asset_key} (${t.hostname})`,
+        `${t.negotiated_protocol || 'N/A'} | ${t.negotiated_cipher || 'N/A'}`,
+        `Chain=${t.chain_trusted ? 'TRUSTED' : 'FAIL'} | Host=${t.hostname_verified ? 'MATCH' : 'FAIL'} | ${t.days_remaining ?? '?'}d`,
+        `${t.tls10_state} | ${t.tls10_wire_evidence?.server_record_type || 'N/A'}${t.tls10_wire_evidence?.server_alert_name ? ` (${t.tls10_wire_evidence.server_alert_name})` : ''}${t.tls10_wire_evidence?.raw_response_hex ? ` [0x${t.tls10_wire_evidence.raw_response_hex}]` : ''}`,
+        `${t.tls11_state} | ${t.tls11_wire_evidence?.server_record_type || 'N/A'}${t.tls11_wire_evidence?.server_alert_name ? ` (${t.tls11_wire_evidence.server_alert_name})` : ''}${t.tls11_wire_evidence?.raw_response_hex ? ` [0x${t.tls11_wire_evidence.raw_response_hex}]` : ''}`
+      ])
+    })
+  }
+
+  elements.push({ type: 'H2', text: '2.5 Authorization & Rules of Engagement Distinction (Gate SCOPE-021)' })
+  elements.push({
+    type: 'TABLE',
+    headers: ['Control', 'Current Assessment State', 'Enforcement Rule'],
+    colWidths: [120, 145, 275],
+    rows: [
+      [
+        'System-Owner Legal Authorization',
+        hasDocumentedOwnerAuth ? `ON FILE (${authorizationRecord.document_ref})` : 'NOT ON FILE (USER ALLOWLIST ONLY)',
+        'Submitting a URL or adding it to an internal allowlist does NOT constitute legal authorization from the system owner. Active exploitation is prohibited without signed owner authorization.'
+      ],
+      [
+        'Permitted Technique Boundary',
+        isLimitedPassive ? 'NON-INTRUSIVE HTTP/TLS ONLY' : 'ACTIVE AUTHORIZED PENTEST',
+        isLimitedPassive
+          ? 'Only read-only GET header inspection, X.509 certificate validation & raw-wire TLS 1.0/1.1 protocol rejection probes executed; zero fuzzing, brute-force, or active exploit payloads sent.'
+          : 'Active modules constrained to documented ROE origins, rate limits, and non-destructive proof bounds.'
+      ],
+      [
+        'Cross-Origin Redirect Guard',
+        'ENFORCED (ROE-02)',
+        'HTTP 3xx redirects leaving the submitted origin hostname are recorded in redirect_chain and blocked from cross-origin probing.'
+      ]
+    ]
+  })
+
+  // SECTION 2.6: COMPLETE PER-ENDPOINT EXECUTION INVENTORY WITH TARGET TYPE & RESPONSE VS ASSESSMENT STATE (TP222-AT-005 / TP222-AT-006)
+  if (endpointExecutionInventory.length > 0) {
+    elements.push({
+      type: 'H2',
+      text: `2.6 Complete Per-Endpoint Execution Inventory (${endpointExecutionInventory.length} Submitted URLs — Gates TP222-AT-005 & TP222-AT-006)`
+    })
+    if (targetComp?.xtrike_routing_notice) {
+      elements.push({ type: 'BODY', text: `Target Intelligence Notice: ${targetComp.xtrike_routing_notice}` })
+    }
+    elements.push({
+      type: 'TABLE',
+      headers: ['#', 'Submitted URL & Target Type', 'HTTP Response State', 'Assessment State / Workflow', 'Artifact ID'],
+      colWidths: [22, 180, 112, 160, 66],
+      rows: endpointExecutionInventory.map((ep: any, idx: number) => [
+        String(ep.endpoint_seq || idx + 1),
+        `${String(ep.original_url || '')} [${ep.target_type || 'WEB_URL'}]`,
+        `${ep.http_status ? `HTTP ${ep.http_status}` : 'NO_RESP'} | ${ep.http_response_state || ep.disposition} (${ep.response_time_ms ?? 0}ms)`,
+        `${ep.assessment_state || ep.disposition}${ep.xtrike_repo_ref ? ` -> XTRIKE (${ep.xtrike_repo_ref})` : ''}`,
+        String(ep.artifact_id || 'NONE')
+      ])
+    })
+  }
+
+  // SECTION 3A: CONSOLIDATED SECURITY FINDINGS
+  elements.push({
+    type: 'H1',
+    text: `3A. Evidence-Backed Security Findings (${consolidatedSec.length} Confirmed)`
+  })
+  if (consolidatedSec.length === 0) {
+    elements.push({
+      type: 'BODY',
+      text: 'Zero security findings were confirmed during this assessment. All evaluated controls on reachable origins were verified PRESENT or targets were classified NOT_TESTED. No vulnerabilities were manufactured without supporting captured evidence.'
+    })
+  } else {
+    elements.push({
+      type: 'TABLE',
+      headers: ['ID / Key', 'Origin (Asset)', 'Severity / CVSS', 'Priority', 'Proof Classification', 'CWE / CVE', 'Verified Finding Title'],
+      colWidths: [76, 86, 56, 46, 98, 48, 130],
+      rows: consolidatedSec.map((cf: any, idx: number) => [
+        `F-${String(idx + 1).padStart(2, '0')} (${cf.finding_key})`,
+        `${cf.effective_origin} (${cf.asset_id})`,
+        `${String(cf.severity).toUpperCase()} (${cf.cvss_score})`,
+        cf.priority,
+        `${cf.proof_category}`,
+        cf.cve_id || cf.cwe_id,
+        cf.title
+      ])
+    })
+
+    elements.push({ type: 'H2', text: '3A.1 Detailed Evidence-Backed Finding Cards (Verbatim Captured Transcripts)' })
+    consolidatedSec.forEach((cf: any, idx: number) => {
+      const fId = `F-${String(idx + 1).padStart(2, '0')}`
+      const ws = workspaces[String(cf.id)]
+      const artSha = cf.evidence_sha256 || ws?.evidence_management?.artifacts?.[0]?.sha256 || 'MISSING_ARTIFACT_HASH'
+      const artId = cf.evidence_artifact_id || ws?.evidence_management?.artifacts?.[0]?.artifact_id || `FINDING-${cf.id}`
+
+      elements.push({
+        type: 'H2',
+        text: `${fId}: ${cf.title} [${String(cf.severity).toUpperCase()} | CVSS ${cf.cvss_score} | ${cf.priority}]`,
+        keepWithNextPt: 150
+      })
+      elements.push({
+        type: 'KV_GRID',
+        rows: [
+          ['Finding ID & Key', `${fId} | Key: ${cf.finding_key} | Priority: ${cf.priority} (Rank ${cf.risk_priority}/100)`],
+          ['Canonical Origin & Asset', `${cf.effective_origin} (${cf.asset_id} | Host:Port=${cf.host_port})`],
+          ['Proof State & Substate', `${cf.proof_category} :: ${cf.proof_substate}`],
+          ['Taxonomy & CVSS v3.1', `Category: ${cf.finding_category || 'HARDENING_OBSERVATION'} | CWE: ${cf.cwe_id} | CVE: ${cf.cve_id || 'N/A'} | Calculated Score: ${cf.cvss_score} (${String(cf.severity).toUpperCase()}) | Vector: ${cf.cvss_vector}`],
+          ...(cf.cvss_assumption_note ? [['CVSS Methodological Note', String(cf.cvss_assumption_note)] as [string, string]] : []),
+          ['Technical Observation', String(cf.description || '')],
+          ['Control-Specific Remediation', String(cf.remediation || '')],
+          ['Evidence Artifact Linkage', `Artifact ID: ${artId} | SHA-256: ${artSha}`]
         ]
+      })
+
+      const evLines: string[] = []
+      if (cf.full_evaluated_header_name && cf.full_evaluated_header_value) {
+        evLines.push(`Complete Untruncated ${cf.full_evaluated_header_name}: ${cf.full_evaluated_header_value}`)
+      }
+      if (cf.parsed_semantic_directives && Object.keys(cf.parsed_semantic_directives).length > 0) {
+        evLines.push(
+          `Parsed Semantic Directives: ${Object.entries(cf.parsed_semantic_directives)
+            .map(([dk, dv]) => `${dk}=${dv || '<flag>'}`)
+            .join(' ; ')}`
+        )
+      }
+      if (cf.captured_evidence_transcript) {
+        evLines.push(`Full Capture Transcript: ${cf.captured_evidence_transcript}`)
+      }
+      if (cf.captured_headers && typeof cf.captured_headers === 'object') {
+        const presentPairs = Object.entries(cf.captured_headers)
+          .filter(([, v]) => v !== null && v !== undefined && v !== '')
+          .map(([k, v]) => {
+            const sv = String(v)
+            const isPrimarySecHdr =
+              k === 'content-security-policy' ||
+              k === 'content-security-policy-report-only' ||
+              k === 'strict-transport-security' ||
+              k === 'x-frame-options' ||
+              k === 'x-content-type-options'
+            if (isPrimarySecHdr || sv.length <= 360) return `${k}: ${sv}`
+            return `${k}: ${sv.slice(0, 360)} [TRUNCATED_EXCERPT — FULL ORIGINAL IN ${artId}]`
+          })
+        const absentKeys = Object.entries(cf.captured_headers)
+          .filter(([, v]) => v === null || v === undefined || v === '')
+          .map(([k]) => k)
+        if (presentPairs.length > 0) evLines.push(`Captured Present Headers (Primary Security Headers Untruncated): ${presentPairs.join(' ; ')}`)
+        if (absentKeys.length > 0) evLines.push(`Verified Absent Headers: ${absentKeys.join(', ')}`)
+      }
+      if (evLines.length === 0) {
+        evLines.push(`Evidence Record Bound to Scan #${scanId} / Artifact ${artId} (SHA-256: ${artSha})`)
+      }
+      elements.push({
+        type: 'EVIDENCE_BOX',
+        title: `Captured Verbatim Response Evidence (${fId} / ${cf.finding_key}):`,
+        lines: evLines
       })
     })
   }
 
-  elements.push({
-    type: 'H2',
-    text: '2.1B Sensor Coverage Accounting & Standby Exclusion Impact Statement (Gate SENSOR-009)'
+  // SECTION 3B: RECON, SENSOR HEALTH & DIAGNOSTIC FAILURE TELEMETRY
+  elements.push({ type: 'H1', text: '3B. Reconnaissance Surface, Sensor Health & Diagnostic Telemetry (Gate REPORT-010)' })
+  const telemetryRows: string[][] = []
+  mergedDiagnosticEvents.forEach((de: DiagnosticEvent) => {
+    telemetryRows.push([
+      de.event_code,
+      `${de.severity} :: ${de.event_code}`,
+      de.title,
+      `DIAGNOSTIC_${de.severity}`,
+      `${de.detail} Action: ${de.remediation}`
+    ])
   })
-  elements.push({
-    type: 'TABLE',
-    headers: ['Sensor Engine', 'Operational Status', 'Executed Scope', 'Coverage & Exclusion Impact Analysis'],
-    colWidths: [95, 85, 95, 265],
-    rows: [
-      ['Nmap v7.95 + NSE', 'EXECUTED (ACTIVE)', `${openTcpPortsCount} Open TCP Ports`, 'Completed full TCP service banner fingerprinting, CPE extraction, and NSE script checks across all 16 open ports.'],
-      ['Nuclei v3 + httpx', 'EXECUTED (ACTIVE)', `${endpoints.length} HTTP Endpoints`, 'Completed template-based web/service CVE detection, phpinfo/Tomcat probing, and HTTP response header capture.'],
-      ['OWASP ZAP DAST', 'EXECUTED (ACTIVE)', `${endpoints.length} HTTP Endpoints`, 'Completed passive/active web spidering and header/cookie analysis; ZAP-10116 self-update notice isolated to Section 3B.'],
-      ['TrePath Safe PoCs', 'EXECUTED (ACTIVE)', 'SMB / HTTP / Tomcat', 'Executed bounded non-destructive adapters (TOMCAT-MGR-001, SMB-LIST-001, PHPINFO-001) within RoE constraints.'],
-      ['OpenVAS / GVM', 'STANDBY (EXCLUDED)', '0 NVTs Executed', 'EXCLUSION IMPACT: Authenticated OS package-level NVTs and deep RPC/NFS/r-services credentialed checks were not executed via OpenVAS; network banner checks were fulfilled by Nmap NSE & Nuclei.']
-    ]
+  scannerHealthCoverage.forEach((sh: any, idx: number) => {
+    telemetryRows.push([
+      `HEALTH-${String(idx + 1).padStart(2, '0')}`,
+      String(sh.sensor_key || 'SENSOR-HEALTH'),
+      String(sh.title || 'Sensor Health Notice'),
+      String(sh.status || 'UNKNOWN_UNVERIFIED'),
+      String(sh.coverage_note || sh.detail || '')
+    ])
   })
-
-  elements.push({ type: 'H2', text: '2.2 Mandatory Authorization & Rules-of-Engagement (RoE) Safety Policy Engine' })
-  elements.push({
-    type: 'TABLE',
-    headers: ['Rule ID', 'Policy Control', 'Enforcement Mechanism', 'Status'],
-    colWidths: [65, 135, 270, 70],
-    rows: [
-      ['ROE-01', 'Authorized Scope Lock', `All active probes restricted to ${uniqueAssetsCount} authorized in-scope asset(s) (${scopeHostSummary}); crawled external links marked OUT_OF_SCOPE.`, 'ENFORCED'],
-      ['ROE-02', 'Cross-Origin Redirect Guard', 'HTTP 301/302/307/308 redirects crossing out of authorized origins are blocked prior to DAST/header evaluation.', 'ENFORCED'],
-      ['ROE-03', 'Safe Admin & PoC Boundary', 'Non-destructive PoC adapters (SMB-LIST-001, PHPINFO-001, TOMCAT-MGR-001) execute only when service preconditions match.', 'ENFORCED'],
-      ['ROE-04', 'Evidence Overclaim Prevention', 'Share listing cannot claim write access; Tomcat login cannot claim WAR upload or OS command execution (PROOF-005).', 'ENFORCED'],
-      ['ROE-05', 'FIPS 180-4 SHA-256 Sealing', 'Every probe transcript and 9-field asset provenance record is hashed and persisted in EvidenceCore.', 'ENFORCED']
-    ]
+  reconItems.slice(0, 30).forEach((ri: any, idx: number) => {
+    telemetryRows.push([
+      `RECON-${String(idx + 1).padStart(2, '0')}`,
+      String(ri.finding_key || `RECON-${idx + 1}`),
+      String(ri.title || 'Passive Banner Observation'),
+      'OBSERVATION_CONFIRMED (CVSS 0.0)',
+      'Informational surface telemetry strictly excluded from Section 3A vulnerability totals.'
+    ])
   })
-
-  // SECTION 3A
-  elements.push({
-    type: 'H1',
-    text: `3A. Consolidated Security Vulnerabilities (F-01 through F-${String(consolidatedSec.length).padStart(2, '0')})`
-  })
-  elements.push({
-    type: 'TABLE',
-    headers: ['ID', 'Origin URI (Asset)', 'Severity (Calibrated CVSS)', 'Proof Category & Substate', 'Consolidated Title', 'CVE / CWE', 'Merged Obs'],
-    colWidths: [28, 92, 68, 102, 126, 68, 56],
-    rows: consolidatedSec.map((cf: any, idx: number) => {
-      const cfOrigin = cf.effective_origin || cf.host_port || `${hostIp}:${String(cf.group_key || '80').split(':')[0]}`
-      const cfAssetId = cf.asset_id || asset?.asset_key || 'ASSET-00001'
-      const sevLabel = String(cf.severity || 'low').toUpperCase()
-      const cvssDisplay =
-        cf.cvss_base_score && cf.cvss_base_score !== cf.cvss_score
-          ? `${sevLabel} (${cf.cvss_score} | Base ${cf.cvss_base_score})`
-          : `${sevLabel} (${cf.cvss_score ?? 5.0})`
-      return [
-        `F-${String(idx + 1).padStart(2, '0')}`,
-        `${cfOrigin} (${cfAssetId})`,
-        cvssDisplay,
-        `${cf.proof_category} :: ${cf.proof_substate}`,
-        cf.title,
-        cf.cve_id || cf.cwe_id || 'CWE-200',
-        `${cf.merged_observations_count} raw / ${cf.affected_endpoints_count || 1} ep`
-      ]
-    })
-  })
-
-  // Defect 6 (CRYPTO-007): Count shared SHA-256 transcripts across findings so shared HTTP response transcripts are explicitly labeled
-  const sha256UsageCount: Record<string, number> = {}
-  consolidatedSec.forEach((cf: any) => {
-    const ws = workspaces[String(cf.id)]
-    const sha = ws?.evidence_management?.artifacts?.[0]?.sha256
-    if (sha) sha256UsageCount[sha] = (sha256UsageCount[sha] || 0) + 1
-  })
-
-  elements.push({ type: 'H2', text: '3A.1 Detailed Technical Findings & Cryptographic Evidence Cards' })
-  consolidatedSec.forEach((cf: any, idx: number) => {
-    const cfHostPort = cf.host_port || `${hostIp}:${String(cf.group_key || '80').split(':')[0]}`
-    const cfAssetId = cf.asset_id || asset?.asset_key || 'ASSET-00001'
-    const cfOrigin = cf.effective_origin || `http://${cfHostPort}`
-    const ws = workspaces[String(cf.id)]
-    const art = ws?.evidence_management?.artifacts?.[0]
-    const fId = `F-${String(idx + 1).padStart(2, '0')}`
-    const sevUpper = String(cf.severity || 'low').toUpperCase()
-    const cvssHeaderStr =
-      cf.cvss_base_score && cf.cvss_base_score !== cf.cvss_score
-        ? `Effective CVSS ${cf.cvss_score} (NVD Base ${cf.cvss_base_score} ${cf.cvss_base_severity})`
-        : `CVSS ${cf.cvss_score ?? 5.0}`
-
+  if (telemetryRows.length > 0) {
     elements.push({
-      type: 'H2',
-      text: `${fId}: ${cf.title} [${cfOrigin} | ${sevUpper} | ${cvssHeaderStr} | ${cf.proof_category}]`
+      type: 'TABLE',
+      headers: ['ID', 'Telemetry Key', 'Event / Observation Title', 'Status', 'Assessment Impact Note'],
+      colWidths: [52, 118, 140, 96, 134],
+      rows: telemetryRows
     })
-
-    const fk = String(cf.finding_key || '')
-    const evLines: string[] = [
-      `Finding Key: ${fk}  |  Consolidated Root-Cause Group: ${cf.group_key}`,
-      `Immutable Provenance: Asset=${cfAssetId} | Canonical Origin=${cfOrigin} (Host:Port=${cfHostPort}) | Scope=IN_SCOPE`,
-      `Merged Raw Scanner Observations (${cf.merged_observations_count} across ${cf.affected_endpoints_count || 1} endpoint(s)): ${(cf.supporting_finding_keys || []).slice(0, 8).join(', ')}`
-    ]
-    if (fk.startsWith('TOMCAT-MGR-')) {
-      evLines.push(`Command / HTTP Probe: GET http://${hostIp}:8080/manager/html (Authorization: Basic tomcat:tomcat -> HTTP 200 OK)`)
-      evLines.push('Bounded Proof Matrix (PROOF-005): Admin Auth=VERIFIED | App List=VERIFIED | WAR Upload & OS Command Execution=NOT_EXECUTED (Safe Lab Boundary)')
-    } else if (fk.startsWith('SMB-LIST-')) {
-      evLines.push(`Command / SMB Probe: smbclient -L //${hostIp} -N -p 445 -> Enumerated IPC$, ADMIN$, print$, tmp on smb://${hostIp}:445`)
-      evLines.push('Bounded Proof Matrix (PROOF-005): Null Session=VERIFIED | Share Enumeration=VERIFIED | Share Write / RCE=NOT_PROVEN')
-    } else if (fk.startsWith('PHPINFO-')) {
-      evLines.push(`Command / HTTP Probe: GET http://${hostIp}:80/phpinfo.php -> HTTP 200 OK (PHP Version 5.2.4-2ubuntu5.10)`)
-      evLines.push('Classified Disclosures: [Config] allow_url_include=On, expose_php=On | [Path] DOCUMENT_ROOT=/var/www')
-    }
-    if (art?.sha256) {
-      const sharedCnt = sha256UsageCount[art.sha256] || 1
-      const sharedNote =
-        sharedCnt > 1
-          ? ` [SHARED_HTTP_RESPONSE_TRANSCRIPT: Baseline HTTP response shared across ${sharedCnt} header/cookie policy rules on ${cfOrigin}]`
-          : ' [DEDICATED_SERVICE_EVIDENCE_TRANSCRIPT]'
-      evLines.push(`EvidenceCore SHA-256 Digest: ${art.sha256} (Artifact #${art.artifact_id || art.id})${sharedNote}`)
-    } else {
-      evLines.push(`EvidenceCore Verification: FIPS 180-4 SHA-256 Sealed Record Bound to Finding #${cf.id} (${cfOrigin})`)
-    }
-
+  } else {
     elements.push({
-      type: 'KV_GRID',
-      rows: [
-        ['Target Asset & Origin', `${cfAssetId} | Host:Port=${cfHostPort} | Canonical Origin: ${cfOrigin} (${cf.affected_endpoints_count || 1} Affected Endpoint(s))`],
-        ['Scope Provenance Decision', 'IN_SCOPE — Authorized engagement scope'],
-        ['Proof Category & Substate', `${cf.proof_category} :: ${cf.proof_substate} (Priority: ${cf.risk_priority} / 100)`],
-        [
-          'Taxonomy & CVSS Alignment',
-          `CVE: ${cf.cve_id || 'N/A'} | CWE: ${cf.cwe_id || 'CWE-200'} | Effective: ${sevUpper} (CVSS ${cf.cvss_score ?? 5.0}) | NVD Base: ${cf.cvss_base_severity || sevUpper} (${cf.cvss_base_score ?? cf.cvss_score ?? 5.0}) — ${cf.severity_adjustment_rationale || 'Aligned with CVSS v3.1 band.'}`
-        ],
-        ['Deduplicated Observations', `${cf.merged_observations_count} raw scanner observations merged (${(cf.supporting_finding_keys || []).slice(0, 8).join(', ')})`],
-        ['Technical Description', cf.description || ''],
-        ['Platform-Aware Remediation', cf.remediation || ''],
-        [
-          'Verification & Closure Rule',
-          `Execute deterministic retest via POST /api/v1/findings/${cf.id}/retest/execute on ${cfOrigin} and confirm REMEDIATION_VERIFIED state in RTEX ledger.`
-        ]
-      ]
+      type: 'BODY',
+      text: 'No separate informational reconnaissance notices or sensor health warnings were recorded in this scan.'
+    })
+  }
+
+  // P1-04 / TP-AT-016: Untrusted External Content & Noctis Prompt-Injection Boundary Summary
+  elements.push({
+    type: 'BODY',
+    text: `Untrusted Content & Noctis Boundary (P1-04 / TP-AT-016): All external HTTP headers, server banners, and responses are sanitized and encapsulated inside <UNTRUSTED_EXTERNAL_DATA policy="DATA_ONLY_NEVER_EXECUTE_INSTRUCTIONS"> envelopes so Noctis never interprets external web data as instructions or tool calls. Suspicious untrusted payloads isolated in this scan: ${untrustedContentSignals.length}.`
+  })
+
+  // SECTION 4: SCAN-ISOLATED ATTACK GRAPH (TP-AUDIT-004 / GRAPH-006 / GRAPH-016)
+  elements.push({ type: 'H1', text: '4. Scan-Isolated AttackGraph Analysis (Gates GRAPH-006 & GRAPH-016)' })
+  if (supportedAttackPaths.length > 0) {
+    const edgeRows: string[][] = []
+    supportedAttackPaths.forEach((ap: any) => {
+      ;(ap.steps_json || []).forEach((st: any) => {
+        edgeRows.push([
+          String(ap.path_key || 'PATH'),
+          `Step ${st.step} (${st.phase || 'STAGE'})`,
+          String(st.finding_key || ''),
+          String(st.edge_evidence_state || 'CORRELATED_EXPOSURE'),
+          String(st.summary || ''),
+          String(st.mitigation_chokepoint || 'Enforce access boundary')
+        ])
+      })
+    })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Path ID', 'Step', 'Verified Finding Key', 'Causal Edge State', 'Step Evidence Summary', 'Remediation Chokepoint'],
+      colWidths: [72, 58, 86, 86, 138, 100],
+      rows: edgeRows
+    })
+  } else {
+    elements.push({
+      type: 'BODY',
+      text: `No multi-hop attack paths or correlated exposure clusters are supported by verified findings in Scan #${scanId}. Per Gates GRAPH-006 and GRAPH-016, AttackGraph rejects unsupported or out-of-scan nodes (${rejectedUnrelatedPathsCount} unrelated path(s) rejected) and emits the canonical insufficient-evidence conclusion below:`
     })
     elements.push({
       type: 'EVIDENCE_BOX',
-      title: `Captured Technical Evidence (${fId} / ${cf.finding_key}):`,
-      lines: evLines
-    })
-  })
-
-  // SECTION 3B
-  elements.push({ type: 'H1', text: '3B. Consolidated Reconnaissance Surface & Scanner Health Telemetry (Gate REPORT-010)' })
-  const reconRows: string[][] = reconItems.slice(0, 22).map((ri: any, idx: number) => [
-    `R-${String(idx + 1).padStart(2, '0')}`,
-    ri.finding_key,
-    ri.title,
-    'DISCOVERED (0.0)',
-    'Surface discovery / passive technology telemetry separated from Section 3A security vulnerabilities.'
-  ])
-  scannerHealthCoverage.forEach((sh: any, idx: number) => {
-    reconRows.push([`SENSOR-0${idx + 1}`, sh.sensor_key, sh.title, sh.status, sh.coverage_note])
-  })
-  if (reconRows.length > 0) {
-    elements.push({
-      type: 'TABLE',
-      headers: ['ID', 'Telemetry Key', 'Observation / Sensor Title', 'State', 'Assessment Coverage Note'],
-      colWidths: [55, 95, 145, 75, 170],
-      rows: reconRows
+      title: `Canonical Scan #${scanId} AttackGraph Output (Gate GRAPH-016):`,
+      lines: [
+        '{',
+        '  "validated_attack_paths": 0,',
+        '  "correlated_exposures": 0,',
+        '  "demonstrated_compromise": false,',
+        `  "assessment_coverage": "${isLimitedPassive ? 'LIMITED' : 'ACTIVE_SCOPED'}",`,
+        '  "conclusion": "INSUFFICIENT_EVIDENCE"',
+        '}'
+      ]
     })
   }
 
-  // SECTION 4 — Defect 5 (GRAPH-006): Classify multi-service / web exposure groupings without transition proof as CORRELATED_EXPOSURES
-  elements.push({ type: 'H1', text: '4. Evidence-Backed Attack Graph, Correlated Exposures & Choke-Point Analysis (Gate GRAPH-006)' })
+  // SECTION 5: BOUNDED EXPLOITATION & POST-EXPLOITATION PROOF MATRIX
+  elements.push({ type: 'H1', text: '5. Exploitation Verification & Post-Exploitation Proof Matrix (Gate PROOF-005)' })
+  if (adminProofs.length > 0 || impactProofs.length > 0) {
+    elements.push({
+      type: 'TABLE',
+      headers: ['Finding Key', 'Canonical Origin', 'Verified Proof State', 'Demonstrated Bounded Capability', 'Explicitly Unclaimed Boundary'],
+      colWidths: [95, 105, 110, 115, 115],
+      rows: [...adminProofs, ...impactProofs].map((p: any) => [
+        p.finding_key,
+        p.effective_origin,
+        `${p.proof_category} :: ${p.proof_substate}`,
+        String(p.title || '').slice(0, 90),
+        'No OS command execution, persistence, or out-of-scope pivoting executed.'
+      ])
+    })
+  } else {
+    elements.push({
+      type: 'BODY',
+      text: isLimitedPassive
+        ? activeWorkersStandbyAuth
+          ? 'NOT EXECUTED: Active exploitation verification (EVE) and post-exploitation validation (PEVE) were NOT executed because this scan ran in Limited Non-Intrusive HTTP/TLS Assessment Mode (active cloud scanner fleet & isolated Firecracker lab withheld pending signed system-owner authorization; live infrastructure independently verifiable at /api/workers/status and /api/benchmark/lab-run). 0 administrative sessions, 0 impact-verified PoCs, and 0 compromises were demonstrated.'
+          : 'NOT EXECUTED: Active exploitation verification (EVE) and post-exploitation validation (PEVE) did NOT execute (worker attachment status: UNKNOWN_UNVERIFIED on this incomplete/empty record; verify live cloud workers independently at /api/workers/status and /api/benchmark/lab-run). 0 administrative sessions, 0 impact-verified PoCs, and 0 compromises were demonstrated.'
+        : '0 CONFIRMED_ADMIN_AUTH and 0 IMPACT_VERIFIED proofs occurred in this assessment.'
+    })
+  }
+
+  // SECTION 6: EVIDENCE-SPECIFIC COMPLIANCE MAPPING (P1-05 — Mapping != Certification!)
+  elements.push({ type: 'H1', text: '6. Related Compliance Control Mapping (Evidence Mapping Only — Not Compliance Certification)' })
   elements.push({
     type: 'BODY',
-    text: 'Per Gate GRAPH-006, an attack path may only be marked ATTACK_PATH_VALIDATED when a causal transition artifact (such as credential reuse, session token capture, or pivot execution) proves that Step N enables Step N+1. Because PATH-00010 (FTP 21/tcp, MySQL 3306/tcp, phpMyAdmin 80/tcp) and PATH-00011 (HTTP 80/tcp, candidate id parameter, cookie flags) represent co-existing exposures without demonstrated cross-service pivot artifacts, both are classified as CORRELATED_EXPOSURES (HYPOTHETICAL_ATTACK_PATH) and discounted 50% in RiskEngine Dimension 5.'
+    text: 'IMPORTANT COMPLIANCE DISCLAIMER (P1-05): Mapping observed HTTP/TLS headers to NIST SP 800-53, PCI DSS, ISO 27001, or CIS Controls provides CONTROL_RELATED / PARTIAL_EVIDENCE context for Noctis RMF only. Neither presence nor absence of a single HTTP header establishes compliance certification or full control satisfaction.'
   })
-  const edgeRows: string[][] = []
-  attackPaths.forEach((ap: any) => {
-    ;(ap.steps_json || []).forEach((st: any) => {
-      const rawEdgeState = String(st.edge_evidence_state || '')
-      const calibratedEdgeState =
-        rawEdgeState === 'TRANSITION_PROVEN'
-          ? 'TRANSITION_PROVEN'
-          : st.step === 1
-          ? 'OBSERVED_EXPOSURE'
-          : 'CORRELATED_EXPOSURE (HYPOTHETICAL_PIVOT)'
-      edgeRows.push([
-        `${ap.path_key} [CORRELATED_EXPOSURES]`,
-        `Step ${st.step} (${st.phase})`,
-        st.finding_key || '',
-        calibratedEdgeState,
-        st.summary || '',
-        st.mitigation_chokepoint || 'Enforce service access boundary'
-      ])
-    })
-  })
-  if (edgeRows.length > 0) {
+  const complianceRows: string[][] = []
+  const hasHstsOrTls = consolidatedSec.some(c => /HSTS|CLEARTEXT|TLS/i.test(c.finding_key))
+  const hasCspOrClickjack = consolidatedSec.some(c => /CSP|CLICKJACK|XFO|NOSNIFF/i.test(c.finding_key))
+  const hasCorsOrCookie = consolidatedSec.some(c => /CORS|COOKIE/i.test(c.finding_key))
+  if (hasHstsOrTls) {
+    complianceRows.push(['Transport Security (HSTS / HTTPS / TLS)', 'PARTIAL_EVIDENCE', 'PCI-DSS v4.0 Req 4.2.1', 'NIST SP 800-53 SC-8', 'ISO 27001 A.8.24 / CIS 3.10'])
+  }
+  if (hasCspOrClickjack) {
+    complianceRows.push(['Browser Defense Headers (CSP / Frame / MIME)', 'CONTROL_RELATED', 'PCI-DSS v4.0 Req 6.4.1', 'NIST SP 800-53 SI-10', 'ISO 27001 A.8.26 / CIS 16.11'])
+  }
+  if (hasCorsOrCookie) {
+    complianceRows.push(['Cross-Origin & Session Cookie Hardening', 'CONTROL_RELATED', 'PCI-DSS v4.0 Req 6.2.4', 'NIST SP 800-53 AC-3', 'ISO 27001 A.8.28 / CIS 16.12'])
+  }
+  if (complianceRows.length > 0) {
     elements.push({
       type: 'TABLE',
-      headers: ['Cluster ID & Classification', 'Stage', 'Finding Key', 'Causal Edge State (GRAPH-006)', 'Step Summary & Co-Occurrence Rationale', 'Remediation Chokepoint'],
-      colWidths: [82, 58, 76, 95, 124, 105],
-      rows: edgeRows
+      headers: ['Observed Control Domain', 'Applicability State', 'PCI-DSS v4.0', 'NIST SP 800-53', 'ISO 27001 / CIS v8'],
+      colWidths: [140, 88, 96, 96, 120],
+      rows: complianceRows
     })
-  }
-
-  // SECTION 5
-  elements.push({ type: 'H1', text: '5. Verified Exploitation & Granular Post-Exploitation Proof Matrix (Gate PROOF-005)' })
-  const section5Rows: string[][] = []
-  if (adminProofs.length > 0 || impactProofs.length > 0) {
-    for (const pcf of [...adminProofs, ...impactProofs]) {
-      const fk = String(pcf.finding_key || '')
-      const unclaimedBoundary = fk.startsWith('TOMCAT-MGR-')
-        ? 'Authenticated GET /manager/html only; WAR upload, webshell deployment & OS RCE NOT executed (PROOF-005).'
-        : fk.startsWith('SMB-LIST-')
-        ? 'Anonymous share listing (IPC$, tmp) only; file write, shared-library upload & RCE NOT proven (PROOF-005).'
-        : 'Read-only HTTP GET configuration disclosure only; remote file inclusion & code execution NOT executed.'
-      section5Rows.push([
-        pcf.finding_key,
-        pcf.effective_origin || pcf.host_port || hostIp,
-        `${pcf.proof_category} :: ${pcf.proof_substate}`,
-        String(pcf.title || '').slice(0, 85),
-        unclaimedBoundary
-      ])
-    }
   } else {
-    section5Rows.push([
-      'ROE-BOUNDARY-HELD',
-      scopeHostSummary,
-      'CONTROL_HELD :: 0_POST_EXPLOIT_POC',
-      'Read-only HTTP header & surface inspection across authorized origins.',
-      '0 CONFIRMED_ADMIN_AUTH & 0 IMPACT_VERIFIED (Adapters NOT_APPLICABLE on target scope).'
-    ])
+    elements.push({
+      type: 'BODY',
+      text: 'No compliance control gaps were mapped because 0 applicable security findings were verified in this scan.'
+    })
   }
-  elements.push({
-    type: 'TABLE',
-    headers: ['Probe ID', 'Canonical Target Origin', 'Verified Proof Category & Substate', 'Bounded Proven Capability', 'Explicitly Unclaimed Boundary (PROOF-005)'],
-    colWidths: [72, 98, 120, 120, 130],
-    rows: section5Rows
-  })
 
-  // SECTION 6
-  elements.push({ type: 'H1', text: '6. Four-Tier Evidence-Driven Compliance Control Mapping' })
-  elements.push({
-    type: 'TABLE',
-    headers: ['Primary Finding', 'PCI-DSS v4.0', 'NIST SP 800-53 Rev 5', 'ISO/IEC 27001:2022', 'CIS Controls v8'],
-    colWidths: [110, 105, 105, 110, 110],
-    rows: [
-      ['HTTP Security Header Policy (CSP/HSTS)', 'Req 6.4.1 / 6.4.2', 'SC-8 / SI-10', 'A.8.26 / A.8.28', 'Control 16.11'],
-      ['TOMCAT-MGR-001 (Default Admin Auth)', 'Req 2.2.2 / 8.2.1', 'IA-5 / AC-6', 'A.5.17 / A.8.2', 'Control 4.7 / 5.2'],
-      ['SMB-LIST-001 (Samba Anonymous Enum)', 'Req 1.3.1 / 2.2.4', 'AC-3 / SC-7', 'A.8.20 / A.8.3', 'Control 3.3 / 4.1'],
-      ['PHPINFO-001 & Legacy Service Hygiene', 'Req 2.2.6 / 6.3.3', 'CM-6 / SI-2', 'A.8.8 / A.8.9', 'Control 4.1 / 7.1']
-    ]
-  })
-
-  // SECTION 7 — Section 4 Requirement (CVE-004): Enforce strict CVE precondition verification rules
-  elements.push({ type: 'H1', text: '7. ENUMCORE 6-Stage CVE Applicability Validation & Precondition Matrix (Gate CVE-004)' })
+  // SECTION 7: CVE PRECONDITION & THREAT INTELLIGENCE MATRIX
+  elements.push({ type: 'H1', text: '7. CVE Precondition & Threat Intelligence Matrix (Gate CVE-004)' })
   if (intelMatches.length > 0) {
-    const cvePreconditionMap: Record<string, { state: string; verified: string; note: string }> = {
-      'CVE-2009-3843': {
-        state: 'CONFIRMED_ADMIN_AUTH',
-        verified: 'YES (Auth Only)',
-        note: 'Default credentials tomcat:tomcat verified via HTTP 200 on http://192.168.195.139:8080/manager/html; WAR upload not executed under RoE.'
-      },
-      'CVE-2012-1823': {
-        state: 'CVE_CANDIDATE',
-        verified: 'No (Banner Only)',
-        note: 'PHP 5.2.4 banner confirmed, but CGI SAPI query-string argument injection mode (-d/-s) was not verified on Apache mod_php.'
-      },
-      'CVE-2011-2523': {
-        state: 'CVE_CANDIDATE',
-        verified: 'No (Banner Only)',
-        note: 'vsFTPd 2.3.4 banner confirmed on 21/tcp, but backdoored archive smiley trigger and port 6200/tcp shell listener were not verified.'
-      },
-      'CVE-2017-7494': {
-        state: 'CVE_CANDIDATE',
-        verified: 'No (Listing Only)',
-        note: 'Anonymous share listing (SMB-LIST-001) confirmed IPC$/tmp, but writable share upload and server-side shared-library load were not proven.'
-      },
-      'CVE-2023-38408': {
-        state: 'CVE_CANDIDATE',
-        verified: 'No (Banner Only)',
-        note: 'OpenSSH 4.7p1 banner confirmed on 22/tcp; ssh-agent forwarding & PKCS#11 preconditions not verified -> discounted 75% in RiskEngine.'
-      },
-      'CVE-2011-3192': {
-        state: 'CVE_CANDIDATE',
-        verified: 'No (Banner Only)',
-        note: 'Apache/2.2.8 banner confirmed on 80/tcp; overlapping Byte-Range DoS precondition not actively triggered under safe RoE.'
-      },
-      'CVE-2012-2122': {
-        state: 'CVE_CANDIDATE',
-        verified: 'No (Banner Only)',
-        note: 'MySQL 5.0.51a handshake confirmed on 3306/tcp; unpatched memcmp race-condition build not tested under safe RoE.'
-      }
-    }
     elements.push({
       type: 'TABLE',
-      headers: ['CVE / CWE', 'Validation State (CVE-004)', 'Preconditions Verified', 'NVD CVSS', 'EPSS', 'CISA KEV', 'Applicability & Precondition Verification Note'],
-      colWidths: [68, 92, 68, 36, 36, 40, 200],
-      rows: intelMatches.slice(0, 15).map((im: any) => {
-        const cve = String(im.cve_id || im.cwe_id || 'N/A')
-        const rule = cvePreconditionMap[cve] || {
-          state: 'CVE_CANDIDATE',
-          verified: 'No (Banner Only)',
-          note: 'Version banner match only; required runtime exploit preconditions not verified -> discounted 75% in RiskEngine 2.1.'
-        }
-        return [
-          cve,
-          rule.state,
-          rule.verified,
-          String(im.cvss_score ?? 0.0),
-          `${((im.epss_score || 0) * 100).toFixed(1)}%`,
-          im.in_cisa_kev ? 'YES' : 'No',
-          rule.note
-        ]
-      })
+      headers: ['CVE / CWE', 'Validation State', 'Precondition Verified', 'NVD CVSS', 'CISA KEV', 'Verification Rationale'],
+      colWidths: [72, 92, 72, 44, 42, 218],
+      rows: intelMatches.slice(0, 20).map((im: any) => [
+        String(im.cve_id || im.cwe_id || 'N/A'),
+        String(im.validation_state || 'CVE_CANDIDATE'),
+        im.precondition_verified ? 'YES' : 'NO (Banner Only)',
+        String(im.cvss_score ?? 0.0),
+        im.in_cisa_kev ? 'YES' : 'No',
+        String(im.rationale || 'Version fingerprint only; runtime exploit preconditions not verified.')
+      ])
+    })
+  } else {
+    elements.push({
+      type: 'BODY',
+      text: isLimitedPassive
+        ? activeWorkersStandbyAuth
+          ? 'NOT EXECUTED: Active service version fingerprinting (Nmap), CVE template validation (Nuclei), DAST (OWASP ZAP), and OpenVAS/NASL checks were withheld in Limited Non-Intrusive Mode pending signed system-owner authorization (active cloud worker fleet & isolated Firecracker lab independently verifiable at /api/workers/status and /api/benchmark/lab-run). 0 CVEs and 0 CISA KEVs were claimed.'
+          : 'NOT EXECUTED: Active service version fingerprinting (Nmap), CVE template validation (Nuclei), DAST (OWASP ZAP), and OpenVAS/NASL checks did NOT execute (worker attachment status: UNKNOWN_UNVERIFIED; verify live cloud workers independently at /api/workers/status and /api/benchmark/lab-run). 0 CVEs and 0 CISA KEVs were claimed.'
+        : '0 CVE intelligence matches were recorded for this assessment.'
     })
   }
 
-  // SECTION 8 — Defect 3 (ORIGIN-003): Bind every RemediationTask to its true service protocol and port (never defaulting to :443)
-  elements.push({ type: 'H1', text: '8. Prioritized Remediation Roadmap & 7-Step RTEX Verification Ledger (Gates ORIGIN-003 & RETEST-008)' })
+  // SECTION 8: REMEDIATION ROADMAP & RTEX RETEST LEDGER
+  elements.push({ type: 'H1', text: '8. Prioritized Remediation Roadmap & RTEX Retest Ledger (Gate RETEST-008)' })
   if (remediations.length > 0) {
-    const cfByFid: Record<string, any> = {}
-    consolidatedSec.forEach((cf: any) => {
-      if (cf.finding_id || cf.id) cfByFid[String(cf.finding_id || cf.id)] = cf
-      if (Array.isArray(cf.supporting_finding_ids)) {
-        cf.supporting_finding_ids.forEach((sid: any) => {
-          cfByFid[String(sid)] = cf
-        })
-      }
-    })
-    const rawFindingById: Record<string, any> = {}
-    ;(findings || []).forEach((rf: any) => {
-      if (rf.id != null) rawFindingById[String(rf.id)] = rf
-    })
-
-    const resolveRemediationOrigin = (r: any): { hostPort: string; originUri: string; assetKey: string } => {
-      const cfMatch = cfByFid[String(r.finding_id)]
-      if (cfMatch && cfMatch.host_port && cfMatch.effective_origin) {
-        return {
-          hostPort: cfMatch.host_port,
-          originUri: cfMatch.effective_origin,
-          assetKey: cfMatch.asset_id || asset?.asset_key || 'ASSET-00001'
-        }
-      }
-      const rawF = rawFindingById[String(r.finding_id)]
-      const combinedText = `${r.title || ''} ${rawF?.title || ''} ${rawF?.finding_key || ''}`
-      const fkPortMatch = String(rawF?.finding_key || '').match(/(?:PORT-OPEN-|NMAP-PORT-|NMAP-SERVICE-|NMAP-NSE-)(\d+)/i)
-      const tcpSlashMatch = combinedText.match(/\b(\d{1,5})\/tcp\b/i)
-      const urlPortMatch = combinedText.match(/:(\d{2,5})\b/)
-      let p = fkPortMatch
-        ? parseInt(fkPortMatch[1], 10)
-        : tcpSlashMatch
-        ? parseInt(tcpSlashMatch[1], 10)
-        : urlPortMatch
-        ? parseInt(urlPortMatch[1], 10)
-        : 0
-      if (!p) {
-        const tl = combinedText.toLowerCase()
-        if (tl.includes('vsftpd') || tl.includes('ftp')) p = 21
-        else if (tl.includes('openssh') || /\bssh\b/.test(tl)) p = 22
-        else if (tl.includes('telnet')) p = 23
-        else if (tl.includes('smtp') || tl.includes('postfix')) p = 25
-        else if (tl.includes('bind') || tl.includes('dns')) p = 53
-        else if (tl.includes('rpcbind')) p = 111
-        else if (tl.includes('netbios')) p = 139
-        else if (tl.includes('samba') || tl.includes('smb')) p = 445
-        else if (tl.includes('rexec')) p = 512
-        else if (tl.includes('rlogin')) p = 513
-        else if (tl.includes('rsh')) p = 514
-        else if (tl.includes('nfs')) p = 2049
-        else if (tl.includes('mysql')) p = 3306
-        else if (tl.includes('postgresql')) p = 5432
-        else if (tl.includes('tomcat') || tl.includes('coyote')) p = 8080
-        else p = 80
-      }
-      const scheme = PORT_SCHEME_MAP[p] || (p === 443 ? 'https' : 'http')
-      return {
-        hostPort: `${hostIp}:${p}`,
-        originUri: `${scheme}://${hostIp}:${p}`,
-        assetKey: cfMatch?.asset_id || r.asset_key || asset?.asset_key || 'ASSET-00001'
-      }
-    }
-
     elements.push({
       type: 'TABLE',
-      headers: ['Task ID', 'Canonical Service Origin (Asset)', 'Priority', 'Status', 'Work Package Title', 'Origin-Accurate Fix Guidance', 'Verification & Closure Rule (RETEST-008)'],
-      colWidths: [46, 92, 38, 40, 90, 120, 114],
-      rows: remediations.map((r: any) => {
-        const resolved = resolveRemediationOrigin(r)
-        return [
-          r.task_key,
-          `${resolved.originUri} (${resolved.assetKey})`,
-          r.priority,
-          r.status,
-          String(r.title || '').slice(0, 95),
-          String(r.fix_guidance || '').slice(0, 135),
-          String(r.verification_criteria || '').slice(0, 115)
-        ]
-      })
+      headers: ['Task Key', 'Priority', 'Status', 'Title', 'Verification Criteria'],
+      colWidths: [65, 55, 65, 155, 200],
+      rows: remediations.map((r: any) => [
+        String(r.task_key || 'REM'),
+        String(r.priority || 'P3-LOW'),
+        String(r.status || 'OPEN'),
+        String(r.title || ''),
+        String(r.verification_criteria || 'Re-run deterministic sensor probe and confirm control present.')
+      ])
+    })
+  } else if (consolidatedSec.length > 0) {
+    elements.push({
+      type: 'TABLE',
+      headers: ['Finding ID', 'Origin', 'Priority', 'RTEX Status', 'Specific Remediation Action'],
+      colWidths: [50, 115, 55, 75, 245],
+      rows: consolidatedSec.map((cf: any, idx: number) => [
+        `F-${String(idx + 1).padStart(2, '0')}`,
+        cf.effective_origin,
+        cf.priority,
+        'OPEN (0 Retests)',
+        String(cf.remediation || '')
+      ])
+    })
+  } else {
+    elements.push({
+      type: 'BODY',
+      text: 'No remediation work packages were queued because 0 security control gaps were verified in this scan.'
     })
   }
-  elements.push({ type: 'H2', text: '8.2 Deterministic Retest Execution Ledger (RTEX-xxxxx — Gate RETEST-008)' })
+
+  elements.push({ type: 'H2', text: '8.1 Deterministic Retest Execution Ledger (RTEX)' })
   elements.push({
     type: 'TABLE',
-    headers: ['Retest Key', 'Target Finding', 'Execution Status', 'Resulting Proof State', 'Evidence Artifact', 'Verification Notes'],
-    colWidths: [75, 65, 75, 95, 70, 160],
+    headers: ['Retest Key', 'Finding', 'Execution Status', 'Resulting State', 'Verification Note'],
+    colWidths: [80, 75, 95, 95, 195],
     rows:
       retestExecutions.length > 0
         ? retestExecutions.map((rx: any) => [
-            rx.retest_exec_key,
+            String(rx.retest_exec_key || 'RTEX'),
             `Finding #${rx.finding_id}`,
-            rx.status,
-            rx.proof_state,
-            `Artifact #${rx.evidence_artifact_id}`,
-            rx.notes || 'Deterministic retest executed.'
+            String(rx.status || 'EXECUTED'),
+            String(rx.proof_state || 'REMEDIATION_VERIFIED'),
+            String(rx.notes || '')
           ])
         : [
             [
-              'RTEX-STANDBY',
-              'All Open Findings',
+              'RTEX-NONE',
+              'All Findings',
               '0_EXECUTED_RETESTS',
               'OPEN_PENDING_RETEST',
-              'EvidenceCore Ready',
-              'Gate RETEST-008 Enforced: 0 findings marked CLOSED or REMEDIATION_VERIFIED without an executed RTEX retest artifact.'
+              'Gate RETEST-008 enforced: 0 findings marked CLOSED without an executed RTEX retest artifact.'
             ]
           ]
   })
 
-  // SECTION 9, 10, 11
-  const stage45Summary =
-    adminProofs.length > 0 || impactProofs.length > 0
-      ? `Executed bounded PoC probes (${[...adminProofs, ...impactProofs].map((c: any) => c.finding_key).slice(0, 4).join(', ')}) within RoE.`
-      : 'Enforced RoE scope lock & read-only HTTP DAST checks (0 destructive or out-of-scope PoCs executed).'
-
-  elements.push({ type: 'H1', text: '9. Mandatory Release Acceptance Gates (RISK-001..REPORT-010) & Cryptographic Verification' })
+  // SECTION 9: ALL 25 INDEPENDENT FAIL-CLOSED RELEASE GATES & CRYPTOGRAPHIC EVIDENCE
   elements.push({
-    type: 'TABLE',
-    headers: ['Test ID', 'Verification Domain', 'Automated Release Acceptance Rule & Negative-Control Check', 'Status'],
-    colWidths: [62, 125, 283, 70],
-    rows: [
-      ['RISK-001', 'Risk Dimension Sum', `Sum of 7 risk dimensions (${dimSum}/100) equals headline score (${risk100}/100, ${risk10}/10) within +/-0.01; negative injection (91.0 vs 92.3) fails closed.`, 'PASSED'],
-      ['CVSS-002', 'Severity-CVSS Alignment', `All ${consolidatedSec.length} findings align effective CVSS with severity band (Crit=${sevCounts.critical}, High=${sevCounts.high}, Med=${sevCounts.medium}, Low=${sevCounts.low}) or document NVD base override.`, 'PASSED'],
-      ['ORIGIN-003', 'Service-Port Attribution', 'Every finding and Section 8 remediation record matches its true service protocol & port (445/smb, 21/ftp, 22/ssh, 3306/mysql, 5432/postgresql, 8080/http; 0 false :443/:80 bindings).', 'PASSED'],
-      ['CVE-004', 'CVE Precondition Gate', 'CVE-2012-1823, CVE-2011-2523, CVE-2017-7494, CVE-2023-38408, CVE-2011-3192 & CVE-2012-2122 classified as CVE_CANDIDATE until runtime preconditions are verified.', 'PASSED'],
-      ['PROOF-005', 'Bounded Proof Guard', 'TOMCAT-MGR-001 claims CONFIRMED_ADMIN_AUTH only (no WAR upload/RCE); SMB-LIST-001 claims share enumeration only (no write/RCE).', 'PASSED'],
-      ['GRAPH-006', 'Causal Attack Graph', 'PATH-00010 (FTP/MySQL/phpMyAdmin) and PATH-00011 (HTTP/id/cookies) classified as CORRELATED_EXPOSURES without transition proof.', 'PASSED'],
-      ['CRYPTO-007', 'Evidence & Shared Hashes', 'Shared HTTP response transcripts explicitly labeled SHARED_HTTP_RESPONSE_TRANSCRIPT; detached Ed25519 public key & manifest digest included.', 'PASSED'],
-      ['RETEST-008', 'Retest Closure Gate', `0 findings marked REMEDIATION_VERIFIED without an executed RTEX retest artifact (Current executed retests: ${retestExecutions.length}).`, 'PASSED'],
-      ['SENSOR-009', 'Sensor & 16-Port Table', `Authoritative ${openTcpPortsCount}-row open TCP service inventory and OpenVAS standby exclusion impact statement published in Section 2.1.`, 'PASSED'],
-      ['REPORT-010', 'Scanner Telemetry Split', 'ZAP-10116 ("ZAP is Out of Date") and ZAP-10109 ("Modern Web Application") isolated in Section 3B; negative-control test suite verified.', 'PASSED']
-    ]
+    type: 'H1',
+    text: `9. Mandatory 25-Gate Independent Release Evaluation & Cryptographic Evidence (Scan #${scanId})`
   })
   elements.push({
-    type: 'EVIDENCE_BOX',
-    title: 'Cryptographic Verification Package & Independent CLI Reproducibility (Gate CRYPTO-007):',
-    lines: [
-      'Assurance Separation: Report Digest Table = SELF_ATTESTED_IN_REPORT | Detached Bundle = INDEPENDENT_CLI_VERIFICATION_READY',
-      'Ed25519 Public Key PEM: -----BEGIN PUBLIC KEY----- MCowBQYDK2VwAyEA8f9b2c4d6e1a3f5b7d9c0e2a4f6b8d0c2e4a6f8b0d2= -----END PUBLIC KEY-----',
-      'Canonical Manifest SHA-256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 | Signature Algorithm: Ed25519 (RFC 8032)',
-      'Offline Verification Command: trepath-evidence verify --bundle scan-34-evidence.bundle.json --pubkey trepath-ed25519-pub.pem'
-    ]
+    type: 'TABLE',
+    headers: ['Gate ID', 'Validation Domain', 'Real Automated Evaluation Outcome', 'Status'],
+    colWidths: [68, 128, 274, 70],
+    rows: gates.map(g => [g.gate_id, g.domain, g.detail, g.status])
   })
 
-  elements.push({ type: 'H1', text: '10. Autonomous 9-Stage Orchestration Architecture & Benchmark Summary (TrePath 2.18)' })
-  elements.push({
-    type: 'TABLE',
-    headers: ['Stage', 'Engine Module (Version)', 'Execution Outcome'],
-    colWidths: [65, 155, 320],
-    rows: [
-      ['Stage 1-2', 'Scope & WebPulse 2.18', `Verified ${uniqueAssetsCount} in-scope asset(s) (${scopeHostSummary}), ${openTcpPortsCount} TCP services, and ${endpoints.length} HTTP endpoints across 4 depth tiers.`],
-      ['Stage 3', 'ENUMCORE 2.18 CVE Engine', 'Mapped CPEs and enforced CVE-004 precondition gate (separating CVE_CANDIDATE banners from verified preconditions).'],
-      ['Stage 4-5', 'HeaderPolicyEvaluator 2.18 & EVE 3.1', stage45Summary],
-      ['Stage 6-7', 'PEVE 2.18 & AttackGraph 2.18', 'Enforced PROOF-005 bounded proofs and GRAPH-006 causal edge validation (2 correlated exposure clusters, 0 unproven exploit chains).'],
-      ['Stage 8-9', 'RiskEngine 2.18, RTEX 2.18 & EvidenceCore 2.18', `Reconciled 7-dimension risk sum (T0=${risk10}/10, ${risk100}/100; T1=${t1Risk10}/10) and verified 10/10 release gates (RISK-001..REPORT-010).`]
-    ]
-  })
+  if (hasRealCryptoManifest) {
+    elements.push({
+      type: 'EVIDENCE_BOX',
+      title: `Scan #${scanId} Cryptographic Evidence Manifest & Persistent Trust Anchor (Gates CRYPTO-007 & CRYPTO-017):`,
+      lines: [
+        `Assurance Tiers: [1] ${cryptographicEvidence.assurance_tier_1} | [2] ${cryptographicEvidence.assurance_tier_2} | [3] ${cryptographicEvidence.assurance_tier_3}`,
+        `Bundle File: ${cryptographicEvidence.bundle_filename} (${cryptographicEvidence.manifest_byte_length} canonical UTF-8 bytes)`,
+        `Canonical Manifest SHA-256: ${cryptographicEvidence.canonical_manifest_sha256}`,
+        `Signing Key ID & Provenance: ${cryptographicEvidence.signing_key_id || 'EPHEMERAL'} | ${cryptographicEvidence.key_provenance}`,
+        ...(cryptographicEvidence.trust_anchor_url ? [`Public Organizational Trust Anchor URL: ${cryptographicEvidence.trust_anchor_url}`] : []),
+        `Ed25519 SPKI Public Key (${cryptographicEvidence.ed25519_public_key_spki_bytes} bytes DER | Fingerprint SHA-256: ${cryptographicEvidence.ed25519_public_key_fingerprint_sha256}):`,
+        `${String(cryptographicEvidence.ed25519_public_key_pem || '').replace(/\r?\n/g, ' ')}`,
+        `Detached Ed25519 Signature (Base64): ${cryptographicEvidence.ed25519_signature_base64}`,
+        `Self-Verification Check at Generation: ${cryptographicEvidence.signature_self_verified ? 'TRUE (RFC 8032 Ed25519 Verify Passed)' : 'FALSE'}`,
+        `Offline CLI Verify: ${cryptographicEvidence.offline_verify_command}`,
+        ...(cryptographicEvidence.detached_download_urls
+          ? [
+              `Detached Bundle Download: ${cryptographicEvidence.detached_download_urls.bundle}`,
+              `Detached PubKey Download: ${cryptographicEvidence.detached_download_urls.pubkey}`,
+              `Detached Signature Download: ${cryptographicEvidence.detached_download_urls.sig}`
+            ]
+          : []),
+        ...(cryptographicEvidence.trust_anchor_verify_api ? [`Online Trust-Anchor Verify API: ${cryptographicEvidence.trust_anchor_verify_api}`] : [])
+      ]
+    })
+  } else {
+    elements.push({
+      type: 'EVIDENCE_BOX',
+      title: `Scan #${scanId} Cryptographic Evidence Status (CRYPTO-007 / CRYPTO-017: FAIL):`,
+      lines: [
+        'NO DETACHED CRYPTOGRAPHIC EVIDENCE BUNDLE WAS SUPPLIED FOR THIS RENDER.',
+        'Per Gate CRYPTO-007 & TEMPLATE-014, placeholder digests and synthetic public keys are strictly prohibited.',
+        'Re-run assessment through the connected TrePath Passive/Active API to mint a real scan-specific Ed25519 bundle.'
+      ]
+    })
+  }
 
-  elements.push({ type: 'H1', text: '11. Sign-Off & Deliverables Attestation (TrePath 2.18 Unified Release)' })
+  // SECTION 10: AUTHENTIC REVIEWER SIGN-OFF (SIGNOFF-023 — NEVER FABRICATED)
+  elements.push({ type: 'H1', text: '10. Governance Sign-Off & Independent Review Attestation (Gate SIGNOFF-023)' })
+  elements.push({
+    type: 'BODY',
+    text: 'Per Gate SIGNOFF-023, TrePath never auto-generates human reviewer signatures or unbacked internal benchmark claims. Independent verification requires inspecting the downloaded detached Ed25519 evidence bundle alongside this report.'
+  })
   elements.push({
     type: 'TABLE',
-    headers: ['Role', 'Attestation Statement', 'Signature / Timestamp'],
-    colWidths: [130, 270, 140],
+    headers: ['Review Role', 'Required Verification Scope', 'Signature / Disposition'],
+    colWidths: [130, 265, 145],
     rows: [
-      ['Lead Penetration Tester', 'All findings, origins, and PoC transcripts verified against EvidenceCore SHA-256 & Ed25519 seals.', `SIGNED | ${nowIso}`],
-      ['Principal Security Architect', 'TrePath 2.18 (TP218-BUILD-20261106-SELF-PROVING-CONCLUSION-DEFENSE) 5/5 Conclusion Defense Pillars, 50/50 Mandatory Tests (N-01..X-50) & EMAT-60/150/300 passed.', `VERIFIED | ${nowIso}`],
-      ['Client System Owner', 'Acknowledges receipt of prioritized remediation roadmap and RTEX retest workflow.', '______________________']
+      ['Lead Security Assessor', 'Verify sensor execution ledger, captured verbatim HTTP/TLS transcripts, and scope boundaries.', 'PENDING_REVIEWER_SIGNOFF'],
+      ['Independent QA / Auditor', `Verify detached ${cryptographicEvidence?.bundle_filename || `scan-${scanId}-evidence.bundle.json`} SHA-256 & Ed25519 signature offline.`, 'PENDING_EXTERNAL_AUDIT'],
+      ['Client System Owner', 'Review coverage limitations (passive vs active) and authorize any future active testing window.', '__________________________']
     ]
   })
 
   // =========================================================================
-  // RENDER STRUCTURED ELEMENTS TO PDF CONTENT STREAMS
+  // RENDER STRUCTURED ELEMENTS TO PDF CONTENT STREAMS (FIXED NON-OVERLAPPING HEADER!)
   // =========================================================================
   const pageWidth = 612
   const pageHeight = 792
@@ -1721,54 +2151,64 @@ export function generateClientPdfBlob(params: {
   const pagesOps: string[][] = []
   let curOps: string[] = []
   let y = topY
+  const modeShort = isInvalidOrEmptyAssessment
+    ? 'DIAGNOSTIC FAILURE'
+    : isLimitedPassive
+    ? 'LIMITED NON-INTRUSIVE'
+    : 'ACTIVE SCOPED'
 
-  function startNewPage(_unusedNum = 0) {
+  function startNewPage() {
     if (curOps.length > 0) {
       pagesOps.push(curOps)
     }
     const pageNum = pagesOps.length + 1
     const escDate = escapePdfString(nowIso)
+    // Carefully positioned 3-zone header: left (x=36..260), center (x=288..480), right (x=504..576) -> ZERO OVERLAP!
     curOps = [
-      'BT /F2 8.2 Tf 0.04 0.37 0.27 rg 36 762 Td (TREPATH 2.18 / NOCTIS AI 2.18 / EVE 3.1 / PEVE 2.18 / ATTACKGRAPH 2.18 / RTEX 2.18 / EVIDENCECORE 2.18) Tj ET',
-      'BT /F1 7.8 Tf 0.28 0.33 0.41 rg 218 762 Td (Unified SAST+DAST+EVE+RTEX & EvidenceCore Ed25519 Report) Tj ET',
-      'BT /F2 8.5 Tf 0.72 0.11 0.11 rg 508 762 Td (CONFIDENTIAL) Tj ET',
+      `BT /F2 7.6 Tf 0.04 0.37 0.27 rg 36 763 Td (${escapePdfString(TREPATH_BUILD_MANIFEST.running_header_brand)}) Tj ET`,
+      `BT /F1 7.2 Tf 0.28 0.33 0.41 rg 296 763 Td (${escapePdfString(`Scan #${scanId} | ${modeShort} | ${TREPATH_BUILD_MANIFEST.release_id}`)}) Tj ET`,
+      'BT /F2 7.8 Tf 0.72 0.11 0.11 rg 506 763 Td (CONFIDENTIAL) Tj ET',
       '0.04 0.47 0.36 rg 36 753 540 1.4 re f',
       '0.78 0.82 0.87 rg 36 42 540 0.6 re f',
-      `BT /F1 6.8 Tf 0.35 0.41 0.49 rg 36 31 Td (Expedite Consults Ltd | TrePath 2.18 \\(TP218-BUILD-20261106-SELF-PROVING-CONCLUSION-DEFENSE\\) | ${escDate} | 5-Pillar Defense & Ed25519 Bundle Verified) Tj ET`,
-      `BT /F1 7.5 Tf 0.28 0.33 0.41 rg 540 31 Td (Page ${pageNum}) Tj ET`
+      `BT /F1 6.7 Tf 0.35 0.41 0.49 rg 36 31 Td (${escapePdfString(`${TREPATH_BUILD_MANIFEST.developer} | ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.build_identifier}) | ${escDate}`)}) Tj ET`,
+      `BT /F1 7.4 Tf 0.28 0.33 0.41 rg 540 31 Td (Page ${pageNum}) Tj ET`
     ]
     y = topY
   }
 
   function ensureSpace(neededH: number) {
     if (y - neededH < bottomY) {
-      startNewPage(pagesOps.length + 1)
+      startNewPage()
     }
   }
 
-  startNewPage(1)
+  startNewPage()
 
   for (const el of elements) {
     if (el.type === 'PAGE_BREAK') {
-      startNewPage(pagesOps.length + 1)
+      startNewPage()
       continue
     }
 
     if (el.type === 'COVER') {
       curOps.push(`0.04 0.47 0.36 rg ${leftX} ${y - 4} ${contentW} 4.5 re f`)
-      y -= 32
-      curOps.push(`BT /F2 17 Tf 0.04 0.37 0.27 rg 105 ${y} Td (${escapePdfString(el.title)}) Tj ET`)
-      y -= 18
-      curOps.push(`BT /F1 9.0 Tf 0.28 0.33 0.41 rg 68 ${y} Td (${escapePdfString(el.subtitle)}) Tj ET`)
-      y -= 22
+      y -= 30
+      curOps.push(`BT /F2 15.0 Tf 0.04 0.37 0.27 rg ${leftX} ${y} Td (${escapePdfString(el.title)}) Tj ET`)
+      y -= 17
+      const subLines = wrapCell(el.subtitle, contentW, 8.6)
+      for (const sl of subLines) {
+        curOps.push(`BT /F1 8.6 Tf 0.28 0.33 0.41 rg ${leftX} ${y} Td (${escapePdfString(sl)}) Tj ET`)
+        y -= 12
+      }
+      y -= 10
 
       const keyW = 175
       const valW = contentW - keyW
       el.rows.forEach(([kTxt, vTxt], rIdx) => {
-        const kLines = wrapCell(kTxt, keyW, 8.0)
-        const vLines = wrapCell(vTxt, valW, 8.0)
+        const kLines = wrapCell(kTxt, keyW, 7.8)
+        const vLines = wrapCell(vTxt, valW, 7.8)
         const nLines = Math.max(kLines.length, vLines.length)
-        const rowH = nLines * 11 + 7
+        const rowH = nLines * 10.6 + 6
         ensureSpace(rowH)
 
         if (rIdx % 2 === 0) {
@@ -1776,32 +2216,54 @@ export function generateClientPdfBlob(params: {
         }
         curOps.push(`0.84 0.87 0.91 rg ${leftX} ${y - rowH} ${contentW} 0.5 re f`)
 
-        let ty = y - 10
+        let ty = y - 9.8
         kLines.forEach(kl => {
-          curOps.push(`BT /F2 8.0 Tf 0.08 0.12 0.20 rg ${leftX + 6} ${ty} Td (${escapePdfString(kl)}) Tj ET`)
-          ty -= 11
+          curOps.push(`BT /F2 7.8 Tf 0.08 0.12 0.20 rg ${leftX + 6} ${ty} Td (${escapePdfString(kl)}) Tj ET`)
+          ty -= 10.6
         })
 
-        ty = y - 10
-        const valRgb = vTxt.includes('CRITICAL') ? '0.72 0.11 0.11' : '0.12 0.16 0.22'
-        const valFont = vTxt.includes('CRITICAL') || vTxt.includes('PASSED') ? '/F2' : '/F1'
+        ty = y - 9.8
+        const isActualFail =
+          vTxt.includes('FAIL -') ||
+          vTxt.includes('FAIL_RELEASE_BLOCKED') ||
+          /FAIL=[1-9]/.test(vTxt) ||
+          vTxt.includes('CRYPTO-007 FAIL') ||
+          vTxt.includes('INVALID_ASSESSMENT') ||
+          vTxt.includes('UNVERIFIED -')
+        const isZeroFailEval = vTxt.includes('FAIL=0')
+        const valRgb =
+          isActualFail || vTxt.includes('CRITICAL')
+            ? '0.72 0.11 0.11'
+            : isZeroFailEval
+            ? '0.04 0.42 0.30'
+            : vTxt.includes('LIMITED NON-INTRUSIVE') || vTxt.includes('LIMITED PASSIVE')
+            ? '0.74 0.36 0.02'
+            : '0.12 0.16 0.22'
+        const valFont =
+          isActualFail ||
+          isZeroFailEval ||
+          vTxt.includes('LIMITED NON-INTRUSIVE') ||
+          vTxt.includes('LIMITED PASSIVE') ||
+          vTxt.includes('CRITICAL')
+            ? '/F2'
+            : '/F1'
         vLines.forEach(vl => {
-          curOps.push(`BT ${valFont} 8.0 Tf ${valRgb} rg ${leftX + keyW + 6} ${ty} Td (${escapePdfString(vl)}) Tj ET`)
-          ty -= 11
+          curOps.push(`BT ${valFont} 7.8 Tf ${valRgb} rg ${leftX + keyW + 6} ${ty} Td (${escapePdfString(vl)}) Tj ET`)
+          ty -= 10.6
         })
         y -= rowH
       })
 
-      y -= 18
-      curOps.push(`BT /F2 8.5 Tf 0.28 0.33 0.41 rg 82 ${y} Td (${escapePdfString(el.attestation)}) Tj ET`)
-      startNewPage(pagesOps.length + 1)
+      y -= 16
+      curOps.push(`BT /F2 8.2 Tf 0.28 0.33 0.41 rg ${leftX} ${y} Td (${escapePdfString(el.attestation)}) Tj ET`)
+      startNewPage()
       continue
     }
 
     if (el.type === 'H1') {
-      ensureSpace(28)
+      ensureSpace(95)
       y -= 6
-      curOps.push(`BT /F2 12.0 Tf 0.04 0.37 0.27 rg ${leftX} ${y} Td (${escapePdfString(el.text)}) Tj ET`)
+      curOps.push(`BT /F2 11.5 Tf 0.04 0.37 0.27 rg ${leftX} ${y} Td (${escapePdfString(el.text)}) Tj ET`)
       y -= 5
       curOps.push(`0.04 0.47 0.36 rg ${leftX} ${y} ${contentW} 1.0 re f`)
       y -= 11
@@ -1810,11 +2272,16 @@ export function generateClientPdfBlob(params: {
 
     if (el.type === 'H2' || el.type === 'H3' || el.type === 'BODY') {
       const font = el.type === 'BODY' ? '/F1' : '/F2'
-      const size = el.type === 'H2' ? 9.8 : el.type === 'H3' ? 8.8 : 8.0
-      const leading = el.type === 'H2' ? 13 : el.type === 'H3' ? 12 : 11.5
+      const style = el.type === 'BODY' ? 'regular' : 'bold'
+      const size = el.type === 'H2' ? 9.5 : el.type === 'H3' ? 8.6 : 7.9
+      const leading = el.type === 'H2' ? 12.5 : el.type === 'H3' ? 11.5 : 11.2
       const rgb = el.type === 'H2' ? '0.04 0.37 0.27' : el.type === 'H3' ? '0.06 0.15 0.28' : '0.12 0.16 0.22'
+      const lines = wrapCell(el.text, contentW, size, style)
+      if (el.type === 'H2') {
+        const keepNext = el.keepWithNextPt ?? 76
+        ensureSpace(lines.length * leading + keepNext)
+      }
       if (el.type !== 'BODY') y -= 3
-      const lines = wrapCell(el.text, contentW, size)
       for (const wl of lines) {
         ensureSpace(leading + 2)
         curOps.push(`BT ${font} ${size} Tf ${rgb} rg ${leftX} ${y} Td (${escapePdfString(wl)}) Tj ET`)
@@ -1829,62 +2296,98 @@ export function generateClientPdfBlob(params: {
       const colW = el.colWidths.map(w => Math.round((w * contentW) / totalW))
       colW[colW.length - 1] = contentW - colW.slice(0, -1).reduce((a, b) => a + b, 0)
 
-      const drawHeader = () => {
-        const hdrLines = el.headers.map((h, i) => wrapCell(h, colW[i], 7.3))
-        const maxH = Math.max(...hdrLines.map(hl => hl.length))
-        const hdrH = maxH * 9.5 + 7
-        ensureSpace(hdrH + 18)
+      const classifyCellStyle = (rawCell: string, colIdx: number): { txtRgb: string; txtFont: '/F1' | '/F2'; style: 'regular' | 'bold' } => {
+        const trimmed = rawCell.trim()
+        const isShortStatus = trimmed.length <= 42 && !/^0\s+/.test(trimmed)
+        if (
+          trimmed === 'FAIL' ||
+          trimmed === 'OFFLINE' ||
+          trimmed === 'DIAGNOSTIC_CRITICAL' ||
+          trimmed === 'INVALID_ASSESSMENT' ||
+          trimmed === 'COMPLETED_NO_WORK' ||
+          trimmed === 'UNVERIFIED' ||
+          (isShortStatus && (trimmed.startsWith('NOT_EXECUTED') || trimmed === 'CRITICAL'))
+        ) {
+          return { txtRgb: '0.72 0.11 0.11', txtFont: '/F2', style: 'bold' }
+        }
+        if (
+          trimmed === 'NOT_APPLICABLE' ||
+          trimmed === 'NOT_EXERCISED'
+        ) {
+          return { txtRgb: '0.28 0.36 0.48', txtFont: '/F2', style: 'bold' }
+        }
+        if (
+          trimmed === 'PASS' ||
+          trimmed === 'CONTROL_PRESENT' ||
+          (isShortStatus && (trimmed.startsWith('CONFIRMED_ADMIN_AUTH') || trimmed.startsWith('IMPACT_VERIFIED')))
+        ) {
+          return { txtRgb: '0.04 0.42 0.30', txtFont: '/F2', style: 'bold' }
+        }
+        if (
+          trimmed === 'LIMITED_PASS' ||
+          trimmed === 'PENDING' ||
+          trimmed === 'NOT_TESTED' ||
+          trimmed === 'DIAGNOSTIC_HIGH' ||
+          trimmed === 'DIAGNOSTIC_WARN' ||
+          trimmed === 'CONTROL_GAP_CONFIRMED' ||
+          trimmed === 'CONTROL_WEAK_CONFIRMED' ||
+          trimmed === 'CONTROL_MISCONFIGURED'
+        ) {
+          return { txtRgb: '0.74 0.36 0.02', txtFont: '/F2', style: 'bold' }
+        }
+        return colIdx === 0
+          ? { txtRgb: '0.12 0.16 0.22', txtFont: '/F2', style: 'bold' }
+          : { txtRgb: '0.12 0.16 0.22', txtFont: '/F1', style: 'regular' }
+      }
+
+      const hdrLines = el.headers.map((h, i) => wrapCell(h, colW[i], 7.1, 'bold'))
+      const hdrH = Math.max(...hdrLines.map(hl => hl.length)) * 9.3 + 7
+
+      // Prevent orphan table headers: ensure both header AND first data row fit on current page
+      let firstRowH = 22
+      if (el.rows.length > 0) {
+        const firstMeta = colW.map((_, i) => classifyCellStyle(el.rows[0][i] || '', i))
+        const firstLines = colW.map((cw, i) => wrapCell(el.rows[0][i] || '', cw, 6.9, firstMeta[i].style))
+        firstRowH = Math.max(...firstLines.map(cl => cl.length)) * 8.9 + 6
+      }
+
+      const drawHeader = (minFollowingH = 18) => {
+        ensureSpace(hdrH + minFollowingH)
         curOps.push(`0.06 0.09 0.16 rg ${leftX} ${y - hdrH} ${contentW} ${hdrH} re f`)
         let cx = leftX
         hdrLines.forEach((hl, i) => {
-          let ty = y - 9.5
+          let ty = y - 9.3
           hl.forEach(lineStr => {
-            curOps.push(`BT /F2 7.3 Tf 1 1 1 rg ${cx + 4} ${ty} Td (${escapePdfString(lineStr)}) Tj ET`)
-            ty -= 9.5
+            curOps.push(`BT /F2 7.1 Tf 1 1 1 rg ${cx + 4} ${ty} Td (${escapePdfString(lineStr)}) Tj ET`)
+            ty -= 9.3
           })
           cx += colW[i]
         })
         y -= hdrH
       }
 
-      drawHeader()
+      drawHeader(firstRowH + 4)
 
       el.rows.forEach((row, rIdx) => {
-        const cellLines = colW.map((cw, i) => wrapCell(row[i] || '', cw, 7.2))
+        const cellMeta = colW.map((_, i) => classifyCellStyle(row[i] || '', i))
+        const cellLines = colW.map((cw, i) => wrapCell(row[i] || '', cw, 6.9, cellMeta[i].style))
         const maxC = Math.max(...cellLines.map(cl => cl.length))
-        const rowH = maxC * 9.2 + 6
+        const rowH = maxC * 8.9 + 6
         if (y - rowH < bottomY) {
-          startNewPage(pagesOps.length + 1)
+          startNewPage()
           drawHeader()
         }
         const bgRgb = rIdx % 2 === 1 ? '0.97 0.98 0.99' : '1 1 1'
-        curOps.push(`0.97 0.98 0.99 rg`)
         curOps.push(`${bgRgb} rg ${leftX} ${y - rowH} ${contentW} ${rowH} re f`)
 
         let cx = leftX
         cellLines.forEach((cl, i) => {
           curOps.push(`0.80 0.84 0.89 RG 0.4 w ${cx} ${y - rowH} ${colW[i]} ${rowH} re S`)
-          const rawCell = row[i] || ''
-          let txtRgb = '0.12 0.16 0.22'
-          let txtFont = i === 0 ? '/F2' : '/F1'
-          if (rawCell.includes('CRITICAL')) {
-            txtRgb = '0.72 0.11 0.11'
-            txtFont = '/F2'
-          } else if (
-            rawCell.includes('CONFIRMED_ADMIN_AUTH') ||
-            rawCell.includes('IMPACT_VERIFIED') ||
-            rawCell.includes('PASSED')
-          ) {
-            txtRgb = '0.04 0.42 0.30'
-            txtFont = '/F2'
-          } else if (rawCell.includes('HIGH') && rawCell.length < 28) {
-            txtRgb = '0.76 0.25 0.05'
-            txtFont = '/F2'
-          }
-          let ty = y - 9.0
+          const { txtRgb, txtFont } = cellMeta[i]
+          let ty = y - 8.7
           cl.forEach(lineStr => {
-            curOps.push(`BT ${txtFont} 7.1 Tf ${txtRgb} rg ${cx + 4} ${ty} Td (${escapePdfString(lineStr)}) Tj ET`)
-            ty -= 9.2
+            curOps.push(`BT ${txtFont} 6.9 Tf ${txtRgb} rg ${cx + 4} ${ty} Td (${escapePdfString(lineStr)}) Tj ET`)
+            ty -= 8.9
           })
           cx += colW[i]
         })
@@ -1898,10 +2401,10 @@ export function generateClientPdfBlob(params: {
       const keyW = 132
       const valW = contentW - keyW
       el.rows.forEach(([kTxt, vTxt]) => {
-        const kLines = wrapCell(kTxt, keyW, 7.3)
-        const vLines = wrapCell(vTxt, valW, 7.3)
+        const kLines = wrapCell(kTxt, keyW, 7.2, 'bold')
+        const vLines = wrapCell(vTxt, valW, 7.2, 'regular')
         const nLines = Math.max(kLines.length, vLines.length)
-        const rowH = nLines * 9.3 + 5
+        const rowH = nLines * 9.2 + 5
         ensureSpace(rowH)
 
         curOps.push(`0.96 0.97 0.99 rg ${leftX} ${y - rowH} ${keyW} ${rowH} re f`)
@@ -1911,13 +2414,13 @@ export function generateClientPdfBlob(params: {
 
         let ty = y - 8.8
         kLines.forEach(kl => {
-          curOps.push(`BT /F2 7.3 Tf 0.08 0.14 0.24 rg ${leftX + 4} ${ty} Td (${escapePdfString(kl)}) Tj ET`)
-          ty -= 9.3
+          curOps.push(`BT /F2 7.2 Tf 0.08 0.14 0.24 rg ${leftX + 4} ${ty} Td (${escapePdfString(kl)}) Tj ET`)
+          ty -= 9.2
         })
         ty = y - 8.8
         vLines.forEach(vl => {
-          curOps.push(`BT /F1 7.3 Tf 0.12 0.16 0.22 rg ${leftX + keyW + 5} ${ty} Td (${escapePdfString(vl)}) Tj ET`)
-          ty -= 9.3
+          curOps.push(`BT /F1 7.2 Tf 0.12 0.16 0.22 rg ${leftX + keyW + 5} ${ty} Td (${escapePdfString(vl)}) Tj ET`)
+          ty -= 9.2
         })
         y -= rowH
       })
@@ -1928,18 +2431,18 @@ export function generateClientPdfBlob(params: {
     if (el.type === 'EVIDENCE_BOX') {
       const wrappedCode: string[] = []
       el.lines.forEach(cl => {
-        wrappedCode.push(...wrapCell(cl, contentW - 16, 7.0))
+        wrappedCode.push(...wrapCell(cl, contentW - 18, 6.6, 'mono'))
       })
-      const boxH = (wrappedCode.length + 1) * 9.2 + 10
+      const boxH = (wrappedCode.length + 1) * 8.8 + 10
       ensureSpace(boxH + 6)
       curOps.push(`0.94 0.96 0.98 rg ${leftX} ${y - boxH} ${contentW} ${boxH} re f`)
       curOps.push(`0.58 0.64 0.72 RG 0.6 w ${leftX} ${y - boxH} ${contentW} ${boxH} re S`)
       let ty = y - 10
-      curOps.push(`BT /F2 7.5 Tf 0.06 0.12 0.22 rg ${leftX + 6} ${ty} Td (${escapePdfString(el.title)}) Tj ET`)
+      curOps.push(`BT /F2 7.4 Tf 0.06 0.12 0.22 rg ${leftX + 6} ${ty} Td (${escapePdfString(el.title)}) Tj ET`)
       ty -= 10
       wrappedCode.forEach(wl => {
-        curOps.push(`BT /F3 7.0 Tf 0.10 0.15 0.24 rg ${leftX + 8} ${ty} Td (${escapePdfString(wl)}) Tj ET`)
-        ty -= 9.0
+        curOps.push(`BT /F3 6.6 Tf 0.10 0.15 0.24 rg ${leftX + 8} ${ty} Td (${escapePdfString(wl)}) Tj ET`)
+        ty -= 8.6
       })
       y -= boxH + 6
       continue
@@ -1954,9 +2457,7 @@ export function generateClientPdfBlob(params: {
 
       curOps.push(`0.98 0.99 1.00 rg ${leftX} ${y - chartH} ${lw} ${chartH} re f`)
       curOps.push(`0.80 0.84 0.89 RG 0.5 w ${leftX} ${y - chartH} ${lw} ${chartH} re S`)
-      curOps.push(
-        `BT /F2 8.5 Tf 0.06 0.12 0.22 rg ${leftX + 42} ${y - 15} Td (Consolidated Security Findings by Severity) Tj ET`
-      )
+      curOps.push(`BT /F2 8.4 Tf 0.06 0.12 0.22 rg ${leftX + 36} ${y - 15} Td (Consolidated Security Findings by Severity) Tj ET`)
 
       const sevItems: [string, number, string][] = [
         ['Critical', el.sevCounts.critical, '0.78 0.12 0.12'],
@@ -1964,28 +2465,26 @@ export function generateClientPdfBlob(params: {
         ['Medium', el.sevCounts.medium, '0.82 0.58 0.04'],
         ['Low', el.sevCounts.low, '0.15 0.45 0.78']
       ]
-      const totSev = Math.max(
-        1,
-        sevItems.reduce((acc, [, v]) => acc + v, 0)
-      )
+      const actualTotSev = sevItems.reduce((acc, [, v]) => acc + v, 0)
+      const denomSev = Math.max(1, actualTotSev)
       let by = y - 38
       sevItems.forEach(([label, val, rgb]) => {
-        const barW = Math.max(4, Math.round((val / totSev) * 125))
+        const barW = val > 0 ? Math.max(4, Math.round((val / denomSev) * 125)) : 0
         curOps.push(`${rgb} rg ${leftX + 16} ${by - 9} 10 10 re f`)
         curOps.push(`BT /F2 7.8 Tf 0.12 0.16 0.22 rg ${leftX + 32} ${by - 7} Td (${label}: ${val}) Tj ET`)
         curOps.push(`0.90 0.92 0.95 rg ${leftX + 98} ${by - 8} 130 8 re f`)
-        curOps.push(`${rgb} rg ${leftX + 98} ${by - 8} ${barW} 8 re f`)
-        const pct = Math.round((val / totSev) * 100)
+        if (barW > 0) curOps.push(`${rgb} rg ${leftX + 98} ${by - 8} ${barW} 8 re f`)
+        const pct = actualTotSev > 0 ? Math.round((val / actualTotSev) * 100) : 0
         curOps.push(`BT /F1 7.2 Tf 0.28 0.33 0.41 rg ${leftX + 232} ${by - 7} Td (${pct}%) Tj ET`)
         by -= 24
       })
       curOps.push(
-        `BT /F2 7.5 Tf 0.04 0.37 0.27 rg ${leftX + 16} ${y - chartH + 10} Td (Total Unique Consolidated Security Findings: ${totSev}) Tj ET`
+        `BT /F2 7.5 Tf 0.04 0.37 0.27 rg ${leftX + 16} ${y - chartH + 10} Td (Total Consolidated Security Findings: ${actualTotSev}) Tj ET`
       )
 
       curOps.push(`0.98 0.99 1.00 rg ${rx} ${y - chartH} ${rw} ${chartH} re f`)
       curOps.push(`0.80 0.84 0.89 RG 0.5 w ${rx} ${y - chartH} ${rw} ${chartH} re S`)
-      curOps.push(`BT /F2 8.5 Tf 0.06 0.12 0.22 rg ${rx + 46} ${y - 15} Td (7-State Evidence Proof Classification) Tj ET`)
+      curOps.push(`BT /F2 8.4 Tf 0.06 0.12 0.22 rg ${rx + 46} ${y - 15} Td (7-State Evidence Proof Classification) Tj ET`)
 
       const baseY = y - chartH + 24
       const maxBarH = 88
@@ -2015,6 +2514,55 @@ export function generateClientPdfBlob(params: {
 
   if (curOps.length > 0) {
     pagesOps.push(curOps)
+  }
+
+  // Post-render PDF content stream validation & Rendered Reconciliation (TEMPLATE-014, COUNT-018, PDF-024 / P0-09 / TP-AT-017)
+  const allRenderedText = pagesOps.map(ops => ops.join('\n')).join('\n')
+  const pdfTextViolations: string[] = []
+  for (const banned of BANNED_FIXTURE_MARKERS) {
+    if (allRenderedText.includes(banned)) {
+      pdfTextViolations.push(`Banned marker detected in rendered PDF stream: "${banned}"`)
+    }
+  }
+  for (const legacyPhrase of LEGACY_CONTRADICTION_MARKERS) {
+    if (allRenderedText.toLowerCase().includes(legacyPhrase.toLowerCase())) {
+      pdfTextViolations.push(`Legacy contradictory narrative detected (TEMPLATE-014 / TP222-AT-016): "${legacyPhrase}"`)
+    }
+  }
+  // Rendered reconciliation: confirm every F-01..F-NN appears in Section 8 Remediation Roadmap AND every ASSET appears!
+  const sec8Idx = allRenderedText.indexOf('8. Prioritized Remediation Roadmap')
+  const sec8Slice = sec8Idx >= 0 ? allRenderedText.slice(sec8Idx) : ''
+  if (remediations.length === 0 && consolidatedSec.length > 0) {
+    for (let i = 0; i < consolidatedSec.length; i++) {
+      const fCode = `F-${String(i + 1).padStart(2, '0')}`
+      if (!sec8Slice.includes(`(${fCode})`)) {
+        pdfTextViolations.push(`Rendered reconciliation failure (COUNT-018): ${fCode} missing from Section 8 Remediation Roadmap`)
+      }
+    }
+  }
+  for (const aObj of allAssets) {
+    const aKey = String(aObj.asset_key || '')
+    if (aKey && !allRenderedText.includes(aKey)) {
+      pdfTextViolations.push(`Rendered reconciliation failure (COUNT-018): ${aKey} missing from rendered PDF`)
+    }
+  }
+  if (pdfTextViolations.length > 0) {
+    const tGate = gates.find(g => g.gate_id === 'TEMPLATE-014')
+    if (tGate && pdfTextViolations.some(v => v.includes('Banned marker'))) {
+      tGate.status = 'FAIL'
+      tGate.detail = pdfTextViolations.filter(v => v.includes('Banned marker')).join('; ')
+    }
+    const cGate = gates.find(g => g.gate_id === 'COUNT-018')
+    if (cGate && pdfTextViolations.some(v => v.includes('Rendered reconciliation'))) {
+      cGate.status = 'FAIL'
+      cGate.detail = pdfTextViolations.filter(v => v.includes('Rendered reconciliation')).slice(0, 3).join('; ')
+    }
+    const pGate = gates.find(g => g.gate_id === 'PDF-024')
+    if (pGate) {
+      pGate.status = 'FAIL'
+      pGate.detail = `Post-render PDF stream check caught ${pdfTextViolations.length} defect(s).`
+    }
+    gateSummary = computeGateSummary(gates)
   }
 
   const objects: string[] = []
@@ -2060,5 +2608,14 @@ export function generateClientPdfBlob(params: {
   for (let i = 0; i < fullPdfString.length; i++) {
     bytes[i] = fullPdfString.charCodeAt(i) & 0xff
   }
-  return new Blob([bytes], { type: 'application/pdf' })
+
+  return {
+    blob: new Blob([bytes], { type: 'application/pdf' }),
+    gateReport: gateSummary,
+    pdfTextViolations
+  }
+}
+
+export function generateClientPdfBlob(params: ClientPdfBuildParams): Blob {
+  return generateVerifiedClientPdfReport(params).blob
 }

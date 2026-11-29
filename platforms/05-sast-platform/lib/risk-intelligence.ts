@@ -23,17 +23,22 @@ export interface RiskFactorRow {
   groupId: string;
   origin: "PRIMARY" | "ARCHITECTURAL";
   syntheticTemplate: boolean;
-  /** Provisional technical severity assuming worst-case reachability & unauthenticated access. */
+  /** Standard FIRST.org CVSS v3.1 Base Score (technical severity assuming worst-case reachability). */
   cvss: number;
-  /** Context-adjusted CVSS discounted by static evidence state, reachability, and authentication requirements. */
+  /** XTRIKE Contextual Prioritization Index (0–10) discounted by evidence state, reachability, and auth (not an environmental CVSS score). */
   contextAdjustedCvss: number;
-  /** Validated environmental CVSS — populated only when runtime reproduction record exists; null in STATIC_ONLY mode. */
+  /** XTRIKE Runtime-Validated Prioritization Index (0–10) — populated only when runtime reproduction record exists; null in STATIC_ONLY mode. */
   validatedEnvironmentalCvss: number | null;
   exploitabilityEvidenceState:
     | "RUNTIME_VERIFIED"
     | "STATIC_DATAFLOW_CONFIRMED"
     | "STATIC_HYPOTHESIS_UNVERIFIED";
+  /** FIRST.org EPSS probability (0..1) — strictly applicable ONLY when a published CVE exists; 0 for first-party code findings. */
   epss: number;
+  /** Explicit FIRST.org EPSS display string: 'NOT_APPLICABLE (No CVE)' for first-party CWE findings, or numeric '0.XX (CVE-...)' for third-party CVEs. */
+  firstEpssDisplay: string;
+  /** Separately named XTRIKE CWE Empirical Exploitability Prior (0..1, Non-EPSS) for first-party weakness prioritization. */
+  xtrikeCweExploitPrior: number;
   kev: boolean;
   evidenceFactor: number;
   reachabilityFactor: number;
@@ -107,13 +112,23 @@ export function computeRiskIntelligence(findings: SASTFinding[], opts: RiskOptio
     const origin = f.findingOrigin === "ARCHITECTURAL_CANDIDATE_HYPOTHESIS" ? "ARCHITECTURAL" : "PRIMARY";
     const syntheticTemplate = f.sourceProvenance?.status === "SYNTHETIC_TEMPLATE";
     const cves = (opts.cveByFinding?.[f.id] || []).map((c) => c.toUpperCase());
-    const kev = cves.some((c) => kevSet.has(c));
+    const hasPublishedCve =
+      cves.length > 0 ||
+      f.advisoryApplicability === "DEPENDENCY_VERSION_MATCHED" ||
+      f.advisoryApplicability === "DEPENDENCY_MANIFEST_ADVISORY" ||
+      f.id.startsWith("SCA-") ||
+      f.cwe === "CWE-1395";
+    const kev = hasPublishedCve && cves.some((c) => kevSet.has(c));
     if (kev) kevMatches.push(f.id);
-    const epss = Math.min(1, Math.max(0, f.epss ?? 0));
+    const xtrikeCweExploitPrior = r2(Math.min(1, Math.max(0, f.epss ?? 0)));
+    const epss = hasPublishedCve ? xtrikeCweExploitPrior : 0;
+    const firstEpssDisplay = hasPublishedCve
+      ? `${epss.toFixed(2)} (${cves[0] || "CVE-Advisory"})`
+      : "NOT_APPLICABLE (No CVE)";
     const evidenceFactor = EVIDENCE[f.proofState || "DETECTED_STATIC"] ?? 0.5;
     const reachabilityFactor = origin === "ARCHITECTURAL" ? 0.65 : f.reachable ? (f.internetFacing ? 1.0 : 0.8) : 0.6;
     const authFactor = f.authRequired ? 0.8 : 1.0;
-    const likelihoodBoost = r2(1 + 0.5 * epss + (kev ? 0.5 : 0));
+    const likelihoodBoost = r2(1 + 0.5 * xtrikeCweExploitPrior + (kev ? 0.5 : 0));
     const raw = 100 * (f.cvss / 10) * evidenceFactor * reachabilityFactor * authFactor * criticalityFactor * likelihoodBoost;
     const score = r2(Math.min(100, raw));
     const contextAdjustedCvss = r2(Math.min(10, f.cvss * evidenceFactor * reachabilityFactor * authFactor));
@@ -140,6 +155,8 @@ export function computeRiskIntelligence(findings: SASTFinding[], opts: RiskOptio
       validatedEnvironmentalCvss,
       exploitabilityEvidenceState,
       epss: r2(epss),
+      firstEpssDisplay,
+      xtrikeCweExploitPrior,
       kev,
       evidenceFactor,
       reachabilityFactor,

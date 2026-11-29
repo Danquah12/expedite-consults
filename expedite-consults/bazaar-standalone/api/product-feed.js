@@ -1,0 +1,690 @@
+// Multi-Channel Product Catalog Feed for Google Merchant Center, Meta Commerce Manager,
+// Pinterest Merchant Program, and Bulk Marketplace CSV Exports (Walmart / TikTok Shop / Amazon / Newegg / Etsy).
+const seasonalTechAdapter = require('./adapters/seasonal-tech');
+const vitalRootAdapter = require('./adapters/vital-root');
+const globalRootsAdapter = require('./adapters/global-roots');
+const printfulAdapter = require('./adapters/printful');
+const { getInventoryMap } = require('./_lib/inventory');
+
+const BASE_URL = 'https://bazaar-standalone.vercel.app';
+const FEED_CACHE_TTL_MS = 20 * 60 * 1000;
+
+let _feedCache = { ts: 0, items: [] };
+
+const GOOGLE_CAT_MAP = {
+  tech: 'Electronics > Electronics Accessories > Computer Accessories',
+  holiday: 'Home & Garden > Decor > Seasonal & Holiday Decorations',
+  home: 'Home & Garden > Decor > Decorative Accents',
+  threads: 'Apparel & Accessories > Clothing > Shirts & Tops',
+  arena: 'Sporting Goods > Outdoor Recreation > Camping & Hiking',
+  vault: 'Arts & Entertainment > Hobbies & Creative Arts > Collectibles',
+  beauty: 'Health & Beauty > Personal Care > Cosmetics',
+  pantry: 'Food, Beverages & Tobacco > Food Items > Cooking & Baking Ingredients',
+  vitalroot: 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements',
+  icebox: 'Apparel & Accessories > Jewelry > Necklaces',
+  garage: 'Vehicles & Parts > Vehicle Parts & Accessories > Vehicle Decor',
+  deals: 'Home & Garden > Decor > Decorative Accents'
+};
+
+function _resolveGoogleProductCategory(cat, title) {
+  const t = String(title || '').toLowerCase();
+  if (/christmas tree|\bfir\b|flock tree|pine tree/i.test(t)) {
+    return 'Home & Garden > Decor > Seasonal & Holiday Decorations > Christmas Trees';
+  }
+  if (/led|string light|twinkly|curtain light|icicle|fairy light/i.test(t)) {
+    return 'Home & Garden > Decor > Seasonal & Holiday Decorations > Holiday String Lights';
+  }
+  if (/ornament|nutcracker|stocking|wreath|garland/i.test(t)) {
+    return 'Home & Garden > Decor > Seasonal & Holiday Decorations > Holiday Ornaments';
+  }
+  if (/\brug\b|doormat|bath mat|floor mat/i.test(t)) {
+    return 'Home & Garden > Decor > Rugs';
+  }
+  if (/pillow|cushion/i.test(t)) {
+    return 'Home & Garden > Decor > Throw Pillows';
+  }
+  if (/blanket|throw|quilt|duvet|sleeping bag/i.test(t)) {
+    return 'Home & Garden > Linens & Bedding > Bedding > Blankets';
+  }
+  if (/candle/i.test(t)) {
+    return 'Home & Garden > Decor > Home Fragrance > Candles';
+  }
+  if (/mug|tumbler|water bottle|\bcup\b/i.test(t)) {
+    return 'Home & Garden > Kitchen & Dining > Tableware > Drinkware > Mugs';
+  }
+  if (/backpack|tote|duffel|duffle|crossbody|shoulder bag|drawstring|fanny pack|gym bag|pouch/i.test(t)) {
+    return 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags';
+  }
+  if (/jacket|hoodie|sweater|vest|coat|cardigan|pullover|fleece|poncho/i.test(t)) {
+    return 'Apparel & Accessories > Clothing > Outerwear > Coats & Jackets';
+  }
+  if (/\bhat\b|beanie|\bcap\b|\bknit\b/i.test(t)) {
+    return 'Apparel & Accessories > Clothing Accessories > Hats';
+  }
+  if (/headphone|earbud|speaker|\bmic\b|audio/i.test(t)) {
+    return 'Electronics > Audio > Audio Components > Headphones & Headsets';
+  }
+  if (/charger|power|cable|\bhub\b|adapter|dock/i.test(t)) {
+    return 'Electronics > Electronics Accessories > Power > Power Adapters & Chargers';
+  }
+  if (/keyboard|mouse|desk|phone case|laptop|ipad|airpod|stand|wallet/i.test(t)) {
+    return 'Electronics > Electronics Accessories > Computer Accessories';
+  }
+  return GOOGLE_CAT_MAP[cat] || 'Home & Garden > Decor > Decorative Accents';
+}
+
+function _invokeAdapter(handler, query = {}, timeoutMs = 12000) {
+  return new Promise(resolve => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve([]);
+      }
+    }, timeoutMs);
+
+    const mockReq = { method: 'GET', query };
+    const headers = {};
+    const mockRes = {
+      statusCode: 200,
+      setHeader(k, v) { headers[k] = v; },
+      status(code) { this.statusCode = code; return this; },
+      json(data) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(Array.isArray(data?.products) ? data.products : []);
+        }
+        return this;
+      },
+      end() {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve([]);
+        }
+        return this;
+      }
+    };
+
+    Promise.resolve(handler(mockReq, mockRes)).catch(() => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve([]);
+      }
+    });
+  });
+}
+
+function _stripHtml(s) {
+  return String(s || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function _xmlEsc(s) {
+  return String(s || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function _csvEsc(s) {
+  const txt = String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
+  if (/[",]/.test(txt)) {
+    return '"' + txt.replace(/"/g, '""') + '"';
+  }
+  return txt;
+}
+
+function _extractImages(p) {
+  const out = [];
+  const push = u => {
+    const raw = typeof u === 'string' ? u : (u && typeof u.url === 'string' ? u.url : '');
+    const clean = raw.trim();
+    if (clean && /^https?:\/\//i.test(clean) && !out.includes(clean)) {
+      out.push(clean);
+    }
+  };
+  push(p.img);
+  push(p.image);
+  if (Array.isArray(p.images)) {
+    for (const im of p.images) push(im);
+  }
+  return out;
+}
+
+const RESTRICTED_FEED_ITEM_RE =
+  /\b(mucuna|kapikacchu|poppy|valerian|kratom|kava|cbd|thc|cannabis|ephedra|yohimbe|l-dopa|levodopa|nicotine|vape|prescription)\b/i;
+
+function _sanitizeFeedDescription(text, cat) {
+  let out = String(text || '');
+  if (cat === 'vitalroot' || cat === 'beauty') {
+    out = out
+      .replace(/\b(cure|cures|cured|curing|treat|treats|treated|treating|prevent disease|preventing disease)\b/gi, 'support')
+      .replace(/\b(heal|heals|healing|relieve pain|pain relief)\b/gi, 'daily wellness support')
+      .replace(/\b(anxiety|depression|insomnia|arthritis|diabetes|cancer|hypertension)\b/gi, 'everyday balance');
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function _normalizeItem(raw, invRec = null) {
+  if (!raw || !raw.id || !raw.name) return null;
+  const id = String(raw.id).trim();
+  const title = _stripHtml(raw.name).slice(0, 150);
+  if (!title) return null;
+
+  const cat = String(raw.cat || 'home').trim().toLowerCase();
+  const rawDesc = _stripHtml(raw.description || raw.desc || '');
+  if (RESTRICTED_FEED_ITEM_RE.test(title) || RESTRICTED_FEED_ITEM_RE.test(rawDesc)) {
+    return null;
+  }
+
+  const numPrice = typeof raw.numeric_price === 'number'
+    ? raw.numeric_price
+    : parseFloat(String(raw.price || '0').replace(/[$,]/g, ''));
+  if (!numPrice || Number.isNaN(numPrice) || numPrice <= 0) return null;
+
+  const images = _extractImages(raw);
+  if (images.length === 0) return null;
+
+  const sanitizedDesc = _sanitizeFeedDescription(rawDesc, cat);
+  const description = (sanitizedDesc || `${title} — curated product from Bazaar (${cat}). Shipped with tracking from Expedite Consults LLC.`).slice(0, 2000);
+  const priceStr = numPrice.toFixed(2);
+  const isOverSized = /christmas tree|flock tree|fir tree|\b[7-9]'|\b1[0-2]'/i.test(`${title} ${cat}`);
+  const shippingUsd = isOverSized ? '14.99' : (numPrice >= 75 ? '0.00' : '4.99');
+
+  let isInStock = raw.in_stock !== false
+    && raw.availability !== 'out_of_stock'
+    && (raw.stock === undefined || Number(raw.stock) > 0);
+  let stockQty = raw.stock !== undefined ? Math.max(0, Number(raw.stock) || 0) : 25;
+  if (invRec) {
+    isInStock = !invRec.paused && (invRec.fulfillmentSource === 'printful' || invRec.sellable > 0);
+    stockQty = invRec.paused ? 0 : (invRec.fulfillmentSource === 'printful' ? 25 : invRec.sellable);
+  }
+
+  return {
+    id,
+    title,
+    description,
+    link: `${BASE_URL}/?product=${encodeURIComponent(id)}`,
+    image_link: images[0],
+    additional_image_links: images.slice(1, 6),
+    price: priceStr,
+    availability: isInStock ? 'in_stock' : 'out_of_stock',
+    stock: stockQty,
+    condition: 'new',
+    brand: 'Bazaar',
+    cat,
+    google_product_category: _resolveGoogleProductCategory(cat, title),
+    shipping_price: shippingUsd,
+    source_url: String(raw.source_url || '').trim(),
+    supplier_name: String(raw.supplier || '').trim(),
+    wholesale_cost: Number(raw.wholesale_cost || 0),
+    shipping_est: Number(raw.shipping_est || 5.5),
+    cost_basis: (id.startsWith('pf_live_') || id.startsWith('cj_') || id.startsWith('w2b_')) ? 'verified_wholesale' : 'trade_wholesale_est'
+  };
+}
+
+async function getFeedItems() {
+  const now = Date.now();
+  if (_feedCache.items.length > 0 && (now - _feedCache.ts) < FEED_CACHE_TTL_MS) {
+    return _feedCache.items;
+  }
+
+  const [seasonal, vital, roots, printful, invMap] = await Promise.all([
+    _invokeAdapter(seasonalTechAdapter, { limit: '300', page: '1' }),
+    _invokeAdapter(vitalRootAdapter, { limit: '60' }),
+    _invokeAdapter(globalRootsAdapter, { limit: '60' }),
+    _invokeAdapter(printfulAdapter, { limit: '60' }),
+    getInventoryMap().catch(() => new Map())
+  ]);
+
+  const seen = new Set();
+  const items = [];
+  for (const raw of [...seasonal, ...vital, ...roots, ...printful]) {
+    const invRec = (invMap && (invMap.get(String(raw.id || '')) || invMap.get(String(raw.sku || '')))) || null;
+    const norm = _normalizeItem(raw, invRec);
+    if (!norm || seen.has(norm.id)) continue;
+    seen.add(norm.id);
+    items.push(norm);
+  }
+
+  if (items.length > 0) {
+    _feedCache = { ts: now, items };
+  }
+  return items;
+}
+
+function _withUtm(url, channel) {
+  const sep = String(url || '').includes('?') ? '&' : '?';
+  return `${url}${sep}utm_source=${encodeURIComponent(channel)}`;
+}
+
+function _buildGoogleXml(items) {
+  const xmlItems = items.map(it => {
+    const extras = it.additional_image_links
+      .map(u => `      <g:additional_image_link>${_xmlEsc(u)}</g:additional_image_link>`)
+      .join('\n');
+    return `    <item>
+      <g:id>${_xmlEsc(it.id)}</g:id>
+      <g:title>${_xmlEsc(it.title)}</g:title>
+      <g:description>${_xmlEsc(it.description)}</g:description>
+      <g:link>${_xmlEsc(_withUtm(it.link, 'google'))}</g:link>
+      <g:image_link>${_xmlEsc(it.image_link)}</g:image_link>
+${extras ? extras + '\n' : ''}      <g:availability>${it.availability}</g:availability>
+      <g:condition>${it.condition}</g:condition>
+      <g:price>${it.price} USD</g:price>
+      <g:brand>${_xmlEsc(it.brand)}</g:brand>
+      <g:identifier_exists>false</g:identifier_exists>
+      <g:google_product_category>${_xmlEsc(it.google_product_category)}</g:google_product_category>
+      <g:shipping>
+        <g:country>US</g:country>
+        <g:service>Standard Tracked Shipping</g:service>
+        <g:price>${it.shipping_price} USD</g:price>
+      </g:shipping>
+    </item>`;
+  }).join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>Bazaar Marketplace Product Feed</title>
+    <link>${BASE_URL}</link>
+    <description>Live multi-category product catalog operated by Expedite Consults LLC</description>
+${xmlItems}
+  </channel>
+</rss>`;
+}
+
+function _buildMetaCsv(items) {
+  const header = 'id,title,description,availability,condition,price,link,image_link,brand,google_product_category,additional_image_link';
+  const rows = items.map(it => [
+    _csvEsc(it.id),
+    _csvEsc(it.title),
+    _csvEsc(it.description),
+    it.availability === 'in_stock' ? 'in stock' : 'out of stock',
+    it.condition,
+    `${it.price} USD`,
+    _csvEsc(_withUtm(it.link, 'facebook')),
+    _csvEsc(it.image_link),
+    _csvEsc(it.brand),
+    _csvEsc(it.google_product_category),
+    _csvEsc(it.additional_image_links.join(','))
+  ].join(','));
+  return [header, ...rows].join('\n');
+}
+
+function _buildPinterestCsv(items) {
+  const header = 'id,title,description,link,image_link,price,availability,condition,brand,google_product_category';
+  const rows = items.map(it => [
+    _csvEsc(it.id),
+    _csvEsc(it.title),
+    _csvEsc(it.description),
+    _csvEsc(_withUtm(it.link, 'pinterest')),
+    _csvEsc(it.image_link),
+    `${it.price} USD`,
+    it.availability === 'in_stock' ? 'in stock' : 'out of stock',
+    it.condition,
+    _csvEsc(it.brand),
+    _csvEsc(it.google_product_category)
+  ].join(','));
+  return [header, ...rows].join('\n');
+}
+
+function _buildMarketplaceCsv(items) {
+  const header = 'sku,product_name,category,brand,price_usd,stock_qty,condition,shipping_usd,main_image_url,extra_images,description,product_url';
+  const rows = items.map(it => [
+    _csvEsc(it.id),
+    _csvEsc(it.title),
+    _csvEsc(it.google_product_category),
+    _csvEsc(it.brand),
+    it.price,
+    String(it.stock ?? (it.availability === 'in_stock' ? 25 : 0)),
+    it.condition,
+    it.shipping_price,
+    _csvEsc(it.image_link),
+    _csvEsc(it.additional_image_links.join('|')),
+    _csvEsc(it.description),
+    _csvEsc(_withUtm(it.link, 'tiktok'))
+  ].join(','));
+  return [header, ...rows].join('\n');
+}
+
+function _htmlEsc(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function _jsonLdEsc(obj) {
+  return JSON.stringify(obj, null, 2).replace(/</g, '\\u003c');
+}
+
+function _buildProductPageHtml(it) {
+  const canonicalUrl = `${BASE_URL}/p/${encodeURIComponent(it.id)}`;
+  const allImages = [it.image_link, ...it.additional_image_links];
+  const shippingText = it.shipping_price === '0.00'
+    ? 'FREE US Tracked Shipping (3–6 business days)'
+    : `$${it.shipping_price} US Tracked Shipping (Free on orders $75+)`;
+
+  const ogImages = allImages
+    .map(u => `  <meta property="og:image" content="${_htmlEsc(u)}" />`)
+    .join('\n');
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: it.title,
+    description: it.description,
+    sku: it.id,
+    image: allImages,
+    brand: {
+      '@type': 'Brand',
+      name: it.brand
+    },
+    category: it.google_product_category,
+    offers: {
+      '@type': 'Offer',
+      url: canonicalUrl,
+      priceCurrency: 'USD',
+      price: it.price,
+      availability: 'https://schema.org/InStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: {
+        '@type': 'Organization',
+        name: 'Expedite Consults LLC'
+      }
+    }
+  };
+
+  const thumbsHtml = allImages.length > 1
+    ? `<div class="thumbs">${allImages.map((u, idx) => `<img src="${_htmlEsc(u)}" alt="${_htmlEsc(it.title)} view ${idx + 1}" loading="lazy" onclick="document.getElementById('mainImg').src=this.src" />`).join('')}</div>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${_htmlEsc(it.title)} | Bazaar Marketplace</title>
+  <meta name="description" content="${_htmlEsc(it.description.slice(0, 160))}" />
+  <link rel="canonical" href="${_htmlEsc(canonicalUrl)}" />
+  <meta property="og:type" content="product" />
+  <meta property="og:site_name" content="Bazaar Marketplace" />
+  <meta property="og:title" content="${_htmlEsc(it.title)}" />
+  <meta property="og:description" content="${_htmlEsc(it.description.slice(0, 300))}" />
+  <meta property="og:url" content="${_htmlEsc(canonicalUrl)}" />
+${ogImages}
+  <meta property="product:price:amount" content="${_htmlEsc(it.price)}" />
+  <meta property="product:price:currency" content="USD" />
+  <meta property="product:availability" content="in stock" />
+  <meta property="product:condition" content="new" />
+  <meta property="product:brand" content="${_htmlEsc(it.brand)}" />
+  <meta property="product:retailer_item_id" content="${_htmlEsc(it.id)}" />
+  <script type="application/ld+json">${_jsonLdEsc(jsonLd)}</script>
+  <script>
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script',
+    'https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', '2296260087892095');
+    fbq('track', 'PageView');
+    fbq('track', 'ViewContent', {
+      content_ids: [${JSON.stringify(it.id).replace(/</g, '\\u003c')}],
+      content_name: ${JSON.stringify(it.title).replace(/</g, '\\u003c')},
+      content_type: 'product',
+      value: ${Number(it.price) || 0},
+      currency: 'USD'
+    });
+  </script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#faf8f5;color:#1c1917;line-height:1.6}
+    header{background:#ffffff;border-bottom:1px solid #e7e1d8;padding:14px 20px}
+    .nav{max-width:1040px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+    .brand{font-family:Georgia,serif;font-weight:700;font-size:20px;color:#1c1917;text-decoration:none}
+    .links{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
+    .links a{color:#6b655e;text-decoration:none}
+    .links a:hover{color:#b85c38}
+    main{max-width:1040px;margin:28px auto;padding:0 20px}
+    .card{background:#ffffff;border:1px solid #e7e1d8;border-radius:14px;padding:24px;display:grid;grid-template-columns:minmax(260px,1fr) 1.2fr;gap:28px}
+    @media(max-width:760px){.card{grid-template-columns:1fr}}
+    .main-img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#f3efe9;border-radius:10px;border:1px solid #e7e1d8}
+    .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e7e1d8;cursor:pointer;background:#f3efe9}
+    .badge{display:inline-block;background:#e8f2ec;color:#3f6b54;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;margin-bottom:10px}
+    h1{font-family:Georgia,serif;font-size:26px;line-height:1.25;margin-bottom:10px;color:#1c1917}
+    .price{font-size:26px;font-weight:700;color:#1c1917;margin:8px 0}
+    .meta{font-size:13px;color:#6b655e;margin-bottom:16px}
+    .meta div{margin:3px 0}
+    .desc{font-size:15px;color:#1c1917;margin:16px 0;padding-top:14px;border-top:1px solid #e7e1d8}
+    .cta{display:inline-block;margin-top:10px;background:#b85c38;color:#ffffff;font-weight:600;font-size:15px;padding:12px 22px;border-radius:10px;text-decoration:none}
+    .cta:hover{opacity:.92}
+    footer{max-width:1040px;margin:24px auto 40px;padding:0 20px;font-size:12px;color:#6b655e}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="${BASE_URL}">Bazaar Marketplace</a>
+      <nav class="links">
+        <a href="${BASE_URL}">Storefront</a>
+        <a href="${BASE_URL}/p">All Product URLs</a>
+        <a href="${BASE_URL}/shipping-policy">Shipping Policy</a>
+        <a href="${BASE_URL}/return-policy">Return Policy</a>
+        <a href="${BASE_URL}/contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <article class="card">
+      <div>
+        <img id="mainImg" class="main-img" src="${_htmlEsc(it.image_link)}" alt="${_htmlEsc(it.title)}" />
+        ${thumbsHtml}
+      </div>
+      <div>
+        <span class="badge">In Stock · Ships from US</span>
+        <h1>${_htmlEsc(it.title)}</h1>
+        <div class="price">$${_htmlEsc(it.price)} USD</div>
+        <div class="meta">
+          <div><strong>Brand:</strong> ${_htmlEsc(it.brand)} (Expedite Consults LLC)</div>
+          <div><strong>SKU:</strong> ${_htmlEsc(it.id)}</div>
+          <div><strong>Category:</strong> ${_htmlEsc(it.google_product_category)}</div>
+          <div><strong>Shipping:</strong> ${_htmlEsc(shippingText)}</div>
+          <div><strong>Returns:</strong> 30-day returns via Expedite Consults LLC (Laurel, MD)</div>
+        </div>
+        <a class="cta" href="${_htmlEsc(it.link)}">Buy Now on Bazaar &rarr;</a>
+        <div class="desc">${_htmlEsc(it.description)}</div>
+      </div>
+    </article>
+  </main>
+  <footer>Operated by Expedite Consults LLC · Laurel, MD 20724 · Questions? kasiedu@expediteconsults.com</footer>
+</body>
+</html>`;
+}
+
+function _buildProductDirectoryHtml(items) {
+  const groups = {};
+  for (const it of items) {
+    const key = it.google_product_category || 'General';
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(it);
+  }
+
+  const sections = Object.keys(groups).sort().map(catName => {
+    const cards = groups[catName].map(it => {
+      const url = `${BASE_URL}/p/${encodeURIComponent(it.id)}`;
+      return `<div class="row" data-search="${_htmlEsc((it.title + ' ' + it.id + ' ' + catName).toLowerCase())}">
+        <img src="${_htmlEsc(it.image_link)}" alt="${_htmlEsc(it.title)}" loading="lazy" />
+        <div class="info">
+          <a class="title" href="${_htmlEsc(url)}">${_htmlEsc(it.title)}</a>
+          <div class="sub">SKU: <code>${_htmlEsc(it.id)}</code> · <strong>$${_htmlEsc(it.price)} USD</strong></div>
+          <div class="url">${_htmlEsc(url)}</div>
+        </div>
+        <button type="button" class="copy-btn" data-url="${_htmlEsc(url)}" onclick="copyUrl(this)">Copy URL</button>
+      </div>`;
+    }).join('');
+    return `<section class="cat-sec"><h2>${_htmlEsc(catName)} (${groups[catName].length})</h2>${cards}</section>`;
+  }).join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bazaar Product URL Directory (${items.length} SKUs) | Expedite Consults LLC</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#faf8f5;color:#1c1917;line-height:1.5}
+    header{background:#ffffff;border-bottom:1px solid #e7e1d8;padding:14px 20px}
+    .nav{max-width:1040px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+    .brand{font-family:Georgia,serif;font-weight:700;font-size:20px;color:#1c1917;text-decoration:none}
+    .links{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
+    .links a{color:#6b655e;text-decoration:none}
+    main{max-width:1040px;margin:24px auto;padding:0 20px}
+    h1{font-family:Georgia,serif;font-size:26px;margin-bottom:6px}
+    .lead{font-size:14px;color:#6b655e;margin-bottom:16px}
+    .search{width:100%;padding:10px 14px;border:1px solid #e7e1d8;border-radius:10px;background:#ffffff;font-size:14px;margin-bottom:20px}
+    .cat-sec{margin-bottom:24px}
+    .cat-sec h2{font-size:16px;font-weight:700;margin-bottom:10px;color:#b85c38}
+    .row{display:flex;align-items:center;gap:14px;background:#ffffff;border:1px solid #e7e1d8;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+    .row img{width:54px;height:54px;object-fit:cover;border-radius:8px;background:#f3efe9;flex-shrink:0}
+    .info{flex:1;min-width:0}
+    .title{font-weight:600;color:#1c1917;text-decoration:none;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .title:hover{color:#b85c38}
+    .sub{font-size:12px;color:#6b655e}
+    .url{font-size:11px;color:#6b655e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .copy-btn{background:#1c1917;color:#ffffff;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0}
+    .copy-btn.copied{background:#3f6b54}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="${BASE_URL}">Bazaar Marketplace</a>
+      <nav class="links">
+        <a href="${BASE_URL}">Storefront</a>
+        <a href="${BASE_URL}/feeds/marketplace.csv">Bulk CSV</a>
+        <a href="${BASE_URL}/shipping-policy">Shipping Policy</a>
+        <a href="${BASE_URL}/return-policy">Return Policy</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <h1>Bazaar Product URL Directory (${items.length} SKUs)</h1>
+    <p class="lead">Server-rendered OpenGraph &amp; Schema.org product pages ready for TikTok Shop <strong>List with a URL</strong> or direct sharing.</p>
+    <input class="search" type="search" placeholder="Search by product name, SKU, or category..." oninput="filterRows(this.value)" />
+    ${sections}
+  </main>
+  <script>
+    function copyUrl(btn){
+      var u=btn.getAttribute('data-url');
+      if(navigator.clipboard){navigator.clipboard.writeText(u);}
+      btn.textContent='Copied!';btn.classList.add('copied');
+      setTimeout(function(){btn.textContent='Copy URL';btn.classList.remove('copied');},1500);
+    }
+    function filterRows(q){
+      var term=String(q||'').toLowerCase().trim();
+      document.querySelectorAll('.row').forEach(function(r){
+        r.style.display=!term||r.getAttribute('data-search').indexOf(term)!==-1?'flex':'none';
+      });
+    }
+  </script>
+</body>
+</html>`;
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+  if (req.method !== 'GET') {
+    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  }
+
+  try {
+    const format = String(req.query?.format || 'google').trim().toLowerCase();
+    const items = await getFeedItems();
+
+    res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+
+    if (format === 'page') {
+      const targetId = String(req.query?.id || '').trim();
+      const lowerId = targetId.toLowerCase();
+      const match = items.find(it => it.id === targetId) || items.find(it => it.id.toLowerCase() === lowerId);
+      if (!match) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(404).send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><title>Product Not Found | Bazaar Marketplace</title></head><body style="font-family:Inter,sans-serif;background:#faf8f5;color:#1c1917;padding:40px;text-align:center"><h1>Product not found</h1><p style="margin:12px 0;color:#6b655e">SKU <code>${_htmlEsc(targetId)}</code> was not found in the active catalog.</p><p><a href="${BASE_URL}/p" style="color:#b85c38">Browse all ${items.length} Bazaar product URLs &rarr;</a></p></body></html>`);
+      }
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).send(_buildProductPageHtml(match));
+    }
+
+    if (format === 'directory') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).send(_buildProductDirectoryHtml(items));
+    }
+
+    if (format === 'json') {
+      const categories = {};
+      for (const it of items) {
+        categories[it.cat] = (categories[it.cat] || 0) + 1;
+      }
+      return res.status(200).json({
+        ok: true,
+        total_items: items.length,
+        categories,
+        feeds: {
+          google_xml: `${BASE_URL}/feeds/google.xml`,
+          meta_csv: `${BASE_URL}/feeds/meta.csv`,
+          pinterest_csv: `${BASE_URL}/feeds/pinterest.csv`,
+          marketplace_csv: `${BASE_URL}/feeds/marketplace.csv`
+        },
+        policies: {
+          shipping: `${BASE_URL}/shipping-policy`,
+          returns: `${BASE_URL}/return-policy`,
+          privacy: `${BASE_URL}/privacy-policy`,
+          terms: `${BASE_URL}/terms`,
+          contact: `${BASE_URL}/contact`
+        }
+      });
+    }
+
+    if (format === 'meta') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline; filename="bazaar-meta-catalog.csv"');
+      return res.status(200).send(_buildMetaCsv(items));
+    }
+
+    if (format === 'pinterest') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline; filename="bazaar-pinterest-catalog.csv"');
+      return res.status(200).send(_buildPinterestCsv(items));
+    }
+
+    if (format === 'tiktok' || format === 'marketplace') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline; filename="bazaar-marketplace-catalog.csv"');
+      return res.status(200).send(_buildMarketplaceCsv(items));
+    }
+
+    // Default: Google Merchant Center RSS 2.0 XML
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    return res.status(200).send(_buildGoogleXml(items));
+  } catch (err) {
+    console.error('[BAZAAR PRODUCT FEED ERROR]', err);
+    return res.status(500).json({ ok: false, error: 'Failed to generate product feed.' });
+  }
+};
+
+module.exports.getFeedItems = getFeedItems;

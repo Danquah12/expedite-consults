@@ -120,7 +120,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     severity: "Critical", category: "Network", platform: "Both", status: "Open",
     appId: "com.acme.banking", appVersion: "4.2.1",
     file: "NetworkClient.kt", line: 45,
-    description: "The app does not implement certificate or public key pinning. An attacker performing a Man-in-the-Middle (MITM) attack using tools like Aegis Exploit Prober or Proxyman with a custom CA cert can inspect and modify all API traffic.",
+    description: "The app does not implement certificate or public key pinning. An attacker performing a Man-in-the-Middle (MITM) attack using tools like Burp Suite or Proxyman with a custom CA cert can inspect and modify all API traffic.",
     impact: "Interception of session tokens, authentication credentials, wire transfer requests, and API responses in plaintext over public Wi-Fi or compromised routers.",
     codeExample: `// OkHttp client — no certificate pinning
 class NetworkClient {

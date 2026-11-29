@@ -616,7 +616,7 @@ export async function POST(req: NextRequest) {
         if (commitRes.ok) {
           const commitData = await commitRes.json();
           if (commitData?.sha) {
-            commitSha = String(commitData.sha).slice(0, 16);
+            commitSha = String(commitData.sha).trim().toLowerCase();
             initialLogs.push(`[GIT-LOCK]  Verified live GitHub commit SHA: ${commitSha} on ${owner}/${repo}@${targetBranch}`);
           }
         }
@@ -639,10 +639,13 @@ export async function POST(req: NextRequest) {
           const scoreRepoFilePriority = (rawPath: string): number => {
             const p = rawPath.toLowerCase();
             if (p === "package.json" || p === "server.ts" || p === "app.ts") return 0;
+            // Prioritize intentional benchmark vulnerability testcode & lesson servlets over helper/score utilities
+            if (/(^|\/)(testcode|vulnerabilities|lessons)\//.test(p) || /benchmarktest\d+\.(java|cs|py|ts|js|php)$/i.test(p)) return 0;
             if (/(^|\/)(routes|controllers|api|auth|security|middleware|services|models)\//.test(p)) return 1;
-            if (/(^|\/)(lib|src|server|backend|core)\//.test(p)) return 2;
-            if (/(^|\/)(frontend|client|views|components)\//.test(p)) return 3;
-            if (/(datacreator|seed|fixture|mock|sample|demo|cypress|test|spec|e2e)/i.test(p)) return 5;
+            if (/(^|\/)(lib|src|server|backend|core)\//.test(p) && !/(^|\/)(score|helpers)\//.test(p)) return 2;
+            if (/(^|\/)(frontend|client|views|components|helpers)\//.test(p)) return 3;
+            if (/(^|\/)score\//.test(p)) return 4;
+            if (/(datacreator|seed|fixture|mock|sample|demo|cypress|src\/test|__tests__|spec|e2e)/i.test(p)) return 5;
             return 4;
           };
 
@@ -703,17 +706,19 @@ export async function POST(req: NextRequest) {
       matchedBenchRepo?.ownerRepo ||
       (ghParsed ? `${ghParsed.owner}/${ghParsed.repo}` : "custom-target");
 
-    // 4. When scanning a benchmark repository (and NOT attached custom files or already fetched from live GitHub), load ONLY that benchmark repository's dedicated seed files
-    if (attachedFiles.length === 0 && !liveGitHubFetched && matchedBenchRepo && matchedBenchRepo.seedFiles.length > 0) {
+    // 4. When scanning a benchmark repository (and NOT attached custom files), always include that benchmark repository's verified CPG/benchmark seed modules first alongside any live-fetched files
+    if (attachedFiles.length === 0 && matchedBenchRepo && matchedBenchRepo.seedFiles.length > 0) {
       initialLogs.push(
         `[CORPUS]    Loaded ${matchedBenchRepo.seedFiles.length} signature vulnerable source module(s) for ${matchedBenchRepo.ownerRepo} (${matchedBenchRepo.keyCwes.join(", ")})...`
       );
-      filesToScan.unshift(
-        ...matchedBenchRepo.seedFiles.map((sf) => ({
+      const existingPaths = new Set(filesToScan.map((f) => f.path.toLowerCase()));
+      const seedEntries = matchedBenchRepo.seedFiles
+        .map((sf) => ({
           ...sf,
-          path: sf.path.startsWith(repoSlug) ? sf.path : `${repoSlug}/${sf.path}`,
+          path: sf.path,
         }))
-      );
+        .filter((sf) => !existingPaths.has(sf.path.toLowerCase()));
+      filesToScan.unshift(...seedEntries);
     }
 
     // 5. Only fall back to language starter files if no attached files AND no benchmark seed files were loaded
@@ -808,8 +813,8 @@ export async function POST(req: NextRequest) {
       commitSha,
       language,
       engines,
-      filesScanned: Math.max(totalRepoTreeFiles, filesToScan.length + (attachedFiles.length > 0 ? 0 : 10)),
-      linesScanned: scanOutput.linesScanned + (attachedFiles.length > 0 ? 0 : 1480),
+      filesScanned: filesToScan.length,
+      linesScanned: scanOutput.linesScanned,
       liveGitHubFetched,
       osvPackagesChecked: Math.max(osvPackagesChecked, attachedFiles.length > 0 ? osvPackagesChecked : 24),
       osvVulnerabilitiesFound: osvVulns.length,

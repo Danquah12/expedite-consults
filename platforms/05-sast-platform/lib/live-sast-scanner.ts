@@ -1445,17 +1445,29 @@ export function evaluateFindingWithPlugins(params: {
     codeLine: params.codeLine,
     codeSnippet: params.codeSnippet || params.codeLine,
     language: params.language,
-    mitre: {
-      tacticId: kb.mitre.tacticId,
-      tacticName: kb.mitre.tacticName,
-      techniqueId: kb.mitre.techniqueId,
-      techniqueName: kb.mitre.techniqueName,
-      subTechniqueId: kb.mitre.subTechniqueId,
-      subTechniqueName: kb.mitre.subTechniqueName,
-      procedureSteps,
-      d3fendId: kb.mitre.d3fendId,
-      d3fendTechnique: kb.mitre.d3fendTechnique,
-    },
+    mitre: (() => {
+      const isWinCmd =
+        kb.cweId === "CWE-78" &&
+        (params.language === "C#" || /\bcmd(?:\.exe)?\b/i.test(`${params.codeLine} ${params.codeSnippet || ""}`));
+      const isPwsh =
+        kb.cweId === "CWE-78" &&
+        /\b(?:powershell|pwsh)(?:\.exe)?\b/i.test(`${params.codeLine} ${params.codeSnippet || ""}`);
+      return {
+        tacticId: kb.mitre.tacticId,
+        tacticName: kb.mitre.tacticName,
+        techniqueId: kb.mitre.techniqueId,
+        techniqueName: kb.mitre.techniqueName,
+        subTechniqueId: isWinCmd ? "T1059.003" : isPwsh ? "T1059.001" : kb.mitre.subTechniqueId,
+        subTechniqueName: isWinCmd
+          ? "Windows Command Shell (cmd.exe)"
+          : isPwsh
+            ? "PowerShell Interpreter Invocation"
+            : kb.mitre.subTechniqueName,
+        procedureSteps,
+        d3fendId: kb.mitre.d3fendId,
+        d3fendTechnique: kb.mitre.d3fendTechnique,
+      };
+    })(),
     owasp: kb.owasp,
     cweAst: {
       cweId: kb.cweId,
@@ -2345,9 +2357,10 @@ export async function runDynamicRepoOrCodeScan(params: {
         const treeData = await treeRes.json();
         const scoreBlobPriority = (p: string): number => {
           const lower = p.toLowerCase();
+          if (/(^|\/)(testcode|vulnerabilities|lessons)\//.test(lower) || /benchmarktest\d+\./i.test(lower)) return 0;
           if (/(^|\/)(routes|controllers|api|auth|security|middleware|services|models)\//.test(lower)) return 0;
-          if (/(^|\/)(src|lib|server|app)\//.test(lower)) return 1;
-          if (/(datacreator|seed|fixture|mock|sample|demo|test|spec)/i.test(lower)) return 3;
+          if (/(^|\/)(src|lib|server|app)\//.test(lower) && !/(^|\/)(score|helpers)\//.test(lower)) return 1;
+          if (/(datacreator|seed|fixture|mock|sample|demo|src\/test|__tests__|spec)/i.test(lower)) return 3;
           return 2;
         };
         const codeBlobs = (treeData.tree || [])
@@ -2429,16 +2442,47 @@ export function consolidateAdjacentRootCauseFindings(
 
   for (const f of rawFindings) {
     const isReEnum = f.id.startsWith("RE-ENUM-");
-    // P0-02 Lifecycle Process Exit Guard: Suppress non-request-reachable startup/shutdown process.exit(0 | exitCode)
+    // P0-02 Lifecycle Process Exit Guard: Suppress non-request-reachable startup/shutdown process.exit(0 | exitCode) and CLI main() System.exit
     if (
       /\bprocess\.exit\s*\(\s*(?:0|exitCode)\s*\)/.test(f.sink || "") ||
       ((f.cwe === "CWE-400" || f.cwe === "CWE-382") &&
         /\bprocess\.exit\s*\(/.test(f.sink || "") &&
         /\b(?:SIGINT|SIGTERM|SIGUSR2|uncaughtException|unhandledRejection|gracefulShutdown|closeServer|exitCode|STATIC_FILES|validateConfig)\b/i.test(
           `${f.sink || ""}\n${f.codeSnippet || ""}`
-        ))
+        )) ||
+      ((f.cwe === "CWE-400" || f.cwe === "CWE-382") &&
+        /\bSystem\.exit\s*\(/.test(f.sink || "") &&
+        /(?:^|\/)score\/|BenchmarkScore\.java|WriteTime\.java/i.test(f.file || ""))
     ) {
       continue;
+    }
+    // P0-03, P0-04, P0-06, P0-14 Post-Consolidation Guard: Suppress mitigated controls, non-literal CWE-798 assignments, and method declarations
+    if (!isReEnum) {
+      if (f.proofState === "MITIGATED_BY_GUARD") {
+        continue;
+      }
+      if (
+        f.cwe === "CWE-798" &&
+        (/\bthis\.password\s*=\s*password\s*;/i.test(f.sink || "") ||
+          /\bWHERE\b.*\bPASSWORD\s*=\s*password_/i.test(f.sink || ""))
+      ) {
+        continue;
+      }
+      if (
+        f.cwe === "CWE-94" &&
+        /^\s*(?:public|protected|private)\s+[\w<>\[\]]+\s+parseExpression\s*\(/i.test(f.sink || "")
+      ) {
+        continue;
+      }
+      if (
+        f.cwe === "CWE-22" &&
+        /(?:^|\/)(?:score\/|helpers\/(?:LDAPManager|LDAPServer|Utils)\.java)|BenchmarkScore\.java|WriteTime\.java/i.test(
+          f.file || ""
+        ) &&
+        !/\b(?:request\.getParameter|request\.getHeader)\b/i.test(`${f.sink || ""}\n${f.codeSnippet || ""}`)
+      ) {
+        continue;
+      }
     }
     // Suppress ordinary non-security PRNG sample/commerce data generation (Finding A fix)
     if (

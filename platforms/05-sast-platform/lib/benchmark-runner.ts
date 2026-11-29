@@ -196,9 +196,9 @@ export function runBenchmark(fixtures: BenchmarkFixture[] = BENCHMARK_FIXTURES):
       language: "TypeScript",
       cwe: "CWE-78",
       ruleId: "RULE-CMD-078",
-      codePattern: 'execFile("ping", ["-c", "1", host])',
-      rootCause: "Argument-vector child_process.execFile(bin, [...]) was conflated with shell-interpreting exec().",
-      analyzerGuardFix: "Classified shell-free argv array invocation (execFile) as MITIGATED_BY_GUARD and gated raw alert emission.",
+      codePattern: 'execFile("/usr/bin/ping", ["-c", "1", "--", allowlistedHost], { shell: false })',
+      rootCause: "Argument-vector child_process.execFile(fixedBin, [..., '--', validatedArg], { shell: false }) was conflated with shell-interpreting exec().",
+      analyzerGuardFix: "Requires AST argument-semantics check: MITIGATED_BY_GUARD only when (1) executable path is a compile-time constant (not sh/bash/cmd/powershell), (2) shell:false is enforced, and (3) dominating allowlist / '--' option-terminator blocks flag injection (otherwise held at GUARD_ANALYZED).",
       preFixOutcome: "FP",
       postFixOutcome: "TN",
       regressionStatus: "PASS_SUPPRESSED",
@@ -209,9 +209,9 @@ export function runBenchmark(fixtures: BenchmarkFixture[] = BENCHMARK_FIXTURES):
       language: "Python",
       cwe: "CWE-918",
       ruleId: "RULE-SSRF-918",
-      codePattern: "if not is_allowed_url(url): abort(400); requests.get(url)",
-      rootCause: "Dominating allowlist predicate guard (if not is_allowed_url(url):) was not recognized by SSRF sink rule.",
-      analyzerGuardFix: "Added is_allowed_url / ALLOWED_HOSTS dominating guard recognition to RULE-SSRF-918 and alert gate.",
+      codePattern: "if not is_allowed_url(url): abort(400); requests.get(url, allow_redirects=False)",
+      rootCause: "Dominating allowlist predicate guard (if not is_allowed_url(url): abort(400)) with verified helper body was not recognized by SSRF sink rule.",
+      analyzerGuardFix: "Requires AST helper-body & CFG-dominance inspection: MITIGATED_BY_GUARD only when helper implementation enforces HTTPS scheme + ALLOWED_HOSTS + RFC 6890 private/link-local IP rejection, dominates the sink with early abort/return, and disables redirects (otherwise held at GUARD_ANALYZED).",
       preFixOutcome: "FP",
       postFixOutcome: "TN",
       regressionStatus: "PASS_SUPPRESSED",
@@ -322,6 +322,6 @@ export function runBenchmark(fixtures: BenchmarkFixture[] = BENCHMARK_FIXTURES):
       confirmed: xmod.filter((c) => c.confirmed).length,
     },
     disclosure:
-      "Internal Tier-1/Tier-2 fixtures were authored alongside the analyzer (with all 5 historical held-out false positives now captured in the permanent FP regression corpus); Tier-3 evaluates 18 labeled OWASP Benchmark v1.2 and NIST SARD Juliet v1.3 ground-truth cases.",
+      `Internal Tier-1/Tier-2 fixtures (N=39: 15 development + 24 held-out) were authored alongside the analyzer (with all 5 historical held-out false positives now captured in the permanent FP regression corpus); Tier-3 evaluates ${extBench.totalCases} active labeled OWASP Benchmark v1.2 and NIST SARD Juliet v1.3 ground-truth calibration cases (from the 26-fixture master catalog: 22 active calibration cases + 4 held-out scope/architectural fixtures).`,
   };
 }

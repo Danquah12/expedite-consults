@@ -1,0 +1,20 @@
+{
+  "name": "vibeloop-platform",
+  "version": "2.1.0",
+  "private": true,
+  "description": "VibeLoop — Standalone Short-Video Social Platform (SRS v1.0 + Creator Duets & Interactive Takeaways)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace @vibeloop/api run start:dev",
+    "dev:mobile": "npm --workspace @vibeloop/mobile run start",
+    "dev:admin": "npm --workspace @vibeloop/web-admin run dev",
+    "test": "node --test packages/shared/src/ranking.test.mjs packages/shared/src/sprint2-auth.test.mjs packages/shared/src/sprint4-discovery.test.mjs packages/shared/src/sprint5-analytics.test.mjs packages/shared/src/sprint6-phase2.test.mjs packages/shared/src/sprint7-duet-takeaways.test.mjs packages/shared/src/sprint8-live-tv.test.mjs",
+    "lint:sql": "node scripts/verify-srs-coverage.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

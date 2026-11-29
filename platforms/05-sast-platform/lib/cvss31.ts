@@ -121,6 +121,14 @@ export function inferCvss31VectorForFinding(f: Partial<SASTFinding>): string {
     case "CWE-611":
     case "CWE-22":
       return "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"; // 7.5 High
+    case "CWE-400":
+    case "CWE-770":
+    case "CWE-382":
+    case "CWE-1333":
+      return "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"; // 7.5 High (Availability Impact)
+    case "CWE-297":
+    case "CWE-295":
+      return "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"; // 7.4 High
     case "CWE-915":
       return "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N"; // 7.1 High
     case "CWE-352":
@@ -467,7 +475,17 @@ export function resolveTypedProofClassification(
           : "Static inspection of DOM/HTML security attributes, parser flags, middleware headers, cookie attributes, or CORS options; reverse-proxy overrides outside the repo must be verified separately."),
       controlDominanceSummary:
         f.controlDominanceSummary ||
-        `Control Inspected: ${configGuard} | Dominance: ABSENT_IN_LOCAL_CONFIG (${f.file}:${f.line}) | Effectiveness: PERMISSIVE_TLS_BYPASS_ACTIVE`,
+        `Control Inspected: ${configGuard} | Dominance: ABSENT_IN_LOCAL_CONFIG (${f.file}:${f.line}) | Effectiveness: ${
+          cwe === "CWE-297" || cwe === "CWE-295"
+            ? "PERMISSIVE_TLS_BYPASS_ACTIVE"
+            : cwe === "CWE-611"
+              ? "EXTERNAL_DTD_AND_ENTITY_RESOLUTION_ENABLED"
+              : cwe === "CWE-614" || cwe === "CWE-1004"
+                ? "INSECURE_COOKIE_ATTRIBUTE_CONFIGURATION"
+                : cwe === "CWE-942"
+                  ? "PERMISSIVE_CORS_ORIGIN_POLICY_ACTIVE"
+                  : "MISSING_HARDENED_SECURITY_CONFIGURATION"
+        }`,
     });
   }
 
@@ -888,11 +906,19 @@ public final class VerifiedTlsClientConfig {
   const exactCvss = calculateCvss31BaseScore(vector);
   const exactSeverity = cvss31QualitativeSeverity(exactCvss);
 
+  const isCSharpTarget = /^(?:c#|csharp|\.net)$/i.test(lang) || lowerFile.endsWith(".cs");
   // Strip any stale leading "Base X.Y Severity:" or "Provisional X.Y Severity:" from rationale so text never contradicts score
-  const rawRationale = (f.cvssRationale || `Static AST & dataflow assessment for ${f.cwe}.`)
+  let rawRationale = (f.cvssRationale || `Static AST & dataflow assessment for ${f.cwe}.`)
     .replace(/^(?:Base|Provisional)\s+\d+\.\d+\s+(?:Critical|High|Medium|Low)\s*(?:\([^)]*\))?\s*:\s*/i, "")
     .replace(/^CVSS\s*\/\s*EPSS:\s*Reassessment required\s*(?:\([^)]*\))?\.?\s*/i, "")
     .trim();
+  if (isCSharpTarget) {
+    rawRationale = rawRationale
+      .replace(/\(readObject\/pickle\/yaml\.load\)\s*without\s*JEP\s*290\s*or\s*type\s*allowlist;\s*RCE\s*contingent\s*on\s*classpath\s*gadget\s*availability/gi, "(BinaryFormatter.Deserialize / TypeNameHandling) without schema-bound System.Text.Json DTO; RCE contingent on loaded .NET runtime gadget assemblies")
+      .replace(/JEP\s*290/gi, "System.Text.Json DTO schema")
+      .replace(/ObjectInputFilter/gi, "JsonSerializerOptions")
+      .replace(/classpath\s+gadget/gi, "runtime assembly gadget");
+  }
 
   const normalizedRationale = `Base ${exactCvss.toFixed(1)} ${exactSeverity} (FIRST.org CVSS v3.1 Verified from ${vector}): ${rawRationale}`;
 
@@ -952,10 +978,30 @@ public final class VerifiedTlsClientConfig {
           )
       : f.taintPath;
 
+  const isWinCmdShell =
+    f.cwe === "CWE-78" &&
+    (isCSharpTarget || /\bcmd(?:\.exe)?\b/i.test(`${f.sink || ""} ${f.codeSnippet || ""}`));
+  const healedMitre = isWinCmdShell
+    ? "T1059.003 (Command and Scripting Interpreter: Windows Command Shell)"
+    : f.mitre;
+  const healedPrivilegeGain =
+    isCSharpTarget && /compiler\.getTask|classpath gadget/i.test(f.privilegeGain || "")
+      ? isSecretCwe
+        ? `Secret-Provenance Constant Detected (Manual Liveness Validation Required): AST constant analysis identified an embedded credential literal at ${f.file.split("/").pop()}:${f.line}; if active in a deployed environment, permits unauthorized database/service authentication (live vault liveness is unverified in offline harness).`
+        : "Demonstrated (Harness): Unrestricted CLR object instantiation from untrusted stream. Hypothesized (Production): Denial of service or Remote Code Execution if compatible .NET gadget assemblies exist in the runtime AppDomain."
+      : f.privilegeGain;
+  const healedIbmTrace =
+    isCSharpTarget && /Java compiler API|compiler\.getTask|task\.call/i.test(f.ibmTraceSummary || "")
+      ? `Secret-provenance constant detection at line ${f.line}; embedded credential literal identified in C# AST. Active production vault/database liveness requires environment verification.`
+      : f.ibmTraceSummary;
+
   const preTyped: SASTFinding = {
     ...f,
     source: healedSource,
     taintPath: healedTaintPath,
+    mitre: healedMitre,
+    privilegeGain: healedPrivilegeGain,
+    ibmTraceSummary: healedIbmTrace,
     cvss: exactCvss,
     severity: exactSeverity,
     cvssVector: vector,
@@ -998,9 +1044,12 @@ export interface BenchmarkCategoryConfusionRow {
 
 export interface AuditableRiskWorksheet {
   compositeRiskScore: number;
+  confirmedOnlyRiskScore: number;
   combinedPostureRiskScore: number;
   rawWeightedSum: number;
   primaryCodeWeightedSum: number;
+  confirmedOnlyPrimaryWeightedSum: number;
+  candidateReservePrimaryWeightedSum: number;
   architecturalCandidateWeightedSum: number;
   primaryFindingsCount: number;
   architecturalCandidateCount: number;
@@ -1129,6 +1178,15 @@ export function computeAuditableRiskWorksheet(
   const primaryCodeWeightedSum = Number(
     primaryRows.reduce((sum, r) => sum + r.findingRiskContribution, 0).toFixed(2)
   );
+  const confirmedOnlyPrimaryWeightedSum = Number(
+    primaryRows
+      .filter((r) => r.proofState !== "NEEDS_MANUAL_VALIDATION" && r.proofState !== "INCONCLUSIVE")
+      .reduce((sum, r) => sum + r.findingRiskContribution, 0)
+      .toFixed(2)
+  );
+  const candidateReservePrimaryWeightedSum = Number(
+    (primaryCodeWeightedSum - confirmedOnlyPrimaryWeightedSum).toFixed(2)
+  );
   const architecturalCandidateWeightedSum = Number(
     archRows.reduce((sum, r) => sum + r.findingRiskContribution, 0).toFixed(2)
   );
@@ -1144,6 +1202,10 @@ export function computeAuditableRiskWorksheet(
     primaryRows.length > 0
       ? Math.min(100, Math.round((primaryCodeWeightedSum / primaryNormalizationCeiling) * 100))
       : Math.min(100, Math.round((rawWeightedSum / combinedNormalizationCeiling) * 100));
+  const confirmedOnlyRiskScore = Math.min(
+    100,
+    Math.round((confirmedOnlyPrimaryWeightedSum / primaryNormalizationCeiling) * 100)
+  );
   const combinedPostureRiskScore = Math.min(
     100,
     Math.round((rawWeightedSum / combinedNormalizationCeiling) * 100)
@@ -1247,9 +1309,12 @@ export function computeAuditableRiskWorksheet(
 
   return {
     compositeRiskScore,
+    confirmedOnlyRiskScore,
     combinedPostureRiskScore,
     rawWeightedSum,
     primaryCodeWeightedSum,
+    confirmedOnlyPrimaryWeightedSum,
+    candidateReservePrimaryWeightedSum,
     architecturalCandidateWeightedSum,
     primaryFindingsCount: primaryRows.length,
     architecturalCandidateCount: archRows.length,

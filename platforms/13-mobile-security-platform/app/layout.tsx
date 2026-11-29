@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import { DeveloperAssistAgent } from "@/components/DeveloperAssistAgent";
 
 export const metadata: Metadata = {
-  title: { default: "Mobile Security Platform", template: "%s | Mobile Security" },
-  description: "iOS and Android mobile application security testing — static analysis, hardcoded secrets detection, insecure storage, certificate pinning, and OWASP MASVS compliance.",
+  title: "AXIOM Mobile | Mobile AppSec SAST/DAST & Reverse Engineering",
+  description: "Next-generation Mobile Application Security Testing with MobSF decompiler, Frida dynamic hooking, and OWASP MASVS compliance.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-        style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}>
-        {children}
+    <html lang="en" className="dark">
+      <body className="min-h-screen flex flex-col antialiased">
+        <Navbar />
+        <main className="flex-1">
+          {children}
+        </main>
+        <Footer />
+        <DeveloperAssistAgent />
       </body>
     </html>
   );

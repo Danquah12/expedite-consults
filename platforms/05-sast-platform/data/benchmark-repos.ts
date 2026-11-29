@@ -207,6 +207,54 @@ public class LedgerJdbcRepository {
     }
 }`,
       },
+      {
+        path: "src/main/java/org/owasp/benchmark/testcode/BenchmarkTest00001.java",
+        language: "Java",
+        content: `package org.owasp.benchmark.testcode;
+import java.io.File;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import javax.crypto.Cipher;
+import javax.naming.directory.DirContext;
+import javax.naming.directory.SearchControls;
+import javax.servlet.http.Cookie;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.xml.xpath.XPath;
+import javax.xml.xpath.XPathConstants;
+import javax.xml.xpath.XPathFactory;
+import org.w3c.dom.Document;
+
+public class BenchmarkTest00001 extends HttpServlet {
+    @Override
+    public void doPost(HttpServletRequest request, HttpServletResponse response) throws Exception {
+        String cmd = request.getHeader("X-Benchmark-Command");
+        Runtime.getRuntime().exec("sh -c " + cmd);
+
+        String reportParam = request.getParameter("reportFile");
+        File target = new File("/var/owasp/data/" + reportParam);
+        byte[] content = Files.readAllBytes(target.toPath());
+
+        String ldapUser = request.getParameter("ldapUser");
+        DirContext ctx = org.owasp.benchmark.helpers.LDAPManager.getDirContext();
+        ctx.search("ou=users,dc=owasp,dc=org", "(uid=" + ldapUser + ")", new SearchControls());
+
+        String acctId = request.getParameter("acctId");
+        XPath xpath = XPathFactory.newInstance().newXPath();
+        Document xmlDoc = null;
+        xpath.evaluate("//accounts/account[@id='" + acctId + "']", xmlDoc, XPathConstants.NODESET);
+
+        Cipher cipher = Cipher.getInstance("DES/ECB/PKCS5Padding");
+        MessageDigest md = MessageDigest.getInstance("MD5");
+        md.update(reportParam.getBytes());
+
+        Cookie sessionCookie = new Cookie("BENCHMARK_SESSION", acctId);
+        sessionCookie.setSecure(false);
+        response.addCookie(sessionCookie);
+    }
+}`,
+      },
     ],
   },
   {

@@ -1,0 +1,11 @@
+{
+  "name": "@vibeloop/shared",
+  "version": "1.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ranking": "./src/ranking.mjs",
+    "./validation": "./src/validation.mjs"
+  }
+}

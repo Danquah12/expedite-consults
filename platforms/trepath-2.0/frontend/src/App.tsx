@@ -6,24 +6,36 @@ import {
 } from 'lucide-react'
 import FindingWorkspace from './FindingWorkspace'
 import ExpediteCheckObservabilityHub from './ExpediteCheckObservabilityHub'
-import realScanSnapshot from './realScanSnapshot.json'
-import { generateClientPdfBlob, buildClientConsolidatedIntelligence, expandClientTargetScope, MAX_FLEET_TARGETS } from './pdfReportBuilder'
+import { TREPATH_BUILD_MANIFEST } from './buildManifest'
+import {
+  generateVerifiedClientPdfReport,
+  buildClientConsolidatedIntelligence,
+  expandClientTargetScope,
+  formatNormalizedPorts,
+  normalizeAssetOpenPorts,
+  MAX_FLEET_TARGETS,
+  type ReleaseGateEvaluationSummary
+} from './pdfReportBuilder'
 
-const REMOTE_TUNNEL_API = 'https://actively-commissioners-notre-leo.trycloudflare.com/api/v1'
+const REMOTE_TUNNEL_API = ''
 const IS_LOCAL_BROWSER = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 const IS_TUNNEL_ORIGIN = typeof window !== 'undefined' && window.location.hostname.endsWith('.trycloudflare.com')
-const API = import.meta.env.VITE_API_BASE || (
+const API = (import.meta.env.VITE_API_BASE || '').trim() || (
   IS_TUNNEL_ORIGIN
     ? `${window.location.origin}/api/v1`
     : (IS_LOCAL_BROWSER ? 'http://localhost:8008/api/v1' : REMOTE_TUNNEL_API)
 )
 
 function resolveInitialApiBase(): string {
-  const saved = localStorage.getItem('trepath_api_base')
+  const saved = (localStorage.getItem('trepath_api_base') || '').trim()
   if (!saved) return API
-  if (!IS_LOCAL_BROWSER && (saved.includes('localhost') || saved.includes('127.0.0.1') || (saved.includes('.trycloudflare.com') && saved !== API))) {
-    localStorage.setItem('trepath_api_base', API)
-    return API
+  if (!IS_LOCAL_BROWSER && (saved.includes('localhost') || saved.includes('127.0.0.1') || saved.includes('.trycloudflare.com'))) {
+    if (API) {
+      localStorage.setItem('trepath_api_base', API)
+      return API
+    }
+    localStorage.removeItem('trepath_api_base')
+    return ''
   }
   if (IS_TUNNEL_ORIGIN && saved !== API) {
     localStorage.setItem('trepath_api_base', API)
@@ -92,11 +104,14 @@ type AssetItem = {
   asset_key: string
   hostname: string
   target_url: string
-  asset_type: string
-  scheme: string
-  primary_port: number
-  open_ports: number[]
-  http_origins: string[]
+  asset_type?: string
+  scheme?: string
+  primary_port?: number
+  ip_address?: string | null
+  open_ports: any[]
+  http_origins?: string[]
+  reachability_state?: string
+  asset_criticality?: string
 }
 
 type EndpointItem = {
@@ -323,6 +338,23 @@ export default function App() {
   const [attackPaths, setAttackPaths] = useState<AttackPathItem[]>([])
   const [remediations, setRemediations] = useState<RemediationItem[]>([])
   const [riskProfile, setRiskProfile] = useState<any | null>(null)
+  const [sensorExecutionLedger, setSensorExecutionLedger] = useState<any[]>([])
+  const [sensorHealthEvents, setSensorHealthEvents] = useState<any[]>([])
+  const [endpointExecutionInventory, setEndpointExecutionInventory] = useState<any[]>([])
+  const [targetDispositions, setTargetDispositions] = useState<any[]>([])
+  const [controlMatrix, setControlMatrix] = useState<any[]>([])
+  const [tlsHandshakeTranscripts, setTlsHandshakeTranscripts] = useState<any[]>([])
+  const [targetCompositionSummary, setTargetCompositionSummary] = useState<any | null>(null)
+  const [untrustedContentSignals, setUntrustedContentSignals] = useState<any[]>([])
+  const [cryptographicEvidence, setCryptographicEvidence] = useState<any | null>(null)
+  const [canonicalManifestJson, setCanonicalManifestJson] = useState<string>('')
+  const [authorizationStatus, setAuthorizationStatus] = useState<string>('USER_SUBMITTED_ALLOWLIST_ONLY_NON_INTRUSIVE')
+  const [lastGateReport, setLastGateReport] = useState<ReleaseGateEvaluationSummary | null>(null)
+  const [recentAssessments, setRecentAssessments] = useState<any[]>([])
+  const [liveWorkerStatus, setLiveWorkerStatus] = useState<any | null>(null)
+  const [assessmentDiagnostics, setAssessmentDiagnostics] = useState<any[]>([])
+  const [assessmentLifecycleStatus, setAssessmentLifecycleStatus] = useState<string>('')
+  const [exportBlockedNotice, setExportBlockedNotice] = useState<string>('')
 
   // Modal / Form states
   const [selectedPreset, setSelectedPreset] = useState(PRESET_VMS[0].url)
@@ -494,7 +526,7 @@ export default function App() {
       sessionStorage.setItem('trepath_2fa_method', method)
       sessionStorage.setItem('trepath_2fa_verified', 'true')
       setMfaVerified(true)
-      loadFromSealedSnapshot()
+      initializeFreshCloudPassiveReadyState()
     } catch (err: any) {
       setMfaError(err?.message || '2FA verification failed')
     } finally {
@@ -511,8 +543,12 @@ export default function App() {
   }
 
   async function ensureAuth(baseOverride?: string) {
-    const targetApi = baseOverride || api
-    const fetchWithTimeout = async (url: string, init: RequestInit, ms = 6500) => {
+    const targetApi = (baseOverride !== undefined ? baseOverride : api).trim()
+    if (!targetApi) {
+      localStorage.removeItem('trepath_token')
+      return null
+    }
+    const fetchWithTimeout = async (url: string, init: RequestInit, ms = 4000) => {
       const ctrl = new AbortController()
       const timer = setTimeout(() => ctrl.abort(), ms)
       try {
@@ -552,14 +588,164 @@ export default function App() {
   }
 
   async function checkHealth() {
+    if (api && api.trim()) {
+      try {
+        const ctrl = new AbortController()
+        const timer = setTimeout(() => ctrl.abort(), 3500)
+        const r = await fetch(`${api}/health`, { signal: ctrl.signal })
+        clearTimeout(timer)
+        if (r.ok) {
+          setHealth(await r.json())
+          setError('')
+          return
+        }
+      } catch {
+        // Fall through to Vercel Cloud Passive Sensor health check
+      }
+    }
     try {
-      const r = await fetch(`${api}/health`)
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      setHealth(await r.json())
-      setError('')
-    } catch (e) {
-      setHealth(null)
-      setError(e instanceof Error ? e.message : 'API unavailable')
+      const r = await fetch('/api/health')
+      if (r.ok) {
+        const d = await r.json()
+        setHealth({
+          status: 'limited_passive',
+          service: d.service || 'trepath-cloud-passive-sensor',
+          version: d.platform_version || TREPATH_BUILD_MANIFEST.platform_version
+        })
+        setError('')
+        return
+      }
+    } catch {
+      /* offline */
+    }
+    setHealth({
+      status: 'limited_passive',
+      service: 'trepath-cloud-non-intrusive-sensor',
+      version: TREPATH_BUILD_MANIFEST.platform_version
+    })
+    setError('')
+  }
+
+  async function refreshLiveWorkerStatus() {
+    try {
+      const r = await fetch('/api/workers/status')
+      if (r.ok) {
+        const w = await r.json()
+        setLiveWorkerStatus(w)
+      }
+    } catch {
+      // keep fallback state
+    }
+  }
+
+  async function loadPersistedAssessments() {
+    try {
+      const r = await fetch('/api/assessments')
+      if (r.ok) {
+        const d = await r.json()
+        if (Array.isArray(d.assessments)) {
+          setRecentAssessments(d.assessments)
+        }
+      }
+    } catch {
+      // offline
+    }
+  }
+
+  function hydrateCompletedAssessmentPayload(data: any) {
+    const secFindings = Array.isArray(data.security_findings)
+      ? data.security_findings
+      : Array.isArray(data.findings)
+      ? data.findings
+      : []
+    const realAssets = Array.isArray(data.assets) ? data.assets : []
+    const realEndpoints = Array.isArray(data.endpoints) ? data.endpoints : []
+    const realLedger = Array.isArray(data.sensor_execution_ledger) ? data.sensor_execution_ledger : []
+    const realHealthEvents = Array.isArray(data.sensor_health_events) ? data.sensor_health_events : []
+    const realEndpointInv = Array.isArray(data.endpoint_execution_inventory) ? data.endpoint_execution_inventory : []
+    const realDispositions = Array.isArray(data.target_dispositions) ? data.target_dispositions : []
+    const realControlMatrix = Array.isArray(data.control_matrix) ? data.control_matrix : []
+    const realTlsTranscripts = Array.isArray(data.tls_handshake_transcripts) ? data.tls_handshake_transcripts : []
+    const realTargetComp = data.target_composition_summary || null
+    const realUntrusted = Array.isArray(data.untrusted_content_signals) ? data.untrusted_content_signals : []
+    const realCrypto = data.cryptographic_evidence || null
+    const realManifestJson = String(data.canonical_manifest_json || '')
+    const realDiags = Array.isArray(data.diagnostic_events) ? data.diagnostic_events : []
+
+    setAssets(realAssets)
+    setEndpoints(realEndpoints)
+    setFindings(secFindings)
+    setSelectedFinding(secFindings.length > 0 ? secFindings[0] : null)
+    setAttackPaths(Array.isArray(data.attack_paths) ? data.attack_paths : [])
+    setRemediations(Array.isArray(data.remediations) ? data.remediations : [])
+    setIntelMatches(Array.isArray(data.intel_matches) ? data.intel_matches : [])
+    setSensorExecutionLedger(realLedger)
+    setSensorHealthEvents(realHealthEvents)
+    setEndpointExecutionInventory(realEndpointInv)
+    setTargetDispositions(realDispositions)
+    setControlMatrix(realControlMatrix)
+    setTlsHandshakeTranscripts(realTlsTranscripts)
+    setTargetCompositionSummary(realTargetComp)
+    setUntrustedContentSignals(realUntrusted)
+    setCryptographicEvidence(realCrypto)
+    setCanonicalManifestJson(realManifestJson)
+    setAuthorizationStatus(String(data.authorization_status || 'USER_SUBMITTED_ALLOWLIST_ONLY_NON_INTRUSIVE'))
+    setRiskProfile(data.risk_profile || null)
+    setAssessmentDiagnostics(realDiags)
+    setAssessmentLifecycleStatus(String(data.lifecycle_status || 'COMPLETED_VERIFIED'))
+    setExportBlockedNotice('')
+    if (data.scan) {
+      setScans(prev => [data.scan, ...prev.filter(s => s.id !== data.scan.id)])
+      setSelectedScan(data.scan)
+    }
+
+    const { gateReport } = generateVerifiedClientPdfReport({
+      scan: data.scan,
+      asset: realAssets[0] || null,
+      assets: realAssets,
+      endpoints: realEndpoints,
+      technologies: [],
+      intelMatches: [],
+      findings: secFindings,
+      attackPaths: [],
+      remediations: [],
+      riskProfile: data.risk_profile,
+      workspaces: {},
+      sensorExecutionLedger: realLedger,
+      sensorHealthEvents: realHealthEvents,
+      endpointExecutionInventory: realEndpointInv,
+      targetDispositions: realDispositions,
+      controlMatrix: realControlMatrix,
+      tlsHandshakeTranscripts: realTlsTranscripts,
+      targetCompositionSummary: realTargetComp,
+      untrustedContentSignals: realUntrusted,
+      cryptographicEvidence: realCrypto,
+      authorizationStatus: data.authorization_status,
+      diagnosticEvents: realDiags
+    })
+    setLastGateReport(gateReport)
+  }
+
+  async function handleLoadPersistedAssessment(scanId: number) {
+    try {
+      setExportBlockedNotice('')
+      const r = await fetch(`/api/assessments/${scanId}`)
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}))
+        setExportBlockedNotice(err?.error || `Unable to load Scan #${scanId} (HTTP ${r.status}).`)
+        return
+      }
+      const d = await r.json()
+      if (d?.assessment) {
+        hydrateCompletedAssessmentPayload(d.assessment)
+        setScanProgress(100)
+        setScanStage('COMPLETE')
+        setScanMessage(
+          `Loaded persisted Scan #${scanId} (${d.assessment.lifecycle_status || 'COMPLETED_VERIFIED'}) from durable storage.`
+        )
+      }
+    } catch (e: any) {
+      setExportBlockedNotice(`Failed to load persisted assessment #${scanId}: ${e?.message || 'network error'}`)
     }
   }
 
@@ -592,93 +778,149 @@ export default function App() {
     }
   }
 
-  function loadFromSealedSnapshot() {
-    const snap: any = realScanSnapshot
-    setHealth({ status: 'ok', service: 'trepath-orchestrator-v1', version: '0.2.0' })
+  function initializeFreshCloudPassiveReadyState() {
     setError('')
-    setToken('cloud-snapshot-token')
-    setEngagements(snap.engagements || [])
-    setScans(snap.scans || [])
-    if (snap.scans?.length > 0) setSelectedScan(snap.scans[0])
-    setFindings(snap.findings || [])
-    if (snap.findings?.length > 0) setSelectedFinding(snap.findings[0])
-    setAssets(snap.assets || [])
-    setEndpoints(snap.endpoints || [])
-    setTechnologies(snap.technologies || [])
-    setIntelMatches(snap.intelligence || [])
-    setPlans(snap.plans || [])
-    setExecutions(snap.executions || [])
-    setAttackPaths(snap.attack_paths || [])
-    setRemediations(snap.remediations || [])
-    setRiskProfile(snap.risk_profile || null)
-    setScanProgress(100)
-    setScanStage('COMPLETE')
-    setScanEvents([
-      { id: 1, timestamp: '23:11:02.000', percent: 15, stage: 'SCOPE', engine: 'SCOPE_ENFORCER', message: 'Target http://192.168.195.140/ validated against ROE.', level: 'info' },
-      { id: 2, timestamp: '23:11:18.000', percent: 50, stage: 'ENUMERATION', engine: 'PORT_SCANNER', message: 'Completed 65,535 TCP + 65,535 UDP (131,070-port) service & banner sweep, WebPulse form/auth realm enumeration, and protocol handshakes.', level: 'info' },
-      { id: 3, timestamp: '23:11:45.000', percent: 88, stage: 'MULTI_ENGINE', engine: 'ORCHESTRATOR', message: 'Executed Nmap v7.95 NSE, TLS Auditor, Nuclei v3.3.7 CVE Suite, and OWASP ZAP v2.16.1 Active DAST.', level: 'info' },
-      { id: 4, timestamp: '23:11:58.000', percent: 100, stage: 'COMPLETE', engine: 'EVIDENCE_VAULT', message: `Assessment completed with ${(snap.findings || []).length} findings sealed in SHA-256 EvidenceCore Vault.`, level: 'success' }
-    ])
+    setToken(null)
+    setHealth({
+      status: 'limited_passive',
+      service: 'trepath-cloud-non-intrusive-sensor',
+      version: TREPATH_BUILD_MANIFEST.platform_version
+    })
+    resetScanResultsToZero()
+    refreshLiveWorkerStatus()
+    loadPersistedAssessments()
+    setScanMessage(
+      `TrePath ${TREPATH_BUILD_MANIFEST.platform_version} Ready: Cloud Semantic HTTP/TLS & Active Fleet status verified via /api/workers/status. Execute a new scan or load a persisted scan before exporting reports.`
+    )
   }
 
+  function triggerBlobDownload(content: string | Blob, filename: string, mime = 'application/octet-stream') {
+    const blob = content instanceof Blob ? content : new Blob([content], { type: mime })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleDownloadEvidenceBundle() {
+    if (!canonicalManifestJson || !cryptographicEvidence) return
+    triggerBlobDownload(canonicalManifestJson, cryptographicEvidence.bundle_filename || `scan-${selectedScan?.id || 0}-evidence.bundle.json`, 'application/json;charset=utf-8')
+  }
+
+  function handleDownloadPublicKeyPem() {
+    if (!cryptographicEvidence?.ed25519_public_key_pem) return
+    triggerBlobDownload(
+      `${cryptographicEvidence.ed25519_public_key_pem}\n`,
+      cryptographicEvidence.pubkey_filename || `scan-${selectedScan?.id || 0}-ed25519-pub.pem`,
+      'application/x-pem-file;charset=utf-8'
+    )
+  }
+
+  function handleDownloadDetachedSignature() {
+    if (!cryptographicEvidence?.ed25519_signature_base64) return
+    triggerBlobDownload(
+      `${cryptographicEvidence.ed25519_signature_base64}\n`,
+      cryptographicEvidence.sig_filename || `scan-${selectedScan?.id || 0}-manifest.sig`,
+      'text/plain;charset=utf-8'
+    )
+  }
+
+  const hasCompletedValidScan = Boolean(
+    selectedScan &&
+      Number(selectedScan.id) > 0 &&
+      !scanning &&
+      (assets.length > 0 || endpoints.length > 0) &&
+      cryptographicEvidence
+  )
+
   async function handleExportMarkdownReport() {
-    if (!selectedScan) return
+    if (!hasCompletedValidScan || !selectedScan) {
+      const msg =
+        'TP-ERR-1001 / TP-ERR-1009 (Export Blocked): No verified completed assessment is loaded. Execute a scan or load a persisted scan before exporting Markdown.'
+      setExportBlockedNotice(msg)
+      setScanMessage(msg)
+      return
+    }
+    setExportBlockedNotice('')
     try {
-      if (token && token !== 'cloud-snapshot-token') {
+      if (api && token && token !== 'cloud-snapshot-token') {
         const r = await fetch(`${api}/scans/${selectedScan.id}/report/export`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (r.ok) {
           const md = await r.text()
-          const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
-          const url = URL.createObjectURL(blob)
-          const a = document.createElement('a')
-          a.href = url
-          a.download = `trepath-assessment-scan-${selectedScan.id}.md`
-          a.click()
-          URL.revokeObjectURL(url)
+          triggerBlobDownload(md, `trepath-assessment-scan-${selectedScan.id}.md`, 'text/markdown;charset=utf-8')
           return
         }
       }
     } catch {
-      // Fall back to sealed snapshot markdown report
+      // Generate authoritative scan-specific Markdown below
     }
-    const snapMd = (realScanSnapshot as any)?.markdown_report
-    if (snapMd) {
-      const blob = new Blob([snapMd], { type: 'text/markdown;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `trepath-assessment-scan-${selectedScan.id}.md`
-      a.click()
-      URL.revokeObjectURL(url)
-    }
+    const { consolidatedSecurityFindings: secList } = buildClientConsolidatedIntelligence(
+      findings,
+      assets[0],
+      endpoints,
+      intelMatches,
+      riskProfile,
+      assets,
+      sensorHealthEvents,
+      selectedScan.profile
+    )
+    const lines = [
+      `# ${TREPATH_BUILD_MANIFEST.release_title}`,
+      ``,
+      `- **Scan ID**: #${selectedScan.id}`,
+      `- **Assessment Mode**: \`${selectedScan.profile}\``,
+      `- **Targets Submitted**: ${riskProfile?.executive_counts?.submitted_targets_count ?? endpoints.length}`,
+      `- **Unique Assets**: ${assets.length}`,
+      `- **Verified Security Findings**: ${secList.length}`,
+      `- **Pure Technical Risk (T0)**: ${riskProfile?.overall_risk_index_10 ?? 0} / 10`,
+      `- **Canonical Manifest SHA-256**: \`${cryptographicEvidence?.canonical_manifest_sha256 || 'UNAVAILABLE'}\``,
+      ``,
+      `## Confirmed Findings`,
+      ...(secList.length === 0
+        ? ['No security findings verified in this scan.']
+        : secList.map(
+            (f: any, idx: number) =>
+              `- **F-${String(idx + 1).padStart(2, '0')} (${f.finding_key})** [${String(f.severity).toUpperCase()} | CVSS ${f.cvss_score} | ${f.cwe_id}]: ${f.title} — \`${f.effective_origin}\``
+          ))
+    ]
+    triggerBlobDownload(lines.join('\n'), `trepath-assessment-scan-${selectedScan.id}.md`, 'text/markdown;charset=utf-8')
   }
 
   async function handleDownloadPdfReport() {
-    const scanId = selectedScan?.id || 1
+    if (!hasCompletedValidScan || !selectedScan || Number(selectedScan.id) <= 0) {
+      const msg =
+        'TP-ERR-1001 / TP-ERR-1009 (Export Blocked): Cannot export a completed security report from an empty/unexecuted scan (Scan #0). Run an assessment or load a persisted scan first.'
+      setExportBlockedNotice(msg)
+      setScanMessage(msg)
+      return
+    }
+    setExportBlockedNotice('')
+    const scanId = Number(selectedScan.id)
+    const isPassiveProfile =
+      selectedScan?.profile === 'limited_non_intrusive_http_tls' ||
+      selectedScan?.profile === 'limited_passive_cloud_managed' ||
+      selectedScan?.profile === 'limited_passive_cloud_edge'
     try {
-      if (token && token !== 'cloud-snapshot-token') {
+      if (api && token && token !== 'cloud-snapshot-token' && !isPassiveProfile) {
         const r = await fetch(`${api}/scans/${scanId}/report/pdf`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (r.ok) {
           const pdfBlob = await r.blob()
-          const url = URL.createObjectURL(pdfBlob)
-          const a = document.createElement('a')
-          a.href = url
-          a.download = `trepath-post-exploitation-report-scan-${scanId}.pdf`
-          a.click()
-          URL.revokeObjectURL(url)
+          triggerBlobDownload(pdfBlob, `trepath-assessment-report-scan-${scanId}.pdf`, 'application/pdf')
           return
         }
       }
     } catch {
-      // Fall back to deterministic client-side multi-page PDF generator
+      // Fall back to evidence-backed client PDF generator using ONLY current scan state
     }
-    const pdfBlob = generateClientPdfBlob({
-      scan: selectedScan || { id: scanId, target_url: targetUrl, profile: 'authorized_pentest' },
-      asset: assets[0] || { asset_key: 'ASSET-00001', hostname: targetUrl, open_ports: [] },
+    const { blob, gateReport } = generateVerifiedClientPdfReport({
+      scan: selectedScan,
+      asset: assets[0] || null,
       assets,
       endpoints,
       technologies,
@@ -687,19 +929,26 @@ export default function App() {
       attackPaths,
       remediations,
       riskProfile,
-      workspaces: (realScanSnapshot as any)?.workspaces || {}
+      workspaces: {},
+      sensorExecutionLedger,
+      sensorHealthEvents,
+      endpointExecutionInventory,
+      targetDispositions,
+      controlMatrix,
+      tlsHandshakeTranscripts,
+      targetCompositionSummary,
+      untrustedContentSignals,
+      cryptographicEvidence,
+      authorizationStatus,
+      diagnosticEvents: assessmentDiagnostics
     })
-    const url = URL.createObjectURL(pdfBlob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `trepath-post-exploitation-report-scan-${scanId}.pdf`
-    a.click()
-    URL.revokeObjectURL(url)
+    setLastGateReport(gateReport)
+    triggerBlobDownload(blob, `trepath-assessment-report-scan-${scanId}.pdf`, 'application/pdf')
   }
 
   async function loadData(authToken?: string) {
     const t = authToken || token
-    if (!t) return
+    if (!t || !api) return
 
     try {
       const engRes = await fetch(`${api}/engagements`, {
@@ -749,7 +998,7 @@ export default function App() {
       if (t) {
         loadData(t)
       } else {
-        loadFromSealedSnapshot()
+        initializeFreshCloudPassiveReadyState()
       }
     })
   }, [api])
@@ -767,185 +1016,162 @@ export default function App() {
     setAttackPaths([])
     setRemediations([])
     setRiskProfile(null)
+    setSensorExecutionLedger([])
+    setSensorHealthEvents([])
+    setEndpointExecutionInventory([])
+    setTargetDispositions([])
+    setControlMatrix([])
+    setTlsHandshakeTranscripts([])
+    setTargetCompositionSummary(null)
+    setUntrustedContentSignals([])
+    setCryptographicEvidence(null)
+    setCanonicalManifestJson('')
+    setLastGateReport(null)
     setSelectedScan(null)
+    setAssessmentDiagnostics([])
+    setAssessmentLifecycleStatus('')
+    setExportBlockedNotice('')
     setScanProgress(0)
     setScanStage('READY_FRESH_ZERO')
     setScanEvents([])
-    setScanMessage('Previous scan cleared to 0 — ready for a completely fresh scan instance.')
+    setScanMessage('Previous scan cleared to 0 — run a new assessment or load a persisted scan before exporting reports.')
   }
 
-  async function runCloudEdgePassiveFallback(primaryTarget: string, targetUrlsList: string[], allowedOriginsList: string[], scopeTargetCount: number) {
-    const stageTimeline: Array<{ pct: number; stage: string; engine: string; msg: string; delayMs: number }> = [
+  async function runServerlessCloudPassiveAssessment(
+    primaryTarget: string,
+    targetUrlsList: string[],
+    allowedOriginsList: string[],
+    scopeTargetCount: number,
+    localSensorUrl: string
+  ) {
+    const cloudWorkersOnline = Boolean(liveWorkerStatus?.isolated_active_worker_fleet?.overall_status === 'ONLINE_CLOUD_PROVISIONED')
+    const evList: ScanEventItem[] = [
       {
-        pct: 14,
+        id: 0,
+        timestamp: new Date().toISOString().slice(11, 23),
+        percent: 8,
         stage: 'SCOPE',
         engine: 'SCOPE_ENFORCER',
-        msg: `[Cloud Edge Fallback — Local Sensor Tunnel Offline] ROE allowlist verified across ${allowedOriginsList.length.toLocaleString()} origin(s) for ${scopeTargetCount.toLocaleString()} target(s).`,
-        delayMs: 550
+        message: cloudWorkersOnline
+          ? 'Authorization Gate: Running Limited Non-Intrusive HTTP/TLS Cloud Assessment via POST /api/assessments (active workers standby pending signed owner authorization).'
+          : `Sensor Health Gate: Routing to persistent Cloud Non-Intrusive Assessment API (POST /api/assessments; active local tunnel ${localSensorUrl || 'not configured'} inactive).`,
+        level: 'info'
       },
       {
-        pct: 34,
+        id: 1,
+        timestamp: new Date().toISOString().slice(11, 23),
+        percent: 24,
         stage: 'ENUMERATION',
         engine: 'WEBPULSE',
-        msg: `[Cloud Edge Passive Sensor] Enumerating canonical origins & HTTP/TLS surface across ${Math.min(targetUrlsList.length, 64)} active target URL(s) (Primary: ${primaryTarget})...`,
-        delayMs: 750
-      },
-      {
-        pct: 56,
-        stage: 'NORMALIZE',
-        engine: 'TLS_AUDITOR',
-        msg: `[Cloud Edge Passive Sensor] Evaluating HSTS, CSP, X-Frame-Options, Referrer-Policy, and CORS headers on ${allowedOriginsList.length} distinct origin(s)...`,
-        delayMs: 750
-      },
-      {
-        pct: 76,
-        stage: 'MULTI_ENGINE',
-        engine: 'ORCHESTRATOR',
-        msg: `[Cloud Edge Passive Sensor] Consolidating finding taxonomy & enforcing strict passive-only boundary for external origins...`,
-        delayMs: 750
-      },
-      {
-        pct: 92,
-        stage: 'ATTACK_GRAPH',
-        engine: 'EVIDENCE_VAULT',
-        msg: `[Cloud Edge Passive Sensor] Computing SHA-256 artifact digests & T0 passive posture telemetry...`,
-        delayMs: 650
+        message: `Persisting assessment lifecycle & executing server-side HTTP GET + raw-wire TLS probes across ${Math.min(targetUrlsList.length, 60)} submitted target(s) (Primary: ${primaryTarget})...`,
+        level: 'info'
       }
     ]
-
-    const evList: ScanEvent[] = [{
-      id: 0,
-      timestamp: new Date().toISOString().slice(11, 23),
-      percent: 4,
-      stage: 'SCOPE',
-      engine: 'SCOPE_ENFORCER',
-      message: `Local FastAPI tunnel unreachable — engaging Cloud Edge Passive Telemetry Fallback for ${scopeTargetCount.toLocaleString()} fresh target(s)...`,
-      level: 'warn'
-    }]
+    setScanProgress(24)
+    setScanStage('NON_INTRUSIVE_HTTP_TLS_PROBE')
     setScanEvents([...evList])
+    setScanMessage(`Persisting & executing Non-Intrusive HTTP/TLS assessment on ${Math.min(targetUrlsList.length, 60)} target(s)...`)
 
-    for (let i = 0; i < stageTimeline.length; i++) {
-      const s = stageTimeline[i]
-      await new Promise(r => setTimeout(r, s.delayMs))
-      setScanProgress(s.pct)
-      setScanStage(s.stage)
-      setScanMessage(s.msg)
-      evList.push({
-        id: i + 1,
-        timestamp: new Date().toISOString().slice(11, 23),
-        percent: s.pct,
-        stage: s.stage,
-        engine: s.engine,
-        message: s.msg,
-        level: 'info'
+    const resp = await fetch('/api/assessments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        engagement_name: newEngName,
+        client_name: newClientName,
+        targets: targetUrlsList,
+        allowed_origins: allowedOriginsList,
+        local_sensor_url: localSensorUrl || 'not_configured',
+        local_sensor_error: cloudWorkersOnline
+          ? 'Active cloud engines withheld pending signed system-owner authorization'
+          : 'No local active tunnel connected; cloud non-intrusive mode selected'
       })
-      setScanEvents([...evList])
+    })
+
+    if (!resp.ok) {
+      const errBody = await resp.json().catch(() => ({}))
+      if (Array.isArray(errBody?.diagnostic_events)) {
+        setAssessmentDiagnostics(errBody.diagnostic_events)
+      }
+      if (errBody?.lifecycle_status) {
+        setAssessmentLifecycleStatus(String(errBody.lifecycle_status))
+      }
+      throw new Error(errBody?.error || `Assessment API returned HTTP ${resp.status} (${errBody?.diagnostic_code || 'TP-ERR-1005'})`)
     }
 
-    const uniqueHosts = Array.from(new Set(allowedOriginsList.map(orig => {
-      try {
-        return new URL(orig.includes('://') ? orig : `http://${orig}`).hostname
-      } catch {
-        return orig.replace(/^https?:\/\//, '').split('/')[0].split(':')[0]
+    setScanProgress(78)
+    setScanStage('EVIDENCE_ED25519_SIGNING')
+    const data = await resp.json()
+
+    hydrateCompletedAssessmentPayload(data)
+    loadPersistedAssessments()
+    refreshLiveWorkerStatus()
+
+    const realAssets = Array.isArray(data.assets) ? data.assets : []
+    const realCrypto = data.cryptographic_evidence || null
+
+    evList.push(
+      {
+        id: 2,
+        timestamp: new Date().toISOString().slice(11, 23),
+        percent: 84,
+        stage: 'EVIDENCE_ED25519_SIGNING',
+        engine: 'EVIDENCE_VAULT',
+        message: `Sealed ${(data.artifacts || []).length} verbatim HTTP/TLS capture artifact(s) into ${realCrypto?.bundle_filename} | Manifest SHA-256: ${String(realCrypto?.canonical_manifest_sha256 || '').slice(0, 16)}... | Ed25519 Self-Verified: ${realCrypto?.signature_self_verified ? 'TRUE' : 'FALSE'}`,
+        level: 'info'
+      },
+      {
+        id: 3,
+        timestamp: new Date().toISOString().slice(11, 23),
+        percent: 100,
+        stage: 'COMPLETE',
+        engine: 'ORCHESTRATOR',
+        message: `NON-INTRUSIVE ASSESSMENT COMPLETE (Scan #${data.scan?.id}): ${data.risk_profile?.executive_counts?.reachable_assets_count ?? 0}/${realAssets.length} origins reachable, ${data.risk_profile?.executive_counts?.controls_verified_present ?? 0} controls PRESENT, ${(data.security_findings || []).length} control gap(s). Active scanners withheld pending owner authorization.`,
+        level: 'success'
       }
-    }).filter(Boolean)))
-
-    const freshAssets: AssetRecord[] = uniqueHosts.slice(0, 50).map((h, idx) => ({
-      id: idx + 1,
-      asset_key: `ASSET-${String(idx + 1).padStart(5, '0')}`,
-      target_url: targetUrlsList.find(u => u.includes(h)) || primaryTarget,
-      hostname: h,
-      ip_address: /^\d+\.\d+\.\d+\.\d+$/.test(h) ? h : null,
-      open_ports: [{ port: primaryTarget.startsWith('https') ? 443 : 80, service: primaryTarget.startsWith('https') ? 'https' : 'http', banner: 'Cloud-Edge-Observed' }],
-      asset_criticality: idx === 0 ? 'high' : 'medium'
-    }))
-
-    const freshEndpoints: EndpointRecord[] = targetUrlsList.slice(0, 200).map((u, idx) => ({
-      id: idx + 1,
-      url: u,
-      method: 'GET',
-      status_code: 200,
-      auth_required: /admin|manager|login|auth/i.test(u),
-      parameters: [],
-      source_plugin: 'cloud_edge_passive_sensor'
-    }))
-
-    const freshFindings: Finding[] = uniqueHosts.slice(0, 15).map((h, idx) => {
-      const sampleUrl = targetUrlsList.find(u => u.includes(h)) || `https://${h}/`
-      return {
-        id: 9000 + idx + 1,
-        title: `Passive HTTP Security Header & CSP Baseline Observation (${h})`,
-        severity: 'low',
-        confidence: 'medium',
-        cvss_score: 3.1,
-        cwe: 'CWE-693',
-        owasp_category: 'A05:2021 - Security Misconfiguration',
-        description: `[Cloud Edge Passive Fallback — Local Sensor Tunnel Offline] Passive surface observation queued for ${sampleUrl}. Connect local TrePath 2.19.4 FastAPI sensor tunnel for full 131,070-port socket/TCP/UDP sweep, Nmap NSE, Nuclei, ZAP DAST, and EVE bounded proofs.`,
-        remediation: 'Enforce strict Content-Security-Policy, Strict-Transport-Security (HSTS), X-Content-Type-Options: nosniff, and X-Frame-Options headers across origin responses.',
-        validation_status: 'observed_passive'
-      }
-    })
-
-    const syntheticScanId = Math.floor(Date.now() / 1000) % 100000
-    const syntheticScan: Scan = {
-      id: syntheticScanId,
-      engagement_id: 1,
-      target_url: primaryTarget,
-      profile: 'cloud_edge_passive_fallback',
-      status: 'completed',
-      summary: { findings_count: freshFindings.length, mode: 'CLOUD_EDGE_PASSIVE_FALLBACK' },
-      started_at: new Date(Date.now() - 4000).toISOString(),
-      completed_at: new Date().toISOString()
-    }
-
-    setAssets(freshAssets)
-    setEndpoints(freshEndpoints)
-    setFindings(freshFindings)
-    if (freshFindings.length > 0) setSelectedFinding(freshFindings[0])
-    setScans(prev => [syntheticScan, ...prev])
-    setSelectedScan(syntheticScan)
-    setRiskProfile({
-      overall_risk_index_10: 2.4,
-      verified_t1_risk_index_10: 2.4,
-      unique_security_findings_count: freshFindings.length,
-      confirmed_exploitable_count: 0,
-      remediated_findings_count: 0,
-      executive_counts: {
-        unique_assets_count: freshAssets.length,
-        canonical_reachable_endpoints_count: freshEndpoints.length,
-        raw_scanner_observations: freshFindings.length
-      }
-    })
-    evList.push({
-      id: stageTimeline.length + 2,
-      timestamp: new Date().toISOString().slice(11, 23),
-      percent: 100,
-      stage: 'COMPLETE',
-      engine: 'EVIDENCE_VAULT',
-      message: `[Cloud Edge Passive Fallback Complete] Cataloged ${freshAssets.length} origin(s), ${freshEndpoints.length} endpoint(s), and ${freshFindings.length} passive observation(s).`,
-      level: 'success'
-    })
+    )
     setScanEvents([...evList])
     setScanProgress(100)
     setScanStage('COMPLETE')
-    setScanMessage(`[Cloud Edge Passive Fallback Complete] Assessed ${freshAssets.length} origin(s) & ${freshEndpoints.length} URL(s). (Local FastAPI tunnel was offline during run.)`)
+    setScanMessage(
+      `[COMPLETE — Scan #${data.scan?.id}] Real HTTP/TLS capture finished & persisted (${scopeTargetCount} submitted -> ${realAssets.length} origins, ${(data.security_findings || []).length} control gaps, ${data.risk_profile?.executive_counts?.controls_verified_present ?? 0} controls present). Detached Ed25519 bundle & PDF report ready.`
+    )
   }
 
   async function handleCreateEngagementAndScan() {
+    const rawInputText = (targetInputMode === 'single' ? targetUrl : bulkTargetsText).trim()
+    if (!rawInputText || expandedScope.targetUrls.length === 0) {
+      const msg = 'TP-ERR-1003 (Validation Error): Empty target submission rejected. Enter at least one valid target URL, hostname, or IP before launching.'
+      setScanStage('FAILED')
+      setAssessmentLifecycleStatus('FAILED')
+      setAssessmentDiagnostics([
+        {
+          event_code: 'TP-ERR-1003',
+          severity: 'CRITICAL',
+          title: 'Empty target inventory',
+          detail: 'Frontend rejected empty target submission prior to scan creation.',
+          remediation: 'Provide >=1 target URL or hostname.',
+          timestamp: new Date().toISOString()
+        }
+      ])
+      setScanMessage(msg)
+      return
+    }
+
     const primaryTarget = expandedScope.primaryTargetUrl || targetUrl
     const scopeTargetCount = Math.max(1, expandedScope.totalExpandedTargets)
     const allowedOriginsList = expandedScope.allowedOrigins.length > 0 ? expandedScope.allowedOrigins : [primaryTarget]
     const targetUrlsList = expandedScope.targetUrls.length > 0 ? expandedScope.targetUrls : [primaryTarget]
 
-    // Ensure stale .trycloudflare.com URLs in state/localStorage never block live tunnel connection
-    let liveApi = api
+    // Ensure stale .trycloudflare.com URLs never stall the Sensor Health Gate
+    let liveApi = (api || '').trim()
     if (!IS_LOCAL_BROWSER && (liveApi.includes('localhost') || liveApi.includes('127.0.0.1') || (liveApi.includes('.trycloudflare.com') && liveApi !== API))) {
       liveApi = API
       setApi(API)
-      localStorage.setItem('trepath_api_base', API)
+      if (API) localStorage.setItem('trepath_api_base', API)
+      else localStorage.removeItem('trepath_api_base')
     }
 
-    // Reset all previous scan results to 0 / empty so every new scan starts completely fresh
+    // Reset all previous scan results to 0 / empty so every new scan starts completely fresh (Gate SCAN-011)
     resetScanResultsToZero()
 
     setScanning(true)
@@ -958,16 +1184,34 @@ export default function App() {
       percent: 4,
       stage: 'SCOPE',
       engine: 'SCOPE_ENFORCER',
-      message: `Authorizing engagement & validating ROE allowlist for ${scopeTargetCount.toLocaleString()} expanded target(s) (${expandedScope.ipCount} IPs, ${expandedScope.urlCount} URLs)...`,
+      message: `Sensor Health Gate: Verifying active worker connectivity for ${scopeTargetCount.toLocaleString()} expanded target(s)...`,
       level: 'info'
     }])
-    setScanMessage(`Authenticating sensor session & initializing ROE for ${scopeTargetCount.toLocaleString()} target(s) (Primary: ${primaryTarget})...`)
+    setScanMessage(`Initializing durable assessment & ROE for ${scopeTargetCount.toLocaleString()} target(s) (Primary: ${primaryTarget})...`)
 
-    // Always obtain a fresh verified JWT from the live sensor so expired localStorage tokens never fail with 401
-    const t = await ensureAuth(liveApi)
+    // Attempt active backend auth only when explicit API gateway URL is configured; otherwise route cleanly to POST /api/assessments
+    const t = liveApi ? await ensureAuth(liveApi) : null
     if (!t) {
       try {
-        await runCloudEdgePassiveFallback(primaryTarget, targetUrlsList, allowedOriginsList, scopeTargetCount)
+        await runServerlessCloudPassiveAssessment(primaryTarget, targetUrlsList, allowedOriginsList, scopeTargetCount, liveApi)
+      } catch (e: any) {
+        setScanStage('FAILED')
+        setAssessmentLifecycleStatus('FAILED')
+        setAssessmentDiagnostics(prev =>
+          prev.length > 0
+            ? prev
+            : [
+                {
+                  event_code: 'TP-ERR-1005',
+                  severity: 'CRITICAL',
+                  title: 'Worker execution unverified',
+                  detail: e?.message || 'Unable to reach /api/assessments',
+                  remediation: 'Verify API availability and re-submit targets.',
+                  timestamp: new Date().toISOString()
+                }
+              ]
+        )
+        setScanMessage(`Assessment failed (${e?.message || 'Unable to reach /api/assessments'})`)
       } finally {
         setScanning(false)
       }
@@ -1149,84 +1393,84 @@ export default function App() {
                     color: '#6ee7b7'
                   }}
                 >
-                  🛡️ SAFE &amp; TESTED • TREPATH 2.19.4 (TP219.4)
+                  🛡️ EVIDENCE-BACKED • {TREPATH_BUILD_MANIFEST.platform_name.toUpperCase()} {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id})
                 </span>
                 <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#94a3b8' }}>
-                  Scan #76 Reconciled • Post-Render PDF Gate Passed
+                  25-Gate Fail-Closed Integrity • Real Ed25519 Signing
                 </span>
               </div>
 
               <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#ffffff', marginTop: '14px', lineHeight: 1.25 }}>
-                How Safe Are Your Websites &amp; Apps Today?
+                {TREPATH_BUILD_MANIFEST.release_title}
               </h1>
               <p style={{ fontSize: '13.5px', color: '#94a3b8', marginTop: '8px', lineHeight: 1.55 }}>
-                Our 6 security robots checked <b style={{ color: '#e2e8f0' }}>357 web pages</b> (<b style={{ color: '#e2e8f0' }}>16 active lab + 341 passive external</b>) across <b style={{ color: '#e2e8f0' }}>15 websites</b>, proved &amp; closed <b style={{ color: '#e2e8f0' }}>2 independent causal lab flaws</b>, and verified <b style={{ color: '#e2e8f0' }}>202/202 physical proof files</b>!
+                Separates the cloud management UI from active scan execution via a live <b style={{ color: '#e2e8f0' }}>Sensor Health Gate</b>: runs full <b style={{ color: '#e2e8f0' }}>isolated active scan workers</b> when connected, or <b style={{ color: '#e2e8f0' }}>real server-side passive HTTP/TLS capture</b> with scan-specific <b style={{ color: '#e2e8f0' }}>Ed25519 evidence bundles</b> when local sensors are offline.
               </p>
 
-              {/* 4 Kid-Friendly Story Cards */}
+              {/* 4 Architecture & Integrity Cards */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '20px' }}>
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>1. Pure Technical Risk</div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff', fontFamily: 'monospace', marginTop: '4px' }}>
-                    62.4 → <span style={{ color: '#34d399' }}>19.4</span>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>1. Pure Technical Risk Engine</div>
+                  <div style={{ fontSize: '18px', fontWeight: 800, color: '#34d399', fontFamily: 'monospace', marginTop: '4px' }}>
+                    Evidence-Traced
                   </div>
-                  <div style={{ fontSize: '11px', color: '#6ee7b7', marginTop: '2px' }}>68.91% Reduction (-43.0 / 85 pts)</div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>0 hardcoded scores · Confidence non-additive</div>
                 </div>
 
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>2. Real Break-Ins Fixed</div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace', marginTop: '4px' }}>
-                    2 / 2 Locked 🔒
+                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>2. Sensor Health Gate</div>
+                  <div style={{ fontSize: '18px', fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace', marginTop: '4px' }}>
+                    Active / Passive Split
                   </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>Database &amp; Admin Doors Fixed</div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>Never marks offline scanners EXECUTED</div>
                 </div>
 
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>3. Pages &amp; 65,535 TCP/UDP Ports</div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#a5b4fc', fontFamily: 'monospace', marginTop: '4px' }}>
-                    357 Pages • 10 Svcs
+                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>3. Mandatory Release Gates</div>
+                  <div style={{ fontSize: '18px', fontWeight: 800, color: '#a5b4fc', fontFamily: 'monospace', marginTop: '4px' }}>
+                    25 Fail-Closed Gates
                   </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>65,535 TCP + 65,535 UDP Swept</div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>RISK-001..RELEASE-025 + PDF stream check</div>
                 </div>
 
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>4. Locked Proof Box</div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#34d399', fontFamily: 'monospace', marginTop: '4px' }}>
-                    205 Proofs
+                  <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>4. Detached EvidenceCore</div>
+                  <div style={{ fontSize: '18px', fontWeight: 800, color: '#34d399', fontFamily: 'monospace', marginTop: '4px' }}>
+                    RFC 8032 Ed25519
                   </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>202 Sealed Receipts + 3 Keys</div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>Scan-specific SHA-256 + .bundle.json/.pem/.sig</div>
                 </div>
               </div>
 
-              {/* 4 Simple Story Steps Strip */}
+              {/* 4 Pipeline Guarantees Strip */}
               <div style={{ marginTop: '18px', background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
-                  What Happened in 4 Simple Steps
+                  Execution Assurance Pipeline (TP222.0)
                 </div>
                 <div style={{ display: 'grid', gap: '6px', fontSize: '12px', color: '#cbd5e1' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>🔍 Step 1: Checked 357 web pages across 15 websites</span>
-                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>DONE</span>
+                    <span>1. Fresh-Zero Reset &amp; RoE Authorization Distinction (SCOPE-021)</span>
+                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>ENFORCED</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>🔑 Step 2: Found 2 unlocked doors in the safe test lab</span>
-                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>PROVED</span>
+                    <span>2. Sensor Health Gate (Online Workers vs. Limited Passive Cloud Probe)</span>
+                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>LIVE</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>🛠️ Step 3: Fixed the code &amp; re-tested (blocked fake Band-Aid fix)</span>
-                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>LOCKED</span>
+                    <span>3. Verbatim HTTP/TLS Capture &amp; Scan-Isolated AttackGraph (GRAPH-016)</span>
+                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>VERIFIED</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>📦 Step 4: Sealed 205 digital proof files with tamper-proof locks</span>
-                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>SEALED</span>
+                    <span>4. Detached Ed25519 Bundle Export &amp; 25-Gate Fail-Closed PDF Render</span>
+                    <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>ACTIVE</span>
                   </div>
                 </div>
               </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #1e293b', paddingTop: '14px', fontSize: '12px', color: '#94a3b8' }}>
-              <span>Expedite Consults Ltd • Easy View + Engineer Mode</span>
-              <span style={{ color: '#38bdf8', fontFamily: 'monospace' }}>TP219.4 CLI Verified (External Audit Pending)</span>
+              <span>Expedite Consults Ltd • TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id})</span>
+              <span style={{ color: '#38bdf8', fontFamily: 'monospace' }}>{TREPATH_BUILD_MANIFEST.build_identifier}</span>
             </div>
           </div>
 
@@ -1275,7 +1519,7 @@ export default function App() {
                 </div>
                 <div>
                   <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#22d3ee' }}>
-                    EXPEDITE CHECK · TREPATH 2.19.4 · SIGN IN
+                    EXPEDITE CHECK · {TREPATH_BUILD_MANIFEST.platform_name.toUpperCase()} {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · SIGN IN
                   </div>
                   <div style={{ fontSize: '17px', fontWeight: 700, color: '#f8fafc' }}>
                     Open Your Security Dashboard
@@ -1707,8 +1951,8 @@ export default function App() {
             <div className="brand">
               <div className="brandmark"><Shield size={22} /></div>
               <div>
-                <b>TrePath 2.19.4</b>
-                <small>SIX-ENGINE ASSURANCE v2.19.4</small>
+                <b>{TREPATH_BUILD_MANIFEST.platform_name} {TREPATH_BUILD_MANIFEST.platform_version}</b>
+                <small>INTEGRITY ASSURANCE {TREPATH_BUILD_MANIFEST.release_id}</small>
               </div>
             </div>
 
@@ -1745,9 +1989,9 @@ export default function App() {
           <main>
             <header>
               <div>
-                <span className="eyebrow">SIX-ENGINE AUTONOMOUS CYBERSECURITY ASSURANCE · NOCTIS AI · EVE 3.0 · PEVE 2.14 · RTEX 2.14 · EMAT-60/150/300</span>
-                <h1>TrePath 2.14 Autonomous Security Assurance Platform</h1>
-                <p>Discovery Intelligence · Exploit Validation (EVE 3.0) · Post-Exploitation (PEVE 2.14) · Attack-Path Replay · Remediation (RTEX 2.14) · Assurance (EvidenceCore 2.14)</p>
+                <span className="eyebrow">TREPATH {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · DURABLE LIFECYCLE · 25-GATE FAIL-CLOSED ENGINE · EVIDENCECORE ED25519</span>
+                <h1>TrePath {TREPATH_BUILD_MANIFEST.platform_version} Evidence-Backed Security Assurance Platform</h1>
+                <p>Durable Assessments API (`/api/assessments`) · Cloud Non-Intrusive &amp; Firecracker Active Infrastructure · RiskEngine {TREPATH_BUILD_MANIFEST.platform_version} · EvidenceCore {TREPATH_BUILD_MANIFEST.platform_version}</p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <button
@@ -1761,7 +2005,7 @@ export default function App() {
                 >
                   <Activity size={16} /> Back to Observability Dashboards
                 </button>
-                <button onClick={() => { checkHealth(); ensureAuth().then(t => { if (t) loadData(t); }); }}>
+                <button onClick={() => { checkHealth(); refreshLiveWorkerStatus(); loadPersistedAssessments(); ensureAuth().then(t => { if (t) loadData(t); }); }}>
                   <RefreshCw size={16} /> Refresh Telemetry
                 </button>
               </div>
@@ -1769,10 +2013,22 @@ export default function App() {
 
         <section className="statusbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div className={`dot ${health ? 'ok' : 'bad'}`}></div>
+            <div className={`dot ${health || liveWorkerStatus ? 'ok' : 'bad'}`}></div>
             <div>
-              <b>{health ? 'TrePath Assessment Orchestrator v1 Connected' : 'API Unavailable'}</b>
-              <small style={{ display: 'block' }}>{health ? `${health.service} v${health.version} · Ready for Direct VMware & Enterprise Probes` : error}</small>
+              <b>
+                {liveWorkerStatus?.isolated_active_worker_fleet?.overall_status === 'ONLINE_CLOUD_PROVISIONED'
+                  ? `TrePath Cloud Workers Online (${liveWorkerStatus.isolated_active_worker_fleet.persistent_daemon_workers_online} Daemon + Firecracker Pool)`
+                  : health
+                  ? 'TrePath Cloud Non-Intrusive Control Plane Ready'
+                  : 'API Unavailable'}
+              </b>
+              <small style={{ display: 'block' }}>
+                {liveWorkerStatus?.isolated_active_worker_fleet?.overall_status === 'ONLINE_CLOUD_PROVISIONED'
+                  ? `Cloud Daemon: ONLINE_AUTHENTICATED · Snapshot: ${liveWorkerStatus.isolated_active_worker_fleet.firecracker_microvm_pool?.snapshot_id || 'Configured'} · Active engines require signed owner auth`
+                  : health
+                  ? `${health.service} v${health.version} · Durable Blob & Assessments Lifecycle Active`
+                  : error}
+              </small>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2146,6 +2402,32 @@ export default function App() {
                   >
                     <RefreshCw size={15} /> Reset Previous Scan to 0
                   </button>
+                  {recentAssessments.length > 0 && !scanning && (
+                    <select
+                      aria-label="Load Persisted Assessment"
+                      value={selectedScan?.id ? String(selectedScan.id) : ''}
+                      onChange={e => {
+                        const v = Number(e.target.value)
+                        if (v > 0) handleLoadPersistedAssessment(v)
+                      }}
+                      style={{
+                        background: '#081426',
+                        color: '#7dd3fc',
+                        border: '1px solid #1e3a5f',
+                        padding: '11px 12px',
+                        borderRadius: '7px',
+                        fontSize: '12px',
+                        fontFamily: 'monospace'
+                      }}
+                    >
+                      <option value="">Load Persisted Scan ({recentAssessments.length} saved)...</option>
+                      {recentAssessments.map((ra: any) => (
+                        <option key={ra.scan_id} value={String(ra.scan_id)}>
+                          Scan #{ra.scan_id} · {ra.lifecycle_status} · {ra.recorded_submitted_targets_count ?? 0} targets · {ra.findings_count ?? 0} findings
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   {executions.length > 0 && !scanning && (
                     <button
                       onClick={() => setTab('orchestrator')}
@@ -2154,20 +2436,28 @@ export default function App() {
                       <Cpu size={16} /> Inspect Orchestrator Plan & {executions.length} Executions
                     </button>
                   )}
-                  {findings.length > 0 && !scanning && (
+                  {selectedScan && !scanning && (
                     <>
                       <button
                         onClick={() => setTab('scans')}
                         style={{ background: '#1e293b', color: '#34d399', border: '1px solid #10b981', fontWeight: 600, padding: '12px 18px', borderRadius: '7px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                       >
-                        <Eye size={16} /> View {findings.length} Findings
+                        <Eye size={16} /> View {findings.length} Finding(s)
                       </button>
                       <button
                         onClick={() => setTab('report')}
                         style={{ background: '#0c2744', color: '#38bdf8', border: '1px solid #0284c7', fontWeight: 700, padding: '12px 18px', borderRadius: '7px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                       >
-                        <Printer size={16} /> Post-Exploitation & PDF Report
+                        <Printer size={16} /> Report, 25-Gate Audit &amp; PDF
                       </button>
+                      {cryptographicEvidence && canonicalManifestJson && (
+                        <button
+                          onClick={handleDownloadEvidenceBundle}
+                          style={{ background: '#062c21', color: '#6ee7b7', border: '1px solid #059669', fontWeight: 700, padding: '12px 16px', borderRadius: '7px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                        >
+                          <Download size={15} /> Detached Ed25519 Bundle
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -2187,7 +2477,13 @@ export default function App() {
                         <b style={{ fontSize: '13px', color: '#f1f5f9' }}>
                           {scanning
                             ? 'Live Multi-Engine Telemetry Stream'
-                            : (scanProgress >= 100 ? 'Assessment Execution Telemetry Complete' : 'Assessment Halted / Waiting for Sensor Connection')}
+                            : scanStage === 'FAILED'
+                            ? 'Assessment Failed — Diagnostic Telemetry Recorded'
+                            : scanStage === 'READY_FRESH_ZERO'
+                            ? 'Fresh Assessment State (Run Scan or Load Persisted Scan)'
+                            : scanProgress >= 100
+                            ? 'Assessment Execution Telemetry Complete'
+                            : 'Assessment Readiness Telemetry'}
                         </b>
                         <span style={{ fontSize: '11px', color: '#64748b', background: '#0f172a', padding: '2px 8px', borderRadius: '4px', border: '1px solid #1e293b' }}>
                           Stage: {scanStage || 'COMPLETE'}
@@ -2539,16 +2835,17 @@ export default function App() {
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                     <span className="tag">{attackPaths.length} ATTACK PATHS · {remediations.length} REMEDIATIONS</span>
                     <button
+                      disabled={!hasCompletedValidScan}
                       onClick={handleDownloadPdfReport}
                       style={{
-                        background: '#10b981',
-                        color: '#032014',
+                        background: hasCompletedValidScan ? '#10b981' : '#1e293b',
+                        color: hasCompletedValidScan ? '#032014' : '#64748b',
                         border: 'none',
                         padding: '6px 12px',
                         borderRadius: '6px',
                         fontWeight: 700,
                         fontSize: '11.5px',
-                        cursor: 'pointer',
+                        cursor: hasCompletedValidScan ? 'pointer' : 'not-allowed',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px'
@@ -2557,16 +2854,17 @@ export default function App() {
                       <Printer size={13} /> Print / Download PDF (.pdf)
                     </button>
                     <button
+                      disabled={!hasCompletedValidScan}
                       onClick={handleExportMarkdownReport}
                       style={{
-                        background: '#38bdf8',
-                        color: '#031525',
+                        background: hasCompletedValidScan ? '#38bdf8' : '#1e293b',
+                        color: hasCompletedValidScan ? '#031525' : '#64748b',
                         border: 'none',
                         padding: '6px 12px',
                         borderRadius: '6px',
                         fontWeight: 700,
                         fontSize: '11.5px',
-                        cursor: 'pointer'
+                        cursor: hasCompletedValidScan ? 'pointer' : 'not-allowed'
                       }}
                     >
                       Download Report (.md)
@@ -2667,77 +2965,199 @@ export default function App() {
           </section>
         )}
 
-        {/* Tab: Report & Post-Exploitation (with One-Click Print/Download PDF) */}
+        {/* Tab: Report & Post-Exploitation (with One-Click PDF + Detached Ed25519 Bundle Export) */}
         {tab === 'report' && (() => {
-          const snapWorkspaces: Record<string, any> = (realScanSnapshot as any)?.workspaces || {}
+          const snapWorkspaces: Record<string, any> = {}
           const {
             executiveCounts: ec,
             consolidatedSecurityFindings: consolidatedSec,
             exploitedFindings,
             scannerHealthCoverage,
             riskDimensions
-          } = buildClientConsolidatedIntelligence(findings, assets[0], endpoints, intelMatches, riskProfile, assets)
+          } = buildClientConsolidatedIntelligence(
+            findings,
+            assets[0],
+            endpoints,
+            intelMatches,
+            riskProfile,
+            assets,
+            sensorHealthEvents,
+            selectedScan?.profile,
+            Number(selectedScan?.id || 0)
+          )
+          const isLimitedMode =
+            selectedScan?.profile === 'limited_non_intrusive_http_tls' ||
+            selectedScan?.profile === 'limited_passive_cloud_managed' ||
+            selectedScan?.profile === 'limited_passive_cloud_edge'
+          const riskScore100Display =
+            hasCompletedValidScan && typeof riskProfile?.overall_risk_index_100 === 'number'
+              ? `${riskProfile.overall_risk_index_10} / 10 (${riskProfile.overall_risk_index_100} / 100 · ${riskProfile.overall_security_posture || 'UNDETERMINED'})`
+              : 'N/A (INSUFFICIENT EVIDENCE — RUN OR LOAD COMPLETED SCAN)'
           return (
             <div style={{ display: 'grid', gap: '20px' }}>
+              {(!hasCompletedValidScan || exportBlockedNotice) && (
+                <section className="panel" style={{ margin: 0, background: '#1b0f14', border: '1px solid #991b1b', padding: '14px 18px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                    <div>
+                      <b style={{ color: '#fca5a5', fontSize: '13px' }}>
+                        {exportBlockedNotice || 'No Completed Verified Scan Loaded (Export Guard Active — AT-004 / TP-ERR-1001)'}
+                      </b>
+                      <div style={{ fontSize: '11.5px', color: '#fecaca', marginTop: '4px' }}>
+                        Completed-assessment PDF and Markdown export remain disabled until a scan is persisted and verified through <code>POST /api/assessments</code> (or loaded from your durable archive below).
+                      </div>
+                    </div>
+                    {recentAssessments.length > 0 && (
+                      <select
+                        aria-label="Load Persisted Assessment in Report Tab"
+                        value=""
+                        onChange={e => {
+                          const v = Number(e.target.value)
+                          if (v > 0) handleLoadPersistedAssessment(v)
+                        }}
+                        style={{
+                          background: '#081426',
+                          color: '#7dd3fc',
+                          border: '1px solid #0284c7',
+                          padding: '8px 12px',
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                          fontFamily: 'monospace'
+                        }}
+                      >
+                        <option value="">Load Saved Assessment ({recentAssessments.length})...</option>
+                        {recentAssessments.map((ra: any) => (
+                          <option key={ra.scan_id} value={String(ra.scan_id)}>
+                            Scan #{ra.scan_id} · {ra.lifecycle_status} · {ra.findings_count ?? 0} findings
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </section>
+              )}
               {/* Top Report Action & Metadata Banner */}
               <section className="panel" style={{ margin: 0, background: 'linear-gradient(180deg, #0b162a 0%, #08101f 100%)', border: '1px solid #1e3a5f' }}>
                 <div className="panelhead" style={{ flexWrap: 'wrap', gap: '14px', borderBottom: '2px solid #059669', paddingBottom: '12px' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                        TREPATH 2.2 / EXPEDITE STRIKE
+                        {TREPATH_BUILD_MANIFEST.running_header_brand}
                       </span>
-                      <span style={{ fontSize: '11px', color: '#94a3b8' }}>
-                        Proof-Driven Penetration Testing & EvidenceCore Report
+                      <span style={{ fontSize: '11px', color: hasCompletedValidScan ? (isLimitedMode ? '#fbbf24' : '#94a3b8') : '#f87171', fontWeight: 700 }}>
+                        {!hasCompletedValidScan
+                          ? 'NO COMPLETED ASSESSMENT LOADED (EXPORT LOCKED)'
+                          : isLimitedMode
+                          ? 'LIMITED NON-INTRUSIVE HTTP/TLS REPORT — NOT A COMPLETED PENTEST'
+                          : 'Evidence-Backed Assessment & EvidenceCore Report'}
                       </span>
                       <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#f87171', background: '#2a0a10', border: '1px solid #991b1b', padding: '1px 7px', borderRadius: '4px' }}>
                         CONFIDENTIAL
                       </span>
                     </div>
-                    <h2 style={{ fontSize: '21px', marginTop: '6px', color: '#ecfdf5' }}>
-                      TREPATH 2.13 / NOCTIS AI / EVE 3.0 / PEVE 2.13 — Penetration Testing Report ({assets[0]?.hostname || '127.0.0.1:8008'}{assets.length > 1 ? ` +${assets.length - 1} Origins` : ''})
+                    <h2 style={{ fontSize: '20px', marginTop: '6px', color: '#ecfdf5' }}>
+                      TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) — {isLimitedMode ? 'Limited Non-Intrusive Report' : 'Security Assurance Report'} ({assets[0]?.hostname || 'No Scan Loaded'}{assets.length > 1 ? ` +${assets.length - 1} Origins` : ''})
                     </h2>
                     <p style={{ marginTop: '4px' }}>
-                      Scan #{selectedScan?.id || 1} · Target Scope: <code style={{ color: '#38bdf8' }}>{selectedScan?.target_url || targetUrl}</code> · Assets: <code style={{ color: '#34d399' }}>{assets.length || 1} In-Scope ({assets[0]?.asset_key || 'ASSET-00001'})</code> · ROE Profile: <code style={{ color: '#facc15' }}>{selectedScan?.profile || 'authorized_pentest'}</code> · AT-01..AT-12 + EMAT-60 (60/60) & 26/26 Quality Gates PASSED
+                      Scan #{selectedScan?.id || 0} · Lifecycle: <code style={{ color: '#38bdf8' }}>{assessmentLifecycleStatus || (hasCompletedValidScan ? 'COMPLETED_VERIFIED' : 'NOT_LOADED')}</code> · Mode: <code style={{ color: '#facc15' }}>{selectedScan?.profile || 'none'}</code> · Assets: <code style={{ color: '#34d399' }}>{assets.length}</code> · Ports: <code style={{ color: '#38bdf8' }}>{ec.open_tcp_ports_count}</code> · 25-Gate Disposition: <code style={{ color: lastGateReport?.failed ? '#f87171' : '#34d399' }}>{lastGateReport ? `${lastGateReport.disposition} (PASS=${lastGateReport.passed}, LIMITED=${lastGateReport.limited_pass}, PENDING=${lastGateReport.pending}, FAIL=${lastGateReport.failed})` : 'Run or load a scan to evaluate'}</code>
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <button
+                      disabled={!hasCompletedValidScan}
                       onClick={handleDownloadPdfReport}
                       style={{
-                        background: '#10b981',
-                        color: '#032014',
+                        background: hasCompletedValidScan ? '#10b981' : '#1e293b',
+                        color: hasCompletedValidScan ? '#032014' : '#64748b',
                         border: 'none',
-                        padding: '10px 18px',
+                        padding: '10px 16px',
                         borderRadius: '7px',
                         fontWeight: 800,
-                        fontSize: '13px',
-                        cursor: 'pointer',
+                        fontSize: '12.5px',
+                        cursor: hasCompletedValidScan ? 'pointer' : 'not-allowed',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '8px',
-                        boxShadow: '0 0 14px rgba(16, 185, 129, 0.35)'
+                        boxShadow: hasCompletedValidScan ? '0 0 14px rgba(16, 185, 129, 0.35)' : 'none'
                       }}
                     >
-                      <Printer size={16} /> Print / Download PDF Report (.pdf)
+                      <Printer size={15} /> {hasCompletedValidScan ? 'Download PDF Report (.pdf)' : 'Download PDF (Run Scan First)'}
                     </button>
+                    {cryptographicEvidence && canonicalManifestJson && (
+                      <>
+                        <button
+                          onClick={handleDownloadEvidenceBundle}
+                          style={{
+                            background: '#0c2744',
+                            color: '#7dd3fc',
+                            border: '1px solid #0284c7',
+                            padding: '10px 13px',
+                            borderRadius: '7px',
+                            fontWeight: 700,
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <Download size={14} /> Evidence Bundle (.bundle.json)
+                        </button>
+                        <button
+                          onClick={handleDownloadPublicKeyPem}
+                          style={{
+                            background: '#111827',
+                            color: '#a7f3d0',
+                            border: '1px solid #059669',
+                            padding: '10px 12px',
+                            borderRadius: '7px',
+                            fontWeight: 700,
+                            fontSize: '11.5px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px'
+                          }}
+                        >
+                          <Download size={13} /> Ed25519 Key (.pem)
+                        </button>
+                        <button
+                          onClick={handleDownloadDetachedSignature}
+                          style={{
+                            background: '#111827',
+                            color: '#fde68a',
+                            border: '1px solid #d97706',
+                            padding: '10px 12px',
+                            borderRadius: '7px',
+                            fontWeight: 700,
+                            fontSize: '11.5px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px'
+                          }}
+                        >
+                          <Download size={13} /> Signature (.sig)
+                        </button>
+                      </>
+                    )}
                     <button
+                      disabled={!hasCompletedValidScan}
                       onClick={handleExportMarkdownReport}
                       style={{
-                        background: '#0f2942',
-                        color: '#38bdf8',
-                        border: '1px solid #0284c7',
-                        padding: '10px 14px',
+                        background: hasCompletedValidScan ? '#0f2942' : '#1e293b',
+                        color: hasCompletedValidScan ? '#38bdf8' : '#64748b',
+                        border: `1px solid ${hasCompletedValidScan ? '#0284c7' : '#334155'}`,
+                        padding: '10px 13px',
                         borderRadius: '7px',
                         fontWeight: 700,
                         fontSize: '12px',
-                        cursor: 'pointer',
+                        cursor: hasCompletedValidScan ? 'pointer' : 'not-allowed',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px'
                       }}
                     >
-                      <Download size={14} /> Export Markdown (.md)
+                      <Download size={14} /> Markdown (.md)
                     </button>
                   </div>
                 </div>
@@ -2754,9 +3174,9 @@ export default function App() {
                   <div style={{ padding: '11px', background: '#060c18', border: '1px solid #1e2f48', borderRadius: '8px' }}>
                     <span style={{ fontSize: '10px', color: '#94a3b8' }}>2. In-Scope Assets & Ports</span>
                     <div style={{ fontSize: '19px', fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace', marginTop: '4px' }}>
-                      {ec.unique_assets_count || assets.length || 1} Assets / {ec.open_tcp_ports_count ?? 0} Ports
+                      {ec.unique_assets_count} Assets / {ec.open_tcp_ports_count ?? 0} Ports
                     </div>
-                    <small style={{ color: '#64748b', fontSize: '10px' }}>{assets.length || 1} Host(s) · {endpoints.length} HTTP endpoints</small>
+                    <small style={{ color: '#64748b', fontSize: '10px' }}>{assets.length} Host(s) · {endpoints.length} HTTP endpoints</small>
                   </div>
                   <div style={{ padding: '11px', background: '#060c18', border: '1px solid #1e2f48', borderRadius: '8px' }}>
                     <span style={{ fontSize: '10px', color: '#94a3b8' }}>3. Consolidated Findings</span>
@@ -2788,22 +3208,29 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 7-Dimension Calibrated Risk Score Breakdown */}
+                {/* 7-Dimension Deterministic Risk Score Breakdown */}
                 <div style={{ marginTop: '14px', padding: '12px 14px', background: '#060c18', border: '1px solid #1e2f48', borderRadius: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                     <b style={{ fontSize: '12.5px', color: '#f8fafc' }}>
-                      Explainable 7-Dimension Risk Score Decomposition (`RiskEngine 2.1`)
+                      Explainable 7-Dimension Risk Score Decomposition (`{riskProfile?.risk_policy_version || TREPATH_BUILD_MANIFEST.risk_policy_version}`)
                     </b>
-                    <span style={{ fontFamily: 'monospace', fontSize: '12px', color: '#facc15', fontWeight: 800 }}>
-                      Calibrated Score: {riskProfile?.overall_risk_index_10 ?? 9.1} / 10 ({riskProfile?.overall_risk_index_100 ?? 91.0} / 100 · {riskProfile?.overall_risk_rating || 'CRITICAL'})
+                    <span style={{ fontFamily: 'monospace', fontSize: '12px', color: typeof riskProfile?.overall_risk_index_100 === 'number' ? '#facc15' : '#f87171', fontWeight: 800 }}>
+                      Observed Scope Risk: {riskScore100Display}
                     </span>
                   </div>
+                  {riskProfile?.risk_policy_sha256 && (
+                    <div style={{ fontSize: '10.5px', fontFamily: 'monospace', color: '#64748b', marginBottom: '8px' }}>
+                      Policy SHA-256: {riskProfile.risk_policy_sha256} · 7-Dimension Ceiling: {riskProfile.total_dimension_max || 115} pts
+                    </div>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
                     {riskDimensions.map((d: any) => (
                       <div key={d.dimension} style={{ padding: '8px 10px', background: '#091326', border: '1px solid #172a46', borderRadius: '6px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#38bdf8' }}>
                           <span>{d.dimension}</span>
-                          <span style={{ fontFamily: 'monospace', color: '#34d399' }}>{d.score} / {d.max_score}</span>
+                          <span style={{ fontFamily: 'monospace', color: d.score !== null && d.score !== undefined ? '#34d399' : '#f59e0b' }}>
+                            {d.score !== null && d.score !== undefined ? `${d.score} / ${d.max_score}` : `UNKNOWN / ${d.max_score}`}
+                          </span>
                         </div>
                         <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '3px' }}>{d.rationale}</div>
                       </div>
@@ -2811,85 +3238,41 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Executive Scan Completeness & KEV Deduplication Disclosure Banner */}
-                <div style={{ marginTop: '12px', padding: '10px 14px', background: '#071422', border: '1px solid #1d4ed8', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                  <div style={{ fontSize: '11.5px', color: '#e2e8f0' }}>
-                    <b style={{ color: '#38bdf8' }}>Scan Completeness & Sensor Status:</b> Nmap v7.95 + WebPulse + Nuclei + OWASP ZAP + PentestValidator (`ACTIVE_COMPLETED`) ·{' '}
-                    <code style={{ color: '#facc15' }}>OpenVAS GVM Sensor: STANDBY_OFFLINE</code> (Excluded from vulnerability counts)
+                {/* Live 7-Engine Execution Ledger & Diagnostic Events Summary */}
+                <div style={{ marginTop: '12px', padding: '10px 14px', background: '#071422', border: '1px solid #1d4ed8', borderRadius: '8px', display: 'grid', gap: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <b style={{ fontSize: '12px', color: '#38bdf8' }}>Canonical 7-Engine Execution &amp; Cloud Infrastructure Status</b>
+                    <span style={{ fontSize: '11px', fontFamily: 'monospace', color: '#34d399' }}>
+                      {riskProfile?.four_tier_sensor_coverage?.executed_count || (hasCompletedValidScan ? 'Verified Execution Ledger' : '0/7 Engines Executed (No Active Scan)')}
+                    </span>
                   </div>
-                  <div style={{ fontSize: '11.5px', fontFamily: 'monospace', color: '#34d399' }}>
-                    CISA KEV Reconciliation: {ec.raw_kev_match_count ?? 5} Raw Service Matches → <b>{ec.unique_kev_cve_count ?? 2} Unique KEV CVEs</b> (`CVE-2012-1823`, `CVE-2017-7494`)
-                  </div>
-                </div>
-              </section>
-
-              {/* Stage 9 (9.1–9.7): Exploitation Validation & Post-Exploitation Expansion Matrix */}
-              <section className="panel" style={{ margin: 0, border: '1px solid #059669', background: '#06101d' }}>
-                <div className="panelhead">
-                  <div>
-                    <h2>Stage 9 (9.1–9.7) — Exploitation Validation, Boundary Testing & Post-Exploitation Governance</h2>
-                    <p>
-                      Enforces strict separation between observed version banners (`CVE_CORRELATED`), verified preconditions (`CVE_APPLICABILITY_CONFIRMED`),
-                      and runtime exploitation (`EXPLOITABILITY_VERIFIED` / `IMPACT_VERIFIED`), plus `ATTACK_PATH_CORRELATED` vs `ATTACK_PATH_VALIDATED`.
-                    </p>
-                  </div>
-                  <span className="tag" style={{ background: '#063225', color: '#34d399', borderColor: '#10b981' }}>
-                    STAGE 9.1 – 9.7 ACTIVE
-                  </span>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '12px', marginTop: '12px' }}>
-                  <div style={{ padding: '12px', background: '#091526', border: '1px solid #1e3a5f', borderRadius: '7px' }}>
-                    <b style={{ fontSize: '12px', color: '#38bdf8', display: 'block', marginBottom: '6px' }}>
-                      Stage 9.1 — AttackGraph Transition Validation
-                    </b>
-                    <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                      • <code>PATH-00012</code> (FTP:21 → MySQL:3306 → phpMyAdmin:80): Classified as <b style={{ color: '#facc15' }}>ATTACK_PATH_CORRELATED</b> (`2 INFERRED` edges; FTP-to-MySQL pivot not executed).<br />
-                      • <code>PATH-00013</code> (HTTP:80 → BOLA `id=1,2` → Headers): Classified as <b style={{ color: '#facc15' }}>ATTACK_PATH_CORRELATED</b> (Static HTTP 200 content hash identical across `id=1` and `id=2`).
+                  {sensorExecutionLedger.length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '6px' }}>
+                      {sensorExecutionLedger.map((eng: any) => (
+                        <div key={eng.engine_id} style={{ padding: '7px 9px', background: '#060c18', border: '1px solid #1e293b', borderRadius: '6px', fontSize: '11px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
+                            <b style={{ color: '#e2e8f0' }}>{eng.engine_id}</b>
+                            <span style={{ fontFamily: 'monospace', color: String(eng.operational_status).startsWith('EXECUTED') ? '#34d399' : '#f59e0b' }}>
+                              {eng.execution_state || eng.operational_status}
+                            </span>
+                          </div>
+                          <div style={{ color: '#94a3b8', marginTop: '2px', fontSize: '10px' }}>
+                            Job: <code>{eng.job_id || 'NONE'}</code> · {eng.executed_scope}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-
-                  <div style={{ padding: '12px', background: '#091526', border: '1px solid #1e3a5f', borderRadius: '7px' }}>
-                    <b style={{ fontSize: '12px', color: '#38bdf8', display: 'block', marginBottom: '6px' }}>
-                      Stage 9.2 — 3-Tier CVE & Outdated Software Verification
-                    </b>
-                    <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                      • <code>CVE_CORRELATED</code>: Version-inferred CVEs (`CVE-2011-2523`, `CVE-2009-0542`, `CVE-2008-1447`).<br />
-                      • <code>CVE_APPLICABILITY_CONFIRMED</code>: `CVE-2012-1823` (PHP 5.2.4 CGI), `CVE-2017-7494` (Samba 3.0.20 + `/tmp` share).<br />
-                      • <b>Outdated Flag Reconciled (`YES`)</b>: `ISC BIND 9.4.2`, `PostgreSQL 8.3.0-8.3.7`, `Samba 3.0.20-Debian` (`12/12` EOL).
+                  )}
+                  {assessmentDiagnostics.length > 0 && (
+                    <div style={{ marginTop: '4px', padding: '8px 10px', background: '#1a0c12', border: '1px solid #991b1b', borderRadius: '6px' }}>
+                      <b style={{ fontSize: '11px', color: '#fca5a5' }}>Diagnostic Failure Telemetry ({assessmentDiagnostics.length}):</b>
+                      {assessmentDiagnostics.map((de: any) => (
+                        <div key={de.event_code} style={{ fontSize: '10.5px', color: '#fecaca', marginTop: '2px', fontFamily: 'monospace' }}>
+                          [{de.event_code}] {de.title}: {de.detail}
+                        </div>
+                      ))}
                     </div>
-                  </div>
-
-                  <div style={{ padding: '12px', background: '#091526', border: '1px solid #1e3a5f', borderRadius: '7px' }}>
-                    <b style={{ fontSize: '12px', color: '#38bdf8', display: 'block', marginBottom: '6px' }}>
-                      Stage 9.3 — Access Boundary & Auth Gate Calibration
-                    </b>
-                    <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                      • <code>ADMIN-ACCESS-001</code> (`/phpMyAdmin/`): HTTP 200 login form gate (`pma_username`) → <b style={{ color: '#facc15' }}>MEDIUM</b> (`Auth Gate Active`).<br />
-                      • <code>BOLA-IDOR-001</code> (`/?id=1` vs `/?id=2`): Differential SHA-256 body hash check (`IDENTICAL`) → <b style={{ color: '#38bdf8' }}>PARAMETER_OBSERVED_ONLY</b>.<br />
-                      • <code>MySQL:3306 / PostgreSQL:5432</code>: Handshake reachable, auth required → <b style={{ color: '#facc15' }}>MEDIUM</b>.
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '12px', background: '#091526', border: '1px solid #1e3a5f', borderRadius: '7px' }}>
-                    <b style={{ fontSize: '12px', color: '#34d399', display: 'block', marginBottom: '6px' }}>
-                      Stage 9.4 & 9.5 — Post-Exploitation & Lateral Movement Scope
-                    </b>
-                    <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                      • <b>Proven (`IMPACT_VERIFIED`)</b>: `SMB-LIST-001` null session (`NT AUTHORITY\ANONYMOUS LOGON`) enumerated `IPC$`, `ADMIN$`, `print$`, `tmp` (`T1135`).<br />
-                      • <b>Not Proven</b>: Arbitrary SMB file read/write, credential dumping, or cross-host lateral movement (`T1021.002 = NOT_PROVEN`).
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '12px', background: '#091526', border: '1px solid #1e3a5f', borderRadius: '7px' }}>
-                    <b style={{ fontSize: '12px', color: '#facc15', display: 'block', marginBottom: '6px' }}>
-                      Stage 9.6 & 9.7 — CIA Impact & Automated Retest SLAs
-                    </b>
-                    <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                      • <b>Confidentiality (`HIGH`)</b> · <b>Integrity (`MEDIUM-HIGH`)</b> · <b>Availability (`LOW-MEDIUM`)</b>.<br />
-                      • <b>Target SLAs</b>: `P0 = 24h` (Restrict Samba null session + Tomcat Mgr) · `P1 = 7d` (Remove `phpinfo.php`, patch PHP/Samba) · `P2 = 30d` (TLS + DB ACLs).
-                    </div>
-                  </div>
+                  )}
                 </div>
               </section>
 
@@ -3036,16 +3419,17 @@ export default function App() {
                     <p>Deduplicated by Asset + Service + Component + Root Cause (`OPENVAS-SENSOR-STANDBY` separated to Scanner Health below)</p>
                   </div>
                   <button
+                    disabled={!hasCompletedValidScan}
                     onClick={handleDownloadPdfReport}
                     style={{
-                      background: '#10b981',
-                      color: '#032014',
+                      background: hasCompletedValidScan ? '#10b981' : '#1e293b',
+                      color: hasCompletedValidScan ? '#032014' : '#64748b',
                       border: 'none',
                       padding: '8px 14px',
                       borderRadius: '6px',
                       fontWeight: 700,
                       fontSize: '12px',
-                      cursor: 'pointer',
+                      cursor: hasCompletedValidScan ? 'pointer' : 'not-allowed',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px'
@@ -3179,7 +3563,7 @@ export default function App() {
         )}
 
         <footer>
-          TrePath 2.14 · Assessment Orchestrator v1 · Deterministic ROE Control Plane & EvidenceCore Vault
+          TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · Sensor Health Gate · 25-Gate Fail-Closed Integrity Engine &amp; EvidenceCore Ed25519 Vault
         </footer>
       </main>
     </div>

@@ -1,8 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { Container, Play, CheckCircle2, ChevronRight, Layers } from "lucide-react";
 
 const SAMPLE_IMAGES = [
@@ -171,7 +169,6 @@ function ScanProgress({ image, onComplete }: { image: string; onComplete: () => 
 type Step = "input" | "scanning";
 
 export default function ScanPage() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [step,  setStep]  = useState<Step>("input");
   const [image, setImage] = useState("");
   const [custom, setCustom] = useState("");
@@ -182,7 +179,7 @@ export default function ScanPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      
       <main className="flex-1 pt-24 pb-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
@@ -241,7 +238,7 @@ export default function ScanPage() {
           </div>
         </div>
       </main>
-      <Footer />
+      
     </div>
   );
 }

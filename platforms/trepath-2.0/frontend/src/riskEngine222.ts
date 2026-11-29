@@ -1,0 +1,450 @@
+/**
+ * TrePath 2.23.0 — Transparent, Deterministic RiskEngine 2.23.0
+ * (TP222-CRITICAL-003 / TP222-CRITICAL-005 / AT-009, AT-010, AT-011).
+ *
+ * Every risk point is deterministically reproducible from a single versioned,
+ * SHA-256-hashed 7-dimension (115-point ceiling) policy definition.
+ * Invalid assessments (scan_id <= 0) or empty observation sets (0 verified observations)
+ * ALWAYS return null risk scores (never 0/100 or ZERO_RISK_OBSERVED), preserve unknown
+ * dimensions explicitly, and never fall back to any legacy 95-point schema.
+ */
+
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+])
+
+export function sha256HexSync(input: string): string {
+  const bytes = new TextEncoder().encode(input)
+  const bitLen = bytes.length * 8
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64
+  const padded = new Uint8Array(paddedLen)
+  padded.set(bytes)
+  padded[bytes.length] = 0x80
+  const view = new DataView(padded.buffer)
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false)
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false)
+
+  let h0 = 0x6a09e667
+  let h1 = 0xbb67ae85
+  let h2 = 0x3c6ef372
+  let h3 = 0xa54ff53a
+  let h4 = 0x510e527f
+  let h5 = 0x9b05688c
+  let h6 = 0x1f83d9ab
+  let h7 = 0x5be0cd19
+
+  const w = new Uint32Array(64)
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false)
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3)
+      const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10)
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0
+    }
+
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))
+      const ch = (e & f) ^ (~e & g)
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))
+      const maj = (a & b) ^ (a & c) ^ (b & c)
+      const temp2 = (S0 + maj) >>> 0
+
+      h = g
+      g = f
+      f = e
+      e = (d + temp1) >>> 0
+      d = c
+      c = b
+      b = a
+      a = (temp1 + temp2) >>> 0
+    }
+
+    h0 = (h0 + a) >>> 0
+    h1 = (h1 + b) >>> 0
+    h2 = (h2 + c) >>> 0
+    h3 = (h3 + d) >>> 0
+    h4 = (h4 + e) >>> 0
+    h5 = (h5 + f) >>> 0
+    h6 = (h6 + g) >>> 0
+    h7 = (h7 + h) >>> 0
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7]
+    .map(n => n.toString(16).padStart(8, '0'))
+    .join('')
+}
+
+export const RISK_POLICY_222 = {
+  policy_version: 'TrePath-RiskPolicy-2.23.0',
+  total_dimension_max: 115.0,
+  dimensions: [
+    { id: 'CONFIRMED_EXPLOITABILITY', name: 'Confirmed Exploitability', max_score: 25.0 },
+    { id: 'VERIFIED_TECHNICAL_IMPACT', name: 'Verified Technical Impact', max_score: 20.0 },
+    { id: 'OBSERVED_HARDENING_POSTURE', name: 'Observed Hardening & Transport Posture', max_score: 20.0 },
+    { id: 'OBSERVED_SURFACE_EXPOSURE', name: 'Observed Web/TLS Surface Exposure', max_score: 15.0 },
+    { id: 'APPLICABLE_THREAT_INTEL', name: 'Applicable Threat Intelligence (CVEs/KEVs)', max_score: 15.0 },
+    { id: 'EVIDENCE_BACKED_ATTACK_PATHS', name: 'Evidence-Backed Attack Paths', max_score: 10.0 },
+    { id: 'ASSET_BUSINESS_CRITICALITY', name: 'Asset Business Criticality (Context)', max_score: 10.0 }
+  ],
+  hardening_dimension_max: 20.0,
+  exposure_dimension_max: 15.0,
+  exploitability_dimension_max: 25.0,
+  impact_dimension_max: 20.0,
+  threat_intel_dimension_max: 15.0,
+  attack_paths_dimension_max: 10.0,
+  business_criticality_dimension_max: 10.0,
+  per_finding_weights: {
+    HTTP_CSP_MISSING: 0.6,
+    HTTP_CSP_WEAK: 0.5,
+    HTTP_HSTS_MISSING: 0.5,
+    HTTP_HSTS_DUPLICATE: 0.25,
+    HTTP_CLICKJACK_MISSING: 0.45,
+    HTTP_XFO_DUPLICATE: 0.2,
+    HTTP_NOSNIFF_MISSING: 0.35,
+    TLS_PROTOCOL_WEAK: 2.0,
+    TLS_CERT_DEFECT: 1.5,
+    DEFAULT_HARDENING_LOW: 0.4,
+    DEFAULT_HARDENING_MEDIUM: 1.8
+  },
+  exposure_formula: 'min(15.0, round1(reachable_origins * 0.30 + min(4.5, retrieved_2xx_urls * 0.03)))',
+  hardening_formula: 'min(20.0, round1(sum(per_finding_weight[rule_id])))',
+  normalization_formula: 'observed_scope_risk_100 = round1((executed_dimension_sum / executed_dimension_max) * 100); observed_scope_risk_10 = round1(observed_scope_risk_100 / 10)'
+} as const
+
+export const RISK_POLICY_223 = RISK_POLICY_222
+export const CANONICAL_RISK_POLICY = RISK_POLICY_222
+export const RISK_POLICY_SHA256 = sha256HexSync(JSON.stringify(RISK_POLICY_222))
+
+export interface PerFindingRiskContribution {
+  finding_key: string
+  rule_id: keyof typeof RISK_POLICY_222.per_finding_weights
+  cvss_classification: 'HYPOTHETICAL_HARDENING_ESTIMATE' | 'CONFIRMED_VULNERABILITY_CVSS'
+  weight_points: number
+  hostname: string
+}
+
+export interface CanonicalRiskDimension {
+  dimension: string
+  state: string
+  score: number | null
+  max_score: number
+  rationale: string
+}
+
+export interface CanonicalRiskEvaluationResult {
+  status: 'INVALID_ASSESSMENT' | 'INSUFFICIENT_EVIDENCE' | 'EVALUATED_LIMITED_SCOPE'
+  risk_policy_version: string
+  risk_policy_sha256: string
+  total_dimension_max: number
+  overall_risk_index_100: number | null
+  overall_risk_index_10: number | null
+  observed_scope_risk_raw_sum: number | null
+  observed_scope_risk_max_sum: number | null
+  untested_dimensions_count: number
+  overall_security_posture: string
+  post_retest_t1_state: 'NOT_RETESTED' | 'RETEST_VERIFIED'
+  verified_t1_risk_index_10: number | null
+  deterministic_formula_disclosure: {
+    hardening: string
+    exposure: string
+    normalization: string
+  } | null
+  rule_aggregation_summary: Array<{ rule_id: string; count: number; unit_weight: number; subtotal_points: number }>
+  per_finding_contributions: PerFindingRiskContribution[]
+  risk_dimensions_breakdown: CanonicalRiskDimension[]
+}
+
+export function classifyFindingRiskWeight(finding: {
+  finding_key?: string
+  severity?: string
+  proof_state?: string
+  hostname?: string
+}): PerFindingRiskContribution {
+  const key = String(finding.finding_key || '').toUpperCase()
+  const sev = String(finding.severity || 'low').toLowerCase()
+  const proof = String(finding.proof_state || '')
+  const isConfirmedExploit =
+    proof === 'CONFIRMED_ADMIN_AUTH' || proof === 'IMPACT_VERIFIED' || proof === 'RUNTIME_REPRODUCED'
+
+  let ruleId: keyof typeof RISK_POLICY_222.per_finding_weights = 'DEFAULT_HARDENING_LOW'
+  if (key.includes('HTTP-CSP-MISSING')) ruleId = 'HTTP_CSP_MISSING'
+  else if (key.includes('HTTP-CSP-WEAK')) ruleId = 'HTTP_CSP_WEAK'
+  else if (key.includes('HTTP-HSTS-MISSING')) ruleId = 'HTTP_HSTS_MISSING'
+  else if (key.includes('HTTP-HSTS-DUPLICATE')) ruleId = 'HTTP_HSTS_DUPLICATE'
+  else if (key.includes('HTTP-CLICKJACK-MISSING')) ruleId = 'HTTP_CLICKJACK_MISSING'
+  else if (key.includes('HTTP-XFO-DUPLICATE')) ruleId = 'HTTP_XFO_DUPLICATE'
+  else if (key.includes('HTTP-NOSNIFF-MISSING')) ruleId = 'HTTP_NOSNIFF_MISSING'
+  else if (key.includes('TLS-PROTO') || key.includes('TLS-DOWNGRADE')) ruleId = 'TLS_PROTOCOL_WEAK'
+  else if (key.includes('TLS-CERT') || key.includes('TLS-CHAIN')) ruleId = 'TLS_CERT_DEFECT'
+  else if (sev === 'medium') ruleId = 'DEFAULT_HARDENING_MEDIUM'
+
+  return {
+    finding_key: String(finding.finding_key || 'UNKNOWN'),
+    rule_id: ruleId,
+    cvss_classification: isConfirmedExploit ? 'CONFIRMED_VULNERABILITY_CVSS' : 'HYPOTHETICAL_HARDENING_ESTIMATE',
+    weight_points: RISK_POLICY_222.per_finding_weights[ruleId],
+    hostname: String(finding.hostname || '')
+  }
+}
+
+export function computeDeterministicObservedRisk(params: {
+  findings: Array<{ finding_key?: string; severity?: string; proof_state?: string; hostname?: string }>
+  reachableOriginsCount: number
+  retrieved2xxUrlsCount: number
+  executedRetestsCount: number
+}) {
+  const contributions = params.findings.map(classifyFindingRiskWeight)
+  const rawHardeningSum = Number(contributions.reduce((acc, c) => acc + c.weight_points, 0).toFixed(2))
+  const hardeningScore = Number(Math.min(RISK_POLICY_222.hardening_dimension_max, rawHardeningSum).toFixed(1))
+
+  const originTerm = Number((params.reachableOriginsCount * 0.3).toFixed(2))
+  const urlTerm = Number(Math.min(4.5, params.retrieved2xxUrlsCount * 0.03).toFixed(2))
+  const exposureScore = Number(Math.min(RISK_POLICY_222.exposure_dimension_max, originTerm + urlTerm).toFixed(1))
+
+  const executedSum = Number((hardeningScore + exposureScore).toFixed(1))
+  const executedMax = RISK_POLICY_222.hardening_dimension_max + RISK_POLICY_222.exposure_dimension_max // 35.0
+  const risk100 = Number(((executedSum / executedMax) * 100).toFixed(1))
+  const risk10 = Number((risk100 / 10).toFixed(1))
+
+  const byRule = new Map<string, { rule_id: string; count: number; unit_weight: number; subtotal_points: number }>()
+  for (const c of contributions) {
+    const prev = byRule.get(c.rule_id) || { rule_id: c.rule_id, count: 0, unit_weight: c.weight_points, subtotal_points: 0 }
+    prev.count += 1
+    prev.subtotal_points = Number((prev.subtotal_points + c.weight_points).toFixed(2))
+    byRule.set(c.rule_id, prev)
+  }
+
+  return {
+    policy_version: RISK_POLICY_222.policy_version,
+    policy_sha256: RISK_POLICY_SHA256,
+    hardening_score: hardeningScore,
+    hardening_raw_uncapped_sum: rawHardeningSum,
+    hardening_max: RISK_POLICY_222.hardening_dimension_max,
+    exposure_score: exposureScore,
+    exposure_origin_term: originTerm,
+    exposure_url_term: urlTerm,
+    exposure_max: RISK_POLICY_222.exposure_dimension_max,
+    executed_observed_sum: executedSum,
+    executed_max_sum: executedMax,
+    observed_scope_risk_100: risk100,
+    observed_scope_risk_10: risk10,
+    post_retest_t1_state: params.executedRetestsCount > 0 ? ('RETEST_VERIFIED' as const) : ('NOT_RETESTED' as const),
+    post_retest_t1_score_10: params.executedRetestsCount > 0 ? risk10 : null,
+    per_finding_contributions: contributions,
+    rule_aggregation_summary: Array.from(byRule.values()),
+    formula_disclosure: {
+      hardening: `${RISK_POLICY_222.hardening_formula} => min(20.0, ${rawHardeningSum}) = ${hardeningScore}/20.0`,
+      exposure: `${RISK_POLICY_222.exposure_formula} => min(15.0, ${params.reachableOriginsCount}*0.30 [${originTerm}] + min(4.5, ${params.retrieved2xxUrlsCount}*0.03 [${urlTerm}])) = ${exposureScore}/15.0`,
+      normalization: `(${executedSum} / ${executedMax}) * 100 = ${risk100}/100 (${risk10}/10) within executed non-intrusive scope only`
+    }
+  }
+}
+
+function buildUnknownSevenDimensions(reasonPrefix: string): CanonicalRiskDimension[] {
+  return [
+    {
+      dimension: 'Confirmed Exploitability',
+      state: 'NOT_TESTED',
+      score: null,
+      max_score: 25.0,
+      rationale: `${reasonPrefix} — Active exploitation & DAST engines did not execute.`
+    },
+    {
+      dimension: 'Verified Technical Impact',
+      state: 'NOT_TESTED',
+      score: null,
+      max_score: 20.0,
+      rationale: `${reasonPrefix} — Post-exploitation & impact validation did not execute.`
+    },
+    {
+      dimension: 'Observed Hardening & Transport Posture',
+      state: 'NOT_TESTED',
+      score: null,
+      max_score: 20.0,
+      rationale: `${reasonPrefix} — No verified HTTP/TLS control observations recorded.`
+    },
+    {
+      dimension: 'Observed Web/TLS Surface Exposure',
+      state: 'UNKNOWN',
+      score: null,
+      max_score: 15.0,
+      rationale: `${reasonPrefix} — Insufficient evidence to quantify attack surface exposure.`
+    },
+    {
+      dimension: 'Applicable Threat Intelligence (CVEs/KEVs)',
+      state: 'NOT_TESTED',
+      score: null,
+      max_score: 15.0,
+      rationale: `${reasonPrefix} — Service fingerprinting and CVE validation did not execute.`
+    },
+    {
+      dimension: 'Evidence-Backed Attack Paths',
+      state: 'INSUFFICIENT_EVIDENCE',
+      score: null,
+      max_score: 10.0,
+      rationale: `${reasonPrefix} — 0 verified observations available for path correlation.`
+    },
+    {
+      dimension: 'Asset Business Criticality (Context)',
+      state: 'NOT_ASSESSED',
+      score: null,
+      max_score: 10.0,
+      rationale: 'NOT_ASSESSED — No documented business criticality assessment provided.'
+    }
+  ]
+}
+
+export function evaluateCanonicalRiskProfile(params: {
+  scanId: number
+  verifiedObservationsCount: number
+  findings: Array<{ finding_key?: string; severity?: string; proof_state?: string; hostname?: string }>
+  reachableOriginsCount: number
+  retrieved2xxUrlsCount: number
+  executedRetestsCount: number
+  assessmentMode?: string
+}): CanonicalRiskEvaluationResult {
+  // Guard 1: Reject missing or default scan_id <= 0 (AT-002 / AT-009 / AT-010 / AT-011)
+  if (!Number.isFinite(params.scanId) || params.scanId <= 0) {
+    const dims = buildUnknownSevenDimensions('INVALID_ASSESSMENT (Scan ID <= 0)')
+    return {
+      status: 'INVALID_ASSESSMENT',
+      risk_policy_version: RISK_POLICY_222.policy_version,
+      risk_policy_sha256: RISK_POLICY_SHA256,
+      total_dimension_max: RISK_POLICY_222.total_dimension_max,
+      overall_risk_index_100: null,
+      overall_risk_index_10: null,
+      observed_scope_risk_raw_sum: null,
+      observed_scope_risk_max_sum: null,
+      untested_dimensions_count: dims.length,
+      overall_security_posture: 'INVALID_ASSESSMENT (MISSING OR DEFAULT SCAN ID)',
+      post_retest_t1_state: 'NOT_RETESTED',
+      verified_t1_risk_index_10: null,
+      deterministic_formula_disclosure: null,
+      rule_aggregation_summary: [],
+      per_finding_contributions: [],
+      risk_dimensions_breakdown: dims
+    }
+  }
+
+  // Guard 2: Zero verified observations cannot produce a 0/100 score (AT-008 / AT-009 / AT-010)
+  if (!Number.isFinite(params.verifiedObservationsCount) || params.verifiedObservationsCount <= 0) {
+    const dims = buildUnknownSevenDimensions('INSUFFICIENT_EVIDENCE (0 verified observations)')
+    return {
+      status: 'INSUFFICIENT_EVIDENCE',
+      risk_policy_version: RISK_POLICY_222.policy_version,
+      risk_policy_sha256: RISK_POLICY_SHA256,
+      total_dimension_max: RISK_POLICY_222.total_dimension_max,
+      overall_risk_index_100: null,
+      overall_risk_index_10: null,
+      observed_scope_risk_raw_sum: null,
+      observed_scope_risk_max_sum: null,
+      untested_dimensions_count: dims.length,
+      overall_security_posture: 'UNDETERMINED (INSUFFICIENT EVIDENCE — 0 VERIFIED OBSERVATIONS)',
+      post_retest_t1_state: 'NOT_RETESTED',
+      verified_t1_risk_index_10: null,
+      deterministic_formula_disclosure: null,
+      rule_aggregation_summary: [],
+      per_finding_contributions: [],
+      risk_dimensions_breakdown: dims
+    }
+  }
+
+  const detRisk = computeDeterministicObservedRisk({
+    findings: params.findings,
+    reachableOriginsCount: params.reachableOriginsCount,
+    retrieved2xxUrlsCount: params.retrieved2xxUrlsCount,
+    executedRetestsCount: params.executedRetestsCount
+  })
+
+  const medCount = params.findings.filter(f => String(f.severity || '').toLowerCase() === 'medium').length
+  const lowCount = params.findings.filter(f => String(f.severity || '').toLowerCase() === 'low').length
+  const hardeningState = params.findings.length > 0 ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED'
+
+  const dims: CanonicalRiskDimension[] = [
+    {
+      dimension: 'Confirmed Exploitability',
+      state: 'NOT_TESTED',
+      score: null,
+      max_score: 25.0,
+      rationale: 'NOT_TESTED — Active exploitation & DAST engines (EVE, OWASP ZAP, Nuclei) did not execute. Unknown risk is NOT scored as zero.'
+    },
+    {
+      dimension: 'Verified Technical Impact',
+      state: 'NOT_TESTED',
+      score: null,
+      max_score: 20.0,
+      rationale: 'NOT_TESTED — Post-exploitation & impact validation (PEVE, EVE) did not execute. Hardening gaps are scored separately below.'
+    },
+    {
+      dimension: 'Observed Hardening & Transport Posture',
+      state: hardeningState,
+      score: detRisk.hardening_score,
+      max_score: 20.0,
+      rationale:
+        params.findings.length > 0
+          ? `${detRisk.formula_disclosure.hardening} (${medCount} Medium, ${lowCount} Low findings; policy ${detRisk.policy_version}).`
+          : 'ZERO_RISK_OBSERVED within checked HTTP/TLS hardening controls across reachable origins.'
+    },
+    {
+      dimension: 'Observed Web/TLS Surface Exposure',
+      state: params.reachableOriginsCount > 0 ? 'CONFIRMED_RISK' : 'UNKNOWN',
+      score: params.reachableOriginsCount > 0 ? detRisk.exposure_score : null,
+      max_score: 15.0,
+      rationale:
+        params.reachableOriginsCount > 0
+          ? `${detRisk.formula_disclosure.exposure}. Non-HTTP TCP/UDP port surface is NOT_TESTED (Nmap not executed).`
+          : 'UNKNOWN — 0 reachable origins observed during HTTP/TLS execution.'
+    },
+    {
+      dimension: 'Applicable Threat Intelligence (CVEs/KEVs)',
+      state: 'NOT_TESTED',
+      score: null,
+      max_score: 15.0,
+      rationale: 'NOT_TESTED — Active service fingerprinting (Nmap) and CVE template validation (Nuclei) did not execute.'
+    },
+    {
+      dimension: 'Evidence-Backed Attack Paths',
+      state: 'INSUFFICIENT_EVIDENCE',
+      score: null,
+      max_score: 10.0,
+      rationale: 'INSUFFICIENT_EVIDENCE — 0 validated attack paths and 0 correlated exposure clusters supported by non-intrusive observations.'
+    },
+    {
+      dimension: 'Asset Business Criticality (Context)',
+      state: 'NOT_ASSESSED',
+      score: null,
+      max_score: 10.0,
+      rationale: 'NOT_ASSESSED — No documented business criticality assessment provided (kept strictly separate from technical risk).'
+    }
+  ]
+
+  return {
+    status: 'EVALUATED_LIMITED_SCOPE',
+    risk_policy_version: detRisk.policy_version,
+    risk_policy_sha256: detRisk.policy_sha256,
+    total_dimension_max: RISK_POLICY_222.total_dimension_max,
+    overall_risk_index_100: detRisk.observed_scope_risk_100,
+    overall_risk_index_10: detRisk.observed_scope_risk_10,
+    observed_scope_risk_raw_sum: detRisk.executed_observed_sum,
+    observed_scope_risk_max_sum: detRisk.executed_max_sum,
+    untested_dimensions_count: dims.filter(d => d.score === null).length,
+    overall_security_posture: 'UNDETERMINED (INSUFFICIENT ASSESSMENT COVERAGE)',
+    post_retest_t1_state: detRisk.post_retest_t1_state,
+    verified_t1_risk_index_10: detRisk.post_retest_t1_score_10,
+    deterministic_formula_disclosure: detRisk.formula_disclosure,
+    rule_aggregation_summary: detRisk.rule_aggregation_summary,
+    per_finding_contributions: detRisk.per_finding_contributions,
+    risk_dimensions_breakdown: dims
+  }
+}

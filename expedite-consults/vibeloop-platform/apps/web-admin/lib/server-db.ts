@@ -1,0 +1,3437 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { del as delBlob, list as listBlobs, put as putBlob } from '@vercel/blob';
+import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
+import {
+  CaptionCue,
+  generateTimedCaptions,
+  getSoundTrackById,
+  normalizeEmail,
+  normalizeUsername,
+  rankEligibleFeed,
+  TakeawayCardData,
+  usernameKey,
+  validateProfilePatch,
+  validateRegistrationInput,
+} from '@vibeloop/shared';
+import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
+import {
+  mongoDeleteEducationDeck,
+  mongoDeleteEducationMaterial,
+  mongoGetAppState,
+  mongoGetEducationDeckById,
+  mongoGetLiveRoomPresentation,
+  mongoGetRoomClosedAt,
+  mongoGetRoomMeta,
+  mongoListClosedRoomIds,
+  mongoListEducationDecks,
+  mongoListEducationMaterials,
+  mongoRegistryExportAll,
+  mongoRegistryFindByEmail,
+  mongoRegistryUpdateUser,
+  mongoRegistryUpsertUser,
+  mongoRegistryUsernameTaken,
+  mongoSaveAppState,
+  mongoSaveEducationDeck,
+  mongoSaveEducationMaterial,
+  mongoSaveLiveRoomPresentation,
+  mongoSaveRoomMeta,
+  mongoSetRoomClosedState,
+} from './mongodb-live';
+
+const DATA_DIR = process.env.VERCEL
+  ? join(tmpdir(), 'vibeloop-data')
+  : existsSync(join(process.cwd(), 'vibeloop-platform'))
+  ? join(process.cwd(), 'vibeloop-platform', '.data')
+  : join(process.cwd(), '.data');
+export const UPLOADS_DIR = join(DATA_DIR, 'uploads');
+const DB_FILE = join(DATA_DIR, 'dev-db.json');
+const SESSION_SECRET = process.env.SUPABASE_JWT_SECRET || 'vibeloop-sprint2-local-hmac-secret-2026';
+export const SESSION_COOKIE_NAME = 'vibeloop_session';
+
+export interface StoredUser {
+  id: string;
+  email: string;
+  passwordHash: string;
+  role: 'user' | 'moderator' | 'admin';
+  status: 'active' | 'suspended' | 'pending_deletion' | 'deleted';
+  emailVerified: boolean;
+  verificationCode?: string;
+  resetCode?: string;
+  createdAt: string;
+  deletedAt?: string;
+}
+
+export interface StoredProfile {
+  userId: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarColor: string;
+  avatarUrl?: string | null;
+  privacy: 'public' | 'private';
+  onboardingTags: string[];
+  notInterestedVideoIds?: string[];
+  hiddenCreatorIds?: string[];
+  mutedCreatorIds?: string[];
+  followersCount: number;
+  followingCount: number;
+  coinBalance?: number;
+  updatedAt: string;
+}
+
+export interface StoredVideo {
+  id: string;
+  creatorId: string;
+  caption: string;
+  hashtags: string[];
+  visibility: 'public' | 'followers_only' | 'private';
+  status: 'published' | 'unpublished' | 'held_for_review' | 'removed';
+  duration: number;
+  videoUrl?: string | null;
+  shareMp4Url?: string | null;
+  shareWatermarkVersion?: number;
+  shareBorderStyle?: string | null;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
+  trimStart?: number;
+  trimEnd?: number;
+  coverUrl?: string | null;
+  coverTimeSec?: number;
+  filterPreset?: VideoFilterPreset;
+  effectsConfig?: VideoEffectsConfig | null;
+  textOverlay?: {
+    text: string;
+    style: 'pill' | 'neon' | 'outline';
+    position: 'top' | 'center' | 'bottom';
+    color: string;
+  } | null;
+  voiceoverUrl?: string | null;
+  voiceoverVolume?: number;
+  originalVolume?: number;
+  soundTrackId?: string;
+  captions?: CaptionCue[];
+  duetOfVideoId?: string | null;
+  duetLayout?: 'split_50_50' | 'pip_corner' | null;
+  replyToComment?: {
+    commentId: string;
+    authorUsername: string;
+    excerpt: string;
+  } | null;
+  broadcastMode?: 'short' | 'segment' | 'tv_broadcast';
+  duetsCount?: number;
+  takeawayCard?: TakeawayCardData | null;
+  hue1: number;
+  hue2: number;
+  viewsCount: number;
+  completionRate: number;
+  likesCount: number;
+  commentsCount: number;
+  bookmarksCount: number;
+  sharesCount: number;
+  publishedAt: string;
+}
+
+export interface StoredDraft {
+  id: string;
+  creatorId: string;
+  caption: string;
+  spokenTranscript: string;
+  visibility: 'public' | 'followers_only' | 'private';
+  broadcastMode: 'short' | 'segment' | 'tv_broadcast';
+  duration: number;
+  videoUrl: string;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
+  trimStart: number;
+  trimEnd: number;
+  coverUrl?: string | null;
+  coverTimeSec?: number;
+  filterPreset?: VideoFilterPreset;
+  effectsConfig?: VideoEffectsConfig | null;
+  textOverlay?: {
+    text: string;
+    style: 'pill' | 'neon' | 'outline';
+    position: 'top' | 'center' | 'bottom';
+    color: string;
+  } | null;
+  voiceoverUrl?: string | null;
+  voiceoverVolume?: number;
+  originalVolume?: number;
+  soundTrackId?: string;
+  takeawayCard?: TakeawayCardData | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredPlaylist {
+  id: string;
+  creatorId: string;
+  title: string;
+  description: string;
+  videoIds: string[];
+  visibility: 'public' | 'private';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const PODCAST_CATEGORIES = [
+  'Tech & AI',
+  'News & Politics',
+  'Culture & Music',
+  'Business & Startups',
+  'Education',
+  'Comedy & Lifestyle',
+] as const;
+
+export type PodcastCategory = (typeof PODCAST_CATEGORIES)[number];
+
+export interface StoredPodcastChapter {
+  timeSec: number;
+  title: string;
+}
+
+export interface StoredPodcastComment {
+  id: string;
+  authorId: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorAvatarColor: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface StoredPodcastEpisode {
+  id: string;
+  creatorId: string;
+  creatorUsername: string;
+  creatorDisplayName: string;
+  creatorAvatarColor: string;
+  creatorAvatarUrl?: string | null;
+  showTitle: string;
+  episodeNumber: number;
+  title: string;
+  description: string;
+  category: PodcastCategory;
+  mediaKind: 'audio' | 'video';
+  mediaUrl?: string | null;
+  shareMp4Url?: string | null;
+  shareSizeBytes?: number | null;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
+  coverUrl?: string | null;
+  accentHue: number;
+  durationSec: number;
+  chapters: StoredPodcastChapter[];
+  playsCount: number;
+  likesCount: number;
+  likedByUserIds: string[];
+  comments: StoredPodcastComment[];
+  publishedAt: string;
+  updatedAt: string;
+}
+
+export type InviteKind =
+  | 'platform_join'
+  | 'live_tv_guest'
+  | 'live_tv_watch'
+  | 'video_watch'
+  | 'podcast_episode';
+
+export type InviteTemplateTone = 'vip_invite' | 'press_briefing' | 'creator_collab';
+
+export type EmailProviderType =
+  | 'gmail_smtp'
+  | 'custom_smtp'
+  | 'resend'
+  | 'sendgrid'
+  | 'brevo'
+  | 'webhook';
+
+export interface StoredEmailProviderSettings {
+  ownerId: string;
+  provider: EmailProviderType;
+  apiKey: string;
+  fromName: string;
+  fromEmail: string;
+  replyTo?: string;
+  webhookUrl?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  updatedAt: string;
+}
+
+export interface StoredEmailInvite {
+  id: string;
+  code: string;
+  batchId: string;
+  senderId: string | null;
+  senderUsername: string;
+  senderDisplayName: string;
+  senderAvatarColor: string;
+  senderEmail?: string | null;
+  recipientEmail?: string | null;
+  recipientName?: string | null;
+  inviteKind: InviteKind;
+  templateTone: InviteTemplateTone;
+  subject: string;
+  headline: string;
+  personalMessage: string;
+  targetPath: string;
+  targetLabel: string;
+  entityId?: string | null;
+  coverImageUrl?: string | null;
+  deliveryChannel: 'copied_rich' | 'copied_text' | 'mail_client' | 'sent_api' | 'created';
+  providerUsed?: string | null;
+  providerMessageId?: string | null;
+  providerEvent?: string | null;
+  deliveryError?: string | null;
+  status: 'sent' | 'opened' | 'rsvp_yes' | 'accepted' | 'revoked';
+  opensCount: number;
+  firstOpenedAt?: string | null;
+  rsvpName?: string | null;
+  rsvpEmail?: string | null;
+  rsvpNote?: string | null;
+  rsvpAt?: string | null;
+  acceptedByUserId?: string | null;
+  acceptedByUsername?: string | null;
+  acceptedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SlideThemeId = 'expedite_dark' | 'academic_slate' | 'clean_white' | 'chalkboard';
+
+export interface SlideItem {
+  id: string;
+  index: number;
+  kind: 'image' | 'composed' | 'whiteboard';
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  bullets?: string[];
+  notes?: string;
+  imageUrl?: string | null;
+  codeOrFormula?: string;
+}
+
+export interface StoredSlideDeck {
+  id: string;
+  roomId?: string | null;
+  ownerId?: string | null;
+  ownerName: string;
+  title: string;
+  sourceKind: 'pdf' | 'pptx' | 'images' | 'builder';
+  sourceFileUrl?: string | null;
+  sourceFileName?: string | null;
+  allowDownload: boolean;
+  theme: SlideThemeId;
+  slides: SlideItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredEducationMaterial {
+  id: string;
+  roomId: string;
+  ownerId?: string | null;
+  uploadedBy: string;
+  title: string;
+  description?: string;
+  category: 'slide_deck' | 'study_guide' | 'worksheet' | 'dataset' | 'reference_link';
+  fileUrl: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface AnnotationStrokePoint {
+  x: number; // Normalized 0..1 relative to slide rect
+  y: number; // Normalized 0..1 relative to slide rect
+}
+
+export interface AnnotationStroke {
+  id: string;
+  tool: 'pen' | 'highlighter';
+  color: string;
+  width: number;
+  points: AnnotationStrokePoint[];
+}
+
+export type SlideLayoutMode = 'slide_cinema' | 'slide_fullscreen' | 'screen_news_desk';
+export type SlideViewFitMode = 'auto' | 'fit_width' | 'contain';
+
+export interface LiveRoomPresentationState {
+  roomId: string;
+  presentingActive: boolean;
+  allowGuestPresent: boolean;
+  presenterRole: 'host' | 'guest';
+  presenterName: string;
+  activeDeck: StoredSlideDeck | null;
+  currentSlideIndex: number;
+  slideLayoutMode: SlideLayoutMode;
+  viewFitMode?: SlideViewFitMode;
+  zoom?: number;
+  panX?: number;
+  panY?: number;
+  strokesBySlide: Record<number, AnnotationStroke[]>;
+  updatedAt: string;
+}
+
+export interface DevDatabase {
+  users: StoredUser[];
+  profiles: StoredProfile[];
+  videos: StoredVideo[];
+  drafts?: StoredDraft[];
+  playlists?: StoredPlaylist[];
+  podcastEpisodes?: StoredPodcastEpisode[];
+  emailInvites?: StoredEmailInvite[];
+  emailSettings?: Record<string, StoredEmailProviderSettings>;
+  follows: Array<{ followerId: string; followedId: string }>;
+  likes: Array<{ userId: string; videoId: string }>;
+  bookmarks: Array<{ userId: string; videoId: string }>;
+  comments: Array<{
+    id: string;
+    videoId: string;
+    authorId: string;
+    authorUsername?: string;
+    authorDisplayName?: string;
+    authorAvatarColor?: string;
+    authorAvatarUrl?: string | null;
+    parentId?: string | null;
+    body: string;
+    slideBadge?: string | null;
+    likesCount?: number;
+    likedBy?: string[];
+    status?: 'visible' | 'removed';
+    createdAt: string;
+  }>;
+  notifications?: Array<{
+    id: string;
+    recipientId: string;
+    actorId: string | null;
+    type: 'like' | 'comment' | 'reply' | 'mention' | 'follow' | 'tip' | 'duet' | 'moderation_notice';
+    entityId?: string;
+    message: string;
+    readAt?: string | null;
+    createdAt: string;
+  }>;
+  tips?: Array<{
+    id: string;
+    senderId: string;
+    recipientId: string;
+    videoId?: string;
+    tierId: string;
+    coins: number;
+    note?: string;
+    createdAt: string;
+  }>;
+  blocks: Array<{ blockerId: string; blockedId: string }>;
+  reports: Array<{
+    id: string;
+    reporterId: string;
+    targetType: 'video' | 'comment' | 'user';
+    targetId: string;
+    reason: string;
+    status: 'open' | 'resolved_removed' | 'resolved_restricted' | 'dismissed';
+    createdAt: string;
+  }>;
+  auditLogs: Array<{
+    id: string;
+    actorId: string;
+    actorHandle: string;
+    action: string;
+    resourceType: string;
+    resourceId: string;
+    reason: string;
+    createdAt: string;
+  }>;
+}
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const derived = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [salt, keyHex] = stored.split(':');
+  if (!salt || !keyHex) return false;
+  const derived = scryptSync(password, salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  return derived.length === keyBuf.length && timingSafeEqual(derived, keyBuf);
+}
+
+export interface SessionClaims {
+  sid: string;
+  iat: number;
+  sub: string;
+  role: string;
+  email?: string;
+  username?: string;
+  displayName?: string;
+  avatarColor?: string;
+}
+
+const localRevokedSessionIds = new Set<string>();
+
+export function createSessionToken(
+  userId: string,
+  role: string,
+  meta?: {
+    email?: string;
+    username?: string;
+    displayName?: string;
+    avatarColor?: string;
+    sid?: string;
+  }
+): string {
+  const iat = Date.now();
+  const exp = iat + 7 * 24 * 60 * 60 * 1000; // 7-day session expiration (AUTH-02)
+  const sid = meta?.sid || `sess_${randomUUID()}_${randomBytes(8).toString('hex')}`;
+  const payload = Buffer.from(
+    JSON.stringify({
+      sid,
+      iat,
+      sub: userId,
+      role,
+      email: meta?.email,
+      username: meta?.username,
+      displayName: meta?.displayName,
+      avatarColor: meta?.avatarColor,
+      exp,
+    })
+  ).toString('base64url');
+  const sig = createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function createSignedPayload(data: Record<string, any>, ttlMs = 30 * 60 * 1000): string {
+  const payload = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + ttlMs })).toString('base64url');
+  const sig = createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifySignedPayload<T = any>(token?: string | null): T | null {
+  if (!token || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expected = createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed as T;
+  } catch {
+    return null;
+  }
+}
+
+export function verifySessionToken(token?: string | null): SessionClaims | null {
+  const parsed = verifySignedPayload<any>(token);
+  if (!parsed?.sub) return null;
+  const sid =
+    typeof parsed.sid === 'string' && parsed.sid
+      ? parsed.sid
+      : `legacy_${createHmac('sha256', SESSION_SECRET).update(String(token)).digest('hex').slice(0, 24)}`;
+  if (localRevokedSessionIds.has(sid)) return null;
+  return {
+    sid,
+    iat: Number(parsed.iat || 0),
+    sub: parsed.sub,
+    role: parsed.role || 'user',
+    email: parsed.email,
+    username: parsed.username,
+    displayName: parsed.displayName,
+    avatarColor: parsed.avatarColor,
+  };
+}
+
+/**
+ * Ensures an HMAC-authenticated user & profile exist on the current serverless worker instance,
+ * strictly isolated by unique `session.sub` so two users can never share or collide on an account.
+ */
+export function ensureSessionAccount(
+  db: DevDatabase,
+  session?: SessionClaims | null
+): { user: StoredUser; profile: StoredProfile } | null {
+  if (!session?.sub) return null;
+  let user = db.users.find((u) => u.id === session.sub);
+  let profile = db.profiles.find((p) => p.userId === session.sub);
+  const now = new Date().toISOString();
+  let mutated = false;
+
+  if (!user) {
+    const candidateEmail = session.email
+      ? normalizeEmail(session.email)
+      : `creator-${session.sub.slice(0, 8)}@vibeloop.app`;
+    const emailTakenByOther = db.users.some(
+      (u) => u.id !== session.sub && normalizeEmail(u.email) === candidateEmail
+    );
+    user = {
+      id: session.sub,
+      email: emailTakenByOther
+        ? `user-${session.sub.slice(0, 12)}@vibeloop.app`
+        : candidateEmail,
+      passwordHash: '',
+      role: session.role === 'admin' || session.role === 'moderator' ? session.role : 'user',
+      status: 'active',
+      emailVerified: true,
+      createdAt: now,
+    };
+    db.users.push(user);
+    mutated = true;
+  }
+
+  if (!profile) {
+    const baseHandle =
+      session.username ||
+      (user.email ? user.email.split('@')[0].replace(/[^a-zA-Z0-9_.]/g, '') : '') ||
+      `creator_${session.sub.slice(0, 6)}`;
+    let safeHandle = baseHandle.slice(0, 28) || `creator_${session.sub.slice(0, 6)}`;
+    if (
+      db.profiles.some(
+        (p) => p.userId !== session.sub && p.username.toLowerCase() === safeHandle.toLowerCase()
+      )
+    ) {
+      safeHandle = `${safeHandle.slice(0, 22)}_${session.sub.slice(0, 5)}`;
+    }
+    profile = {
+      userId: session.sub,
+      username: safeHandle,
+      displayName: session.displayName || safeHandle || 'Creator',
+      bio: '',
+      avatarColor: session.avatarColor || '#7466F5',
+      privacy: 'public',
+      onboardingTags: ['design', 'microlearning', 'filmmaking'],
+      followersCount: 0,
+      followingCount: 0,
+      coinBalance: 1500,
+      updatedAt: now,
+    };
+    db.profiles.push(profile);
+    mutated = true;
+  }
+
+  if (mutated) {
+    try {
+      writeDb(db);
+    } catch {}
+  }
+
+  if (user.status !== 'active') return null;
+  return { user, profile };
+}
+
+function createInitialSeed(): DevDatabase {
+  const uAdmin = '00000000-0000-4000-8000-000000000001';
+  const uAlex = '00000000-0000-4000-8000-000000000002';
+  const uMaya = '00000000-0000-4000-8000-000000000003';
+  const uNora = '00000000-0000-4000-8000-000000000004';
+  const uKenji = '00000000-0000-4000-8000-000000000005';
+  const now = new Date().toISOString();
+
+  return {
+    users: [
+      {
+        id: uAdmin,
+        email: 'admin@vibeloop.app',
+        passwordHash: hashPassword('AdminPass99'),
+        role: 'admin',
+        status: 'active',
+        emailVerified: true,
+        createdAt: now,
+      },
+      {
+        id: uAlex,
+        email: 'alex@vibeloop.app',
+        passwordHash: hashPassword('CreatorPass99'),
+        role: 'user',
+        status: 'active',
+        emailVerified: true,
+        createdAt: now,
+      },
+      {
+        id: uMaya,
+        email: 'maya@vibeloop.app',
+        passwordHash: hashPassword('CreatorPass99'),
+        role: 'user',
+        status: 'active',
+        emailVerified: true,
+        createdAt: now,
+      },
+      {
+        id: uNora,
+        email: 'nora@vibeloop.app',
+        passwordHash: hashPassword('CreatorPass99'),
+        role: 'user',
+        status: 'active',
+        emailVerified: true,
+        createdAt: now,
+      },
+      {
+        id: uKenji,
+        email: 'kenji@vibeloop.app',
+        passwordHash: hashPassword('CreatorPass99'),
+        role: 'user',
+        status: 'active',
+        emailVerified: true,
+        createdAt: now,
+      },
+    ],
+    profiles: [
+      {
+        userId: uAdmin,
+        username: 'staff_admin',
+        displayName: 'VibeLoop Trust & Safety',
+        bio: 'Platform operations & community safety moderator.',
+        avatarColor: '#A3E635',
+        avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=180&q=80',
+        privacy: 'public',
+        onboardingTags: ['microlearning', 'design', 'filmmaking'],
+        followersCount: 0,
+        followingCount: 0,
+        updatedAt: now,
+      },
+      {
+        userId: uAlex,
+        username: 'alex_builds',
+        displayName: 'Alex Rivera',
+        bio: 'Building short-form creative tech & community stories.',
+        avatarColor: '#A3E635',
+        avatarUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
+        privacy: 'public',
+        onboardingTags: ['design', 'microlearning', 'filmmaking', 'culinary'],
+        followersCount: 0,
+        followingCount: 0,
+        updatedAt: now,
+      },
+      {
+        userId: uMaya,
+        username: 'maya_motion',
+        displayName: 'Maya Lin',
+        bio: 'Cinematographer • 60s lighting & storytelling lessons.',
+        avatarColor: '#22D3EE',
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
+        privacy: 'public',
+        onboardingTags: ['filmmaking', 'cinematic'],
+        followersCount: 0,
+        followingCount: 0,
+        updatedAt: now,
+      },
+      {
+        userId: uNora,
+        username: 'studio_nora',
+        displayName: 'Nora Vance',
+        bio: 'Product Designer sharing bite-sized UI/UX teardowns.',
+        avatarColor: '#8B5CF6',
+        avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
+        privacy: 'public',
+        onboardingTags: ['design', 'microlearning'],
+        followersCount: 0,
+        followingCount: 0,
+        updatedAt: now,
+      },
+      {
+        userId: uKenji,
+        username: 'chef_kenji',
+        displayName: 'Kenji Sato',
+        bio: '45-second weeknight pantry meals & knife skills.',
+        avatarColor: '#F43F5E',
+        avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80',
+        privacy: 'public',
+        onboardingTags: ['culinary', 'microlearning'],
+        followersCount: 0,
+        followingCount: 0,
+        updatedAt: now,
+      },
+    ],
+    videos: [
+      {
+        id: 'vid-101',
+        creatorId: uMaya,
+        caption: '3 smartphone lighting tricks that instantly upgrade your 9:16 clips #filmmaking #behindthescenes',
+        hashtags: ['filmmaking', 'behindthescenes'],
+        visibility: 'public',
+        status: 'published',
+        duration: 38,
+        hue1: 198,
+        hue2: 278,
+        viewsCount: 0,
+        completionRate: 0,
+        likesCount: 0,
+        commentsCount: 2,
+        bookmarksCount: 0,
+        sharesCount: 0,
+        publishedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'vid-102',
+        creatorId: uKenji,
+        caption: 'Crispy 45-second chili garlic noodles from pantry staples #culinary #microlearning',
+        hashtags: ['culinary', 'microlearning'],
+        visibility: 'public',
+        status: 'published',
+        duration: 45,
+        hue1: 16,
+        hue2: 342,
+        viewsCount: 0,
+        completionRate: 0,
+        likesCount: 0,
+        commentsCount: 0,
+        bookmarksCount: 0,
+        sharesCount: 0,
+        publishedAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'vid-103',
+        creatorId: uNora,
+        caption: 'Designing thumb-friendly mobile navigation in under 60 seconds #design #microlearning',
+        hashtags: ['design', 'microlearning'],
+        visibility: 'public',
+        status: 'published',
+        duration: 52,
+        hue1: 152,
+        hue2: 215,
+        viewsCount: 0,
+        completionRate: 0,
+        likesCount: 0,
+        commentsCount: 0,
+        bookmarksCount: 0,
+        sharesCount: 0,
+        publishedAt: new Date(Date.now() - 1 * 3600 * 1000).toISOString(),
+      },
+    ],
+    follows: [
+      { followerId: uAlex, followedId: uMaya },
+      { followerId: uAlex, followedId: uNora },
+    ],
+    likes: [{ userId: uAlex, videoId: 'vid-102' }],
+    bookmarks: [{ userId: uAlex, videoId: 'vid-101' }],
+    comments: [
+      {
+        id: 'c-1',
+        videoId: 'vid-101',
+        authorId: uNora,
+        body: 'Bouncing a desk lamp off a white wall works every single time!',
+        createdAt: new Date(Date.now() - 3600 * 1000).toISOString(),
+      },
+      {
+        id: 'c-2',
+        videoId: 'vid-101',
+        authorId: uMaya,
+        body: '100% — soft diffused key light with zero gear budget.',
+        createdAt: new Date(Date.now() - 1800 * 1000).toISOString(),
+      },
+    ],
+    blocks: [],
+    reports: [
+      {
+        id: 'rep-901',
+        reporterId: uNora,
+        targetType: 'video',
+        targetId: 'vid-102',
+        reason: 'Automated check: verify recipe safety disclaimer',
+        status: 'open',
+        createdAt: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+      },
+    ],
+    auditLogs: [
+      {
+        id: 'aud-1',
+        actorId: uAdmin,
+        actorHandle: '@staff_admin',
+        action: 'approve',
+        resourceType: 'video',
+        resourceId: 'vid-101',
+        reason: 'Initial creator seed verification passed',
+        createdAt: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+      },
+    ],
+  };
+}
+
+function getDefaultCreatorAvatarUrl(username: string): string {
+  const key = String(username || 'creator').toLowerCase().replace(/^@/, '');
+  const CURATED_AVATARS: Record<string, string> = {
+    kasiedu: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80',
+    maya_motion: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
+    studio_nora: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
+    chef_kenji: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=180&q=80',
+    alex_builds: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
+    staff_admin: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=180&q=80',
+    dr_kwame_ai: 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&w=180&q=80',
+    david_cloudops: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=180&q=80',
+    elena_finlab: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=180&q=80',
+    marcus_sound: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=180&q=80',
+    zara_architect: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=180&q=80',
+    jordan_kicks: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=180&q=80',
+    sofia_style: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=180&q=80',
+    bazaar_official: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=180&q=80',
+    sphera_bazaar: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=180&q=80',
+  };
+  if (CURATED_AVATARS[key]) return CURATED_AVATARS[key];
+  const PORTRAIT_POOL = [
+    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=180&q=80',
+    'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=180&q=80',
+  ];
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return PORTRAIT_POOL[hash % PORTRAIT_POOL.length];
+}
+
+function getDefaultCreatorAvatarColor(username: string, existing?: string | null): string {
+  if (existing && existing.trim() && existing !== '#1C2030') return existing;
+  const COLORS = ['#21C9B7', '#7466F5', '#F43F5E', '#A3E635', '#22D3EE', '#F59E0B', '#EC4899', '#8B5CF6'];
+  let hash = 0;
+  const key = String(username || 'creator').toLowerCase();
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 33 + key.charCodeAt(i)) >>> 0;
+  }
+  return COLORS[hash % COLORS.length];
+}
+
+function isSyntheticStressTestEntry(username?: string | null, caption?: string | null): boolean {
+  const u = String(username || '').trim();
+  const c = String(caption || '').trim();
+  if (/^st_\d+/i.test(u) || /^stress_test/i.test(u)) return true;
+  if (/^stress\s+\d+$/i.test(c)) return true;
+  return false;
+}
+
+function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
+  if (!Array.isArray(parsed.notifications)) {
+    parsed.notifications = [];
+  }
+  if (!Array.isArray(parsed.tips)) {
+    parsed.tips = [];
+  }
+  if (!Array.isArray(parsed.drafts)) {
+    parsed.drafts = [];
+  }
+  if (!Array.isArray(parsed.playlists)) {
+    parsed.playlists = [];
+  }
+
+  // Filter out automated synthetic stress-test accounts (`@st_37894_*`, caption `"stress 37894"`) so they don't pollute the creator ring strip
+  const stressUserIds = new Set<string>();
+  for (const p of parsed.profiles) {
+    if (isSyntheticStressTestEntry(p.username, null)) {
+      stressUserIds.add(p.userId);
+    }
+  }
+  if (stressUserIds.size > 0 || parsed.videos.some((v) => isSyntheticStressTestEntry(null, v.caption))) {
+    parsed.videos = parsed.videos.filter(
+      (v) => !stressUserIds.has(v.creatorId) && !isSyntheticStressTestEntry(null, v.caption)
+    );
+  }
+
+  for (const p of parsed.profiles) {
+    if (typeof p.coinBalance !== 'number') {
+      p.coinBalance = 1500;
+    }
+    if (!p.avatarUrl) {
+      p.avatarUrl = getDefaultCreatorAvatarUrl(p.username);
+    }
+    p.avatarColor = getDefaultCreatorAvatarColor(p.username, p.avatarColor);
+    if (!Array.isArray(p.notInterestedVideoIds)) p.notInterestedVideoIds = [];
+    if (!Array.isArray(p.hiddenCreatorIds)) p.hiddenCreatorIds = [];
+    if (!Array.isArray(p.mutedCreatorIds)) p.mutedCreatorIds = [];
+  }
+
+  // Upgrade legacy bokeh/placeholder/missing-URL clips to real 720p HD MP4 video streams
+  const LEGACY_VIDEO_UPGRADES: Record<
+    string,
+    { videoUrl: string; coverUrl: string; caption?: string; hashtags?: string[]; duration?: number }
+  > = {
+    'vid-sample-1171': {
+      videoUrl: 'https://assets.mixkit.co/videos/40031/40031-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=640&q=80',
+      caption: 'Neon Studio Choreography & RGB Key-Light Framing ✨ #filmmaking #music #dance #design',
+      hashtags: ['filmmaking', 'music', 'dance', 'design'],
+      duration: 28,
+    },
+    'vid-101': {
+      videoUrl: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=640&q=80',
+      caption: 'Sintel — Official Open Movie HD Cinema Trailer & 3-Point Lighting Breakdown 🎬 #filmmaking #cinematic #behindthescenes',
+      hashtags: ['filmmaking', 'cinematic', 'behindthescenes'],
+      duration: 52,
+    },
+    'vid-102': {
+      videoUrl: 'https://assets.mixkit.co/videos/42466/42466-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=640&q=80',
+      caption: 'Executive Chef Gourmet Plating & Crispy 45-Second Chili Garlic Noodles 🍳 #culinary #food #chef #microlearning',
+      hashtags: ['culinary', 'food', 'chef', 'microlearning'],
+      duration: 32,
+    },
+    'vid-103': {
+      videoUrl: 'https://assets.mixkit.co/videos/308/308-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=640&q=80',
+      caption: 'Designing Thumb-Friendly Mobile Interfaces & Full-Stack AI Coding Flow 💻 #design #tech #ai #microlearning',
+      hashtags: ['design', 'tech', 'ai', 'microlearning'],
+      duration: 30,
+    },
+    'vid-sample-34563': {
+      videoUrl: 'https://assets.mixkit.co/videos/4344/4344-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=640&q=80',
+      caption: 'Live DJ Festival Set & Spatial Audio Mastering at Midnight 🎧 #music #audio #dj #nightlife',
+      hashtags: ['music', 'audio', 'dj', 'nightlife'],
+      duration: 26,
+    },
+    'vid-sample-4881': {
+      videoUrl: 'https://assets.mixkit.co/videos/43548/43548-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1517649763962-0c623266013b?auto=format&fit=crop&w=640&q=80',
+      caption: 'Explosive Court Crossover & 60fps Basketball Footwork Breakdown 🏀 #sports #basketball #athlete #training',
+      hashtags: ['sports', 'basketball', 'athlete', 'training'],
+      duration: 24,
+    },
+    'vid-sample-1166': {
+      videoUrl: 'https://assets.mixkit.co/videos/44472/44472-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=640&q=80',
+      caption: 'Golden Hour Coastal Adventure & Sunset Travel B-Roll 🌊 #travel #ocean #dailylife #cinematic',
+      hashtags: ['travel', 'ocean', 'dailylife', 'cinematic'],
+      duration: 25,
+    },
+    'vid-sample-4120': {
+      videoUrl: 'https://media.w3.org/2010/05/bunny/trailer.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1527224857830-43a7acc85260?auto=format&fit=crop&w=640&q=80',
+      caption: 'Big Buck Bunny — Open Studio Animation & Comedy Short 🐰😂 #comedy #animation #funny #filmmaking',
+      hashtags: ['comedy', 'animation', 'funny', 'filmmaking'],
+      duration: 33,
+    },
+    'vid-726': {
+      videoUrl: 'https://assets.mixkit.co/videos/34487/34487-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=640&q=80',
+    },
+  };
+
+  for (const v of parsed.videos) {
+    const upg = LEGACY_VIDEO_UPGRADES[v.id];
+    if (upg) {
+      v.videoUrl = upg.videoUrl;
+      v.coverUrl = upg.coverUrl;
+      if (upg.caption) v.caption = upg.caption;
+      if (upg.hashtags) v.hashtags = upg.hashtags;
+      if (upg.duration) v.duration = upg.duration;
+    } else if (!v.videoUrl) {
+      v.videoUrl = 'https://assets.mixkit.co/videos/41576/41576-720.mp4';
+    }
+  }
+
+  // Ensure curated starter showcase videos exist so For You & Explore always play rich, real HD videos out of the box
+  const uAlex = parsed.users.find((u) => u.email === 'alex@vibeloop.app')?.id || '00000000-0000-4000-8000-000000000002';
+  const uMaya = parsed.users.find((u) => u.email === 'maya@vibeloop.app')?.id || '00000000-0000-4000-8000-000000000003';
+  const uNora = parsed.users.find((u) => u.email === 'nora@vibeloop.app')?.id || '00000000-0000-4000-8000-000000000004';
+  const uKenji = parsed.users.find((u) => u.email === 'kenji@vibeloop.app')?.id || '00000000-0000-4000-8000-000000000005';
+
+  const STARTER_SHOWCASE_VIDEOS: Array< Partial<StoredVideo> & { id: string; creatorId: string; caption: string; videoUrl: string } > = [
+    // 1. High-Energy Music, Dance & Street Culture
+    {
+      id: 'vid-starter-01',
+      creatorId: uMaya,
+      caption: 'Afrobeats & Neon Studio Dance Challenge — Full 30s Choreography 🔥💃 #dance #music #afrobeats #viral',
+      hashtags: ['dance', 'music', 'afrobeats', 'viral'],
+      videoUrl: 'https://assets.mixkit.co/videos/40031/40031-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=640&q=80',
+      duration: 28,
+      hue1: 315,
+      hue2: 245,
+      viewsCount: 14820,
+      completionRate: 0.96,
+      likesCount: 4842,
+      bookmarksCount: 912,
+      sharesCount: 495,
+      soundTrackId: 'trk-cyber',
+    },
+    {
+      id: 'vid-starter-02',
+      creatorId: uNora,
+      caption: 'Live Midnight DJ Drop & Crowd Bass Reaction in the Club 🎧🔊 #music #dj #nightlife #audio',
+      hashtags: ['music', 'dj', 'nightlife', 'audio'],
+      videoUrl: 'https://assets.mixkit.co/videos/4344/4344-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=640&q=80',
+      duration: 28,
+      hue1: 268,
+      hue2: 198,
+      viewsCount: 9910,
+      completionRate: 0.94,
+      likesCount: 3540,
+      bookmarksCount: 728,
+      sharesCount: 342,
+      soundTrackId: 'trk-cyber',
+    },
+    {
+      id: 'vid-starter-03',
+      creatorId: uMaya,
+      caption: 'Freestyle Street Dance Cypher under City Lights ⚡🕺 #dance #streetculture #hiphop #music',
+      hashtags: ['dance', 'streetculture', 'hiphop', 'music'],
+      videoUrl: 'https://assets.mixkit.co/videos/40032/40032-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=640&q=80',
+      duration: 26,
+      hue1: 285,
+      hue2: 210,
+      viewsCount: 8420,
+      completionRate: 0.93,
+      likesCount: 2980,
+      bookmarksCount: 640,
+      sharesCount: 290,
+      soundTrackId: 'trk-cyber',
+    },
+
+    // 2. Comedy Sketches, Relatable POVs & Street Interviews
+    {
+      id: 'vid-starter-04',
+      creatorId: uAlex,
+      caption: 'Street Trivia Challenge: Name 3 Countries in 5 Seconds to Win $50! 🎤😂 #comedy #streetinterview #trivia #viral',
+      hashtags: ['comedy', 'streetinterview', 'trivia', 'viral'],
+      videoUrl: 'https://assets.mixkit.co/videos/48883/48883-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1527224857830-43a7acc85260?auto=format&fit=crop&w=640&q=80',
+      duration: 29,
+      hue1: 38,
+      hue2: 330,
+      viewsCount: 19240,
+      completionRate: 0.97,
+      likesCount: 6420,
+      bookmarksCount: 1240,
+      sharesCount: 820,
+      soundTrackId: 'trk-lofi',
+    },
+    {
+      id: 'vid-starter-05',
+      creatorId: uNora,
+      caption: 'POV: When the client asks for "one tiny change" at 4:59 PM on Friday 😭💻 #comedy #pov #worklife #funny',
+      hashtags: ['comedy', 'pov', 'worklife', 'funny'],
+      videoUrl: 'https://assets.mixkit.co/videos/48884/48884-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=640&q=80',
+      duration: 27,
+      hue1: 42,
+      hue2: 315,
+      viewsCount: 12650,
+      completionRate: 0.95,
+      likesCount: 4190,
+      bookmarksCount: 880,
+      sharesCount: 510,
+      soundTrackId: 'trk-lofi',
+    },
+    {
+      id: 'vid-starter-06',
+      creatorId: uNora,
+      caption: 'Big Buck Bunny — Open Studio Animation & Comedy Short 🐰😂 #comedy #animation #funny #filmmaking',
+      hashtags: ['comedy', 'animation', 'funny', 'filmmaking'],
+      videoUrl: 'https://media.w3.org/2010/05/bunny/trailer.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1527224857830-43a7acc85260?auto=format&fit=crop&w=640&q=80',
+      duration: 33,
+      hue1: 38,
+      hue2: 320,
+      viewsCount: 11480,
+      completionRate: 0.96,
+      likesCount: 3640,
+      bookmarksCount: 610,
+      sharesCount: 285,
+      soundTrackId: 'original',
+    },
+
+    // 3. Fast-Cut Food, Street Food & ASMR Cooking
+    {
+      id: 'vid-starter-07',
+      creatorId: uKenji,
+      caption: 'ASMR Sizzling Wok: 45-Second Crispy Chili Garlic Street Noodles 🍜🔥 #culinary #food #asmr #streetfood',
+      hashtags: ['culinary', 'food', 'asmr', 'streetfood'],
+      videoUrl: 'https://assets.mixkit.co/videos/42466/42466-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=640&q=80',
+      duration: 30,
+      hue1: 18,
+      hue2: 342,
+      viewsCount: 16120,
+      completionRate: 0.96,
+      likesCount: 5190,
+      bookmarksCount: 1430,
+      sharesCount: 610,
+      soundTrackId: 'trk-acoustic',
+    },
+    {
+      id: 'vid-starter-08',
+      creatorId: uKenji,
+      caption: 'Late-Night Smash Burger & Melted Cheddar Pull in 30 Seconds 🍔🧀 #culinary #food #recipe #cooking',
+      hashtags: ['culinary', 'food', 'recipe', 'cooking'],
+      videoUrl: 'https://assets.mixkit.co/videos/42465/42465-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=640&q=80',
+      duration: 28,
+      hue1: 24,
+      hue2: 348,
+      viewsCount: 10840,
+      completionRate: 0.94,
+      likesCount: 3820,
+      bookmarksCount: 920,
+      sharesCount: 340,
+      soundTrackId: 'trk-acoustic',
+    },
+    {
+      id: 'vid-starter-09',
+      creatorId: uKenji,
+      caption: 'Barista Pour-Over & Espresso Crema Close-Up ☕✨ #culinary #coffee #asmr #dailylife',
+      hashtags: ['culinary', 'coffee', 'asmr', 'dailylife'],
+      videoUrl: 'https://assets.mixkit.co/videos/4752/4752-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=640&q=80',
+      duration: 25,
+      hue1: 28,
+      hue2: 205,
+      viewsCount: 8740,
+      completionRate: 0.92,
+      likesCount: 2890,
+      bookmarksCount: 670,
+      sharesCount: 215,
+      soundTrackId: 'trk-acoustic',
+    },
+
+    // 4. Tech Unboxings, Gadget Hacks & AI Demos
+    {
+      id: 'vid-starter-10',
+      creatorId: uAlex,
+      caption: 'Unboxing the 2026 Dual-Screen Creator Desk & Wireless Mic Rig 📦🎙️ #tech #unboxing #gadgets #setup',
+      hashtags: ['tech', 'unboxing', 'gadgets', 'setup'],
+      videoUrl: 'https://assets.mixkit.co/videos/308/308-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=640&q=80',
+      duration: 27,
+      hue1: 188,
+      hue2: 242,
+      viewsCount: 13290,
+      completionRate: 0.94,
+      likesCount: 4680,
+      bookmarksCount: 1145,
+      sharesCount: 464,
+      soundTrackId: 'trk-lofi',
+    },
+    {
+      id: 'vid-starter-11',
+      creatorId: uAlex,
+      caption: '3 AI Coding & Voice Tools That Feel Illegal to Know 🤖⚡ #tech #ai #coding #hacks',
+      hashtags: ['tech', 'ai', 'coding', 'hacks'],
+      videoUrl: 'https://assets.mixkit.co/videos/1222/1222-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=640&q=80',
+      duration: 29,
+      hue1: 195,
+      hue2: 255,
+      viewsCount: 17540,
+      completionRate: 0.96,
+      likesCount: 5920,
+      bookmarksCount: 1680,
+      sharesCount: 740,
+      soundTrackId: 'trk-cyber',
+    },
+    {
+      id: 'vid-starter-12',
+      creatorId: uMaya,
+      caption: 'Sintel — Official Open Movie HD Cinema Trailer & Visual Effects Breakdown 🎬 #filmmaking #cinematic #animation',
+      hashtags: ['filmmaking', 'cinematic', 'animation'],
+      videoUrl: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=640&q=80',
+      duration: 52,
+      hue1: 215,
+      hue2: 278,
+      viewsCount: 14820,
+      completionRate: 0.95,
+      likesCount: 4842,
+      bookmarksCount: 912,
+      sharesCount: 395,
+      soundTrackId: 'original',
+    },
+
+    // 5. Sports Highlights, Fitness & Trick Shots
+    {
+      id: 'vid-starter-13',
+      creatorId: uAlex,
+      caption: 'Ankle-Breaker Crossover & 60fps Court Step-Back Trick Shot 🏀🔥 #sports #basketball #trickshot #athlete',
+      hashtags: ['sports', 'basketball', 'trickshot', 'athlete'],
+      videoUrl: 'https://assets.mixkit.co/videos/43548/43548-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1517649763962-0c623266013b?auto=format&fit=crop&w=640&q=80',
+      duration: 24,
+      hue1: 145,
+      hue2: 210,
+      viewsCount: 11640,
+      completionRate: 0.94,
+      likesCount: 3990,
+      bookmarksCount: 790,
+      sharesCount: 318,
+      soundTrackId: 'trk-cyber',
+    },
+    {
+      id: 'vid-starter-14',
+      creatorId: uAlex,
+      caption: 'High-Intensity Sprint & Explosive Stadium Workout Routine ⚡🏃 #sports #fitness #training #workout',
+      hashtags: ['sports', 'fitness', 'training', 'workout'],
+      videoUrl: 'https://assets.mixkit.co/videos/43549/43549-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=640&q=80',
+      duration: 26,
+      hue1: 138,
+      hue2: 198,
+      viewsCount: 9120,
+      completionRate: 0.92,
+      likesCount: 3140,
+      bookmarksCount: 620,
+      sharesCount: 240,
+      soundTrackId: 'trk-cyber',
+    },
+    {
+      id: 'vid-starter-15',
+      creatorId: uAlex,
+      caption: 'Game-Day Sideline Highlights & Stadium Crowd Energy 🏆⚽ #sports #highlights #gameday #live',
+      hashtags: ['sports', 'highlights', 'gameday', 'live'],
+      videoUrl: 'https://assets.mixkit.co/videos/43550/43550-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=640&q=80',
+      duration: 27,
+      hue1: 152,
+      hue2: 220,
+      viewsCount: 8890,
+      completionRate: 0.91,
+      likesCount: 2940,
+      bookmarksCount: 540,
+      sharesCount: 195,
+      soundTrackId: 'trk-cinematic',
+    },
+
+    // 6. Satisfying Visuals, Travel & Luxury Lifestyle
+    {
+      id: 'vid-starter-16',
+      creatorId: uMaya,
+      caption: 'Golden Hour Coastal Cliff Drive & Sunset Ocean POV 🌊🌅 #travel #luxury #dailylife #wanderlust',
+      hashtags: ['travel', 'luxury', 'dailylife', 'wanderlust'],
+      videoUrl: 'https://assets.mixkit.co/videos/44472/44472-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=640&q=80',
+      duration: 28,
+      hue1: 175,
+      hue2: 240,
+      viewsCount: 12450,
+      completionRate: 0.95,
+      likesCount: 4320,
+      bookmarksCount: 980,
+      sharesCount: 410,
+      soundTrackId: 'trk-cinematic',
+    },
+    {
+      id: 'vid-starter-17',
+      creatorId: uAlex,
+      caption: 'Penthouse Founder Routine & 55-Company Creator Commerce Playbook 🏙️💼 #business #luxury #founder #strategy',
+      hashtags: ['business', 'luxury', 'founder', 'strategy'],
+      videoUrl: 'https://assets.mixkit.co/videos/41576/41576-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=640&q=80',
+      duration: 29,
+      hue1: 210,
+      hue2: 260,
+      viewsCount: 10180,
+      completionRate: 0.93,
+      likesCount: 3520,
+      bookmarksCount: 775,
+      sharesCount: 296,
+      soundTrackId: 'trk-cinematic',
+    },
+    {
+      id: 'vid-starter-18',
+      creatorId: uNora,
+      caption: 'Oddly Satisfying Studio Craft, Precision UX Design & Time-Lapse Build 🎨✨ #design #satisfying #education #microlearning',
+      hashtags: ['design', 'satisfying', 'education', 'microlearning'],
+      videoUrl: 'https://assets.mixkit.co/videos/34487/34487-720.mp4',
+      coverUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=640&q=80',
+      duration: 31,
+      hue1: 195,
+      hue2: 162,
+      viewsCount: 11750,
+      completionRate: 0.94,
+      likesCount: 3890,
+      bookmarksCount: 890,
+      sharesCount: 334,
+      soundTrackId: 'trk-lofi',
+    },
+  ];
+
+  for (let i = 0; i < STARTER_SHOWCASE_VIDEOS.length; i++) {
+    const sv = STARTER_SHOWCASE_VIDEOS[i];
+    const existing = parsed.videos.find((v) => v.id === sv.id);
+    const pubIso = new Date(Date.now() - (i + 1) * 18 * 60 * 1000).toISOString();
+    if (!existing) {
+      parsed.videos.unshift({
+        id: sv.id,
+        creatorId: sv.creatorId,
+        caption: sv.caption,
+        hashtags: sv.hashtags || ['creators'],
+        visibility: 'public',
+        status: 'published',
+        videoUrl: sv.videoUrl,
+        coverUrl: sv.coverUrl,
+        duration: sv.duration || 30,
+        hue1: sv.hue1 || 210,
+        hue2: sv.hue2 || 270,
+        viewsCount: sv.viewsCount || 2400,
+        completionRate: sv.completionRate || 0.92,
+        likesCount: sv.likesCount || 950,
+        commentsCount: 2,
+        bookmarksCount: sv.bookmarksCount || 210,
+        sharesCount: sv.sharesCount || 85,
+        soundTrackId: sv.soundTrackId || 'original',
+        publishedAt: pubIso,
+      });
+    } else {
+      existing.videoUrl = sv.videoUrl;
+      existing.coverUrl = sv.coverUrl;
+      existing.caption = sv.caption;
+      existing.hashtags = sv.hashtags || existing.hashtags;
+    }
+  }
+  for (const v of parsed.videos) {
+    if (!v.soundTrackId) {
+      v.soundTrackId =
+        v.id === 'vid-101'
+          ? 'trk-cinematic'
+          : v.id === 'vid-102'
+          ? 'trk-acoustic'
+          : v.id === 'vid-103'
+          ? 'trk-lofi'
+          : 'original';
+    }
+    if (!Array.isArray(v.captions)) {
+      v.captions = generateTimedCaptions(v.caption, v.duration || 15);
+    }
+    if (typeof v.duetsCount !== 'number') {
+      v.duetsCount = 0;
+    }
+    if (v.takeawayCard === undefined) {
+      if (v.id === 'vid-101') {
+        v.takeawayCard = {
+          title: '3-Point Smartphone Lighting Checklist',
+          bullets: [
+            'Place key lamp 45° off-axis above eye level',
+            'Bounce harsh desk LED off a white wall for soft diffusion',
+            'Add a warm back-corner accent lamp for depth separation',
+          ],
+          ctaLabel: 'Explore #filmmaking Clips →',
+          ctaUrl: '/discover?q=%23filmmaking',
+        };
+      } else if (v.id === 'vid-102') {
+        v.takeawayCard = {
+          title: '45-Second Chili Garlic Noodle Ingredients',
+          bullets: [
+            '2 tbsp minced garlic + 1 tbsp chili crisp in hot neutral oil',
+            '1 tbsp light soy sauce + 1 tsp black vinegar',
+            'Toss boiled noodles with 2 tbsp starchy noodle water',
+          ],
+          ctaLabel: 'More #culinary Recipes →',
+          ctaUrl: '/discover?q=%23culinary',
+        };
+      } else if (v.id === 'vid-103') {
+        v.takeawayCard = {
+          title: 'Thumb-Friendly Mobile UI Rules',
+          bullets: [
+            'Keep primary actions inside the bottom 35% thumb arc',
+            'Minimum 44×44px touch targets with 8px spacing',
+            'Move destructive controls out of one-handed swipe paths',
+          ],
+          ctaLabel: 'Browse #design Teardowns →',
+          ctaUrl: '/discover?q=%23design',
+        };
+      }
+    }
+  }
+  return parsed;
+}
+
+function getCloudDbBlobPath(): string {
+  const tok = process.env.BLOB_READ_WRITE_TOKEN || '';
+  const sig = createHmac('sha256', SESSION_SECRET).update(tok).digest('hex').slice(0, 28);
+  return `_state/vibeloop-db-${sig}.json`;
+}
+
+function getCloudDbVersionPrefix(): string {
+  return getCloudDbBlobPath().replace(/\.json$/, '/v-');
+}
+
+/* ============================================================================================
+ * POSTGRES (Neon) — primary data store when DATABASE_URL is set
+ * --------------------------------------------------------------------------------------------
+ *  app_state(id=1, data jsonb, version)  → whole feed DB with COMPARE-AND-SWAP saves (no lost updates)
+ *  registry_users                         → one row per account, UNIQUE email + UNIQUE username
+ *  registry_journal                       → append-only backup log of account events
+ * Falls back to Vercel Blob / local files when DATABASE_URL is not configured.
+ * ========================================================================================== */
+let _sql: NeonQueryFunction<false, false> | null | undefined;
+function getSql(): NeonQueryFunction<false, false> | null {
+  if (_sql !== undefined) return _sql;
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  _sql = url ? neon(url) : null;
+  return _sql;
+}
+let _schemaReady: Promise<void> | null = null;
+function ensureSchema(): Promise<void> {
+  const sql = getSql();
+  if (!sql) return Promise.resolve();
+  if (!_schemaReady) {
+    _schemaReady = (async () => {
+      await sql`CREATE TABLE IF NOT EXISTS app_state (
+        id int PRIMARY KEY, data jsonb NOT NULL, version bigint NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS registry_users (
+        email text PRIMARY KEY, username_key text NOT NULL UNIQUE, data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS registry_journal (
+        id bigserial PRIMARY KEY, event text NOT NULL, email text NOT NULL, data jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS video_drafts (
+        id text PRIMARY KEY, creator_id text NOT NULL, data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_video_drafts_creator ON video_drafts (creator_id, updated_at DESC)`;
+      await sql`CREATE TABLE IF NOT EXISTS playlists (
+        id text PRIMARY KEY, creator_id text NOT NULL, data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_playlists_creator ON playlists (creator_id, updated_at DESC)`;
+      await sql`CREATE TABLE IF NOT EXISTS podcast_episodes (
+        id text PRIMARY KEY, creator_id text NOT NULL, category text NOT NULL DEFAULT 'Tech & AI', data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_podcast_episodes_updated ON podcast_episodes (updated_at DESC)`;
+      await sql`CREATE TABLE IF NOT EXISTS email_invites (
+        id text PRIMARY KEY, code text NOT NULL UNIQUE, sender_id text, recipient_email text, data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_email_invites_sender ON email_invites (sender_id, created_at DESC)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_email_invites_code ON email_invites (code)`;
+      await sql`CREATE TABLE IF NOT EXISTS email_settings (
+        owner_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS auth_sessions (
+        sid text PRIMARY KEY, user_id text NOT NULL, email text NOT NULL DEFAULT '', username text NOT NULL DEFAULT '',
+        ip_hash text, ua_hash text, created_at timestamptz NOT NULL DEFAULT now(),
+        expires_at timestamptz NOT NULL, revoked_at timestamptz)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id, created_at DESC)`;
+      await sql`CREATE TABLE IF NOT EXISTS live_room_closures (
+        room_id text PRIMARY KEY, closed_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS education_decks (
+        id text PRIMARY KEY, room_id text, owner_id text, data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_education_decks_room ON education_decks (room_id, updated_at DESC)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_education_decks_owner ON education_decks (owner_id, updated_at DESC)`;
+      await sql`CREATE TABLE IF NOT EXISTS education_materials (
+        id text PRIMARY KEY, room_id text NOT NULL, owner_id text, data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_education_materials_room ON education_materials (room_id, created_at DESC)`;
+      await sql`CREATE TABLE IF NOT EXISTS live_room_presentations (
+        room_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS live_rooms_meta (
+        room_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
+    })().catch((e) => {
+      _schemaReady = null;
+      throw e;
+    });
+  }
+  return _schemaReady;
+}
+
+function setDbMeta(db: DevDatabase, meta: DbMeta) {
+  Object.defineProperty(db, '__meta', { value: meta, enumerable: false, writable: true, configurable: true });
+}
+
+/** One-time bootstrap: newest feed DB saved in Vercel Blob (so nothing is lost when switching to Postgres). */
+async function loadLatestBlobDb(): Promise<DevDatabase | null> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
+  try {
+    const basePath = getCloudDbBlobPath();
+    const { blobs } = await listBlobs({ prefix: basePath.replace(/\.json$/, ''), limit: 200 });
+    const versions = blobs
+      .filter((b) => b.pathname.startsWith(getCloudDbVersionPrefix()))
+      .sort((a, b) => (a.pathname < b.pathname ? 1 : -1));
+    const entry = versions[0] || blobs.find((b) => b.pathname === basePath);
+    if (!entry) return null;
+    const data = await fetchJson<DevDatabase>(entry.url);
+    return data ? normalizeLoadedDb(data) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readDbPg(sql: NeonQueryFunction<false, false>): Promise<DevDatabase> {
+  await ensureSchema();
+  let rows = (await sql`SELECT data, version FROM app_state WHERE id = 1`) as any[];
+  if (!rows.length) {
+    const initial = (await loadLatestBlobDb()) || createInitialSeed();
+    await sql`INSERT INTO app_state (id, data, version) VALUES (1, ${JSON.stringify(initial)}::jsonb, 1) ON CONFLICT (id) DO NOTHING`;
+    rows = (await sql`SELECT data, version FROM app_state WHERE id = 1`) as any[];
+  }
+  const parsed = normalizeLoadedDb(rows[0].data as DevDatabase);
+  setDbMeta(parsed, { seen: new Set(), baseKeys: snapshotKeys(parsed), version: Number(rows[0].version) });
+  try {
+    writeDb(parsed); // local mirror for same-instance helpers
+  } catch {}
+  return parsed;
+}
+
+async function writeDbPg(sql: NeonQueryFunction<false, false>, db: DevDatabase): Promise<void> {
+  await ensureSchema();
+  const meta: DbMeta = (db as any).__meta || { seen: new Set<string>(), baseKeys: {} };
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 15 + Math.random() * 60)); // jitter under heavy contention
+    if (meta.version === undefined) {
+      const cur = (await sql`SELECT data, version FROM app_state WHERE id = 1`) as any[];
+      if (cur.length) {
+        mergeFromOther(db, normalizeLoadedDb(cur[0].data as DevDatabase), meta);
+        meta.version = Number(cur[0].version);
+      } else {
+        await sql`INSERT INTO app_state (id, data, version) VALUES (1, ${JSON.stringify(db)}::jsonb, 1) ON CONFLICT (id) DO NOTHING`;
+        meta.version = 1;
+        setDbMeta(db, meta);
+        return;
+      }
+    }
+    // Compare-and-swap: only succeeds if nobody saved since we read (version unchanged)
+    const res = (await sql`UPDATE app_state SET data = ${JSON.stringify(db)}::jsonb, version = version + 1, updated_at = now()
+      WHERE id = 1 AND version = ${meta.version} RETURNING version`) as any[];
+    if (res.length) {
+      meta.version = Number(res[0].version);
+      setDbMeta(db, meta);
+      return;
+    }
+    // Someone else saved first → merge their new rows into ours and retry
+    const cur = (await sql`SELECT data, version FROM app_state WHERE id = 1`) as any[];
+    mergeFromOther(db, normalizeLoadedDb(cur[0].data as DevDatabase), meta);
+    meta.version = Number(cur[0].version);
+  }
+  throw new Error('Could not save after several retries — please try again.');
+}
+
+export function readDb(): DevDatabase {
+  if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
+  if (!existsSync(DB_FILE)) {
+    const seed = createInitialSeed();
+    writeFileSync(DB_FILE, JSON.stringify(seed, null, 2), 'utf8');
+    return seed;
+  }
+  const parsed = JSON.parse(readFileSync(DB_FILE, 'utf8')) as DevDatabase;
+  return normalizeLoadedDb(parsed);
+}
+
+export async function readDbAsync(): Promise<DevDatabase> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      const db = await readDbPg(sql);
+      const mMeta: DbMeta = (db as any).__meta || {};
+      mongoSaveAppState(db, mMeta.version || 1).catch(() => {});
+      return db;
+    } catch {
+      // Fallback to MongoDB Atlas app_state mirror or Vercel Blob when Neon compute is sleeping/transient
+    }
+  }
+  const mongoState = await mongoGetAppState();
+  if (mongoState && mongoState.data) {
+    const parsed = normalizeLoadedDb(mongoState.data as DevDatabase);
+    setDbMeta(parsed, { seen: new Set(), baseKeys: snapshotKeys(parsed), version: mongoState.version });
+    try {
+      writeDb(parsed);
+    } catch {}
+    return parsed;
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return readDb();
+  }
+  try {
+    // The blob CDN ignores query strings and caches overwritten URLs, so every save is written
+    // to a brand-new pathname. list() is strongly consistent, so the newest version always wins.
+    const basePath = getCloudDbBlobPath();
+    const { blobs } = await listBlobs({ prefix: basePath.replace(/\.json$/, ''), limit: 200 });
+    const versions = blobs
+      .filter((b) => b.pathname.startsWith(`${getCloudDbVersionPrefix()}`))
+      .sort((a, b) => (a.pathname < b.pathname ? 1 : -1));
+    const legacy = blobs.find((b) => b.pathname === basePath);
+    const entry = versions[0] || legacy;
+    if (entry) {
+      const res = await fetch(entry.url, { cache: 'no-store' });
+      if (res.ok) {
+        const parsed = normalizeLoadedDb((await res.json()) as DevDatabase);
+        // Remember which version we read + the rows it contained (used to merge on save)
+        Object.defineProperty(parsed, '__meta', {
+          value: { seen: new Set(versions.map((v) => v.pathname)), baseKeys: snapshotKeys(parsed) } as DbMeta,
+          enumerable: false,
+          writable: true,
+          configurable: true,
+        });
+        writeDb(parsed);
+        mongoSaveAppState(parsed, versions.length || 1).catch(() => {});
+        return parsed;
+      }
+    }
+    if (blobs.length === 0) {
+      const initial = readDb();
+      await writeDbAsync(initial);
+      return initial;
+    }
+  } catch {
+    // Transient error: fall back to the local copy without overwriting the cloud DB
+  }
+  const fallbackDb = readDb();
+  mongoSaveAppState(fallbackDb, 1).catch(() => {});
+  return fallbackDb;
+}
+
+export function pushNotification(
+  db: DevDatabase,
+  entry: {
+    recipientId: string;
+    actorId: string | null;
+    type: 'like' | 'comment' | 'reply' | 'mention' | 'follow' | 'tip' | 'duet' | 'moderation_notice';
+    entityId?: string;
+    message: string;
+  }
+) {
+  if (entry.actorId && entry.recipientId === entry.actorId) return;
+  if (!Array.isArray(db.notifications)) db.notifications = [];
+  db.notifications.unshift({
+    id: randomUUID(),
+    recipientId: entry.recipientId,
+    actorId: entry.actorId,
+    type: entry.type,
+    entityId: entry.entityId,
+    message: entry.message,
+    readAt: null,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export function writeDb(db: DevDatabase): void {
+  if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
+  writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+}
+
+export async function writeDbAsync(db: DevDatabase): Promise<void> {
+  writeDb(db);
+  const meta0: DbMeta = (db as any).__meta || { seen: new Set<string>(), baseKeys: {} };
+  await mongoSaveAppState(db, (meta0.version || 1) + 1).catch(() => {});
+  const pg = getSql();
+  if (pg) {
+    try {
+      await writeDbPg(pg, db);
+      return;
+    } catch {
+      // Neon transient error: already persisted to MongoDB Atlas app_state & fall through to Vercel Blob backup
+    }
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return;
+
+  // Optimistic-concurrency save: if another request saved a newer version since we read, MERGE its
+  // new rows (new videos, users, comments, likes…) into ours instead of overwriting them, then
+  // re-check after writing so a simultaneous save can never silently drop a freshly posted video.
+  const meta: DbMeta = (db as any).__meta || { seen: new Set<string>(), baseKeys: {} };
+  const prefix = getCloudDbVersionPrefix();
+  let myPath = '';
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let mergedSomething = false;
+    try {
+      const { blobs } = await listBlobs({ prefix, limit: 200 });
+      const unseen = blobs
+        .filter((b) => b.pathname.startsWith(prefix) && !meta.seen.has(b.pathname) && b.pathname !== myPath)
+        .sort((a, b) => (a.pathname < b.pathname ? -1 : 1));
+      for (const v of unseen) {
+        const other = await fetchJson<DevDatabase>(v.url);
+        meta.seen.add(v.pathname);
+        if (other) {
+          mergeFromOther(db, normalizeLoadedDb(other), meta);
+          mergedSomething = true;
+        }
+      }
+    } catch {
+      // if listing fails we still write below (best effort)
+    }
+    if (attempt > 0 && !mergedSomething) break; // verified: nobody slipped in after our last save
+
+    myPath = `${prefix}${ts14()}-${randomBytes(3).toString('hex')}.json`;
+    await putBlob(myPath, JSON.stringify(db), {
+      access: 'public',
+      contentType: 'application/json',
+      addRandomSuffix: false,
+      allowOverwrite: false,
+    });
+    meta.seen.add(myPath);
+  }
+  setDbMeta(db, meta);
+
+  // Best-effort cleanup of older versions (keep the newest 12)
+  try {
+    const { blobs } = await listBlobs({ prefix, limit: 200 });
+    const old = blobs
+      .sort((a, b) => (a.pathname < b.pathname ? 1 : -1))
+      .slice(12)
+      .map((b) => b.url);
+    if (old.length > 0) await delBlob(old);
+  } catch {
+    // Non-fatal
+  }
+}
+
+// ---- merge helpers for the optimistic-concurrency save above ----
+interface DbMeta {
+  seen: Set<string>;
+  baseKeys: Record<string, Set<string>>;
+  version?: number;
+}
+const MERGE_COLLECTIONS: Array<[string, (x: any) => string]> = [
+  ['users', (x) => x.id],
+  ['profiles', (x) => x.userId],
+  ['videos', (x) => x.id],
+  ['drafts', (x) => x.id],
+  ['playlists', (x) => x.id],
+  ['podcastEpisodes', (x) => x.id],
+  ['emailInvites', (x) => x.id],
+  ['follows', (x) => `${x.followerId}|${x.followedId}`],
+  ['likes', (x) => `${x.userId}|${x.videoId}`],
+  ['bookmarks', (x) => `${x.userId}|${x.videoId}`],
+  ['comments', (x) => x.id],
+  ['notifications', (x) => x.id],
+  ['tips', (x) => x.id],
+  ['blocks', (x) => `${x.blockerId}|${x.blockedId}`],
+  ['reports', (x) => x.id],
+  ['auditLogs', (x) => x.id],
+];
+
+function snapshotKeys(db: DevDatabase): Record<string, Set<string>> {
+  const out: Record<string, Set<string>> = {};
+  for (const [name, keyFn] of MERGE_COLLECTIONS) {
+    const arr = (db as any)[name];
+    out[name] = new Set(Array.isArray(arr) ? arr.map(keyFn) : []);
+  }
+  return out;
+}
+
+/** Adds rows another writer created since our base snapshot; rows we deleted stay deleted. */
+function mergeFromOther(db: DevDatabase, other: DevDatabase, meta: DbMeta) {
+  for (const [name, keyFn] of MERGE_COLLECTIONS) {
+    const theirs = (other as any)[name];
+    if (!Array.isArray(theirs)) continue;
+    let mine = (db as any)[name];
+    if (!Array.isArray(mine)) {
+      mine = [];
+      (db as any)[name] = mine;
+    }
+    const have = new Set<string>(mine.map(keyFn));
+    const base = meta.baseKeys[name] || (meta.baseKeys[name] = new Set<string>());
+    for (const row of theirs) {
+      const k = keyFn(row);
+      if (!have.has(k) && !base.has(k)) {
+        mine.push(row);
+        have.add(k);
+      }
+      base.add(k);
+    }
+  }
+}
+
+export function isUsernameAvailable(db: DevDatabase, candidate: string, excludeUserId?: string): boolean {
+  const cleaned = normalizeUsername(candidate);
+  if (!/^[a-zA-Z0-9_.]{3,30}$/.test(cleaned)) return false;
+  const key = usernameKey(cleaned);
+  return !db.profiles.some(
+    (p) => usernameKey(p.username) === key && p.userId !== excludeUserId
+  );
+}
+
+/* ============================================================================================
+ * DURABLE USER REGISTRY + BACKUP JOURNAL
+ * --------------------------------------------------------------------------------------------
+ * The shared feed DB is a single JSON document, so two simultaneous saves can overwrite each other.
+ * Accounts must never be lost that way, so every account lives in its OWN immutable files:
+ *   _users/<sig>/e-<emailHash>/v-<ts>.json   → account versions (newest wins; password changes add a version)
+ *   _users/<sig>/n-<usernameHash>.json       → atomic username claim (create-only → no duplicate handles)
+ *   _backup/<sig>/<ts>-<event>-<hash>.json   → append-only backup journal of every register/reset/import
+ * Local dev (no Blob token) uses .data/user-registry.json + .data/backups/.
+ * ========================================================================================== */
+
+export interface RegistryUser {
+  id: string;
+  email: string;
+  passwordHash: string;
+  role: 'user' | 'moderator' | 'admin';
+  status: 'active' | 'suspended' | 'pending_deletion' | 'deleted';
+  emailVerified: boolean;
+  username: string;
+  displayName: string;
+  avatarColor: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const hashId = (s: string) =>
+  createHmac('sha256', SESSION_SECRET).update(String(s).trim().toLowerCase()).digest('hex').slice(0, 32);
+
+function registryRoot(): string {
+  const tok = process.env.BLOB_READ_WRITE_TOKEN || '';
+  const sig = createHmac('sha256', SESSION_SECRET).update(tok).digest('hex').slice(0, 24);
+  return `_users/${sig}`;
+}
+function backupRoot(): string {
+  return registryRoot().replace(/^_users\//, '_backup/');
+}
+const ts14 = () => String(Date.now()).padStart(14, '0');
+const REGISTRY_FILE = join(DATA_DIR, 'user-registry.json');
+const BACKUP_DIR = join(DATA_DIR, 'backups');
+
+function localRegistryRead(): Record<string, RegistryUser> {
+  try {
+    if (existsSync(REGISTRY_FILE)) return JSON.parse(readFileSync(REGISTRY_FILE, 'utf8'));
+  } catch {}
+  return {};
+}
+function localRegistryWrite(map: Record<string, RegistryUser>) {
+  if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
+  writeFileSync(REGISTRY_FILE, JSON.stringify(map, null, 2), 'utf8');
+}
+
+async function fetchJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function registryFindByEmail(email: string): Promise<RegistryUser | null> {
+  const key = normalizeEmail(email);
+  if (!key) return null;
+  const mongoUser = await mongoRegistryFindByEmail(key);
+  if (mongoUser) return mongoUser as RegistryUser;
+  const pg = getSql();
+  if (pg) {
+    try {
+      await ensureSchema();
+      const rows = (await pg`SELECT data FROM registry_users WHERE email = ${key}`) as any[];
+      if (rows.length) {
+        const found = rows[0].data as RegistryUser;
+        mongoRegistryUpdateUser(key, usernameKey(found.username), found).catch(() => {});
+        return found;
+      }
+    } catch {
+      // Fallback to Blob / local when Neon is unreachable
+    }
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return localRegistryRead()[key] || null;
+  }
+  try {
+    const { blobs } = await listBlobs({ prefix: `${registryRoot()}/e-${hashId(key)}/`, limit: 200 });
+    const newest = blobs.sort((a, b) => (a.pathname < b.pathname ? 1 : -1))[0];
+    if (!newest) return null;
+    const blobUser = await fetchJson<RegistryUser>(newest.url);
+    if (blobUser) {
+      mongoRegistryUpdateUser(key, usernameKey(blobUser.username), blobUser).catch(() => {});
+    }
+    return blobUser;
+  } catch {
+    return null;
+  }
+}
+
+export async function registryUsernameTaken(username: string): Promise<boolean> {
+  const key = usernameKey(normalizeUsername(username));
+  const mongoTaken = await mongoRegistryUsernameTaken(key);
+  if (mongoTaken === true) return true;
+  const pg = getSql();
+  if (pg) {
+    try {
+      await ensureSchema();
+      const rows = (await pg`SELECT 1 FROM registry_users WHERE username_key = ${key} LIMIT 1`) as any[];
+      if (rows.length > 0) return true;
+    } catch {
+      // Fallback to Blob / local when Neon is unreachable
+    }
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return Object.values(localRegistryRead()).some((u) => usernameKey(u.username) === key);
+  }
+  try {
+    const { blobs } = await listBlobs({ prefix: `${registryRoot()}/n-${hashId(key)}`, limit: 5 });
+    return blobs.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Appends an immutable record to the backup journal (never throws). */
+export async function registryJournal(event: string, user: RegistryUser): Promise<void> {
+  try {
+    const safe = event.replace(/[^a-z_]/gi, '');
+    const pg = getSql();
+    if (pg) {
+      try {
+        await ensureSchema();
+        await pg`INSERT INTO registry_journal (event, email, data) VALUES (${safe}, ${normalizeEmail(user.email)}, ${JSON.stringify(user)}::jsonb)`;
+        return;
+      } catch {}
+    }
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      if (!existsSync(BACKUP_DIR)) mkdirSync(BACKUP_DIR, { recursive: true });
+      writeFileSync(
+        join(BACKUP_DIR, `${ts14()}-${safe}-${hashId(user.email).slice(0, 8)}.json`),
+        JSON.stringify(user, null, 2),
+        'utf8'
+      );
+      return;
+    }
+    await putBlob(
+      `${backupRoot()}/${ts14()}-${safe}-${hashId(user.email).slice(0, 12)}-${randomBytes(2).toString('hex')}.json`,
+      JSON.stringify({ event: safe, at: new Date().toISOString(), user }),
+      { access: 'public', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: false }
+    );
+  } catch {
+    // backup failures must never block sign-in
+  }
+}
+
+/**
+ * Atomically creates an account. Email and username are claimed with create-only writes, so two people
+ * can never register the same email/handle even if they submit at the same instant.
+ */
+export async function registryCreate(
+  user: RegistryUser
+): Promise<{ ok: true } | { ok: false; reason: 'email_taken' | 'username_taken' }> {
+  const emailKey = normalizeEmail(user.email);
+  const ukey = usernameKey(user.username);
+
+  // 1. Primary Store: MongoDB Atlas (`registry_users`)
+  const mongoRes = await mongoRegistryUpsertUser(emailKey, ukey, user);
+  if (mongoRes && !mongoRes.ok) {
+    return mongoRes;
+  }
+
+  // 2. Secondary Mirror: Neon Postgres (best effort, never blocks registration if Neon is sleeping)
+  const pg = getSql();
+  if (pg) {
+    try {
+      await ensureSchema();
+      const clash = (await pg`SELECT email, username_key FROM registry_users WHERE email = ${emailKey} OR username_key = ${ukey}`) as any[];
+      if (clash.some((r) => r.email === emailKey)) return { ok: false, reason: 'email_taken' };
+      if (clash.length) return { ok: false, reason: 'username_taken' };
+      await pg`INSERT INTO registry_users (email, username_key, data) VALUES (${emailKey}, ${ukey}, ${JSON.stringify({ ...user, email: emailKey })}::jsonb)`;
+      await registryJournal('register', user);
+      return { ok: true };
+    } catch (e: any) {
+      if (String(e?.code) === '23505' || /duplicate key|unique/i.test(String(e?.message))) {
+        return /username_key/i.test(String(e?.message) + String(e?.constraint))
+          ? { ok: false, reason: 'username_taken' }
+          : { ok: false, reason: 'email_taken' };
+      }
+      // If MongoDB Atlas succeeded, return ok immediately even when Neon throws NeonDbError!
+      if (mongoRes?.ok) {
+        await registryJournal('register', user);
+        return { ok: true };
+      }
+    }
+  }
+
+  if (mongoRes?.ok) {
+    await registryJournal('register', user);
+    return { ok: true };
+  }
+
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    const map = localRegistryRead();
+    if (map[emailKey]) return { ok: false, reason: 'email_taken' };
+    if (Object.values(map).some((u) => usernameKey(u.username) === usernameKey(user.username))) {
+      return { ok: false, reason: 'username_taken' };
+    }
+    map[emailKey] = user;
+    localRegistryWrite(map);
+    await registryJournal('register', user);
+    return { ok: true };
+  }
+
+  const root = registryRoot();
+  const nameClaim = `${root}/n-${hashId(usernameKey(user.username))}.json`;
+  try {
+    await putBlob(nameClaim, JSON.stringify({ userId: user.id, username: user.username }), {
+      access: 'public',
+      contentType: 'application/json',
+      addRandomSuffix: false,
+      allowOverwrite: false,
+    });
+  } catch (e: any) {
+    if (/already exists/i.test(String(e?.message))) return { ok: false, reason: 'username_taken' };
+    throw e;
+  }
+  try {
+    await putBlob(`${root}/e-${hashId(emailKey)}/v-${'0'.repeat(14)}-init.json`, JSON.stringify(user), {
+      access: 'public',
+      contentType: 'application/json',
+      addRandomSuffix: false,
+      allowOverwrite: false,
+    });
+  } catch (e: any) {
+    try {
+      await delBlob(`${root}/n-${hashId(usernameKey(user.username))}.json`);
+    } catch {}
+    if (/already exists/i.test(String(e?.message))) return { ok: false, reason: 'email_taken' };
+    throw e;
+  }
+  await registryJournal('register', user);
+  return { ok: true };
+}
+
+/** Saves a new version of an existing account (password reset, status change, profile rename). */
+export async function registryUpdate(user: RegistryUser, event = 'update'): Promise<void> {
+  const next = { ...user, updatedAt: new Date().toISOString() };
+  const emailKey = normalizeEmail(next.email);
+  await mongoRegistryUpdateUser(emailKey, usernameKey(next.username), next).catch(() => {});
+  const pg = getSql();
+  if (pg) {
+    try {
+      await ensureSchema();
+      await pg`UPDATE registry_users SET data = ${JSON.stringify(next)}::jsonb, updated_at = now() WHERE email = ${emailKey}`;
+    } catch {}
+  } else if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    const map = localRegistryRead();
+    map[emailKey] = next;
+    localRegistryWrite(map);
+  } else {
+    try {
+      await putBlob(
+        `${registryRoot()}/e-${hashId(emailKey)}/v-${ts14()}-${randomBytes(3).toString('hex')}.json`,
+        JSON.stringify(next),
+        { access: 'public', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: false }
+      );
+    } catch {}
+  }
+  await registryJournal(event, next);
+}
+
+/** Ensures a legacy account (created before the registry existed) is also stored in the registry. */
+export async function registryAdoptLegacy(user: StoredUser, profile?: StoredProfile | null): Promise<void> {
+  const existing = await registryFindByEmail(user.email);
+  if (existing) return;
+  const now = new Date().toISOString();
+  const rec: RegistryUser = {
+    id: user.id,
+    email: normalizeEmail(user.email),
+    passwordHash: user.passwordHash,
+    role: user.role,
+    status: user.status,
+    emailVerified: user.emailVerified,
+    username: profile?.username || normalizeEmail(user.email).split('@')[0],
+    displayName: profile?.displayName || profile?.username || 'Creator',
+    avatarColor: profile?.avatarColor || '#A3E635',
+    createdAt: user.createdAt || now,
+    updatedAt: now,
+  };
+  const res = await registryCreate(rec);
+  if (!res.ok && res.reason === 'username_taken') {
+    const emailKey = normalizeEmail(rec.email);
+    await mongoRegistryUpdateUser(emailKey, `${usernameKey(rec.username)}~${rec.id}`, rec).catch(() => {});
+  }
+}
+
+/** Full export of every registered account (newest version of each). */
+export async function registryExportAll(): Promise<RegistryUser[]> {
+  const merged = new Map<string, RegistryUser>();
+  const mongoAll = await mongoRegistryExportAll();
+  if (Array.isArray(mongoAll)) {
+    for (const u of mongoAll) {
+      if (u?.email) merged.set(normalizeEmail(u.email), u as RegistryUser);
+    }
+  }
+  const pg = getSql();
+  if (pg) {
+    try {
+      await ensureSchema();
+      const rows = (await pg`SELECT data FROM registry_users ORDER BY created_at`) as any[];
+      for (const r of rows) {
+        const u = r?.data as RegistryUser | undefined;
+        if (u?.email && !merged.has(normalizeEmail(u.email))) {
+          merged.set(normalizeEmail(u.email), u);
+        }
+      }
+    } catch {}
+  }
+  if (merged.size > 0) return Array.from(merged.values());
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return Object.values(localRegistryRead());
+  }
+  const out: RegistryUser[] = [];
+  try {
+    const { blobs } = await listBlobs({ prefix: `${registryRoot()}/e-`, limit: 1000 });
+    const newestByEmail = new Map<string, { pathname: string; url: string }>();
+    for (const b of blobs) {
+      const folder = b.pathname.split('/').slice(0, -1).join('/');
+      const cur = newestByEmail.get(folder);
+      if (!cur || cur.pathname < b.pathname) newestByEmail.set(folder, b);
+    }
+    for (const b of newestByEmail.values()) {
+      const u = await fetchJson<RegistryUser>(b.url);
+      if (u) out.push(u);
+    }
+  } catch {}
+  return out;
+}
+
+/** Make sure the feed DB knows about a registry account (user + profile rows). Returns true if changed. */
+export function syncRegistryUserIntoDb(db: DevDatabase, reg: RegistryUser): boolean {
+  let changed = false;
+  let user = db.users.find((u) => u.id === reg.id || normalizeEmail(u.email) === normalizeEmail(reg.email));
+  if (!user) {
+    db.users.push({
+      id: reg.id,
+      email: reg.email,
+      passwordHash: reg.passwordHash,
+      role: reg.role,
+      status: reg.status,
+      emailVerified: reg.emailVerified,
+      createdAt: reg.createdAt,
+    });
+    changed = true;
+  } else if (user.passwordHash !== reg.passwordHash || user.status !== reg.status) {
+    user.passwordHash = reg.passwordHash;
+    user.status = reg.status;
+    changed = true;
+  }
+  const uid = user?.id || reg.id;
+  if (!db.profiles.some((p) => p.userId === uid)) {
+    db.profiles.push({
+      userId: uid,
+      username: reg.username,
+      displayName: reg.displayName,
+      bio: '',
+      avatarColor: reg.avatarColor || '#7466F5',
+      privacy: 'public',
+      onboardingTags: ['design', 'microlearning', 'filmmaking'],
+      followersCount: 0,
+      followingCount: 0,
+      coinBalance: 1500,
+      updatedAt: new Date().toISOString(),
+    });
+    changed = true;
+  }
+  return changed;
+}
+
+// ---- Best-effort brute-force protection (per server instance) ----
+const loginFailures = new Map<string, { count: number; first: number }>();
+export function loginThrottled(key: string): boolean {
+  const e = loginFailures.get(key);
+  if (!e) return false;
+  if (Date.now() - e.first > 10 * 60 * 1000) {
+    loginFailures.delete(key);
+    return false;
+  }
+  return e.count >= 8;
+}
+export function recordLoginFailure(key: string) {
+  const e = loginFailures.get(key);
+  if (!e || Date.now() - e.first > 10 * 60 * 1000) loginFailures.set(key, { count: 1, first: Date.now() });
+  else e.count += 1;
+}
+export function clearLoginFailures(key: string) {
+  loginFailures.delete(key);
+}
+
+export function buildFeedForViewer(
+  db: DevDatabase,
+  viewerId: string | null,
+  mode: 'for_you' | 'following',
+  searchQuery = ''
+) {
+  const viewerProfile = viewerId ? db.profiles.find((p) => p.userId === viewerId) : null;
+  const followedIds = viewerId
+    ? db.follows.filter((f) => f.followerId === viewerId).map((f) => f.followedId)
+    : [];
+  const blockedIds = viewerId
+    ? db.blocks
+        .filter((b) => b.blockerId === viewerId || b.blockedId === viewerId)
+        .map((b) => (b.blockerId === viewerId ? b.blockedId : b.blockerId))
+    : [];
+  const notInterestedVideoIds = new Set(viewerProfile?.notInterestedVideoIds || []);
+  const hiddenCreatorIds = new Set(viewerProfile?.hiddenCreatorIds || []);
+  const mutedCreatorIds = new Set(viewerProfile?.mutedCreatorIds || []);
+
+  let pool = db.videos.filter(
+    (v) =>
+      v.status === 'published' &&
+      !isSyntheticStressTestEntry(
+        db.profiles.find((p) => p.userId === v.creatorId)?.username,
+        v.caption
+      ) &&
+      !blockedIds.includes(v.creatorId) &&
+      (Boolean(searchQuery.trim()) ||
+        v.creatorId === viewerId ||
+        (!notInterestedVideoIds.has(v.id) && !hiddenCreatorIds.has(v.creatorId)))
+  );
+
+  if (mode === 'following') {
+    pool = pool.filter(
+      (v) =>
+        (followedIds.includes(v.creatorId) || v.creatorId === viewerId) &&
+        (v.visibility === 'public' || v.visibility === 'followers_only')
+    );
+  } else {
+    pool = pool.filter((v) => v.visibility === 'public');
+  }
+
+  if (searchQuery.trim()) {
+    const q = searchQuery.trim().toLowerCase().replace(/^[@#]/, '');
+    pool = pool.filter((v) => {
+      const creator = db.profiles.find((p) => p.userId === v.creatorId);
+      const track = getSoundTrackById(v.soundTrackId || 'original');
+      return (
+        v.caption.toLowerCase().includes(q) ||
+        v.hashtags.some((h) => h.toLowerCase().includes(q)) ||
+        creator?.username.toLowerCase().includes(q) ||
+        creator?.displayName.toLowerCase().includes(q) ||
+        track.title.toLowerCase().includes(q)
+      );
+    });
+  }
+
+  const baseRanked =
+    mode === 'for_you'
+      ? rankEligibleFeed(pool, {
+          preferredHashtags: viewerProfile?.onboardingTags || ['design', 'microlearning', 'filmmaking'],
+          followedCreatorIds: followedIds,
+          blockedUserIds: blockedIds,
+        })
+      : pool.map((v) => ({ ...v, rankingScore: 100 }));
+
+  // Surface the signed-in creator's freshly recorded/uploaded clips first, followed by starter showcase HD videos
+  const isStarterShowcase = (v: any) => String(v.id || '').startsWith('vid-starter-');
+  const ranked =
+    mode === 'for_you'
+      ? [
+          ...(viewerId
+            ? baseRanked
+                .filter((v) => v.creatorId === viewerId && Boolean(v.videoUrl) && !isStarterShowcase(v))
+                .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+            : []),
+          ...baseRanked
+            .filter((v) => isStarterShowcase(v))
+            .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+          ...baseRanked.filter(
+            (v) =>
+              !isStarterShowcase(v) &&
+              !(viewerId && v.creatorId === viewerId && Boolean(v.videoUrl))
+          ),
+        ]
+      : baseRanked;
+
+  return ranked.map((v) => {
+    const creator = db.profiles.find((p) => p.userId === v.creatorId);
+    const soundTrack = getSoundTrackById(v.soundTrackId || 'original');
+    const tipsTotalCoins = (db.tips || [])
+      .filter((t) => t.videoId === v.id)
+      .reduce((sum, t) => sum + (t.coins || 0), 0);
+
+    const comments = db.comments
+      .filter((c) => c.videoId === v.id && c.status !== 'removed')
+      .map((c) => {
+        const author = db.profiles.find((p) => p.userId === c.authorId);
+        return {
+          ...c,
+          parentId: c.parentId || null,
+          authorUsername: author?.username || c.authorUsername || 'guest',
+          authorDisplayName: author?.displayName || c.authorDisplayName || 'Guest Viewer',
+          authorAvatarColor: author?.avatarColor || c.authorAvatarColor || '#7466F5',
+          authorAvatarUrl: author?.avatarUrl || c.authorAvatarUrl || null,
+          likesCount: typeof c.likesCount === 'number' ? c.likesCount : (c.likedBy || []).length,
+        };
+      });
+
+    const parentVid = v.duetOfVideoId
+      ? db.videos.find((pv) => pv.id === v.duetOfVideoId)
+      : null;
+    const parentCreator = parentVid
+      ? db.profiles.find((p) => p.userId === parentVid.creatorId)
+      : null;
+
+    return {
+      ...v,
+      soundTrack,
+      captions: v.captions || [],
+      takeawayCard: v.takeawayCard || null,
+      duetsCount: v.duetsCount || 0,
+      duetParent: parentVid
+        ? {
+            id: parentVid.id,
+            caption: parentVid.caption,
+            creatorUsername: parentCreator?.username || 'creator',
+          }
+        : null,
+      tipsTotalCoins,
+      creatorUsername: creator?.username || 'creator',
+      creatorDisplayName: creator?.displayName || 'Creator',
+      creatorAvatarColor: getDefaultCreatorAvatarColor(
+        creator?.username || 'creator',
+        creator?.avatarColor
+      ),
+      creatorAvatarUrl:
+        creator?.avatarUrl || getDefaultCreatorAvatarUrl(creator?.username || 'creator'),
+      isFollowed: viewerId ? followedIds.includes(v.creatorId) : false,
+      isMutedCreator: mutedCreatorIds.has(v.creatorId),
+      likedByViewer: viewerId ? db.likes.some((l) => l.userId === viewerId && l.videoId === v.id) : false,
+      bookmarkedByViewer: viewerId
+        ? db.bookmarks.some((b) => b.userId === viewerId && b.videoId === v.id)
+        : false,
+      comments,
+    };
+  });
+}
+
+export async function listUserPlaylists(
+  db: DevDatabase,
+  creatorId: string,
+  includePrivate = true
+): Promise<StoredPlaylist[]> {
+  const sql = getSql();
+  let items: StoredPlaylist[] = [];
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM playlists WHERE creator_id = ${creatorId} ORDER BY updated_at DESC LIMIT 50`) as any[];
+      items = rows.map((r) => r.data as StoredPlaylist);
+    } catch {}
+  }
+  if (items.length === 0) {
+    items = (db.playlists || [])
+      .filter((p) => p.creatorId === creatorId)
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }
+  return includePrivate ? items : items.filter((p) => p.visibility === 'public');
+}
+
+export async function saveUserPlaylist(
+  db: DevDatabase,
+  playlist: StoredPlaylist
+): Promise<StoredPlaylist> {
+  if (!Array.isArray(db.playlists)) db.playlists = [];
+  const idx = db.playlists.findIndex((p) => p.id === playlist.id && p.creatorId === playlist.creatorId);
+  if (idx >= 0) {
+    db.playlists[idx] = playlist;
+  } else {
+    db.playlists.unshift(playlist);
+  }
+  await writeDbAsync(db);
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      await sql`INSERT INTO playlists (id, creator_id, data, created_at, updated_at)
+        VALUES (${playlist.id}, ${playlist.creatorId}, ${JSON.stringify(playlist)}::jsonb, ${playlist.createdAt}::timestamptz, ${playlist.updatedAt}::timestamptz)
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at
+        WHERE playlists.creator_id = ${playlist.creatorId}`;
+    } catch {}
+  }
+  return playlist;
+}
+
+export async function deleteUserPlaylist(
+  db: DevDatabase,
+  creatorId: string,
+  playlistId: string
+): Promise<boolean> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const res = (await sql`DELETE FROM playlists WHERE id = ${playlistId} AND creator_id = ${creatorId} RETURNING id`) as any[];
+      if (res.length > 0) return true;
+    } catch {}
+  }
+  if (!Array.isArray(db.playlists)) return false;
+  const before = db.playlists.length;
+  db.playlists = db.playlists.filter((p) => !(p.id === playlistId && p.creatorId === creatorId));
+  if (db.playlists.length !== before) {
+    await writeDbAsync(db);
+    return true;
+  }
+  return false;
+}
+
+export async function listUserDrafts(db: DevDatabase, userId: string): Promise<StoredDraft[]> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM video_drafts WHERE creator_id = ${userId} ORDER BY updated_at DESC LIMIT 50`) as any[];
+      if (rows.length > 0) return rows.map((r) => r.data as StoredDraft);
+    } catch {}
+  }
+  return (db.drafts || [])
+    .filter((d) => d.creatorId === userId)
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+export async function getUserDraft(
+  db: DevDatabase,
+  userId: string,
+  draftId: string
+): Promise<StoredDraft | null> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM video_drafts WHERE id = ${draftId} AND creator_id = ${userId} LIMIT 1`) as any[];
+      if (rows.length) return rows[0].data as StoredDraft;
+    } catch {}
+  }
+  return (db.drafts || []).find((d) => d.id === draftId && d.creatorId === userId) || null;
+}
+
+export async function saveUserDraft(db: DevDatabase, draft: StoredDraft): Promise<StoredDraft> {
+  if (!Array.isArray(db.drafts)) db.drafts = [];
+  const idx = db.drafts.findIndex((d) => d.id === draft.id && d.creatorId === draft.creatorId);
+  if (idx >= 0) {
+    db.drafts[idx] = draft;
+  } else {
+    db.drafts.unshift(draft);
+  }
+  await writeDbAsync(db);
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      await sql`INSERT INTO video_drafts (id, creator_id, data, created_at, updated_at)
+        VALUES (${draft.id}, ${draft.creatorId}, ${JSON.stringify(draft)}::jsonb, ${draft.createdAt}::timestamptz, ${draft.updatedAt}::timestamptz)
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at
+        WHERE video_drafts.creator_id = ${draft.creatorId}`;
+    } catch {}
+  }
+  return draft;
+}
+
+export async function deleteUserDraft(
+  db: DevDatabase,
+  userId: string,
+  draftId: string
+): Promise<boolean> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const res = (await sql`DELETE FROM video_drafts WHERE id = ${draftId} AND creator_id = ${userId} RETURNING id`) as any[];
+      if (res.length > 0) return true;
+    } catch {}
+  }
+  if (!Array.isArray(db.drafts)) return false;
+  const before = db.drafts.length;
+  db.drafts = db.drafts.filter((d) => !(d.id === draftId && d.creatorId === userId));
+  if (db.drafts.length !== before) {
+    await writeDbAsync(db);
+    return true;
+  }
+  return false;
+}
+
+function createDefaultPodcastEpisodes(): StoredPodcastEpisode[] {
+  const now = Date.now();
+  return [
+    {
+      id: 'pod-ep-101',
+      creatorId: 'usr-admin-1',
+      creatorUsername: 'staff_admin',
+      creatorDisplayName: 'VibeLoop Editorial Desk',
+      creatorAvatarColor: '#7466F5',
+      showTitle: 'VibeLoop Briefing Room',
+      episodeNumber: 14,
+      title: 'The Future of Creator Television, Live Press Rooms & Independent Media',
+      description:
+        'How independent anchors, educators, and creators are combining short-form social feeds, 4-hour Live TV broadcasts, and long-form podcasts on one unified stage.',
+      category: 'News & Politics',
+      mediaKind: 'audio',
+      mediaUrl: null,
+      accentHue: 252,
+      durationSec: 1840,
+      chapters: [
+        { timeSec: 0, title: 'Cold Open & Headlines' },
+        { timeSec: 210, title: 'Why Creators Are Launching Own Networks' },
+        { timeSec: 780, title: 'Live Guest Dial-In & Press Q&A Breakdown' },
+        { timeSec: 1420, title: 'Listener Questions & Closing' },
+      ],
+      playsCount: 1284,
+      likesCount: 214,
+      likedByUserIds: [],
+      comments: [
+        {
+          id: 'pcom-1',
+          authorId: 'usr-creator-2',
+          authorUsername: 'studio_nora',
+          authorDisplayName: 'Nora Vance',
+          authorAvatarColor: '#21C9B7',
+          body: 'Having Live TV, short clips, and full podcast episodes in one studio workflow is a game changer.',
+          createdAt: new Date(now - 3600_000 * 5).toISOString(),
+        },
+      ],
+      publishedAt: new Date(now - 3600_000 * 8).toISOString(),
+      updatedAt: new Date(now - 3600_000 * 5).toISOString(),
+    },
+    {
+      id: 'pod-ep-102',
+      creatorId: 'usr-creator-1',
+      creatorUsername: 'maya_motion',
+      creatorDisplayName: 'Maya Lin',
+      creatorAvatarColor: '#F59E0B',
+      showTitle: 'Creative Signal Podcast',
+      episodeNumber: 28,
+      title: 'Building a One-Person Production Studio: Mic Setup, Lighting & Storytelling',
+      description:
+        'A practical walkthrough of affordable dynamic microphones, room acoustics, lighting framing for video podcasts, and structuring episodes that keep listeners hooked.',
+      category: 'Education',
+      mediaKind: 'audio',
+      mediaUrl: null,
+      accentHue: 36,
+      durationSec: 2190,
+      chapters: [
+        { timeSec: 0, title: 'Intro: Audio First Mindset' },
+        { timeSec: 340, title: 'USB vs XLR Dynamic Mics Under $150' },
+        { timeSec: 1050, title: 'Framing Video Podcasts in Small Rooms' },
+        { timeSec: 1760, title: 'Publishing Clips to Grow Your Show' },
+      ],
+      playsCount: 942,
+      likesCount: 168,
+      likedByUserIds: [],
+      comments: [],
+      publishedAt: new Date(now - 3600_000 * 22).toISOString(),
+      updatedAt: new Date(now - 3600_000 * 22).toISOString(),
+    },
+    {
+      id: 'pod-ep-103',
+      creatorId: 'usr-creator-2',
+      creatorUsername: 'studio_nora',
+      creatorDisplayName: 'Nora Vance',
+      creatorAvatarColor: '#21C9B7',
+      showTitle: 'Shipped & Scaled',
+      episodeNumber: 9,
+      title: 'AI Agents, Multimodal Video Tools & What Founders Should Build Next',
+      description:
+        'Deep dive into real-time AI dubbing, studio visual effects pipelines, and sustainable monetization models for creator-led startups.',
+      category: 'Tech & AI',
+      mediaKind: 'audio',
+      mediaUrl: null,
+      accentHue: 174,
+      durationSec: 2640,
+      chapters: [
+        { timeSec: 0, title: 'State of Multimodal AI' },
+        { timeSec: 520, title: 'Browser-Native Media Pipelines' },
+        { timeSec: 1480, title: 'Founder Playbook & Q&A' },
+      ],
+      playsCount: 1530,
+      likesCount: 289,
+      likedByUserIds: [],
+      comments: [],
+      publishedAt: new Date(now - 3600_000 * 38).toISOString(),
+      updatedAt: new Date(now - 3600_000 * 38).toISOString(),
+    },
+  ];
+}
+
+export async function listPodcastEpisodes(
+  db: DevDatabase,
+  viewerId?: string | null,
+  filters?: { category?: string; mediaKind?: string; q?: string }
+): Promise<Array<StoredPodcastEpisode & { likedByViewer: boolean }>> {
+  const sql = getSql();
+  let items: StoredPodcastEpisode[] = [];
+
+  if (sql) {
+    try {
+      await ensureSchema();
+      let rows = (await sql`SELECT data FROM podcast_episodes ORDER BY created_at DESC LIMIT 120`) as any[];
+      if (rows.length === 0) {
+        const defaults = createDefaultPodcastEpisodes();
+        for (const ep of defaults) {
+          await sql`INSERT INTO podcast_episodes (id, creator_id, category, data, created_at, updated_at)
+            VALUES (${ep.id}, ${ep.creatorId}, ${ep.category}, ${JSON.stringify(ep)}::jsonb, ${ep.publishedAt}::timestamptz, ${ep.updatedAt}::timestamptz)
+            ON CONFLICT (id) DO NOTHING`;
+        }
+        rows = (await sql`SELECT data FROM podcast_episodes ORDER BY created_at DESC LIMIT 120`) as any[];
+      }
+      items = rows.map((r) => r.data as StoredPodcastEpisode);
+      if (items.length > 0) {
+        db.podcastEpisodes = items;
+        mongoSaveAppState(db, 1).catch(() => {});
+      }
+    } catch {
+      // Fallback to MongoDB Atlas / DevDatabase podcastEpisodes
+    }
+  }
+  if (items.length === 0) {
+    if (!Array.isArray(db.podcastEpisodes) || db.podcastEpisodes.length === 0) {
+      db.podcastEpisodes = createDefaultPodcastEpisodes();
+      try {
+        await writeDbAsync(db);
+      } catch {}
+    }
+    items = [...(db.podcastEpisodes || [])].sort(
+      (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    );
+  }
+
+  if (filters?.category && filters.category !== 'all') {
+    items = items.filter((e) => e.category === filters.category);
+  }
+  if (filters?.mediaKind && filters.mediaKind !== 'all') {
+    items = items.filter((e) => e.mediaKind === filters.mediaKind);
+  }
+  if (filters?.q && filters.q.trim()) {
+    const q = filters.q.trim().toLowerCase();
+    items = items.filter(
+      (e) =>
+        e.title.toLowerCase().includes(q) ||
+        e.showTitle.toLowerCase().includes(q) ||
+        e.description.toLowerCase().includes(q) ||
+        e.creatorUsername.toLowerCase().includes(q) ||
+        e.creatorDisplayName.toLowerCase().includes(q) ||
+        e.category.toLowerCase().includes(q)
+    );
+  }
+
+  return items.map((ep) => ({
+    ...ep,
+    chapters: Array.isArray(ep.chapters) ? ep.chapters : [],
+    comments: Array.isArray(ep.comments) ? ep.comments : [],
+    likedByUserIds: Array.isArray(ep.likedByUserIds) ? ep.likedByUserIds : [],
+    likedByViewer: Boolean(viewerId && (ep.likedByUserIds || []).includes(viewerId)),
+  }));
+}
+
+export async function savePodcastEpisode(
+  db: DevDatabase,
+  episode: StoredPodcastEpisode
+): Promise<StoredPodcastEpisode> {
+  if (!Array.isArray(db.podcastEpisodes)) db.podcastEpisodes = createDefaultPodcastEpisodes();
+  const idx = db.podcastEpisodes.findIndex((e) => e.id === episode.id);
+  if (idx >= 0) {
+    db.podcastEpisodes[idx] = episode;
+  } else {
+    db.podcastEpisodes.unshift(episode);
+  }
+  await writeDbAsync(db);
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      await sql`INSERT INTO podcast_episodes (id, creator_id, category, data, created_at, updated_at)
+        VALUES (${episode.id}, ${episode.creatorId}, ${episode.category}, ${JSON.stringify(episode)}::jsonb, ${episode.publishedAt}::timestamptz, ${episode.updatedAt}::timestamptz)
+        ON CONFLICT (id) DO UPDATE SET category = EXCLUDED.category, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`;
+    } catch {}
+  }
+  return episode;
+}
+
+export async function getPodcastEpisodeById(
+  db: DevDatabase,
+  episodeId: string
+): Promise<StoredPodcastEpisode | null> {
+  const cleanId = String(episodeId || '').trim();
+  if (!cleanId) return null;
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM podcast_episodes WHERE id = ${cleanId} LIMIT 1`) as any[];
+      if (rows.length) return rows[0].data as StoredPodcastEpisode;
+    } catch {}
+  }
+  if (!Array.isArray(db.podcastEpisodes) || db.podcastEpisodes.length === 0) {
+    db.podcastEpisodes = createDefaultPodcastEpisodes();
+  }
+  return db.podcastEpisodes.find((e) => e.id === cleanId) || null;
+}
+
+export async function mutatePodcastEpisode(
+  db: DevDatabase,
+  episodeId: string,
+  mutator: (ep: StoredPodcastEpisode) => StoredPodcastEpisode | null
+): Promise<StoredPodcastEpisode | null> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM podcast_episodes WHERE id = ${episodeId} LIMIT 1`) as any[];
+      if (rows.length) {
+        const current = rows[0].data as StoredPodcastEpisode;
+        const updated = mutator({
+          ...current,
+          chapters: Array.isArray(current.chapters) ? current.chapters : [],
+          comments: Array.isArray(current.comments) ? current.comments : [],
+          likedByUserIds: Array.isArray(current.likedByUserIds) ? current.likedByUserIds : [],
+        });
+        if (!updated) return null;
+        updated.updatedAt = new Date().toISOString();
+        await sql`UPDATE podcast_episodes SET data = ${JSON.stringify(updated)}::jsonb, updated_at = now() WHERE id = ${episodeId}`;
+        return updated;
+      }
+    } catch {}
+  }
+  if (!Array.isArray(db.podcastEpisodes) || db.podcastEpisodes.length === 0) {
+    db.podcastEpisodes = createDefaultPodcastEpisodes();
+  }
+  const idx = db.podcastEpisodes.findIndex((e) => e.id === episodeId);
+  if (idx < 0) return null;
+  const updated = mutator(db.podcastEpisodes[idx]);
+  if (!updated) return null;
+  updated.updatedAt = new Date().toISOString();
+  db.podcastEpisodes[idx] = updated;
+  await writeDbAsync(db);
+  return updated;
+}
+
+export async function deletePodcastEpisode(
+  db: DevDatabase,
+  actorId: string,
+  isAdmin: boolean,
+  episodeId: string
+): Promise<boolean> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const res = isAdmin
+        ? ((await sql`DELETE FROM podcast_episodes WHERE id = ${episodeId} RETURNING id`) as any[])
+        : ((await sql`DELETE FROM podcast_episodes WHERE id = ${episodeId} AND creator_id = ${actorId} RETURNING id`) as any[]);
+      if (res.length > 0) return true;
+    } catch {}
+  }
+  if (!Array.isArray(db.podcastEpisodes)) return false;
+  const before = db.podcastEpisodes.length;
+  db.podcastEpisodes = db.podcastEpisodes.filter(
+    (e) => !(e.id === episodeId && (isAdmin || e.creatorId === actorId))
+  );
+  if (db.podcastEpisodes.length !== before) {
+    await writeDbAsync(db);
+    return true;
+  }
+  return false;
+}
+
+/* ============================================================================================
+ * EMAIL INVITE & EXTERNAL OUTREACH INFRASTRUCTURE (Neon Postgres + DevDatabase Fallback)
+ * ========================================================================================== */
+
+export function generateInviteCode(): string {
+  const alphabet = '23456789abcdefghjkmnpqrstuvwxyz';
+  const bytes = randomBytes(8);
+  let out = 'vl-';
+  for (let i = 0; i < 8; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
+export async function saveEmailInvites(
+  db: DevDatabase,
+  invites: StoredEmailInvite[]
+): Promise<StoredEmailInvite[]> {
+  if (!invites.length) return [];
+  if (!Array.isArray(db.emailInvites)) db.emailInvites = [];
+  for (const inv of invites) {
+    const idx = db.emailInvites.findIndex((x) => x.id === inv.id || x.code === inv.code);
+    if (idx >= 0) {
+      db.emailInvites[idx] = inv;
+    } else {
+      db.emailInvites.unshift(inv);
+    }
+  }
+  await writeDbAsync(db);
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      for (const inv of invites) {
+        await sql`INSERT INTO email_invites (id, code, sender_id, recipient_email, data, created_at, updated_at)
+          VALUES (${inv.id}, ${inv.code}, ${inv.senderId}, ${inv.recipientEmail || null}, ${JSON.stringify(inv)}::jsonb, ${inv.createdAt}::timestamptz, ${inv.updatedAt}::timestamptz)
+          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`;
+      }
+    } catch {}
+  }
+  return invites;
+}
+
+export async function getEmailInviteByCode(
+  db: DevDatabase,
+  code: string
+): Promise<StoredEmailInvite | null> {
+  const clean = String(code || '').trim().toLowerCase();
+  if (!clean) return null;
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM email_invites WHERE code = ${clean} LIMIT 1`) as any[];
+      if (rows.length) return rows[0].data as StoredEmailInvite;
+    } catch {}
+  }
+  return (db.emailInvites || []).find((x) => x.code.toLowerCase() === clean) || null;
+}
+
+export async function mutateEmailInviteByCode(
+  db: DevDatabase,
+  code: string,
+  mutator: (inv: StoredEmailInvite) => StoredEmailInvite | null
+): Promise<StoredEmailInvite | null> {
+  const clean = String(code || '').trim().toLowerCase();
+  if (!clean) return null;
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM email_invites WHERE code = ${clean} LIMIT 1`) as any[];
+      if (rows.length) {
+        const current = rows[0].data as StoredEmailInvite;
+        const updated = mutator({ ...current });
+        if (!updated) return null;
+        updated.updatedAt = new Date().toISOString();
+        await sql`UPDATE email_invites SET data = ${JSON.stringify(updated)}::jsonb, updated_at = now() WHERE code = ${clean}`;
+        return updated;
+      }
+    } catch {}
+  }
+  if (!Array.isArray(db.emailInvites)) return null;
+  const idx = db.emailInvites.findIndex((x) => x.code.toLowerCase() === clean);
+  if (idx < 0) return null;
+  const updated = mutator({ ...db.emailInvites[idx] });
+  if (!updated) return null;
+  updated.updatedAt = new Date().toISOString();
+  db.emailInvites[idx] = updated;
+  await writeDbAsync(db);
+  return updated;
+}
+
+export async function listEmailInvitesForSender(
+  db: DevDatabase,
+  senderId: string | null,
+  limit = 80
+): Promise<StoredEmailInvite[]> {
+  const sql = getSql();
+  if (sql && senderId) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM email_invites WHERE sender_id = ${senderId} ORDER BY created_at DESC LIMIT ${limit}`) as any[];
+      if (rows.length > 0) return rows.map((r) => r.data as StoredEmailInvite);
+    } catch {}
+  }
+  if (!senderId) return [];
+  return (db.emailInvites || [])
+    .filter((x) => x.senderId === senderId)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, limit);
+}
+
+export async function getEmailProviderSettings(
+  db: DevDatabase,
+  ownerId: string
+): Promise<StoredEmailProviderSettings | null> {
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM email_settings WHERE owner_id IN (${ownerId}, 'platform_default') ORDER BY CASE WHEN owner_id = ${ownerId} THEN 0 ELSE 1 END LIMIT 1`) as any[];
+      if (rows.length) return rows[0].data as StoredEmailProviderSettings;
+    } catch {}
+  }
+  const map = db.emailSettings || {};
+  return map[ownerId] || map['platform_default'] || null;
+}
+
+export async function saveEmailProviderSettings(
+  db: DevDatabase,
+  ownerId: string,
+  settings: StoredEmailProviderSettings | null
+): Promise<void> {
+  if (!db.emailSettings) db.emailSettings = {};
+  if (!settings) {
+    delete db.emailSettings[ownerId];
+  } else {
+    db.emailSettings[ownerId] = settings;
+  }
+  await writeDbAsync(db);
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      if (!settings) {
+        await sql`DELETE FROM email_settings WHERE owner_id = ${ownerId}`;
+        return;
+      }
+      await sql`INSERT INTO email_settings (owner_id, data, updated_at)
+        VALUES (${ownerId}, ${JSON.stringify(settings)}::jsonb, now())
+        ON CONFLICT (owner_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`;
+    } catch {}
+  }
+}
+
+export async function registerActiveSession(params: {
+  sid: string;
+  userId: string;
+  email: string;
+  username: string;
+  ip?: string;
+  userAgent?: string;
+}): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  try {
+    await ensureSchema();
+    const ipHash = params.ip ? hashId(params.ip) : null;
+    const uaHash = params.userAgent ? hashId(params.userAgent) : null;
+    const expIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    await sql`INSERT INTO auth_sessions (sid, user_id, email, username, ip_hash, ua_hash, expires_at)
+      VALUES (${params.sid}, ${params.userId}, ${normalizeEmail(params.email)}, ${params.username}, ${ipHash}, ${uaHash}, ${expIso}::timestamptz)
+      ON CONFLICT (sid) DO NOTHING`;
+  } catch {
+    // Non-fatal if DB connection is unavailable in local dev
+  }
+}
+
+export async function revokeActiveSession(sid?: string | null): Promise<void> {
+  if (!sid) return;
+  localRevokedSessionIds.add(sid);
+  const sql = getSql();
+  if (!sql) return;
+  try {
+    await ensureSchema();
+    await sql`UPDATE auth_sessions SET revoked_at = now() WHERE sid = ${sid}`;
+  } catch {}
+}
+
+export async function verifyActiveSessionAsync(
+  token?: string | null
+): Promise<SessionClaims | null> {
+  const claims = verifySessionToken(token);
+  if (!claims) return null;
+  if (localRevokedSessionIds.has(claims.sid)) return null;
+  const sql = getSql();
+  if (sql && claims.sid.startsWith('sess_')) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT user_id, revoked_at, expires_at FROM auth_sessions WHERE sid = ${claims.sid} LIMIT 1`) as any[];
+      if (rows.length > 0) {
+        const row = rows[0];
+        if (row.revoked_at) {
+          localRevokedSessionIds.add(claims.sid);
+          return null;
+        }
+        if (row.user_id && String(row.user_id) !== claims.sub) {
+          return null;
+        }
+      }
+    } catch {}
+  }
+  return claims;
+}
+
+const localClosedRooms = new Map<string, string>();
+
+export async function setLiveRoomClosedState(roomId: string, closed: boolean): Promise<string | null> {
+  const clean = String(roomId || '').trim();
+  if (!clean) return null;
+  const nowIso = new Date().toISOString();
+  if (closed) {
+    localClosedRooms.set(clean, nowIso);
+  } else {
+    localClosedRooms.delete(clean);
+  }
+
+  // Primary Store: MongoDB Atlas (`live_rooms` co-located document)
+  try {
+    const mongoClosedAt = await mongoSetRoomClosedState(clean, closed);
+    if (mongoClosedAt !== null || !closed) {
+      return closed ? mongoClosedAt || nowIso : null;
+    }
+  } catch {}
+
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      if (closed) {
+        await sql`INSERT INTO live_room_closures (room_id, closed_at) VALUES (${clean}, ${nowIso}::timestamptz)
+          ON CONFLICT (room_id) DO UPDATE SET closed_at = EXCLUDED.closed_at`;
+        return nowIso;
+      } else {
+        await sql`DELETE FROM live_room_closures WHERE room_id = ${clean}`;
+        return null;
+      }
+    } catch {}
+  }
+  return closed ? nowIso : null;
+}
+
+export async function getLiveRoomClosedAt(roomId: string): Promise<string | null> {
+  const clean = String(roomId || '').trim();
+  if (!clean) return null;
+
+  try {
+    const mongoRes = await mongoGetRoomClosedAt(clean);
+    if (mongoRes !== undefined) {
+      if (mongoRes) return mongoRes;
+    }
+  } catch {}
+
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT closed_at FROM live_room_closures WHERE room_id = ${clean} LIMIT 1`) as any[];
+      if (rows.length > 0 && rows[0].closed_at) {
+        return new Date(rows[0].closed_at).toISOString();
+      }
+      return null;
+    } catch {}
+  }
+  return localClosedRooms.get(clean) || null;
+}
+
+export async function listClosedLiveRoomIds(): Promise<Set<string>> {
+  const out = new Set<string>(localClosedRooms.keys());
+  try {
+    const mongoIds = await mongoListClosedRoomIds();
+    if (mongoIds) {
+      mongoIds.forEach((id) => out.add(id));
+    }
+  } catch {}
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT room_id FROM live_room_closures ORDER BY closed_at DESC LIMIT 200`) as any[];
+      for (const r of rows) {
+        if (r?.room_id) out.add(String(r.room_id));
+      }
+    } catch {}
+  }
+  return out;
+}
+
+const localDecksStore = new Map<string, StoredSlideDeck>();
+const localMaterialsStore = new Map<string, StoredEducationMaterial>();
+const localRoomPresentations = new Map<string, LiveRoomPresentationState>();
+
+export async function saveEducationDeck(deck: StoredSlideDeck): Promise<StoredSlideDeck> {
+  localDecksStore.set(deck.id, deck);
+  let savedToMongo = false;
+  try {
+    savedToMongo = await mongoSaveEducationDeck(deck);
+  } catch {}
+  if (!savedToMongo) {
+    const sql = getSql();
+    if (sql) {
+      try {
+        await ensureSchema();
+        await sql`INSERT INTO education_decks (id, room_id, owner_id, data, created_at, updated_at)
+          VALUES (${deck.id}, ${deck.roomId || null}, ${deck.ownerId || null}, ${JSON.stringify(deck)}::jsonb, ${deck.createdAt}::timestamptz, ${deck.updatedAt}::timestamptz)
+          ON CONFLICT (id) DO UPDATE SET room_id = EXCLUDED.room_id, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`;
+      } catch {}
+    }
+  }
+  return deck;
+}
+
+export async function getEducationDeckById(deckId: string): Promise<StoredSlideDeck | null> {
+  const clean = String(deckId || '').trim();
+  if (!clean) return null;
+
+  try {
+    const mongoDeck = await mongoGetEducationDeckById(clean);
+    if (mongoDeck) return mongoDeck;
+  } catch {}
+
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM education_decks WHERE id = ${clean} LIMIT 1`) as any[];
+      if (rows.length > 0) {
+        const legacyDeck = rows[0].data as StoredSlideDeck;
+        // Transparent one-time backfill into MongoDB Atlas so existing decks migrate seamlessly!
+        mongoSaveEducationDeck(legacyDeck).catch(() => {});
+        return legacyDeck;
+      }
+    } catch {}
+  }
+  return localDecksStore.get(clean) || null;
+}
+
+export async function listEducationDecks(params: {
+  roomId?: string | null;
+  ownerId?: string | null;
+  limit?: number;
+}): Promise<StoredSlideDeck[]> {
+  const limit = Math.min(50, Math.max(1, params.limit || 20));
+  const mergedMap = new Map<string, StoredSlideDeck>();
+
+  try {
+    const mongoDecks = await mongoListEducationDecks({ ...params, limit });
+    if (Array.isArray(mongoDecks)) {
+      for (const d of mongoDecks) {
+        if (d?.id) mergedMap.set(d.id, d);
+      }
+    }
+  } catch {}
+
+  const sql = getSql();
+  if (sql && mergedMap.size < limit) {
+    try {
+      await ensureSchema();
+      let rows: any[] = [];
+      if (params.roomId && params.ownerId) {
+        rows = (await sql`SELECT data FROM education_decks
+          WHERE room_id = ${params.roomId} OR owner_id = ${params.ownerId}
+          ORDER BY updated_at DESC LIMIT ${limit}`) as any[];
+      } else if (params.roomId) {
+        rows = (await sql`SELECT data FROM education_decks
+          WHERE room_id = ${params.roomId}
+          ORDER BY updated_at DESC LIMIT ${limit}`) as any[];
+      } else if (params.ownerId) {
+        rows = (await sql`SELECT data FROM education_decks
+          WHERE owner_id = ${params.ownerId}
+          ORDER BY updated_at DESC LIMIT ${limit}`) as any[];
+      } else {
+        rows = (await sql`SELECT data FROM education_decks ORDER BY updated_at DESC LIMIT ${limit}`) as any[];
+      }
+      for (const r of rows) {
+        const d = r?.data as StoredSlideDeck | undefined;
+        if (d?.id && !mergedMap.has(d.id)) {
+          mergedMap.set(d.id, d);
+          mongoSaveEducationDeck(d).catch(() => {});
+        }
+      }
+    } catch {}
+  }
+
+  if (mergedMap.size > 0) {
+    return Array.from(mergedMap.values())
+      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+      .slice(0, limit);
+  }
+
+  return Array.from(localDecksStore.values())
+    .filter(
+      (d) =>
+        (!params.roomId && !params.ownerId) ||
+        (params.roomId && d.roomId === params.roomId) ||
+        (params.ownerId && d.ownerId === params.ownerId)
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, limit);
+}
+
+export async function deleteEducationDeck(deckId: string): Promise<boolean> {
+  const clean = String(deckId || '').trim();
+  if (!clean) return false;
+  localDecksStore.delete(clean);
+  try {
+    await mongoDeleteEducationDeck(clean);
+  } catch {}
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      await sql`DELETE FROM education_decks WHERE id = ${clean}`;
+    } catch {}
+  }
+  return true;
+}
+
+export async function saveEducationMaterial(
+  mat: StoredEducationMaterial
+): Promise<StoredEducationMaterial> {
+  localMaterialsStore.set(mat.id, mat);
+  let savedToMongo = false;
+  try {
+    savedToMongo = await mongoSaveEducationMaterial(mat);
+  } catch {}
+  if (!savedToMongo) {
+    const sql = getSql();
+    if (sql) {
+      try {
+        await ensureSchema();
+        await sql`INSERT INTO education_materials (id, room_id, owner_id, data, created_at)
+          VALUES (${mat.id}, ${mat.roomId}, ${mat.ownerId || null}, ${JSON.stringify(mat)}::jsonb, ${mat.createdAt}::timestamptz)
+          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`;
+      } catch {}
+    }
+  }
+  return mat;
+}
+
+export async function listEducationMaterials(roomId: string): Promise<StoredEducationMaterial[]> {
+  const clean = String(roomId || '').trim();
+  if (!clean) return [];
+  const merged = new Map<string, StoredEducationMaterial>();
+
+  try {
+    const mongoMats = await mongoListEducationMaterials(clean);
+    if (Array.isArray(mongoMats)) {
+      for (const m of mongoMats) {
+        if (m?.id) merged.set(m.id, m);
+      }
+    }
+  } catch {}
+
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM education_materials WHERE room_id = ${clean} ORDER BY created_at DESC LIMIT 60`) as any[];
+      for (const r of rows) {
+        const m = r?.data as StoredEducationMaterial | undefined;
+        if (m?.id && !merged.has(m.id)) {
+          merged.set(m.id, m);
+          mongoSaveEducationMaterial(m).catch(() => {});
+        }
+      }
+    } catch {}
+  }
+
+  if (merged.size > 0) {
+    return Array.from(merged.values()).sort((a, b) =>
+      String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
+  }
+
+  return Array.from(localMaterialsStore.values())
+    .filter((m) => m.roomId === clean)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function deleteEducationMaterial(materialId: string): Promise<boolean> {
+  const clean = String(materialId || '').trim();
+  if (!clean) return false;
+  localMaterialsStore.delete(clean);
+  try {
+    await mongoDeleteEducationMaterial(clean);
+  } catch {}
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      await sql`DELETE FROM education_materials WHERE id = ${clean}`;
+    } catch {}
+  }
+  return true;
+}
+
+export async function saveLiveRoomPresentation(
+  state: LiveRoomPresentationState
+): Promise<LiveRoomPresentationState> {
+  localRoomPresentations.set(state.roomId, state);
+  let savedToMongo = false;
+  try {
+    savedToMongo = await mongoSaveLiveRoomPresentation(state);
+  } catch {}
+  if (!savedToMongo) {
+    const sql = getSql();
+    if (sql) {
+      try {
+        await ensureSchema();
+        await sql`INSERT INTO live_room_presentations (room_id, data, updated_at)
+          VALUES (${state.roomId}, ${JSON.stringify(state)}::jsonb, now())
+          ON CONFLICT (room_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`;
+      } catch {}
+    }
+  }
+  return state;
+}
+
+export async function getLiveRoomPresentation(
+  roomId: string
+): Promise<LiveRoomPresentationState | null> {
+  const clean = String(roomId || '').trim();
+  if (!clean) return null;
+
+  try {
+    const mongoPres = await mongoGetLiveRoomPresentation(clean);
+    if (mongoPres) return mongoPres;
+  } catch {}
+
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM live_room_presentations WHERE room_id = ${clean} LIMIT 1`) as any[];
+      if (rows.length > 0) {
+        const legacyPres = rows[0].data as LiveRoomPresentationState;
+        mongoSaveLiveRoomPresentation(legacyPres).catch(() => {});
+        return legacyPres;
+      }
+    } catch {}
+  }
+  return localRoomPresentations.get(clean) || null;
+}
+
+export interface LiveRoomMetaSummary {
+  roomId: string;
+  title: string;
+  badge: string;
+  subline: string;
+  hostUsername: string;
+  hostDisplayName: string;
+  layout: string;
+  updatedAt: string;
+}
+
+const localLiveRoomsMeta = new Map<string, LiveRoomMetaSummary>();
+
+export async function saveLiveRoomMeta(meta: LiveRoomMetaSummary): Promise<void> {
+  const clean = String(meta.roomId || '').trim();
+  if (!clean) return;
+  localLiveRoomsMeta.set(clean, meta);
+  let savedToMongo = false;
+  try {
+    savedToMongo = await mongoSaveRoomMeta(meta);
+  } catch {}
+  if (!savedToMongo) {
+    const sql = getSql();
+    if (sql) {
+      try {
+        await ensureSchema();
+        await sql`INSERT INTO live_rooms_meta (room_id, data, updated_at)
+          VALUES (${clean}, ${JSON.stringify(meta)}::jsonb, now())
+          ON CONFLICT (room_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`;
+      } catch {}
+    }
+  }
+}
+
+export async function getLiveRoomMeta(roomId: string): Promise<LiveRoomMetaSummary | null> {
+  const clean = String(roomId || '').trim();
+  if (!clean) return null;
+
+  try {
+    const mongoMeta = await mongoGetRoomMeta(clean);
+    if (mongoMeta) return mongoMeta;
+  } catch {}
+
+  const sql = getSql();
+  if (sql) {
+    try {
+      await ensureSchema();
+      const rows = (await sql`SELECT data FROM live_rooms_meta WHERE room_id = ${clean} LIMIT 1`) as any[];
+      if (rows.length > 0) {
+        const legacyMeta = rows[0].data as LiveRoomMetaSummary;
+        mongoSaveRoomMeta(legacyMeta).catch(() => {});
+        return legacyMeta;
+      }
+    } catch {}
+  }
+  return localLiveRoomsMeta.get(clean) || null;
+}
+
+export {
+  normalizeEmail,
+  normalizeUsername,
+  usernameKey,
+  validateProfilePatch,
+  validateRegistrationInput,
+  randomUUID,
+};

@@ -1,8 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { KeyRound, Github, Play, CheckCircle2, ChevronRight, GitBranch } from "lucide-react";
 
 const SAMPLE_REPOS = [
@@ -164,7 +162,6 @@ function ScanProgress({ repo, onComplete }: { repo: string; onComplete: () => vo
 type Step = "input" | "scanning";
 
 export default function ScanPage() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [step,    setStep]    = useState<Step>("input");
   const [repo,    setRepo]    = useState("");
   const [custom,  setCustom]  = useState("");
@@ -175,7 +172,7 @@ export default function ScanPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      
       <main className="flex-1 pt-24 pb-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
@@ -232,11 +229,7 @@ export default function ScanPage() {
 
                 {/* Custom URL */}
                 <div>
-                  <input type="file" ref={fileInputRef} className="hidden" onChange={(e) => { if (e.target.files && e.target.files[0]) { setCustom(e.target.files[0].name); setRepo(e.target.files[0].name); } }} />
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-semibold text-white">Or enter a repository URL / Browse file</label>
-                  <button type="button" onClick={() => fileInputRef.current?.click()} className="text-xs text-amber-400 hover:underline cursor-pointer">📁 Browse Local Repo/File</button>
-                </div>
+                  <label className="block text-sm font-semibold text-white mb-2">Or enter a repository URL</label>
                   <input type="text" value={custom}
                     onChange={e => { setCustom(e.target.value); setRepo(e.target.value); }}
                     placeholder="github.com/your-org/your-repo"
@@ -255,7 +248,7 @@ export default function ScanPage() {
           </div>
         </div>
       </main>
-      <Footer />
+      
     </div>
   );
 }

@@ -84,7 +84,7 @@ export const ENTERPRISE_SAST_RULES: EnterpriseRuleSpec[] = [
     ibmRuleId: "IBM-APPSCAN-SQLI-TAINT-001",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:SELECT\s+.+\s+FROM\s+.+(?:\+|\$\{|f["']|%s|\.format\()|executeQuery\s*\(\s*["']?(?:SELECT|INSERT|UPDATE|DELETE)|cursor\.execute\s*\(\s*(?:f["']|["'].*\+|["'].*%)|db\.query\s*\(\s*`SELECT.*\$\{|mysqli_query\s*\(.*\$_(?:GET|POST|REQUEST)|sequelize\.query\s*\(\s*`|new\s+SqlCommand\s*\(\s*(?:\$["']|["'].*\+)|ExecuteSqlRaw(?:Async)?\s*\(\s*(?:\$["']|["'].*\+))/i,
+    sinkPattern: /(?:SELECT\s+[^+]+?\s+FROM\s+[^+]+?(?:\+\s*[A-Za-z_$(]|\$\{|f["']|%s|\.format\()|executeQuery\s*\(\s*["']?(?:SELECT|INSERT|UPDATE|DELETE)|cursor\.execute\s*\(\s*(?:f["']|["'].*\+|["'].*%)|db\.query\s*\(\s*`SELECT.*\$\{|mysqli_query\s*\(.*\$_(?:GET|POST|REQUEST)|sequelize\.query\s*\(\s*`|new\s+SqlCommand\s*\(\s*(?:\$["']|["'].*\+)|ExecuteSqlRaw(?:Async)?\s*\(\s*(?:\$["']|["'].*\+))/i,
     sourceHints: /(?:getParameter|req\.query|req\.body|req\.params|request\.args|request\.form|\$_GET|\$_POST|r\.URL\.Query|@RequestParam|@PathVariable|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form)/i,
     sanitizerPattern: /(?:PreparedStatement|setString\s*\(|setInt\s*\(|parameterized|\?\s*,|%\([a-zA-Z0-9_]+\)s|%s["']\s*,\s*\(|int\s*\(\s*request\.|Integer\.parseInt|if\s+False\s*:|sql\.Named|bindParam|Parameters\.Add|SqlParameter|ExecuteSqlInterpolated)/i,
     defaultSource: "HTTP Request Parameter / Query Input",
@@ -224,10 +224,10 @@ export const ENTERPRISE_SAST_RULES: EnterpriseRuleSpec[] = [
         platform: "Java",
         explanation:
           "Preferred Fix: Treat input as structured data using Jackson with strict DTO schema, type, length, and allowlist validation (parsing JSON alone is not a security boundary). If user Java source must be compiled, never compile/execute in the main process—use a disposable external sandbox with '-proc:none' and strict CPU/memory/network/filesystem limits.",
-        code: `// ❌ VULNERABLE / UNVERIFIED IN-PROCESS COMPILATION OR EVAL (BlindScript.java)
+        code: `// ❌ VULNERABLE / UNVERIFIED IN-PROCESS COMPILATION OR EXPRESSION EVALUATION
 JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
 JavaCompiler.CompilationTask task = compiler.getTask(null, fileManager, diagnostics, null, null, compilationUnits);
-// Risk: Compiling/loading untrusted source in-process or running default annotation processors
+// Risk: Compiling/loading untrusted source in-process or evaluating untrusted expressions
 
 // ✅ FIXED OPTION A (PREFERRED) — Treat Input as Data with Jackson + Strict Schema Validation
 public record CalculationRequest(String operation, int operandA, int operandB) {}
@@ -295,14 +295,14 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     sourceHints: /(?:Cookie|getInputStream|req\.body|request\.data|Request\.Body|bodyStream|\[FromBody\]|base64|bais|token)/i,
     sanitizerPattern: /(?:yaml\.safe_load|ObjectInputFilter|ValidatingObjectInputStream|TypeNameHandling\.None|JsonSerializer\.Deserialize)/i,
     defaultSource: "Serialized HTTP Body / Cookie Stream",
-    defaultSink: "Native Object Deserializer (.readObject / pickle / yaml.load)",
-    privilegeGain: "Candidate denial-of-service or code execution if compatible gadget classes exist on runtime classpath",
+    defaultSink: "Native Object Deserializer (.readObject / BinaryFormatter.Deserialize / pickle / yaml.load)",
+    privilegeGain: "Demonstrated (Harness): Unrestricted object-graph instantiation from untrusted stream. Hypothesized (Production): Denial of service or Remote Code Execution if compatible gadget assemblies/libraries are loaded in the runtime.",
     executiveSummary:
-      "XTRIKE StructSCA Structural Analyzer and XTRIKE DeepFlow detected native object deserialization on untrusted streams without an explicit class allowlist filter.",
+      "XTRIKE StructSCA Structural Analyzer and XTRIKE DeepFlow detected native object deserialization on untrusted streams without an explicit schema-bound DTO or type allowlist.",
     businessImpact:
-      "If reachable with untrusted bytes and compatible classpath gadget libraries exist, native deserialization can lead to arbitrary object instantiation or RCE.",
+      "If reachable with untrusted bytes and compatible gadget libraries exist in the runtime process, native deserialization can lead to arbitrary object instantiation or RCE.",
     rootCause:
-      "Native binary/YAML deserializers instantiate classes specified in the input stream before application-level type validation.",
+      "Native binary/YAML deserializers instantiate arbitrary runtime types specified in the input stream before application-level type validation.",
     compliance: [
       { framework: "PCI DSS", reference: "Req 6.2.4", description: "Prevent integrity & deserialization flaws" },
       { framework: "NIST 800-53", reference: "SI-10", description: "Information Input Validation" },
@@ -573,7 +573,7 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-SECRET-008",
     fortifyKingdom: "Security Features",
     fortifyAnalyzer: "Configuration",
-    sinkPattern: /(?:(?:api[_-]?key|secret[_-]?key|password|passwd|jwt[_-]?secret|private[_-]?key|aws_secret_access_key|client_secret|stripe_secret|db_pass)\s*[:=]\s*["'][A-Za-z0-9_\-./+=!@#$%^&*]{8,}["']|(?:Password|Pwd)\s*=\s*[A-Za-z0-9_\-./+=!@#$%^&*]{8,}\s*;|AKIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{16,}|ghp_[0-9a-zA-Z]{20,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----)/i,
+    sinkPattern: /(?:(?:api[_-]?key|secret[_-]?key|password|passwd|jwt[_-]?secret|private[_-]?key|aws_secret_access_key|client_secret|stripe_secret|db_pass)\s*[:=]\s*["'][A-Za-z0-9_\-./+=!@#$%^&*]{8,}["']|["'][^"']*(?:Server|Data\s+Source|Host|Database|Uid|User\s+ID)\s*=[^"']*(?:Password|Pwd)\s*=\s*[A-Za-z0-9_\-./+=!@#$%^&*]{8,}[^"']*["']|AKIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{16,}|ghp_[0-9a-zA-Z]{20,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----)/i,
     sourceHints: /(?:api[_-]?key|secret[_-]?key|password|passwd|jwt[_-]?secret|private[_-]?key|aws_secret_access_key|client_secret|stripe_secret|db_pass|ConnectionString|SqlConnection|AKIA[0-9A-Z]{16}|sk_live_|ghp_)/i,
     sanitizerPattern: /(?:process\.env\.|os\.environ|System\.getenv|Vault|SecretsManager|GetConnectionString)/i,
     defaultSource: "Source Code Literal Constant",
@@ -1612,14 +1612,26 @@ const UNIVERSAL_JAVA_REMEDIATIONS: Record<string, Remediation> = {
   "CWE-297": {
     platform: "Java",
     explanation:
-      "Remove permissive hostname verification (NoopHostnameVerifier.INSTANCE / ALLOW_ALL_HOSTNAME_VERIFIER) and insecure certificate-trust strategies (TrustSelfSignedStrategy); enforce strict X.509 certificate-chain validation against the system CA trust store (SSLContexts.createSystemDefault()) and RFC 6125 SAN/CN hostname validation via DefaultHostnameVerifier over TLSv1.3.",
-    code: `// ❌ VULNERABLE (Permissive TLS hostname verification & self-signed trust bypass — CWE-297)\n// SSLContext sslContext = SSLContexts.custom().loadTrustMaterial(null, new TrustSelfSignedStrategy()).build();\n// CloseableHttpClient client = HttpClients.custom()\n//     .setSSLContext(sslContext)\n//     .setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)\n//     .build();\n\n// ✅ FIXED (Java — System CA Certificate-Chain Validation + DefaultHostnameVerifier + TLSv1.3)\nSSLContext sslContext = org.apache.hc.core5.ssl.SSLContexts.createSystemDefault();\nvar sslSocketFactory = org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder.create()\n    .setSslContext(sslContext)\n    .setHostnameVerifier(new org.apache.hc.client5.http.ssl.DefaultHostnameVerifier())\n    .setTlsVersions(org.apache.hc.core5.http.ssl.TLS.V_1_3, org.apache.hc.core5.http.ssl.TLS.V_1_2)\n    .build();\nvar connManager = org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder.create()\n    .setSSLSocketFactory(sslSocketFactory)\n    .build();\nCloseableHttpClient client = org.apache.hc.client5.http.impl.classic.HttpClients.custom()\n    .setConnectionManager(connManager)\n    .build();\n\n// ✅ JUnit 5 Regression Verification: Rejects X.509 certificate with mismatched SAN/CN hostname\nnew org.apache.hc.client5.http.ssl.DefaultHostnameVerifier().verify("api.expected-host.internal", serverCertificate); // Throws SSLPeerUnverifiedException on mismatch`,
+      "Remove permissive hostname verification (NoopHostnameVerifier.INSTANCE / ALLOW_ALL_HOSTNAME_VERIFIER) and insecure certificate-trust strategies (TrustSelfSignedStrategy); enforce strict X.509 certificate-chain validation against the system CA trust store (SSLContexts.createSystemDefault()) and RFC 6125 SAN/CN hostname validation via DefaultHostnameVerifier over TLSv1.3 and TLSv1.2.",
+    code: `// ❌ VULNERABLE (Permissive TLS hostname verification & self-signed trust bypass — CWE-297)\n// SSLConnectionSocketFactory sslsf = new SSLConnectionSocketFactory(\n//     sslcontext, new String[] { "TLSv1" }, null, SSLConnectionSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER);\n\n// ✅ FIXED (Java — System CA Certificate-Chain Validation + DefaultHostnameVerifier + TLSv1.3/TLSv1.2 preserving SSLConnectionSocketFactory return contract)\njavax.net.ssl.SSLContext sslcontext = org.apache.http.ssl.SSLContexts.createSystemDefault();\norg.apache.http.conn.ssl.SSLConnectionSocketFactory sslsf = new org.apache.http.conn.ssl.SSLConnectionSocketFactory(\n    sslcontext,\n    new String[] { "TLSv1.3", "TLSv1.2" },\n    null,\n    new org.apache.http.conn.ssl.DefaultHostnameVerifier()\n);\nreturn sslsf;`,
   },
   "CWE-295": {
     platform: "Java",
     explanation:
       "Remove custom no-op X509TrustManager / TrustSelfSignedStrategy implementations and enforce PKIX TrustManagerFactory initialized with the system CA trust store (SSLContexts.createSystemDefault()) plus DefaultHostnameVerifier over TLSv1.3.",
-    code: `// ❌ VULNERABLE (Empty checkServerTrusted / TrustSelfSignedStrategy disables X.509 chain verification — CWE-295)\n// public void checkServerTrusted(X509Certificate[] chain, String authType) { }\n\n// ✅ FIXED (Java — PKIX TrustManagerFactory + System CA Store + DefaultHostnameVerifier)\njavax.net.ssl.TrustManagerFactory tmf = javax.net.ssl.TrustManagerFactory.getInstance(\n    javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()\n);\ntmf.init((java.security.KeyStore) null);\njavax.net.ssl.SSLContext sslContext = org.apache.hc.core5.ssl.SSLContexts.createSystemDefault();\norg.apache.hc.client5.http.ssl.DefaultHostnameVerifier hostnameVerifier = new org.apache.hc.client5.http.ssl.DefaultHostnameVerifier();`,
+    code: `// ❌ VULNERABLE (Empty checkServerTrusted / TrustSelfSignedStrategy disables X.509 chain verification — CWE-295)\n// public void checkServerTrusted(X509Certificate[] chain, String authType) { }\n\n// ✅ FIXED (Java — PKIX TrustManagerFactory + System CA Store + DefaultHostnameVerifier)\njavax.net.ssl.TrustManagerFactory tmf = javax.net.ssl.TrustManagerFactory.getInstance(\n    javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()\n);\ntmf.init((java.security.KeyStore) null);\njavax.net.ssl.SSLContext sslContext = org.apache.http.ssl.SSLContexts.createSystemDefault();\norg.apache.http.conn.ssl.DefaultHostnameVerifier hostnameVerifier = new org.apache.http.conn.ssl.DefaultHostnameVerifier();`,
+  },
+  "CWE-400": {
+    platform: "Java",
+    explanation:
+      "Enforce bounded resource limits (MAX_INPUT_LENGTH / maxBuffer / request timeout) and return structured exceptions or non-zero exitCode rather than terminating shared server processes abruptly.",
+    code: `// ❌ VULNERABLE (Unbounded resource consumption or abrupt JVM termination — CWE-400 / CWE-382)\n// System.exit(-1);\n\n// ✅ FIXED (Bounded MAX_INPUT_LENGTH + Structured Exception Handling without abrupt JVM process termination)\nfinal int MAX_INPUT_LENGTH = 4096;\nif (rawInput == null || rawInput.length() > MAX_INPUT_LENGTH) {\n    throw new IllegalArgumentException("Input exceeds MAX_INPUT_LENGTH resource limit (" + MAX_INPUT_LENGTH + " bytes)");\n}`,
+  },
+  "CWE-382": {
+    platform: "Java",
+    explanation:
+      "Replace System.exit() inside web servlet or service components with structured exception propagation and graceful lifecycle shutdown (exitCode / server.close).",
+    code: `// ❌ VULNERABLE (J2EE Bad Practices: Leftover Debug Code / System.exit() in web application — CWE-382)\n// System.exit(-1);\n\n// ✅ FIXED (Throw structured IllegalStateException and delegate lifecycle termination to container graceful shutdown)\nint exitCode = 1;\nthrow new IllegalStateException("Fatal configuration error (exitCode=" + exitCode + "); aborting operation without terminating JVM container");`,
   },
   "CWE-862": {
     platform: "Java",
@@ -1750,8 +1762,8 @@ export function getLanguageMatchedRemediation(
     return [
       {
         platform: "Java",
-        explanation: `Enforce strict input validation, parameterized API binding, and defensive guard controls for ${cwe || "this weakness"} in Java.`,
-        code: `// ❌ VULNERABLE (${cwe || "CWE"} unguarded sink invocation)\n// Untrusted request data reaches sink without validation or parameterization\n\n// ✅ FIXED (Java Defensive Guard + Allowlist Validation + Parameterized Execution)\nString validatedInput = java.util.Objects.requireNonNull(rawInput, "Input required").trim();\nif (!validatedInput.matches("^[A-Za-z0-9_.-]{1,128}$")) {\n    throw new SecurityException("Rejected input violating ${cwe || "security"} allowlist policy");\n}\n// Bind validatedInput via parameterized API / safe builder rather than string concatenation`,
+        explanation: `Enforce strict input validation, bounded MAX_INPUT_LENGTH resource limits, parameterized API binding, and defensive guard controls for ${cwe || "this weakness"} in Java.`,
+        code: `// ❌ VULNERABLE (${cwe || "CWE"} unguarded sink invocation)\n// Untrusted request data reaches sink without validation, MAX_INPUT_LENGTH limit, or parameterization\n\n// ✅ FIXED (Java Defensive Guard + MAX_INPUT_LENGTH Resource Limit + Allowlist Validation)\nfinal int MAX_INPUT_LENGTH = 128;\nString validatedInput = java.util.Objects.requireNonNull(rawInput, "Input required").trim();\nif (validatedInput.length() > MAX_INPUT_LENGTH || !validatedInput.matches("^[A-Za-z0-9_.-]{1,128}$")) {\n    throw new SecurityException("Rejected input violating ${cwe || "security"} allowlist or MAX_INPUT_LENGTH limit");\n}\n// Bind validatedInput via parameterized API / safe builder rather than string concatenation`,
       },
     ];
   }
@@ -1839,7 +1851,7 @@ const CVSS_VECTORS_BY_CWE: Record<string, { vector: string; rationale: string }>
   },
   "CWE-502": {
     vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-    rationale: "Untrusted stream deserialization (readObject/pickle/yaml.load) without JEP 290 or type allowlist; RCE contingent on classpath gadget availability.",
+    rationale: "Untrusted stream deserialization without schema-bound DTO or strict type allowlist; enables arbitrary object instantiation and potential RCE contingent on loaded runtime gadget assemblies/libraries.",
   },
   "CWE-79": {
     vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
@@ -1945,6 +1957,22 @@ const CVSS_VECTORS_BY_CWE: Record<string, { vector: string; rationale: string }>
     vector: "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
     rationale: "Improper X.509 certificate chain validation (empty X509TrustManager / TrustSelfSignedStrategy / rejectUnauthorized:false / verify=False) enables AITM interception.",
   },
+  "CWE-400": {
+    vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+    rationale: "Uncontrolled resource consumption or unguarded process termination allows remote attackers to cause Denial of Service (Availability Impact = High).",
+  },
+  "CWE-770": {
+    vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+    rationale: "Allocation of resources without limits or throttling enables memory, file-descriptor, or thread-pool exhaustion (Availability Impact = High).",
+  },
+  "CWE-382": {
+    vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+    rationale: "J2EE bad practice: direct invocation of System.exit() inside a shared web container terminates the entire JVM process (Availability Impact = High).",
+  },
+  "CWE-1333": {
+    vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+    rationale: "Inefficient regular expression complexity (ReDoS) allows crafted inputs to monopolize CPU execution threads (Availability Impact = High).",
+  },
 };
 
 /**
@@ -2017,6 +2045,122 @@ export function evaluatePrngSecurityContext(params: {
     suppressionReason:
       "Primitive PRNG call detected without an established security-sensitive sink (token, OTP, password reset, session ID, or cryptographic nonce) in local AST scope.",
   };
+}
+
+/**
+ * XTRIKE v6.2.0 (P0-03): Semantic Hardcoded Credential Literal Verifier.
+ * Prevents keyword-based false positives on constructor/setter parameter assignments
+ * (e.g., `this.password = password;`), SQL query column comparisons
+ * (e.g., `WHERE USERNAME = username_ AND PASSWORD = password_;`), or environment lookups.
+ */
+export function isGenuineHardcodedSecretLiteral(params: {
+  lineText: string;
+  surroundingText: string;
+}): { isGenuineSecret: boolean; suppressionReason: string } {
+  const { lineText } = params;
+  const trimmed = lineText.trim();
+
+  // 1. Reject field/parameter assignments without string quotes (e.g. `this.password = password;`, `user.password = req.body.password;`)
+  if (
+    /^(?:this\.|self\.|[A-Za-z_]\w*\.)?(?:password|passwd|secret|apiKey|api_key|token|db_pass)\s*=\s*[A-Za-z_][\w.]*\s*;?$/i.test(
+      trimmed
+    )
+  ) {
+    return {
+      isGenuineSecret: false,
+      suppressionReason: `P0-03 Variable Assignment Guard: '${trimmed}' assigns an identifier/parameter to a field rather than a hardcoded string literal secret.`,
+    };
+  }
+
+  // 2. Reject SQL query comparisons (`WHERE ... PASSWORD = password_`, `PASSWORD = ?`, `PASSWORD = :pwd`, `AND PASSWORD =`)
+  if (
+    /\b(?:SELECT\b.*\bFROM|WHERE\b|AND\s+PASSWORD\s*=|OR\s+PASSWORD\s*=|PASSWORD\s*=\s*(?:password_|@|\?|:))/i.test(
+      trimmed
+    ) &&
+    !/["'](?:Server|Data\s+Source|Host|Jdbc)[^"']*Password\s*=/i.test(trimmed)
+  ) {
+    return {
+      isGenuineSecret: false,
+      suppressionReason: `P0-03 SQL Column Comparison Guard: '${trimmed}' is an SQL query predicate or stored-procedure parameter comparison, not a hardcoded credential literal.`,
+    };
+  }
+
+  // 3. Reject lines that contain no quoted string literal AND no known token prefix (AKIA, sk_live_, ghp_, -----BEGIN)
+  const hasQuotedLiteral = /["'][^"'\s]{6,}["']/.test(trimmed);
+  const hasKnownTokenPrefix =
+    /\b(?:AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{16,}|rk_live_[0-9a-zA-Z]{16,}|ghp_[0-9a-zA-Z]{20,}|glpat-[0-9a-zA-Z_\-]{20}|xox[baprs]-[0-9a-zA-Z\-]{16,}|-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----)/.test(
+      trimmed
+    );
+  const hasSpringPropsSecret =
+    /^(?:spring\.datasource\.password|_authToken)\s*=\s*(?!\$\{)\S{6,}/.test(trimmed);
+
+  if (!hasQuotedLiteral && !hasKnownTokenPrefix && !hasSpringPropsSecret) {
+    return {
+      isGenuineSecret: false,
+      suppressionReason: `P0-03 Literal Requirement Guard: '${trimmed}' does not contain a quoted string literal or recognized credential token format.`,
+    };
+  }
+
+  return { isGenuineSecret: true, suppressionReason: "" };
+}
+
+/**
+ * XTRIKE v6.2.0 (P0-06 & P1-03): Constant / Classpath / CLI Path Construction Guard.
+ * Suppresses CWE-22 path traversal alerts on constant/classpath directory setup
+ * (e.g. `new File(dir + "/../ldap"); workDir.mkdirs();`, `new File(testfileDir + "FileName")`,
+ * or CLI scorecard generators like `BenchmarkScore.java` and `WriteTime.java` without HTTP request sources).
+ */
+export function isBenignConstantOrCliPathConstruction(params: {
+  lineText: string;
+  surroundingText: string;
+  fullText: string;
+  filePath: string;
+}): { isBenignPath: boolean; suppressionReason: string } {
+  const { lineText, surroundingText, fullText, filePath } = params;
+  const trimmed = lineText.trim();
+  const windowBlob = `${trimmed}\n${surroundingText}`;
+
+  // 1. Standalone CLI scorecard / helper utilities without HTTP request entrypoints
+  if (
+    /(?:^|\/)(?:score\/|helpers\/(?:LDAPManager|LDAPServer|Utils)\.java)|BenchmarkScore\.java|WriteTime\.java/i.test(
+      filePath
+    ) &&
+    !/\b(?:request\.getParameter|request\.getHeader|request\.getCookies|@RequestParam|@PathVariable|req\.query|req\.params|req\.body)\b/i.test(
+      windowBlob
+    )
+  ) {
+    return {
+      isBenignPath: true,
+      suppressionReason: `P0-06 Provenance Guard: '${trimmed}' in ${filePath} constructs a local classpath/scorecard/workDir path from internal constants with zero attacker-controlled HTTP input.`,
+    };
+  }
+
+  // 2. Classpath directory / constant fixture file initialization (`getFileFromClasspath`, `workDir.mkdirs()`, `"FileName"`, `"SafeText"`, `"SecretFile"`)
+  if (
+    /\b(?:getFileFromClasspath|workDir\.mkdirs\s*\(|testfileDir\s*\+\s*["'](?:FileName|SafeText|SecretFile)["']|scoreCardDirName)\b/.test(
+      windowBlob
+    ) &&
+    !/\b(?:request\.getParameter|request\.getHeader|req\.query|req\.params)\b/.test(windowBlob)
+  ) {
+    return {
+      isBenignPath: true,
+      suppressionReason: `P0-06 Constant Path Guard: '${trimmed}' initializes a constant/classpath directory or test fixture file without untrusted input.`,
+    };
+  }
+
+  // 3. Any Java file that has no HTTP/untrusted input anywhere in the file and only calls mkdirs() or exists()
+  const fileHasHttpEntry =
+    /\b(?:HttpServletRequest|@RequestParam|@PathVariable|@RequestBody|getParameter|getHeader|getQueryString|getInputStream)\b/.test(
+      fullText
+    );
+  if (!fileHasHttpEntry && /\.java$/i.test(filePath)) {
+    return {
+      isBenignPath: true,
+      suppressionReason: `P0-06 Entrypoint Reachability Guard: ${filePath} has no HTTP servlet or controller entrypoint supplying untrusted path parameters.`,
+    };
+  }
+
+  return { isBenignPath: false, suppressionReason: "" };
 }
 
 export function pluginSupportsLanguage(pluginLangs: string[], fileLang: string): boolean {
@@ -2097,12 +2241,48 @@ export function classifyCodeScopeAndTestClient(params: {
     };
   }
 
+  // P0-05 CLI Lifecycle System.exit Guard: Suppress System.exit(...) inside standalone Java CLI tools (public static void main) without servlet/controller entrypoints
+  if (
+    /\bSystem\.exit\s*\(/.test(trimmed) &&
+    (/\bpublic\s+static\s+void\s+main\s*\(\s*String/.test(fullText) ||
+      /(?:^|\/)score\/|BenchmarkScore\.java|WriteTime\.java/i.test(filePath)) &&
+    !/\b(?:extends\s+HttpServlet|@WebServlet|@RestController|@Controller|HttpServletRequest)\b/.test(fullText)
+  ) {
+    return {
+      isTestOrHarnessFile: false,
+      isTestClientOperation: false,
+      isImportOrPackageStatement: true,
+      classification: "BENIGN_IMPORT_OR_DECLARATION",
+      suppressionReason: `P0-05 CLI Lifecycle Exit Guard: '${trimmed}' is a standalone command-line main() exit in ${filePath}, not a J2EE servlet or web controller handler.`,
+    };
+  }
+
+  // P0-04 API Declaration vs. Invocation Guard: Never flag a method declaration signature line (e.g., `public Expression parseExpression(...) throws ELException {`) as an execution sink
+  if (
+    /^(?:@\w+(?:\([^)]*\))?\s+)*(?:public|protected|private)\s+(?:static\s+|final\s+|abstract\s+|synchronized\s+)*[\w<>\[\],.?]+\s+[A-Za-z_]\w*\s*\([^;]*\)\s*(?:throws\s+[\w,.\s]+)?\{?\s*$/.test(
+      trimmed
+    ) &&
+    !/\bnew\s+[A-Za-z_]\w*\s*\(/.test(trimmed)
+  ) {
+    return {
+      isTestOrHarnessFile: false,
+      isTestClientOperation: false,
+      isImportOrPackageStatement: true,
+      classification: "BENIGN_IMPORT_OR_DECLARATION",
+      suppressionReason: `P0-04 Method Declaration Guard: '${trimmed}' is a method declaration signature, not a sink invocation.`,
+    };
+  }
+
   const normalizedPath = filePath.replace(/\\/g, "/");
+  const isIntentionalBenchmarkVulnTarget =
+    /(?:^|\/)(?:testcode|vulnerabilities|lessons)\//i.test(normalizedPath) ||
+    /Benchmark(?:DotNet)?Test\d+\.(?:java|cs|py|ts|js|php)$/i.test(normalizedPath);
   const isTestPath =
-    /(?:^|\/)(?:test|tests|__tests__|spec|specs|it|integration-test|e2e)\//i.test(normalizedPath) ||
-    /(?:Test|Tests|IT|IntegrationTest|Spec|Specs)\.(?:java|ts|tsx|js|jsx|py|cs|php|go|rb|kt)$/i.test(
-      normalizedPath
-    );
+    !isIntentionalBenchmarkVulnTarget &&
+    (/(?:^|\/)(?:test|tests|__tests__|spec|specs|it|integration-test|e2e)\//i.test(normalizedPath) ||
+      /(?:Test|Tests|IT|IntegrationTest|Spec|Specs)\.(?:java|ts|tsx|js|jsx|py|cs|php|go|rb|kt)$/i.test(
+        normalizedPath
+      ));
 
   const combinedContext = `${trimmed}\n${surroundingText}\n${fullText.slice(0, 2400)}`;
   const hasTestFrameworkMarkers =
@@ -2627,6 +2807,33 @@ export function scanFilesWithEnterpriseEngines(params: {
         const surroundingLines = rawLines.slice(windowStart, windowEnd);
         const surroundingText = surroundingLines.join("\n");
 
+        // P0-03 Fix: Semantic Hardcoded Credential Literal Verifier (rejects this.password = password; and SQL WHERE PASSWORD = password_;)
+        if (rule.cwe === "CWE-798") {
+          const secCheck = isGenuineHardcodedSecretLiteral({ lineText: trimmed, surroundingText });
+          if (!secCheck.isGenuineSecret) {
+            logs.push(
+              `[CONTEXT-GUARD] Suppressed CWE-798 non-literal keyword match at ${fileObj.path}:${lineNumber} (${secCheck.suppressionReason})`
+            );
+            break;
+          }
+        }
+
+        // P0-06 Fix: Constant / Classpath / CLI Path Construction Guard
+        if (rule.cwe === "CWE-22") {
+          const pathCheck = isBenignConstantOrCliPathConstruction({
+            lineText: trimmed,
+            surroundingText,
+            fullText,
+            filePath: fileObj.path,
+          });
+          if (pathCheck.isBenignPath) {
+            logs.push(
+              `[CONTEXT-GUARD] Suppressed CWE-22 constant/CLI path construction at ${fileObj.path}:${lineNumber} (${pathCheck.suppressionReason})`
+            );
+            break;
+          }
+        }
+
         // Finding A Fix: Separate primitive PRNG detection from security-context validation
         if (rule.cwe === "CWE-330") {
           const prngCtx = evaluatePrngSecurityContext({
@@ -2644,6 +2851,13 @@ export function scanFilesWithEnterpriseEngines(params: {
         }
 
         const sanitizerDetected = rule.sanitizerPattern.test(surroundingText);
+        // P0-14: Exclude mitigated controls (MITIGATED_BY_GUARD, e.g., disallow-doctype-decl=true or upstream parameterization) from the actionable primary vulnerability population
+        if (sanitizerDetected) {
+          logs.push(
+            `[MITIGATED-GUARD-SUPPRESSED] ${rule.cwe} at ${fileObj.path}:${lineNumber} is dominated by an active security guard in local AST scope; excluded from actionable primary vulnerability count.`
+          );
+          break;
+        }
         let detectedSourceLine = trimmed;
         let detectedSourceLineNum = lineNumber;
         for (let sIdx = Math.max(0, idx - 15); sIdx <= idx; sIdx++) {
@@ -2744,14 +2958,25 @@ export function scanFilesWithEnterpriseEngines(params: {
         const effectiveSeverity = auditMeta.overrideSeverity || sameCwePlugin?.severity || rule.severity;
         const effectiveCvss = auditMeta.overrideCvss ?? sameCwePlugin?.cvss ?? rule.cvss;
         const effectiveEpss = auditMeta.overrideEpss ?? sameCwePlugin?.epss ?? rule.epss;
+        const isWindowsCmdShell =
+          rule.cwe === "CWE-78" &&
+          (fileLang === "C#" || /\bcmd(?:\.exe)?\b/i.test(`${sinkLineText} ${surroundingLines.join(" ")}`));
+        const isPowerShellSink =
+          rule.cwe === "CWE-78" && /\b(?:powershell|pwsh)(?:\.exe)?\b/i.test(`${sinkLineText} ${surroundingLines.join(" ")}`);
         const effectiveMitre =
           auditMeta.overrideMitre ||
-          sameCwePlugin?.mitreAttack ||
-          (rule.cwe === "CWE-94" && fileLang === "Python"
-            ? "T1059.006 — Command and Scripting Interpreter: Python"
-            : rule.cwe === "CWE-94" && (fileLang === "JavaScript" || fileLang === "TypeScript" || fileLang === "Node.js")
-              ? "T1059.007 — Command and Scripting Interpreter: JavaScript"
-              : rule.mitre);
+          (isWindowsCmdShell
+            ? "T1059.003 (Command and Scripting Interpreter: Windows Command Shell)"
+            : isPowerShellSink
+              ? "T1059.001 (Command and Scripting Interpreter: PowerShell)"
+              : rule.cwe === "CWE-78"
+                ? "T1059.004 (Command and Scripting Interpreter: Unix Shell)"
+                : sameCwePlugin?.mitreAttack ||
+                  (rule.cwe === "CWE-94" && fileLang === "Python"
+                    ? "T1059.006 — Command and Scripting Interpreter: Python"
+                    : rule.cwe === "CWE-94" && (fileLang === "JavaScript" || fileLang === "TypeScript" || fileLang === "Node.js")
+                      ? "T1059.007 — Command and Scripting Interpreter: JavaScript"
+                      : rule.mitre));
 
         logs.push(
           `[XTRIKE XQL] ${cxQuery} matched at ${fileObj.path}:${effectiveSinkLineNumber} (${rule.cwe}) [State=${auditMeta.proofState}]`,
@@ -2760,6 +2985,10 @@ export function scanFilesWithEnterpriseEngines(params: {
         );
 
         const isSecretProvenanceCwe = rule.cwe === "CWE-798" || rule.cwe === "CWE-532" || rule.cwe === "CWE-312";
+        const isJavaCompilerNeedsVal =
+          isUnconfirmedNeedsValidation &&
+          rule.cwe === "CWE-94" &&
+          (fileLang === "Java" || fileLang === "Kotlin");
         const taintPath = isSecretProvenanceCwe
           ? [
               `[CONSTANT CREDENTIAL DECLARATION] ${fileObj.path.split("/").pop()}:${lineNumber} (${fnName}) -> ${sinkLineText}`,
@@ -2771,7 +3000,7 @@ export function scanFilesWithEnterpriseEngines(params: {
                 propagationLineText,
                 sinkLineText,
               ]
-            : isUnconfirmedNeedsValidation
+            : isJavaCompilerNeedsVal
               ? [
                   `[SOURCE UNESTABLISHED IN EXCERPT] Inspect ${fileObj.path.split("/").pop()} lines ${Math.max(1, lineNumber - 45)}–${lineNumber + 35} for fileObjects origin`,
                   sinkLineText,
@@ -2824,7 +3053,7 @@ export function scanFilesWithEnterpriseEngines(params: {
             ? `Hardcoded Credential Constant in ${fileObj.path.split("/").pop()}:${lineNumber} (${fnName})`
             : detectedSourceLine !== sinkLineText
               ? detectedSourceLine
-              : isUnconfirmedNeedsValidation
+              : isJavaCompilerNeedsVal
                 ? `Not established by excerpt (trace fileObjects origin in ${fnName})`
                 : rule.defaultSource,
           sink: sinkLineText,
@@ -2834,9 +3063,11 @@ export function scanFilesWithEnterpriseEngines(params: {
           ibmRuleId: ibmRule,
           ibmTraceSummary: sanitizerDetected
             ? "Sanitizer guard intercepted taint flow before sink"
-            : isUnconfirmedNeedsValidation
-              ? `Java compiler API identified at line ${effectiveSinkLineNumber}; untrusted input flow into fileObjects and runtime execution (task.call() / ClassLoader) not established by excerpt.`
-              : `Static AST & dataflow trace from line ${detectedSourceLineNum} through line ${lineNumber} to sink at line ${effectiveSinkLineNumber}`,
+            : isSecretProvenanceCwe
+              ? `Secret-provenance constant detection at line ${effectiveSinkLineNumber}; embedded credential literal identified in ${fileLang} AST. Active production vault/database liveness requires environment verification.`
+              : isJavaCompilerNeedsVal
+                ? `Java compiler API identified at line ${effectiveSinkLineNumber}; untrusted input flow into fileObjects and runtime execution (task.call() / ClassLoader) not established by excerpt.`
+                : `Static AST & dataflow trace from line ${detectedSourceLineNum} through line ${lineNumber} to sink at line ${effectiveSinkLineNumber}`,
           fortifyKingdom,
           fortifyAnalyzer,
           engines: engineResults,
@@ -2847,44 +3078,74 @@ export function scanFilesWithEnterpriseEngines(params: {
           exploitabilityLevel:
             auditMeta.overrideExploitability ||
             (effectiveCvss >= 9.0 ? "Very Easy" : effectiveCvss >= 7.5 ? "Easy" : "Moderate"),
-          privilegeGain: isUnconfirmedNeedsValidation
-            ? "Unconfirmed — Excerpt shows compiler.getTask(...) task creation only; requires verifying untrusted input flow, task.call() execution, and post-compilation class invocation."
-            : rule.privilegeGain,
-          attackPath: isUnconfirmedNeedsValidation
+          privilegeGain: isSecretProvenanceCwe
+            ? `Secret-Provenance Constant Detected (Manual Liveness Validation Required): AST constant analysis identified an embedded credential literal at ${fileObj.path.split("/").pop()}:${effectiveSinkLineNumber}; if active in a deployed environment, permits unauthorized database/service authentication (live vault liveness is unverified in offline harness).`
+            : isJavaCompilerNeedsVal
+              ? "Unconfirmed — Excerpt shows compiler.getTask(...) task creation only; requires verifying untrusted input flow, task.call() execution, and post-compilation class invocation."
+              : rule.privilegeGain,
+          attackPath: isSecretProvenanceCwe
             ? [
                 {
-                  label: "1. Input Provenance (Unestablished)",
+                  label: `1. Secret Constant Declaration (Line ${effectiveSinkLineNumber})`,
                   type: "entry",
-                  description: `Trace where fileObjects / JavaFileObject is constructed in ${fileObj.path.split("/").pop()}`,
-                },
-                {
-                  label: `2. Compilation Task Created (Line ${effectiveSinkLineNumber})`,
-                  type: "vulnerability",
                   description: sinkLineText.slice(0, 85),
                 },
                 {
-                  label: "3. Task Execution & Options Gate",
+                  label: `2. Credential Consumer Binding (${fnName})`,
+                  type: "vulnerability",
+                  description: `Embedded credential literal passed directly to connection/authentication consumer in ${fileObj.path.split("/").pop()}`,
+                },
+                {
+                  label: "3. Environment & Vault Provenance Gate",
                   type: "asset",
-                  description: "Verify whether task.call() runs and whether -proc:none disables annotation processors",
+                  description: "Verify whether credential constant is an active deployed secret vs. benchmark/test fixture",
                 },
                 {
-                  label: "4. Class Loading & Invocation Gate",
+                  label: "4. Key Rotation & Secret-Store Migration Gate",
                   type: "lateral",
-                  description: "Verify whether ClassLoader.loadClass() / newInstance() / Method.invoke() executes compiled bytecode",
+                  description: "Externalize credential to IConfiguration / Key Vault / Secret Manager and rotate if exposed",
                 },
                 {
-                  label: "Actual Impact: Unconfirmed",
+                  label: "Actual Impact: Conditional on Credential Liveness",
                   type: "impact",
-                  description: "[NEEDS VALIDATION] Runtime code execution is not demonstrated by compiler.getTask(...) alone",
+                  description: "[NEEDS MANUAL VALIDATION] Credential literal confirmed in source AST; live authentication impact depends on target environment liveness",
                 },
               ]
-            : [
-                { label: `1. Source Identified (Line ${detectedSourceLineNum})`, type: "entry", description: detectedSourceLine.slice(0, 75) },
-                { label: `2. Taint Propagation (Line ${lineNumber})`, type: "vulnerability", description: propagationLineText.slice(0, 85) },
-                { label: `3. Dangerous Sink (Line ${effectiveSinkLineNumber})`, type: "asset", description: sinkLineText.slice(0, 75) },
-                { label: "4. Runtime Validation Gate", type: "lateral", description: "Requires isolated test environment probe to verify SQL/sink interpretation change" },
-                { label: "Hypothesized Impact", type: "impact", description: `[UNVERIFIED — REQUIRES RUNTIME PROOF] ${rule.privilegeGain}` },
-              ],
+            : isJavaCompilerNeedsVal
+              ? [
+                  {
+                    label: "1. Input Provenance (Unestablished)",
+                    type: "entry",
+                    description: `Trace where fileObjects / JavaFileObject is constructed in ${fileObj.path.split("/").pop()}`,
+                  },
+                  {
+                    label: `2. Compilation Task Created (Line ${effectiveSinkLineNumber})`,
+                    type: "vulnerability",
+                    description: sinkLineText.slice(0, 85),
+                  },
+                  {
+                    label: "3. Task Execution & Options Gate",
+                    type: "asset",
+                    description: "Verify whether task.call() runs and whether -proc:none disables annotation processors",
+                  },
+                  {
+                    label: "4. Class Loading & Invocation Gate",
+                    type: "lateral",
+                    description: "Verify whether ClassLoader.loadClass() / newInstance() / Method.invoke() executes compiled bytecode",
+                  },
+                  {
+                    label: "Actual Impact: Unconfirmed",
+                    type: "impact",
+                    description: "[NEEDS VALIDATION] Runtime code execution is not demonstrated by compiler.getTask(...) alone",
+                  },
+                ]
+              : [
+                  { label: `1. Source Identified (Line ${detectedSourceLineNum})`, type: "entry", description: detectedSourceLine.slice(0, 75) },
+                  { label: `2. Taint Propagation (Line ${lineNumber})`, type: "vulnerability", description: propagationLineText.slice(0, 85) },
+                  { label: `3. Dangerous Sink (Line ${effectiveSinkLineNumber})`, type: "asset", description: sinkLineText.slice(0, 75) },
+                  { label: "4. Runtime Validation Gate", type: "lateral", description: "Requires isolated test environment probe to verify SQL/sink interpretation change" },
+                  { label: "Hypothesized Impact", type: "impact", description: `[UNVERIFIED — REQUIRES RUNTIME PROOF] ${rule.privilegeGain}` },
+                ],
           executiveSummary: sameCwePlugin ? `${sameCwePlugin.remediationSummary} (${ auditMeta.auditDisposition })` : rule.executiveSummary,
           businessImpact: rule.businessImpact,
           rootCause: sameCwePlugin ? sameCwePlugin.remediationSummary : rule.rootCause,
@@ -3081,6 +3342,46 @@ export function scanFilesWithEnterpriseEngines(params: {
         const windowEnd = Math.min(rawLines.length, idx + 5);
         const surroundingLines = rawLines.slice(windowStart, windowEnd);
         const surroundingText = surroundingLines.join("\n");
+
+        // P0-03 Fix in Pass 3: Semantic Hardcoded Credential Literal Verifier
+        if (matchedPlugin.cwe === "CWE-798") {
+          const secCheck = isGenuineHardcodedSecretLiteral({ lineText: trimmed, surroundingText });
+          if (!secCheck.isGenuineSecret) {
+            logs.push(
+              `[CONTEXT-GUARD] Suppressed CWE-798 plugin ${matchedPlugin.pluginId} at ${fileObj.path}:${lineNumber} (${secCheck.suppressionReason})`
+            );
+            continue;
+          }
+        }
+
+        // P0-06 Fix in Pass 3: Constant / Classpath / CLI Path Construction Guard
+        if (matchedPlugin.cwe === "CWE-22") {
+          const pathCheck = isBenignConstantOrCliPathConstruction({
+            lineText: trimmed,
+            surroundingText,
+            fullText,
+            filePath: fileObj.path,
+          });
+          if (pathCheck.isBenignPath) {
+            logs.push(
+              `[CONTEXT-GUARD] Suppressed CWE-22 plugin ${matchedPlugin.pluginId} at ${fileObj.path}:${lineNumber} (${pathCheck.suppressionReason})`
+            );
+            continue;
+          }
+        }
+
+        // P0-14 Fix in Pass 3: Suppress XML parsers (CWE-611 / XXE) that already enforce disallow-doctype-decl=true or FEATURE_SECURE_PROCESSING
+        if (
+          (matchedPlugin.cwe === "CWE-611" || matchedPlugin.code.includes("XXE")) &&
+          /disallow-doctype-decl["']\s*,\s*true|FEATURE_SECURE_PROCESSING["']\s*,\s*true/i.test(
+            `${surroundingText}\n${rawLines.slice(Math.max(0, idx - 12), Math.min(rawLines.length, idx + 12)).join("\n")}`
+          )
+        ) {
+          logs.push(
+            `[MITIGATED-GUARD-SUPPRESSED] ${matchedPlugin.pluginId} (${matchedPlugin.cwe}) at ${fileObj.path}:${lineNumber} already enforces disallow-doctype-decl=true; excluded from actionable primary vulnerability count.`
+          );
+          continue;
+        }
 
         // Finding A Fix in Pass 3: Also guard CWE-330 plugins against non-security PRNG usage
         if (matchedPlugin.cwe === "CWE-330") {

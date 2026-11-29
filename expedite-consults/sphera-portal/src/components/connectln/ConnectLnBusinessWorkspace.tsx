@@ -32,9 +32,11 @@ import type {
   BusinessMemberRole,
   BusinessLeadAndInquiry,
 } from "@/app/api/connectin/business/route"
+import { ConnectLnBazaarBusinessCenter } from "./bazaar-business/ConnectLnBazaarBusinessCenter"
 
 export type BusinessWorkspaceTabId =
   | "overview"
+  | "bazaar_seller_center"
   | "profiles"
   | "services_portfolio"
   | "marketplace"
@@ -49,7 +51,9 @@ interface ConnectLnBusinessWorkspaceProps {
   userEmail?: string
   userHeadline?: string
   initialTab?: BusinessWorkspaceTabId
+  initialBazaarSection?: string
   onSwitchToPersonal: () => void
+  onNavigateConnectLnTab?: (tabId: string) => void
 }
 
 export function ConnectLnBusinessWorkspace({
@@ -57,12 +61,15 @@ export function ConnectLnBusinessWorkspace({
   userEmail = "kwesi@expediteconsults.com",
   userHeadline = "Founder & Chief Security Officer",
   initialTab = "overview",
+  initialBazaarSection = "home",
   onSwitchToPersonal,
+  onNavigateConnectLnTab,
 }: ConnectLnBusinessWorkspaceProps) {
   const [state, setState] = useState<ConnectLnBusinessCloudState | null>(null)
   const [myBusinesses, setMyBusinesses] = useState<BusinessProfileTenant[]>([])
   const [activeBusinessId, setActiveBusinessId] = useState<string>("biz_expedite_consults")
   const [activeTab, setActiveTab] = useState<BusinessWorkspaceTabId>(initialTab)
+  const [bazaarInitialSection, setBazaarInitialSection] = useState<any>(initialBazaarSection)
   const [storefrontPreviewMode, setStorefrontPreviewMode] = useState<boolean>(false)
   const [toast, setToast] = useState<string>("")
 
@@ -467,11 +474,12 @@ export function ConnectLnBusinessWorkspace({
           </div>
         </div>
 
-        {/* 9 Clean Business Workspace Navigation Tabs */}
+        {/* 10 Unified ConnectLn Business + Bazaar Seller Center Navigation Tabs */}
         <div className="mt-3.5 pt-3 border-t border-white/15 flex flex-wrap items-center gap-1.5">
           {(
             [
               { id: "overview", label: "Overview", icon: LayoutDashboard },
+              { id: "bazaar_seller_center", label: "🛍️ Bazaar Business & Seller Center", icon: Store },
               { id: "profiles", label: "Profiles", icon: Building2 },
               { id: "services_portfolio", label: "Services", icon: Wrench },
               { id: "marketplace", label: "Marketplace", icon: Store },
@@ -488,6 +496,7 @@ export function ConnectLnBusinessWorkspace({
               <button
                 key={t.id}
                 type="button"
+                data-testid={`connectln-biz-tab-${t.id}`}
                 onClick={() => {
                   setStorefrontPreviewMode(false)
                   setActiveTab(t.id)
@@ -495,6 +504,8 @@ export function ConnectLnBusinessWorkspace({
                 className={`rounded-xl px-3 py-1.5 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   isAct
                     ? "bg-white text-[#0A66C2] shadow-xs"
+                    : t.id === "bazaar_seller_center"
+                    ? "bg-[#0D9488] hover:bg-teal-500 text-white border border-teal-300/40"
                     : "bg-white/10 hover:bg-white/20 text-white"
                 }`}
               >
@@ -584,6 +595,20 @@ export function ConnectLnBusinessWorkspace({
         </div>
       ) : (
         <>
+          {/* 0. RECONCILED BAZAAR BUSINESS & SELLER CENTER FULL SUITE */}
+          {activeTab === "bazaar_seller_center" && (
+            <div
+              data-testid="connectln-bazaar-seller-center-panel"
+              className="overflow-hidden rounded-2xl border border-teal-500/40 bg-white shadow-sm"
+            >
+              <ConnectLnBazaarBusinessCenter
+                initialSection={bazaarInitialSection}
+                onNavigateConnectLnTab={onNavigateConnectLnTab}
+                onSwitchToServicesConsole={() => setActiveTab("overview")}
+              />
+            </div>
+          )}
+
           {/* 1. OVERVIEW DASHBOARD (ANA-01) */}
           {activeTab === "overview" && (
             <div className="space-y-4">

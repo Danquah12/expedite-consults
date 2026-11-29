@@ -917,18 +917,34 @@ export function mergeBilateralAndServerThreads(
     }
 
     const combinedMsgs: B2BMessageItem[] = [...existing.messages]
+    const getVoiceSignature = (txt: string): string | null => {
+      const m = /^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)/s.exec((txt || "").trim())
+      return m ? `VOICE|${m[1]}|${(m[2] || "").trim().slice(0, 120)}` : null
+    }
     for (const lm of lt.messages) {
-      const existingIdx = combinedMsgs.findIndex(
-        em =>
-          em.id === lm.id ||
-          (em.text.trim() === lm.text.trim() &&
-            normalizeDmName(em.sender.name) === normalizeDmName(lm.sender.name))
-      )
+      const lmVoiceSig = getVoiceSignature(lm.text)
+      const existingIdx = combinedMsgs.findIndex(em => {
+        if (em.id === lm.id) return true
+        if (normalizeDmName(em.sender.name) !== normalizeDmName(lm.sender.name)) return false
+        if (em.text.trim() === lm.text.trim()) return true
+        const emVoiceSig = getVoiceSignature(em.text)
+        return Boolean(lmVoiceSig && emVoiceSig && lmVoiceSig === emVoiceSig)
+      })
       if (existingIdx === -1) {
         combinedMsgs.push(lm)
       } else {
-        // Merge reactions and comments from both server and local bilateral message
+        // Merge reactions and comments from both server and local bilateral message, and keep whichever text has the full complete data:audio/ payload!
         const em = combinedMsgs[existingIdx]
+        const lmHasFullAudio = lm.text.includes("data:audio/") && lm.text.trim().endsWith("]]")
+        const emHasFullAudio = em.text.includes("data:audio/") && em.text.trim().endsWith("]]")
+        const bestText =
+          lmHasFullAudio && !emHasFullAudio
+            ? lm.text
+            : emHasFullAudio && !lmHasFullAudio
+            ? em.text
+            : lm.text.length > em.text.length && lm.text.trim().endsWith("]]")
+            ? lm.text
+            : em.text
         const mergedReactions: Record<string, string[]> = { ...(em.reactions || {}) }
         if (lm.reactions) {
           for (const [rKey, rUsers] of Object.entries(lm.reactions)) {
@@ -945,6 +961,7 @@ export function mergeBilateralAndServerThreads(
         }
         combinedMsgs[existingIdx] = {
           ...em,
+          text: bestText,
           reactions: Object.keys(mergedReactions).length > 0 ? mergedReactions : em.reactions,
           comments: mergedComments.length > 0 ? mergedComments : em.comments
         }
