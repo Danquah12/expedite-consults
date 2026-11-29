@@ -1076,6 +1076,19 @@ export default function ConnectLnPage() {
           ? "messaging"
           : null
 
+      // If a recipient opens an E-Signature request link (?tab=pdfstudio&mode=esign), route them to the isolated
+      // standalone Recipient E-Sign Envelope (/connectin/pdf-studio) so they NEVER see the sender's ConnectLn sidebar or account navbar.
+      const modeParam = (urlParams.get("mode") || "").trim().toLowerCase()
+      const scopedParam = (urlParams.get("scoped") || "").trim()
+      if (
+        typeof window !== "undefined" &&
+        (tabParam === "pdfstudio" || tabParam === "pdf") &&
+        (modeParam === "esign" || scopedParam === "1")
+      ) {
+        window.location.replace(`/connectin/pdf-studio${window.location.search}`)
+        return
+      }
+
       const isInvitationLink = Boolean(
         inviteParam === "accept" ||
         invitedEmailParam ||

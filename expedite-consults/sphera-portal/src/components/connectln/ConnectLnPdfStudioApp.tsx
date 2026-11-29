@@ -475,14 +475,19 @@ export function ConnectLnPdfStudioApp({
   const [originalSenderName, setOriginalSenderName] = useState<string>("Kwesi Asiedu")
   const [originalSenderEmail, setOriginalSenderEmail] = useState<string>("asiedudanquah@gmail.com")
   const [signedReturnSentNotice, setSignedReturnSentNotice] = useState<string | null>(null)
+  const [isRecipientScopedView, setIsRecipientScopedView] = useState<boolean>(false)
+  const [isLockedUrlEnvelope, setIsLockedUrlEnvelope] = useState<boolean>(false)
 
-  // Pre-fill original sender from email E-Sign link query params (?tab=pdfstudio&mode=esign&senderName=...&senderEmail=...)
+  // Pre-fill original sender & enforce recipient-only document scoping from email E-Sign link query params (?mode=esign&scoped=1&docTitle=...&senderName=...&senderEmail=...)
   React.useEffect(() => {
     if (typeof window === "undefined") return
     const params = new URLSearchParams(window.location.search)
     const sName = (params.get("senderName") || "").trim()
     const sEmail = (params.get("senderEmail") || "").trim()
+    const signerParam = (params.get("signerName") || "").trim()
     const modeParam = (params.get("mode") || "").trim().toLowerCase()
+    const scopedParam = (params.get("scoped") || "").trim()
+    const docTitleParam = (params.get("docTitle") || params.get("docId") || "").trim().toLowerCase()
     if (sName) {
       setOriginalSenderName(sName)
       setEsignRecipientName(sName)
@@ -491,11 +496,29 @@ export function ConnectLnPdfStudioApp({
       setOriginalSenderEmail(sEmail)
       setEsignRecipientEmail(sEmail)
     }
+    if (signerParam) {
+      setSelectedSignature(signerParam)
+      setSavedSignatures((prev) => (prev.includes(signerParam) ? prev : [signerParam, ...prev]))
+    }
     if (sName || sEmail) {
       setReplyRecipientInput(sEmail ? `${sName || "Sender"} <${sEmail}>` : sName)
     }
-    if (modeParam === "esign") {
+    if (docTitleParam) {
+      const matched = INITIAL_PDF_DOCUMENTS.find(
+        (d) =>
+          d.id.toLowerCase() === docTitleParam ||
+          d.fileName.toLowerCase().includes(docTitleParam) ||
+          d.shortTabName.toLowerCase().includes(docTitleParam) ||
+          d.documentHeaderTitle.toLowerCase().includes(docTitleParam)
+      )
+      if (matched) {
+        setActiveDocId(matched.id)
+      }
+    }
+    if (modeParam === "esign" || scopedParam === "1") {
       setActiveMainTab("esign")
+      setIsRecipientScopedView(true)
+      setIsLockedUrlEnvelope(true)
     }
   }, [])
   const [esignAuditLog, setEsignAuditLog] = useState<
@@ -1555,35 +1578,67 @@ export function ConnectLnPdfStudioApp({
         </div>
       )}
 
+      {/* 0. RECIPIENT-SCOPED E-SIGN SECURITY ENVELOPE BANNER (Shown when a recipient opens a shared E-Sign link or when owner previews Signer View) */}
+      {isRecipientScopedView && (
+        <div
+          data-testid="pdf-recipient-scoped-banner"
+          className="bg-emerald-900 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <div className="flex items-center gap-2 font-bold">
+            <Lock className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+            <span>
+              Recipient-Scoped E-Signature View: You only have access to review &amp; sign{" "}
+              <strong className="underline">{activeDoc.fileName}</strong> shared by{" "}
+              <strong>{originalSenderName}</strong> ({originalSenderEmail}). All other workspace tabs &amp; owner tools are restricted.
+            </span>
+          </div>
+          {!isLockedUrlEnvelope && (
+            <button
+              type="button"
+              onClick={() => setIsRecipientScopedView(false)}
+              className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold cursor-pointer"
+            >
+              🔓 Return to Owner Full Studio
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 1. TOP APPLICATION CHROME BAR (Matches Adobe Acrobat / ConnectLn PDF Studio Header) */}
       <div className="bg-[#F4F4F6] border-b border-slate-300 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <button
-            type="button"
-            onClick={() => setShowLeftPanel((p) => !p)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md hover:bg-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
-            title="Toggle tools sidebar"
-          >
-            <Menu className="h-3.5 w-3.5" />
-            <span>Menu</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveMainTab("all_tools")}
-            className="p-1.5 rounded-md hover:bg-slate-200 text-slate-700 cursor-pointer"
-            title="PDF Studio Home"
-          >
-            <Home className="h-3.5 w-3.5" />
-          </button>
+          {!isRecipientScopedView && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowLeftPanel((p) => !p)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md hover:bg-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+                title="Toggle tools sidebar"
+              >
+                <Menu className="h-3.5 w-3.5" />
+                <span>Menu</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMainTab("all_tools")}
+                className="p-1.5 rounded-md hover:bg-slate-200 text-slate-700 cursor-pointer"
+                title="PDF Studio Home"
+              >
+                <Home className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
 
-          {/* Open Document Tabs */}
+          {/* Open Document Tabs (Scoped to ONLY the single shared document when in Recipient E-Sign Mode) */}
           <div className="flex items-center gap-1 overflow-x-auto max-w-[540px] no-scrollbar">
-            {documents.map((doc) => {
+            {(isRecipientScopedView ? [activeDoc] : documents).map((doc) => {
               const isCurrent = doc.id === activeDoc.id
               return (
                 <div
                   key={doc.id}
-                  onClick={() => handleSelectDocument(doc)}
+                  onClick={() => {
+                    if (!isRecipientScopedView) handleSelectDocument(doc)
+                  }}
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-t-lg text-xs font-bold border-t border-x cursor-pointer transition-all ${
                     isCurrent
                       ? "bg-white text-slate-900 border-slate-300 shadow-2xs"
@@ -1592,8 +1647,13 @@ export function ConnectLnPdfStudioApp({
                 >
                   <Star className="h-3 w-3 text-amber-500 shrink-0" />
                   <Cloud className="h-3 w-3 text-[#0A66C2] shrink-0" />
-                  <span className="truncate max-w-[155px]">{doc.shortTabName}</span>
-                  {documents.length > 1 && (
+                  <span className="truncate max-w-[185px]">{doc.shortTabName}</span>
+                  {isRecipientScopedView && (
+                    <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">
+                      Authorized Document Only
+                    </span>
+                  )}
+                  {!isRecipientScopedView && documents.length > 1 && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1614,24 +1674,26 @@ export function ConnectLnPdfStudioApp({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => fileUploadInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800 cursor-pointer shadow-2xs"
-          >
-            <span>+ Create / Upload PDF</span>
-          </button>
+          {!isRecipientScopedView && (
+            <button
+              type="button"
+              onClick={() => fileUploadInputRef.current?.click()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800 cursor-pointer shadow-2xs"
+            >
+              <span>+ Create / Upload PDF</span>
+            </button>
+          )}
         </div>
 
-        {/* Right Header Controls: Search, Audio Podcast, Save, Cloud, Print, Share, Ask Noctis Assistance */}
+        {/* Right Header Controls: Search, Audio Podcast, Save, Cloud, Print, Share / Return Signed, Ask Noctis Assistance */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <div className="relative flex items-center">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Find text, tools, or help"
-              className="w-44 sm:w-52 rounded-full bg-white border border-slate-300 pl-3 pr-7 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0A66C2]"
+              placeholder="Find text in document"
+              className="w-40 sm:w-48 rounded-full bg-white border border-slate-300 pl-3 pr-7 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0A66C2]"
             />
             <Search className="h-3.5 w-3.5 text-slate-500 absolute right-2.5 pointer-events-none" />
           </div>
@@ -1667,20 +1729,59 @@ export function ConnectLnPdfStudioApp({
             <Printer className="h-3.5 w-3.5" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowRequestEsignModal(true)}
-            className="px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer"
-          >
-            Share
-          </button>
+          {!isLockedUrlEnvelope && (
+            <button
+              type="button"
+              data-testid="pdf-toggle-recipient-view-btn"
+              onClick={() => {
+                const next = !isRecipientScopedView
+                setIsRecipientScopedView(next)
+                if (next) {
+                  setActiveMainTab("esign")
+                  setShowLeftPanel(true)
+                  triggerToast(
+                    `🔒 Switched to Recipient E-Sign View — showing only "${activeDoc.fileName}".`
+                  )
+                } else {
+                  triggerToast("🔓 Switched back to Owner Full PDF Studio.")
+                }
+              }}
+              className={`px-2.5 py-1 rounded-full border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                isRecipientScopedView
+                  ? "bg-emerald-700 text-white border-emerald-700"
+                  : "bg-white hover:bg-slate-100 text-slate-800 border-slate-300"
+              }`}
+              title="Preview the restricted view that a document recipient sees when signing"
+            >
+              {isRecipientScopedView ? "🔒 Signer View Active" : "👁️ Preview Signer View"}
+            </button>
+          )}
+
+          {isRecipientScopedView ? (
+            <button
+              type="button"
+              onClick={() => void handleReturnSignedDocumentToSender()}
+              disabled={isSendingReply}
+              className="px-3 py-1 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer shadow-xs"
+            >
+              {isSendingReply ? "Sending..." : "📨 Send Signed Document Back ➤"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowRequestEsignModal(true)}
+              className="px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer"
+            >
+              Share
+            </button>
+          )}
 
           <button
             type="button"
             data-testid="pdf-studio-ask-ai-btn"
             onClick={() => {
               setShowAiPanel(true)
-              setActiveAiTab("assistant")
+              setActiveAiTab(isRecipientScopedView ? "summary" : "assistant")
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-white text-xs font-extrabold shadow-sm cursor-pointer"
             style={{
@@ -1691,7 +1792,7 @@ export function ConnectLnPdfStudioApp({
             <span>Ask Noctis Assistance</span>
           </button>
 
-          {onClose && (
+          {!isRecipientScopedView && onClose && (
             <button
               type="button"
               onClick={onClose}
@@ -1704,18 +1805,23 @@ export function ConnectLnPdfStudioApp({
         </div>
       </div>
 
-      {/* 2. SECONDARY MODE NAVIGATION BAR: All tools | Read | Edit | Convert | E-Sign | Signed Agreements */}
+      {/* 2. SECONDARY MODE NAVIGATION BAR: Restricted to E-Sign | Read | Signed View when in Recipient-Scoped Mode */}
       <div className="bg-white border-b border-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-4 overflow-x-auto no-scrollbar">
-          {(
-            [
-              { id: "all_tools", label: "All tools" },
-              { id: "read", label: "Read" },
-              { id: "edit", label: "Edit" },
-              { id: "convert", label: "Convert" },
-              { id: "esign", label: "E-Sign" },
-              { id: "signed_confirmation", label: "✓ Signed & Certified View" },
-            ] as const
+          {(isRecipientScopedView
+            ? ([
+                { id: "esign", label: "✒️ E-Sign Document" },
+                { id: "read", label: "Read Document" },
+                { id: "signed_confirmation", label: "✓ Signed & Certified View" },
+              ] as const)
+            : ([
+                { id: "all_tools", label: "All tools" },
+                { id: "read", label: "Read" },
+                { id: "edit", label: "Edit" },
+                { id: "convert", label: "Convert" },
+                { id: "esign", label: "E-Sign" },
+                { id: "signed_confirmation", label: "✓ Signed & Certified View" },
+              ] as const)
           ).map((tab) => {
             const active = activeMainTab === tab.id
             return (
@@ -2453,25 +2559,27 @@ export function ConnectLnPdfStudioApp({
                   </button>
                 </div>
 
-                {/* GET E-SIGNATURES FAST (Matches Screenshot 3) */}
-                <div className="space-y-2">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    GET E-SIGNATURES FAST
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowRequestEsignModal(true)}
-                    className="w-full rounded-xl border border-slate-300 hover:border-[#0A66C2] p-3 text-left flex items-start gap-2.5 cursor-pointer bg-slate-50/60"
-                  >
-                    <PenTool className="h-4 w-4 text-[#0A66C2] shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-extrabold text-slate-900">Request e-signatures</p>
-                      <p className="text-[11px] text-slate-600 leading-snug">
-                        Send this document to anyone to e-sign online in 3 easy steps
-                      </p>
-                    </div>
-                  </button>
-                </div>
+                {/* GET E-SIGNATURES FAST (Owner only — hidden when recipient is signing) */}
+                {!isRecipientScopedView && (
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      GET E-SIGNATURES FAST
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowRequestEsignModal(true)}
+                      className="w-full rounded-xl border border-slate-300 hover:border-[#0A66C2] p-3 text-left flex items-start gap-2.5 cursor-pointer bg-slate-50/60"
+                    >
+                      <PenTool className="h-4 w-4 text-[#0A66C2] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900">Request e-signatures</p>
+                        <p className="text-[11px] text-slate-600 leading-snug">
+                          Send this document to anyone to e-sign online in 3 easy steps
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+                )}
 
                 {/* FILL AND SIGN YOURSELF (Matches Screenshot 3) */}
                 <div className="space-y-2.5 border-t border-slate-200 pt-3">
@@ -2617,15 +2725,17 @@ export function ConnectLnPdfStudioApp({
             )}
 
             {/* Bottom Left CTA */}
-            <div className="pt-4 border-t border-slate-200 mt-4">
-              <button
-                type="button"
-                onClick={() => setShowRequestEsignModal(true)}
-                className="w-full py-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer shadow-xs"
-              >
-                Request e-signatures
-              </button>
-            </div>
+            {!isRecipientScopedView && (
+              <div className="pt-4 border-t border-slate-200 mt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowRequestEsignModal(true)}
+                  className="w-full py-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                >
+                  Request e-signatures
+                </button>
+              </div>
+            )}
           </aside>
         )}
 
@@ -3061,15 +3171,39 @@ export function ConnectLnPdfStudioApp({
                   (`${field.label} ${field.value}`.toLowerCase().includes(searchQuery.trim().toLowerCase()))
 
                 if (field.isSignatureLine) {
+                  const applyOneClickSignatureToBox = () => {
+                    const sigName = (selectedSignature || currentUserName || "Kwesi Asiedu").trim()
+                    handleUpdateField(field.id, {
+                      signedBy: sigName,
+                      value: sigName.toUpperCase(),
+                    })
+                    setEsignAuditLog((prev) => [
+                      {
+                        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+                        actor: sigName,
+                        action: `1-Click e-signed "${field.signatureRole || field.label || "Authorized Person"}" box`,
+                      },
+                      ...prev,
+                    ])
+                    triggerToast(
+                      `✒️ Signature populated in "${field.signatureRole || "Authorized Person"}" as ${sigName}! Click "📨 Send Back to Sender" to return the signed document.`
+                    )
+                  }
+
                   return (
                     <div
                       key={field.id}
-                      className={`pt-2 border-b border-dotted border-slate-400 pb-2 ${
+                      data-testid={`pdf-signature-line-${field.id}`}
+                      className={`pt-2 border-b border-dotted border-slate-400 pb-2.5 ${
                         isEditMode ? "border border-dashed border-slate-500 p-2 rounded" : ""
                       } ${matchesSearch ? "bg-amber-100/70" : ""}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-baseline gap-2">
+                        <div
+                          onClick={applyOneClickSignatureToBox}
+                          className="flex items-baseline gap-2 cursor-pointer"
+                          title={`1-Click to populate your signature (${selectedSignature})`}
+                        >
                           <span className="text-xs sm:text-sm font-bold text-slate-900">Signed:</span>
                           {field.signedBy ? (
                             <span className="inline-flex items-center gap-3">
@@ -3087,55 +3221,76 @@ export function ConnectLnPdfStudioApp({
                               </span>
                             </span>
                           ) : (
-                            <span className="text-xs italic text-slate-400">
-                              (Click in E-Sign mode to place signature)
+                            <span className="text-xs font-sans font-bold text-[#0A66C2] hover:underline">
+                              (1-Click here or in the box below to populate signature)
                             </span>
                           )}
                         </div>
 
-                        {isEsignMode && (
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              handleUpdateField(field.id, {
-                                signedBy: selectedSignature,
-                                value: selectedSignature.toUpperCase(),
-                              })
-                            }
-                            className="px-3 py-1 rounded bg-[#BFD9F2] hover:bg-[#A6CBF0] text-[#003366] text-[11px] font-sans font-extrabold cursor-pointer transition-colors"
+                            data-testid={`pdf-one-click-sign-btn-${field.id}`}
+                            onClick={applyOneClickSignatureToBox}
+                            className={`px-3 py-1 rounded text-[11px] font-sans font-extrabold cursor-pointer transition-colors ${
+                              field.signedBy
+                                ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300"
+                                : "bg-[#BFD9F2] hover:bg-[#A6CBF0] text-[#003366]"
+                            }`}
                           >
                             {field.signedBy
-                              ? `✓ Signed by ${field.signedBy} (Click to re-sign)`
-                              : `✒️ Click to Sign as ${selectedSignature}`}
+                              ? `✓ Signed by ${field.signedBy}`
+                              : `✒️ 1-Click Sign as ${selectedSignature}`}
                           </button>
-                        )}
+
+                          {field.signedBy && (
+                            <button
+                              type="button"
+                              onClick={() => void handleReturnSignedDocumentToSender()}
+                              disabled={isSendingReply}
+                              className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-sans font-extrabold cursor-pointer shadow-2xs"
+                            >
+                              {isSendingReply ? "Sending..." : "📨 Send Back to Sender ➤"}
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      {/* Blue Fillable Box in E-Sign Mode (Matches Screenshot 3) */}
-                      {isEsignMode && (
-                        <div
-                          onClick={() =>
-                            handleUpdateField(field.id, {
-                              signedBy: selectedSignature,
-                              value: selectedSignature.toUpperCase(),
-                            })
-                          }
-                          className="mt-1.5 h-8 w-full rounded-xs bg-[#C9DCF2]/85 hover:bg-[#B5D0EE] border border-[#7FAEE0] px-2.5 flex items-center justify-between cursor-pointer transition-colors"
+                      {/* Always-Visible 1-Click Fillable Signature Box on the PDF Document Page */}
+                      <div
+                        data-testid={`pdf-signature-box-${field.id}`}
+                        onClick={applyOneClickSignatureToBox}
+                        className={`mt-1.5 h-9 w-full rounded-xs border px-3 flex items-center justify-between cursor-pointer transition-colors ${
+                          field.signedBy
+                            ? "bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-400"
+                            : "bg-[#C9DCF2]/85 hover:bg-[#B5D0EE] border-[#7FAEE0]"
+                        }`}
+                      >
+                        <span
+                          className="text-base text-slate-900"
+                          style={{
+                            fontFamily: field.signedBy
+                              ? "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive"
+                              : "inherit",
+                          }}
                         >
-                          <span
-                            className="text-base text-slate-900"
-                            style={{
-                              fontFamily:
-                                "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive",
-                            }}
-                          >
-                            {field.signedBy || `Click to apply "${selectedSignature}" signature`}
-                          </span>
-                          <span className="text-[10px] font-sans font-bold text-slate-700">
-                            {field.signatureRole || "Authorized Person"}
-                          </span>
-                        </div>
-                      )}
+                          {field.signedBy ? (
+                            <span className="inline-flex items-center gap-2">
+                              <span>{field.signedBy}</span>
+                              <span className="text-[10px] font-sans font-extrabold text-emerald-700">
+                                ✓ Signature Populated
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-xs font-sans font-extrabold text-[#003366]">
+                              ✒️ Click once here to populate &ldquo;{selectedSignature}&rdquo; signature in this box
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-[10px] font-sans font-bold text-slate-700">
+                          {field.signatureRole || "Authorized Person"}
+                        </span>
+                      </div>
 
                       <p className="text-xs italic text-slate-700 mt-0.5">
                         {field.signatureRole || "Authorized Person"}
@@ -3186,6 +3341,46 @@ export function ConnectLnPdfStudioApp({
                   {activeDoc.swornStatement}
                 </p>
               )}
+
+              {/* INLINE 1-CLICK SIGN & SEND BACK TO SENDER BAR AT BOTTOM OF PDF DOCUMENT PAGE */}
+              <div
+                data-testid="pdf-canvas-one-click-sign-and-return-bar"
+                className="mt-6 pt-4 border-t-2 border-slate-300 font-sans rounded-xl bg-emerald-50/80 border border-emerald-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-black text-emerald-950 uppercase tracking-wide">
+                    ✒️ 1-Click E-Signature &amp; Return to Sender
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-700">
+                    Click once on any signature box above (or click <strong>1-Click Populate Signature</strong>), then click <strong>Send Back to Sender</strong> to return the signed document to{" "}
+                    <strong>{originalSenderName}</strong> ({originalSenderEmail}).
+                  </p>
+                  {signedReturnSentNotice && (
+                    <p className="text-xs font-extrabold text-emerald-800">{signedReturnSentNotice}</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="pdf-canvas-one-click-populate-sig-btn"
+                    onClick={() => handleApplySignatureToNextLine(selectedSignature || currentUserName || "Kwesi Asiedu")}
+                    className="px-4 py-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                  >
+                    ✒️ 1-Click Populate Signature ({selectedSignature})
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="pdf-canvas-send-back-to-sender-btn"
+                    onClick={() => void handleReturnSignedDocumentToSender()}
+                    disabled={isSendingReply}
+                    className="px-4 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                  >
+                    {isSendingReply
+                      ? "Sending to Sender..."
+                      : `📨 Send Back to Sender (${originalSenderName}) ➤`}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 

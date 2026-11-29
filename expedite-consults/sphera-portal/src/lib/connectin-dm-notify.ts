@@ -86,12 +86,18 @@ async function sendEmail(params: {
   const isRsvpResponse = text.includes("Meeting RSVP Response")
   const isPdfStudioShare =
     text.includes("ConnectLn PDF Studio") ||
-    Boolean(customSubject && /e-sign|pdf studio|document cloud/i.test(customSubject))
+    Boolean(customSubject && /e-sign|pdf studio|document cloud|signature requested/i.test(customSubject))
   const reasonMatch = text.match(/Reason:\s*([^\n]+)/i)
   const reason = reasonMatch ? reasonMatch[1].trim() : "Scheduled Meeting"
 
+  const pdfFileMatch =
+    (customSubject && customSubject.match(/\(([^()]+\.pdf)\)/i)) ||
+    text.match(/\(([^()]+\.pdf)\)/i) ||
+    text.match(/e-sign\s+"([^"]+)"/i)
+  const sharedDocTitle = pdfFileMatch ? pdfFileMatch[1].trim() : ""
+
   const rsvpBase = `https://conectln.com/api/connectin/meeting-rsvp?host=${encodeURIComponent(senderName)}&invitee=${encodeURIComponent(recipientName)}&msgId=${encodeURIComponent(messageId || "")}&reason=${encodeURIComponent(reason)}`
-  const pdfStudioUrl = `https://conectln.com/connectin?tab=pdfstudio&mode=esign&senderName=${encodeURIComponent(senderName)}&senderEmail=${encodeURIComponent(validReplyTo || DEFAULT_FROM_EMAIL)}&signerName=${encodeURIComponent(recipientName || "")}&signerEmail=${encodeURIComponent(cleanTo)}`
+  const pdfStudioUrl = `https://conectln.com/connectin/pdf-studio?mode=esign&scoped=1&docTitle=${encodeURIComponent(sharedDocTitle)}&senderName=${encodeURIComponent(senderName)}&senderEmail=${encodeURIComponent(validReplyTo || DEFAULT_FROM_EMAIL)}&signerName=${encodeURIComponent(recipientName || "")}&signerEmail=${encodeURIComponent(cleanTo)}`
   const rsvpButtonsHtml = isMeetingInvite
     ? `<div style="margin-top:16px;padding:14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px">
         <p style="margin:0 0 10px 0;font-size:13px;font-weight:700;color:#0f172a">📋 Confirm your attendance (sends your response back to ${esc(senderName)}):</p>
@@ -103,9 +109,9 @@ async function sendEmail(params: {
       </div>`
     : isPdfStudioShare
     ? `<div style="margin-top:16px;padding:16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;text-align:center">
-        <p style="margin:0 0 8px 0;font-size:12px;font-weight:800;color:#1e40af;text-transform:uppercase;letter-spacing:0.05em">📄 ConnectLn Document Cloud · Certified E-Sign &amp; PDF Studio</p>
-        <p style="margin:0 0 12px 0;font-size:13px;color:#1e293b">Review the shared PDF document, apply your certified e-signature, export to ConnectLn Docs/Slides/Sheets, or send a 1-click Simplified Response.</p>
-        <a href="${pdfStudioUrl}" style="display:inline-block;background:#0A66C2;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:9999px;font-weight:800;font-size:13px">✒️ Open &amp; E-Sign Document in ConnectLn PDF Studio →</a>
+        <p style="margin:0 0 8px 0;font-size:12px;font-weight:800;color:#1e40af;text-transform:uppercase;letter-spacing:0.05em">🔒 ConnectLn Document Cloud · Recipient-Scoped E-Signature Envelope</p>
+        <p style="margin:0 0 12px 0;font-size:13px;color:#1e293b">You have been granted secure access exclusively to review and e-sign this document and return the signed copy directly to ${esc(senderName)}.</p>
+        <a href="${pdfStudioUrl}" style="display:inline-block;background:#0A66C2;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:9999px;font-weight:800;font-size:13px">✒️ Review &amp; E-Sign Shared Document Only →</a>
       </div>`
     : ""
 
@@ -135,9 +141,9 @@ async function sendEmail(params: {
       ${senderHeadline ? `<p style="font-size:12px;color:#666666;margin:0 0 14px 0">${esc(senderHeadline)}</p>` : `<div style="height:10px"></div>`}
       <div style="white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0A66C2;border-radius:8px;padding:14px;font-size:14px;line-height:1.5;color:#191919">${esc(body)}</div>
       ${rsvpButtonsHtml}
-      <div style="margin-top:18px">
+      ${isPdfStudioShare ? "" : `<div style="margin-top:18px">
         <a href="${openInboxUrl}" style="background:#0A66C2;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:9999px;font-weight:600;font-size:14px;display:inline-block">Open Conversation &amp; Reply on ConnectLn →</a>
-      </div>
+      </div>`}
       ${validReplyTo ? `<p style="color:#666666;font-size:12px;margin:12px 0 0 0">You can also reply directly to this email to reach <strong>${esc(senderName)}</strong> (${esc(validReplyTo)}).</p>` : ""}
       <hr style="border:none;border-top:1px solid #f1f5f9;margin:16px 0 10px 0" />
       <p style="color:#71717a;font-size:11px;margin:0">ConnectLn · Tickets, vouches, and real work · Expedite Consults LLC</p>
