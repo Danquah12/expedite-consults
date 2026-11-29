@@ -548,9 +548,12 @@ export async function POST(request: Request) {
             viewerName = '',
         } = body;
 
-        // Pull latest cloud DMs first
+        // Pull latest cloud DMs first (bounded to 1.8s so slow cloud sync never blocks email or DM delivery)
         try {
-            const cloudConvos = await pullCloudDirectConversations();
+            const cloudConvos = await Promise.race([
+                pullCloudDirectConversations(),
+                new Promise<CloudDirectConversation[]>((r) => setTimeout(() => r([]), 1800)),
+            ]);
             if (cloudConvos.length > 0) {
                 mergeCloudConversationsIntoMemory(cloudConvos);
             }
@@ -909,13 +912,9 @@ export async function POST(request: Request) {
                     Boolean(bilateralConversationsByPairKey[threadId])));
 
         if (isBilateralDm && text) {
-            await Promise.all([
+            await Promise.race([
                 pullCloudUsersIntoDb().catch(() => {}),
-                pullCloudDirectConversations()
-                    .then((convos) => {
-                        if (convos.length > 0) mergeCloudConversationsIntoMemory(convos);
-                    })
-                    .catch(() => {}),
+                new Promise<void>((r) => setTimeout(r, 1200)),
             ]);
 
             // Resolve counterparty name & stored email from Cloud Sync even on fresh serverless instances
@@ -1106,7 +1105,10 @@ export async function POST(request: Request) {
                     };
                 }
 
-                await upsertCloudDirectConversation(updatedConvo).catch(() => {});
+                await Promise.race([
+                    upsertCloudDirectConversation(updatedConvo).catch(() => {}),
+                    new Promise<void>((r) => setTimeout(r, 1800)),
+                ]);
                 recordGlobalUserActivity({
                     id: `act_dm_${newMsgId}`,
                     userName: canonSenderName,

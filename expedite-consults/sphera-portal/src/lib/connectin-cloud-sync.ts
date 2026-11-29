@@ -883,6 +883,7 @@ export async function upsertCloudDirectConversation(convo: CloudDirectConversati
               "Content-Type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({ Data: serialized }).toString(),
+            signal: AbortSignal.timeout(2200),
           })
           if (updateRes.ok) return true
           if (updateRes.status === 404) {
@@ -893,6 +894,7 @@ export async function upsertCloudDirectConversation(convo: CloudDirectConversati
                 "Content-Type": "application/x-www-form-urlencoded",
               },
               body: new URLSearchParams({ UniqueName: SYNC_DM_MAP_NAME }).toString(),
+              signal: AbortSignal.timeout(2000),
             }).catch(() => {})
 
             const createRes = await fetch(`${baseUrl}/Items`, {
@@ -902,6 +904,7 @@ export async function upsertCloudDirectConversation(convo: CloudDirectConversati
                 "Content-Type": "application/x-www-form-urlencoded",
               },
               body: new URLSearchParams({ Key: key, Data: serialized }).toString(),
+              signal: AbortSignal.timeout(2200),
             })
             return createRes.ok
           }
@@ -1017,6 +1020,7 @@ export async function pullCloudDirectConversations(): Promise<CloudDirectConvers
             method: "GET",
             headers: { Authorization: auth },
             cache: "no-store",
+            signal: AbortSignal.timeout(2200),
           })
           if (!res.ok) return []
           const json = await res.json()
