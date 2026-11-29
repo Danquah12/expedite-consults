@@ -153,10 +153,80 @@ export function MarketplaceView({
   } | null>(null)
   const [noctisProductFollowUpInput, setNoctisProductFollowUpInput] = useState<string>("")
 
-  // License Modal State
+  // License & Expedite Consults 3-Stage Stripe Milestone Checkout State (35% Kickoff / 30% Midpoint / 35% Report Delivery)
   const [generatedLicenseKey, setGeneratedLicenseKey] = useState<string | null>(null)
   const [isLicenseModalOpen, setIsLicenseModalOpen] = useState(false)
   const [hasCopiedLicense, setHasCopiedLicense] = useState(false)
+  const [customProductPrices, setCustomProductPrices] = useState<Record<string, number>>({})
+  const [editingPriceProductId, setEditingPriceProductId] = useState<string | null>(null)
+  const [editingPriceDraft, setEditingPriceDraft] = useState<string>("")
+  const [milestoneTargetProduct, setMilestoneTargetProduct] = useState<{
+    id: string
+    name: string
+    vendorName: string
+    totalPriceUsd: number
+  } | null>(null)
+  const [milestoneBuyerName, setMilestoneBuyerName] = useState<string>(currentUser?.name || "")
+  const [milestoneBuyerOrg, setMilestoneBuyerOrg] = useState<string>("Enterprise Client")
+  const [milestoneBuyerEmail, setMilestoneBuyerEmail] = useState<string>(
+    currentUser?.email || "asiedudanquah@gmail.com"
+  )
+  const [milestoneBuyerPhone, setMilestoneBuyerPhone] = useState<string>(
+    currentUser?.phone || "+1 (240) 260-7898"
+  )
+  const [milestoneScopeNotes, setMilestoneScopeNotes] = useState<string>(
+    "Expedite Consults guided setup, environment integration, midpoint architecture validation, and final executive report delivery."
+  )
+  const [milestoneActiveStage, setMilestoneActiveStage] = useState<1 | 2 | 3>(1)
+  const [isSubmittingMilestone, setIsSubmittingMilestone] = useState<boolean>(false)
+  const [milestoneReceipt, setMilestoneReceipt] = useState<{
+    engagementId: string
+    activeStage: number
+    activeStageLabel: string
+    activeStageAmount: number
+    ownerEmailDispatched: boolean
+    ownerEmailTarget: string
+    stripeCheckoutUrl?: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    try {
+      const raw = window.localStorage.getItem("connectln_market_custom_prices_v1")
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed && typeof parsed === "object") setCustomProductPrices(parsed)
+      }
+    } catch {}
+  }, [])
+
+  const saveCustomProductPrice = (productId: string, priceUsd: number) => {
+    const clean = Math.max(100, Math.round(Number(priceUsd) || 5000))
+    setCustomProductPrices((prev) => {
+      const next = { ...prev, [productId]: clean }
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem("connectln_market_custom_prices_v1", JSON.stringify(next))
+        } catch {}
+      }
+      return next
+    })
+  }
+
+  const resolveProductTotalPriceUsd = (product: MarketplaceProduct | { id?: string; name: string; pricing?: { displayPrice?: string } }): number => {
+    const pid = (product as any).id || product.name
+    if (customProductPrices[pid]) return customProductPrices[pid]
+    const rawStr = String((product as any)?.pricing?.displayPrice || (product as any)?.price || "")
+    const numMatch = rawStr.replace(/,/g, "").match(/(\d+(?:\.\d+)?)/)
+    if (numMatch) {
+      const val = Number(numMatch[1])
+      // If it's a monthly SaaS figure like $299/mo or $499/mo, scale to full annual/setup + report package or keep if >= 1000
+      if (val >= 1000) return Math.round(val)
+      if (val >= 50) return Math.round(val * 10)
+    }
+    return 10000
+  }
+
   const [embeddedMarketApp, setEmbeddedMarketApp] = useState<{
     title: string
     subtitle: string
@@ -389,13 +459,69 @@ export function MarketplaceView({
     return matchCategory && matchSubCategory && matchSearch
   })
 
-  // Handle Instant Free Trial or Buy License Generation
-  const handleGenerateLicense = (product: MarketplaceProduct | { name: string }, type: 'trial' | 'commercial' = 'trial') => {
+  // Open Expedite Consults Guided Setup & 35% / 30% / 35% Stripe Milestone Checkout Modal
+  const handleGenerateLicense = (
+    product: MarketplaceProduct | { id?: string; name: string; vendor?: { name?: string }; pricing?: { displayPrice?: string } },
+    type: 'trial' | 'commercial' = 'trial'
+  ) => {
     const prefix = type === 'trial' ? 'TRIAL-EXP' : 'COMM-EXP'
     const code = `${prefix}-${product.name.substring(0, 4).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}-2026`
+    const pid = (product as any).id || product.name
+    const totalUsd = resolveProductTotalPriceUsd(product)
+    setMilestoneTargetProduct({
+      id: pid,
+      name: product.name,
+      vendorName: (product as any)?.vendor?.name || "Expedite Consults, LLC",
+      totalPriceUsd: totalUsd,
+    })
+    setMilestoneActiveStage(1)
+    setMilestoneReceipt(null)
     setGeneratedLicenseKey(code)
     setHasCopiedLicense(false)
     setIsLicenseModalOpen(true)
+  }
+
+  const handleDispatchMilestoneCheckout = async (stageToPay: 1 | 2 | 3 = milestoneActiveStage) => {
+    if (!milestoneTargetProduct) return
+    setIsSubmittingMilestone(true)
+    setMilestoneActiveStage(stageToPay)
+    try {
+      const res = await fetch("/api/connectin/marketplace-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: milestoneTargetProduct.id,
+          productName: milestoneTargetProduct.name,
+          vendorName: milestoneTargetProduct.vendorName,
+          totalPriceUsd: milestoneTargetProduct.totalPriceUsd,
+          buyerName: milestoneBuyerName,
+          buyerEmail: milestoneBuyerEmail,
+          buyerOrganization: milestoneBuyerOrg,
+          buyerPhone: milestoneBuyerPhone,
+          setupScopeNotes: milestoneScopeNotes,
+          milestoneStage: stageToPay,
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      if (data?.ok) {
+        setMilestoneReceipt({
+          engagementId: data.engagementId,
+          activeStage: data.activeStage,
+          activeStageLabel: data.activeStageLabel,
+          activeStageAmount: data.activeStageAmount,
+          ownerEmailDispatched: Boolean(data.ownerEmailDispatched),
+          ownerEmailTarget: data.ownerEmailTarget || "asiedudanquah@gmail.com",
+          stripeCheckoutUrl: data.stripeCheckoutUrl,
+        })
+        if (data.stripeCheckoutUrl && typeof window !== "undefined") {
+          window.open(data.stripeCheckoutUrl, "_blank", "noopener,noreferrer")
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setIsSubmittingMilestone(false)
+    }
   }
 
   const handleCopyKey = () => {
@@ -2455,15 +2581,79 @@ export function MarketplaceView({
                     ))}
                   </div>
 
-                  {/* Pricing and Rating */}
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="font-bold text-[#292521] dark:text-zinc-100">
-                      {product.pricing.displayPrice} <span className="text-[10px] font-normal text-[#78716C]">{product.pricing.billingPeriod}</span>
-                    </span>
-                    <span className="text-[#7C4225] dark:text-amber-400 font-bold">
-                      ★ {product.rating} ({product.reviewsCount})
-                    </span>
-                  </div>
+                  {/* Pricing, Inline Price Editor & 35% / 30% / 35% Stripe Milestone Breakdown */}
+                  {(() => {
+                    const totalUsd = resolveProductTotalPriceUsd(product)
+                    const m1 = Math.round(totalUsd * 0.35)
+                    const m2 = Math.round(totalUsd * 0.30)
+                    const m3 = totalUsd - m1 - m2
+                    const isEditingPrice = editingPriceProductId === product.id
+                    return (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-extrabold text-[#292521] dark:text-zinc-100">
+                              ${totalUsd.toLocaleString()} <span className="text-[10px] font-normal text-[#78716C]">Setup &amp; Report Package</span>
+                            </span>
+                            <button
+                              type="button"
+                              data-testid={`market-edit-price-btn-${product.id}`}
+                              onClick={() => {
+                                if (isEditingPrice) {
+                                  setEditingPriceProductId(null)
+                                } else {
+                                  setEditingPriceProductId(product.id)
+                                  setEditingPriceDraft(String(totalUsd))
+                                }
+                              }}
+                              className="rounded bg-[#EFE8DA] hover:bg-[#E5DEC9] text-[#5E3119] border border-[#DDD3C2] px-1.5 py-0.5 text-[10px] font-bold cursor-pointer"
+                              title="Set or customize the total dollar price for this product"
+                            >
+                              {isEditingPrice ? "Cancel" : "✏️ Set Price"}
+                            </button>
+                          </div>
+                          <span className="text-[#7C4225] dark:text-amber-400 font-bold shrink-0">
+                            ★ {product.rating} ({product.reviewsCount})
+                          </span>
+                        </div>
+
+                        {isEditingPrice && (
+                          <div className="flex items-center gap-1.5 bg-white dark:bg-zinc-800 p-1.5 rounded-lg border border-[#7C4225]/40">
+                            <span className="text-xs font-bold text-zinc-600 pl-1">$</span>
+                            <input
+                              type="number"
+                              min={100}
+                              step={100}
+                              value={editingPriceDraft}
+                              onChange={(e) => setEditingPriceDraft(e.target.value)}
+                              className="w-28 rounded border border-zinc-300 px-2 py-0.5 text-xs font-bold text-zinc-900"
+                              placeholder="10000"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                saveCustomProductPrice(product.id, Number(editingPriceDraft))
+                                setEditingPriceProductId(null)
+                              }}
+                              className="rounded bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-0.5 text-[11px] font-bold cursor-pointer"
+                            >
+                              Save Price
+                            </button>
+                          </div>
+                        )}
+
+                        <div
+                          onClick={() => handleGenerateLicense(product, 'commercial')}
+                          className="rounded-lg bg-emerald-50/90 hover:bg-emerald-100/80 dark:bg-emerald-950/30 border border-emerald-300/80 dark:border-emerald-800 px-2.5 py-1.5 text-[10.5px] font-bold text-emerald-900 dark:text-emerald-300 cursor-pointer flex flex-wrap items-center justify-between gap-1"
+                          title="Click to start Expedite Consults Guided Setup & 3-Stage Stripe Milestone Checkout"
+                        >
+                          <span>💳 35% Kickoff: ${m1.toLocaleString()}</span>
+                          <span>· 30% Midpoint: ${m2.toLocaleString()}</span>
+                          <span>· 35% Report: ${m3.toLocaleString()}</span>
+                        </div>
+                      </div>
+                    )
+                  })()}
                 </div>
 
                 <div className="pt-3 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-2 flex-wrap">
@@ -2539,11 +2729,12 @@ export function MarketplaceView({
                     )}
 
                     <button
-                      onClick={() => handleGenerateLicense(product, 'trial')}
-                      className="rounded-lg bg-[#292521] hover:bg-[#1C1917] text-[#FBF8F3] px-3 py-1.5 text-xs font-bold shadow-xs transition-all cursor-pointer"
+                      data-testid={`market-engage-milestone-btn-${product.id}`}
+                      onClick={() => handleGenerateLicense(product, 'commercial')}
+                      className="rounded-lg bg-emerald-800 hover:bg-emerald-900 text-[#FBF8F3] px-3 py-1.5 text-xs font-bold shadow-xs transition-all cursor-pointer"
                       style={{ color: '#FBF8F3' }}
                     >
-                      {product.pricing.hasFreeTrial ? "Free Trial" : "Buy Now"}
+                      💳 Engage &amp; Setup (35% Kickoff)
                     </button>
                   </div>
                 </div>
@@ -2897,10 +3088,10 @@ export function MarketplaceView({
                     </button>
                   )}
                   <button
-                    onClick={() => handleGenerateLicense(selectedProduct, 'trial')}
-                    className="rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:from-purple-500 hover:to-indigo-500"
+                    onClick={() => handleGenerateLicense(selectedProduct, 'commercial')}
+                    className="rounded-full bg-gradient-to-r from-emerald-700 to-teal-700 px-5 py-2 text-xs font-bold text-white shadow-md hover:from-emerald-600 hover:to-teal-600 cursor-pointer"
                   >
-                    Generate 14-Day Staging Key ⚡
+                    💳 Engage Expedite Consults (35% / 30% / 35% Stripe) ⚡
                   </button>
                 </div>
               </div>
@@ -2909,43 +3100,250 @@ export function MarketplaceView({
         </DialogContent>
       </Dialog>
 
-      {/* INSTANT TRIAL / LICENSE MODAL */}
+      {/* EXPEDITE CONSULTS GUIDED SETUP & 3-STAGE STRIPE MILESTONE CHECKOUT MODAL (35% Kickoff / 30% Midpoint / 35% Final Report Delivery) */}
       <Dialog open={isLicenseModalOpen} onOpenChange={setIsLicenseModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent
+          data-testid="expedite-milestone-checkout-modal"
+          className="max-w-xl max-h-[90vh] overflow-y-auto"
+        >
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <PartyPopper className="h-5 w-5 text-amber-500" />
-              <span>Instant License Provisioned!</span>
+            <DialogTitle className="text-base font-black text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-emerald-700" />
+              <span>
+                Expedite Consults Guided Setup &amp; 3-Stage Stripe Milestone Checkout
+              </span>
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4 text-xs">
-            <p className="text-zinc-600 dark:text-zinc-300">
-              Your 14-day fully featured evaluation key has been generated and provisioned to your ConnectIn developer workspace.
-            </p>
+          {(() => {
+            const totalUsd = milestoneTargetProduct?.totalPriceUsd || 10000
+            const m1 = Math.round(totalUsd * 0.35)
+            const m2 = Math.round(totalUsd * 0.30)
+            const m3 = totalUsd - m1 - m2
+            const prodName = milestoneTargetProduct?.name || "Expedite Consults Enterprise Solution"
+            const prodId = milestoneTargetProduct?.id || "prod_expedite"
 
-            <div className="rounded-xl bg-zinc-900 p-3 text-emerald-400 font-mono flex items-center justify-between select-all">
-              <span className="truncate">{generatedLicenseKey}</span>
-              <button
-                onClick={handleCopyKey}
-                className="ml-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white px-2 py-1 text-xs shrink-0 flex items-center gap-1"
-              >
-                {hasCopiedLicense ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                <span>{hasCopiedLicense ? "Copied" : "Copy"}</span>
-              </button>
-            </div>
+            return (
+              <div className="space-y-4 text-xs">
+                {/* Product & Editable Contract Price Box */}
+                <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                        Selected Solution &amp; Expedite Consults Onboarding
+                      </span>
+                      <h4 className="text-sm font-black text-zinc-900 dark:text-zinc-100">
+                        {prodName}
+                      </h4>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-zinc-600">Total Price ($):</span>
+                      <input
+                        type="number"
+                        data-testid="expedite-milestone-total-price-input"
+                        min={100}
+                        step={100}
+                        value={totalUsd}
+                        onChange={(e) => {
+                          const nextVal = Math.max(100, Number(e.target.value) || 1000)
+                          setMilestoneTargetProduct((prev) =>
+                            prev ? { ...prev, totalPriceUsd: nextVal } : prev
+                          )
+                          saveCustomProductPrice(prodId, nextVal)
+                        }}
+                        className="w-28 rounded-lg border border-emerald-400 bg-white px-2.5 py-1 text-xs font-black text-zinc-900"
+                      />
+                    </div>
+                  </div>
 
-            <div className="rounded-xl bg-purple-50 p-3 text-[11px] text-purple-900 dark:bg-purple-950/40 dark:text-purple-300">
-              ⚡ Firecracker MicroVM sandbox environment ready at: <span className="font-mono underline">https://sandbox.connectin.internal</span>
-            </div>
+                  {/* 3-Stage Stripe Milestone Breakdown (35% / 30% / 35%) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <div
+                      onClick={() => setMilestoneActiveStage(1)}
+                      className={`rounded-lg border p-2.5 cursor-pointer transition-all ${
+                        milestoneActiveStage === 1
+                          ? "border-emerald-700 bg-white ring-2 ring-emerald-500/30"
+                          : "border-emerald-200 bg-white/70"
+                      }`}
+                    >
+                      <span className="text-[10px] font-black uppercase text-emerald-800 block">
+                        1. Kickoff &amp; Setup (35%)
+                      </span>
+                      <span className="text-base font-black text-zinc-900 block mt-0.5">
+                        ${m1.toLocaleString()}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 leading-tight block">
+                        Contact email + Expedite Consults setup &amp; Stripe deposit
+                      </span>
+                    </div>
 
-            <button
-              onClick={() => setIsLicenseModalOpen(false)}
-              className="w-full rounded-full bg-[#0A66C2] py-2 text-xs font-bold text-white hover:bg-[#004182]"
-            >
-              Done &amp; Return to Marketplace
-            </button>
-          </div>
+                    <div
+                      onClick={() => setMilestoneActiveStage(2)}
+                      className={`rounded-lg border p-2.5 cursor-pointer transition-all ${
+                        milestoneActiveStage === 2
+                          ? "border-amber-600 bg-white ring-2 ring-amber-500/30"
+                          : "border-emerald-200 bg-white/70"
+                      }`}
+                    >
+                      <span className="text-[10px] font-black uppercase text-amber-800 block">
+                        2. Midpoint Review (30%)
+                      </span>
+                      <span className="text-base font-black text-zinc-900 block mt-0.5">
+                        ${m2.toLocaleString()}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 leading-tight block">
+                        Paid at 50% midpoint after initial setup &amp; draft telemetry
+                      </span>
+                    </div>
+
+                    <div
+                      onClick={() => setMilestoneActiveStage(3)}
+                      className={`rounded-lg border p-2.5 cursor-pointer transition-all ${
+                        milestoneActiveStage === 3
+                          ? "border-[#0A66C2] bg-white ring-2 ring-blue-500/30"
+                          : "border-emerald-200 bg-white/70"
+                      }`}
+                    >
+                      <span className="text-[10px] font-black uppercase text-[#0A66C2] block">
+                        3. Report Delivery (35%)
+                      </span>
+                      <span className="text-base font-black text-zinc-900 block mt-0.5">
+                        ${m3.toLocaleString()}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 leading-tight block">
+                        Final balance paid upon completed report handover
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Step 1: Contact Kwesi Asiedu (asiedudanquah@gmail.com) & Expedite Consults Setup Team */}
+                <div className="space-y-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900 p-3.5">
+                  <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
+                    1. Contact Expedite Consults Setup Desk (Emails Kwesi Asiedu Directly)
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={milestoneBuyerName}
+                      onChange={(e) => setMilestoneBuyerName(e.target.value)}
+                      placeholder="Your Full Name"
+                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-900"
+                    />
+                    <input
+                      type="text"
+                      value={milestoneBuyerOrg}
+                      onChange={(e) => setMilestoneBuyerOrg(e.target.value)}
+                      placeholder="Company / Organization"
+                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-900"
+                    />
+                    <input
+                      type="email"
+                      value={milestoneBuyerEmail}
+                      onChange={(e) => setMilestoneBuyerEmail(e.target.value)}
+                      placeholder="Your Work Email"
+                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-900"
+                    />
+                    <input
+                      type="text"
+                      value={milestoneBuyerPhone}
+                      onChange={(e) => setMilestoneBuyerPhone(e.target.value)}
+                      placeholder="Phone Number"
+                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-900"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={milestoneScopeNotes}
+                    onChange={(e) => setMilestoneScopeNotes(e.target.value)}
+                    placeholder="Describe your environment, setup requirements, and expected final report deliverables..."
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-900"
+                  />
+                </div>
+
+                {/* Live Engagement Confirmation & 3-Stage Stripe Milestone Triggers */}
+                {milestoneReceipt && (
+                  <div
+                    data-testid="expedite-milestone-receipt-box"
+                    className="rounded-xl border border-emerald-400 bg-emerald-50 p-3.5 space-y-2 text-emerald-950"
+                  >
+                    <p className="font-black text-xs">
+                      ✓ Engagement {milestoneReceipt.engagementId} Initiated — Email Sent to{" "}
+                      {milestoneReceipt.ownerEmailTarget}!
+                    </p>
+                    <p className="text-[11px]">
+                      Active Stripe Milestone: <strong>{milestoneReceipt.activeStageLabel}</strong> (
+                      <strong>${milestoneReceipt.activeStageAmount.toLocaleString()} USD</strong>).
+                      Expedite Consults has received your setup scope and milestone schedule.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleDispatchMilestoneCheckout(1)}
+                        className="px-2.5 py-1 rounded-md bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Stage 1: Pay 35% (${m1.toLocaleString()})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDispatchMilestoneCheckout(2)}
+                        className="px-2.5 py-1 rounded-md bg-amber-600 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Stage 2: Pay 30% Midpoint (${m2.toLocaleString()})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDispatchMilestoneCheckout(3)}
+                        className="px-2.5 py-1 rounded-md bg-[#0A66C2] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Stage 3: Pay 35% Final Report (${m3.toLocaleString()})
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Staging Key Reference */}
+                <div className="rounded-xl bg-zinc-900 p-2.5 text-emerald-400 font-mono flex items-center justify-between select-all">
+                  <span className="truncate text-[11px]">
+                    Staging Reference Key: {generatedLicenseKey}
+                  </span>
+                  <button
+                    onClick={handleCopyKey}
+                    className="ml-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white px-2 py-1 text-[11px] shrink-0 flex items-center gap-1 cursor-pointer"
+                  >
+                    {hasCopiedLicense ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    <span>{hasCopiedLicense ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
+
+                {/* Primary Submit CTA */}
+                <div className="flex flex-col sm:flex-row items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="expedite-submit-milestone-checkout-btn"
+                    disabled={isSubmittingMilestone}
+                    onClick={() => void handleDispatchMilestoneCheckout(milestoneActiveStage)}
+                    className="flex-1 w-full rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 py-2.5 px-4 text-xs font-black text-white cursor-pointer shadow-sm"
+                  >
+                    {isSubmittingMilestone
+                      ? "Contacting Expedite Consults & Provisioning Stripe Milestone..."
+                      : milestoneActiveStage === 1
+                      ? `📨 Contact Expedite Consults & Pay 35% Kickoff via Stripe ($${m1.toLocaleString()}) →`
+                      : milestoneActiveStage === 2
+                      ? `💳 Trigger Stage 2 (30% Midpoint Stripe Invoice · $${m2.toLocaleString()}) →`
+                      : `📄 Trigger Stage 3 (35% Final Report Delivery Stripe Invoice · $${m3.toLocaleString()}) →`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsLicenseModalOpen(false)}
+                    className="rounded-full bg-zinc-200 hover:bg-zinc-300 px-4 py-2.5 text-xs font-bold text-zinc-800 cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )
+          })()}
         </DialogContent>
       </Dialog>
 
