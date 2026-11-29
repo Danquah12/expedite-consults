@@ -1687,6 +1687,8 @@ export default function ConnectLnPage() {
         if (userCreatedIds.has(p.id)) return false
         if (p.id === 'post_dstrike_wheel_masterclass') return false
         if (p.id.startsWith('post_prof_')) return false
+        if (p.id.startsWith('post_lbd_')) return false
+        if (p.media?.serialPlate?.startsWith('CLN-LBD')) return false
         if (tieredIds.has(p.id)) return false
         return true
       })
@@ -3646,20 +3648,42 @@ export default function ConnectLnPage() {
                 </div>
               )}
 
-              {/* Skilled Trades: Learn by Doing — Videos Only Showcase on the Home Feed */}
-              <div id="home-skilled-trades-learn-by-doing" className="scroll-mt-20">
-                <SkilledTradesLearnByDoingSection
-                  user={userData}
-                  mode="home_videos_only"
-                  onOpenInLearnTab={(lessonId, category) => {
-                    setFocusedLearnLessonId(lessonId || null)
-                    setFocusedLearnCategory(category || null)
-                    setActiveTab('learning')
-                    if (typeof window !== 'undefined') {
-                      window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }
-                  }}
-                />
+              {/* Reconciled 3-Tab Video Partition Banner (Zero Duplicate Videos Across Home, Learn, and Media) */}
+              <div
+                id="home-skilled-trades-learn-by-doing"
+                data-testid="home-reconciled-video-directory-card"
+                className="scroll-mt-20 rounded-2xl border border-indigo-200 dark:border-indigo-900/50 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/80 dark:from-indigo-950/30 dark:via-zinc-900 dark:to-sky-950/30 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
+                    🔄 Reconciled 3-Tab Video Architecture — 0 Shared Videos Across Tabs
+                  </p>
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <strong>Home</strong> hosts your Profession Spotlight &amp; Wheel videos · <strong>Learn</strong> hosts all 26 Step-by-Step Trade Lessons &amp; Accredited Courses · <strong>Media</strong> hosts 24h Broadcasts, Live Streams &amp; Podcasts.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('learning')
+                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-3.5 py-1.5 text-xs font-bold shadow-xs cursor-pointer"
+                  >
+                    🎓 Open Learn Tab Courses →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('media')
+                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 text-zinc-800 dark:text-zinc-200 px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                  >
+                    📺 Open Media Broadcasts →
+                  </button>
+                </div>
               </div>
 
               {/* 4-Card Rounded LinkedIn Professional Stories, Framed Posters & Live Video Strip */}

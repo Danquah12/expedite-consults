@@ -127,8 +127,25 @@ export function MediaView({
   const [videos, setVideos] = useState<MediaVideoItem[]>(initialVideos)
   const [selectedVideo, setSelectedVideo] = useState<MediaVideoItem | null>(initialVideos[0] || null)
   const [isPlaying, setIsPlaying] = useState(true)
+  const [stageHighlightFlash, setStageHighlightFlash] = useState(false)
   const mediaPlayerIdRef = useRef<string>(`media-view-${Math.random().toString(36).slice(2, 10)}`)
   const mediaStageRef = useRef<HTMLDivElement>(null)
+
+  const jumpVideoStageIntoView = () => {
+    setStageHighlightFlash(true)
+    window.setTimeout(() => setStageHighlightFlash(false), 1400)
+    window.setTimeout(() => {
+      const el = mediaStageRef.current
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" })
+        const rect = el.getBoundingClientRect()
+        if (rect.top < 56 || rect.top > window.innerHeight * 0.55) {
+          const targetY = Math.max(0, window.scrollY + rect.top - 84)
+          window.scrollTo({ top: targetY, behavior: "smooth" })
+        }
+      }
+    }, 30)
+  }
 
   useEffect(() => {
     if (!selectedVideo?.youtubeId) return
@@ -157,7 +174,14 @@ export function MediaView({
         .filter((i) => i.kind === "video")
         .slice(0, 8)
         .map(convertHarvestedToMediaVideo)
-      const mergedVideos = [...harvestedVideos, ...encVideos]
+      const seenYt = new Set<string>()
+      const mergedVideos: MediaVideoItem[] = []
+      for (const v of [...harvestedVideos, ...encVideos]) {
+        if (!v) continue
+        if (v.youtubeId && seenYt.has(v.youtubeId)) continue
+        if (v.youtubeId) seenYt.add(v.youtubeId)
+        mergedVideos.push(v)
+      }
       setVideos(mergedVideos)
       if (switchToNewest && mergedVideos[0]) {
         setSelectedVideo(mergedVideos[0])
@@ -300,6 +324,7 @@ export function MediaView({
     setCurrentPlaybackSeconds(chapter.seconds)
     setIsPlaying(true)
     setAiSearchFeedback(`Jumping to chapter: "${chapter.title}" at ${chapter.timestamp}`)
+    jumpVideoStageIntoView()
   }
 
   const handleAiVideoQuery = (e: React.FormEvent) => {
@@ -397,18 +422,47 @@ export function MediaView({
         </div>
       </div>
 
+      {/* 3-Tab Video Reconciliation Banner (Zero Overlap Between Home, Learn, and Media) */}
+      <div
+        data-testid="media-three-tab-video-reconciliation-banner"
+        className="rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/70 dark:bg-indigo-950/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+      >
+        <div className="flex items-center gap-2 font-bold text-indigo-950 dark:text-indigo-200">
+          <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+          <span>
+            🔄 Reconciled 3-Tab Video Catalog (0 Shared Videos): <strong>Media</strong> shows 24h Broadcasts, Keynotes, Live Streams &amp; Podcasts · <strong>Learn</strong> shows Step-by-Step Trade Lessons &amp; Courses · <strong>Home</strong> shows Daily Social &amp; Profession Spotlights.
+          </span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigateTab('home')}
+            className="px-2.5 py-1 rounded-full bg-white dark:bg-zinc-900 border border-indigo-300 dark:border-indigo-800 text-[11px] font-bold text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
+          >
+            🏠 Home Videos →
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('learning')}
+            className="px-2.5 py-1 rounded-full bg-white dark:bg-zinc-900 border border-indigo-300 dark:border-indigo-800 text-[11px] font-bold text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
+          >
+            🎓 Learn Courses →
+          </button>
+        </div>
+      </div>
+
       {/* Live 1-Minute Auto-Pulled Videos & Visuals for Media Studio */}
       <LiveHarvestedMediaShowcase
         destination="media"
         onOpenAdminBackend={() => onNavigateTab('adminiam')}
         onSelectForMediaStage={(item) => {
           const mediaVid = convertHarvestedToMediaVideo(item)
-          setVideos((prev) => [mediaVid, ...prev.filter((v) => v.id !== mediaVid.id)])
+          setVideos((prev) => [mediaVid, ...prev.filter((v) => v.id !== mediaVid.id && v.youtubeId !== mediaVid.youtubeId)])
           setSelectedVideo(mediaVid)
           setActiveMediaTab('for_you')
           notifyExclusiveVideoPlay(mediaPlayerIdRef.current)
           setIsPlaying(true)
-          mediaStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          jumpVideoStageIntoView()
         }}
       />
 
@@ -436,6 +490,7 @@ export function MediaView({
               }
               notifyExclusiveVideoPlay(mediaPlayerIdRef.current)
               setIsPlaying(true)
+              jumpVideoStageIntoView()
             }}
             className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-3 py-1 font-bold text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer"
           >
@@ -512,13 +567,19 @@ export function MediaView({
       {/* VIEW: FOR YOU & FOLLOWING (THE INTERACTIVE PROFESSIONAL WATCH EXPERIENCE) */}
       {/* ========================================================================= */}
       {(activeMediaTab === 'for_you' || activeMediaTab === 'following' || activeMediaTab === 'learning') && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Main Video Player & Commerce Funnel (8 Cols) */}
-          <div className="lg:col-span-8 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Main Video Player & Commerce Funnel (8 Cols — sticky on desktop so clicking or scrolling right-rail videos always keeps player in view) */}
+          <div className="lg:col-span-8 lg:sticky lg:top-16 lg:self-start space-y-6">
             {selectedVideo && (
-              <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden shadow-md dark:border-zinc-800 dark:bg-zinc-900 space-y-4">
+              <div
+                className={`rounded-2xl border bg-white overflow-hidden shadow-md dark:bg-zinc-900 space-y-4 transition-all duration-300 ${
+                  stageHighlightFlash
+                    ? "border-[#0A66C2] ring-4 ring-[#0A66C2]/40"
+                    : "border-zinc-200 dark:border-zinc-800"
+                }`}
+              >
                 {/* Video Player Display Container */}
-                <div ref={mediaStageRef} data-testid="mediaview-video-stage" className="relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-slate-950 overflow-hidden group">
+                <div ref={mediaStageRef} data-testid="mediaview-video-stage" className="relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-slate-950 overflow-hidden group scroll-mt-20">
                   {isPlaying && selectedVideo.videoUrl && !selectedVideo.youtubeId ? (
                     <video
                       key={`${selectedVideo.id}-${selectedVideo.videoUrl}`}
@@ -914,10 +975,13 @@ export function MediaView({
               {videos.map((vid) => (
                 <div
                   key={vid.id}
+                  data-testid={`media-next-up-card-${vid.id}`}
                   onClick={() => {
                     setSelectedVideo(vid)
                     setCurrentPlaybackSeconds(0)
                     setIsPlaying(true)
+                    notifyExclusiveVideoPlay(mediaPlayerIdRef.current)
+                    jumpVideoStageIntoView()
                   }}
                   className={`rounded-2xl border p-3 cursor-pointer transition-all flex gap-3 ${
                     selectedVideo?.id === vid.id

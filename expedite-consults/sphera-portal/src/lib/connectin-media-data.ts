@@ -1289,6 +1289,20 @@ export const AUTOMOTIVE_PODCASTS_DATA: PodcastShow[] = [
   }
 ]
 
+function dedupeMediaVideosByYoutubeId(list: MediaVideoItem[]): MediaVideoItem[] {
+  const seenYt = new Set<string>()
+  const seenId = new Set<string>()
+  const out: MediaVideoItem[] = []
+  for (const item of list) {
+    if (!item || seenId.has(item.id)) continue
+    if (item.youtubeId && seenYt.has(item.youtubeId)) continue
+    seenId.add(item.id)
+    if (item.youtubeId) seenYt.add(item.youtubeId)
+    out.push(item)
+  }
+  return out
+}
+
 export function getEnclaveMediaVideos(enclaveId?: string): MediaVideoItem[] {
   const allCombined = [
     ...FEATURED_VIDEOS_DATA,
@@ -1297,19 +1311,19 @@ export function getEnclaveMediaVideos(enclaveId?: string): MediaVideoItem[] {
     ...AUTOMOTIVE_VIDEOS_DATA
   ]
   if (enclaveId === 'tech_cybersecurity') {
-    return [...FEATURED_VIDEOS_DATA, ...TRADES_VIDEOS_DATA.slice(0, 1), ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)]
+    return dedupeMediaVideosByYoutubeId([...FEATURED_VIDEOS_DATA, ...TRADES_VIDEOS_DATA.slice(0, 1), ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)])
   }
   if (enclaveId === 'veterans_military') {
     const vetFirst = FEATURED_VIDEOS_DATA.filter(v => v.id === 'vid_veterans_skillbridge_sdvosb' || v.id === 'vid_ignored_lineman_elevator_cdl' || v.id === 'vid_cyber_soc_redteam_dfir')
-    return [...vetFirst, ...TRADES_VIDEOS_DATA, ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)]
+    return dedupeMediaVideosByYoutubeId([...vetFirst, ...TRADES_VIDEOS_DATA, ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)])
   }
   if (enclaveId === 'trades_construction') {
     const ignoredTrades = FEATURED_VIDEOS_DATA.filter(v => v.id === 'vid_ignored_lineman_elevator_cdl' || v.id === 'vid_veterans_skillbridge_sdvosb')
-    return [...ignoredTrades, ...TRADES_VIDEOS_DATA, ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)]
+    return dedupeMediaVideosByYoutubeId([...ignoredTrades, ...TRADES_VIDEOS_DATA, ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)])
   }
-  if (enclaveId === 'healthcare_medicine') return [...HEALTHCARE_VIDEOS_DATA, ...FEATURED_VIDEOS_DATA]
-  if (enclaveId === 'automotive_mechanics') return [...AUTOMOTIVE_VIDEOS_DATA, ...FEATURED_VIDEOS_DATA, ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)]
-  return allCombined
+  if (enclaveId === 'healthcare_medicine') return dedupeMediaVideosByYoutubeId([...HEALTHCARE_VIDEOS_DATA, ...FEATURED_VIDEOS_DATA])
+  if (enclaveId === 'automotive_mechanics') return dedupeMediaVideosByYoutubeId([...AUTOMOTIVE_VIDEOS_DATA, ...FEATURED_VIDEOS_DATA, ...HEALTHCARE_VIDEOS_DATA.slice(0, 2)])
+  return dedupeMediaVideosByYoutubeId(allCombined)
 }
 
 export function getEnclavePodcasts(enclaveId?: string): PodcastShow[] {

@@ -154,6 +154,42 @@ const MEDIA_DAILY_YOUTUBE_POOL = [
     creator: "Surgical & Trauma Grand Rounds",
     role: "Chief of Trauma Surgery & Reconstruction",
   },
+  {
+    youtubeId: "b7_G-tA5sP0",
+    thumb: "https://i.ytimg.com/vi/b7_G-tA5sP0/hqdefault.jpg",
+    creator: "Enterprise Cloud & Zero-Trust Keynote",
+    role: "Chief Information Security Officer",
+  },
+  {
+    youtubeId: "r-qQ_5jX8c0",
+    thumb: "https://i.ytimg.com/vi/r-qQ_5jX8c0/hqdefault.jpg",
+    creator: "Autonomous Infrastructure Documentary",
+    role: "Principal Distributed Systems Architect",
+  },
+  {
+    youtubeId: "4LINhsEZEDI",
+    thumb: "https://i.ytimg.com/vi/4LINhsEZEDI/hqdefault.jpg",
+    creator: "Global Civil & Grid Infrastructure Desk",
+    role: "Senior Structural & Transmission Correspondent",
+  },
+  {
+    youtubeId: "nUwrjuozT5E",
+    thumb: "https://i.ytimg.com/vi/nUwrjuozT5E/hqdefault.jpg",
+    creator: "The B1M Heavy Rail & Viaduct Broadcast",
+    role: "Global Civil Infrastructure Correspondent",
+  },
+  {
+    youtubeId: "6bS_TDq7lA8",
+    thumb: "https://i.ytimg.com/vi/6bS_TDq7lA8/hqdefault.jpg",
+    creator: "NEC Industrial Enclosure & Safety Broadcast",
+    role: "Licensed Master Electrical Code Analyst",
+  },
+  {
+    youtubeId: "5_B1Mq02wcI",
+    thumb: "https://i.ytimg.com/vi/5_B1Mq02wcI/hqdefault.jpg",
+    creator: "Next-Gen Industrial Robotics & Fab Wire",
+    role: "Director of Autonomous Field Operations",
+  },
 ]
 
 // ============================================================================
@@ -996,9 +1032,12 @@ export function getAccumulatedDailyMediaVideos(
 ): MediaVideoItem[] {
   const days = getElapsed24HourScheduleDays(nowMs)
   const out: MediaVideoItem[] = []
+  const seenYt = new Set<string>()
   for (let day = days; day >= 1; day--) {
     const meta = getCycleDateMeta(day, nowMs)
     const vid = MEDIA_DAILY_YOUTUBE_POOL[(day - 1) % MEDIA_DAILY_YOUTUBE_POOL.length]
+    if (seenYt.has(vid.youtubeId)) continue
+    seenYt.add(vid.youtubeId)
     out.push({
       id: `daily_media_vid_d${day}`,
       title: `ConnectLn 24h Broadcast #${day}: ${vid.creator} — Field & Enterprise Operations Briefing (${meta.shortDate})`,
@@ -1010,7 +1049,7 @@ export function getAccumulatedDailyMediaVideos(
       isVerifiedChannel: true,
       duration: "06:40",
       durationSeconds: 400,
-      views: `${3.4 + day * 0.6}K views`,
+      views: `${(3.4 + day * 0.6).toFixed(1)}K views`,
       uploadTimeAgo: meta.relativeLabel,
       category: day % 2 === 0 ? "Technical Walkthrough" : "Learning",
       thumbnail: vid.thumb,

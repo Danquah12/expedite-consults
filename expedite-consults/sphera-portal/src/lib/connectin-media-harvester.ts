@@ -588,8 +588,8 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     title: "Master Electrician Field Testing: True-RMS CAT IV Switchgear Diagnostics & Load Verification",
     summary:
       "Real-world multimeter testing walkthrough covering commercial switchgear safety ratings, CAT III/CAT IV isolation, and live circuit diagnostics.",
-    youtubeId: "A7lu-27bj1U",
-    imageUrl: "https://i.ytimg.com/vi/A7lu-27bj1U/hqdefault.jpg",
+    youtubeId: "k0Q4PqN8n6w",
+    imageUrl: "https://i.ytimg.com/vi/k0Q4PqN8n6w/hqdefault.jpg",
     authorName: "Dustin Stelzer · Master Electrician",
     authorRole: "Licensed Master Electrician & NEC Instructor",
     authorAvatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=240&auto=format&fit=crop&q=80",
@@ -865,76 +865,6 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
   },
   {
     kind: "video",
-    title: "Precision Speed Square Layout & Structural Rafter Angle Verification",
-    summary:
-      "Step-by-step master carpentry demonstration of marking plumb cuts, birdsmouth notches, and hip rafter pitches on structural framing stock.",
-    youtubeId: "gNhWpuWvtEA",
-    imageUrl: "https://i.ytimg.com/vi/gNhWpuWvtEA/hqdefault.jpg",
-    authorName: "This Old House · ConnectLn Guild",
-    authorRole: "Master Carpentry & Structural Framing Instructor",
-    authorAvatar: "https://images.unsplash.com/photo-1504593811423-6dd665756598?w=240&auto=format&fit=crop&q=80",
-    organization: "ConnectLn Skilled Trades Academy",
-    enclaveId: "trades_construction",
-    category: "Carpentry & Layout",
-    duration: "05:12",
-    sourceFeed: "Skilled Trades Learn-by-Doing Wire",
-    jobMeta: {
-      roleTitle: "Lead Architectural Finish & Structural Framing Carpenter",
-      company: "Heritage Timber & Millwork Co.",
-      location: "Boston, MA · Field",
-      salary: "$112,000 – $142,000",
-      employmentType: "Full-time · Master Trade",
-    },
-    marketMeta: {
-      productName: "Pro Carpenter Takeoff & Rafter Angle Field Suite",
-      vendor: "SkillHands Pro",
-      price: "$39/mo",
-      category: "Training",
-      liveUrl: "https://skillhands-client.vercel.app",
-    },
-    pulseMeta: {
-      severityOrTag: "CRAFT MASTERY DISPATCH",
-      sourceName: "Skilled Trades Academy",
-      takeaway: "Precision speed-square layout verification prevents cumulative roof truss ridge drift across multi-span commercial roofs.",
-    },
-  },
-  {
-    kind: "video",
-    title: "MIG, TIG & Stick Structural Welding Process Comparison in Field Fabrication",
-    summary:
-      "Live arc stability, penetration profile, and shielding gas comparison across GMAW, GTAW, and SMAW structural steel welding.",
-    youtubeId: "OWThL97tq3k",
-    imageUrl: "https://i.ytimg.com/vi/OWThL97tq3k/hqdefault.jpg",
-    authorName: "Miller Welders · ConnectLn Guild",
-    authorRole: "AWS Certified Structural Welding Inspector (CWI)",
-    authorAvatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=240&auto=format&fit=crop&q=80",
-    organization: "American Structural Welding Enclave",
-    enclaveId: "trades_construction",
-    category: "Welding & Fabrication",
-    duration: "06:40",
-    sourceFeed: "AWS Welding & Fabrication Video Wire",
-    jobMeta: {
-      roleTitle: "AWS D1.1 Certified Structural Combo Welder (TIG/Stick)",
-      company: "Apex Structural Steel & Rigging",
-      location: "Houston, TX · High-Per-Diem",
-      salary: "$125,000 – $162,000",
-      employmentType: "Full-time · Structural Steel",
-    },
-    marketMeta: {
-      productName: "WeldSpec WPS/PQR Digital Inspector & NDT Logbook",
-      vendor: "DeskNote Field",
-      price: "$69/mo",
-      category: "Software",
-      liveUrl: "https://desk-note.app/",
-    },
-    pulseMeta: {
-      severityOrTag: "METALLURGY & WELD BRIEF",
-      sourceName: "Structural Fabrication Wire",
-      takeaway: "Pulsed spray transfer MIG reduces heat-affected zone (HAZ) distortion by 31% on high-strength low-alloy structural plates.",
-    },
-  },
-  {
-    kind: "video",
     title: "NEC Conduit & Enclosure Standards: Field Inspection Guide to IP and NEMA Ratings",
     summary:
       "Licensed master electrician field breakdown of watertight, weatherproof, and hazardous-location electrical conduit and enclosure ratings.",
@@ -988,7 +918,7 @@ const JOBS_EXCLUSIVE_YOUTUBE_IDS = new Set([
 const MARKET_EXCLUSIVE_YOUTUBE_IDS = new Set([
   "w9VqhLZhRks",
   "rj-G_gmFWtE",
-  "A7lu-27bj1U",
+  "k0Q4PqN8n6w",
   "4j-vKHA19NI",
 ])
 
@@ -1007,9 +937,9 @@ const PULSE_EXCLUSIVE_YOUTUBE_IDS = new Set([
 ])
 
 const HOME_EXCLUSIVE_YOUTUBE_IDS = new Set([
-  "gNhWpuWvtEA",
-  "OWThL97tq3k",
-  "GHiOk_8mlq0",
+  "s84MJ7b1GNo",
+  "8lg5_PEVMso",
+  "gDozp7t7A0Y",
   "L_Guz73e6fw",
   "zu6p3_df20A",
   "f4cT6_t7690",
