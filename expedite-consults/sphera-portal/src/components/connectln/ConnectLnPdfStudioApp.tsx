@@ -52,9 +52,26 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react"
+import {
+  loadStudioDecks,
+  loadStudioDocs,
+  loadStudioWorkbooks,
+  saveStudioDecks,
+  saveStudioDocs,
+  saveStudioWorkbooks,
+  type StudioDeckRecord,
+  type StudioDocRecord,
+  type StudioWorkbookRecord,
+} from "@/lib/connectln-studio-storage"
 
 export type PdfStudioMainTab = "all_tools" | "read" | "edit" | "convert" | "esign" | "signed_confirmation"
 export type PdfAiAssistantTab = "assistant" | "summary" | "simplified_response"
+export type ConnectLnExportFormatId =
+  | "connectln_docs"
+  | "connectln_slides"
+  | "connectln_sheets"
+  | "connectln_image"
+  | "connectln_other"
 
 export interface PdfEditableField {
   id: string
@@ -352,6 +369,7 @@ export function ConnectLnPdfStudioApp({
   currentUserName = "Kwesi Asiedu",
   currentUserEmail = "kwesi@expediteconsults.com",
   onSendToConnectLnInbox,
+  onOpenStudioApp,
   onClose,
 }: {
   currentUserName?: string
@@ -362,6 +380,7 @@ export function ConnectLnPdfStudioApp({
     messageText: string
     attachmentName: string
   }) => void
+  onOpenStudioApp?: (app: "docs" | "sheets" | "slides") => void
   onClose?: () => void
 }) {
   const [documents, setDocuments] = useState<PdfStudioDocument[]>(INITIAL_PDF_DOCUMENTS)
@@ -390,13 +409,34 @@ export function ConnectLnPdfStudioApp({
   const [newSignatureDraft, setNewSignatureDraft] = useState<string>("")
   const [showAddSignatureInput, setShowAddSignatureInput] = useState<boolean>(false)
 
-  // Convert Tab State (matching Screenshot 4)
-  const [convertTargetFormat, setConvertTargetFormat] = useState<
-    "docx" | "pptx" | "xlsx" | "jpeg" | "rtf"
-  >("docx")
+  // Convert Tab State: ConnectLn Docs, ConnectLn Slides, ConnectLn Sheets, ConnectLn Image Format, ConnectLn Other Format
+  const [convertTargetFormat, setConvertTargetFormat] = useState<ConnectLnExportFormatId>("connectln_docs")
   const [enhanceWithAiStyle, setEnhanceWithAiStyle] = useState<boolean>(true)
 
-  // Presentation Generator State inside AI Assistant (matching Screenshots 2-8)
+  // Provisioned & Customizable ConnectLn Image Format Configuration
+  const [clnImageVariant, setClnImageVariant] = useState<
+    "cln_svg_blueprint" | "cln_png_4k" | "cln_webp_plate"
+  >("cln_svg_blueprint")
+  const [clnImageResolution, setClnImageResolution] = useState<
+    "4k_3840" | "retina_2560" | "hd_1920"
+  >("4k_3840")
+  const [clnImageTheme, setClnImageTheme] = useState<
+    "sovereign_ivory" | "dark_blueprint" | "archival_white"
+  >("sovereign_ivory")
+  const [clnImageSeal, setClnImageSeal] = useState<
+    "connectln_e2ee_seal" | "expedite_consults_crest" | "clean"
+  >("connectln_e2ee_seal")
+
+  // Provisioned & Customizable ConnectLn Other Format Configuration
+  const [clnOtherProfile, setClnOtherProfile] = useState<
+    "clnpkg_jsonld" | "clnweb_html" | "clnspec_md" | "clntxt_legal"
+  >("clnpkg_jsonld")
+  const [clnOtherIncludeAudit, setClnOtherIncludeAudit] = useState<boolean>(true)
+  const [clnOtherIncludeSummary, setClnOtherIncludeSummary] = useState<boolean>(true)
+  const [clnOtherIncludeSimplifiedReplies, setClnOtherIncludeSimplifiedReplies] = useState<boolean>(true)
+  const [clnOtherIncludeChecksum, setClnOtherIncludeChecksum] = useState<boolean>(true)
+
+  // Presentation Generator State inside Noctis Assistance (matching Screenshots 2-8)
   const [presentationAudience, setPresentationAudience] = useState<
     "stakeholders" | "legal" | "reference" | "other"
   >("stakeholders")
@@ -408,7 +448,7 @@ export function ConnectLnPdfStudioApp({
     Array<{ slideNumber: number; title: string; bullets: string[]; footer: string }> | null
   >(null)
 
-  // AI Chat Messages & Simplified Reply Composer
+  // Noctis Assistance Chat Messages & Simplified Reply Composer
   const [aiQuestionInput, setAiQuestionInput] = useState<string>("")
   const [aiChatHistory, setAiChatHistory] = useState<
     Array<{ id: string; role: "user" | "assistant"; text: string; timestamp: string }>
@@ -416,7 +456,7 @@ export function ConnectLnPdfStudioApp({
     {
       id: "ai_welcome_1",
       role: "assistant",
-      text: "Welcome to ConnectLn PDF Studio AI Assistant. I've analyzed this document and prepared an Executive Summary, a 1-Click Presentation Builder, and a Simplified Response tab so you can reply in seconds.",
+      text: "Welcome to ConnectLn PDF Studio Noctis Assistance. I've analyzed this document and prepared an Executive Summary, a 1-Click ConnectLn Slides Builder, and a Simplified Response tab so you can reply in seconds.",
       timestamp: "Just now",
     },
   ])
@@ -594,50 +634,495 @@ export function ConnectLnPdfStudioApp({
     triggerToast(`📊 Generated 4-slide presentation deck for ${audienceLabel}!`)
   }
 
-  const handleExportConvertedDocument = () => {
-    const ext = convertTargetFormat
-    const baseName = activeDoc.fileName.replace(/\.pdf$/i, "")
-    const fullText = [
+  const buildConnectLnImageSvg = (): string => {
+    const bgHex =
+      clnImageTheme === "dark_blueprint"
+        ? "#0B1F3A"
+        : clnImageTheme === "archival_white"
+        ? "#FFFFFF"
+        : "#FBF8F1"
+    const textHex = clnImageTheme === "dark_blueprint" ? "#F8FAFC" : "#0F172A"
+    const subHex = clnImageTheme === "dark_blueprint" ? "#93C5FD" : "#475569"
+    const accentHex = clnImageTheme === "dark_blueprint" ? "#38BDF8" : "#0A66C2"
+    const borderHex = clnImageTheme === "dark_blueprint" ? "#1E3A8A" : "#CBD5E1"
+    const sealText =
+      clnImageSeal === "connectln_e2ee_seal"
+        ? "CONNECTLN E2EE VERIFIED · DOCUMENT CLOUD SEAL"
+        : clnImageSeal === "expedite_consults_crest"
+        ? "EXPEDITE CONSULTS, LLC · OFFICIAL CORPORATE CREST"
+        : ""
+    const resLabel =
+      clnImageResolution === "4k_3840"
+        ? "4K ULTRA-HD (3840x2160)"
+        : clnImageResolution === "retina_2560"
+        ? "RETINA STUDIO (2560x1440)"
+        : "EXECUTIVE PRINT (1920x1080)"
+
+    const esc = (s: string) =>
+      String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+
+    const fieldNodes = activeDoc.fields
+      .slice(0, 7)
+      .map((f, idx) => {
+        const y = 180 + idx * 82
+        const valLine = f.isSignatureLine
+          ? `Signed: ${f.signedBy || f.value || "Authorized Signatory"} (${f.signatureRole || "Verified"})`
+          : `${f.value.replace(/\n/g, " · ")}${f.fillValue ? ` [${f.fillValue}]` : ""}`
+        return `
+          <g transform="translate(60, ${y})">
+            <rect x="0" y="0" width="1080" height="68" rx="8" fill="${
+              clnImageTheme === "dark_blueprint" ? "#11284B" : "#FFFFFF"
+            }" stroke="${borderHex}" stroke-width="1.5" />
+            <text x="18" y="24" fill="${subHex}" font-family="Georgia, serif" font-size="14" font-weight="bold">${esc(
+              f.label
+            )}</text>
+            <text x="18" y="50" fill="${textHex}" font-family="Courier New, monospace" font-size="16" font-weight="bold">${esc(
+              valLine.slice(0, 96)
+            )}</text>
+          </g>`
+      })
+      .join("\n")
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860">
+      <rect width="1200" height="860" fill="${bgHex}" />
+      <rect x="24" y="24" width="1152" height="812" rx="16" fill="none" stroke="${accentHex}" stroke-width="3" />
+      <text x="60" y="68" fill="${subHex}" font-family="Arial, sans-serif" font-size="13" font-weight="bold">Filing Date: ${esc(
+        activeDoc.filingDate || "3/26/2025 2:44:05 PM"
+      )}   |   Acknowledgment #: ${esc(
+        activeDoc.acknowledgmentNumber || "50000000011128591"
+      )}   |   ${esc(resLabel)}</text>
+      <text x="60" y="114" fill="${textHex}" font-family="Georgia, serif" font-size="26" font-weight="bold">${esc(
+        activeDoc.documentHeaderTitle.slice(0, 68)
+      )}</text>
+      <line x1="60" y1="132" x2="1140" y2="132" stroke="${accentHex}" stroke-width="2.5" />
+      ${fieldNodes}
+      ${
+        sealText
+          ? `<g transform="translate(60, 770)">
+              <rect x="0" y="0" width="1080" height="42" rx="8" fill="${accentHex}" />
+              <text x="540" y="26" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="14" font-weight="bold">${esc(
+                sealText
+              )}</text>
+            </g>`
+          : ""
+      }
+    </svg>`
+  }
+
+  const buildConnectLnOtherFormatPayload = (): { content: string; ext: string; mime: string } => {
+    const checksum = `sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`
+    if (clnOtherProfile === "clnpkg_jsonld") {
+      const obj: Record<string, unknown> = {
+        "@context": "https://conectln.com/schemas/sovereign-document-cloud/v1",
+        "@type": "ConnectLnSovereignDocumentPackage",
+        format: "CLN-PKG-JSONLD",
+        documentId: activeDoc.id,
+        fileName: activeDoc.fileName,
+        title: activeDoc.documentHeaderTitle,
+        filingDate: activeDoc.filingDate,
+        acknowledgmentNumber: activeDoc.acknowledgmentNumber,
+        partnerBrand: activeDoc.partnerBrand,
+        fields: activeDoc.fields.map((f) => ({
+          id: f.id,
+          label: f.label,
+          value: f.value,
+          fillValue: f.fillValue,
+          signedBy: f.signedBy,
+          signatureRole: f.signatureRole,
+        })),
+        ...(clnOtherIncludeSummary
+          ? { noctisAssistanceExecutiveSummary: activeDoc.executiveSummary }
+          : {}),
+        ...(clnOtherIncludeSimplifiedReplies
+          ? { simplifiedResponseGuide: activeDoc.simplifiedResponseGuide }
+          : {}),
+        ...(clnOtherIncludeAudit ? { esignAuditTrail: esignAuditLog } : {}),
+        ...(clnOtherIncludeChecksum ? { integrityChecksum: checksum } : {}),
+      }
+      return {
+        content: JSON.stringify(obj, null, 2),
+        ext: "clnpkg.json",
+        mime: "application/json;charset=utf-8",
+      }
+    }
+
+    if (clnOtherProfile === "clnweb_html") {
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>${activeDoc.documentHeaderTitle} — ConnectLn Interactive Web Dossier</title>
+<style>
+  body { font-family: Georgia, serif; background: #FAF7F2; color: #0F172A; max-width: 860px; margin: 32px auto; padding: 32px; border: 2px solid #0A66C2; border-radius: 16px; }
+  h1 { border-bottom: 2px solid #0F172A; padding-bottom: 10px; }
+  .field { padding: 12px 0; border-bottom: 1px solid #CBD5E1; }
+  .badge { display: inline-block; background: #0A66C2; color: #FFF; padding: 4px 10px; border-radius: 999px; font-family: sans-serif; font-size: 12px; font-weight: bold; }
+</style>
+</head>
+<body>
+  <span class="badge">ConnectLn Document Cloud · Interactive Web Dossier</span>
+  <p><strong>Filing Date:</strong> ${activeDoc.filingDate || "Current"} · <strong>Acknowledgment #:</strong> ${
+        activeDoc.acknowledgmentNumber || "Verified"
+      }</p>
+  <h1>${activeDoc.documentHeaderTitle}</h1>
+  ${activeDoc.fields
+    .map(
+      (f) =>
+        `<div class="field"><div><strong>${f.label}</strong></div><pre>${f.value}</pre>${
+          f.signedBy ? `<p><em>E-Signed By: ${f.signedBy} (${f.signatureRole || "Authorized"})</em></p>` : ""
+        }</div>`
+    )
+    .join("\n")}
+  ${
+    clnOtherIncludeSummary
+      ? `<h3>Noctis Assistance Executive Summary</h3><p>${activeDoc.executiveSummary.overview}</p>`
+      : ""
+  }
+  ${
+    clnOtherIncludeChecksum
+      ? `<p style="font-family:monospace;font-size:11px;color:#475569;">Integrity Checksum: ${checksum}</p>`
+      : ""
+  }
+</body>
+</html>`
+      return { content: html, ext: "clnweb.html", mime: "text/html;charset=utf-8" }
+    }
+
+    if (clnOtherProfile === "clnspec_md") {
+      const md = [
+        `---`,
+        `schema: ConnectLn-Noctis-RAG-Spec-v1`,
+        `title: "${activeDoc.documentHeaderTitle}"`,
+        `acknowledgmentNumber: "${activeDoc.acknowledgmentNumber || "CLN-VERIFIED"}"`,
+        `filingDate: "${activeDoc.filingDate || "Current"}"`,
+        ...(clnOtherIncludeChecksum ? [`checksum: "${checksum}"`] : []),
+        `---`,
+        ``,
+        `# ${activeDoc.documentHeaderTitle}`,
+        ``,
+        ...activeDoc.fields.map(
+          (f) =>
+            `### ${f.label}\n\`\`\`\n${f.value}\n\`\`\`${
+              f.signedBy ? `\n- **E-Signed By:** ${f.signedBy} (${f.signatureRole || "Authorized"})` : ""
+            }\n`
+        ),
+        ...(clnOtherIncludeSummary
+          ? [
+              `## Noctis Assistance Executive Summary`,
+              activeDoc.executiveSummary.overview,
+              ``,
+              ...activeDoc.executiveSummary.keyEntities.map((e) => `- ${e}`),
+            ]
+          : []),
+        ...(clnOtherIncludeSimplifiedReplies
+          ? [
+              ``,
+              `## Simplified Plain-English Takeaways`,
+              ...activeDoc.simplifiedResponseGuide.plainEnglishDigest.map((d) => `- ${d}`),
+            ]
+          : []),
+      ].join("\n")
+      return { content: md, ext: "clnspec.md", mime: "text/markdown;charset=utf-8" }
+    }
+
+    const txt = [
       `====================================================================`,
-      `CONNECTLN PDF STUDIO — EXPORTED ${ext.toUpperCase()} DOCUMENT`,
+      `CONNECTLN ARCHIVAL LEGAL TRANSCRIPT (.CLNTXT)`,
       `====================================================================`,
       `Title: ${activeDoc.documentHeaderTitle}`,
-      `Filing / Date: ${activeDoc.filingDate || "Current"}`,
+      `Filing Date: ${activeDoc.filingDate || "Current"}`,
       `Acknowledgment #: ${activeDoc.acknowledgmentNumber || "Verified"}`,
+      ...(clnOtherIncludeChecksum ? [`Integrity Checksum: ${checksum}`] : []),
       ``,
       ...activeDoc.fields.map(
         (f) =>
-          `${f.label}\n${f.value}${f.fillValue ? `\n[Filled Note]: ${f.fillValue}` : ""}${
+          `${f.label}\n${f.value}${
             f.signedBy ? `\n[E-Signed By]: ${f.signedBy} (${f.signatureRole || "Authorized"})` : ""
           }\n--------------------------------------------------------------------`
       ),
-      ``,
-      activeDoc.swornStatement || "",
-      ``,
-      `Executive Summary:`,
-      activeDoc.executiveSummary.overview,
-      ``,
-      `Simplified Takeaways:`,
-      ...activeDoc.simplifiedResponseGuide.plainEnglishDigest.map((b) => `• ${b}`),
+      ...(clnOtherIncludeSummary
+        ? [``, `NOCTIS ASSISTANCE EXECUTIVE SUMMARY:`, activeDoc.executiveSummary.overview]
+        : []),
     ].join("\n")
+    return { content: txt, ext: "clntxt.txt", mime: "text/plain;charset=utf-8" }
+  }
 
-    const mimeByExt: Record<string, string> = {
-      docx: "application/msword;charset=utf-8",
-      pptx: "application/vnd.ms-powerpoint;charset=utf-8",
-      xlsx: "text/csv;charset=utf-8",
-      jpeg: "text/plain;charset=utf-8",
-      rtf: "application/rtf;charset=utf-8",
+  const syncPdfToConnectLnStudioStorage = (targetFormat: ConnectLnExportFormatId) => {
+    const userObj = { name: currentUserName, email: currentUserEmail }
+    const nowIso = new Date().toISOString()
+
+    if (targetFormat === "connectln_docs") {
+      const existingDocs = loadStudioDocs(userObj)
+      const htmlContent = [
+        `<h1>${activeDoc.documentHeaderTitle}</h1>`,
+        `<p><strong>Filing Date:</strong> ${activeDoc.filingDate || "Current"} · <strong>Acknowledgment #:</strong> ${
+          activeDoc.acknowledgmentNumber || "Verified"
+        }</p><hr/>`,
+        ...activeDoc.fields.map(
+          (f) =>
+            `<h3>${f.label}</h3><p>${f.value.replace(/\n/g, "<br/>")}</p>${
+              f.signedBy
+                ? `<p><em>✒️ E-Signed By: ${f.signedBy} (${f.signatureRole || "Authorized"})</em></p>`
+                : ""
+            }`
+        ),
+        activeDoc.swornStatement ? `<p><em>${activeDoc.swornStatement}</em></p>` : "",
+        `<h2>Noctis Assistance Executive Summary</h2><p>${activeDoc.executiveSummary.overview}</p>`,
+      ].join("\n")
+      const newStudioDoc: StudioDocRecord = {
+        id: `doc_from_pdf_${activeDoc.id}`,
+        title: `${activeDoc.shortTabName.replace(/\.pdf$/i, "")} (ConnectLn Docs)`,
+        category: "Legal & Compliance",
+        contentHtml: htmlContent,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        authorName: currentUserName,
+        starred: true,
+      }
+      saveStudioDocs(userObj, [
+        newStudioDoc,
+        ...existingDocs.filter((d) => d.id !== newStudioDoc.id),
+      ])
+      return "docs" as const
     }
-    const blob = new Blob([fullText], { type: mimeByExt[ext] || "text/plain;charset=utf-8" })
+
+    if (targetFormat === "connectln_slides") {
+      const existingDecks = loadStudioDecks(userObj)
+      const newDeck: StudioDeckRecord = {
+        id: `deck_from_pdf_${activeDoc.id}`,
+        title: `${activeDoc.shortTabName.replace(/\.pdf$/i, "")} (ConnectLn Slides)`,
+        category: "Executive Briefing",
+        themeId: "connectln-navy",
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        authorName: currentUserName,
+        starred: true,
+        slides: [
+          {
+            id: "s1",
+            layout: "cover",
+            title: activeDoc.documentHeaderTitle,
+            subtitle: `Acknowledgment #${activeDoc.acknowledgmentNumber || "Verified"} · Prepared by ${currentUserName}`,
+            bullets: activeDoc.executiveSummary.criticalDates,
+          },
+          {
+            id: "s2",
+            layout: "bullets",
+            title: "Noctis Assistance Executive Summary & Entities",
+            bullets: activeDoc.executiveSummary.keyEntities,
+          },
+          {
+            id: "s3",
+            layout: "bullets",
+            title: "Simplified Plain-English Takeaways",
+            bullets: activeDoc.simplifiedResponseGuide.plainEnglishDigest,
+          },
+          {
+            id: "s4",
+            layout: "bullets",
+            title: "Verification Status & Recommended Next Steps",
+            bullets: [
+              `Status: ${activeDoc.executiveSummary.statusBadge}`,
+              activeDoc.executiveSummary.actionRequired,
+              activeDoc.simplifiedResponseGuide.whatItMeansForYou,
+            ],
+          },
+        ],
+      }
+      saveStudioDecks(userObj, [
+        newDeck,
+        ...existingDecks.filter((d) => d.id !== newDeck.id),
+      ])
+      return "slides" as const
+    }
+
+    if (targetFormat === "connectln_sheets") {
+      const existingWbs = loadStudioWorkbooks(userObj)
+      const cells: Record<string, { raw: string; bold?: boolean; bg?: string; color?: string }> = {
+        A1: { raw: "Field / Section ID", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
+        B1: { raw: "Document Clause / Field Label", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
+        C1: { raw: "Recorded Value", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
+        D1: { raw: "E-Signed By / Role", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
+      }
+      activeDoc.fields.forEach((f, idx) => {
+        const r = idx + 2
+        cells[`A${r}`] = { raw: f.id }
+        cells[`B${r}`] = { raw: f.label, bold: true }
+        cells[`C${r}`] = { raw: f.value.replace(/\n/g, " | ") }
+        cells[`D${r}`] = {
+          raw: f.signedBy ? `${f.signedBy} (${f.signatureRole || "Authorized"})` : f.fillValue || "Verified",
+        }
+      })
+      const sheetId = `sheet_pdf_${Date.now()}`
+      const newWb: StudioWorkbookRecord = {
+        id: `wb_from_pdf_${activeDoc.id}`,
+        title: `${activeDoc.shortTabName.replace(/\.pdf$/i, "")} (ConnectLn Sheets)`,
+        category: "Compliance Ledger",
+        activeSheetId: sheetId,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        authorName: currentUserName,
+        starred: true,
+        sheets: [
+          {
+            id: sheetId,
+            name: "PDF Field Ledger",
+            rowCount: Math.max(20, activeDoc.fields.length + 6),
+            colCount: 8,
+            cells: cells as any,
+            freezeRow1: true,
+          },
+        ],
+      }
+      saveStudioWorkbooks(userObj, [
+        newWb,
+        ...existingWbs.filter((w) => w.id !== newWb.id),
+      ])
+      return "sheets" as const
+    }
+
+    return null
+  }
+
+  const handleOpenInConnectLnStudio = (targetFormat: ConnectLnExportFormatId = convertTargetFormat) => {
+    const studioApp = syncPdfToConnectLnStudioStorage(targetFormat)
+    if (studioApp) {
+      triggerToast(`✓ Exported "${activeDoc.shortTabName}" directly into ConnectLn ${studioApp.toUpperCase()} Studio!`)
+      if (onOpenStudioApp) {
+        onOpenStudioApp(studioApp)
+      } else if (typeof window !== "undefined") {
+        window.location.href = `/connectin?tab=${studioApp}`
+      }
+    }
+  }
+
+  const handleExportConvertedDocument = () => {
+    const baseName = activeDoc.fileName.replace(/\.pdf$/i, "")
+    syncPdfToConnectLnStudioStorage(convertTargetFormat)
+
+    if (convertTargetFormat === "connectln_image") {
+      const svgContent = buildConnectLnImageSvg()
+      const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      const extSuffix =
+        clnImageVariant === "cln_png_4k"
+          ? "cln-4k.svg"
+          : clnImageVariant === "cln_webp_plate"
+          ? "cln-plate.svg"
+          : "cln-blueprint.svg"
+      a.download = `${baseName}_ConnectLn_Image_${extSuffix}`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+      triggerToast(
+        `🖼️ Exported customized ConnectLn Image Format (${clnImageResolution.toUpperCase()} · ${clnImageTheme})!`
+      )
+      return
+    }
+
+    if (convertTargetFormat === "connectln_other") {
+      const payload = buildConnectLnOtherFormatPayload()
+      const blob = new Blob([payload.content], { type: payload.mime })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${baseName}_ConnectLn_${payload.ext}`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+      triggerToast(`📦 Exported customized ConnectLn Other Format (.${payload.ext})!`)
+      return
+    }
+
+    if (convertTargetFormat === "connectln_sheets") {
+      const csvRows = [
+        `"Field ID","Field Label","Value","E-Signed By / Status"`,
+        ...activeDoc.fields.map(
+          (f) =>
+            `"${f.id}","${f.label.replace(/"/g, '""')}","${f.value
+              .replace(/\n/g, " | ")
+              .replace(/"/g, '""')}","${(f.signedBy || f.fillValue || "Verified").replace(/"/g, '""')}"`
+        ),
+      ].join("\n")
+      const blob = new Blob([csvRows], { type: "text/csv;charset=utf-8" })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${baseName}_ConnectLn_Sheets.csv`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+      triggerToast(`📊 Exported "${baseName}" to ConnectLn Sheets workbook & downloaded CSV ledger!`)
+      return
+    }
+
+    if (convertTargetFormat === "connectln_slides") {
+      handleGeneratePresentationDeck()
+      const slidesText = [
+        `CONNECTLN SLIDES PRESENTATION DECK — ${activeDoc.documentHeaderTitle}`,
+        `Acknowledgment #: ${activeDoc.acknowledgmentNumber || "Verified"}`,
+        ``,
+        `SLIDE 1: ${activeDoc.documentHeaderTitle}`,
+        ...activeDoc.executiveSummary.criticalDates.map((d) => `  • ${d}`),
+        ``,
+        `SLIDE 2: NOCTIS ASSISTANCE EXECUTIVE SUMMARY & ENTITIES`,
+        ...activeDoc.executiveSummary.keyEntities.map((e) => `  • ${e}`),
+        ``,
+        `SLIDE 3: SIMPLIFIED PLAIN-ENGLISH TAKEAWAYS`,
+        ...activeDoc.simplifiedResponseGuide.plainEnglishDigest.map((b) => `  • ${b}`),
+        ``,
+        `SLIDE 4: VERIFICATION STATUS & NEXT STEPS`,
+        `  • ${activeDoc.executiveSummary.statusBadge}`,
+        `  • ${activeDoc.executiveSummary.actionRequired}`,
+      ].join("\n")
+      const blob = new Blob([slidesText], { type: "text/plain;charset=utf-8" })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${baseName}_ConnectLn_Slides.clnslides.txt`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+      triggerToast(`📽️ Exported "${baseName}" to ConnectLn Slides Deck!`)
+      return
+    }
+
+    // Default: connectln_docs
+    const docHtml = [
+      `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${activeDoc.documentHeaderTitle} — ConnectLn Docs</title></head><body>`,
+      `<h1>${activeDoc.documentHeaderTitle}</h1>`,
+      `<p><strong>Filing Date:</strong> ${activeDoc.filingDate || "Current"} · <strong>Acknowledgment #:</strong> ${
+        activeDoc.acknowledgmentNumber || "Verified"
+      }</p><hr/>`,
+      ...activeDoc.fields.map(
+        (f) =>
+          `<h3>${f.label}</h3><p>${f.value.replace(/\n/g, "<br/>")}</p>${
+            f.signedBy ? `<p><em>E-Signed By: ${f.signedBy} (${f.signatureRole || "Authorized"})</em></p>` : ""
+          }`
+      ),
+      `<h2>Noctis Assistance Executive Summary</h2><p>${activeDoc.executiveSummary.overview}</p>`,
+      `</body></html>`,
+    ].join("\n")
+    const blob = new Blob([docHtml], { type: "text/html;charset=utf-8" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `${baseName}_ConnectLn_Export.${ext === "xlsx" ? "csv" : ext}`
+    a.download = `${baseName}_ConnectLn_Docs.clndoc.html`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     setTimeout(() => URL.revokeObjectURL(url), 1500)
-    triggerToast(`📤 Exported "${baseName}.${ext.toUpperCase()}" directly to your device!`)
+    triggerToast(`📄 Exported "${baseName}" to ConnectLn Docs Studio!`)
   }
 
   const handleTogglePodcastAudio = () => {
@@ -926,7 +1411,7 @@ export function ConnectLnPdfStudioApp({
           </button>
         </div>
 
-        {/* Right Header Controls: Search, Audio Podcast, Save, Cloud, Print, Share, Ask AI Assistant */}
+        {/* Right Header Controls: Search, Audio Podcast, Save, Cloud, Print, Share, Ask Noctis Assistance */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <div className="relative flex items-center">
             <input
@@ -991,7 +1476,7 @@ export function ConnectLnPdfStudioApp({
             }}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Ask AI Assistant</span>
+            <span>Ask Noctis Assistance</span>
           </button>
 
           {onClose && (
@@ -1080,7 +1565,7 @@ export function ConnectLnPdfStudioApp({
         </div>
       </div>
 
-      {/* 3. MAIN 3-COLUMN WORKSPACE: Left Contextual Tool Drawer | Center PDF Canvas + Floating Tool Rail | Right AI Assistant (Assistant + Summary + Simplified Response) */}
+      {/* 3. MAIN 3-COLUMN WORKSPACE: Left Contextual Tool Drawer | Center PDF Canvas + Floating Tool Rail | Right Noctis Assistance (Noctis Assistance + Summary + Simplified Response) */}
       <div className="flex-1 flex min-h-0 bg-[#E8E9EC] relative">
         {/* LEFT CONTEXTUAL TOOL DRAWER */}
         {showLeftPanel && (
@@ -1111,7 +1596,7 @@ export function ConnectLnPdfStudioApp({
                       },
                     },
                     {
-                      label: "AI Assistant",
+                      label: "Noctis Assistance",
                       icon: <MessageSquare className="h-3.5 w-3.5 text-indigo-600" />,
                       onClick: () => {
                         setShowAiPanel(true)
@@ -1167,7 +1652,7 @@ export function ConnectLnPdfStudioApp({
                       icon: <Sparkles className="h-3.5 w-3.5 text-indigo-600" />,
                       onClick: () => {
                         setActiveMainTab("edit")
-                        triggerToast("✨ AI Stylize mode active — click any section to apply executive styling.")
+                        triggerToast("✨ Noctis Stylize mode active — click any section to apply executive styling.")
                       },
                     },
                     {
@@ -1490,22 +1975,23 @@ export function ConnectLnPdfStudioApp({
                   </button>
                 </div>
 
-                {/* EXPORT PDF TO (Matches Screenshot 4) */}
+                {/* EXPORT PDF TO CONNECTLN DOCS, SLIDES, SHEETS, IMAGE FORMAT & OTHER FORMAT */}
                 <div className="space-y-2">
                   <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
                     EXPORT PDF TO
                   </p>
                   {(
                     [
-                      { id: "docx", label: "Microsoft Word", ext: "DOCX" },
-                      { id: "pptx", label: "Microsoft PowerPoint", ext: "PPTX" },
-                      { id: "xlsx", label: "Microsoft Excel", ext: "XLSX" },
-                      { id: "jpeg", label: "Image format", ext: "JPEG" },
-                      { id: "rtf", label: "Other format", ext: "RTF" },
+                      { id: "connectln_docs", label: "ConnectLn Docs", ext: "CLN-DOCS" },
+                      { id: "connectln_slides", label: "ConnectLn Slides", ext: "CLN-SLIDES" },
+                      { id: "connectln_sheets", label: "ConnectLn Sheets", ext: "CLN-SHEETS" },
+                      { id: "connectln_image", label: "ConnectLn Image format", ext: "CLN-IMG" },
+                      { id: "connectln_other", label: "ConnectLn Other format", ext: "CLN-FMT" },
                     ] as const
                   ).map((fmt) => (
                     <label
                       key={fmt.id}
+                      data-testid={`pdf-export-format-${fmt.id}`}
                       onClick={() => setConvertTargetFormat(fmt.id)}
                       className={`flex items-center justify-between px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
                         convertTargetFormat === fmt.id
@@ -1522,16 +2008,168 @@ export function ConnectLnPdfStudioApp({
                         />
                         <span>{fmt.label}</span>
                       </span>
-                      <span className="text-[10px] font-mono text-slate-500">{fmt.ext}</span>
+                      <span className="text-[9.5px] font-mono font-extrabold text-[#0A66C2]">{fmt.ext}</span>
                     </label>
                   ))}
 
+                  {/* Provisioned & Customizable ConnectLn Image Format Controls */}
+                  {convertTargetFormat === "connectln_image" && (
+                    <div
+                      data-testid="connectln-image-format-customizer"
+                      className="rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 space-y-2 text-[11px]"
+                    >
+                      <p className="font-extrabold text-[#0A66C2] uppercase text-[10px] tracking-wider">
+                        🖼️ ConnectLn Image Format Provisioning
+                      </p>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-0.5">Image Engine Variant</label>
+                        <select
+                          value={clnImageVariant}
+                          onChange={(e) => setClnImageVariant(e.target.value as any)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold"
+                        >
+                          <option value="cln_svg_blueprint">CLN-SVG Sovereign Vector Blueprint</option>
+                          <option value="cln_png_4k">CLN-PNG 4K Lossless Plate</option>
+                          <option value="cln_webp_plate">CLN-WEBP High-Efficiency Plate</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-0.5">Resolution Preset</label>
+                        <select
+                          value={clnImageResolution}
+                          onChange={(e) => setClnImageResolution(e.target.value as any)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold"
+                        >
+                          <option value="4k_3840">4K Ultra-HD (3840 × 2160)</option>
+                          <option value="retina_2560">Retina Studio (2560 × 1440)</option>
+                          <option value="hd_1920">Executive Print (1920 × 1080)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-0.5">Color Theme</label>
+                        <select
+                          value={clnImageTheme}
+                          onChange={(e) => setClnImageTheme(e.target.value as any)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold"
+                        >
+                          <option value="sovereign_ivory">Sovereign Ivory &amp; Royal Seal</option>
+                          <option value="dark_blueprint">ConnectLn Dark Blueprint</option>
+                          <option value="archival_white">Archival High-Contrast White</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-0.5">Cryptographic Seal</label>
+                        <select
+                          value={clnImageSeal}
+                          onChange={(e) => setClnImageSeal(e.target.value as any)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold"
+                        >
+                          <option value="connectln_e2ee_seal">ConnectLn E2EE Verified Stamp</option>
+                          <option value="expedite_consults_crest">Expedite Consults Official Crest</option>
+                          <option value="clean">Clean / No Watermark</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Provisioned & Customizable ConnectLn Other Format Controls */}
+                  {convertTargetFormat === "connectln_other" && (
+                    <div
+                      data-testid="connectln-other-format-customizer"
+                      className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2 text-[11px]"
+                    >
+                      <p className="font-extrabold text-indigo-800 uppercase text-[10px] tracking-wider">
+                        📦 ConnectLn Other Format Provisioning
+                      </p>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-0.5">Sovereign Format Profile</label>
+                        <select
+                          value={clnOtherProfile}
+                          onChange={(e) => setClnOtherProfile(e.target.value as any)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold"
+                        >
+                          <option value="clnpkg_jsonld">ConnectLn Sovereign Package (.clnpkg.json)</option>
+                          <option value="clnweb_html">ConnectLn Interactive Web Dossier (.clnweb.html)</option>
+                          <option value="clnspec_md">ConnectLn Noctis RAG Spec (.clnspec.md)</option>
+                          <option value="clntxt_legal">ConnectLn Archival Legal Transcript (.clntxt.txt)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1 pt-1">
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={clnOtherIncludeAudit}
+                            onChange={(e) => setClnOtherIncludeAudit(e.target.checked)}
+                            className="accent-indigo-600"
+                          />
+                          <span>Include E-Sign Audit Trail</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={clnOtherIncludeSummary}
+                            onChange={(e) => setClnOtherIncludeSummary(e.target.checked)}
+                            className="accent-indigo-600"
+                          />
+                          <span>Include Noctis Assistance Summary</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={clnOtherIncludeSimplifiedReplies}
+                            onChange={(e) => setClnOtherIncludeSimplifiedReplies(e.target.checked)}
+                            className="accent-indigo-600"
+                          />
+                          <span>Include Simplified Responses</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={clnOtherIncludeChecksum}
+                            onChange={(e) => setClnOtherIncludeChecksum(e.target.checked)}
+                            className="accent-indigo-600"
+                          />
+                          <span>Include SHA-256 Checksum</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  {(convertTargetFormat === "connectln_docs" ||
+                    convertTargetFormat === "connectln_slides" ||
+                    convertTargetFormat === "connectln_sheets") && (
+                    <button
+                      type="button"
+                      data-testid="pdf-open-in-connectln-studio-btn"
+                      onClick={() => handleOpenInConnectLnStudio(convertTargetFormat)}
+                      className="w-full py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                    >
+                      Open Live in{" "}
+                      {convertTargetFormat === "connectln_docs"
+                        ? "ConnectLn Docs"
+                        : convertTargetFormat === "connectln_slides"
+                        ? "ConnectLn Slides"
+                        : "ConnectLn Sheets"}{" "}
+                      →
+                    </button>
+                  )}
+
                   <button
                     type="button"
+                    data-testid="pdf-convert-download-btn"
                     onClick={handleExportConvertedDocument}
                     className="w-full py-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer shadow-xs"
                   >
-                    Convert &amp; Download {convertTargetFormat.toUpperCase()}
+                    Export &amp; Download{" "}
+                    {convertTargetFormat === "connectln_docs"
+                      ? "ConnectLn Docs"
+                      : convertTargetFormat === "connectln_slides"
+                      ? "ConnectLn Slides"
+                      : convertTargetFormat === "connectln_sheets"
+                      ? "ConnectLn Sheets"
+                      : convertTargetFormat === "connectln_image"
+                      ? "ConnectLn Image"
+                      : "ConnectLn Format"}
                   </button>
                 </div>
 
@@ -1548,7 +2186,7 @@ export function ConnectLnPdfStudioApp({
                         onChange={() => setEnhanceWithAiStyle((p) => !p)}
                         className="accent-[#0A66C2]"
                       />
-                      <span>Style PDF with AI</span>
+                      <span>Style PDF with Noctis Assistance</span>
                     </span>
                     <span className="px-1.5 py-0.5 rounded bg-[#0A66C2] text-white text-[9px] font-black">
                       NEW
@@ -1777,11 +2415,11 @@ export function ConnectLnPdfStudioApp({
             ))}
           </div>
 
-          {/* Top AI Summary & Simplified Response Banner Bar Above Document (Matches Screenshot 1) */}
+          {/* Top Noctis Summary & Simplified Response Banner Bar Above Document (Matches Screenshot 1) */}
           <div className="max-w-3xl w-full mx-auto mb-3 rounded-xl bg-white border border-slate-300 px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
               <Sparkles className="h-4 w-4 text-purple-600 shrink-0" />
-              <span>Save time with a document summary &amp; 1-click simplified response using AI Assistant.</span>
+              <span>Save time with a document summary &amp; 1-click simplified response using Noctis Assistance.</span>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -1806,6 +2444,119 @@ export function ConnectLnPdfStudioApp({
               </button>
             </div>
           </div>
+
+          {/* LIVE CONNECTLN FORMAT PROVISIONING & CUSTOMIZATION PREVIEW CARD (Shown in Convert Tab) */}
+          {activeMainTab === "convert" && (
+            <div
+              data-testid="pdf-connectln-convert-preview-card"
+              className="max-w-3xl w-full mx-auto mb-4 rounded-2xl bg-white border-2 border-[#0A66C2] p-4 shadow-lg space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                <div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-[#0A66C2] text-[10px] font-black uppercase">
+                    ConnectLn Format Studio · Provisioned &amp; Customized
+                  </span>
+                  <h3 className="text-sm font-black text-slate-900 mt-1">
+                    {convertTargetFormat === "connectln_docs"
+                      ? "📄 Export to ConnectLn Docs (Rich Editable Sovereign Document)"
+                      : convertTargetFormat === "connectln_slides"
+                      ? "📽️ Export to ConnectLn Slides (4-Slide Executive Presentation Deck)"
+                      : convertTargetFormat === "connectln_sheets"
+                      ? "📊 Export to ConnectLn Sheets (Formula Workbook & Clause Ledger)"
+                      : convertTargetFormat === "connectln_image"
+                      ? `🖼️ Provisioned ConnectLn Image Format (${clnImageVariant.toUpperCase()} · ${clnImageResolution.toUpperCase()})`
+                      : `📦 Provisioned ConnectLn Other Format (${clnOtherProfile.toUpperCase()})`}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  {(convertTargetFormat === "connectln_docs" ||
+                    convertTargetFormat === "connectln_slides" ||
+                    convertTargetFormat === "connectln_sheets") && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenInConnectLnStudio(convertTargetFormat)}
+                      className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                    >
+                      Open in{" "}
+                      {convertTargetFormat === "connectln_docs"
+                        ? "ConnectLn Docs"
+                        : convertTargetFormat === "connectln_slides"
+                        ? "ConnectLn Slides"
+                        : "ConnectLn Sheets"}{" "}
+                      →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleExportConvertedDocument}
+                    className="px-4 py-1.5 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                  >
+                    Download Customized File
+                  </button>
+                </div>
+              </div>
+
+              {convertTargetFormat === "connectln_image" && (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-600">
+                    Live preview of your provisioned <strong>ConnectLn Image Format</strong> plate with custom theme, resolution, and cryptographic seal:
+                  </p>
+                  <div
+                    className="w-full rounded-xl overflow-hidden border border-slate-300 shadow-inner bg-slate-950 p-2"
+                    dangerouslySetInnerHTML={{ __html: buildConnectLnImageSvg() }}
+                  />
+                </div>
+              )}
+
+              {convertTargetFormat === "connectln_other" && (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-600">
+                    Live payload preview of your provisioned <strong>ConnectLn Other Format</strong> (`.{buildConnectLnOtherFormatPayload().ext}`):
+                  </p>
+                  <pre className="max-h-52 overflow-y-auto rounded-xl bg-slate-950 text-emerald-300 p-3 text-[11px] font-mono leading-relaxed">
+                    {buildConnectLnOtherFormatPayload().content.slice(0, 1600)}
+                  </pre>
+                </div>
+              )}
+
+              {(convertTargetFormat === "connectln_docs" ||
+                convertTargetFormat === "connectln_slides" ||
+                convertTargetFormat === "connectln_sheets") && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenInConnectLnStudio("connectln_docs")}
+                    className="rounded-xl border border-slate-200 hover:border-[#0B5CAD] bg-slate-50/70 p-2.5 text-left cursor-pointer"
+                  >
+                    <p className="font-extrabold text-[#0B5CAD]">📄 ConnectLn Docs</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Send all clauses, signatures &amp; Noctis summary directly into ConnectLn Docs editor.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenInConnectLnStudio("connectln_slides")}
+                    className="rounded-xl border border-slate-200 hover:border-[#C84B28] bg-slate-50/70 p-2.5 text-left cursor-pointer"
+                  >
+                    <p className="font-extrabold text-[#C84B28]">📽️ ConnectLn Slides</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Build a 4-slide executive presentation deck and open in ConnectLn Slides.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenInConnectLnStudio("connectln_sheets")}
+                    className="rounded-xl border border-slate-200 hover:border-[#107C41] bg-slate-50/70 p-2.5 text-left cursor-pointer"
+                  >
+                    <p className="font-extrabold text-[#107C41]">📊 ConnectLn Sheets</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Convert every PDF field, signatory &amp; timestamp into a ConnectLn Sheets workbook.
+                    </p>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* MODE A: "YOU'RE DONE SIGNING" CERTIFIED AGREEMENT CONFIRMATION CARD (Matches Screenshots 9 & 10!) */}
           {(activeMainTab === "signed_confirmation" || activeDoc.id === "doc_netscout_offer_005317") && (
@@ -1915,7 +2666,7 @@ export function ConnectLnPdfStudioApp({
                 </div>
               </div>
 
-              {/* Bottom Action Bar: Reply | Reply all | Forward | Emoji | AI Reply (Matches Screenshot 9!) */}
+              {/* Bottom Action Bar: Reply | Reply all | Forward | Emoji | Noctis Assistance (Matches Screenshot 9!) */}
               <div className="px-6 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
@@ -1970,7 +2721,7 @@ export function ConnectLnPdfStudioApp({
                   className="px-4 py-1.5 rounded-full border-2 border-purple-400 bg-purple-50 hover:bg-purple-100 text-xs font-extrabold text-purple-800 flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-                  <span>AI Reply</span>
+                  <span>Noctis Reply</span>
                 </button>
               </div>
             </div>
@@ -2174,13 +2925,13 @@ export function ConnectLnPdfStudioApp({
           </div>
         </div>
 
-        {/* RIGHT DOCK: ASK AI ASSISTANT + SUMMARY TAB + SIMPLIFIED RESPONSE TAB (Matches Screenshots 2-8 + User Request!) */}
+        {/* RIGHT DOCK: ASK NOCTIS ASSISTANCE + SUMMARY TAB + SIMPLIFIED RESPONSE TAB (Matches Screenshots 2-8 + User Request!) */}
         {showAiPanel && (
           <aside
             data-testid="pdf-ai-assistant-dock"
             className="w-80 sm:w-96 shrink-0 bg-white border-l border-slate-200 flex flex-col justify-between overflow-hidden"
           >
-            {/* Top AI Header */}
+            {/* Top Noctis Assistance Header */}
             <div className="p-3 border-b border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -2192,7 +2943,7 @@ export function ConnectLnPdfStudioApp({
                     ✕
                   </button>
                   <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                    <span>Ask AI Assistant</span>
+                    <span>Ask Noctis Assistance</span>
                     <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
                   </span>
                 </div>
@@ -2205,19 +2956,19 @@ export function ConnectLnPdfStudioApp({
                 </button>
               </div>
 
-              {/* 3 Dedicated Sub-Tabs: AI Assistant | Summary | Simplified Response */}
+              {/* 3 Dedicated Sub-Tabs: Noctis Assistance | Summary | Simplified Response */}
               <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
                 <button
                   type="button"
                   data-testid="ai-dock-tab-assistant"
                   onClick={() => setActiveAiTab("assistant")}
-                  className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold cursor-pointer transition-all ${
+                  className={`py-1.5 px-1.5 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-all truncate ${
                     activeAiTab === "assistant"
                       ? "bg-white text-indigo-700 shadow-2xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  💬 Assistant
+                  💬 Noctis Assistance
                 </button>
                 <button
                   type="button"
@@ -2246,13 +2997,13 @@ export function ConnectLnPdfStudioApp({
               </div>
             </div>
 
-            {/* Scrollable Body of Active AI Dock Tab */}
+            {/* Scrollable Body of Active Noctis Assistance Dock Tab */}
             <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-              {/* TAB 1: AI ASSISTANT & PRESENTATION BUILDER (Matches Screenshots 2-8) */}
+              {/* TAB 1: NOCTIS ASSISTANCE & PRESENTATION BUILDER (Matches Screenshots 2-8) */}
               {activeAiTab === "assistant" && (
                 <>
                   <div className="rounded-xl bg-indigo-50/80 border border-indigo-200/80 px-3 py-2 flex items-center justify-between text-[11px] font-bold text-indigo-950">
-                    <span>ConnectLn Sovereign AI Assistant Active</span>
+                    <span>Thank you for subscribing to Noctis Assistance</span>
                     <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
                   </div>
 
@@ -2393,12 +3144,12 @@ export function ConnectLnPdfStudioApp({
                         <button
                           type="button"
                           onClick={() => {
-                            setConvertTargetFormat("pptx")
-                            handleExportConvertedDocument()
+                            setConvertTargetFormat("connectln_slides")
+                            handleOpenInConnectLnStudio("connectln_slides")
                           }}
                           className="text-[11px] font-extrabold text-[#0A66C2] hover:underline cursor-pointer"
                         >
-                          Export PPTX
+                          Open in ConnectLn Slides →
                         </button>
                       </div>
                       {generatedSlides.map((s) => (

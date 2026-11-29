@@ -4667,6 +4667,7 @@ export default function ConnectLnPage() {
             <ConnectLnPdfStudioApp
               currentUserName={userData.name || 'Kwesi Asiedu'}
               currentUserEmail={userData.email || 'kwesi@expediteconsults.com'}
+              onOpenStudioApp={(studioApp) => setActiveTab(studioApp)}
               onSendToConnectLnInbox={({ recipientName, messageText }) => {
                 recordLocalBilateralDirectMessage({
                   senderName: userData.name || 'Kwesi Asiedu',
