@@ -68,6 +68,7 @@ import dynamic from "next/dynamic"
 import { UserProfile } from "@/lib/connectln-data"
 import { useLanguage } from "@/context/LanguageContext"
 import { ConnectLnStudioPlayer } from "@/components/connectln/ConnectLnStudioPlayer"
+import { ConnectLnProfessionAnimatedVideo } from "@/components/connectln/ConnectLnProfessionAnimatedVideo"
 import { HOME_TAB_EXCLUSIVE_YOUTUBE_IDS } from "@/lib/connectin-videos"
 import { SkilledTradesLearnByDoingSection } from "@/components/connectln/SkilledTradesLearnByDoingSection"
 import {
@@ -318,7 +319,18 @@ export function LearningView({
     if (initialLearnByDoingLessonId || initialLearnByDoingCategory) {
       setLearningMode('learn_by_doing')
     }
+    if (!initialLearnByDoingLessonId && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" })
+      document.documentElement.scrollTop = 0
+      document.body.scrollTop = 0
+    }
   }, [initialLearnByDoingLessonId, initialLearnByDoingCategory])
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && !initialLearnByDoingLessonId) {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" })
+    }
+  }, [learningMode, initialLearnByDoingLessonId])
 
   useEffect(() => {
     setCourses(getEnclaveLearningCourses(user.professionEnclave))
@@ -1041,6 +1053,19 @@ export function LearningView({
           </div>
         )}
       </div>
+
+      {/* ConnectLn Learn Workspace: Clean Animated Course Shelves, My Library (Saved 255 / In Progress 94), & Voice Role Play */}
+      {(learningMode === 'vibetok' || learningMode === 'paths' || learningMode === 'courses') && (
+        <div className="mb-4">
+          <ConnectLnProfessionAnimatedVideo
+            mode="full_learn"
+            userName={user?.name || "Kwesi"}
+            enclaveId={user?.professionEnclave || "trades_construction"}
+            professionId={user?.professionId}
+            professionTitle={user?.profession}
+          />
+        </div>
+      )}
 
       {/* Skilled Trades: Learn by Doing Collection (Carpentry, Auto Mechanics, Painting & Decorating, Plumbing, Electrical, Welding, HVAC) */}
       {(learningMode === 'paths' || learningMode === 'learn_by_doing' || learningMode === 'courses') && (

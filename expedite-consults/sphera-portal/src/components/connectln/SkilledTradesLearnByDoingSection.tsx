@@ -365,6 +365,11 @@ export function SkilledTradesLearnByDoingSection({
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    if (mode === 'full_academy' && !initialLessonId) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+      document.documentElement.scrollTop = 0
+      document.body.scrollTop = 0
+    }
     let cachedEmpty = true
     try {
       const raw = localStorage.getItem(SYNCED_VIDEOS_STORAGE_KEY)
@@ -378,21 +383,27 @@ export function SkilledTradesLearnByDoingSection({
     } catch {}
 
     const lastMs = Number(localStorage.getItem(LAST_LEARNING_24H_SYNC_KEY) || '0')
-    const due24h = Date.now() - lastMs >= TWENTY_FOUR_HOURS_MS || cachedEmpty
-    void pullSyncedLearningVideos(due24h)
+    const due24h = Date.now() - lastMs >= TWENTY_FOUR_HOURS_MS
+    // Always use fast cached endpoint on initial mount so Learn tab renders instantaneously
+    const syncTimer = window.setTimeout(() => {
+      if (due24h || cachedEmpty) {
+        void pullSyncedLearningVideos(false)
+      }
+    }, 900)
 
     const onFocus = () => {
       const prevMs = Number(localStorage.getItem(LAST_LEARNING_24H_SYNC_KEY) || '0')
       if (Date.now() - prevMs >= TWENTY_FOUR_HOURS_MS) {
-        void pullSyncedLearningVideos(true)
+        void pullSyncedLearningVideos(false)
       }
     }
     window.addEventListener('focus', onFocus)
     const intervalId = window.setInterval(() => {
-      void pullSyncedLearningVideos(true)
+      void pullSyncedLearningVideos(false)
     }, TWENTY_FOUR_HOURS_MS)
 
     return () => {
+      window.clearTimeout(syncTimer)
       window.removeEventListener('focus', onFocus)
       window.clearInterval(intervalId)
     }

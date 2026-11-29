@@ -193,15 +193,18 @@ export function FloatingMessagingDock({
   }, [enclaveId, viewerName, viewerEmail])
 
   useEffect(() => {
-    syncMailbox()
+    const initialTimer = window.setTimeout(() => {
+      void syncMailbox()
+    }, 1200)
     // Backs off on failures and pauses while the tab is hidden
-    const stopPolling = startVisiblePoller(syncMailbox, { baseMs: 6000, maxMs: 60000 })
+    const stopPolling = startVisiblePoller(syncMailbox, { baseMs: 18000, maxMs: 60000 })
     const handleStorageOrCustom = () => {
       syncMailbox()
     }
     window.addEventListener("connectin_dm_updated", handleStorageOrCustom)
     window.addEventListener("storage", handleStorageOrCustom)
     return () => {
+      window.clearTimeout(initialTimer)
       stopPolling()
       window.removeEventListener("connectin_dm_updated", handleStorageOrCustom)
       window.removeEventListener("storage", handleStorageOrCustom)

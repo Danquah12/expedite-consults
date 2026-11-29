@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 import { ConnectInLogo } from "@/components/brand/ConnectInLogo"
 import { ConnectLnNavbar } from "@/components/connectln/ConnectLnNavbar"
 import { ConnectLn360LeftRail } from "@/components/connectln/ConnectLn360LeftRail"
-import { ConnectLn360UniverseAppView } from "@/components/connectln/ConnectLn360UniverseAppView"
 import { MeetingReminders } from "@/components/connectln/MeetingReminders"
 import { ConnectLnIncomingCallBanner } from "@/components/connectln/ConnectLnIncomingCallBanner"
 import { ConnectLnPhoneVerificationGate } from "@/components/connectln/ConnectLnPhoneVerificationGate"
@@ -15,19 +14,25 @@ import {
   getMyLinkedConnectLnPhone,
 } from "@/components/connectln/ConnectLnWhatsAppCallModal"
 import { LeftSidebarProfile } from "@/components/connectln/LeftSidebarProfile"
-import { ConnectLnSovereignSuiteHub } from "@/components/connectln/ConnectLnSovereignSuiteHub"
 import { PostCreator } from "@/components/connectln/PostCreator"
 import { FeedPostCard } from "@/components/connectln/FeedPostCard"
 import { LinkedInStoriesStrip } from "@/components/connectln/LinkedInStoriesStrip"
 import { RightSidebarNews } from "@/components/connectln/RightSidebarNews"
 import { FloatingMessagingDock, DirectMessageRecipient } from "@/components/connectln/FloatingMessagingDock"
-import { ConnectLnPortalRequestSection } from "@/components/connectln/ConnectLnPortalRequestSection"
 
 const tabLoadingFallback = (label: string) => () => (
-  <div className="mx-auto max-w-7xl rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-10 text-center text-sm font-bold text-zinc-500">
+  <div className="mx-auto max-w-7xl min-h-[75vh] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-10 text-center text-sm font-bold text-zinc-500">
     Loading {label}...
   </div>
 )
+
+const ConnectLn360UniverseAppView = dynamic(() => import("@/components/connectln/ConnectLn360UniverseAppView").then((m) => m.ConnectLn360UniverseAppView), { ssr: false, loading: tabLoadingFallback("ConnectLn 360 Studio") })
+const ConnectLnSovereignSuiteHub = dynamic(() => import("@/components/connectln/ConnectLnSovereignSuiteHub").then((m) => m.ConnectLnSovereignSuiteHub), { ssr: false })
+const ConnectLnPortalRequestSection = dynamic(() => import("@/components/connectln/ConnectLnPortalRequestSection").then((m) => m.ConnectLnPortalRequestSection), { ssr: false })
+const ConnectLnStagedVideoModal = dynamic(() => import("@/components/connectln/ConnectLnStagedVideoModal").then((m) => m.ConnectLnStagedVideoModal), { ssr: false })
+const ConnectLnStudioSuiteView = dynamic(() => import("@/components/connectln/studio/ConnectLnStudioSuiteView").then((m) => m.ConnectLnStudioSuiteView), { ssr: false, loading: tabLoadingFallback("ConnectLn Docs, Sheets & Slides") })
+const ConnectLnPdfStudioApp = dynamic(() => import("@/components/connectln/ConnectLnPdfStudioApp").then((m) => m.ConnectLnPdfStudioApp), { ssr: false, loading: tabLoadingFallback("ConnectLn PDF Studio") })
+const ConnectLnPowerAppsHub = dynamic(() => import("@/components/connectln/ConnectLnPowerAppsHub").then((m) => m.ConnectLnPowerAppsHub), { ssr: false, loading: tabLoadingFallback("ConnectLn Power Apps") })
 
 const ProfileView = dynamic(() => import("@/components/connectln/ProfileView").then((m) => m.ProfileView), { ssr: false, loading: tabLoadingFallback("Profile Workspace") })
 const NetworkView = dynamic(() => import("@/components/connectln/NetworkView").then((m) => m.NetworkView), { ssr: false, loading: tabLoadingFallback("My Network") })
@@ -136,12 +141,8 @@ import {
   resolveProfessionForUser
 } from "@/lib/connectin-videos"
 import { buildProfessionTieredFeedPosts } from "@/lib/connectin-profession-feed"
-import { ConnectLnStagedVideoModal } from "@/components/connectln/ConnectLnStagedVideoModal"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
-import { ConnectLnStudioSuiteView } from "@/components/connectln/studio/ConnectLnStudioSuiteView"
-import { ConnectLnPdfStudioApp } from "@/components/connectln/ConnectLnPdfStudioApp"
 import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
-import { ConnectLnPowerAppsHub } from "@/components/connectln/ConnectLnPowerAppsHub"
 import { LiveHarvestedMediaShowcase } from "@/components/connectln/LiveHarvestedMediaShowcase"
 import {
   loadStoredHarvestedItems,
@@ -254,11 +255,22 @@ export default function ConnectLnPage() {
   >('home')
   // Only the visible tab may play video: stop every player + Noctis dub voice when the tab changes
   // or when the browser tab is hidden, so a Home video never keeps talking on another tab.
+  // Also always scroll to the very top of the page when switching tabs so the user never lands on the bottom footer.
   const prevActiveTabRef = useRef(activeTab)
   useEffect(() => {
     if (prevActiveTabRef.current !== activeTab) {
       prevActiveTabRef.current = activeTab
       stopAllConnectLnMedia()
+      if (typeof window !== "undefined") {
+        const scrollTopNow = () => {
+          window.scrollTo({ top: 0, left: 0, behavior: "auto" })
+          document.documentElement.scrollTop = 0
+          document.body.scrollTop = 0
+        }
+        scrollTopNow()
+        requestAnimationFrame(scrollTopNow)
+        setTimeout(scrollTopNow, 90)
+      }
     }
   }, [activeTab])
   useEffect(() => {
@@ -750,7 +762,6 @@ export default function ConnectLnPage() {
             currentUser: userData,
             skipPostIds,
           })
-          saveStoredPosts(merged)
           return merged
         })
       } catch {
@@ -758,7 +769,9 @@ export default function ConnectLnPage() {
       }
     }
 
-    void syncFeedPostsFromCloud()
+    const initCloudSyncTimer = window.setTimeout(() => {
+      void syncFeedPostsFromCloud()
+    }, 1800)
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
         void syncFeedPostsFromCloud()
@@ -769,10 +782,11 @@ export default function ConnectLnPage() {
       if (typeof document === "undefined" || document.visibilityState === "visible") {
         void syncFeedPostsFromCloud()
       }
-    }, 15000)
+    }, 35000)
 
     return () => {
       cancelled = true
+      window.clearTimeout(initCloudSyncTimer)
       window.removeEventListener("focus", handleVisibilityOrFocus)
       window.clearInterval(intervalId)
     }
@@ -789,7 +803,7 @@ export default function ConnectLnPage() {
       setHarvestedHomeItems(homeItems)
       if (homeItems.length === 0) return
 
-      const candidates = homeItems.slice(0, 120)
+      const candidates = homeItems.slice(0, 48)
       const freshById = new Map<string, Post>()
       for (const item of candidates) {
         const built = buildFeedPostFromHarvestedItem(item)
@@ -822,14 +836,13 @@ export default function ConnectLnPage() {
           preservedPrev.push(freshById.get(p.id) || p)
         }
 
-        const nextPosts = [...freshAdditivePosts, ...preservedPrev].slice(0, 500)
-        saveStoredPosts(nextPosts)
-        return nextPosts
+        return [...freshAdditivePosts, ...preservedPrev].slice(0, 120)
       })
     }
 
-    // Immediately inject all local & foundational professional videos into the Home Feed on mount
-    injectHarvestedHomeItemsIntoFeed(loadStoredHarvestedItems())
+    // Immediately inject local & foundational professional videos into the Home Feed on mount
+    const initialLocalHarvest = loadStoredHarvestedItems()
+    injectHarvestedHomeItemsIntoFeed(initialLocalHarvest)
 
     const LAST_24H_SYNC_KEY = "connectln_last_24h_sync_ms"
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
@@ -876,11 +889,17 @@ export default function ConnectLnPage() {
     const handleWindowFocus = () => {
       const lastStored = Number(window.localStorage.getItem(LAST_24H_SYNC_KEY) || "0")
       if (Date.now() - Math.max(lastLiveVideoSyncMsRef.current, lastStored) >= TWENTY_FOUR_HOURS_MS) {
-        syncHarvestedMediaTick(true)
+        syncHarvestedMediaTick(false)
       }
     }
 
-    syncHarvestedMediaTick(true)
+    // Only fetch from media-harvester if 24h has elapsed or local harvest cache is empty (deferred so initial load is instant)
+    const lastStoredInit = Number(window.localStorage.getItem(LAST_24H_SYNC_KEY) || "0")
+    const initHarvesterTimer = window.setTimeout(() => {
+      if (initialLocalHarvest.length === 0 || Date.now() - lastStoredInit >= TWENTY_FOUR_HOURS_MS) {
+        void syncHarvestedMediaTick(false)
+      }
+    }, 2500)
 
     window.addEventListener(HARVESTER_EVENT_NAME, handleHarvesterUpdatedEvent)
     window.addEventListener("storage", handleCrossTabStorage)
@@ -888,10 +907,11 @@ export default function ConnectLnPage() {
 
     // Scheduled additive check every 24 hours (86,400,000 ms)
     const intervalId = window.setInterval(() => {
-      syncHarvestedMediaTick(true)
+      syncHarvestedMediaTick(false)
     }, TWENTY_FOUR_HOURS_MS)
 
     return () => {
+      window.clearTimeout(initHarvesterTimer)
       window.clearInterval(intervalId)
       window.removeEventListener(HARVESTER_EVENT_NAME, handleHarvesterUpdatedEvent)
       window.removeEventListener("storage", handleCrossTabStorage)
@@ -2918,7 +2938,7 @@ export default function ConnectLnPage() {
       (isAllEnclavesSelected || selectedEnclaves.includes(p.professionEnclave || ''))
   )
 
-  const filteredPosts = combinedFeedPosts
+  const filteredPosts = React.useMemo(() => combinedFeedPosts
     .filter(post => {
       // Respect post privacy: only public / Anyone posts (or 1st-degree connection posts) are eligible via following
       const isLiveHarvestedPost = Boolean(post.id?.startsWith('harvest_post_'))
@@ -3086,7 +3106,20 @@ export default function ConnectLnPage() {
       const diff = score(b) - score(a)
       if (diff !== 0) return diff
       return getSyncedTs(b) - getSyncedTs(a)
-    })
+    }), [
+    combinedFeedPosts,
+    followedNamesSet,
+    activeProfId,
+    isAllEnclavesSelected,
+    selectedEnclaves,
+    activeFeedCategory,
+    hasEnclaveLiveSyncedVideo,
+    searchQuery,
+    selectedTagFilter,
+    feedTypeFilter,
+    activeFeedSubCategory,
+    userData?.professionEnclave,
+  ])
 
   const isUserCreatedFeedPost = (p: Post) =>
     Boolean(
@@ -3102,12 +3135,12 @@ export default function ConnectLnPage() {
             p.id !== 'post_poll_1'))
     )
 
-  const myPublishedPosts = filteredPosts.filter(isUserCreatedFeedPost)
-  const communityFeedPosts = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
+  const myPublishedPosts = React.useMemo(() => filteredPosts.filter(isUserCreatedFeedPost), [filteredPosts])
+  const communityFeedPosts = React.useMemo(() => filteredPosts.filter(p => !isUserCreatedFeedPost(p)), [filteredPosts])
   const remainingStreamPosts = communityFeedPosts.slice(3)
 
   useEffect(() => {
-    setVisibleStreamCount(24)
+    setVisibleStreamCount(8)
   }, [activeFeedCategory, activeFeedSubCategory, feedTypeFilter, selectedTagFilter, searchQuery, selectedEnclaves])
 
   useEffect(() => {
@@ -3220,12 +3253,21 @@ export default function ConnectLnPage() {
         }}
         onSelectTab={(tab) => {
           if (tab === 'profile') setInspectedMember(null)
+          if (tab === 'learning') {
+            setFocusedLearnLessonId(null)
+            setFocusedLearnCategory(null)
+          }
           if (tab === 'network') {
             setNetworkInitialSubTab('connections')
             setNetworkResetTrigger((prev) => prev + 1)
           }
           setActiveTab(tab as any)
           setSelectedTagFilter(null)
+          if (typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+            document.documentElement.scrollTop = 0
+            document.body.scrollTop = 0
+          }
           if (userData?.name) {
             const tabTelemetryMap: Record<string, { title: string; category: 'Learning' | 'Alerts' | 'Media' | 'Feed Post' | 'Jobs' | 'Marketplace' | 'Pulse' | 'Profile' }> = {
               learning: { title: 'Reached ConnectLn Learning & Trade Mastery Academy', category: 'Learning' },
@@ -3275,12 +3317,21 @@ export default function ConnectLnPage() {
         activeTab={activeTab}
         onSelectTab={(tab) => {
           if (tab === 'profile') setInspectedMember(null)
+          if (tab === 'learning') {
+            setFocusedLearnLessonId(null)
+            setFocusedLearnCategory(null)
+          }
           if (tab === 'network') {
             setNetworkInitialSubTab('connections')
             setNetworkResetTrigger((prev) => prev + 1)
           }
           setActiveTab(tab as any)
           setSelectedTagFilter(null)
+          if (typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+            document.documentElement.scrollTop = 0
+            document.body.scrollTop = 0
+          }
         }}
         unreadMessagesCount={1}
         onOpenAIAssistant={() => setIsAIAssistantOpen(true)}
@@ -4737,13 +4788,15 @@ export default function ConnectLnPage() {
         activeTab !== 'invoice' &&
         activeTab !== 'boards' &&
         activeTab !== 'forms' && (
-          <ConnectLnPortalRequestSection
-            showFooter={true}
-            sourcePage="/connectin"
-            defaultName={isAuthenticated ? userData?.name : ""}
-            defaultEmail={isAuthenticated ? userData?.email : ""}
-            onNavigateTab={(tab) => setActiveTab(tab as any)}
-          />
+          <div style={{ overflowAnchor: "none" }}>
+            <ConnectLnPortalRequestSection
+              showFooter={true}
+              sourcePage="/connectin"
+              defaultName={isAuthenticated ? userData?.name : ""}
+              defaultEmail={isAuthenticated ? userData?.email : ""}
+              onNavigateTab={(tab) => setActiveTab(tab as any)}
+            />
+          </div>
         )}
       </div>
 

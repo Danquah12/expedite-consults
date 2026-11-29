@@ -964,10 +964,12 @@ export function ConnectLnIncomingCallBanner({
       })()
     }
 
-    checkIncoming()
-    postSwWatchState(true)
+    const initTimer = window.setTimeout(() => {
+      void checkIncoming()
+      postSwWatchState(true)
+    }, 1500)
     setForegroundCallPollCallback(checkIncoming)
-    const stopWorker = createUnthrottledCallPollWorker(1200, checkIncoming)
+    const stopWorker = createUnthrottledCallPollWorker(6000, checkIncoming)
     const onVisOrFocus = () => {
       setPipReceiverActive(isAlwaysOnTopReceiverOpen())
       if (typeof document !== "undefined" && document.hidden) {
