@@ -1070,6 +1070,8 @@ export default function ConnectLnPage() {
           ? "veterans"
           : tabParam === "franchises"
           ? "franchises"
+          : tabParam === "pdfstudio" || tabParam === "pdf"
+          ? "pdfstudio"
           : tabParam === "messaging" || tabParam === "calendar"
           ? "messaging"
           : null
