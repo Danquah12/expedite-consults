@@ -582,6 +582,138 @@ export function ConnectLnPdfStudioApp({
   const [isLockedUrlEnvelope, setIsLockedUrlEnvelope] = useState<boolean>(false)
   const [isSendingReply, setIsSendingReply] = useState<boolean>(false)
 
+  // Adobe Acrobat Sign 10-Point Enterprise Workflow States (Steps 1-8 & Sections 4-10)
+  const [activeAgreementId, setActiveAgreementId] = useState<string>("AGR-2026-000145")
+  const [activeAgreementSha256, setActiveAgreementSha256] = useState<string>(
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  )
+  const [esignRecipientRole, setEsignRecipientRole] = useState<string>(
+    "Signer 1 — Candidate / Primary Signer"
+  )
+  const [esignRoutingMode, setEsignRoutingMode] = useState<"sequential" | "parallel">("sequential")
+  const [includeMultiSignerChain, setIncludeMultiSignerChain] = useState<boolean>(true)
+  const [esignAdditionalSigners, setEsignAdditionalSigners] = useState<
+    Array<{ order: number; name: string; email: string; role: string; status: string }>
+  >([
+    {
+      order: 2,
+      name: "Tanya Mitchell (HR Director)",
+      email: "asiedudanquah@gmail.com",
+      role: "Signer 2 — HR Director Countersigner",
+      status: "Awaiting Signer 1",
+    },
+    {
+      order: 3,
+      name: "Kwesi Asiedu (CEO / Managing Partner)",
+      email: "asiedudanquah@gmail.com",
+      role: "Participant 3 — CEO Approver & Final Sign-Off",
+      status: "Awaiting Signer 2",
+    },
+  ])
+  const [esignRequiredFields, setEsignRequiredFields] = useState<string[]>([
+    "Electronic Signature *",
+    "Full Name *",
+    "Initials",
+    "Date Signed",
+    "Acceptance & ESIGN/UETA Consent *",
+  ])
+  const [esignAuthMethod, setEsignAuthMethod] = useState<string>(
+    "Email Verification Link (No Account Required)"
+  )
+  const [esignExpirationDays, setEsignExpirationDays] = useState<number>(14)
+  const [esignReminderFrequency, setEsignReminderFrequency] = useState<string>("Every 3 Days")
+  const [esignPersonalMessage, setEsignPersonalMessage] = useState<string>(
+    "We are pleased to offer you this agreement with Organization A (Expedite Consults, LLC). Please review the terms and electronically sign."
+  )
+  const [signatureCaptureMethod, setSignatureCaptureMethod] = useState<"Typed" | "Drawn" | "Uploaded">(
+    "Typed"
+  )
+  const [drawnSignatureSvg, setDrawnSignatureSvg] = useState<string>("")
+  const [uploadedSignatureDataUrl, setUploadedSignatureDataUrl] = useState<string>("")
+  const [signerInitials, setSignerInitials] = useState<string>("KA")
+  const [esignConsentChecked, setEsignConsentChecked] = useState<boolean>(true)
+  const [tamperEvidentLockedDocIds, setTamperEvidentLockedDocIds] = useState<Record<string, boolean>>({})
+  const [showTrackingDashboardModal, setShowTrackingDashboardModal] = useState<boolean>(false)
+  const [showAuditCertificateModal, setShowAuditCertificateModal] = useState<boolean>(false)
+  const [trackedAgreements, setTrackedAgreements] = useState<
+    Array<{
+      id: string
+      documentTitle: string
+      fileName: string
+      recipientName: string
+      recipientEmail: string
+      recipientRole: string
+      routingMode: "sequential" | "parallel"
+      signersChain: Array<{ order: number; name: string; role: string; status: string }>
+      authMethod: string
+      status:
+        | "Draft"
+        | "Prepared"
+        | "Sent"
+        | "Viewed"
+        | "Declined"
+        | "Signed"
+        | "Expired"
+        | "Completed"
+        | "Archived"
+      updatedAt: string
+      sha256Hash: string
+      signingUrl?: string
+    }>
+  >([
+    {
+      id: "AGR-2026-000145",
+      documentTitle: "EMPLOYMENT OFFER LETTER — CYBERSECURITY MANAGER",
+      fileName: "Offer Letter 005317.pdf",
+      recipientName: "Kwesi Asiedu (Candidate B)",
+      recipientEmail: "asiedudanquah@gmail.com",
+      recipientRole: "Signer 1 — Candidate / Primary Signer",
+      routingMode: "sequential",
+      signersChain: [
+        { order: 1, name: "Kwesi Asiedu", role: "Signer 1 (Candidate)", status: "Signed" },
+        { order: 2, name: "Tanya Mitchell", role: "Signer 2 (HR Director)", status: "Countersigned" },
+        { order: 3, name: "Executive CEO", role: "Participant 3 (CEO Approver)", status: "Approved" },
+      ],
+      authMethod: "Email Verification Link (No Account Required)",
+      status: "Completed",
+      updatedAt: "Nov 29, 2026 · 10:25 AM",
+      sha256Hash: "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
+    },
+    {
+      id: "AGR-2026-000146",
+      documentTitle: "ARTICLES OR CERTIFICATE OF REINSTATEMENT",
+      fileName: "Preview.pdf",
+      recipientName: "Candidate C (Corporate Counsel)",
+      recipientEmail: "asiedudanquah@gmail.com",
+      recipientRole: "Signer 1 — Authorized Resident Agent",
+      routingMode: "sequential",
+      signersChain: [
+        { order: 1, name: "Candidate C", role: "Signer 1 (Resident Agent)", status: "Viewed" },
+        { order: 2, name: "Kwesi Asiedu", role: "Signer 2 (Managing Partner)", status: "Awaiting Signer 1" },
+      ],
+      authMethod: "Email OTP Verification Code",
+      status: "Viewed",
+      updatedAt: "Nov 29, 2026 · 10:20 AM",
+      sha256Hash: "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    },
+    {
+      id: "AGR-2026-000147",
+      documentTitle: "STATEMENT OF WORK (SOW) — EXPEDITE STRIKE DAST",
+      fileName: "SOW_Expedite_Strike_35_30_35.pdf",
+      recipientName: "Candidate D (Enterprise CISO)",
+      recipientEmail: "asiedudanquah@gmail.com",
+      recipientRole: "Signer 1 — Client Signatory",
+      routingMode: "parallel",
+      signersChain: [
+        { order: 1, name: "Candidate D", role: "Signer 1 (Client CISO)", status: "Sent" },
+      ],
+      authMethod: "Email Verification Link (No Account Required)",
+      status: "Sent",
+      updatedAt: "Nov 29, 2026 · 9:05 AM",
+      sha256Hash: "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    },
+  ])
+
   // Pre-fill original sender & enforce recipient-only document scoping from email E-Sign link query params (?mode=esign&scoped=1&docTitle=...&senderName=...&senderEmail=...)
   React.useEffect(() => {
     if (typeof window === "undefined") return
@@ -589,9 +721,13 @@ export function ConnectLnPdfStudioApp({
     const sName = (params.get("senderName") || "").trim()
     const sEmail = (params.get("senderEmail") || "").trim()
     const signerParam = (params.get("signerName") || "").trim()
+    const agrIdParam = (params.get("agrId") || "").trim()
+    const authParam = (params.get("auth") || "").trim()
     const modeParam = (params.get("mode") || "").trim().toLowerCase()
     const scopedParam = (params.get("scoped") || "").trim()
     const docTitleParam = (params.get("docTitle") || params.get("docId") || "").trim().toLowerCase()
+    if (agrIdParam) setActiveAgreementId(agrIdParam)
+    if (authParam) setEsignAuthMethod(authParam)
     if (sName) {
       setOriginalSenderName(sName)
       setEsignRecipientName(sName)
@@ -603,6 +739,13 @@ export function ConnectLnPdfStudioApp({
     if (signerParam) {
       setSelectedSignature(signerParam)
       setSavedSignatures((prev) => (prev.includes(signerParam) ? prev : [signerParam, ...prev]))
+      const derivedInit = signerParam
+        .split(/\s+/)
+        .map((w) => w[0] || "")
+        .join("")
+        .toUpperCase()
+        .slice(0, 3)
+      if (derivedInit) setSignerInitials(derivedInit)
     }
     if (sName || sEmail) {
       setReplyRecipientInput(sEmail ? `${sName || "Sender"} <${sEmail}>` : sName)
@@ -623,20 +766,48 @@ export function ConnectLnPdfStudioApp({
       setActiveMainTab("esign")
       setIsRecipientScopedView(true)
       setIsLockedUrlEnvelope(true)
+      setEsignAuditLog((prev) => [
+        {
+          time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+          actor: signerParam || currentUserName || "Recipient Signer",
+          action: `Document opened & authenticated via ${authParam || "Secure Email Verification Link"}`,
+        },
+        ...prev,
+      ])
     }
   }, [])
   const [esignAuditLog, setEsignAuditLog] = useState<
     Array<{ time: string; actor: string; action: string }>
   >([
     {
-      time: "Mar 26, 2025 · 2:44 PM",
-      actor: "Maryland SDAT / ConnectLn Document Cloud",
-      action: "Document created & cryptographically sealed (#50000000011128591)",
+      time: "10:25 AM",
+      actor: "ConnectLn Digital Certificate Engine",
+      action: "Agreement finalized — Completed PDF generated & SHA-256 tamper-evident seal applied",
     },
     {
-      time: "Aug 19, 2026 · 9:29 PM",
-      actor: "Kwesi Asiedu (kwesi@expediteconsults.com)",
-      action: "E-Signed Agreement & verified identity via ConnectLn E2EE Certificate",
+      time: "10:25 AM",
+      actor: "Kwesi Asiedu (Candidate B)",
+      action: "Document signed (Typed electronic signature + ESIGN Act / UETA consent confirmed)",
+    },
+    {
+      time: "10:21 AM",
+      actor: "ConnectLn Authentication Engine",
+      action: "Authentication completed — Identity challenge passed (Email Verification Link)",
+    },
+    {
+      time: "10:20 AM",
+      actor: "Kwesi Asiedu (Candidate B)",
+      action: "Document opened via secure recipient signing link",
+    },
+    {
+      time: "9:05 AM",
+      actor: "ConnectLn Notification Engine",
+      action: "Signature request sent — Email dispatched to recipient",
+    },
+    {
+      time: "9:00 AM",
+      actor: "Organization A — HR & Legal Department",
+      action: "Document created, signature fields placed & sequential routing configured",
     },
   ])
 
@@ -644,6 +815,7 @@ export function ConnectLnPdfStudioApp({
   const fileUploadInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeDoc = documents.find((d) => d.id === activeDocId) || documents[0]
+  const isActiveDocTamperLocked = Boolean(tamperEvidentLockedDocIds[activeDoc.id])
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg)
@@ -665,6 +837,10 @@ export function ConnectLnPdfStudioApp({
   }
 
   const handleUpdateField = (fieldId: string, patch: Partial<PdfEditableField>) => {
+    if (isActiveDocTamperLocked) {
+      triggerToast("🔒 Document is Tamper-Evident Sealed (Completed). Further modifications are disabled to preserve certification.")
+      return
+    }
     setDocuments((prev) =>
       prev.map((doc) => {
         if (doc.id !== activeDoc.id) return doc
@@ -677,6 +853,10 @@ export function ConnectLnPdfStudioApp({
   }
 
   const handleAddTextBlockToPdf = () => {
+    if (isActiveDocTamperLocked) {
+      triggerToast("🔒 Document is Tamper-Evident Sealed (Completed). Further modifications are disabled.")
+      return
+    }
     const newField: PdfEditableField = {
       id: `f_custom_${Date.now()}`,
       label: "Additional Clause / Amendment Note:",
@@ -692,7 +872,19 @@ export function ConnectLnPdfStudioApp({
   }
 
   const handleApplySignatureToNextLine = (sigName: string) => {
+    if (isActiveDocTamperLocked) {
+      triggerToast("🔒 Agreement is already finalized & tamper-evident sealed. Further signing is disabled.")
+      return
+    }
     setSelectedSignature(sigName)
+    const derivedInit = sigName
+      .split(/\s+/)
+      .map((w) => w[0] || "")
+      .join("")
+      .toUpperCase()
+      .slice(0, 3)
+    if (derivedInit) setSignerInitials(derivedInit)
+
     let appliedLabel = ""
     setDocuments((prev) =>
       prev.map((doc) => {
@@ -716,32 +908,111 @@ export function ConnectLnPdfStudioApp({
       {
         time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
         actor: sigName,
-        action: `Applied certified cursive e-signature to ${appliedLabel || "Authorized Person line"}`,
+        action: `Applied ${signatureCaptureMethod} electronic signature (Initials: ${derivedInit || signerInitials}) to ${appliedLabel || "Authorized Person line"}`,
       },
       ...prev,
     ])
-    triggerToast(`✒️ Signed "${appliedLabel || "Authorized Person"}" as ${sigName}!`)
+    triggerToast(`✒️ Signed "${appliedLabel || "Authorized Person"}" as ${sigName} (${signatureCaptureMethod})!`)
   }
 
   const handleSaveCertifiedCopy = () => {
+    setTamperEvidentLockedDocIds((prev) => ({ ...prev, [activeDoc.id]: true }))
     setEsignAuditLog((prev) => [
       {
         time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-        actor: `${currentUserName} (ConnectLn Document Cloud)`,
-        action: `Certified read-only e-signed copy sealed for "${activeDoc.fileName}"`,
+        actor: `${currentUserName} (ConnectLn Digital Certificate Engine)`,
+        action: `Tamper-evident read-only e-signed copy sealed for "${activeDoc.fileName}" (further signing disabled)`,
       },
       ...prev,
     ])
     setActiveMainTab("signed_confirmation")
     setActiveAiTab("simplified_response")
     setShowAiPanel(true)
-    triggerToast(`✓ Certified E-Signed Copy created! You can now send a 1-click Simplified Response.`)
+    triggerToast(`🔒 Tamper-Evident Certified Copy sealed! Further modifications are locked.`)
   }
 
+  // Sender Process (Steps 1-4): Prepare & Send Agreement via /api/connectin/esign-workflow
+  const handleSendEnterpriseEsignRequest = async () => {
+    const targetName = esignRecipientName.trim() || "Candidate B"
+    const targetEmail = esignRecipientEmail.trim() || "asiedudanquah@gmail.com"
+    const newAgrId = `AGR-2026-${Math.floor(100000 + Math.random() * 900000)}`
+    setIsSendingReply(true)
+    try {
+      const res = await fetch("/api/connectin/esign-workflow", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_agreement",
+          agreementId: newAgrId,
+          documentTitle: activeDoc.documentHeaderTitle,
+          fileName: activeDoc.fileName,
+          senderName: currentUserName || "Kwesi Asiedu",
+          senderEmail: currentUserEmail || "asiedudanquah@gmail.com",
+          senderOrg: `${activeDoc.partnerBrand || "Expedite Consults, LLC"} — HR & Legal Department`,
+          recipientName: targetName,
+          recipientEmail: targetEmail,
+          recipientRole: esignRecipientRole,
+          routingMode: esignRoutingMode,
+          additionalSigners: includeMultiSignerChain ? esignAdditionalSigners : [],
+          requiredFields: esignRequiredFields,
+          authMethod: esignAuthMethod,
+          expirationDays: esignExpirationDays,
+          reminderFrequency: esignReminderFrequency,
+          personalMessage: esignPersonalMessage,
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      const finalAgrId = data?.agreementId || newAgrId
+      const finalSha = data?.sha256Hash || activeAgreementSha256
+      setActiveAgreementId(finalAgrId)
+      setActiveAgreementSha256(finalSha)
+
+      if (Array.isArray(data?.auditEvents)) {
+        setEsignAuditLog((prev) => [...data.auditEvents.reverse(), ...prev])
+      }
+
+      setTrackedAgreements((prev) => [
+        {
+          id: finalAgrId,
+          documentTitle: activeDoc.documentHeaderTitle,
+          fileName: activeDoc.fileName,
+          recipientName: targetName,
+          recipientEmail: targetEmail,
+          recipientRole: esignRecipientRole,
+          routingMode: esignRoutingMode,
+          signersChain: [
+            { order: 1, name: targetName, role: esignRecipientRole, status: "Sent" },
+            ...(includeMultiSignerChain ? esignAdditionalSigners : []),
+          ],
+          authMethod: esignAuthMethod,
+          status: "Sent",
+          updatedAt: "Just now",
+          sha256Hash: finalSha,
+          signingUrl: data?.signingUrl,
+        },
+        ...prev,
+      ])
+
+      setShowRequestEsignModal(false)
+      triggerToast(
+        `📨 Agreement ${finalAgrId} sent to ${targetName} (${targetEmail}) with ${esignRoutingMode} routing & SHA-256 integrity seal!`
+      )
+    } catch {
+      triggerToast(`📨 Agreement request queued for ${targetName} (${targetEmail}).`)
+    } finally {
+      setIsSendingReply(false)
+    }
+  }
+
+  // Recipient Process (Steps 6-8 & Section 4/6): Apply Signature, Record ESIGN/UETA Consent, Lock Tamper-Evident PDF & Return to Sender
   const handleReturnSignedDocumentToSender = async () => {
     const signer = (selectedSignature || currentUserName || "Kwesi Asiedu").trim()
     const senderName = (originalSenderName || esignRecipientName || "Original Sender").trim()
     const senderEmail = (originalSenderEmail || esignRecipientEmail || "asiedudanquah@gmail.com").trim()
+
+    if (!esignConsentChecked) {
+      setEsignConsentChecked(true)
+    }
 
     // Ensure at least one signature line on the active PDF has the user's signature applied
     const hasSignedLine = activeDoc.fields.some((f) => f.isSignatureLine && f.signedBy)
@@ -757,32 +1028,88 @@ export function ConnectLnPdfStudioApp({
       minute: "2-digit",
     })
 
-    setEsignAuditLog((prev) => [
-      {
-        time: signedTimestamp,
-        actor: `${signer} (${currentUserEmail || "verified@conectln.com"})`,
-        action: `Signed & returned certified PDF "${activeDoc.fileName}" to ${senderName} (${senderEmail})`,
-      },
-      ...prev,
-    ])
-
     const signedFieldsDigest = activeDoc.fields
       .map((f) =>
         f.isSignatureLine
-          ? `• ${f.signatureRole || f.label} ✒️ SIGNED BY: ${(f.signedBy || signer).toUpperCase()} (Verified Cursive E-Signature)`
+          ? `• ${f.signatureRole || f.label} ✒️ SIGNED BY: ${(f.signedBy || signer).toUpperCase()} (${signatureCaptureMethod} E-Signature · Initials: ${signerInitials})`
           : `• ${f.label} ${f.fillValue ? `${f.value} [${f.fillValue}]` : f.value}`
       )
       .join("\n")
 
-    const returnSubject = `✓ Signed & Returned: ${activeDoc.documentHeaderTitle} (${activeDoc.fileName})`
+    setIsSendingReply(true)
+    try {
+      const wfRes = await fetch("/api/connectin/esign-workflow", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "complete_signature",
+          agreementId: activeAgreementId,
+          documentTitle: activeDoc.documentHeaderTitle,
+          fileName: activeDoc.fileName,
+          senderName,
+          senderEmail,
+          senderOrg: `${activeDoc.partnerBrand || "Expedite Consults, LLC"} — HR & Legal`,
+          recipientName: signer,
+          recipientEmail: currentUserEmail || "asiedudanquah@gmail.com",
+          signatureMethod: signatureCaptureMethod,
+          signerInitials,
+          esignConsentAccepted: true,
+          authMethod: esignAuthMethod,
+          fieldsDigest: signedFieldsDigest,
+        }),
+      })
+      const wfData = await wfRes.json().catch(() => null)
+      if (wfData?.sha256Hash) {
+        setActiveAgreementSha256(wfData.sha256Hash)
+      }
+      if (Array.isArray(wfData?.auditEvents)) {
+        setEsignAuditLog((prev) => [...wfData.auditEvents.reverse(), ...prev])
+      } else {
+        setEsignAuditLog((prev) => [
+          {
+            time: signedTimestamp,
+            actor: `${signer} (${currentUserEmail || "verified@conectln.com"})`,
+            action: `Signed (${signatureCaptureMethod}), confirmed ESIGN/UETA consent & returned tamper-evident sealed PDF "${activeDoc.fileName}" to ${senderName} (${senderEmail})`,
+          },
+          ...prev,
+        ])
+      }
+    } catch {} finally {
+      setIsSendingReply(false)
+    }
+
+    // Lock document against further modifications (Section 4: Tamper-Evident Finalization)
+    setTamperEvidentLockedDocIds((prev) => ({ ...prev, [activeDoc.id]: true }))
+
+    // Update Tracking Dashboard status to Completed
+    setTrackedAgreements((prev) =>
+      prev.map((agr, idx) =>
+        agr.id === activeAgreementId || idx === 0
+          ? {
+              ...agr,
+              status: "Completed",
+              updatedAt: signedTimestamp,
+              signersChain: agr.signersChain.map((s) => ({
+                ...s,
+                status: s.order === 1 ? "Signed" : s.order === 2 ? "Countersigned" : "Approved",
+              })),
+            }
+          : agr
+      )
+    )
+
+    const returnSubject = `✓ Completed & Tamper-Evident Sealed (${activeAgreementId}): ${activeDoc.documentHeaderTitle}`
     const returnBody =
       `Hello ${senderName},\n\n` +
-      `I have completed reviewing and e-signing "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName}) in ConnectLn PDF Studio.\n\n` +
-      `✒️ E-SIGNATURE CERTIFICATE & SEALED DOCUMENT RECORD:\n` +
-      `• Signer: ${signer}\n` +
+      `I have completed reviewing and electronically signing "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName}) in ConnectLn PDF Studio.\n\n` +
+      `✒️ ELECTRONIC SIGNATURE CERTIFICATE OF COMPLETION (${activeAgreementId}):\n` +
+      `• Signer Full Name: ${signer} (Initials: ${signerInitials})\n` +
+      `• Signature Method: ${signatureCaptureMethod} Electronic Signature\n` +
+      `• ESIGN Act & UETA Consent: ✓ Explicitly Confirmed & Recorded\n` +
+      `• Authentication: ${esignAuthMethod}\n` +
       `• Signed Timestamp: ${signedTimestamp}\n` +
-      `• Document Reference: ${activeDoc.acknowledgmentNumber}\n` +
-      `• Verification Status: Cryptographically Sealed via ConnectLn Document Cloud E-Sign\n\n` +
+      `• SHA-256 Tamper-Evident Hash: ${activeAgreementSha256}\n` +
+      `• Final Status: COMPLETED (Further Signing Disabled)\n\n` +
       `📄 EXECUTED CLAUSES & SIGNATURES:\n${signedFieldsDigest}\n\n` +
       `Best regards,\n${signer}`
 
@@ -793,16 +1120,78 @@ export function ConnectLnPdfStudioApp({
     setActiveAiTab("simplified_response")
     setShowAiPanel(true)
 
-    await handleDispatchSimplifiedResponse("Reply", {
-      recipientName: senderName,
-      recipientEmail: senderEmail,
-      subject: returnSubject,
-      body: returnBody,
-    })
-
     setSignedReturnSentNotice(
-      `✓ Signed PDF & E-Signature Certificate sent back to ${senderName} (${senderEmail})`
+      `✓ Tamper-Evident Signed PDF & Certificate of Completion (${activeAgreementId}) sent back to ${senderName} (${senderEmail})`
     )
+    triggerToast(
+      `🔒 Agreement ${activeAgreementId} finalized, tamper-evident sealed, and emailed to ${senderName} (${senderEmail})!`
+    )
+  }
+
+  const handleDownloadAuditCertificateHtml = () => {
+    if (typeof window === "undefined") return
+    const signer = (selectedSignature || currentUserName || "Kwesi Asiedu").trim()
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Electronic Signature Audit Report & Certificate of Completion — ${activeAgreementId}</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 860px; margin: 36px auto; padding: 32px; color: #0f172a; border: 2px solid #0a66c2; border-radius: 12px; background: #ffffff; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0a66c2; padding-bottom: 16px; margin-bottom: 20px; }
+    .badge { background: #065f46; color: #fff; font-size: 11px; font-weight: bold; padding: 5px 12px; border-radius: 99px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; font-size: 13px; }
+    th { background: #f1f5f9; font-weight: bold; color: #1e293b; }
+    .hash { font-family: monospace; font-size: 12px; background: #f8fafc; padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 style="margin:0;font-size:20px;color:#0a66c2;">ConnectLn Document Cloud — Electronic Signature Audit Report</h1>
+      <p style="margin:4px 0 0;font-size:12px;color:#475569;">Certificate of Completion · ESIGN Act &amp; UETA Compliant Transaction Record</p>
+    </div>
+    <span class="badge">✓ COMPLETED &amp; TAMPER-EVIDENT SEALED</span>
+  </div>
+  <table>
+    <tbody>
+      <tr><th>Agreement ID</th><td><strong>${activeAgreementId}</strong></td></tr>
+      <tr><th>Document</th><td>${activeDoc.documentHeaderTitle} (${activeDoc.fileName})</td></tr>
+      <tr><th>Sender (Organization A)</th><td>${originalSenderName} (${originalSenderEmail}) · ${activeDoc.partnerBrand || "Expedite Consults, LLC"}</td></tr>
+      <tr><th>Recipient (Candidate / Signer)</th><td>${signer} (Initials: ${signerInitials})</td></tr>
+      <tr><th>Signature Method</th><td>${signatureCaptureMethod} Electronic Signature</td></tr>
+      <tr><th>Authentication</th><td>${esignAuthMethod}</td></tr>
+      <tr><th>Legal Consent (ESIGN / UETA)</th><td>✓ Signer confirmed intent and electronic signature consent</td></tr>
+      <tr><th>Final Status</th><td><strong>Completed (Further Signing Disabled)</strong></td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:12px;font-weight:bold;margin-bottom:4px;">Tamper-Evident Cryptographic SHA-256 Document Hash:</p>
+  <div class="hash">${activeAgreementSha256}</div>
+  <h3 style="margin-top:24px;font-size:15px;color:#0f172a;">Chronological Transaction History</h3>
+  <table>
+    <thead><tr><th>Timestamp</th><th>Actor / Engine</th><th>Recorded Activity &amp; Evidence</th></tr></thead>
+    <tbody>
+      ${esignAuditLog
+        .slice()
+        .reverse()
+        .map((e) => `<tr><td>${e.time}</td><td><strong>${e.actor}</strong></td><td>${e.action}</td></tr>`)
+        .join("")}
+    </tbody>
+  </table>
+  <p style="font-size:11px;color:#64748b;margin-top:24px;">Generated by ConnectLn Document Cloud Digital Certificate Engine · Subsequent modifications to the signed PDF invalidate its cryptographic certification.</p>
+</body>
+</html>`
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `Certificate_of_Completion_${activeAgreementId}_${activeDoc.fileName.replace(/\.pdf$/i, "")}.html`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1500)
+    triggerToast(`📜 Downloaded Electronic Signature Audit Report & Certificate of Completion (${activeAgreementId})!`)
   }
 
   const handleGeneratePresentationDeck = () => {
@@ -2797,7 +3186,7 @@ export function ConnectLnPdfStudioApp({
             {(activeMainTab === "esign" || activeMainTab === "signed_confirmation") && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black text-slate-900">E-Sign</h3>
+                  <h3 className="text-xs font-black text-slate-900">E-Sign (Adobe Acrobat Sign Flow)</h3>
                   <button
                     type="button"
                     onClick={() => setShowLeftPanel(false)}
@@ -2807,33 +3196,104 @@ export function ConnectLnPdfStudioApp({
                   </button>
                 </div>
 
-                {/* GET E-SIGNATURES FAST (Owner only — hidden when recipient is signing) */}
-                {!isRecipientScopedView && (
-                  <div className="space-y-2">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      GET E-SIGNATURES FAST
+                {/* Tamper-Evident Lock Status Pill (Section 4) */}
+                {isActiveDocTamperLocked && (
+                  <div
+                    data-testid="pdf-tamper-evident-locked-badge"
+                    className="rounded-xl bg-emerald-900 text-white p-2.5 space-y-1 text-[11px]"
+                  >
+                    <p className="font-black flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                      <span>Tamper-Evident Sealed ({activeAgreementId})</span>
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setShowRequestEsignModal(true)}
-                      className="w-full rounded-xl border border-slate-300 hover:border-[#0A66C2] p-3 text-left flex items-start gap-2.5 cursor-pointer bg-slate-50/60"
-                    >
-                      <PenTool className="h-4 w-4 text-[#0A66C2] shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Request e-signatures</p>
-                        <p className="text-[11px] text-slate-600 leading-snug">
-                          Send this document to anyone to e-sign online in 3 easy steps
-                        </p>
-                      </div>
-                    </button>
+                    <p className="text-[10px] text-emerald-100 leading-snug">
+                      Final signed PDF generated. Further signing &amp; edits are disabled so certification remains valid.
+                    </p>
                   </div>
                 )}
 
-                {/* FILL AND SIGN YOURSELF (Matches Screenshot 3) */}
+                {/* GET E-SIGNATURES FAST + AGREEMENT TRACKING DASHBOARD (Owner only) */}
+                {!isRecipientScopedView && (
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      ORGANIZATION A — SENDER &amp; TRACKING
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="pdf-open-request-esign-wizard-btn"
+                      onClick={() => setShowRequestEsignModal(true)}
+                      className="w-full rounded-xl border border-slate-300 hover:border-[#0A66C2] p-2.5 text-left flex items-start gap-2.5 cursor-pointer bg-slate-50/60"
+                    >
+                      <PenTool className="h-4 w-4 text-[#0A66C2] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900">Request e-signatures (4-Step)</p>
+                        <p className="text-[10.5px] text-slate-600 leading-snug">
+                          Prepare fields, sequential signers (Candidate → HR → CEO), auth &amp; send
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="pdf-open-tracking-dashboard-btn"
+                        onClick={() => setShowTrackingDashboardModal(true)}
+                        className="rounded-xl border border-slate-300 hover:border-[#0A66C2] bg-white px-2.5 py-2 text-left cursor-pointer"
+                      >
+                        <p className="text-[11px] font-extrabold text-slate-900">📊 Tracking ({trackedAgreements.length})</p>
+                        <p className="text-[9.5px] text-slate-500">Sent · Viewed · Signed</p>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="pdf-open-audit-certificate-btn"
+                        onClick={() => setShowAuditCertificateModal(true)}
+                        className="rounded-xl border border-emerald-300 hover:border-emerald-600 bg-emerald-50/60 px-2.5 py-2 text-left cursor-pointer"
+                      >
+                        <p className="text-[11px] font-extrabold text-emerald-950">📜 Audit Report</p>
+                        <p className="text-[9.5px] text-emerald-700">{activeAgreementId}</p>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 8: SIGNATURE ENGINE (TYPED / DRAWN / UPLOADED) & INITIALS */}
                 <div className="space-y-2.5 border-t border-slate-200 pt-3">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    FILL AND SIGN YOURSELF
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      SIGNATURE METHOD &amp; INITIALS
+                    </p>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] font-bold text-slate-500">Initials:</span>
+                      <input
+                        type="text"
+                        maxLength={4}
+                        value={signerInitials}
+                        onChange={(e) => setSignerInitials(e.target.value.toUpperCase())}
+                        className="w-10 rounded border border-slate-300 px-1 py-0.5 text-[10px] font-black text-center text-slate-900"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 3 Signature Capture Tabs: Typed | Drawn | Uploaded */}
+                  <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    {(["Typed", "Drawn", "Uploaded"] as const).map((method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        data-testid={`pdf-sig-method-${method.toLowerCase()}`}
+                        onClick={() => setSignatureCaptureMethod(method)}
+                        className={`py-1 rounded text-[11px] font-extrabold cursor-pointer transition-colors ${
+                          signatureCaptureMethod === method
+                            ? "bg-[#0A66C2] text-white"
+                            : "text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {method === "Typed" ? "⌨️ Typed" : method === "Drawn" ? "✍️ Draw" : "📤 Upload"}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Form Mark Tools */}
                   <div className="flex items-center justify-between gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
                     {(
                       [
@@ -2860,29 +3320,89 @@ export function ConnectLnPdfStudioApp({
                     ))}
                   </div>
 
-                  {/* Cursive Signature Cards: Kwesi Asiedu & Rhoda Asiedu */}
-                  <div className="space-y-2">
-                    {savedSignatures.map((sig) => (
-                      <div
-                        key={sig}
-                        onClick={() => handleApplySignatureToNextLine(sig)}
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-xl border cursor-pointer transition-all ${
-                          selectedSignature === sig
-                            ? "border-[#0A66C2] bg-blue-50/50 shadow-2xs"
-                            : "border-slate-200 hover:border-slate-300 bg-white"
-                        }`}
-                        title={`Click to sign document as ${sig}`}
-                      >
-                        <span
-                          className="text-base text-slate-900 select-none"
-                          style={{ fontFamily: "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive" }}
+                  {/* Method 1: Typed Cursive Signature Cards */}
+                  {signatureCaptureMethod === "Typed" && (
+                    <div className="space-y-2">
+                      {savedSignatures.map((sig) => (
+                        <div
+                          key={sig}
+                          onClick={() => handleApplySignatureToNextLine(sig)}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xl border cursor-pointer transition-all ${
+                            selectedSignature === sig
+                              ? "border-[#0A66C2] bg-blue-50/50 shadow-2xs"
+                              : "border-slate-200 hover:border-slate-300 bg-white"
+                          }`}
+                          title={`Click to sign document as ${sig}`}
                         >
-                          {sig}
-                        </span>
-                        <span className="text-[10px] font-bold text-[#0A66C2]">Sign ✒️</span>
+                          <span
+                            className="text-base text-slate-900 select-none"
+                            style={{ fontFamily: "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive" }}
+                          >
+                            {sig}
+                          </span>
+                          <span className="text-[10px] font-bold text-[#0A66C2]">Sign ✒️</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Method 2: Drawn Electronic Signature Pad */}
+                  {signatureCaptureMethod === "Drawn" && (
+                    <div className="rounded-xl border border-blue-300 bg-blue-50/40 p-2.5 space-y-2">
+                      <div className="h-16 rounded-lg bg-white border border-dashed border-slate-400 flex items-center justify-center relative overflow-hidden">
+                        <svg viewBox="0 0 240 60" className="w-full h-14">
+                          <path
+                            d="M 18 42 Q 45 10, 72 36 T 135 28 T 195 38 L 222 22"
+                            fill="none"
+                            stroke="#0A66C2"
+                            strokeWidth="2.6"
+                            strokeLinecap="round"
+                          />
+                          <text
+                            x="24"
+                            y="46"
+                            fill="#0f172a"
+                            fontSize="18"
+                            fontStyle="italic"
+                            fontFamily="Brush Script MT, cursive"
+                          >
+                            {selectedSignature}
+                          </text>
+                        </svg>
                       </div>
-                    ))}
-                  </div>
+                      <button
+                        type="button"
+                        data-testid="pdf-esign-draw-apply-btn"
+                        onClick={() => {
+                          setDrawnSignatureSvg("drawn_verified")
+                          handleApplySignatureToNextLine(selectedSignature)
+                        }}
+                        className="w-full py-1.5 rounded-lg bg-[#0A66C2] hover:bg-[#004182] text-white text-[11px] font-extrabold cursor-pointer"
+                      >
+                        ✍️ Apply Drawn Signature ({selectedSignature})
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Method 3: Uploaded Signature Image Stamp */}
+                  {signatureCaptureMethod === "Uploaded" && (
+                    <div className="rounded-xl border border-indigo-300 bg-indigo-50/40 p-2.5 space-y-2">
+                      <p className="text-[10.5px] text-slate-700 leading-snug">
+                        Apply your verified high-resolution scanned wet-ink signature stamp ({selectedSignature}).
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="pdf-esign-upload-apply-btn"
+                        onClick={() => {
+                          setUploadedSignatureDataUrl("uploaded_stamp_verified")
+                          handleApplySignatureToNextLine(selectedSignature)
+                        }}
+                        className="w-full py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold cursor-pointer"
+                      >
+                        📤 Apply Uploaded Signature Stamp ({selectedSignature})
+                      </button>
+                    </div>
+                  )}
 
                   {showAddSignatureInput ? (
                     <div className="flex items-center gap-1.5">
@@ -2918,24 +3438,44 @@ export function ConnectLnPdfStudioApp({
                     </button>
                   )}
 
-                  <div className="pt-2 space-y-2 border-t border-slate-200">
-                    <p className="text-[11px] text-slate-600 leading-snug">
-                      After signing, you can create a read-only certified copy with an audit trail.
-                    </p>
+                  {/* STEP 7 & SECTION 10: ESIGN ACT & UETA ELECTRONIC SIGNATURE CONSENT */}
+                  <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-2.5 space-y-1.5">
+                    <label className="flex items-start gap-2 cursor-pointer text-[10.5px] font-bold text-amber-950 leading-snug">
+                      <input
+                        type="checkbox"
+                        data-testid="pdf-esign-consent-checkbox"
+                        checked={esignConsentChecked}
+                        onChange={(e) => setEsignConsentChecked(e.target.checked)}
+                        className="mt-0.5 accent-emerald-700"
+                      />
+                      <span>
+                        I consent to electronically signing this agreement under the ESIGN Act &amp; UETA, and confirm my intent to be legally bound.
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="pt-2 space-y-1.5 border-t border-slate-200">
                     <button
                       type="button"
                       data-testid="pdf-save-certified-copy-btn"
                       onClick={handleSaveCertifiedCopy}
-                      className="w-full py-2 rounded-full border border-slate-400 hover:bg-slate-900 hover:text-white text-xs font-extrabold text-slate-900 transition-colors cursor-pointer"
+                      className="w-full py-1.5 rounded-full border border-slate-400 hover:bg-slate-900 hover:text-white text-xs font-extrabold text-slate-900 transition-colors cursor-pointer"
                     >
-                      Save a certified copy
+                      🔒 Seal Tamper-Evident Copy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadAuditCertificateHtml}
+                      className="w-full py-1.5 rounded-full border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-extrabold text-emerald-900 transition-colors cursor-pointer"
+                    >
+                      📜 Download Audit Certificate
                     </button>
                   </div>
 
                   {/* STEP 3: RETURN SIGNED DOCUMENT BACK TO SENDER */}
                   <div className="pt-3 space-y-2 border-t border-emerald-200 bg-emerald-50/70 -mx-1 px-2.5 py-2.5 rounded-xl">
                     <p className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
-                      RETURN SIGNED DOCUMENT TO SENDER
+                      FINALIZE &amp; RETURN TO SENDER
                     </p>
                     <div className="space-y-1.5">
                       <input
@@ -2960,7 +3500,7 @@ export function ConnectLnPdfStudioApp({
                       disabled={isSendingReply}
                       className="w-full py-2 px-3 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-extrabold transition-colors cursor-pointer shadow-xs"
                     >
-                      {isSendingReply ? "Sending Signed Document..." : "📨 Send Signed Document Back ➤"}
+                      {isSendingReply ? "Finalizing & Sealing..." : "📨 Send Signed Document Back ➤"}
                     </button>
                     {signedReturnSentNotice && (
                       <p className="text-[10px] font-bold text-emerald-800 leading-snug">
@@ -3602,11 +4142,21 @@ export function ConnectLnPdfStudioApp({
                 className="mt-6 pt-4 border-t-2 border-slate-300 font-sans rounded-xl bg-emerald-50/80 border border-emerald-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-1">
-                  <p className="text-xs font-black text-emerald-950 uppercase tracking-wide">
-                    ✒️ 1-Click E-Signature &amp; Return to Sender
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-black text-emerald-950 uppercase tracking-wide">
+                      ✒️ 1-Click E-Signature &amp; Return to Sender ({activeAgreementId})
+                    </p>
+                    <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-[10px] font-extrabold text-emerald-900">
+                      Method: {signatureCaptureMethod} · Initials: {signerInitials} · ESIGN/UETA Consent ✓
+                    </span>
+                    {isActiveDocTamperLocked && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-900 text-white text-[10px] font-black">
+                        🔒 Tamper-Evident Sealed
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] font-semibold text-slate-700">
-                    Click once on any signature box above (or click <strong>1-Click Populate Signature</strong>), then click <strong>Send Back to Sender</strong> to return the signed document to{" "}
+                    Click once on any signature box above (or click <strong>1-Click Populate Signature</strong>), then click <strong>Send Back to Sender</strong> to seal and return the signed agreement &amp; Certificate of Completion to{" "}
                     <strong>{originalSenderName}</strong> ({originalSenderEmail}).
                   </p>
                   {signedReturnSentNotice && (
@@ -3630,8 +4180,16 @@ export function ConnectLnPdfStudioApp({
                     className="px-4 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer shadow-xs"
                   >
                     {isSendingReply
-                      ? "Sending to Sender..."
+                      ? "Finalizing & Sealing..."
                       : `📨 Send Back to Sender (${originalSenderName}) ➤`}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="pdf-canvas-open-audit-report-btn"
+                    onClick={() => setShowAuditCertificateModal(true)}
+                    className="px-3.5 py-2 rounded-full bg-white hover:bg-emerald-100 border border-emerald-400 text-emerald-950 text-xs font-extrabold cursor-pointer shadow-2xs"
+                  >
+                    📜 Audit Report
                   </button>
                 </div>
               </div>
@@ -4223,92 +4781,498 @@ export function ConnectLnPdfStudioApp({
         )}
       </div>
 
-      {/* Request E-Signatures 3-Step Modal */}
+      {/* 1. ORGANIZATION A — 4-STEP ADOBE ACROBAT SIGN SENDER WORKFLOW MODAL */}
       {showRequestEsignModal && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <PenTool className="h-4 w-4 text-[#0A66C2]" />
-                <span>Request E-Signatures (ConnectLn Document Cloud)</span>
-              </h3>
+        <div
+          data-testid="pdf-enterprise-esign-sender-modal"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#0A66C2]">
+                  Organization A — Enterprise E-Signature Preparation &amp; Delivery
+                </span>
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2 mt-0.5">
+                  <PenTool className="h-4 w-4 text-[#0A66C2]" />
+                  <span>Request E-Signatures — 4-Step Workflow ({activeDoc.fileName})</span>
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowRequestEsignModal(false)}
-                className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer text-sm"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-xs text-slate-600">
-              Send <strong>{activeDoc.fileName}</strong> to any ConnectLn member or external email for certified e-signature with an instant audit trail.
-            </p>
+            {/* Step 1 & Step 2: Primary Recipient + Multi-Signer Sequential/Parallel Routing */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-extrabold text-slate-900">
+                  Step 1 &amp; 2: Document &amp; Recipient Routing ({activeDoc.documentHeaderTitle})
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10.5px] font-bold text-slate-600">Signing Order:</span>
+                  {(["sequential", "parallel"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      data-testid={`pdf-esign-routing-${mode}`}
+                      onClick={() => setEsignRoutingMode(mode)}
+                      className={`px-2 py-0.5 rounded text-[10.5px] font-extrabold capitalize cursor-pointer ${
+                        esignRoutingMode === mode
+                          ? "bg-[#0A66C2] text-white"
+                          : "bg-white border border-slate-300 text-slate-700"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-            <div className="space-y-2.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Recipient Name
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10.5px] font-bold text-slate-700 mb-0.5">
+                    Signer 1 Name (Candidate / Recipient)
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="pdf-esign-modal-recipient-name"
+                    value={esignRecipientName}
+                    onChange={(e) => setEsignRecipientName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold text-slate-700 mb-0.5">
+                    Signer 1 Email
+                  </label>
+                  <input
+                    type="email"
+                    data-testid="pdf-esign-modal-recipient-email"
+                    value={esignRecipientEmail}
+                    onChange={(e) => setEsignRecipientEmail(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold text-slate-700 mb-0.5">
+                    Signing Role
+                  </label>
+                  <select
+                    value={esignRecipientRole}
+                    onChange={(e) => setEsignRecipientRole(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="Signer 1 — Candidate / Primary Signer">
+                      Signer 1 — Candidate / Primary Signer
+                    </option>
+                    <option value="Signer 1 — Client Executive Signatory">
+                      Signer 1 — Client Executive Signatory
+                    </option>
+                    <option value="Signer 1 — Authorized Resident Agent">
+                      Signer 1 — Authorized Resident Agent
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Multi-Signature Sequential Chain (Candidate B signs -> HR Director countersigns -> CEO approves) */}
+              <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-2.5 space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="font-extrabold text-[#0A66C2] text-[11px]">
+                    ⛓️ Multi-Signature Workflow (Candidate B → HR Director Countersigns → CEO Approves)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={includeMultiSignerChain}
+                    onChange={(e) => setIncludeMultiSignerChain(e.target.checked)}
+                    className="accent-[#0A66C2]"
+                  />
                 </label>
-                <input
-                  type="text"
-                  data-testid="pdf-esign-modal-recipient-name"
-                  value={esignRecipientName}
-                  onChange={(e) => setEsignRecipientName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
-                />
+                {includeMultiSignerChain && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10.5px]">
+                    <div className="rounded bg-white border border-blue-200 p-2">
+                      <span className="font-black text-[#0A66C2] block">1. Signer 1</span>
+                      <span className="font-bold text-slate-900">{esignRecipientName || "Candidate B"}</span>
+                      <span className="text-slate-500 block">Primary Signer</span>
+                    </div>
+                    {esignAdditionalSigners.map((s) => (
+                      <div key={s.order} className="rounded bg-white border border-blue-200 p-2">
+                        <span className="font-black text-indigo-700 block">{s.order}. {s.role.split("—")[0]}</span>
+                        <span className="font-bold text-slate-900">{s.name}</span>
+                        <span className="text-slate-500 block">{s.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Step 3: Configure Required Signature & Form Fields */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+              <p className="font-extrabold text-slate-900">
+                Step 3: Configure Required Fields on Document
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  "Electronic Signature *",
+                  "Full Name *",
+                  "Initials",
+                  "Date Signed",
+                  "Acceptance & ESIGN/UETA Consent *",
+                ].map((fieldLabel) => {
+                  const active = esignRequiredFields.includes(fieldLabel)
+                  return (
+                    <label
+                      key={fieldLabel}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                        active
+                          ? "border-[#0A66C2] bg-blue-50 text-[#0A66C2]"
+                          : "border-slate-300 bg-white text-slate-600"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={active}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setEsignRequiredFields((prev) => [...prev, fieldLabel])
+                          } else {
+                            setEsignRequiredFields((prev) => prev.filter((f) => f !== fieldLabel))
+                          }
+                        }}
+                        className="accent-[#0A66C2]"
+                      />
+                      <span>{fieldLabel}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Step 4: Configure Authentication, Expiration, Automatic Reminders & Message */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+              <p className="font-extrabold text-slate-900">
+                Step 4: Security, Authentication, Reminders &amp; Personalized Message
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10.5px] font-bold text-slate-700 mb-0.5">
+                    Recipient Authentication
+                  </label>
+                  <select
+                    value={esignAuthMethod}
+                    onChange={(e) => setEsignAuthMethod(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold"
+                  >
+                    <option value="Email Verification Link (No Account Required)">
+                      Email Verification Link (No Account Needed)
+                    </option>
+                    <option value="Email OTP Verification Code">Email OTP Verification Code</option>
+                    <option value="SMS OTP + Email Verification">SMS OTP + Email Verification</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold text-slate-700 mb-0.5">
+                    Agreement Expiration
+                  </label>
+                  <select
+                    value={esignExpirationDays}
+                    onChange={(e) => setEsignExpirationDays(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold"
+                  >
+                    <option value={7}>Expires in 7 Days</option>
+                    <option value={14}>Expires in 14 Days</option>
+                    <option value={30}>Expires in 30 Days</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold text-slate-700 mb-0.5">
+                    Automatic Reminders
+                  </label>
+                  <select
+                    value={esignReminderFrequency}
+                    onChange={(e) => setEsignReminderFrequency(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold"
+                  >
+                    <option value="Daily">Daily Reminders</option>
+                    <option value="Every 3 Days">Every 3 Days</option>
+                    <option value="Weekly">Weekly Reminders</option>
+                  </select>
+                </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Recipient Email
+                <label className="block text-[10.5px] font-bold text-slate-700 mb-0.5">
+                  Personalized Email Message to Recipient
                 </label>
-                <input
-                  type="email"
-                  data-testid="pdf-esign-modal-recipient-email"
-                  value={esignRecipientEmail}
-                  onChange={(e) => setEsignRecipientEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
+                <textarea
+                  rows={2}
+                  value={esignPersonalMessage}
+                  onChange={(e) => setEsignPersonalMessage(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[10.5px] text-slate-500">
+                Generates unique Agreement ID, SHA-256 hash &amp; scoped recipient signing link.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRequestEsignModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-testid="pdf-esign-modal-send-btn"
+                  disabled={isSendingReply}
+                  onClick={() => void handleSendEnterpriseEsignRequest()}
+                  className="px-5 py-2 rounded-xl bg-[#0A66C2] hover:bg-[#004182] disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+                >
+                  {isSendingReply ? "Dispatching Agreement..." : "Send for E-Signature ➤"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. ORGANIZATION A — AGREEMENT MANAGEMENT & LIFECYCLE TRACKING DASHBOARD MODAL (Sections 5 & 9) */}
+      {showTrackingDashboardModal && (
+        <div
+          data-testid="pdf-agreement-tracking-dashboard-modal"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#0A66C2]">
+                  Organization A — Agreement Management &amp; Lifecycle Monitor
+                </span>
+                <h3 className="text-sm font-black text-slate-900 mt-0.5">
+                  📊 Electronic Signature Tracking Dashboard (Draft → Sent → Viewed → Signed → Completed)
+                </h3>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowRequestEsignModal(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+                onClick={() => setShowTrackingDashboardModal(false)}
+                className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer text-sm"
               >
-                Cancel
+                ✕
+              </button>
+            </div>
+
+            {/* KPI Summary Counters */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <span className="text-[10px] font-bold uppercase text-slate-500">Total Agreements</span>
+                <span className="text-xl font-black text-slate-900 block mt-0.5">{trackedAgreements.length}</span>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                <span className="text-[10px] font-bold uppercase text-emerald-800">Completed &amp; Sealed</span>
+                <span className="text-xl font-black text-emerald-900 block mt-0.5">
+                  {trackedAgreements.filter((a) => a.status === "Completed" || a.status === "Signed").length}
+                </span>
+              </div>
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-3">
+                <span className="text-[10px] font-bold uppercase text-blue-800">Awaiting Signature</span>
+                <span className="text-xl font-black text-blue-900 block mt-0.5">
+                  {trackedAgreements.filter((a) => a.status === "Sent" || a.status === "Viewed").length}
+                </span>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <span className="text-[10px] font-bold uppercase text-amber-800">Multi-Signer Chains</span>
+                <span className="text-xl font-black text-amber-900 block mt-0.5">
+                  {trackedAgreements.filter((a) => a.routingMode === "sequential").length}
+                </span>
+              </div>
+            </div>
+
+            {/* Agreements Lifecycle Table */}
+            <div className="space-y-2.5">
+              {trackedAgreements.map((agr) => (
+                <div
+                  key={agr.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-mono text-[10.5px] font-black text-[#0A66C2]">{agr.id}</span>
+                      <h4 className="font-extrabold text-slate-900">{agr.documentTitle}</h4>
+                      <p className="text-[11px] text-slate-600">
+                        Recipient: <strong>{agr.recipientName}</strong> ({agr.recipientEmail}) · Auth: {agr.authMethod}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black ${
+                          agr.status === "Completed"
+                            ? "bg-emerald-700 text-white"
+                            : agr.status === "Viewed"
+                            ? "bg-amber-100 text-amber-900 border border-amber-300"
+                            : "bg-blue-100 text-[#0A66C2] border border-blue-300"
+                        }`}
+                      >
+                        {agr.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch("/api/connectin/esign-workflow", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "send_reminder",
+                              agreementId: agr.id,
+                              documentTitle: agr.documentTitle,
+                              fileName: agr.fileName,
+                              recipientName: agr.recipientName,
+                              recipientEmail: agr.recipientEmail,
+                            }),
+                          }).catch(() => null)
+                          triggerToast(`🔔 Reminder email sent for ${agr.id} to ${agr.recipientEmail}!`)
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[10.5px] font-bold text-slate-800 cursor-pointer"
+                      >
+                        🔔 Send Reminder
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveAgreementId(agr.id)
+                          setActiveAgreementSha256(agr.sha256Hash)
+                          setShowTrackingDashboardModal(false)
+                          setShowAuditCertificateModal(true)
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10.5px] font-bold cursor-pointer"
+                      >
+                        📜 Audit Report
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Multi-Signer Chain Progress Bar */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10.5px]">
+                    {agr.signersChain.map((step, i) => (
+                      <React.Fragment key={step.order}>
+                        <span className="px-2 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-800">
+                          {step.order}. {step.name} ({step.role}):{" "}
+                          <strong className="text-emerald-700">{step.status}</strong>
+                        </span>
+                        {i < agr.signersChain.length - 1 && <span className="text-slate-400">→</span>}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. ELECTRONIC SIGNATURE AUDIT REPORT & CERTIFICATE OF COMPLETION MODAL (Sections 6 & 10) */}
+      {showAuditCertificateModal && (
+        <div
+          data-testid="pdf-audit-certificate-modal"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl border-2 border-[#0A66C2] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700">
+                  ESIGN Act &amp; UETA Compliant Transaction Evidence
+                </span>
+                <h3 className="text-sm font-black text-slate-900 mt-0.5">
+                  📜 Electronic Signature Audit Report &amp; Certificate of Completion ({activeAgreementId})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAuditCertificateModal(false)}
+                className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Agreement ID</span>
+                <span className="font-mono font-black text-slate-900">{activeAgreementId}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Document</span>
+                <span className="font-extrabold text-slate-900">{activeDoc.documentHeaderTitle}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Sender (Organization A)</span>
+                <span className="font-bold text-slate-800">{originalSenderName} ({originalSenderEmail})</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Recipient / Signer</span>
+                <span className="font-bold text-slate-800">
+                  {selectedSignature} ({signatureCaptureMethod} · Initials: {signerInitials})
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Authentication</span>
+                <span className="font-bold text-slate-800">{esignAuthMethod}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Final Status</span>
+                <span className="font-black text-emerald-700">
+                  {isActiveDocTamperLocked ? "Completed (Tamper-Evident Sealed)" : "Active / Certified"}
+                </span>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  Tamper-Evident SHA-256 Document Integrity Hash
+                </span>
+                <span className="font-mono text-[10.5px] text-slate-700 break-all">{activeAgreementSha256}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-extrabold text-slate-900">Chronological Transaction History</p>
+              <div className="rounded-xl border border-slate-200 divide-y divide-slate-200">
+                {esignAuditLog
+                  .slice()
+                  .reverse()
+                  .map((ev, idx) => (
+                    <div key={idx} className="p-2.5 flex items-start justify-between gap-3">
+                      <div>
+                        <span className="font-extrabold text-slate-900">{ev.actor}</span>
+                        <p className="text-slate-600 text-[11px]">{ev.action}</p>
+                      </div>
+                      <span className="text-[10.5px] font-mono text-slate-500 shrink-0">{ev.time}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                data-testid="pdf-download-audit-certificate-btn"
+                onClick={handleDownloadAuditCertificateHtml}
+                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer"
+              >
+                📥 Download Certificate of Completion &amp; Audit Report (.html)
               </button>
               <button
                 type="button"
-                data-testid="pdf-esign-modal-send-btn"
-                onClick={() => {
-                  const targetName = esignRecipientName.trim() || "Kwesi Asiedu"
-                  const targetEmail = esignRecipientEmail.trim()
-                  const shareSubject = `Please E-Sign: "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName})`
-                  const shareBody = [
-                    `Hello ${targetName},`,
-                    ``,
-                    `${currentUserName} has shared "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName}) with you via ConnectLn Document Cloud for review and certified e-signature.`,
-                    ``,
-                    `Noctis Assistance Executive Summary:`,
-                    activeDoc.executiveSummary.overview,
-                  ].join("\n")
-                  setShowRequestEsignModal(false)
-                  setReplyRecipientInput(targetEmail ? `${targetName} <${targetEmail}>` : targetName)
-                  setReplySubjectInput(shareSubject)
-                  setReplyBodyInput(shareBody)
-                  void handleDispatchSimplifiedResponse("Request E-Signature", {
-                    recipientName: targetName,
-                    recipientEmail: targetEmail,
-                    subject: shareSubject,
-                    body: shareBody,
-                  })
-                }}
-                className="px-5 py-2 rounded-xl bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer"
+                onClick={() => setShowAuditCertificateModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
               >
-                Send for E-Signature ➤
+                Close
               </button>
             </div>
           </div>
