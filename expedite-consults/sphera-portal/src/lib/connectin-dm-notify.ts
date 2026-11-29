@@ -91,7 +91,7 @@ async function sendEmail(params: {
   const reason = reasonMatch ? reasonMatch[1].trim() : "Scheduled Meeting"
 
   const rsvpBase = `https://conectln.com/api/connectin/meeting-rsvp?host=${encodeURIComponent(senderName)}&invitee=${encodeURIComponent(recipientName)}&msgId=${encodeURIComponent(messageId || "")}&reason=${encodeURIComponent(reason)}`
-  const pdfStudioUrl = `https://conectln.com/connectin?tab=pdfstudio`
+  const pdfStudioUrl = `https://conectln.com/connectin?tab=pdfstudio&mode=esign&senderName=${encodeURIComponent(senderName)}&senderEmail=${encodeURIComponent(validReplyTo || DEFAULT_FROM_EMAIL)}&signerName=${encodeURIComponent(recipientName || "")}&signerEmail=${encodeURIComponent(cleanTo)}`
   const rsvpButtonsHtml = isMeetingInvite
     ? `<div style="margin-top:16px;padding:14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px">
         <p style="margin:0 0 10px 0;font-size:13px;font-weight:700;color:#0f172a">📋 Confirm your attendance (sends your response back to ${esc(senderName)}):</p>

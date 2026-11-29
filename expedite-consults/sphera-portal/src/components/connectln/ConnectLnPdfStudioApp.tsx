@@ -470,8 +470,34 @@ export function ConnectLnPdfStudioApp({
   const [isPlayingPodcast, setIsPlayingPodcast] = useState<boolean>(false)
   const [selectedTranslationLang, setSelectedTranslationLang] = useState<string>("en")
   const [showRequestEsignModal, setShowRequestEsignModal] = useState<boolean>(false)
-  const [esignRecipientEmail, setEsignRecipientEmail] = useState<string>("tanya@netscout.com")
-  const [esignRecipientName, setEsignRecipientName] = useState<string>("Tanya · NetScout HR")
+  const [esignRecipientEmail, setEsignRecipientEmail] = useState<string>("asiedudanquah@gmail.com")
+  const [esignRecipientName, setEsignRecipientName] = useState<string>("Kwesi Asiedu")
+  const [originalSenderName, setOriginalSenderName] = useState<string>("Kwesi Asiedu")
+  const [originalSenderEmail, setOriginalSenderEmail] = useState<string>("asiedudanquah@gmail.com")
+  const [signedReturnSentNotice, setSignedReturnSentNotice] = useState<string | null>(null)
+
+  // Pre-fill original sender from email E-Sign link query params (?tab=pdfstudio&mode=esign&senderName=...&senderEmail=...)
+  React.useEffect(() => {
+    if (typeof window === "undefined") return
+    const params = new URLSearchParams(window.location.search)
+    const sName = (params.get("senderName") || "").trim()
+    const sEmail = (params.get("senderEmail") || "").trim()
+    const modeParam = (params.get("mode") || "").trim().toLowerCase()
+    if (sName) {
+      setOriginalSenderName(sName)
+      setEsignRecipientName(sName)
+    }
+    if (sEmail) {
+      setOriginalSenderEmail(sEmail)
+      setEsignRecipientEmail(sEmail)
+    }
+    if (sName || sEmail) {
+      setReplyRecipientInput(sEmail ? `${sName || "Sender"} <${sEmail}>` : sName)
+    }
+    if (modeParam === "esign") {
+      setActiveMainTab("esign")
+    }
+  }, [])
   const [esignAuditLog, setEsignAuditLog] = useState<
     Array<{ time: string; actor: string; action: string }>
   >([
@@ -583,6 +609,73 @@ export function ConnectLnPdfStudioApp({
     setActiveAiTab("simplified_response")
     setShowAiPanel(true)
     triggerToast(`✓ Certified E-Signed Copy created! You can now send a 1-click Simplified Response.`)
+  }
+
+  const handleReturnSignedDocumentToSender = async () => {
+    const signer = (selectedSignature || currentUserName || "Kwesi Asiedu").trim()
+    const senderName = (originalSenderName || esignRecipientName || "Original Sender").trim()
+    const senderEmail = (originalSenderEmail || esignRecipientEmail || "asiedudanquah@gmail.com").trim()
+
+    // Ensure at least one signature line on the active PDF has the user's signature applied
+    const hasSignedLine = activeDoc.fields.some((f) => f.isSignatureLine && f.signedBy)
+    if (!hasSignedLine) {
+      handleApplySignatureToNextLine(signer)
+    }
+
+    const signedTimestamp = new Date().toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    })
+
+    setEsignAuditLog((prev) => [
+      {
+        time: signedTimestamp,
+        actor: `${signer} (${currentUserEmail || "verified@conectln.com"})`,
+        action: `Signed & returned certified PDF "${activeDoc.fileName}" to ${senderName} (${senderEmail})`,
+      },
+      ...prev,
+    ])
+
+    const signedFieldsDigest = activeDoc.fields
+      .map((f) =>
+        f.isSignatureLine
+          ? `• ${f.signatureRole || f.label} ✒️ SIGNED BY: ${(f.signedBy || signer).toUpperCase()} (Verified Cursive E-Signature)`
+          : `• ${f.label} ${f.fillValue ? `${f.value} [${f.fillValue}]` : f.value}`
+      )
+      .join("\n")
+
+    const returnSubject = `✓ Signed & Returned: ${activeDoc.documentHeaderTitle} (${activeDoc.fileName})`
+    const returnBody =
+      `Hello ${senderName},\n\n` +
+      `I have completed reviewing and e-signing "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName}) in ConnectLn PDF Studio.\n\n` +
+      `✒️ E-SIGNATURE CERTIFICATE & SEALED DOCUMENT RECORD:\n` +
+      `• Signer: ${signer}\n` +
+      `• Signed Timestamp: ${signedTimestamp}\n` +
+      `• Document Reference: ${activeDoc.acknowledgmentNumber}\n` +
+      `• Verification Status: Cryptographically Sealed via ConnectLn Document Cloud E-Sign\n\n` +
+      `📄 EXECUTED CLAUSES & SIGNATURES:\n${signedFieldsDigest}\n\n` +
+      `Best regards,\n${signer}`
+
+    setReplyRecipientInput(senderEmail ? `${senderName} <${senderEmail}>` : senderName)
+    setReplySubjectInput(returnSubject)
+    setReplyBodyInput(returnBody)
+    setActiveMainTab("signed_confirmation")
+    setActiveAiTab("simplified_response")
+    setShowAiPanel(true)
+
+    await handleDispatchSimplifiedResponse("Reply", {
+      recipientName: senderName,
+      recipientEmail: senderEmail,
+      subject: returnSubject,
+      body: returnBody,
+    })
+
+    setSignedReturnSentNotice(
+      `✓ Signed PDF & E-Signature Certificate sent back to ${senderName} (${senderEmail})`
+    )
   }
 
   const handleGeneratePresentationDeck = () => {
@@ -2482,6 +2575,43 @@ export function ConnectLnPdfStudioApp({
                       Save a certified copy
                     </button>
                   </div>
+
+                  {/* STEP 3: RETURN SIGNED DOCUMENT BACK TO SENDER */}
+                  <div className="pt-3 space-y-2 border-t border-emerald-200 bg-emerald-50/70 -mx-1 px-2.5 py-2.5 rounded-xl">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                      RETURN SIGNED DOCUMENT TO SENDER
+                    </p>
+                    <div className="space-y-1.5">
+                      <input
+                        type="text"
+                        value={originalSenderName}
+                        onChange={(e) => setOriginalSenderName(e.target.value)}
+                        placeholder="Sender Name (e.g. Kwesi Asiedu)"
+                        className="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800"
+                      />
+                      <input
+                        type="email"
+                        value={originalSenderEmail}
+                        onChange={(e) => setOriginalSenderEmail(e.target.value)}
+                        placeholder="Sender Email (e.g. sender@email.com)"
+                        className="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="pdf-return-signed-to-sender-btn"
+                      onClick={() => void handleReturnSignedDocumentToSender()}
+                      disabled={isSendingReply}
+                      className="w-full py-2 px-3 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-extrabold transition-colors cursor-pointer shadow-xs"
+                    >
+                      {isSendingReply ? "Sending Signed Document..." : "📨 Send Signed Document Back ➤"}
+                    </button>
+                    {signedReturnSentNotice && (
+                      <p className="text-[10px] font-bold text-emerald-800 leading-snug">
+                        {signedReturnSentNotice}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -2750,7 +2880,7 @@ export function ConnectLnPdfStudioApp({
                     </h3>
                   </div>
 
-                  <div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => setActiveMainTab("esign")}
@@ -2758,6 +2888,45 @@ export function ConnectLnPdfStudioApp({
                     >
                       Open agreement
                     </button>
+                    <button
+                      type="button"
+                      data-testid="pdf-done-signing-return-to-sender-btn"
+                      onClick={() => void handleReturnSignedDocumentToSender()}
+                      disabled={isSendingReply}
+                      className="px-6 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-extrabold shadow-sm cursor-pointer"
+                    >
+                      {isSendingReply
+                        ? "Sending Signed Document..."
+                        : `📨 Send Signed Document Back to ${originalSenderName || "Sender"} ➤`}
+                    </button>
+                  </div>
+
+                  {/* Quick Sender Return Bar inside "You're done signing" card */}
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-left space-y-2">
+                    <p className="text-[11px] font-extrabold text-emerald-900">
+                      Return Certified Signed Copy &amp; Audit Trail To Original Sender:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={originalSenderName}
+                        onChange={(e) => setOriginalSenderName(e.target.value)}
+                        placeholder="Sender Name"
+                        className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                      />
+                      <input
+                        type="email"
+                        value={originalSenderEmail}
+                        onChange={(e) => setOriginalSenderEmail(e.target.value)}
+                        placeholder="Sender Email"
+                        className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                      />
+                    </div>
+                    {signedReturnSentNotice && (
+                      <p className="text-xs font-extrabold text-emerald-800">
+                        {signedReturnSentNotice}
+                      </p>
+                    )}
                   </div>
 
                   <div className="pt-4 border-t border-slate-200 text-left text-xs text-slate-600 leading-relaxed">
