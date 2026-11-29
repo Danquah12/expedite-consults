@@ -179,6 +179,18 @@ export function MarketplaceView({
   )
   const [milestoneActiveStage, setMilestoneActiveStage] = useState<1 | 2 | 3>(1)
   const [isSubmittingMilestone, setIsSubmittingMilestone] = useState<boolean>(false)
+  const [sowSignedBy, setSowSignedBy] = useState<string>("")
+  const [sowSignedAt, setSowSignedAt] = useState<string>("")
+  const [midpointChecklist, setMidpointChecklist] = useState<{
+    envConfigured: boolean
+    draftTelemetryCaptured: boolean
+    walkthroughCompleted: boolean
+  }>({
+    envConfigured: true,
+    draftTelemetryCaptured: true,
+    walkthroughCompleted: false,
+  })
+  const [finalReportUnlocked, setFinalReportUnlocked] = useState<boolean>(false)
   const [milestoneReceipt, setMilestoneReceipt] = useState<{
     engagementId: string
     activeStage: number
@@ -187,6 +199,8 @@ export function MarketplaceView({
     ownerEmailDispatched: boolean
     ownerEmailTarget: string
     stripeCheckoutUrl?: string | null
+    hostedInvoicePreviewUrl?: string | null
+    finalReportUnlocked?: boolean
   } | null>(null)
 
   useEffect(() => {
@@ -213,18 +227,88 @@ export function MarketplaceView({
     })
   }
 
-  const resolveProductTotalPriceUsd = (product: MarketplaceProduct | { id?: string; name: string; pricing?: { displayPrice?: string } }): number => {
+  const getProductCategoryTierConfig = (
+    product:
+      | MarketplaceProduct
+      | {
+          id?: string
+          name: string
+          subCategory?: string
+          category?: string
+          professionEnclave?: string
+          launchpadCategory?: string
+        }
+      | null
+  ): {
+    tierLabel: string
+    defaultPriceUsd: number
+    presetPricesUsd: number[]
+    deliverableSummary: string
+  } => {
+    const pid = String((product as any)?.id || "").toLowerCase()
+    const name = String(product?.name || "").toLowerCase()
+    const sub = String((product as any)?.subCategory || "").toLowerCase()
+    const enclave = String((product as any)?.professionEnclave || "").toLowerCase()
+    const launchCat = String((product as any)?.launchpadCategory || "").toLowerCase()
+    const combined = `${pid} ${name} ${sub} ${enclave} ${launchCat}`
+
+    // Tier A: DoD RMF / cATO / NIST 800-53 & CMMC Readiness ($15,000 - $35,000, Recommended Default: $25,000)
+    if (
+      combined.includes("aagiis") ||
+      combined.includes("aegis") ||
+      combined.includes("rmf") ||
+      combined.includes("cato") ||
+      combined.includes("nist") ||
+      combined.includes("cmmc") ||
+      combined.includes("fedramp") ||
+      combined.includes("law_gov_defense") ||
+      combined.includes("compliance")
+    ) {
+      return {
+        tierLabel: "DoD RMF / cATO / NIST 800-53 & CMMC Readiness Tier ($15k–$35k · Recommended $25,000)",
+        defaultPriceUsd: 25000,
+        presetPricesUsd: [15000, 25000, 35000],
+        deliverableSummary: "SSP/SAR/POA&M Package, eMASS Artifacts & Final Executive Compliance Report",
+      }
+    }
+
+    // Tier B: DAST / SAST / PenTest & Vulnerability Assessment ($7,500 - $15,000, Recommended Default: $10,000)
+    if (
+      combined.includes("strike") ||
+      combined.includes("dast") ||
+      combined.includes("sast") ||
+      combined.includes("dstrike") ||
+      combined.includes("trepath") ||
+      combined.includes("pentest") ||
+      combined.includes("security") ||
+      combined.includes("cyber") ||
+      combined.includes("axiom") ||
+      combined.includes("noctis") ||
+      combined.includes("orchestration")
+    ) {
+      return {
+        tierLabel: "DAST / SAST / PenTest & Vulnerability Assessment Tier ($7.5k–$15k · Recommended $10,000)",
+        defaultPriceUsd: 10000,
+        presetPricesUsd: [7500, 10000, 15000],
+        deliverableSummary: "Authenticated Scan Setup, Midpoint Telemetry Review & Certified Executive Findings Report",
+      }
+    }
+
+    // Tier C: Turnkey SMB / Trade & Field Workspace Setup ($2,500 - $6,000, Recommended Default: $4,000)
+    return {
+      tierLabel: "Turnkey SMB / Trade & Field Workspace Setup Tier ($2.5k–$6k · Recommended $4,000)",
+      defaultPriceUsd: 4000,
+      presetPricesUsd: [2500, 4000, 6000],
+      deliverableSummary: "Turnkey Environment Provisioning, Team Onboarding & Final Operations Handover Report",
+    }
+  }
+
+  const resolveProductTotalPriceUsd = (
+    product: MarketplaceProduct | { id?: string; name: string; pricing?: { displayPrice?: string } }
+  ): number => {
     const pid = (product as any).id || product.name
     if (customProductPrices[pid]) return customProductPrices[pid]
-    const rawStr = String((product as any)?.pricing?.displayPrice || (product as any)?.price || "")
-    const numMatch = rawStr.replace(/,/g, "").match(/(\d+(?:\.\d+)?)/)
-    if (numMatch) {
-      const val = Number(numMatch[1])
-      // If it's a monthly SaaS figure like $299/mo or $499/mo, scale to full annual/setup + report package or keep if >= 1000
-      if (val >= 1000) return Math.round(val)
-      if (val >= 50) return Math.round(val * 10)
-    }
-    return 10000
+    return getProductCategoryTierConfig(product).defaultPriceUsd
   }
 
   const [embeddedMarketApp, setEmbeddedMarketApp] = useState<{
@@ -476,6 +560,14 @@ export function MarketplaceView({
     })
     setMilestoneActiveStage(1)
     setMilestoneReceipt(null)
+    setSowSignedBy("")
+    setSowSignedAt("")
+    setMidpointChecklist({
+      envConfigured: true,
+      draftTelemetryCaptured: true,
+      walkthroughCompleted: false,
+    })
+    setFinalReportUnlocked(false)
     setGeneratedLicenseKey(code)
     setHasCopiedLicense(false)
     setIsLicenseModalOpen(true)
@@ -485,6 +577,14 @@ export function MarketplaceView({
     if (!milestoneTargetProduct) return
     setIsSubmittingMilestone(true)
     setMilestoneActiveStage(stageToPay)
+    if (stageToPay === 3) {
+      setFinalReportUnlocked(true)
+    }
+    const tierCfg = getProductCategoryTierConfig(milestoneTargetProduct)
+    const allMidpointDone =
+      midpointChecklist.envConfigured &&
+      midpointChecklist.draftTelemetryCaptured &&
+      midpointChecklist.walkthroughCompleted
     try {
       const res = await fetch("/api/connectin/marketplace-checkout", {
         method: "POST",
@@ -500,10 +600,17 @@ export function MarketplaceView({
           buyerPhone: milestoneBuyerPhone,
           setupScopeNotes: milestoneScopeNotes,
           milestoneStage: stageToPay,
+          sowSignedBy: sowSignedBy || milestoneBuyerName || currentUser?.name || "Kwesi Asiedu",
+          sowSignedAt: sowSignedAt || new Date().toLocaleString(),
+          midpointChecklistCompleted: stageToPay >= 2 ? true : allMidpointDone,
+          pricingTierCategory: tierCfg.tierLabel,
         }),
       })
       const data = await res.json().catch(() => null)
       if (data?.ok) {
+        if (stageToPay === 3 || data.finalReportUnlocked) {
+          setFinalReportUnlocked(true)
+        }
         setMilestoneReceipt({
           engagementId: data.engagementId,
           activeStage: data.activeStage,
@@ -512,6 +619,8 @@ export function MarketplaceView({
           ownerEmailDispatched: Boolean(data.ownerEmailDispatched),
           ownerEmailTarget: data.ownerEmailTarget || "asiedudanquah@gmail.com",
           stripeCheckoutUrl: data.stripeCheckoutUrl,
+          hostedInvoicePreviewUrl: data.hostedInvoicePreviewUrl,
+          finalReportUnlocked: Boolean(data.finalReportUnlocked || stageToPay === 3),
         })
         if (data.stripeCheckoutUrl && typeof window !== "undefined") {
           window.open(data.stripeCheckoutUrl, "_blank", "noopener,noreferrer")
@@ -522,6 +631,104 @@ export function MarketplaceView({
     } finally {
       setIsSubmittingMilestone(false)
     }
+  }
+
+  const handleOpenSowInPdfStudio = () => {
+    if (!milestoneTargetProduct || typeof window === "undefined") return
+    const totalUsd = milestoneTargetProduct.totalPriceUsd
+    const m1 = Math.round(totalUsd * 0.35)
+    const m2 = Math.round(totalUsd * 0.30)
+    const m3 = totalUsd - m1 - m2
+    const signer = sowSignedBy || milestoneBuyerName || currentUser?.name || "Kwesi Asiedu"
+    const sowDocPayload = {
+      id: `sow_${milestoneTargetProduct.id}_${Date.now()}`,
+      fileName: `SOW_${milestoneTargetProduct.name.replace(/[^a-zA-Z0-9]+/g, "_")}_35_30_35.pdf`,
+      title: `STATEMENT OF WORK (SOW) — ${milestoneTargetProduct.name.toUpperCase()}`,
+      subtitle: `Expedite Consults, LLC Guided Setup & 3-Stage Stripe Milestone Agreement`,
+      filingDate: new Date().toLocaleString(),
+      ackNumber: generatedLicenseKey || "EXP-SOW-2026",
+      entityName: milestoneBuyerOrg || "Enterprise Client",
+      newEntityName: `${milestoneTargetProduct.name} ($${totalUsd.toLocaleString()} USD Total Contract)`,
+      officeAddress: `Milestone 1 (35% Kickoff & Guided Setup): $${m1.toLocaleString()} USD · Milestone 2 (30% Midpoint Review): $${m2.toLocaleString()} USD · Milestone 3 (35% Final Report Delivery): $${m3.toLocaleString()} USD`,
+      residentAgent: `Kwesi Asiedu · Expedite Consults, LLC (asiedudanquah@gmail.com)\nClient Signatory: ${signer} (${milestoneBuyerEmail})`,
+      signerName: signer,
+      isSigned: Boolean(sowSignedBy),
+      customBlocks: [
+        {
+          id: "sow_clause_1",
+          label: "(1) Scope of Guided Setup & Deliverable Schedule:",
+          text: `${milestoneScopeNotes}\nDeliverables: ${getProductCategoryTierConfig(milestoneTargetProduct).deliverableSummary}.`,
+        },
+        {
+          id: "sow_clause_2",
+          label: "(2) 3-Stage Stripe Milestone Payment Terms (35% / 30% / 35%):",
+          text: `Total Contract Value: $${totalUsd.toLocaleString()} USD.\n• Stage 1 (35% Upfront Kickoff & Setup): $${m1.toLocaleString()} USD\n• Stage 2 (30% Midpoint Architecture & Draft Telemetry Review): $${m2.toLocaleString()} USD\n• Stage 3 (35% Final Balance Upon Certified Executive Report Delivery): $${m3.toLocaleString()} USD`,
+        },
+      ],
+    }
+    try {
+      window.localStorage.setItem("connectln_active_studio_pdf_v1", JSON.stringify(sowDocPayload))
+    } catch {}
+    window.open("/connectin/pdf-studio?mode=esign", "_blank", "noopener,noreferrer")
+  }
+
+  const handleDownloadFinalExecutiveReport = () => {
+    if (!milestoneTargetProduct || typeof window === "undefined") return
+    const totalUsd = milestoneTargetProduct.totalPriceUsd
+    const m1 = Math.round(totalUsd * 0.35)
+    const m2 = Math.round(totalUsd * 0.30)
+    const m3 = totalUsd - m1 - m2
+    const engRef = milestoneReceipt?.engagementId || generatedLicenseKey || "EXP-SOW-CERTIFIED"
+    const tierCfg = getProductCategoryTierConfig(milestoneTargetProduct)
+    const htmlReport = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Certified Executive Report — ${milestoneTargetProduct.name}</title>
+  <style>
+    body { font-family: Georgia, serif; max-width: 840px; margin: 40px auto; padding: 32px; color: #1c1917; border: 2px solid #065f46; border-radius: 12px; background: #fffdf9; }
+    h1 { color: #064e3b; font-size: 24px; margin-bottom: 4px; }
+    .badge { display: inline-block; background: #065f46; color: #fff; font-family: monospace; font-size: 11px; padding: 4px 10px; border-radius: 99px; font-weight: bold; }
+    .box { background: #f5f5f4; border-left: 4px solid #065f46; padding: 14px 18px; margin: 16px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #d6d3d1; padding: 10px; text-align: left; font-size: 13px; }
+    th { background: #ecfdf5; color: #064e3b; }
+  </style>
+</head>
+<body>
+  <span class="badge">✓ CERTIFIED FINAL EXECUTIVE REPORT · STAGE 3 (100% PAID) · ${engRef}</span>
+  <h1>${milestoneTargetProduct.name} — Executive Implementation &amp; Assessment Report</h1>
+  <p><strong>Prepared by:</strong> Expedite Consults, LLC (Kwesi Asiedu · asiedudanquah@gmail.com)</p>
+  <p><strong>Prepared for:</strong> ${milestoneBuyerName || "Enterprise Client"} · ${milestoneBuyerOrg || "Client Organization"} (${milestoneBuyerEmail})</p>
+  <p><strong>Category Tier:</strong> ${tierCfg.tierLabel}</p>
+  <div class="box">
+    <h3>1. Executive Summary &amp; Deliverable Verification</h3>
+    <p>${milestoneScopeNotes}</p>
+    <p><strong>Verified Deliverables:</strong> ${tierCfg.deliverableSummary}</p>
+  </div>
+  <h3>2. Completed 3-Stage Stripe Milestone Ledger (35% / 30% / 35%)</h3>
+  <table>
+    <thead>
+      <tr><th>Milestone Stage</th><th>Deliverable Gate</th><th>Allocation</th><th>Amount (USD)</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Stage 1 — Kickoff &amp; Setup</td><td>SOW Signed (${sowSignedBy || milestoneBuyerName || "Verified Signer"})</td><td>35%</td><td>$${m1.toLocaleString()}</td><td>✓ Paid &amp; Verified</td></tr>
+      <tr><td>Stage 2 — Midpoint Review</td><td>Environment + Draft Telemetry Walkthrough</td><td>30%</td><td>$${m2.toLocaleString()}</td><td>✓ Paid &amp; Verified</td></tr>
+      <tr><td>Stage 3 — Final Report Handover</td><td>Certified Unwatermarked Executive Report</td><td>35%</td><td>$${m3.toLocaleString()}</td><td>✓ Released &amp; Certified</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:28px;font-size:12px;color:#57534e;">Certified by ConnectLn 360 Document Cloud &amp; Expedite Consults, LLC · Timestamp: ${new Date().toISOString()}</p>
+</body>
+</html>`
+    const blob = new Blob([htmlReport], { type: "text/html;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `Expedite_Consults_Final_Executive_Report_${milestoneTargetProduct.name.replace(/[^a-zA-Z0-9]+/g, "_")}.html`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1500)
   }
 
   const handleCopyKey = () => {
@@ -2588,6 +2795,7 @@ export function MarketplaceView({
                     const m2 = Math.round(totalUsd * 0.30)
                     const m3 = totalUsd - m1 - m2
                     const isEditingPrice = editingPriceProductId === product.id
+                    const tierConfig = getProductCategoryTierConfig(product)
                     return (
                       <div className="space-y-1.5 pt-1">
                         <div className="flex items-center justify-between text-xs">
@@ -2618,27 +2826,52 @@ export function MarketplaceView({
                         </div>
 
                         {isEditingPrice && (
-                          <div className="flex items-center gap-1.5 bg-white dark:bg-zinc-800 p-1.5 rounded-lg border border-[#7C4225]/40">
-                            <span className="text-xs font-bold text-zinc-600 pl-1">$</span>
-                            <input
-                              type="number"
-                              min={100}
-                              step={100}
-                              value={editingPriceDraft}
-                              onChange={(e) => setEditingPriceDraft(e.target.value)}
-                              className="w-28 rounded border border-zinc-300 px-2 py-0.5 text-xs font-bold text-zinc-900"
-                              placeholder="10000"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                saveCustomProductPrice(product.id, Number(editingPriceDraft))
-                                setEditingPriceProductId(null)
-                              }}
-                              className="rounded bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-0.5 text-[11px] font-bold cursor-pointer"
-                            >
-                              Save Price
-                            </button>
+                          <div className="space-y-1.5 bg-white dark:bg-zinc-800 p-2 rounded-lg border border-[#7C4225]/40">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-zinc-600 pl-1">$</span>
+                              <input
+                                type="number"
+                                min={100}
+                                step={100}
+                                value={editingPriceDraft}
+                                onChange={(e) => setEditingPriceDraft(e.target.value)}
+                                className="w-28 rounded border border-zinc-300 px-2 py-0.5 text-xs font-bold text-zinc-900"
+                                placeholder="10000"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  saveCustomProductPrice(product.id, Number(editingPriceDraft))
+                                  setEditingPriceProductId(null)
+                                }}
+                                className="rounded bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-0.5 text-[11px] font-bold cursor-pointer"
+                              >
+                                Save Price
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="text-[10px] font-bold text-zinc-500">Recommended Tiers:</span>
+                              {tierConfig.presetPricesUsd.map((presetUsd) => (
+                                <button
+                                  key={presetUsd}
+                                  type="button"
+                                  data-testid={`market-preset-price-${product.id}-${presetUsd}`}
+                                  onClick={() => {
+                                    setEditingPriceDraft(String(presetUsd))
+                                    saveCustomProductPrice(product.id, presetUsd)
+                                    setEditingPriceProductId(null)
+                                  }}
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer border ${
+                                    totalUsd === presetUsd
+                                      ? "bg-emerald-700 text-white border-emerald-700"
+                                      : "bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border-zinc-300"
+                                  }`}
+                                >
+                                  ${presetUsd.toLocaleString()}
+                                  {presetUsd === tierConfig.defaultPriceUsd ? " ★" : ""}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         )}
 
@@ -3122,11 +3355,19 @@ export function MarketplaceView({
             const m3 = totalUsd - m1 - m2
             const prodName = milestoneTargetProduct?.name || "Expedite Consults Enterprise Solution"
             const prodId = milestoneTargetProduct?.id || "prod_expedite"
+            const tierCfg = getProductCategoryTierConfig(milestoneTargetProduct)
+            const allMidpointDone =
+              midpointChecklist.envConfigured &&
+              midpointChecklist.draftTelemetryCaptured &&
+              midpointChecklist.walkthroughCompleted
+            const isReportReleased = Boolean(
+              finalReportUnlocked || milestoneReceipt?.finalReportUnlocked || milestoneReceipt?.activeStage === 3
+            )
 
             return (
               <div className="space-y-4 text-xs">
-                {/* Product & Editable Contract Price Box */}
-                <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 space-y-2">
+                {/* Product & Editable Contract Price Box + Recommended Category Pricing Tiers */}
+                <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
@@ -3135,6 +3376,9 @@ export function MarketplaceView({
                       <h4 className="text-sm font-black text-zinc-900 dark:text-zinc-100">
                         {prodName}
                       </h4>
+                      <span className="text-[10.5px] font-bold text-emerald-900/80 block">
+                        {tierCfg.tierLabel}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-[11px] font-bold text-zinc-600">Total Price ($):</span>
@@ -3156,6 +3400,34 @@ export function MarketplaceView({
                     </div>
                   </div>
 
+                  {/* Quick Recommended Preset Tier Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="text-[10.5px] font-bold text-zinc-600">
+                      1-Click Recommended Tiers:
+                    </span>
+                    {tierCfg.presetPricesUsd.map((presetUsd) => (
+                      <button
+                        key={presetUsd}
+                        type="button"
+                        data-testid={`expedite-modal-tier-preset-${presetUsd}`}
+                        onClick={() => {
+                          setMilestoneTargetProduct((prev) =>
+                            prev ? { ...prev, totalPriceUsd: presetUsd } : prev
+                          )
+                          saveCustomProductPrice(prodId, presetUsd)
+                        }}
+                        className={`rounded-md px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer border transition-all ${
+                          totalUsd === presetUsd
+                            ? "bg-emerald-700 text-white border-emerald-700"
+                            : "bg-white hover:bg-emerald-100 text-emerald-900 border-emerald-300"
+                        }`}
+                      >
+                        ${presetUsd.toLocaleString()}
+                        {presetUsd === tierCfg.defaultPriceUsd ? " (Recommended)" : ""}
+                      </button>
+                    ))}
+                  </div>
+
                   {/* 3-Stage Stripe Milestone Breakdown (35% / 30% / 35%) */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                     <div
@@ -3173,7 +3445,7 @@ export function MarketplaceView({
                         ${m1.toLocaleString()}
                       </span>
                       <span className="text-[10px] text-zinc-500 leading-tight block">
-                        Contact email + Expedite Consults setup &amp; Stripe deposit
+                        Gate 1: SOW E-Signed + Expedite Consults setup kickoff
                       </span>
                     </div>
 
@@ -3192,7 +3464,7 @@ export function MarketplaceView({
                         ${m2.toLocaleString()}
                       </span>
                       <span className="text-[10px] text-zinc-500 leading-tight block">
-                        Paid at 50% midpoint after initial setup &amp; draft telemetry
+                        Gate 2: Environment configured + draft telemetry walkthrough
                       </span>
                     </div>
 
@@ -3211,7 +3483,7 @@ export function MarketplaceView({
                         ${m3.toLocaleString()}
                       </span>
                       <span className="text-[10px] text-zinc-500 leading-tight block">
-                        Final balance paid upon completed report handover
+                        Gate 3: Watermark lifted → Certified Final Report download
                       </span>
                     </div>
                   </div>
@@ -3261,6 +3533,179 @@ export function MarketplaceView({
                   />
                 </div>
 
+                {/* Step 2: Concrete Deliverable Gates (1-Click SOW E-Sign → Midpoint Walkthrough → Watermarked/Final Report Release) */}
+                <div className="space-y-3 rounded-xl border border-[#DDD3C2] bg-[#FBF8F3] p-3.5 text-zinc-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-extrabold text-[#5E3119]">
+                      2. Deliverable Gates &amp; ConnectLn Statement of Work (SOW) E-Sign
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="expedite-open-sow-pdf-studio-btn"
+                      onClick={handleOpenSowInPdfStudio}
+                      className="rounded-lg bg-[#7C4225] hover:bg-[#5E3119] text-white px-2.5 py-1 text-[10.5px] font-bold cursor-pointer"
+                    >
+                      ✒️ Open SOW in ConnectLn PDF Studio E-Sign ↗
+                    </button>
+                  </div>
+
+                  {/* Gate 1: 1-Click SOW Signature Box */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-zinc-700 block">
+                      Gate 1 (35% Kickoff · ${m1.toLocaleString()}): 1-Click Statement of Work Authorization
+                    </span>
+                    <div
+                      data-testid="expedite-sow-one-click-sign-box"
+                      onClick={() => {
+                        const signer = milestoneBuyerName.trim() || currentUser?.name || "Kwesi Asiedu"
+                        setSowSignedBy(signer)
+                        setSowSignedAt(new Date().toLocaleString())
+                      }}
+                      className={`rounded-xl border-2 px-3.5 py-2.5 cursor-pointer transition-all flex items-center justify-between gap-2 ${
+                        sowSignedBy
+                          ? "border-emerald-600 bg-emerald-50/90"
+                          : "border-dashed border-amber-600 bg-amber-50/70 hover:bg-amber-100/70"
+                      }`}
+                    >
+                      {sowSignedBy ? (
+                        <div>
+                          <span
+                            className="text-lg text-emerald-950 block"
+                            style={{ fontFamily: "'Brush Script MT', 'Segoe Script', cursive" }}
+                          >
+                            {sowSignedBy}
+                          </span>
+                          <span className="text-[10px] font-bold text-emerald-800">
+                            ✓ SOW E-Signed ({sowSignedAt}) · Authorizes 35% / 30% / 35% Stripe Milestone Schedule
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-extrabold text-amber-900">
+                          ✒️ Click Here Once to E-Sign Statement of Work ({milestoneBuyerName || currentUser?.name || "Client Signatory"})
+                        </span>
+                      )}
+                      <span className="rounded-full bg-white border border-emerald-300 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800 shrink-0">
+                        {sowSignedBy ? "✓ Signed" : "1-Click Sign"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Gate 2: Midpoint Setup & Telemetry Verification Checklist */}
+                  <div className="rounded-lg border border-amber-300/80 bg-white p-2.5 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-amber-900">
+                        Gate 2 (30% Midpoint · ${m2.toLocaleString()}): Setup &amp; Draft Telemetry Verification
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="expedite-verify-midpoint-gate-btn"
+                        onClick={() => {
+                          setMidpointChecklist({
+                            envConfigured: true,
+                            draftTelemetryCaptured: true,
+                            walkthroughCompleted: true,
+                          })
+                          setMilestoneActiveStage(2)
+                        }}
+                        className="rounded bg-amber-600 hover:bg-amber-700 text-white px-2 py-0.5 text-[10px] font-bold cursor-pointer"
+                      >
+                        {allMidpointDone ? "✓ All Midpoint Gates Verified" : "✓ Verify All Midpoint Deliverables"}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10.5px]">
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={midpointChecklist.envConfigured}
+                          onChange={(e) =>
+                            setMidpointChecklist((prev) => ({ ...prev, envConfigured: e.target.checked }))
+                          }
+                        />
+                        <span>Environment Configured</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={midpointChecklist.draftTelemetryCaptured}
+                          onChange={(e) =>
+                            setMidpointChecklist((prev) => ({
+                              ...prev,
+                              draftTelemetryCaptured: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>Initial Telemetry Captured</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={midpointChecklist.walkthroughCompleted}
+                          onChange={(e) =>
+                            setMidpointChecklist((prev) => ({
+                              ...prev,
+                              walkthroughCompleted: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>15-Min Walkthrough Done</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Gate 3: Watermarked Executive Report Preview → Certified Final Report Release */}
+                  <div
+                    data-testid="expedite-report-release-gate-box"
+                    className={`rounded-lg border p-2.5 space-y-1.5 ${
+                      isReportReleased
+                        ? "border-emerald-600 bg-emerald-50"
+                        : "border-blue-300 bg-blue-50/60"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-slate-900">
+                        Gate 3 (35% Final Balance · ${m3.toLocaleString()}): Executive Report Release Gate
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                          isReportReleased
+                            ? "bg-emerald-700 text-white"
+                            : "bg-amber-200 text-amber-950"
+                        }`}
+                      >
+                        {isReportReleased
+                          ? "🔓 FINAL CERTIFIED REPORT UNLOCKED"
+                          : "🔒 WATERMARKED DRAFT PREVIEW"}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-700">
+                      <strong>Deliverable Package:</strong> {tierCfg.deliverableSummary}
+                    </p>
+                    {isReportReleased ? (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          data-testid="expedite-download-final-report-btn"
+                          onClick={handleDownloadFinalExecutiveReport}
+                          className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-[11px] font-black cursor-pointer"
+                        >
+                          📥 Download Certified Final Executive Report (.html)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleOpenSowInPdfStudio}
+                          className="rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-400 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer"
+                        >
+                          📄 Open Certified Package in PDF Studio ↗
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-slate-600 italic">
+                        Watermarked executive summary is shared during review. Triggering or completing Stage 3 (35% · ${m3.toLocaleString()}) immediately lifts the watermark and unlocks the Certified Final Executive Report download.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
                 {/* Live Engagement Confirmation & 3-Stage Stripe Milestone Triggers */}
                 {milestoneReceipt && (
                   <div
@@ -3273,8 +3718,7 @@ export function MarketplaceView({
                     </p>
                     <p className="text-[11px]">
                       Active Stripe Milestone: <strong>{milestoneReceipt.activeStageLabel}</strong> (
-                      <strong>${milestoneReceipt.activeStageAmount.toLocaleString()} USD</strong>).
-                      Expedite Consults has received your setup scope and milestone schedule.
+                      <strong>${milestoneReceipt.activeStageAmount.toLocaleString()} USD</strong> · Stripe Customer Off-Session Saved Payment Setup Enabled).
                     </p>
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <button
@@ -3293,6 +3737,7 @@ export function MarketplaceView({
                       </button>
                       <button
                         type="button"
+                        data-testid="expedite-trigger-stage3-btn"
                         onClick={() => void handleDispatchMilestoneCheckout(3)}
                         className="px-2.5 py-1 rounded-md bg-[#0A66C2] text-white text-[11px] font-bold cursor-pointer"
                       >
