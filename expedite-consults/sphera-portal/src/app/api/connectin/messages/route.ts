@@ -1142,7 +1142,7 @@ export async function POST(request: Request) {
                     (!effectiveRecipientEmail ||
                         effectiveRecipientEmail === (senderEmail || senderReg?.email || '').trim().toLowerCase());
 
-                if (recipientHasRealExternalEmail && allTargetEmails.length > 0) {
+                if (allTargetEmails.length > 0) {
                     const dispatchResults = await Promise.all(
                         allTargetEmails.map((targetAddr) =>
                             notifyDmRecipient({
@@ -1151,6 +1151,7 @@ export async function POST(request: Request) {
                                         ? canonRecipientName
                                         : deriveDisplayNameFromEmail(targetAddr),
                                 recipientEmail: targetAddr,
+                                recipientPhone: recipientReg?.phone,
                                 senderName: canonSenderName,
                                 senderEmail: senderEmail || senderReg?.email || undefined,
                                 senderHeadline: senderRole,
@@ -1163,7 +1164,7 @@ export async function POST(request: Request) {
                         )
                     );
                     notified = dispatchResults[0] || null;
-                } else if ((recipientIsRegisteredHuman || allTargetEmails.length > 0) && !isSamePersonWithoutExplicitEmail) {
+                } else if (recipientIsRegisteredHuman && !isSamePersonWithoutExplicitEmail) {
                     try {
                         const rec =
                             recipientReg ||

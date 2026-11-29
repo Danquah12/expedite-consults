@@ -84,10 +84,14 @@ async function sendEmail(params: {
   const body = text.length > 2500 ? text.slice(0, 2500) + "…" : text
   const isMeetingInvite = text.includes("Meeting invitation from")
   const isRsvpResponse = text.includes("Meeting RSVP Response")
+  const isPdfStudioShare =
+    text.includes("ConnectLn PDF Studio") ||
+    Boolean(customSubject && /e-sign|pdf studio|document cloud/i.test(customSubject))
   const reasonMatch = text.match(/Reason:\s*([^\n]+)/i)
   const reason = reasonMatch ? reasonMatch[1].trim() : "Scheduled Meeting"
 
   const rsvpBase = `https://conectln.com/api/connectin/meeting-rsvp?host=${encodeURIComponent(senderName)}&invitee=${encodeURIComponent(recipientName)}&msgId=${encodeURIComponent(messageId || "")}&reason=${encodeURIComponent(reason)}`
+  const pdfStudioUrl = `https://conectln.com/connectin?tab=pdfstudio`
   const rsvpButtonsHtml = isMeetingInvite
     ? `<div style="margin-top:16px;padding:14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px">
         <p style="margin:0 0 10px 0;font-size:13px;font-weight:700;color:#0f172a">📋 Confirm your attendance (sends your response back to ${esc(senderName)}):</p>
@@ -96,6 +100,12 @@ async function sendEmail(params: {
           <a href="${rsvpBase}&choice=no" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;padding:9px 18px;border-radius:8px;font-weight:700;font-size:13px;margin-right:8px">❌ No</a>
           <a href="${rsvpBase}&choice=maybe" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;padding:9px 18px;border-radius:8px;font-weight:700;font-size:13px">🤔 Maybe</a>
         </div>
+      </div>`
+    : isPdfStudioShare
+    ? `<div style="margin-top:16px;padding:16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;text-align:center">
+        <p style="margin:0 0 8px 0;font-size:12px;font-weight:800;color:#1e40af;text-transform:uppercase;letter-spacing:0.05em">📄 ConnectLn Document Cloud · Certified E-Sign &amp; PDF Studio</p>
+        <p style="margin:0 0 12px 0;font-size:13px;color:#1e293b">Review the shared PDF document, apply your certified e-signature, export to ConnectLn Docs/Slides/Sheets, or send a 1-click Simplified Response.</p>
+        <a href="${pdfStudioUrl}" style="display:inline-block;background:#0A66C2;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:9999px;font-weight:800;font-size:13px">✒️ Open &amp; E-Sign Document in ConnectLn PDF Studio →</a>
       </div>`
     : ""
 

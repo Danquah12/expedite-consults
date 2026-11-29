@@ -1211,40 +1211,98 @@ export function ConnectLnPdfStudioApp({
     setAiQuestionInput("")
   }
 
-  const handleDispatchSimplifiedResponse = async (modeLabel: "Reply" | "Reply All" | "Forward" | "AI Reply") => {
-    const recipient = replyRecipientInput.trim() || "Tanya (NetScout Systems, Inc.)"
-    const subject = replySubjectInput.trim() || `Re: ${activeDoc.documentHeaderTitle}`
-    const body = replyBodyInput.trim()
-    if (!body) return
+  const handleDispatchSimplifiedResponse = async (
+    modeLabel: "Reply" | "Reply All" | "Forward" | "AI Reply" | "Request E-Signature",
+    overrides?: {
+      recipientName?: string
+      recipientEmail?: string
+      subject?: string
+      body?: string
+    }
+  ) => {
+    const rawRecipName = (overrides?.recipientName ?? replyRecipientInput).trim() || "Kwesi Asiedu"
+    const inlineEmailMatch = rawRecipName.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)
+    const resolvedEmail = (
+      overrides?.recipientEmail ||
+      (inlineEmailMatch ? inlineEmailMatch[0] : "") ||
+      esignRecipientEmail ||
+      ""
+    ).trim()
+    const cleanDisplayName = rawRecipName.replace(/<[^>]+>/g, "").trim() || resolvedEmail || "Recipient"
+    const recipientWithEmail =
+      resolvedEmail && !rawRecipName.includes(resolvedEmail)
+        ? `${cleanDisplayName} <${resolvedEmail}>`
+        : rawRecipName
+
+    const subject =
+      (overrides?.subject ?? replySubjectInput).trim() ||
+      `ConnectLn Document Cloud: "${activeDoc.documentHeaderTitle}"`
+    const body =
+      (overrides?.body ?? replyBodyInput).trim() ||
+      `Hello ${cleanDisplayName},\n\n${currentUserName} has shared "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName}) with you via ConnectLn PDF Studio & Document Cloud.`
+
+    const fullText = [
+      `📄 [ConnectLn PDF Studio · ${modeLabel}] ${subject}`,
+      ``,
+      body,
+      ``,
+      `📎 Certified PDF Document: ${activeDoc.fileName} — ${activeDoc.documentHeaderTitle}`,
+      `🔖 Filing / Reference #: ${activeDoc.acknowledgmentNumber || "Verified ConnectLn Document Cloud"}`,
+      `🔗 Open & E-Sign Online: https://conectln.com/connectin?tab=pdfstudio`,
+    ].join("\n")
 
     onSendToConnectLnInbox?.({
-      recipientName: recipient,
+      recipientName: recipientWithEmail,
       subject,
-      messageText: `📄 [ConnectLn PDF Studio · ${modeLabel}] ${subject}\n\n${body}\n\n📎 Certified Attachment: ${activeDoc.fileName} (${
-        activeDoc.acknowledgmentNumber || "E-Signed"
-      })`,
+      messageText: fullText,
       attachmentName: activeDoc.fileName,
     })
 
+    let emailSentOk = false
+    let emailErrorMsg = ""
     try {
-      await fetch("/api/connectin/messages", {
+      const res = await fetch("/api/connectin/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "send_message",
           enclave: "all",
-          title: recipient,
-          recipientName: recipient,
+          title: recipientWithEmail,
+          recipientName: cleanDisplayName,
+          recipientEmail: resolvedEmail,
           subject,
+          attachment: activeDoc.fileName,
           channelType: "People",
           senderName: currentUserName,
           senderEmail: currentUserEmail,
-          text: `📄 [ConnectLn PDF Studio · ${modeLabel}] ${subject}\n\n${body}\n\n📎 Attached Certified PDF: ${activeDoc.fileName}`,
+          text: fullText,
         }),
       })
+      const data = await res.json().catch(() => null)
+      emailSentOk = Boolean(data?.emailDispatched)
+      emailErrorMsg = data?.emailError || ""
     } catch {}
 
-    triggerToast(`📨 ${modeLabel} delivered to ${recipient}'s ConnectLn Inbox with certified PDF attached!`)
+    setEsignAuditLog((prev) => [
+      {
+        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        actor: `${currentUserName} → ${recipientWithEmail}`,
+        action: emailSentOk
+          ? `Dispatched "${activeDoc.fileName}" via Email (${resolvedEmail}) & ConnectLn Document Cloud`
+          : `Shared "${activeDoc.fileName}" (${modeLabel}) to ${recipientWithEmail}`,
+      },
+      ...prev,
+    ])
+
+    if (emailSentOk && resolvedEmail) {
+      triggerToast(
+        `📨 Email delivered to ${resolvedEmail} & ConnectLn Inbox with "${activeDoc.fileName}" attached!`
+      )
+    } else if (emailErrorMsg && resolvedEmail) {
+      triggerToast(`⚠️ Sent to ConnectLn Inbox (Email status for ${resolvedEmail}: ${emailErrorMsg})`)
+    } else {
+      triggerToast(`📨 ${modeLabel} delivered to ${recipientWithEmail} with certified PDF attached!`)
+    }
   }
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -3404,12 +3462,24 @@ export function ConnectLnPdfStudioApp({
                     </p>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase">
-                        To (Recipient / ConnectLn Member or Email)
+                        To (Recipient Name)
                       </label>
                       <input
                         type="text"
                         value={replyRecipientInput}
                         onChange={(e) => setReplyRecipientInput(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 mt-0.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                        Recipient Email (Real Email Delivery)
+                      </label>
+                      <input
+                        type="email"
+                        value={esignRecipientEmail}
+                        onChange={(e) => setEsignRecipientEmail(e.target.value)}
+                        placeholder="e.g. asiedudanquah@gmail.com"
                         className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 mt-0.5"
                       />
                     </div>
@@ -3440,7 +3510,14 @@ export function ConnectLnPdfStudioApp({
                       <button
                         type="button"
                         data-testid="pdf-send-simplified-reply-btn"
-                        onClick={() => void handleDispatchSimplifiedResponse("AI Reply")}
+                        onClick={() =>
+                          void handleDispatchSimplifiedResponse("AI Reply", {
+                            recipientName: replyRecipientInput,
+                            recipientEmail: esignRecipientEmail,
+                            subject: replySubjectInput,
+                            body: replyBodyInput,
+                          })
+                        }
                         className="col-span-2 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Send className="h-3.5 w-3.5" />
@@ -3448,14 +3525,28 @@ export function ConnectLnPdfStudioApp({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleDispatchSimplifiedResponse("Reply All")}
+                        onClick={() =>
+                          void handleDispatchSimplifiedResponse("Reply All", {
+                            recipientName: replyRecipientInput,
+                            recipientEmail: esignRecipientEmail,
+                            subject: replySubjectInput,
+                            body: replyBodyInput,
+                          })
+                        }
                         className="py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
                       >
                         ↞ Reply All
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleDispatchSimplifiedResponse("Forward")}
+                        onClick={() =>
+                          void handleDispatchSimplifiedResponse("Forward", {
+                            recipientName: replyRecipientInput,
+                            recipientEmail: esignRecipientEmail,
+                            subject: replySubjectInput,
+                            body: replyBodyInput,
+                          })
+                        }
                         className="py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
                       >
                         ↪ Forward Copy
@@ -3543,6 +3634,7 @@ export function ConnectLnPdfStudioApp({
                 </label>
                 <input
                   type="text"
+                  data-testid="pdf-esign-modal-recipient-name"
                   value={esignRecipientName}
                   onChange={(e) => setEsignRecipientName(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
@@ -3554,6 +3646,7 @@ export function ConnectLnPdfStudioApp({
                 </label>
                 <input
                   type="email"
+                  data-testid="pdf-esign-modal-recipient-email"
                   value={esignRecipientEmail}
                   onChange={(e) => setEsignRecipientEmail(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
@@ -3571,11 +3664,29 @@ export function ConnectLnPdfStudioApp({
               </button>
               <button
                 type="button"
+                data-testid="pdf-esign-modal-send-btn"
                 onClick={() => {
+                  const targetName = esignRecipientName.trim() || "Kwesi Asiedu"
+                  const targetEmail = esignRecipientEmail.trim()
+                  const shareSubject = `Please E-Sign: "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName})`
+                  const shareBody = [
+                    `Hello ${targetName},`,
+                    ``,
+                    `${currentUserName} has shared "${activeDoc.documentHeaderTitle}" (${activeDoc.fileName}) with you via ConnectLn Document Cloud for review and certified e-signature.`,
+                    ``,
+                    `Noctis Assistance Executive Summary:`,
+                    activeDoc.executiveSummary.overview,
+                  ].join("\n")
                   setShowRequestEsignModal(false)
-                  setReplyRecipientInput(`${esignRecipientName} <${esignRecipientEmail}>`)
-                  setReplySubjectInput(`Please E-Sign: "${activeDoc.documentHeaderTitle}"`)
-                  void handleDispatchSimplifiedResponse("AI Reply")
+                  setReplyRecipientInput(targetEmail ? `${targetName} <${targetEmail}>` : targetName)
+                  setReplySubjectInput(shareSubject)
+                  setReplyBodyInput(shareBody)
+                  void handleDispatchSimplifiedResponse("Request E-Signature", {
+                    recipientName: targetName,
+                    recipientEmail: targetEmail,
+                    subject: shareSubject,
+                    body: shareBody,
+                  })
                 }}
                 className="px-5 py-2 rounded-xl bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer"
               >
