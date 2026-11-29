@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
       senderName: buyerName || "ConnectLn Marketplace Client",
       senderEmail: buyerEmail || OWNER_NOTIFICATION_EMAIL,
       senderHeadline: `${buyerOrganization || "Marketplace Buyer"} · ${productName}`,
-      customSubject: emailSubject,
+      subject: emailSubject,
       text: emailBody,
       isExternalRecipient: true,
     })
@@ -129,11 +129,11 @@ export async function POST(req: NextRequest) {
         senderName: "Kwesi Asiedu · Expedite Consults, LLC",
         senderEmail: OWNER_NOTIFICATION_EMAIL,
         senderHeadline: "Principal Solutions Architect · Expedite Consults Guided Setup",
-        customSubject: `✓ Expedite Consults Setup & 35%/30%/35% Stripe Milestone Schedule: ${productName}`,
+        subject: `✓ Expedite Consults Setup & 35%/30%/35% Stripe Milestone Schedule: ${productName}`,
         text: emailBody,
         isExternalRecipient: true,
       })
-      buyerEmailSent = Boolean(buyerNotify.emailSent)
+      buyerEmailSent = Boolean(buyerNotify.email)
     }
 
     return NextResponse.json({
@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
       activeStageLabel,
       activeStageAmount,
       stripeCheckoutUrl,
-      ownerEmailDispatched: Boolean(ownerNotify.emailSent),
+      ownerEmailDispatched: Boolean(ownerNotify.email),
       ownerEmailTarget: OWNER_NOTIFICATION_EMAIL,
       buyerEmailDispatched: buyerEmailSent,
     })
