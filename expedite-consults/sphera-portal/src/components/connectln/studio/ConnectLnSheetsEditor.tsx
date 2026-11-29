@@ -330,6 +330,29 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
   }, [workbooks, user])
 
   useEffect(() => {
+    if (typeof window === "undefined") return
+    const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
+    if (pendingFocus === "sheets") {
+      localStorage.removeItem("connectln_studio_handoff_pending_focus")
+      const freshWbs = loadStudioWorkbooks(user)
+      setWorkbooks(freshWbs)
+      const targetId =
+        localStorage.getItem("connectln_studio_active_workbook_id") || freshWbs[0]?.id || ""
+      if (targetId) {
+        setActiveWorkbookId(targetId)
+      }
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!activeWorkbook || typeof window === "undefined") return
+    try {
+      localStorage.setItem("connectln_studio_active_workbook_id", activeWorkbook.id)
+      localStorage.setItem("connectln_studio_handoff_workbook_v1", JSON.stringify(activeWorkbook))
+    } catch {}
+  }, [activeWorkbook])
+
+  useEffect(() => {
     if (editingCellKey) {
       setTimeout(() => inlineInputRef.current?.focus(), 0)
     }

@@ -67,11 +67,50 @@ export async function hydrateStudioModulesFromCloud(
     for (const [mod, prefix] of Object.entries(MODULE_LOCAL_PREFIX) as Array<
       [StudioCloudModuleName, string]
     >) {
+      // Never overwrite a module that has an in-flight local save waiting to push to cloud
+      if (debounceTimers.has(`${userKey}::${mod}`)) continue
+
       const cloudVal = modules[mod]
       if (!Array.isArray(cloudVal) || cloudVal.length === 0) continue
       const lsKey = `${prefix}${userKey}`
-      const serialized = JSON.stringify(cloudVal)
       const currentRaw = localStorage.getItem(lsKey)
+
+      let mergedArr = cloudVal
+      if (currentRaw) {
+        try {
+          const localArr = JSON.parse(currentRaw)
+          if (Array.isArray(localArr) && localArr.length > 0) {
+            const byId = new Map<string, any>()
+            for (const item of cloudVal) {
+              if (item && typeof item.id === "string") byId.set(item.id, item)
+            }
+            const localFirst: any[] = []
+            const seenIds = new Set<string>()
+            for (const localItem of localArr) {
+              if (!localItem || typeof localItem.id !== "string") continue
+              seenIds.add(localItem.id)
+              const cloudItem = byId.get(localItem.id)
+              if (!cloudItem) {
+                localFirst.push(localItem)
+              } else {
+                const localTs = Date.parse(localItem.updatedAt || "") || 0
+                const cloudTs = Date.parse(cloudItem.updatedAt || "") || 0
+                localFirst.push(localTs >= cloudTs ? localItem : cloudItem)
+              }
+            }
+            for (const cloudItem of cloudVal) {
+              if (cloudItem && typeof cloudItem.id === "string" && !seenIds.has(cloudItem.id)) {
+                localFirst.push(cloudItem)
+              }
+            }
+            mergedArr = localFirst
+          }
+        } catch {
+          mergedArr = cloudVal
+        }
+      }
+
+      const serialized = JSON.stringify(mergedArr)
       if (currentRaw !== serialized) {
         localStorage.setItem(lsKey, serialized)
         updated = true

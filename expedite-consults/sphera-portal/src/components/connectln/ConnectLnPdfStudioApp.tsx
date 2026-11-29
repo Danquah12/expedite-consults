@@ -53,12 +53,9 @@ import {
   ZoomOut,
 } from "lucide-react"
 import {
-  loadStudioDecks,
-  loadStudioDocs,
-  loadStudioWorkbooks,
-  saveStudioDecks,
-  saveStudioDocs,
-  saveStudioWorkbooks,
+  handoffStudioDeck,
+  handoffStudioDoc,
+  handoffStudioWorkbook,
   type StudioDeckRecord,
   type StudioDocRecord,
   type StudioWorkbookRecord,
@@ -366,12 +363,14 @@ const TRANSLATION_LANGUAGES = [
 ]
 
 export function ConnectLnPdfStudioApp({
+  currentUser,
   currentUserName = "Kwesi Asiedu",
   currentUserEmail = "kwesi@expediteconsults.com",
   onSendToConnectLnInbox,
   onOpenStudioApp,
   onClose,
 }: {
+  currentUser?: { id?: string; email?: string; name?: string } | null
   currentUserName?: string
   currentUserEmail?: string
   onSendToConnectLnInbox?: (payload: {
@@ -852,50 +851,70 @@ export function ConnectLnPdfStudioApp({
   }
 
   const syncPdfToConnectLnStudioStorage = (targetFormat: ConnectLnExportFormatId) => {
-    const userObj = { name: currentUserName, email: currentUserEmail }
+    const userObj = currentUser || { name: currentUserName, email: currentUserEmail }
     const nowIso = new Date().toISOString()
 
     if (targetFormat === "connectln_docs") {
-      const existingDocs = loadStudioDocs(userObj)
       const htmlContent = [
-        `<h1>${activeDoc.documentHeaderTitle}</h1>`,
-        `<p><strong>Filing Date:</strong> ${activeDoc.filingDate || "Current"} · <strong>Acknowledgment #:</strong> ${
-          activeDoc.acknowledgmentNumber || "Verified"
-        }</p><hr/>`,
-        ...activeDoc.fields.map(
-          (f) =>
-            `<h3>${f.label}</h3><p>${f.value.replace(/\n/g, "<br/>")}</p>${
-              f.signedBy
-                ? `<p><em>✒️ E-Signed By: ${f.signedBy} (${f.signatureRole || "Authorized"})</em></p>`
-                : ""
-            }`
-        ),
-        activeDoc.swornStatement ? `<p><em>${activeDoc.swornStatement}</em></p>` : "",
-        `<h2>Noctis Assistance Executive Summary</h2><p>${activeDoc.executiveSummary.overview}</p>`,
+        `<div style="display:flex;justify-content:space-between;align-items:center;font-family:Georgia,serif;font-size:11pt;color:#334155;margin-bottom:10px;">`,
+        `  <span><strong>Filing Date and Time:</strong> ${activeDoc.filingDate || "3/26/2025 2:44:05 PM"}</span>`,
+        `  <span><strong>Acknowledgment Number:</strong> ${activeDoc.acknowledgmentNumber || "50000000011128591"}</span>`,
+        `</div>`,
+        `<h1 style="text-align:center;font-family:Georgia,serif;font-size:20pt;letter-spacing:0.03em;border-bottom:2px solid #0F172A;padding-bottom:8px;margin-bottom:18px;">${activeDoc.documentHeaderTitle}</h1>`,
+        ...activeDoc.fields.map((f) => {
+          if (f.isSignatureLine) {
+            return [
+              `<div style="margin:12px 0;padding:8px 0;border-bottom:1px dotted #94A3B8;">`,
+              `  <p style="margin:0;font-family:Georgia,serif;font-size:12pt;"><strong>${f.label}</strong> ${
+                f.signedBy
+                  ? `<span style="font-family:'Brush Script MT','Segoe Script',cursive;font-size:18pt;color:#0A66C2;margin-left:8px;">${f.signedBy}</span>`
+                  : `<span>${f.value || ""}</span>`
+              }</p>`,
+              f.signatureRole
+                ? `  <p style="margin:4px 0 0 0;font-family:Georgia,serif;font-style:italic;font-size:11pt;color:#334155;">${f.signatureRole}</p>`
+                : "",
+              `</div>`,
+            ].join("\n")
+          }
+          return [
+            `<div style="margin:16px 0;padding-bottom:14px;border-bottom:1px solid #64748B;">`,
+            `  <p style="margin:0 0 6px 0;font-family:Georgia,serif;font-size:12pt;font-weight:bold;color:#0F172A;">${f.label}</p>`,
+            `  <p style="margin:0;font-family:'Courier New',monospace;font-size:11.5pt;color:#0F172A;white-space:pre-line;">${f.value.replace(/\n/g, "<br/>")}</p>`,
+            f.fillValue
+              ? `  <p style="margin:6px 0 0 0;padding:6px 10px;background:#DBEAFE;border-left:3px solid #0A66C2;font-size:10.5pt;color:#1E3A8A;"><strong>Entered Form Text:</strong> ${f.fillValue}</p>`
+              : "",
+            `</div>`,
+          ].join("\n")
+        }),
+        activeDoc.swornStatement
+          ? `<p style="margin:18px 0 10px 0;font-family:Georgia,serif;font-size:11.5pt;font-weight:bold;color:#0F172A;">${activeDoc.swornStatement}</p>`
+          : "",
+        `<hr style="margin:24px 0;border:none;border-top:2px solid #0B5CAD;" />`,
+        `<h2 style="font-family:sans-serif;font-size:14pt;color:#0B5CAD;margin-bottom:6px;">Noctis Assistance Executive Summary</h2>`,
+        `<p style="font-size:11pt;color:#1E293B;">${activeDoc.executiveSummary.overview}</p>`,
+        `<ul>${activeDoc.executiveSummary.keyEntities.map((e) => `<li>${e}</li>`).join("")}</ul>`,
+        `<h3 style="font-family:sans-serif;font-size:12pt;color:#065F46;margin-top:14px;">Simplified Plain-English Takeaways</h3>`,
+        `<ul>${activeDoc.simplifiedResponseGuide.plainEnglishDigest.map((d) => `<li>${d}</li>`).join("")}</ul>`,
       ].join("\n")
       const newStudioDoc: StudioDocRecord = {
         id: `doc_from_pdf_${activeDoc.id}`,
-        title: `${activeDoc.shortTabName.replace(/\.pdf$/i, "")} (ConnectLn Docs)`,
-        category: "Legal & Compliance",
+        title: `${activeDoc.documentHeaderTitle} (${activeDoc.shortTabName})`,
+        category: "ConnectLn PDF Studio",
         contentHtml: htmlContent,
         createdAt: nowIso,
         updatedAt: nowIso,
         authorName: currentUserName,
         starred: true,
       }
-      saveStudioDocs(userObj, [
-        newStudioDoc,
-        ...existingDocs.filter((d) => d.id !== newStudioDoc.id),
-      ])
+      handoffStudioDoc(userObj, newStudioDoc)
       return "docs" as const
     }
 
     if (targetFormat === "connectln_slides") {
-      const existingDecks = loadStudioDecks(userObj)
       const newDeck: StudioDeckRecord = {
         id: `deck_from_pdf_${activeDoc.id}`,
-        title: `${activeDoc.shortTabName.replace(/\.pdf$/i, "")} (ConnectLn Slides)`,
-        category: "Executive Briefing",
+        title: `${activeDoc.documentHeaderTitle} (${activeDoc.shortTabName})`,
+        category: "ConnectLn PDF Studio",
         themeId: "connectln-navy",
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -933,25 +952,21 @@ export function ConnectLnPdfStudioApp({
           },
         ],
       }
-      saveStudioDecks(userObj, [
-        newDeck,
-        ...existingDecks.filter((d) => d.id !== newDeck.id),
-      ])
+      handoffStudioDeck(userObj, newDeck)
       return "slides" as const
     }
 
     if (targetFormat === "connectln_sheets") {
-      const existingWbs = loadStudioWorkbooks(userObj)
-      const cells: Record<string, { raw: string; bold?: boolean; bg?: string; color?: string }> = {
-        A1: { raw: "Field / Section ID", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
-        B1: { raw: "Document Clause / Field Label", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
-        C1: { raw: "Recorded Value", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
-        D1: { raw: "E-Signed By / Role", bold: true, bg: "#0B1F3A", color: "#FFFFFF" },
+      const cells: Record<string, { raw: string; style?: { bold?: boolean; bg?: string; color?: string } }> = {
+        A1: { raw: "Field / Section ID", style: { bold: true, bg: "#0B1F3A", color: "#FFFFFF" } },
+        B1: { raw: "Document Clause / Field Label", style: { bold: true, bg: "#0B1F3A", color: "#FFFFFF" } },
+        C1: { raw: "Recorded Value", style: { bold: true, bg: "#0B1F3A", color: "#FFFFFF" } },
+        D1: { raw: "E-Signed By / Role", style: { bold: true, bg: "#0B1F3A", color: "#FFFFFF" } },
       }
       activeDoc.fields.forEach((f, idx) => {
         const r = idx + 2
         cells[`A${r}`] = { raw: f.id }
-        cells[`B${r}`] = { raw: f.label, bold: true }
+        cells[`B${r}`] = { raw: f.label, style: { bold: true } }
         cells[`C${r}`] = { raw: f.value.replace(/\n/g, " | ") }
         cells[`D${r}`] = {
           raw: f.signedBy ? `${f.signedBy} (${f.signatureRole || "Authorized"})` : f.fillValue || "Verified",
@@ -960,8 +975,8 @@ export function ConnectLnPdfStudioApp({
       const sheetId = `sheet_pdf_${Date.now()}`
       const newWb: StudioWorkbookRecord = {
         id: `wb_from_pdf_${activeDoc.id}`,
-        title: `${activeDoc.shortTabName.replace(/\.pdf$/i, "")} (ConnectLn Sheets)`,
-        category: "Compliance Ledger",
+        title: `${activeDoc.documentHeaderTitle} (${activeDoc.shortTabName})`,
+        category: "ConnectLn PDF Studio",
         activeSheetId: sheetId,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -975,13 +990,11 @@ export function ConnectLnPdfStudioApp({
             colCount: 8,
             cells: cells as any,
             freezeRow1: true,
+            colWidths: { 0: 150, 1: 310, 2: 340, 3: 240 },
           },
         ],
       }
-      saveStudioWorkbooks(userObj, [
-        newWb,
-        ...existingWbs.filter((w) => w.id !== newWb.id),
-      ])
+      handoffStudioWorkbook(userObj, newWb)
       return "sheets" as const
     }
 

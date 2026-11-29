@@ -4665,6 +4665,7 @@ export default function ConnectLnPage() {
         {activeTab === 'pdfstudio' && (
           <div className="max-w-[1440px] mx-auto px-2 sm:px-4 py-2">
             <ConnectLnPdfStudioApp
+              currentUser={userData}
               currentUserName={userData.name || 'Kwesi Asiedu'}
               currentUserEmail={userData.email || 'kwesi@expediteconsults.com'}
               onOpenStudioApp={(studioApp) => setActiveTab(studioApp)}

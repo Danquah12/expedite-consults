@@ -380,6 +380,30 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
   }, [docs, user])
 
   useEffect(() => {
+    if (typeof window === "undefined") return
+    const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
+    if (pendingFocus === "docs") {
+      localStorage.removeItem("connectln_studio_handoff_pending_focus")
+      const freshDocs = loadStudioDocs(user)
+      setDocs(freshDocs)
+      const targetId =
+        localStorage.getItem("connectln_studio_active_doc_id") || freshDocs[0]?.id || ""
+      if (targetId) {
+        setActiveDocId(targetId)
+        setEditorRevision((r) => r + 1)
+      }
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!activeDoc || typeof window === "undefined") return
+    try {
+      localStorage.setItem("connectln_studio_active_doc_id", activeDoc.id)
+      localStorage.setItem("connectln_studio_handoff_doc_v1", JSON.stringify(activeDoc))
+    } catch {}
+  }, [activeDoc])
+
+  useEffect(() => {
     if (!editorRef.current || !activeDoc) return
     editorRef.current.innerHTML = sanitizeSafeHtml(activeDoc.contentHtml)
     // eslint-disable-next-line react-hooks/exhaustive-deps

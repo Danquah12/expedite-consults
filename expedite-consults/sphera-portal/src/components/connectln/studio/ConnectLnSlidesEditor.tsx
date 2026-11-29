@@ -324,6 +324,30 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
   }, [decks, user])
 
   useEffect(() => {
+    if (typeof window === "undefined") return
+    const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
+    if (pendingFocus === "slides") {
+      localStorage.removeItem("connectln_studio_handoff_pending_focus")
+      const freshDecks = loadStudioDecks(user)
+      setDecks(freshDecks)
+      const targetId =
+        localStorage.getItem("connectln_studio_active_deck_id") || freshDecks[0]?.id || ""
+      if (targetId) {
+        setActiveDeckId(targetId)
+        setActiveSlideIndex(0)
+      }
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!activeDeck || typeof window === "undefined") return
+    try {
+      localStorage.setItem("connectln_studio_active_deck_id", activeDeck.id)
+      localStorage.setItem("connectln_studio_handoff_deck_v1", JSON.stringify(activeDeck))
+    } catch {}
+  }, [activeDeck])
+
+  useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault()
