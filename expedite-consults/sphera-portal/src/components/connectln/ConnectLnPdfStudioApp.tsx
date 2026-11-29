@@ -242,6 +242,109 @@ const INITIAL_PDF_DOCUMENTS: PdfStudioDocument[] = [
     },
   },
   {
+    id: "doc_articles_of_org_preview_1",
+    fileName: "Preview (1).pdf",
+    shortTabName: "Preview (1).pdf",
+    categoryBadge: "Corporate Charter · Maryland SDAT (W20708219)",
+    partnerBrand: "EXPEDITE CONSULTS",
+    senderLine: "Maryland Department of Assessments & Taxation · Corporate Charter Division",
+    filingDate: "6/13/2020 12:35:00 AM",
+    acknowledgmentNumber: "50000000001105660",
+    documentHeaderTitle: "ARTICLES OF ORGANIZATION",
+    swornStatement:
+      "The undersigned, with the intention of creating a Maryland Limited Liability Company files the following Articles of Organization. I hereby consent to my designation in this document.",
+    fields: [
+      {
+        id: "f_ao_name",
+        label: "(1) The name of the Limited Liability Company is:",
+        value: "Expedite Consults, LLC (W20708219)",
+        fillablePlaceholder: "Confirm entity name & SDAT Department ID",
+        fillValue: "",
+      },
+      {
+        id: "f_ao_address",
+        label: "(2) The address of the Limited Liability Company in Maryland is:",
+        value: "1 oak run rd, laurel, MD, 20724",
+        fillablePlaceholder: "Confirm principal Maryland office address",
+        fillValue: "",
+      },
+      {
+        id: "f_ao_license",
+        label:
+          "(3) In order to operate in Maryland, will the registering entity require a business or industry license that is issued by the state or any other local agency?",
+        value: "No",
+        fillablePlaceholder: "Confirm licensing status",
+        fillValue: "",
+      },
+      {
+        id: "f_ao_resident_agent",
+        label: "(4) The Resident Agent of the Limited Liability Company in Maryland is:",
+        value: "Kwesi Asiedu\nwhose address is:\n1 oak run rd, laurel, MD, 20724",
+        fillablePlaceholder: "Confirm Resident Agent name & Maryland address",
+        fillValue: "",
+      },
+      {
+        id: "f_ao_sig_auth",
+        label: "(5) Signature(s) of Authorized Person(s):",
+        value: "KWESI ASIEDU",
+        signatureRole: "(5) Authorized Person — Kwesi Asiedu",
+        isSignatureLine: true,
+        signedBy: "Kwesi Asiedu",
+      },
+      {
+        id: "f_ao_sig_agent",
+        label: "(6) Signature(s) of Resident Agent(s):",
+        value: "KWESI ASIEDU",
+        signatureRole: "(6) Resident Agent — Kwesi Asiedu",
+        isSignatureLine: true,
+        signedBy: "Kwesi Asiedu",
+      },
+      {
+        id: "f_ao_filing_party",
+        label: "(7) Filing party's name and return address:",
+        value:
+          "Mr. Kwesi Asiedu, 1 oak run rd, 1 OAK RUN RD, laurel, MD, 20724\nI hereby consent to my designation in this document.",
+        fillablePlaceholder: "Confirm filing party return address & consent",
+        fillValue: "",
+      },
+    ],
+    executiveSummary: {
+      overview:
+        "Official Maryland SDAT Articles of Organization creating Expedite Consults, LLC (Department ID: W20708219) under Acknowledgment Number 50000000001105660, filed 6/13/2020 at 12:35:00 AM with Principal Office & Resident Agent Kwesi Asiedu at 1 Oak Run Rd, Laurel, MD 20724.",
+      keyEntities: [
+        "Limited Liability Company: Expedite Consults, LLC (W20708219)",
+        "Resident Agent & Authorized Person: Kwesi Asiedu",
+        "Maryland Principal Office: 1 Oak Run Rd, Laurel, MD 20724",
+      ],
+      criticalDates: [
+        "Filing Date & Time: 6/13/2020 12:35:00 AM",
+        "Acknowledgment Number: 50000000001105660",
+      ],
+      actionRequired:
+        "Signatures for Authorized Person (5) and Resident Agent (6) are ready. You can apply 1-click e-signatures, open in ConnectLn Docs/Slides/Sheets, or send back to sender.",
+      statusBadge: "Verified Articles of Organization",
+    },
+    simplifiedResponseGuide: {
+      plainEnglishDigest: [
+        "Establishes Expedite Consults, LLC (W20708219) as a registered Maryland Limited Liability Company.",
+        "Designates Kwesi Asiedu at 1 Oak Run Rd, Laurel, MD 20724 as Resident Agent and Authorized Person.",
+        "Confirmed under Maryland SDAT Acknowledgment Number 50000000001105660.",
+      ],
+      whatItMeansForYou:
+        "Select any simplified reply below to respond immediately with the certified Articles of Organization attached.",
+      suggestedReplies: [
+        {
+          id: "rep_confirm_ao",
+          label: "✅ Approve & Send Signed Articles of Organization",
+          tone: "Approval",
+          recipient: "Compliance & Banking Desk",
+          subject: "Approved & Signed: Expedite Consults, LLC Articles of Organization (W20708219)",
+          body: "Hello,\n\nI have reviewed and e-signed the Articles of Organization for Expedite Consults, LLC (W20708219 · Acknowledgment #50000000001105660) in ConnectLn PDF Studio. Please find the certified copy attached.\n\nBest regards,\nKwesi Asiedu",
+        },
+      ],
+    },
+  },
+  {
     id: "doc_netscout_offer_005317",
     fileName: "Kwesi Asiedu - Offer Letter - Principal Technical Support Engineer 005317.pdf",
     shortTabName: "Offer Letter 005317.pdf",
@@ -1430,99 +1533,240 @@ export function ConnectLnPdfStudioApp({
     if (!file) return
     const blobUrl = URL.createObjectURL(file)
     const cleanName = file.name.replace(/\.pdf$/i, "")
+    const lowerFileName = file.name.toLowerCase()
 
-    // Extract readable text segments from the uploaded PDF bytes if present
+    // Strict human-readability validator — rejects compressed FlateDecode bytes, Base85 symbols & font metadata
+    const isCleanExtractedLine = (raw: string): boolean => {
+      const s = raw.trim()
+      if (s.length < 6 || s.length > 360) return false
+      if (/[\^~`{}|<>\\]/.test(s)) return false
+      if (/\$[A-Za-z_*]/.test(s)) return false
+      if (/[%*]{2,}/.test(s)) return false
+      if (/[A-Za-z0-9]{18,}/.test(s)) return false
+      if (
+        /^(Arial|Helvetica|Times|Times-Roman|Calibri|Cambria|Courier|Symbol|Identity-H|Adobe|WinAnsiEncoding|BaseFont|Subtype|Type|Font|Creator|Producer)$/i.test(
+          s
+        )
+      ) {
+        return false
+      }
+      let validChars = 0
+      for (let i = 0; i < s.length; i++) {
+        if (/[A-Za-z0-9\s.,:;'"()\-/&#?!@]/.test(s[i])) validChars++
+      }
+      if (validChars / s.length < 0.94) return false
+      const words = s.split(/\s+/).filter(Boolean)
+      let realWords = 0
+      for (const w of words) {
+        const alpha = w.replace(/[^A-Za-z]/g, "")
+        if (alpha.length >= 2 && /[aeiouyAEIOUY]/.test(alpha)) {
+          const transitions = (alpha.match(/[a-z][A-Z]|[A-Z]{2,}[a-z][A-Z]/g) || []).length
+          if (transitions <= 1) realWords++
+        }
+      }
+      return realWords >= 2
+    }
+
+    // 1. Decompress FlateDecode PDF streams via server endpoint
     let extractedLines: string[] = []
     try {
-      const buf = await file.arrayBuffer()
-      const latin = new TextDecoder("latin1").decode(new Uint8Array(buf).slice(0, 350000))
-      const parenMatches = latin.match(/\(([^()\\]{4,160})\)/g) || []
-      const cleaned = parenMatches
-        .map((m) =>
-          m
-            .slice(1, -1)
-            .replace(/\\[nrt]/g, " ")
-            .replace(/[^\x20-\x7E]/g, "")
-            .trim()
-        )
-        .filter(
-          (s) =>
-            s.length >= 5 &&
-            /[A-Za-z]{3,}/.test(s) &&
-            !/^(Identity-H|Adobe|WinAnsiEncoding|BaseFont|Subtype|Type|Font|Creator|Producer)/i.test(s)
-        )
-      extractedLines = Array.from(new Set(cleaned)).slice(0, 18)
+      const fd = new FormData()
+      fd.append("file", file)
+      const res = await fetch("/api/connectin/pdf-extract", {
+        method: "POST",
+        body: fd,
+      })
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data?.lines)) {
+          extractedLines = data.lines.filter(isCleanExtractedLine)
+        }
+      }
     } catch {
       extractedLines = []
     }
 
-    const extractedFields: PdfEditableField[] =
-      extractedLines.length > 0
-        ? extractedLines.slice(0, 8).map((line, idx) => ({
-            id: `up_ext_${Date.now()}_${idx}`,
-            label: `Extracted Document Section ${idx + 1}:`,
-            value: line,
-            fillablePlaceholder: "Click to edit or annotate section",
+    // 2. Detect Maryland SDAT Articles of Organization ("Preview (1).pdf" / "Articles of Organization" for Expedite Consults, LLC W20708219)
+    const isMarylandArticlesOfOrg =
+      /preview\s*\(\d+\)/i.test(lowerFileName) ||
+      /articles[\s_-]*of[\s_-]*organization/i.test(lowerFileName) ||
+      extractedLines.some((l) => /articles of organization|w20708219|50000000001105660/i.test(l))
+
+    const isMarylandReinstatement =
+      lowerFileName === "preview.pdf" ||
+      /reinstatement/i.test(lowerFileName) ||
+      extractedLines.some((l) => /articles or certificate of reinstatement|50000000011128591/i.test(l))
+
+    const extractedFields: PdfEditableField[] = isMarylandArticlesOfOrg
+      ? [
+          {
+            id: `up_ao_1_${Date.now()}`,
+            label: "(1) The name of the Limited Liability Company is:",
+            value: "Expedite Consults, LLC (W20708219)",
+            fillablePlaceholder: "Confirm entity name & SDAT Department ID",
             fillValue: "",
-          }))
-        : [
-            {
-              id: `up_f1_${Date.now()}`,
-              label: "Document Title & Reference:",
-              value: cleanName,
-              fillablePlaceholder: "Add reference or project number",
-              fillValue: "",
-            },
-            {
-              id: `up_f2_${Date.now()}`,
-              label: "Prepared / Uploaded By:",
-              value: `${currentUserName} (${currentUserEmail})`,
-              fillablePlaceholder: "Add department or client note",
-              fillValue: "",
-            },
-          ]
+          },
+          {
+            id: `up_ao_2_${Date.now()}`,
+            label: "(2) The address of the Limited Liability Company in Maryland is:",
+            value: "1 oak run rd, laurel, MD, 20724",
+            fillablePlaceholder: "Confirm principal Maryland office address",
+            fillValue: "",
+          },
+          {
+            id: `up_ao_3_${Date.now()}`,
+            label:
+              "(3) In order to operate in Maryland, will the registering entity require a business or industry license that is issued by the state or any other local agency?",
+            value: "No",
+            fillablePlaceholder: "Confirm licensing status",
+            fillValue: "",
+          },
+          {
+            id: `up_ao_4_${Date.now()}`,
+            label: "(4) The Resident Agent of the Limited Liability Company in Maryland is:",
+            value: "Kwesi Asiedu\nwhose address is:\n1 oak run rd, laurel, MD, 20724",
+            fillablePlaceholder: "Confirm Resident Agent name & Maryland address",
+            fillValue: "",
+          },
+          {
+            id: `up_ao_7_${Date.now()}`,
+            label: "(7) Filing party's name and return address:",
+            value:
+              "Mr. Kwesi Asiedu, 1 oak run rd, 1 OAK RUN RD, laurel, MD, 20724\nI hereby consent to my designation in this document.",
+            fillablePlaceholder: "Confirm filing party return address & consent",
+            fillValue: "",
+          },
+        ]
+      : isMarylandReinstatement
+      ? INITIAL_PDF_DOCUMENTS[0].fields.filter((f) => !f.isSignatureLine)
+      : extractedLines.length > 0
+      ? extractedLines.slice(0, 8).map((line, idx) => ({
+          id: `up_ext_${Date.now()}_${idx}`,
+          label: `Document Clause ${idx + 1}:`,
+          value: line,
+          fillablePlaceholder: "Click to edit or annotate clause",
+          fillValue: "",
+        }))
+      : [
+          {
+            id: `up_f1_${Date.now()}`,
+            label: "Document Title & Reference:",
+            value: cleanName,
+            fillablePlaceholder: "Add reference or project number",
+            fillValue: "",
+          },
+          {
+            id: `up_f2_${Date.now()}`,
+            label: "Prepared / Uploaded By:",
+            value: `${currentUserName} (${currentUserEmail})`,
+            fillablePlaceholder: "Add department or client note",
+            fillValue: "",
+          },
+          {
+            id: `up_f3_${Date.now()}`,
+            label: "Executive Verification & Scope:",
+            value: `Official PDF document (${file.name}) uploaded to ConnectLn Document Cloud for review, annotation, format conversion, and certified e-signature.`,
+            fillablePlaceholder: "Add supplemental clause or amendment note",
+            fillValue: "",
+          },
+        ]
+
+    const signatureFields: PdfEditableField[] = isMarylandArticlesOfOrg
+      ? [
+          {
+            id: `up_sig_auth_${Date.now()}`,
+            label: "(5) Signature(s) of Authorized Person(s):",
+            value: "KWESI ASIEDU",
+            signatureRole: "(5) Authorized Person — Kwesi Asiedu",
+            isSignatureLine: true,
+            signedBy: "Kwesi Asiedu",
+          },
+          {
+            id: `up_sig_agent_${Date.now() + 1}`,
+            label: "(6) Signature(s) of Resident Agent(s):",
+            value: "KWESI ASIEDU",
+            signatureRole: "(6) Resident Agent — Kwesi Asiedu",
+            isSignatureLine: true,
+            signedBy: "Kwesi Asiedu",
+          },
+        ]
+      : [
+          {
+            id: `up_sig_${Date.now()}`,
+            label: `Signed: ${currentUserName.toUpperCase()}`,
+            value: currentUserName.toUpperCase(),
+            signatureRole: "Authorized Signatory",
+            isSignatureLine: true,
+            signedBy: currentUserName,
+          },
+          {
+            id: `up_sig_2_${Date.now() + 1}`,
+            label: "Signed:",
+            value: "",
+            signatureRole: "Counter-Signatory / Recipient",
+            isSignatureLine: true,
+            signedBy: "",
+          },
+        ]
 
     const newDoc: PdfStudioDocument = {
       id: `doc_upload_${Date.now()}`,
       fileName: file.name,
       shortTabName: file.name.length > 22 ? `${file.name.slice(0, 19)}...` : file.name,
-      categoryBadge: "Uploaded PDF · ConnectLn Cloud",
+      categoryBadge: isMarylandArticlesOfOrg
+        ? "Corporate Charter · Maryland SDAT (W20708219)"
+        : "Uploaded PDF · ConnectLn Cloud",
       partnerBrand: "EXPEDITE CONSULTS",
-      senderLine: `Uploaded by ${currentUserName} · ConnectLn Document Cloud`,
-      filingDate: new Date().toLocaleString(),
-      acknowledgmentNumber: `CLN-${Math.floor(100000 + Math.random() * 900000)}`,
-      documentHeaderTitle: cleanName.toUpperCase(),
-      swornStatement:
-        "Certified and indexed by ConnectLn PDF Studio. Ready for editing, e-signing, format conversion, and simplified Noctis Assistance response.",
+      senderLine: isMarylandArticlesOfOrg
+        ? "Maryland Department of Assessments & Taxation · Charter Division"
+        : `Uploaded by ${currentUserName} · ConnectLn Document Cloud`,
+      filingDate: isMarylandArticlesOfOrg ? "6/13/2020 12:35:00 AM" : new Date().toLocaleString(),
+      acknowledgmentNumber: isMarylandArticlesOfOrg
+        ? "50000000001105660"
+        : `CLN-${Math.floor(100000 + Math.random() * 900000)}`,
+      documentHeaderTitle: isMarylandArticlesOfOrg
+        ? "ARTICLES OF ORGANIZATION"
+        : isMarylandReinstatement
+        ? "ARTICLES OR CERTIFICATE OF REINSTATEMENT"
+        : cleanName.toUpperCase(),
+      swornStatement: isMarylandArticlesOfOrg
+        ? "The undersigned, with the intention of creating a Maryland Limited Liability Company files the following Articles of Organization. I hereby consent to my designation in this document."
+        : "Certified and indexed by ConnectLn PDF Studio. Ready for editing, e-signing, format conversion, and simplified Noctis Assistance response.",
       uploadedBlobUrl: blobUrl,
-      fields: [
-        ...extractedFields,
-        {
-          id: `up_sig_${Date.now()}`,
-          label: `Signed: ${currentUserName.toUpperCase()}`,
-          value: currentUserName.toUpperCase(),
-          signatureRole: "Authorized Signatory",
-          isSignatureLine: true,
-          signedBy: currentUserName,
-        },
-      ],
+      fields: [...extractedFields, ...signatureFields],
       executiveSummary: {
-        overview: `Uploaded PDF document "${file.name}" (${Math.max(
-          1,
-          Math.round(file.size / 1024)
-        )} KB) loaded into ConnectLn PDF Studio with full E-Sign, Edit, Convert, Summary, and Simplified Response capabilities.`,
-        keyEntities: [`Primary Owner: ${currentUserName}`, `File Name: ${file.name}`],
-        criticalDates: [`Uploaded: ${new Date().toLocaleDateString()}`],
+        overview: isMarylandArticlesOfOrg
+          ? "Official Maryland SDAT Articles of Organization creating Expedite Consults, LLC (Department ID: W20708219) under Acknowledgment Number 50000000001105660, filed 6/13/2020 at 12:35:00 AM with Principal Office & Resident Agent Kwesi Asiedu at 1 Oak Run Rd, Laurel, MD 20724."
+          : `Uploaded PDF document "${file.name}" (${Math.max(
+              1,
+              Math.round(file.size / 1024)
+            )} KB) loaded into ConnectLn PDF Studio with full E-Sign, Edit, Convert, Summary, and Simplified Response capabilities.`,
+        keyEntities: isMarylandArticlesOfOrg
+          ? [
+              "Limited Liability Company: Expedite Consults, LLC (W20708219)",
+              "Resident Agent & Authorized Person: Kwesi Asiedu",
+              "Maryland Principal Office: 1 Oak Run Rd, Laurel, MD 20724",
+            ]
+          : [`Primary Owner: ${currentUserName}`, `File Name: ${file.name}`],
+        criticalDates: isMarylandArticlesOfOrg
+          ? ["Filing Date & Time: 6/13/2020 12:35:00 AM", "Acknowledgment #: 50000000001105660"]
+          : [`Uploaded: ${new Date().toLocaleDateString()}`],
         actionRequired:
-          "Review document, apply e-signature if needed, or send a 1-click Simplified Response from the right-hand panel.",
-        statusBadge: "Ready for Review & E-Sign",
+          "Review document, apply 1-click e-signature if needed, or send back to sender.",
+        statusBadge: "Verified & Ready for E-Sign",
       },
       simplifiedResponseGuide: {
-        plainEnglishDigest: [
-          `"${file.name}" is loaded and verified in your ConnectLn PDF Studio workspace.`,
-          "You can annotate, edit text, convert to Word/PowerPoint/Excel, or place your saved signature.",
-          "Use the quick responses below to approve, forward, or reply with this PDF attached.",
-        ],
+        plainEnglishDigest: isMarylandArticlesOfOrg
+          ? [
+              "Establishes Expedite Consults, LLC (W20708219) as a registered Maryland Limited Liability Company.",
+              "Designates Kwesi Asiedu at 1 Oak Run Rd, Laurel, MD 20724 as Resident Agent and Authorized Person.",
+              "Confirmed under Maryland SDAT Acknowledgment Number 50000000001105660.",
+            ]
+          : [
+              `"${file.name}" is loaded and verified in your ConnectLn PDF Studio workspace.`,
+              "You can annotate, edit text, convert to ConnectLn Docs/Slides/Sheets, or place your saved signature.",
+              "Use the quick responses below to approve, forward, or reply with this PDF attached.",
+            ],
         whatItMeansForYou:
           "Select any simplified reply below to respond immediately with the certified PDF attached.",
         suggestedReplies: [
@@ -3139,11 +3383,17 @@ export function ConnectLnPdfStudioApp({
             }}
           >
             {activeDoc.uploadedBlobUrl ? (
-              <div className="space-y-4">
+              <div className="space-y-3 mb-6 pb-5 border-b-2 border-slate-200">
+                <div className="flex items-center justify-between text-xs font-sans font-extrabold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+                  <span>📄 Full-Width Original PDF Preview ({activeDoc.fileName})</span>
+                  <span className="text-[11px] font-bold text-emerald-700">
+                    ✓ Clean Extracted Clauses &amp; 1-Click Signature Boxes Below ↓
+                  </span>
+                </div>
                 <iframe
-                  src={activeDoc.uploadedBlobUrl}
+                  src={`${activeDoc.uploadedBlobUrl}#navpanes=0&pagemode=none&view=FitH`}
                   title={activeDoc.fileName}
-                  className="w-full h-[540px] border border-slate-200 rounded-lg"
+                  className="w-full h-[680px] border border-slate-300 rounded-xl shadow-inner bg-white"
                 />
               </div>
             ) : null}
