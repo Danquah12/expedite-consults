@@ -154,12 +154,18 @@ function mergeCloudConversationsIntoMemory(cloudConvos: CloudDirectConversation[
                 const existingEdit = existing.editedAtIso || '';
                 const incomingEdit = m.editedAtIso || '';
                 const useExistingEdit = !isDeleted && Boolean(existingEdit) && (!incomingEdit || existingEdit > incomingEdit);
+                const existingHasFullAudio = (existing.text || '').includes('data:audio/') && (existing.text || '').trim().endsWith(']]');
+                const incomingHasFullAudio = (m.text || '').includes('data:audio/') && (m.text || '').trim().endsWith(']]');
                 msgMap.set(m.id, {
                     ...existing,
                     ...m,
                     isDeleted,
                     text: isDeleted
                         ? 'This message was deleted'
+                        : existingHasFullAudio && !incomingHasFullAudio
+                        ? existing.text
+                        : incomingHasFullAudio && !existingHasFullAudio
+                        ? m.text
                         : useExistingEdit
                         ? existing.text
                         : m.text,

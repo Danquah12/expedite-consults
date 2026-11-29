@@ -139,6 +139,8 @@ import { buildProfessionTieredFeedPosts } from "@/lib/connectin-profession-feed"
 import { ConnectLnStagedVideoModal } from "@/components/connectln/ConnectLnStagedVideoModal"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
 import { ConnectLnStudioSuiteView } from "@/components/connectln/studio/ConnectLnStudioSuiteView"
+import { ConnectLnPdfStudioApp } from "@/components/connectln/ConnectLnPdfStudioApp"
+import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
 import { ConnectLnPowerAppsHub } from "@/components/connectln/ConnectLnPowerAppsHub"
 import { LiveHarvestedMediaShowcase } from "@/components/connectln/LiveHarvestedMediaShowcase"
 import {
@@ -248,6 +250,7 @@ export default function ConnectLnPage() {
     | 'forms'
     | 'powerapps'
     | 'plans'
+    | 'pdfstudio'
   >('home')
   // Only the visible tab may play video: stop every player + Noctis dub voice when the tab changes
   // or when the browser tab is hidden, so a Home video never keeps talking on another tab.
@@ -4656,10 +4659,34 @@ export default function ConnectLnPage() {
             }}
           />
         )}
+        {/* VIEW 27: CONNECTLN SOVEREIGN PDF STUDIO & DOCUMENT CLOUD E-SIGN APP */}
+        {activeTab === 'pdfstudio' && (
+          <div className="max-w-[1440px] mx-auto px-2 sm:px-4 py-2">
+            <ConnectLnPdfStudioApp
+              currentUserName={userData.name || 'Kwesi Asiedu'}
+              currentUserEmail={userData.email || 'kwesi@expediteconsults.com'}
+              onSendToConnectLnInbox={({ recipientName, messageText }) => {
+                recordLocalBilateralDirectMessage({
+                  senderName: userData.name || 'Kwesi Asiedu',
+                  senderEmail: userData.email || 'kwesi@expediteconsults.com',
+                  senderAvatar: userData.avatar || '/brand/kwesi-avatar.png',
+                  senderRole: userData.headline || 'Verified ConnectLn Professional',
+                  recipientName,
+                  text: messageText,
+                })
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('connectin_dm_updated'))
+                }
+              }}
+              onClose={() => setActiveTab('home')}
+            />
+          </div>
+        )}
       </main>
 
       {/* Bottom Portal Consultation & Request CTA + Footer (shown on portal views, hidden on full-bleed chat/studio/iframe editors) */}
       {activeTab !== 'messaging' &&
+        activeTab !== 'pdfstudio' &&
         activeTab !== 'noctissocial' &&
         activeTab !== 'noctisclinic' &&
         activeTab !== 'docs' &&

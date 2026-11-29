@@ -53,6 +53,7 @@ export interface ViewportVideoSlot {
   getElement: () => HTMLElement | null
   startAutoplay: () => void
   stopAutoplay: () => void
+  isActive?: () => boolean
 }
 
 const registeredSlots = new Map<string, ViewportVideoSlot>()
@@ -82,11 +83,11 @@ function evaluateViewportAutoplayNow() {
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return
   const vh = window.innerHeight || document.documentElement.clientHeight || 800
 
-  // Always check whether a manually started video has been scrolled out of view FIRST
+  // Check whether a manually started video has been scrolled out of center view
   if (manualOverrideId) {
     const manualEl =
       manualOverrideElement || registeredSlots.get(manualOverrideId)?.getElement() || null
-    if (manualEl && document.body.contains(manualEl) && computeVisibleRatio(manualEl, vh) >= 0.16) {
+    if (manualEl && document.body.contains(manualEl) && computeVisibleRatio(manualEl, vh) >= 0.55) {
       if ((window as any).__connectlnCallSilenceActive) {
         const prevManual = registeredSlots.get(manualOverrideId)
         manualOverrideId = null
@@ -128,14 +129,14 @@ function evaluateViewportAutoplayNow() {
     if (rect.width <= 0 || rect.height <= 0) continue
 
     const visibleRatio = computeVisibleRatio(el, vh)
-    const minThreshold = id === currentAutoActiveId ? 0.25 : 0.38
+    const minThreshold = id === currentAutoActiveId ? 0.14 : 0.18
     if (visibleRatio < minThreshold) continue
 
     const centerY = rect.top + rect.height / 2
     const distancePenalty = Math.abs(centerY - focalY)
     // Left-to-right tiebreaker so multi-column rows (e.g. 3-card Home Live Media Wire) deterministically pick Card 1
     const horizontalTieBreaker = Math.max(0, rect.left) * 0.08
-    const hysteresisBonus = id === currentAutoActiveId ? 40 : 0
+    const hysteresisBonus = id === currentAutoActiveId ? 25 : 0
     const score = visibleRatio * 1000 - distancePenalty - horizontalTieBreaker + hysteresisBonus
 
     if (score > bestScore) {
@@ -144,18 +145,18 @@ function evaluateViewportAutoplayNow() {
     }
   }
 
-  if (bestId !== currentAutoActiveId) {
-    if (currentAutoActiveId) {
+  const bestSlot = bestId ? registeredSlots.get(bestId) : undefined
+  const bestIsActuallyInactive = Boolean(bestSlot?.isActive && !bestSlot.isActive())
+
+  if (bestId !== currentAutoActiveId || bestIsActuallyInactive) {
+    if (currentAutoActiveId && currentAutoActiveId !== bestId) {
       const prevSlot = registeredSlots.get(currentAutoActiveId)
       prevSlot?.stopAutoplay()
     }
     currentAutoActiveId = bestId
-    if (bestId) {
-      const nextSlot = registeredSlots.get(bestId)
-      if (nextSlot) {
-        notifyExclusiveVideoPlay(bestId)
-        nextSlot.startAutoplay()
-      }
+    if (bestId && bestSlot) {
+      notifyExclusiveVideoPlay(bestId)
+      bestSlot.startAutoplay()
     }
   }
 }

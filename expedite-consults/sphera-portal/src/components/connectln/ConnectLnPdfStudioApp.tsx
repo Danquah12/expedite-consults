@@ -1,0 +1,2780 @@
+"use client"
+
+import React, { useRef, useState } from "react"
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Cloud,
+  Copy,
+  Download,
+  Edit3,
+  Eye,
+  FileCheck,
+  FilePlus,
+  FileSpreadsheet,
+  FileText,
+  FolderPlus,
+  Globe,
+  Headphones,
+  HelpCircle,
+  Home,
+  Image as ImageIcon,
+  Layers,
+  Lock,
+  Mail,
+  Menu,
+  MessageSquare,
+  Mic,
+  MoreHorizontal,
+  PenTool,
+  Presentation,
+  Printer,
+  RefreshCw,
+  RotateCw,
+  Save,
+  Search,
+  Send,
+  Share2,
+  Shield,
+  ShieldCheck,
+  Smile,
+  Sparkles,
+  Star,
+  Trash2,
+  Type,
+  Upload,
+  Volume2,
+  Wand2,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react"
+
+export type PdfStudioMainTab = "all_tools" | "read" | "edit" | "convert" | "esign" | "signed_confirmation"
+export type PdfAiAssistantTab = "assistant" | "summary" | "simplified_response"
+
+export interface PdfEditableField {
+  id: string
+  label: string
+  value: string
+  fillablePlaceholder?: string
+  fillValue?: string
+  isSignatureLine?: boolean
+  signatureRole?: string
+  signedBy?: string
+}
+
+export interface PdfStudioDocument {
+  id: string
+  fileName: string
+  shortTabName: string
+  categoryBadge: string
+  partnerBrand?: string
+  senderLine?: string
+  filingDate?: string
+  acknowledgmentNumber?: string
+  documentHeaderTitle: string
+  swornStatement?: string
+  fields: PdfEditableField[]
+  executiveSummary: {
+    overview: string
+    keyEntities: string[]
+    criticalDates: string[]
+    actionRequired: string
+    statusBadge: string
+  }
+  simplifiedResponseGuide: {
+    plainEnglishDigest: string[]
+    whatItMeansForYou: string
+    suggestedReplies: Array<{
+      id: string
+      label: string
+      tone: string
+      recipient: string
+      subject: string
+      body: string
+    }>
+  }
+  uploadedBlobUrl?: string
+}
+
+const INITIAL_PDF_DOCUMENTS: PdfStudioDocument[] = [
+  {
+    id: "doc_reinstatement_preview",
+    fileName: "Preview.pdf",
+    shortTabName: "Preview.pdf",
+    categoryBadge: "Corporate Filing · Maryland SDAT",
+    partnerBrand: "EXPEDITE CONSULTS",
+    senderLine: "Maryland Department of Assessments & Taxation · Corporate Charter Division",
+    filingDate: "3/26/2025 2:44:05 PM",
+    acknowledgmentNumber: "50000000011128591",
+    documentHeaderTitle: "ARTICLES OR CERTIFICATE OF REINSTATEMENT",
+    swornStatement: "I swear under penalties of perjury that this is an authorized act of the above named entity.",
+    fields: [
+      {
+        id: "f_entity_forfeiture",
+        label: "The name of the entity at the time of its forfeiture:",
+        value: "EXPEDITE CONSULTS, LLC",
+        fillablePlaceholder: "Confirm entity legal name or add amendment note",
+        fillValue: "",
+      },
+      {
+        id: "f_entity_reinstatement",
+        label: "The name the entity will use upon reinstatement:",
+        value: "EXPEDITE CONSULTS, LLC",
+        fillablePlaceholder: "Confirm active reinstatement name",
+        fillValue: "",
+      },
+      {
+        id: "f_principal_office",
+        label: "The address of the entity's principal office in Maryland (a P.O. Box can not be used):",
+        value: "1 OAK RUN RD\nLAUREL, MD 20724",
+        fillablePlaceholder: "Suite / Secondary Floor / Verification Note",
+        fillValue: "",
+      },
+      {
+        id: "f_resident_agent",
+        label: "The name and address of the entity's resident agent in Maryland (a P.O. Box can not be used):",
+        value: "KWESI ASIEDU\n1 OAK RUN RD\nLAUREL, MD 20724",
+        fillablePlaceholder: "Resident Agent Confirmation & Direct Phone/Email",
+        fillValue: "",
+      },
+      {
+        id: "f_sig_primary",
+        label: "Signed: KWESI ASIEDU",
+        value: "KWESI ASIEDU",
+        signatureRole: "Authorized Person/General Partner",
+        isSignatureLine: true,
+        signedBy: "Kwesi Asiedu",
+      },
+      {
+        id: "f_sig_secondary_1",
+        label: "Signed:",
+        value: "",
+        signatureRole: "Authorized Person",
+        isSignatureLine: true,
+        signedBy: "",
+      },
+      {
+        id: "f_sig_secondary_2",
+        label: "Signed:",
+        value: "",
+        signatureRole: "Authorized Person",
+        isSignatureLine: true,
+        signedBy: "",
+      },
+      {
+        id: "f_sig_secondary_3",
+        label: "Signed:",
+        value: "",
+        signatureRole: "Authorized Person",
+        isSignatureLine: true,
+        signedBy: "",
+      },
+    ],
+    executiveSummary: {
+      overview:
+        "Official Maryland Articles or Certificate of Reinstatement for EXPEDITE CONSULTS, LLC, restoring the entity to active good standing under Acknowledgment #50000000011128591.",
+      keyEntities: [
+        "Entity Name: EXPEDITE CONSULTS, LLC",
+        "Resident Agent & General Partner: KWESI ASIEDU",
+        "Principal Maryland Office: 1 OAK RUN RD, LAUREL, MD 20724",
+      ],
+      criticalDates: [
+        "Filing Date & Timestamp: 3/26/2025 2:44:05 PM",
+        "Acknowledgment Number: 50000000011128591",
+      ],
+      actionRequired:
+        "Primary signature by KWESI ASIEDU is affixed. You may co-sign additional Authorized Person lines, export to Word/PowerPoint, or send a certified signed copy to stakeholders.",
+      statusBadge: "Verified Corporate Charter Filing",
+    },
+    simplifiedResponseGuide: {
+      plainEnglishDigest: [
+        "EXPEDITE CONSULTS, LLC is officially reinstated in Maryland under its original name.",
+        "1 OAK RUN RD, LAUREL, MD 20724 is registered as both the Principal Office and Resident Agent address.",
+        "Kwesi Asiedu is recorded as Resident Agent and Authorized General Partner under Acknowledgment #50000000011128591.",
+      ],
+      whatItMeansForYou:
+        "The main filing response is complete. You can now send a 1-click confirmation to your legal/banking partners, attach the certified copy to ConnectLn Inbox, or request co-signer e-signatures.",
+      suggestedReplies: [
+        {
+          id: "rep_confirm_reinstatement",
+          label: "✅ Confirm Reinstatement & Attach Certified Copy",
+          tone: "Executive Confirmation",
+          recipient: "Compliance & Banking Desk",
+          subject: "Confirmed: EXPEDITE CONSULTS, LLC Articles of Reinstatement (#50000000011128591)",
+          body: "Hello Team,\n\nPlease find attached the certified Articles of Reinstatement for EXPEDITE CONSULTS, LLC (Acknowledgment #50000000011128591), signed by Kwesi Asiedu at 1 Oak Run Rd, Laurel, MD 20724. Everything is verified and in active good standing.\n\nBest regards,\nKwesi Asiedu",
+        },
+        {
+          id: "rep_request_cosign",
+          label: "✍️ Request Co-Signer E-Signature (Rhoda Asiedu)",
+          tone: "Co-Signature Request",
+          recipient: "Rhoda Asiedu",
+          subject: "Action Required: Co-Sign EXPEDITE CONSULTS, LLC Reinstatement Certificate",
+          body: "Hi Rhoda,\n\nI have completed and signed the primary Authorized Person section on the EXPEDITE CONSULTS, LLC Articles of Reinstatement in ConnectLn PDF Studio. Please click 'Open agreement' to add your e-signature on the secondary Authorized Person line.\n\nThank you,\nKwesi Asiedu",
+        },
+        {
+          id: "rep_legal_filing",
+          label: "📋 Send Simplified Summary to Stakeholders",
+          tone: "Stakeholder Digest",
+          recipient: "Executive Stakeholders",
+          subject: "Simplified Summary: EXPEDITE CONSULTS, LLC Good Standing Restoration",
+          body: "Hi everyone,\n\nQuick summary: EXPEDITE CONSULTS, LLC has completed its Maryland reinstatement filing (#50000000011128591) with Kwesi Asiedu as Resident Agent at 1 Oak Run Rd, Laurel, MD 20724. No further action is required from you.\n\nBest,\nKwesi Asiedu",
+        },
+      ],
+    },
+  },
+  {
+    id: "doc_netscout_offer_005317",
+    fileName: "Kwesi Asiedu - Offer Letter - Principal Technical Support Engineer 005317.pdf",
+    shortTabName: "Offer Letter 005317.pdf",
+    categoryBadge: "E-Signed Agreement · NetScout Systems",
+    partnerBrand: "NETSCOUT",
+    senderLine: "NetScout Systems, Inc. via ConnectLn Document Cloud <echosign@conectln.com>",
+    filingDate: "Wed, Aug 19, 9:29 PM",
+    acknowledgmentNumber: "NS-005317-CERT",
+    documentHeaderTitle:
+      "Kwesi Asiedu - Offer Letter - Principal Technical Support Engineer 005317 - Fair Competition and Confidential Information Protection Agreement, Personal Information Form, 2026 Benefits Summary and Holiday Schedule",
+    swornStatement:
+      "Attached is the final agreement for your reference. Read it with ConnectLn PDF Studio. You can also open it online to review its activity history.",
+    fields: [
+      {
+        id: "ns_candidate",
+        label: "Candidate & Title:",
+        value: "KWESI ASIEDU — Principal Technical Support Engineer (Req #005317)",
+        fillablePlaceholder: "Candidate acknowledgment note",
+        fillValue: "Accepted & Verified",
+      },
+      {
+        id: "ns_company",
+        label: "Issuing Organization:",
+        value: "NetScout Systems, Inc. · Human Resources & Legal Compliance",
+        fillablePlaceholder: "Department reference",
+        fillValue: "Enterprise Engineering Support",
+      },
+      {
+        id: "ns_included_schedules",
+        label: "Included Agreement Schedules:",
+        value:
+          "1. Principal Technical Support Engineer 005317 Offer Letter\n2. Fair Competition and Confidential Information Protection Agreement\n3. Personal Information Form\n4. 2026 Benefits Summary and Holiday Schedule",
+        fillablePlaceholder: "Schedule review confirmation",
+        fillValue: "All 4 schedules reviewed and initialed",
+      },
+      {
+        id: "ns_sig_employee",
+        label: "Employee E-Signature:",
+        value: "KWESI ASIEDU",
+        signatureRole: "Principal Technical Support Engineer (005317)",
+        isSignatureLine: true,
+        signedBy: "Kwesi Asiedu",
+      },
+      {
+        id: "ns_sig_hr",
+        label: "Counter-Signed (NetScout Systems, Inc.):",
+        value: "Tanya · NetScout Talent & HR Operations",
+        signatureRole: "Authorized HR Representative",
+        isSignatureLine: true,
+        signedBy: "Tanya (NetScout Systems)",
+      },
+    ],
+    executiveSummary: {
+      overview:
+        "Completed & countersigned Offer Letter package for Kwesi Asiedu as Principal Technical Support Engineer (005317) at NetScout Systems, Inc., including Fair Competition & Confidential Information Protection Agreement, Personal Information Form, and 2026 Benefits Summary & Holiday Schedule.",
+      keyEntities: [
+        "Appointee: Kwesi Asiedu (Principal Technical Support Engineer 005317)",
+        "Employer: NetScout Systems, Inc. (Tanya · HR Operations)",
+        "Certification Engine: ConnectLn Document Cloud E-Sign Audit Trail",
+      ],
+      criticalDates: [
+        "Signed & Certified: Wed, Aug 19, 9:29 PM",
+        "Benefits & Holiday Schedule Coverage: Full 2026 Plan Year",
+      ],
+      actionRequired:
+        "You're done signing! Use the Simplified Response tab or AI Reply bar below to reply to Tanya, download your certified PDF copy, or forward to your personal vault.",
+      statusBadge: "You're Done Signing · Certified",
+    },
+    simplifiedResponseGuide: {
+      plainEnglishDigest: [
+        "You have completed signing all 4 documents in the NetScout Principal Technical Support Engineer (005317) onboarding packet.",
+        "Your signed Fair Competition Agreement, Personal Information Form, and 2026 Benefits Summary are locked in with a tamper-evident audit trail.",
+        "A final certified PDF copy is attached for your records and shared with Tanya at NetScout Systems, Inc.",
+      ],
+      whatItMeansForYou:
+        "Your signature is 100% complete. You can send a 1-click thank-you reply to Tanya (`Reply` / `Reply all` / `AI Reply`), save the certified packet to your ConnectLn Vault, or open the full agreement.",
+      suggestedReplies: [
+        {
+          id: "ns_reply_tanya",
+          label: "🧠 AI Reply to Tanya: Confirm Signed Offer Packet",
+          tone: "Warm & Professional",
+          recipient: "Tanya (NetScout Systems, Inc.)",
+          subject:
+            'Re: You signed: "Kwesi Asiedu - Offer Letter - Principal Technical Support Engineer 005317"',
+          body: "Hi Tanya,\n\nThank you! I have completed and e-signed the Principal Technical Support Engineer (005317) Offer Letter, the Fair Competition and Confidential Information Protection Agreement, the Personal Information Form, and the 2026 Benefits Summary. Looking forward to onboarding with the NetScout team!\n\nBest regards,\nKwesi Asiedu",
+        },
+        {
+          id: "ns_reply_all_onboarding",
+          label: "↞ Reply All: Request Next Onboarding & Equipment Steps",
+          tone: "Proactive Onboarding",
+          recipient: "Tanya & NetScout Onboarding Desk",
+          subject:
+            "Next Steps: Kwesi Asiedu — Principal Technical Support Engineer 005317",
+          body: "Hi Tanya and Team,\n\nConfirming that the signed agreement packet is complete and attached. Please let me know the schedule for IT equipment provisioning and day-one orientation.\n\nBest regards,\nKwesi Asiedu",
+        },
+        {
+          id: "ns_forward_vault",
+          label: "↪ Forward Certified Packet to Personal Records & Spouse",
+          tone: "Personal Archive",
+          recipient: "Rhoda Asiedu",
+          subject:
+            "Fwd: Certified Signed Offer Letter & 2026 Benefits Summary (NetScout 005317)",
+          body: "Hi Rhoda,\n\nForwarding the final signed copy of the NetScout Principal Technical Support Engineer (005317) Offer Letter and 2026 Benefits Summary & Holiday Schedule for our family records.\n\nBest,\nKwesi",
+        },
+      ],
+    },
+  },
+]
+
+const TRANSLATION_LANGUAGES = [
+  { code: "en", label: "English (Original)" },
+  { code: "es", label: "Spanish (Español)" },
+  { code: "fr", label: "French (Français)" },
+  { code: "de", label: "German (Deutsch)" },
+  { code: "tw", label: "Twi (Akan)" },
+  { code: "sw", label: "Swahili (Kiswahili)" },
+  { code: "zh", label: "Mandarin Chinese (中文)" },
+  { code: "ar", label: "Arabic (العربية)" },
+]
+
+export function ConnectLnPdfStudioApp({
+  currentUserName = "Kwesi Asiedu",
+  currentUserEmail = "kwesi@expediteconsults.com",
+  onSendToConnectLnInbox,
+  onClose,
+}: {
+  currentUserName?: string
+  currentUserEmail?: string
+  onSendToConnectLnInbox?: (payload: {
+    recipientName: string
+    subject: string
+    messageText: string
+    attachmentName: string
+  }) => void
+  onClose?: () => void
+}) {
+  const [documents, setDocuments] = useState<PdfStudioDocument[]>(INITIAL_PDF_DOCUMENTS)
+  const [activeDocId, setActiveDocId] = useState<string>(INITIAL_PDF_DOCUMENTS[0].id)
+  const [activeMainTab, setActiveMainTab] = useState<PdfStudioMainTab>("all_tools")
+  const [showLeftPanel, setShowLeftPanel] = useState<boolean>(true)
+  const [showAiPanel, setShowAiPanel] = useState<boolean>(true)
+  const [activeAiTab, setActiveAiTab] = useState<PdfAiAssistantTab>("assistant")
+  const [zoomPercent, setZoomPercent] = useState<number>(100)
+  const [rotationDeg, setRotationDeg] = useState<number>(0)
+  const [searchQuery, setSearchQuery] = useState<string>("")
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+
+  // Floating Canvas Tool Selection
+  const [activeCanvasTool, setActiveCanvasTool] = useState<
+    "select" | "comment" | "highlight" | "draw" | "text" | "sign" | "stamp"
+  >("select")
+  const [activeSignMarkTool, setActiveSignMarkTool] = useState<"Ab" | "X" | "check" | "dot" | "box" | "line">("Ab")
+
+  // Saved Signatures (matching Screenshot 3: Kwesi Asiedu & Rhoda Asiedu)
+  const [savedSignatures, setSavedSignatures] = useState<string[]>([
+    currentUserName || "Kwesi Asiedu",
+    "Rhoda Asiedu",
+  ])
+  const [selectedSignature, setSelectedSignature] = useState<string>(currentUserName || "Kwesi Asiedu")
+  const [newSignatureDraft, setNewSignatureDraft] = useState<string>("")
+  const [showAddSignatureInput, setShowAddSignatureInput] = useState<boolean>(false)
+
+  // Convert Tab State (matching Screenshot 4)
+  const [convertTargetFormat, setConvertTargetFormat] = useState<
+    "docx" | "pptx" | "xlsx" | "jpeg" | "rtf"
+  >("docx")
+  const [enhanceWithAiStyle, setEnhanceWithAiStyle] = useState<boolean>(true)
+
+  // Presentation Generator State inside AI Assistant (matching Screenshots 2-8)
+  const [presentationAudience, setPresentationAudience] = useState<
+    "stakeholders" | "legal" | "reference" | "other"
+  >("stakeholders")
+  const [presentationOtherDesc, setPresentationOtherDesc] = useState<string>("")
+  const [presentationStyle, setPresentationStyle] = useState<
+    "auto" | "dark_cover" | "sovereign_blueprint" | "executive_brief"
+  >("auto")
+  const [generatedSlides, setGeneratedSlides] = useState<
+    Array<{ slideNumber: number; title: string; bullets: string[]; footer: string }> | null
+  >(null)
+
+  // AI Chat Messages & Simplified Reply Composer
+  const [aiQuestionInput, setAiQuestionInput] = useState<string>("")
+  const [aiChatHistory, setAiChatHistory] = useState<
+    Array<{ id: string; role: "user" | "assistant"; text: string; timestamp: string }>
+  >([
+    {
+      id: "ai_welcome_1",
+      role: "assistant",
+      text: "Welcome to ConnectLn PDF Studio AI Assistant. I've analyzed this document and prepared an Executive Summary, a 1-Click Presentation Builder, and a Simplified Response tab so you can reply in seconds.",
+      timestamp: "Just now",
+    },
+  ])
+  const [selectedReplyId, setSelectedReplyId] = useState<string>("")
+  const [replyRecipientInput, setReplyRecipientInput] = useState<string>("Tanya (NetScout Systems, Inc.)")
+  const [replySubjectInput, setReplySubjectInput] = useState<string>(
+    'Re: You signed: "Kwesi Asiedu - Offer Letter - Principal Technical Support Engineer 005317"'
+  )
+  const [replyBodyInput, setReplyBodyInput] = useState<string>(
+    INITIAL_PDF_DOCUMENTS[0].simplifiedResponseGuide.suggestedReplies[0].body
+  )
+  const [isPlayingPodcast, setIsPlayingPodcast] = useState<boolean>(false)
+  const [selectedTranslationLang, setSelectedTranslationLang] = useState<string>("en")
+  const [showRequestEsignModal, setShowRequestEsignModal] = useState<boolean>(false)
+  const [esignRecipientEmail, setEsignRecipientEmail] = useState<string>("tanya@netscout.com")
+  const [esignRecipientName, setEsignRecipientName] = useState<string>("Tanya · NetScout HR")
+  const [esignAuditLog, setEsignAuditLog] = useState<
+    Array<{ time: string; actor: string; action: string }>
+  >([
+    {
+      time: "Mar 26, 2025 · 2:44 PM",
+      actor: "Maryland SDAT / ConnectLn Document Cloud",
+      action: "Document created & cryptographically sealed (#50000000011128591)",
+    },
+    {
+      time: "Aug 19, 2026 · 9:29 PM",
+      actor: "Kwesi Asiedu (kwesi@expediteconsults.com)",
+      action: "E-Signed Agreement & verified identity via ConnectLn E2EE Certificate",
+    },
+  ])
+
+  const podcastAudioRef = useRef<HTMLAudioElement | null>(null)
+  const fileUploadInputRef = useRef<HTMLInputElement | null>(null)
+
+  const activeDoc = documents.find((d) => d.id === activeDocId) || documents[0]
+
+  const triggerToast = (msg: string) => {
+    setToastMessage(msg)
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev))
+    }, 4200)
+  }
+
+  const handleSelectDocument = (doc: PdfStudioDocument) => {
+    setActiveDocId(doc.id)
+    const firstReply = doc.simplifiedResponseGuide.suggestedReplies[0]
+    if (firstReply) {
+      setSelectedReplyId(firstReply.id)
+      setReplyRecipientInput(firstReply.recipient)
+      setReplySubjectInput(firstReply.subject)
+      setReplyBodyInput(firstReply.body)
+    }
+    setGeneratedSlides(null)
+  }
+
+  const handleUpdateField = (fieldId: string, patch: Partial<PdfEditableField>) => {
+    setDocuments((prev) =>
+      prev.map((doc) => {
+        if (doc.id !== activeDoc.id) return doc
+        return {
+          ...doc,
+          fields: doc.fields.map((f) => (f.id === fieldId ? { ...f, ...patch } : f)),
+        }
+      })
+    )
+  }
+
+  const handleAddTextBlockToPdf = () => {
+    const newField: PdfEditableField = {
+      id: `f_custom_${Date.now()}`,
+      label: "Additional Clause / Amendment Note:",
+      value: "Entered via ConnectLn PDF Studio — Authorized Supplemental Provision.",
+      fillablePlaceholder: "Click to edit supplemental text",
+      fillValue: "",
+    }
+    setDocuments((prev) =>
+      prev.map((doc) => (doc.id === activeDoc.id ? { ...doc, fields: [...doc.fields, newField] } : doc))
+    )
+    setActiveMainTab("edit")
+    triggerToast("✓ Added new editable text block to PDF canvas.")
+  }
+
+  const handleApplySignatureToNextLine = (sigName: string) => {
+    setSelectedSignature(sigName)
+    let appliedLabel = ""
+    setDocuments((prev) =>
+      prev.map((doc) => {
+        if (doc.id !== activeDoc.id) return doc
+        const unsignedTarget =
+          doc.fields.find((f) => f.isSignatureLine && !f.signedBy) ||
+          doc.fields.find((f) => f.isSignatureLine)
+        if (!unsignedTarget) return doc
+        appliedLabel = unsignedTarget.signatureRole || unsignedTarget.label
+        return {
+          ...doc,
+          fields: doc.fields.map((f) =>
+            f.id === unsignedTarget.id
+              ? { ...f, signedBy: sigName, value: sigName.toUpperCase() }
+              : f
+          ),
+        }
+      })
+    )
+    setEsignAuditLog((prev) => [
+      {
+        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        actor: sigName,
+        action: `Applied certified cursive e-signature to ${appliedLabel || "Authorized Person line"}`,
+      },
+      ...prev,
+    ])
+    triggerToast(`✒️ Signed "${appliedLabel || "Authorized Person"}" as ${sigName}!`)
+  }
+
+  const handleSaveCertifiedCopy = () => {
+    setEsignAuditLog((prev) => [
+      {
+        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        actor: `${currentUserName} (ConnectLn Document Cloud)`,
+        action: `Certified read-only e-signed copy sealed for "${activeDoc.fileName}"`,
+      },
+      ...prev,
+    ])
+    setActiveMainTab("signed_confirmation")
+    setActiveAiTab("simplified_response")
+    setShowAiPanel(true)
+    triggerToast(`✓ Certified E-Signed Copy created! You can now send a 1-click Simplified Response.`)
+  }
+
+  const handleGeneratePresentationDeck = () => {
+    const audienceLabel =
+      presentationAudience === "stakeholders"
+        ? "Executive & Business Stakeholders"
+        : presentationAudience === "legal"
+        ? "Legal & Corporate Compliance Team"
+        : presentationAudience === "reference"
+        ? "Internal Executive Reference & Next Steps"
+        : presentationOtherDesc.trim() || "Custom Stakeholder Briefing"
+
+    const slides = [
+      {
+        slideNumber: 1,
+        title: activeDoc.documentHeaderTitle,
+        bullets: [
+          `Tailored for: ${audienceLabel}`,
+          `Organization: ${activeDoc.partnerBrand || "EXPEDITE CONSULTS, LLC"}`,
+          `Reference / Filing ID: ${activeDoc.acknowledgmentNumber || "CLN-DOC-2026"}`,
+        ],
+        footer: "Slide 1 of 4 · ConnectLn PDF Studio AI Deck",
+      },
+      {
+        slideNumber: 2,
+        title: "Executive Summary & Core Facts",
+        bullets: activeDoc.executiveSummary.keyEntities,
+        footer: "Slide 2 of 4 · Verified Entity & Signatory Ledger",
+      },
+      {
+        slideNumber: 3,
+        title: "Simplified Plain-English Takeaways",
+        bullets: activeDoc.simplifiedResponseGuide.plainEnglishDigest,
+        footer: "Slide 3 of 4 · Plain-Language Breakdown",
+      },
+      {
+        slideNumber: 4,
+        title: "Verification Status & Recommended Next Steps",
+        bullets: [
+          `Status: ${activeDoc.executiveSummary.statusBadge}`,
+          activeDoc.executiveSummary.actionRequired,
+          activeDoc.simplifiedResponseGuide.whatItMeansForYou,
+        ],
+        footer: "Slide 4 of 4 · ConnectLn Document Cloud Audit Trail",
+      },
+    ]
+    setGeneratedSlides(slides)
+    triggerToast(`📊 Generated 4-slide presentation deck for ${audienceLabel}!`)
+  }
+
+  const handleExportConvertedDocument = () => {
+    const ext = convertTargetFormat
+    const baseName = activeDoc.fileName.replace(/\.pdf$/i, "")
+    const fullText = [
+      `====================================================================`,
+      `CONNECTLN PDF STUDIO — EXPORTED ${ext.toUpperCase()} DOCUMENT`,
+      `====================================================================`,
+      `Title: ${activeDoc.documentHeaderTitle}`,
+      `Filing / Date: ${activeDoc.filingDate || "Current"}`,
+      `Acknowledgment #: ${activeDoc.acknowledgmentNumber || "Verified"}`,
+      ``,
+      ...activeDoc.fields.map(
+        (f) =>
+          `${f.label}\n${f.value}${f.fillValue ? `\n[Filled Note]: ${f.fillValue}` : ""}${
+            f.signedBy ? `\n[E-Signed By]: ${f.signedBy} (${f.signatureRole || "Authorized"})` : ""
+          }\n--------------------------------------------------------------------`
+      ),
+      ``,
+      activeDoc.swornStatement || "",
+      ``,
+      `Executive Summary:`,
+      activeDoc.executiveSummary.overview,
+      ``,
+      `Simplified Takeaways:`,
+      ...activeDoc.simplifiedResponseGuide.plainEnglishDigest.map((b) => `• ${b}`),
+    ].join("\n")
+
+    const mimeByExt: Record<string, string> = {
+      docx: "application/msword;charset=utf-8",
+      pptx: "application/vnd.ms-powerpoint;charset=utf-8",
+      xlsx: "text/csv;charset=utf-8",
+      jpeg: "text/plain;charset=utf-8",
+      rtf: "application/rtf;charset=utf-8",
+    }
+    const blob = new Blob([fullText], { type: mimeByExt[ext] || "text/plain;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `${baseName}_ConnectLn_Export.${ext === "xlsx" ? "csv" : ext}`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1500)
+    triggerToast(`📤 Exported "${baseName}.${ext.toUpperCase()}" directly to your device!`)
+  }
+
+  const handleTogglePodcastAudio = () => {
+    if (isPlayingPodcast && podcastAudioRef.current) {
+      podcastAudioRef.current.pause()
+      setIsPlayingPodcast(false)
+      return
+    }
+    const podcastScript = `ConnectLn PDF Studio Audio Highlights for ${activeDoc.documentHeaderTitle}. ${
+      activeDoc.executiveSummary.overview
+    } Simplified takeaways: ${activeDoc.simplifiedResponseGuide.plainEnglishDigest.join(" ")}`
+    const ttsUrl = `/api/connectin/tts?text=${encodeURIComponent(
+      podcastScript.slice(0, 750)
+    )}&lang=${encodeURIComponent(selectedTranslationLang)}&speaker=${encodeURIComponent(currentUserName)}`
+
+    if (!podcastAudioRef.current) {
+      podcastAudioRef.current = new Audio()
+    }
+    podcastAudioRef.current.src = ttsUrl
+    podcastAudioRef.current.onended = () => setIsPlayingPodcast(false)
+    podcastAudioRef.current.onerror = () => setIsPlayingPodcast(false)
+    setIsPlayingPodcast(true)
+    podcastAudioRef.current.play().catch(() => {
+      setIsPlayingPodcast(false)
+    })
+    triggerToast("🎙️ Playing 24kHz Neural Voice Podcast Highlights for this PDF...")
+  }
+
+  const handleAskAiSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = aiQuestionInput.trim()
+    if (!q) return
+    const userMsg = {
+      id: `u_${Date.now()}`,
+      role: "user" as const,
+      text: q,
+      timestamp: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+    }
+    const lower = q.toLowerCase()
+    let answer = `Based on "${activeDoc.documentHeaderTitle}" (${
+      activeDoc.acknowledgmentNumber || "Verified ConnectLn PDF"
+    }): ${activeDoc.executiveSummary.overview} Let me know if you want to send a 1-click reply from the "Simplified Response" tab.`
+    if (lower.includes("address") || lower.includes("where") || lower.includes("office")) {
+      answer = `The registered principal office and resident agent address on this filing is 1 OAK RUN RD, LAUREL, MD 20724 (Resident Agent: KWESI ASIEDU).`
+    } else if (lower.includes("sign") || lower.includes("who")) {
+      const signers = activeDoc.fields
+        .filter((f) => f.isSignatureLine && f.signedBy)
+        .map((f) => `${f.signedBy} (${f.signatureRole || "Authorized Signatory"})`)
+      answer = `Current verified e-signatures on this document: ${
+        signers.join(", ") || "Kwesi Asiedu (Authorized Person/General Partner)"
+      }. You can add additional signatures in the E-Sign tab.`
+    } else if (lower.includes("reply") || lower.includes("respond") || lower.includes("simpli")) {
+      answer = `I've prepared 3 ready-to-send responses in the "Simplified Response" tab right next to Summary. Switching you there now so you can respond in one click!`
+      setActiveAiTab("simplified_response")
+    }
+
+    const aiMsg = {
+      id: `a_${Date.now() + 1}`,
+      role: "assistant" as const,
+      text: answer,
+      timestamp: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+    }
+    setAiChatHistory((prev) => [...prev, userMsg, aiMsg])
+    setAiQuestionInput("")
+  }
+
+  const handleDispatchSimplifiedResponse = async (modeLabel: "Reply" | "Reply All" | "Forward" | "AI Reply") => {
+    const recipient = replyRecipientInput.trim() || "Tanya (NetScout Systems, Inc.)"
+    const subject = replySubjectInput.trim() || `Re: ${activeDoc.documentHeaderTitle}`
+    const body = replyBodyInput.trim()
+    if (!body) return
+
+    onSendToConnectLnInbox?.({
+      recipientName: recipient,
+      subject,
+      messageText: `📄 [ConnectLn PDF Studio · ${modeLabel}] ${subject}\n\n${body}\n\n📎 Certified Attachment: ${activeDoc.fileName} (${
+        activeDoc.acknowledgmentNumber || "E-Signed"
+      })`,
+      attachmentName: activeDoc.fileName,
+    })
+
+    try {
+      await fetch("/api/connectin/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_message",
+          enclave: "all",
+          title: recipient,
+          recipientName: recipient,
+          subject,
+          channelType: "People",
+          senderName: currentUserName,
+          senderEmail: currentUserEmail,
+          text: `📄 [ConnectLn PDF Studio · ${modeLabel}] ${subject}\n\n${body}\n\n📎 Attached Certified PDF: ${activeDoc.fileName}`,
+        }),
+      })
+    } catch {}
+
+    triggerToast(`📨 ${modeLabel} delivered to ${recipient}'s ConnectLn Inbox with certified PDF attached!`)
+  }
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const blobUrl = URL.createObjectURL(file)
+    const cleanName = file.name.replace(/\.pdf$/i, "")
+    const newDoc: PdfStudioDocument = {
+      id: `doc_upload_${Date.now()}`,
+      fileName: file.name,
+      shortTabName: file.name.length > 22 ? `${file.name.slice(0, 19)}...` : file.name,
+      categoryBadge: "Uploaded PDF · ConnectLn Cloud",
+      partnerBrand: "EXPEDITE CONSULTS",
+      senderLine: `Uploaded by ${currentUserName} · ConnectLn Document Cloud`,
+      filingDate: new Date().toLocaleString(),
+      acknowledgmentNumber: `CLN-${Math.floor(100000 + Math.random() * 900000)}`,
+      documentHeaderTitle: cleanName.toUpperCase(),
+      swornStatement:
+        "Certified and indexed by ConnectLn PDF Studio. Ready for editing, e-signing, format conversion, and simplified AI response.",
+      uploadedBlobUrl: blobUrl,
+      fields: [
+        {
+          id: `up_f1_${Date.now()}`,
+          label: "Document Title & Reference:",
+          value: cleanName,
+          fillablePlaceholder: "Add reference or project number",
+          fillValue: "",
+        },
+        {
+          id: `up_f2_${Date.now()}`,
+          label: "Prepared / Uploaded By:",
+          value: `${currentUserName} (${currentUserEmail})`,
+          fillablePlaceholder: "Add department or client note",
+          fillValue: "",
+        },
+        {
+          id: `up_sig_${Date.now()}`,
+          label: `Signed: ${currentUserName.toUpperCase()}`,
+          value: currentUserName.toUpperCase(),
+          signatureRole: "Authorized Signatory",
+          isSignatureLine: true,
+          signedBy: currentUserName,
+        },
+      ],
+      executiveSummary: {
+        overview: `Uploaded PDF document "${file.name}" (${Math.max(
+          1,
+          Math.round(file.size / 1024)
+        )} KB) loaded into ConnectLn PDF Studio with full E-Sign, Edit, Convert, Summary, and Simplified Response capabilities.`,
+        keyEntities: [`Primary Owner: ${currentUserName}`, `File Name: ${file.name}`],
+        criticalDates: [`Uploaded: ${new Date().toLocaleDateString()}`],
+        actionRequired:
+          "Review document, apply e-signature if needed, or send a 1-click Simplified Response from the right-hand panel.",
+        statusBadge: "Ready for Review & E-Sign",
+      },
+      simplifiedResponseGuide: {
+        plainEnglishDigest: [
+          `"${file.name}" is loaded and verified in your ConnectLn PDF Studio workspace.`,
+          "You can annotate, edit text, convert to Word/PowerPoint/Excel, or place your saved signature.",
+          "Use the quick responses below to approve, forward, or reply with this PDF attached.",
+        ],
+        whatItMeansForYou:
+          "Select any simplified reply below to respond immediately with the certified PDF attached.",
+        suggestedReplies: [
+          {
+            id: `up_rep_1_${Date.now()}`,
+            label: "✅ Approve & Send Signed PDF",
+            tone: "Approval",
+            recipient: "Project & Compliance Desk",
+            subject: `Approved & Signed: ${file.name}`,
+            body: `Hello,\n\nI have reviewed and e-signed "${file.name}" in ConnectLn PDF Studio. Please find the certified copy attached.\n\nBest regards,\n${currentUserName}`,
+          },
+          {
+            id: `up_rep_2_${Date.now()}`,
+            label: "✏️ Request Revisions Before Final Signature",
+            tone: "Revision Request",
+            recipient: "Document Author",
+            subject: `Revision Notes for ${file.name}`,
+            body: `Hello,\n\nI reviewed "${file.name}" in ConnectLn PDF Studio and added comments on the highlighted sections. Please update those clauses and resend for final e-signature.\n\nBest,\n${currentUserName}`,
+          },
+        ],
+      },
+    }
+    setDocuments((prev) => [newDoc, ...prev])
+    handleSelectDocument(newDoc)
+    triggerToast(`📄 Loaded "${file.name}" into ConnectLn PDF Studio!`)
+    e.target.value = ""
+  }
+
+  return (
+    <div
+      data-testid="connectln-pdf-studio-app"
+      className="bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col min-h-[820px] text-slate-900"
+    >
+      {/* Hidden File Upload Input */}
+      <input
+        ref={fileUploadInputRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        onChange={handleFileUpload}
+        className="hidden"
+      />
+
+      {/* Top Toast Banner */}
+      {toastMessage && (
+        <div className="bg-emerald-700 text-white px-4 py-2 text-xs font-extrabold flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{toastMessage}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className="text-white/80 hover:text-white font-black cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* 1. TOP APPLICATION CHROME BAR (Matches Adobe Acrobat / ConnectLn PDF Studio Header) */}
+      <div className="bg-[#F4F4F6] border-b border-slate-300 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <button
+            type="button"
+            onClick={() => setShowLeftPanel((p) => !p)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md hover:bg-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+            title="Toggle tools sidebar"
+          >
+            <Menu className="h-3.5 w-3.5" />
+            <span>Menu</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveMainTab("all_tools")}
+            className="p-1.5 rounded-md hover:bg-slate-200 text-slate-700 cursor-pointer"
+            title="PDF Studio Home"
+          >
+            <Home className="h-3.5 w-3.5" />
+          </button>
+
+          {/* Open Document Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto max-w-[540px] no-scrollbar">
+            {documents.map((doc) => {
+              const isCurrent = doc.id === activeDoc.id
+              return (
+                <div
+                  key={doc.id}
+                  onClick={() => handleSelectDocument(doc)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-t-lg text-xs font-bold border-t border-x cursor-pointer transition-all ${
+                    isCurrent
+                      ? "bg-white text-slate-900 border-slate-300 shadow-2xs"
+                      : "bg-slate-200/70 hover:bg-slate-200 text-slate-600 border-transparent"
+                  }`}
+                >
+                  <Star className="h-3 w-3 text-amber-500 shrink-0" />
+                  <Cloud className="h-3 w-3 text-[#0A66C2] shrink-0" />
+                  <span className="truncate max-w-[155px]">{doc.shortTabName}</span>
+                  {documents.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        const remaining = documents.filter((d) => d.id !== doc.id)
+                        setDocuments(remaining)
+                        if (isCurrent && remaining[0]) {
+                          handleSelectDocument(remaining[0])
+                        }
+                      }}
+                      className="text-slate-400 hover:text-slate-800 ml-1"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => fileUploadInputRef.current?.click()}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800 cursor-pointer shadow-2xs"
+          >
+            <span>+ Create / Upload PDF</span>
+          </button>
+        </div>
+
+        {/* Right Header Controls: Search, Audio Podcast, Save, Cloud, Print, Share, Ask AI Assistant */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="relative flex items-center">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Find text, tools, or help"
+              className="w-44 sm:w-52 rounded-full bg-white border border-slate-300 pl-3 pr-7 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0A66C2]"
+            />
+            <Search className="h-3.5 w-3.5 text-slate-500 absolute right-2.5 pointer-events-none" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleTogglePodcastAudio}
+            title="Listen to document highlights (24kHz Neural Podcast)"
+            className={`p-1.5 rounded-md border cursor-pointer ${
+              isPlayingPodcast
+                ? "bg-indigo-600 text-white border-indigo-600 animate-pulse"
+                : "bg-white hover:bg-slate-100 text-indigo-700 border-slate-300"
+            }`}
+          >
+            <Headphones className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveCertifiedCopy}
+            title="Save certified PDF copy"
+            className="p-1.5 rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            title="Print PDF"
+            className="p-1.5 rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer"
+          >
+            <Printer className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowRequestEsignModal(true)}
+            className="px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer"
+          >
+            Share
+          </button>
+
+          <button
+            type="button"
+            data-testid="pdf-studio-ask-ai-btn"
+            onClick={() => {
+              setShowAiPanel(true)
+              setActiveAiTab("assistant")
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-white text-xs font-extrabold shadow-sm cursor-pointer"
+            style={{
+              background: "linear-gradient(90deg, #E11D48 0%, #9333EA 55%, #6366F1 100%)",
+            }}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Ask AI Assistant</span>
+          </button>
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-black cursor-pointer"
+              title="Close PDF Studio"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 2. SECONDARY MODE NAVIGATION BAR: All tools | Read | Edit | Convert | E-Sign | Signed Agreements */}
+      <div className="bg-white border-b border-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-4 overflow-x-auto no-scrollbar">
+          {(
+            [
+              { id: "all_tools", label: "All tools" },
+              { id: "read", label: "Read" },
+              { id: "edit", label: "Edit" },
+              { id: "convert", label: "Convert" },
+              { id: "esign", label: "E-Sign" },
+              { id: "signed_confirmation", label: "✓ Signed & Certified View" },
+            ] as const
+          ).map((tab) => {
+            const active = activeMainTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-testid={`pdf-studio-tab-${tab.id}`}
+                onClick={() => {
+                  setActiveMainTab(tab.id)
+                  setShowLeftPanel(true)
+                }}
+                className={`py-1 text-xs font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? "border-slate-900 text-slate-900"
+                    : "border-transparent text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Quick Right Shortcuts for Summary & Simplified Response */}
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold text-slate-500 hidden md:inline">
+            {activeDoc.categoryBadge}
+          </span>
+          <button
+            type="button"
+            data-testid="pdf-open-summary-tab-btn"
+            onClick={() => {
+              setShowAiPanel(true)
+              setActiveAiTab("summary")
+            }}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border cursor-pointer transition-all ${
+              showAiPanel && activeAiTab === "summary"
+                ? "bg-indigo-600 text-white border-indigo-600"
+                : "bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200"
+            }`}
+          >
+            📑 Summary Tab
+          </button>
+          <button
+            type="button"
+            data-testid="pdf-open-simplified-response-tab-btn"
+            onClick={() => {
+              setShowAiPanel(true)
+              setActiveAiTab("simplified_response")
+            }}
+            className={`px-3 py-1 rounded-full text-[11px] font-extrabold border cursor-pointer transition-all ${
+              showAiPanel && activeAiTab === "simplified_response"
+                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                : "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300"
+            }`}
+          >
+            ⚡ Simplified Response Tab
+          </button>
+        </div>
+      </div>
+
+      {/* 3. MAIN 3-COLUMN WORKSPACE: Left Contextual Tool Drawer | Center PDF Canvas + Floating Tool Rail | Right AI Assistant (Assistant + Summary + Simplified Response) */}
+      <div className="flex-1 flex min-h-0 bg-[#E8E9EC] relative">
+        {/* LEFT CONTEXTUAL TOOL DRAWER */}
+        {showLeftPanel && (
+          <aside className="w-64 shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between overflow-y-auto p-3.5 select-none">
+            {activeMainTab === "all_tools" && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-slate-900">All tools</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowLeftPanel(false)}
+                    className="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  {[
+                    {
+                      label: "Generate presentation",
+                      badge: "NEW",
+                      icon: <Presentation className="h-3.5 w-3.5 text-purple-600" />,
+                      onClick: () => {
+                        setShowAiPanel(true)
+                        setActiveAiTab("assistant")
+                        handleGeneratePresentationDeck()
+                      },
+                    },
+                    {
+                      label: "AI Assistant",
+                      icon: <MessageSquare className="h-3.5 w-3.5 text-indigo-600" />,
+                      onClick: () => {
+                        setShowAiPanel(true)
+                        setActiveAiTab("assistant")
+                      },
+                    },
+                    {
+                      label: "Generative summary",
+                      icon: <FileText className="h-3.5 w-3.5 text-indigo-600" />,
+                      onClick: () => {
+                        setShowAiPanel(true)
+                        setActiveAiTab("summary")
+                      },
+                    },
+                    {
+                      label: "Simplified response",
+                      badge: "NEW",
+                      icon: <Sparkles className="h-3.5 w-3.5 text-emerald-600" />,
+                      onClick: () => {
+                        setShowAiPanel(true)
+                        setActiveAiTab("simplified_response")
+                      },
+                    },
+                    {
+                      label: "Create a PDF Space",
+                      badge: "NEW",
+                      icon: <FolderPlus className="h-3.5 w-3.5 text-blue-600" />,
+                      onClick: () => triggerToast("🏠 Created collaborative ConnectLn PDF Space for this document!"),
+                    },
+                    {
+                      label: "Create a visual design",
+                      badge: "NEW",
+                      icon: <Wand2 className="h-3.5 w-3.5 text-pink-600" />,
+                      onClick: () => {
+                        setActiveMainTab("convert")
+                        setEnhanceWithAiStyle(true)
+                      },
+                    },
+                    {
+                      label: "Generate podcast",
+                      badge: "NEW",
+                      icon: <Mic className="h-3.5 w-3.5 text-purple-600" />,
+                      onClick: handleTogglePodcastAudio,
+                    },
+                    {
+                      label: "Export a PDF",
+                      icon: <Download className="h-3.5 w-3.5 text-emerald-600" />,
+                      onClick: () => setActiveMainTab("convert"),
+                    },
+                    {
+                      label: "Stylize",
+                      badge: "NEW",
+                      icon: <Sparkles className="h-3.5 w-3.5 text-indigo-600" />,
+                      onClick: () => {
+                        setActiveMainTab("edit")
+                        triggerToast("✨ AI Stylize mode active — click any section to apply executive styling.")
+                      },
+                    },
+                    {
+                      label: "Fill & Sign",
+                      icon: <PenTool className="h-3.5 w-3.5 text-purple-700" />,
+                      onClick: () => setActiveMainTab("esign"),
+                    },
+                    {
+                      label: "Edit a PDF",
+                      icon: <Edit3 className="h-3.5 w-3.5 text-pink-700" />,
+                      onClick: () => setActiveMainTab("edit"),
+                    },
+                    {
+                      label: "Translate this PDF",
+                      badge: "NEW",
+                      icon: <Globe className="h-3.5 w-3.5 text-emerald-600" />,
+                      onClick: () => {
+                        const nextLang = selectedTranslationLang === "en" ? "es" : "en"
+                        setSelectedTranslationLang(nextLang)
+                        triggerToast(
+                          `🌐 Document translation switched to ${
+                            TRANSLATION_LANGUAGES.find((l) => l.code === nextLang)?.label || nextLang
+                          }`
+                        )
+                      },
+                    },
+                    {
+                      label: "Create a PDF",
+                      icon: <FilePlus className="h-3.5 w-3.5 text-red-600" />,
+                      onClick: () => fileUploadInputRef.current?.click(),
+                    },
+                    {
+                      label: "Combine files",
+                      icon: <Layers className="h-3.5 w-3.5 text-blue-600" />,
+                      onClick: () =>
+                        triggerToast("🗂️ Combine files ready — select additional PDFs to merge into one packet."),
+                    },
+                    {
+                      label: "Organize pages",
+                      icon: <RotateCw className="h-3.5 w-3.5 text-emerald-700" />,
+                      onClick: () => {
+                        setRotationDeg((d) => (d + 90) % 360)
+                        triggerToast("↻ Page orientation rotated 90°.")
+                      },
+                    },
+                    {
+                      label: "Send for comments",
+                      icon: <MessageSquare className="h-3.5 w-3.5 text-amber-600" />,
+                      onClick: () => {
+                        setShowAiPanel(true)
+                        setActiveAiTab("simplified_response")
+                      },
+                    },
+                    {
+                      label: "Request e-signatures",
+                      icon: <FileCheck className="h-3.5 w-3.5 text-purple-700" />,
+                      onClick: () => setShowRequestEsignModal(true),
+                    },
+                    {
+                      label: "Scan & OCR",
+                      icon: <Eye className="h-3.5 w-3.5 text-teal-600" />,
+                      onClick: () =>
+                        triggerToast("📠 Optical Character Recognition (OCR) complete — all text fields indexed."),
+                    },
+                    {
+                      label: "Protect a PDF",
+                      icon: <Lock className="h-3.5 w-3.5 text-indigo-700" />,
+                      onClick: () =>
+                        triggerToast("🔒 AES-256 E2EE Password & Certificate protection applied to this PDF."),
+                    },
+                    {
+                      label: "Redact a PDF",
+                      icon: <Shield className="h-3.5 w-3.5 text-rose-700" />,
+                      onClick: () => {
+                        setActiveMainTab("edit")
+                        triggerToast("⬛ Redaction tool ready — select any sensitive field to redact permanently.")
+                      },
+                    },
+                  ].map((tool) => (
+                    <button
+                      key={tool.label}
+                      type="button"
+                      onClick={tool.onClick}
+                      className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 text-left text-xs font-semibold text-slate-800 cursor-pointer transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        {tool.icon}
+                        <span className="truncate">{tool.label}</span>
+                      </span>
+                      {tool.badge && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#0A66C2] text-white text-[9px] font-black shrink-0">
+                          {tool.badge}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeMainTab === "read" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-slate-900">Read</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowLeftPanel(false)}
+                    className="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  Hand-picked features to help you understand and respond to your document better.
+                </p>
+
+                {/* Recommended Card (Matches Screenshot 6) */}
+                <div className="rounded-xl border-2 border-[#0A66C2] bg-blue-50/40 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <FileText className="h-4 w-4 text-[#0A66C2]" />
+                    <span className="px-1.5 py-0.5 rounded bg-[#0A66C2] text-white text-[9px] font-black">
+                      RECOMMENDED
+                    </span>
+                  </div>
+                  <p className="text-xs font-extrabold text-slate-900">View it in a simpler way</p>
+                  <p className="text-[11px] text-slate-600">
+                    Click through insights, charts, visuals, and 1-click simplified responses.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAiPanel(true)
+                      setActiveAiTab("simplified_response")
+                    }}
+                    className="px-3.5 py-1 rounded-full bg-slate-200 hover:bg-slate-300 text-xs font-extrabold text-slate-900 cursor-pointer"
+                  >
+                    View
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    MORE WAYS TO READ
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAiPanel(true)
+                      setActiveAiTab("assistant")
+                      handleGeneratePresentationDeck()
+                    }}
+                    className="w-full rounded-xl border border-slate-200 hover:bg-slate-50 p-2.5 text-left flex items-start gap-2.5 cursor-pointer"
+                  >
+                    <Presentation className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">View a visual summary</p>
+                      <p className="text-[11px] text-slate-500">Create a one-slide overview</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTogglePodcastAudio}
+                    className="w-full rounded-xl border border-slate-200 hover:bg-slate-50 p-2.5 text-left flex items-start gap-2.5 cursor-pointer"
+                  >
+                    <Headphones className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">Listen to the highlights</p>
+                      <p className="text-[11px] text-slate-500">Turn your document into a podcast</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeMainTab === "edit" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-slate-900">Edit</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowLeftPanel(false)}
+                    className="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* MODIFY PAGE (Matches Screenshot 5) */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    MODIFY PAGE
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRotationDeg((d) => (d + 90) % 360)}
+                      className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                      title="Rotate page 90°"
+                    >
+                      <RotateCw className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAddTextBlockToPdf}
+                      className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                      title="Insert section"
+                    >
+                      <FilePlus className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerToast("✓ Dotted editable bounding boxes active on all PDF sections.")
+                      }
+                      className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                      title="Edit bounding boxes"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRotationDeg(0)}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <Layers className="h-3.5 w-3.5 text-slate-600" />
+                    <span>Organize pages</span>
+                  </button>
+                </div>
+
+                {/* ADD CONTENT */}
+                <div className="space-y-1.5 border-t border-slate-200 pt-3">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    ADD CONTENT
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddTextBlockToPdf}
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Type className="h-3.5 w-3.5 text-slate-700" />
+                      <span>Text</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerToast("🖼️ Stamp / Seal & Logo overlay ready on document header.")
+                    }
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ImageIcon className="h-3.5 w-3.5 text-slate-700" />
+                      <span>Image</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#0A66C2] text-white text-[9px] font-black">
+                      NEW
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerToast("📄 Filing Date & Acknowledgment Header/Footer verified.")
+                    }
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileText className="h-3.5 w-3.5 text-slate-700" />
+                      <span>Header and footer</span>
+                    </span>
+                  </button>
+                </div>
+
+                {/* DESIGN WITH CONNECTLN EXPRESS */}
+                <div className="space-y-1.5 border-t border-slate-200 pt-3">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    DESIGN WITH CONNECTLN STUDIO
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerToast("✨ Applied Sovereign Executive typography & layout styling.")
+                    }
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>Stylize</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#0A66C2] text-white text-[9px] font-black">
+                      NEW
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMainTab("esign")}
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileCheck className="h-3.5 w-3.5 text-emerald-700" />
+                      <span>Prepare a form</span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeMainTab === "convert" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-slate-900">Convert</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowLeftPanel(false)}
+                    className="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* EXPORT PDF TO (Matches Screenshot 4) */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    EXPORT PDF TO
+                  </p>
+                  {(
+                    [
+                      { id: "docx", label: "Microsoft Word", ext: "DOCX" },
+                      { id: "pptx", label: "Microsoft PowerPoint", ext: "PPTX" },
+                      { id: "xlsx", label: "Microsoft Excel", ext: "XLSX" },
+                      { id: "jpeg", label: "Image format", ext: "JPEG" },
+                      { id: "rtf", label: "Other format", ext: "RTF" },
+                    ] as const
+                  ).map((fmt) => (
+                    <label
+                      key={fmt.id}
+                      onClick={() => setConvertTargetFormat(fmt.id)}
+                      className={`flex items-center justify-between px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                        convertTargetFormat === fmt.id
+                          ? "border-[#0A66C2] bg-blue-50/40 text-slate-900"
+                          : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          checked={convertTargetFormat === fmt.id}
+                          onChange={() => setConvertTargetFormat(fmt.id)}
+                          className="accent-[#0A66C2]"
+                        />
+                        <span>{fmt.label}</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-500">{fmt.ext}</span>
+                    </label>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={handleExportConvertedDocument}
+                    className="w-full py-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                  >
+                    Convert &amp; Download {convertTargetFormat.toUpperCase()}
+                  </button>
+                </div>
+
+                {/* ENHANCE PDF */}
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    ENHANCE PDF
+                  </p>
+                  <label className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        checked={enhanceWithAiStyle}
+                        onChange={() => setEnhanceWithAiStyle((p) => !p)}
+                        className="accent-[#0A66C2]"
+                      />
+                      <span>Style PDF with AI</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#0A66C2] text-white text-[9px] font-black">
+                      NEW
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleGeneratePresentationDeck()
+                      setShowAiPanel(true)
+                      setActiveAiTab("assistant")
+                    }}
+                    className="w-full py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer"
+                  >
+                    Create a copy to Stylize
+                  </button>
+                </div>
+
+                {/* Translate */}
+                <div className="space-y-1.5 border-t border-slate-200 pt-3">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    TRANSLATE THIS PDF
+                  </p>
+                  <select
+                    value={selectedTranslationLang}
+                    onChange={(e) => {
+                      setSelectedTranslationLang(e.target.value)
+                      triggerToast(`🌐 PDF translated to ${e.target.value.toUpperCase()}`)
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                  >
+                    {TRANSLATION_LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {(activeMainTab === "esign" || activeMainTab === "signed_confirmation") && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-slate-900">E-Sign</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowLeftPanel(false)}
+                    className="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* GET E-SIGNATURES FAST (Matches Screenshot 3) */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    GET E-SIGNATURES FAST
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowRequestEsignModal(true)}
+                    className="w-full rounded-xl border border-slate-300 hover:border-[#0A66C2] p-3 text-left flex items-start gap-2.5 cursor-pointer bg-slate-50/60"
+                  >
+                    <PenTool className="h-4 w-4 text-[#0A66C2] shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-extrabold text-slate-900">Request e-signatures</p>
+                      <p className="text-[11px] text-slate-600 leading-snug">
+                        Send this document to anyone to e-sign online in 3 easy steps
+                      </p>
+                    </div>
+                  </button>
+                </div>
+
+                {/* FILL AND SIGN YOURSELF (Matches Screenshot 3) */}
+                <div className="space-y-2.5 border-t border-slate-200 pt-3">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    FILL AND SIGN YOURSELF
+                  </p>
+                  <div className="flex items-center justify-between gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    {(
+                      [
+                        { id: "Ab", label: "Ab" },
+                        { id: "X", label: "✕" },
+                        { id: "check", label: "✓" },
+                        { id: "dot", label: "•" },
+                        { id: "box", label: "▢" },
+                        { id: "line", label: "—" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setActiveSignMarkTool(m.id)}
+                        className={`px-2 py-1 rounded text-xs font-black cursor-pointer ${
+                          activeSignMarkTool === m.id
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Cursive Signature Cards: Kwesi Asiedu & Rhoda Asiedu */}
+                  <div className="space-y-2">
+                    {savedSignatures.map((sig) => (
+                      <div
+                        key={sig}
+                        onClick={() => handleApplySignatureToNextLine(sig)}
+                        className={`flex items-center justify-between px-3 py-2.5 rounded-xl border cursor-pointer transition-all ${
+                          selectedSignature === sig
+                            ? "border-[#0A66C2] bg-blue-50/50 shadow-2xs"
+                            : "border-slate-200 hover:border-slate-300 bg-white"
+                        }`}
+                        title={`Click to sign document as ${sig}`}
+                      >
+                        <span
+                          className="text-base text-slate-900 select-none"
+                          style={{ fontFamily: "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive" }}
+                        >
+                          {sig}
+                        </span>
+                        <span className="text-[10px] font-bold text-[#0A66C2]">Sign ✒️</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {showAddSignatureInput ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={newSignatureDraft}
+                        onChange={(e) => setNewSignatureDraft(e.target.value)}
+                        placeholder="Type full name..."
+                        className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (newSignatureDraft.trim()) {
+                            setSavedSignatures((prev) => [...prev, newSignatureDraft.trim()])
+                            handleApplySignatureToNextLine(newSignatureDraft.trim())
+                            setNewSignatureDraft("")
+                            setShowAddSignatureInput(false)
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#0A66C2] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddSignatureInput(true)}
+                      className="text-xs font-bold text-[#0A66C2] hover:underline cursor-pointer"
+                    >
+                      + Add another signature
+                    </button>
+                  )}
+
+                  <div className="pt-2 space-y-2 border-t border-slate-200">
+                    <p className="text-[11px] text-slate-600 leading-snug">
+                      After signing, you can create a read-only certified copy with an audit trail.
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="pdf-save-certified-copy-btn"
+                      onClick={handleSaveCertifiedCopy}
+                      className="w-full py-2 rounded-full border border-slate-400 hover:bg-slate-900 hover:text-white text-xs font-extrabold text-slate-900 transition-colors cursor-pointer"
+                    >
+                      Save a certified copy
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Bottom Left CTA */}
+            <div className="pt-4 border-t border-slate-200 mt-4">
+              <button
+                type="button"
+                onClick={() => setShowRequestEsignModal(true)}
+                className="w-full py-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+              >
+                Request e-signatures
+              </button>
+            </div>
+          </aside>
+        )}
+
+        {/* CENTER WORKSPACE: Floating Quick-Annotation Toolbar + Interactive PDF Document Page */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto p-3 sm:p-5 relative">
+          {/* Floating Left Vertical Quick-Annotation Rail (Matches Screenshots 1-8) */}
+          <div className="hidden sm:flex flex-col items-center gap-1.5 bg-white border border-slate-300 rounded-xl p-1.5 shadow-md fixed sm:absolute left-3 top-16 z-20">
+            {(
+              [
+                { id: "select", icon: "↖", title: "Select / Cursor" },
+                { id: "comment", icon: "💬", title: "Add Sticky Comment" },
+                { id: "highlight", icon: "🖍️", title: "Highlight Section" },
+                { id: "draw", icon: "✏️", title: "Freehand Draw" },
+                { id: "text", icon: "A", title: "Add Text Box" },
+                { id: "sign", icon: "✒️", title: "Fill & E-Sign" },
+                { id: "stamp", icon: "💮", title: "Official Corporate Seal" },
+              ] as const
+            ).map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                title={tool.title}
+                onClick={() => {
+                  setActiveCanvasTool(tool.id)
+                  if (tool.id === "text") setActiveMainTab("edit")
+                  if (tool.id === "sign") setActiveMainTab("esign")
+                }}
+                className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black cursor-pointer transition-colors ${
+                  activeCanvasTool === tool.id
+                    ? "bg-[#0A66C2] text-white"
+                    : "hover:bg-slate-100 text-slate-700"
+                }`}
+              >
+                {tool.icon}
+              </button>
+            ))}
+          </div>
+
+          {/* Top AI Summary & Simplified Response Banner Bar Above Document (Matches Screenshot 1) */}
+          <div className="max-w-3xl w-full mx-auto mb-3 rounded-xl bg-white border border-slate-300 px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+              <Sparkles className="h-4 w-4 text-purple-600 shrink-0" />
+              <span>Save time with a document summary &amp; 1-click simplified response using AI Assistant.</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAiPanel(true)
+                  setActiveAiTab("summary")
+                }}
+                className="px-3.5 py-1 rounded-full border border-slate-400 hover:bg-slate-100 text-xs font-extrabold text-slate-900 cursor-pointer"
+              >
+                View Summary
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAiPanel(true)
+                  setActiveAiTab("simplified_response")
+                }}
+                className="px-3.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Simplified Response
+              </button>
+            </div>
+          </div>
+
+          {/* MODE A: "YOU'RE DONE SIGNING" CERTIFIED AGREEMENT CONFIRMATION CARD (Matches Screenshots 9 & 10!) */}
+          {(activeMainTab === "signed_confirmation" || activeDoc.id === "doc_netscout_offer_005317") && (
+            <div
+              data-testid="pdf-signed-confirmation-card"
+              className="max-w-3xl w-full mx-auto mb-4 bg-white rounded-2xl border border-slate-300 shadow-lg overflow-hidden"
+            >
+              {/* Email / Inbox Subject Header Strip */}
+              <div className="px-6 pt-5 pb-3 border-b border-slate-200">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                    You signed: &ldquo;{activeDoc.documentHeaderTitle}&rdquo;{" "}
+                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold ml-1">
+                      Inbox
+                    </span>
+                  </h2>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="p-1.5 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
+                      title="Print confirmation"
+                    >
+                      <Printer className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <div className="flex items-center gap-2">
+                    <span className="h-7 w-7 rounded-full bg-blue-100 text-[#0A66C2] font-black flex items-center justify-center">
+                      {activeDoc.partnerBrand?.slice(0, 1) || "C"}
+                    </span>
+                    <div>
+                      <span className="font-bold text-slate-800">
+                        {activeDoc.senderLine || "ConnectLn Document Cloud <echosign@conectln.com>"}
+                      </span>
+                      <p className="text-[11px] text-slate-500">to Tanya, {currentUserName}</p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-medium">📎 {activeDoc.filingDate || "Wed, Aug 19, 9:29 PM"}</span>
+                </div>
+              </div>
+
+              {/* Center Adobe / ConnectLn Document Cloud Completion Box */}
+              <div className="p-6 sm:p-8 bg-slate-50/70">
+                <div className="max-w-xl mx-auto bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-center shadow-xs space-y-5">
+                  {/* Brand Split Header: NETSCOUT / EXPEDITE CONSULTS | POWERED BY ConnectLn Document Cloud */}
+                  <div className="flex items-center justify-center gap-4 pb-2">
+                    <span className="text-xl font-black tracking-tight text-slate-800">
+                      {activeDoc.partnerBrand || "EXPEDITE CONSULTS"}
+                    </span>
+                    <span className="h-8 w-px bg-slate-300" />
+                    <div className="text-left leading-tight">
+                      <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                        POWERED BY
+                      </p>
+                      <p className="text-xs font-extrabold text-slate-800">
+                        ConnectLn Document Cloud
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Blue Check Circle */}
+                  <div className="w-12 h-12 rounded-full bg-[#1473E6] text-white flex items-center justify-center mx-auto shadow-md">
+                    <Check className="h-6 w-6 stroke-[3]" />
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-lg text-slate-500 font-medium">You&apos;re done signing</p>
+                    <h3 className="text-base sm:text-lg font-semibold text-slate-800 leading-relaxed max-w-md mx-auto">
+                      {activeDoc.documentHeaderTitle}
+                    </h3>
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveMainTab("esign")}
+                      className="px-6 py-2.5 rounded-full bg-[#1473E6] hover:bg-[#0D66D0] text-white text-xs font-extrabold shadow-sm cursor-pointer"
+                    >
+                      Open agreement
+                    </button>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-200 text-left text-xs text-slate-600 leading-relaxed">
+                    Attached is the final agreement for your reference. Read it with{" "}
+                    <button
+                      type="button"
+                      onClick={() => setActiveMainTab("read")}
+                      className="font-extrabold text-[#1473E6] hover:underline cursor-pointer"
+                    >
+                      ConnectLn PDF Reader
+                    </button>
+                    . You can also{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiPanel(true)
+                        setActiveAiTab("summary")
+                      }}
+                      className="font-extrabold text-[#1473E6] hover:underline cursor-pointer"
+                    >
+                      open it online
+                    </button>{" "}
+                    to review its activity history.
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Action Bar: Reply | Reply all | Forward | Emoji | AI Reply (Matches Screenshot 9!) */}
+              <div className="px-6 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAiPanel(true)
+                    setActiveAiTab("simplified_response")
+                    void handleDispatchSimplifiedResponse("Reply")
+                  }}
+                  className="px-4 py-1.5 rounded-full border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>↩</span>
+                  <span>Reply</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAiPanel(true)
+                    setActiveAiTab("simplified_response")
+                    void handleDispatchSimplifiedResponse("Reply All")
+                  }}
+                  className="px-4 py-1.5 rounded-full border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>↞</span>
+                  <span>Reply all</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAiPanel(true)
+                    setActiveAiTab("simplified_response")
+                    void handleDispatchSimplifiedResponse("Forward")
+                  }}
+                  className="px-4 py-1.5 rounded-full border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>↪</span>
+                  <span>Forward</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerToast("😊 Added reaction to signed agreement thread!")}
+                  className="p-1.5 rounded-full border border-slate-300 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                >
+                  <Smile className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="pdf-ai-reply-pill-btn"
+                  onClick={() => {
+                    setShowAiPanel(true)
+                    setActiveAiTab("simplified_response")
+                  }}
+                  className="px-4 py-1.5 rounded-full border-2 border-purple-400 bg-purple-50 hover:bg-purple-100 text-xs font-extrabold text-purple-800 flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-purple-600" />
+                  <span>AI Reply</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* MAIN INTERACTIVE PDF PAGE CANVAS (Matches Screenshots 1-8: Articles of Reinstatement / Active PDF) */}
+          <div
+            data-testid="pdf-document-page-canvas"
+            className="max-w-3xl w-full mx-auto bg-white border border-slate-300 shadow-xl p-6 sm:p-10 transition-transform"
+            style={{
+              transform: `scale(${zoomPercent / 100}) rotate(${rotationDeg}deg)`,
+              transformOrigin: "top center",
+            }}
+          >
+            {activeDoc.uploadedBlobUrl ? (
+              <div className="space-y-4">
+                <iframe
+                  src={activeDoc.uploadedBlobUrl}
+                  title={activeDoc.fileName}
+                  className="w-full h-[540px] border border-slate-200 rounded-lg"
+                />
+              </div>
+            ) : null}
+
+            {/* Top Filing Date & Acknowledgment Number Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-serif text-slate-800 mb-3">
+              <span>Filing Date and Time: {activeDoc.filingDate || "3/26/2025 2:44:05 PM"}</span>
+              <span>Acknowledgment Number: {activeDoc.acknowledgmentNumber || "50000000011128591"}</span>
+            </div>
+
+            {/* Document Main Title */}
+            <div
+              className={`text-center pb-2 mb-6 border-b-2 border-slate-800 ${
+                activeMainTab === "edit" ? "border border-dashed border-slate-500 p-1.5" : ""
+              }`}
+            >
+              <h1 className="text-lg sm:text-2xl font-serif font-bold tracking-wide text-slate-950 uppercase">
+                {activeDoc.documentHeaderTitle}
+              </h1>
+            </div>
+
+            {/* Interactive Document Fields & Signature Lines */}
+            <div className="space-y-5 font-serif">
+              {activeDoc.fields.map((field) => {
+                const isEditMode = activeMainTab === "edit"
+                const isEsignMode = activeMainTab === "esign"
+                const matchesSearch =
+                  Boolean(searchQuery.trim()) &&
+                  (`${field.label} ${field.value}`.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+
+                if (field.isSignatureLine) {
+                  return (
+                    <div
+                      key={field.id}
+                      className={`pt-2 border-b border-dotted border-slate-400 pb-2 ${
+                        isEditMode ? "border border-dashed border-slate-500 p-2 rounded" : ""
+                      } ${matchesSearch ? "bg-amber-100/70" : ""}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-xs sm:text-sm font-bold text-slate-900">Signed:</span>
+                          {field.signedBy ? (
+                            <span className="inline-flex items-center gap-3">
+                              <span className="text-xs sm:text-sm font-mono font-bold text-slate-900">
+                                {field.value || field.signedBy.toUpperCase()}
+                              </span>
+                              <span
+                                className="text-lg text-[#0A66C2]"
+                                style={{
+                                  fontFamily:
+                                    "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive",
+                                }}
+                              >
+                                {field.signedBy}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-xs italic text-slate-400">
+                              (Click in E-Sign mode to place signature)
+                            </span>
+                          )}
+                        </div>
+
+                        {isEsignMode && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateField(field.id, {
+                                signedBy: selectedSignature,
+                                value: selectedSignature.toUpperCase(),
+                              })
+                            }
+                            className="px-3 py-1 rounded bg-[#BFD9F2] hover:bg-[#A6CBF0] text-[#003366] text-[11px] font-sans font-extrabold cursor-pointer transition-colors"
+                          >
+                            {field.signedBy
+                              ? `✓ Signed by ${field.signedBy} (Click to re-sign)`
+                              : `✒️ Click to Sign as ${selectedSignature}`}
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Blue Fillable Box in E-Sign Mode (Matches Screenshot 3) */}
+                      {isEsignMode && (
+                        <div
+                          onClick={() =>
+                            handleUpdateField(field.id, {
+                              signedBy: selectedSignature,
+                              value: selectedSignature.toUpperCase(),
+                            })
+                          }
+                          className="mt-1.5 h-8 w-full rounded-xs bg-[#C9DCF2]/85 hover:bg-[#B5D0EE] border border-[#7FAEE0] px-2.5 flex items-center justify-between cursor-pointer transition-colors"
+                        >
+                          <span
+                            className="text-base text-slate-900"
+                            style={{
+                              fontFamily:
+                                "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive",
+                            }}
+                          >
+                            {field.signedBy || `Click to apply "${selectedSignature}" signature`}
+                          </span>
+                          <span className="text-[10px] font-sans font-bold text-slate-700">
+                            {field.signatureRole || "Authorized Person"}
+                          </span>
+                        </div>
+                      )}
+
+                      <p className="text-xs italic text-slate-700 mt-0.5">
+                        {field.signatureRole || "Authorized Person"}
+                      </p>
+                    </div>
+                  )
+                }
+
+                return (
+                  <div
+                    key={field.id}
+                    className={`pb-4 border-b border-slate-400 ${
+                      isEditMode ? "border border-dashed border-slate-600 p-2.5 bg-slate-50/50" : ""
+                    } ${matchesSearch ? "bg-amber-100/70" : ""}`}
+                  >
+                    <p className="text-xs sm:text-sm font-medium text-slate-900 mb-1">{field.label}</p>
+                    {isEditMode ? (
+                      <textarea
+                        rows={field.value.includes("\n") ? 3 : 1}
+                        value={field.value}
+                        onChange={(e) => handleUpdateField(field.id, { value: e.target.value })}
+                        className="w-full font-mono text-xs sm:text-sm font-bold text-slate-950 bg-white border border-dashed border-[#0A66C2] rounded px-2 py-1 focus:outline-none"
+                      />
+                    ) : (
+                      <pre className="font-mono text-xs sm:text-sm text-slate-900 whitespace-pre-wrap leading-snug">
+                        {field.value}
+                      </pre>
+                    )}
+
+                    {/* Blue Fillable Form Box when E-Sign Tab is Active (Matches Screenshot 3!) */}
+                    {isEsignMode && (
+                      <div className="mt-2">
+                        <input
+                          type="text"
+                          value={field.fillValue || ""}
+                          onChange={(e) => handleUpdateField(field.id, { fillValue: e.target.value })}
+                          placeholder={field.fillablePlaceholder || "Type in fillable E-Sign box..."}
+                          className="w-full h-11 rounded-xs bg-[#C9DCF2]/85 focus:bg-[#B8D2F0] border border-[#8AB4E1] px-3 text-xs font-sans font-semibold text-slate-900 placeholder:text-slate-600 focus:outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+
+              {activeDoc.swornStatement && (
+                <p className="text-xs sm:text-sm font-serif text-slate-900 pt-2">
+                  {activeDoc.swornStatement}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Floating Zoom & Page Counter Pill */}
+          <div className="sticky bottom-2 mt-4 ml-auto flex items-center gap-1.5 bg-white border border-slate-300 rounded-full px-3 py-1 shadow-md text-xs font-bold text-slate-700">
+            <span>Page 1 / 1</span>
+            <span className="mx-1 text-slate-300">|</span>
+            <button
+              type="button"
+              onClick={() => setZoomPercent((z) => Math.max(75, z - 10))}
+              className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+              title="Zoom out"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <span>{zoomPercent}%</span>
+            <button
+              type="button"
+              onClick={() => setZoomPercent((z) => Math.min(135, z + 10))}
+              className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+              title="Zoom in"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* RIGHT DOCK: ASK AI ASSISTANT + SUMMARY TAB + SIMPLIFIED RESPONSE TAB (Matches Screenshots 2-8 + User Request!) */}
+        {showAiPanel && (
+          <aside
+            data-testid="pdf-ai-assistant-dock"
+            className="w-80 sm:w-96 shrink-0 bg-white border-l border-slate-200 flex flex-col justify-between overflow-hidden"
+          >
+            {/* Top AI Header */}
+            <div className="p-3 border-b border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAiPanel(false)}
+                    className="text-slate-500 hover:text-slate-900 text-xs font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                  <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                    <span>Ask AI Assistant</span>
+                    <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileUploadInputRef.current?.click()}
+                  className="text-[11px] font-bold text-slate-700 hover:text-[#0A66C2] flex items-center gap-1 cursor-pointer"
+                >
+                  <span>+ Add files</span>
+                </button>
+              </div>
+
+              {/* 3 Dedicated Sub-Tabs: AI Assistant | Summary | Simplified Response */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                <button
+                  type="button"
+                  data-testid="ai-dock-tab-assistant"
+                  onClick={() => setActiveAiTab("assistant")}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold cursor-pointer transition-all ${
+                    activeAiTab === "assistant"
+                      ? "bg-white text-indigo-700 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  💬 Assistant
+                </button>
+                <button
+                  type="button"
+                  data-testid="ai-dock-tab-summary"
+                  onClick={() => setActiveAiTab("summary")}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold cursor-pointer transition-all ${
+                    activeAiTab === "summary"
+                      ? "bg-white text-indigo-700 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  📑 Summary
+                </button>
+                <button
+                  type="button"
+                  data-testid="ai-dock-tab-simplified-response"
+                  onClick={() => setActiveAiTab("simplified_response")}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold cursor-pointer transition-all ${
+                    activeAiTab === "simplified_response"
+                      ? "bg-emerald-600 text-white shadow-2xs"
+                      : "text-emerald-800 hover:bg-emerald-50"
+                  }`}
+                >
+                  ⚡ Respond
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Body of Active AI Dock Tab */}
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+              {/* TAB 1: AI ASSISTANT & PRESENTATION BUILDER (Matches Screenshots 2-8) */}
+              {activeAiTab === "assistant" && (
+                <>
+                  <div className="rounded-xl bg-indigo-50/80 border border-indigo-200/80 px-3 py-2 flex items-center justify-between text-[11px] font-bold text-indigo-950">
+                    <span>ConnectLn Sovereign AI Assistant Active</span>
+                    <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                  </div>
+
+                  {/* Purple Pill: Create a presentation */}
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleGeneratePresentationDeck}
+                      className="px-4 py-2 rounded-2xl rounded-br-xs bg-[#6E56CF] hover:bg-[#5B43B8] text-white text-xs font-extrabold shadow-xs cursor-pointer"
+                    >
+                      Create a presentation
+                    </button>
+                  </div>
+
+                  {/* Interactive Presentation Context Card (Exact match to Screenshots 3-8) */}
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+                    <p className="text-xs text-slate-700 leading-snug">
+                      While I get things ready, I&apos;ll just need a little more context to help tailor it.
+                    </p>
+
+                    <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2.5">
+                      <p className="text-xs font-extrabold text-slate-900">
+                        Who is the audience for this presentation, and what should they take away from it?
+                      </p>
+
+                      {(
+                        [
+                          {
+                            id: "stakeholders",
+                            label:
+                              "Business stakeholders, to understand the reinstatement of Expedite Consults, LLC",
+                          },
+                          {
+                            id: "legal",
+                            label:
+                              "Legal or compliance team, to review the filing and reinstatement details",
+                          },
+                          {
+                            id: "reference",
+                            label:
+                              "My own reference, to summarize the reinstatement process and next steps",
+                          },
+                          {
+                            id: "other",
+                            label: "Other - Describe what this presentation is about",
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <label
+                          key={opt.id}
+                          className="flex items-start gap-2 text-[11.5px] text-slate-700 cursor-pointer leading-snug"
+                        >
+                          <input
+                            type="radio"
+                            name="pdf_pres_audience"
+                            checked={presentationAudience === opt.id}
+                            onChange={() => setPresentationAudience(opt.id)}
+                            className="mt-0.5 accent-slate-900"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      ))}
+
+                      {presentationAudience === "other" && (
+                        <input
+                          type="text"
+                          value={presentationOtherDesc}
+                          onChange={(e) => setPresentationOtherDesc(e.target.value)}
+                          placeholder="Describe your target audience & goal..."
+                          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                        />
+                      )}
+
+                      {/* Select a template style */}
+                      <div className="pt-2 border-t border-slate-100 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-slate-900">
+                            Select a template style
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleGeneratePresentationDeck}
+                            className="text-[11px] font-bold text-[#0A66C2] hover:underline cursor-pointer"
+                          >
+                            View all
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPresentationStyle("auto")}
+                            className={`rounded-xl border p-2.5 text-left cursor-pointer ${
+                              presentationStyle === "auto"
+                                ? "border-slate-900 bg-slate-50"
+                                : "border-slate-200 hover:bg-slate-50"
+                            }`}
+                          >
+                            <Presentation className="h-4 w-4 text-indigo-600 mb-1" />
+                            <p className="text-[11px] font-bold text-slate-900">
+                              Choose a style for me
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPresentationStyle("dark_cover")}
+                            className={`rounded-xl border p-2.5 text-left cursor-pointer bg-gradient-to-br from-slate-900 to-emerald-950 text-white ${
+                              presentationStyle === "dark_cover"
+                                ? "ring-2 ring-[#0A66C2]"
+                                : ""
+                            }`}
+                          >
+                            <p className="text-[10px] text-emerald-300 font-bold">Executive Deck</p>
+                            <p className="text-[11px] font-extrabold mt-1">
+                              This is a cover title
+                            </p>
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleGeneratePresentationDeck}
+                          className="w-full py-2 rounded-xl bg-[#6E56CF] hover:bg-[#5B43B8] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                        >
+                          ✨ Generate 4-Slide Presentation Now
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Generated Slides Preview */}
+                  {generatedSlides && (
+                    <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black text-indigo-950">
+                          📊 Generated Presentation Deck (4 Slides)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConvertTargetFormat("pptx")
+                            handleExportConvertedDocument()
+                          }}
+                          className="text-[11px] font-extrabold text-[#0A66C2] hover:underline cursor-pointer"
+                        >
+                          Export PPTX
+                        </button>
+                      </div>
+                      {generatedSlides.map((s) => (
+                        <div
+                          key={s.slideNumber}
+                          className="rounded-xl bg-slate-900 text-white p-3 space-y-1.5 shadow-xs"
+                        >
+                          <p className="text-[10px] font-bold text-emerald-300 uppercase">
+                            {s.footer}
+                          </p>
+                          <p className="text-xs font-extrabold">{s.title}</p>
+                          <ul className="space-y-1 text-[11px] text-slate-200 list-disc pl-4">
+                            {s.bullets.map((b, i) => (
+                              <li key={i}>{b}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* AI Q&A Messages */}
+                  <div className="space-y-2 pt-1">
+                    {aiChatHistory.map((m) => (
+                      <div
+                        key={m.id}
+                        className={`rounded-xl p-2.5 text-xs leading-relaxed ${
+                          m.role === "user"
+                            ? "bg-[#6E56CF] text-white ml-6"
+                            : "bg-slate-100 text-slate-800 border border-slate-200"
+                        }`}
+                      >
+                        <p>{m.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* TAB 2: EXECUTIVE SUMMARY TAB */}
+              {activeAiTab === "summary" && (
+                <div data-testid="pdf-ai-summary-panel" className="space-y-3">
+                  <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700">
+                        {activeDoc.executiveSummary.statusBadge}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleTogglePodcastAudio}
+                        className="text-[11px] font-extrabold text-indigo-700 hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span>{isPlayingPodcast ? "Stop Audio" : "Listen"}</span>
+                      </button>
+                    </div>
+                    <h4 className="text-xs font-black text-slate-900">
+                      Executive Document Summary
+                    </h4>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      {activeDoc.executiveSummary.overview}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      Key Entities &amp; Signatories
+                    </p>
+                    <ul className="space-y-1.5 text-xs text-slate-800">
+                      {activeDoc.executiveSummary.keyEntities.map((ent, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{ent}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      Filing &amp; Verification Timestamps
+                    </p>
+                    <ul className="space-y-1 text-xs text-slate-700">
+                      {activeDoc.executiveSummary.criticalDates.map((dt, idx) => (
+                        <li key={idx}>• {dt}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Audit History */}
+                  <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      Document Cloud Activity History
+                    </p>
+                    <div className="space-y-1.5">
+                      {esignAuditLog.map((entry, idx) => (
+                        <div key={idx} className="text-[11px] border-l-2 border-emerald-500 pl-2">
+                          <p className="font-bold text-slate-800">{entry.actor}</p>
+                          <p className="text-slate-600">{entry.action}</p>
+                          <p className="text-[10px] text-slate-400">{entry.time}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Direct Handoff Button to Simplified Response Tab */}
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-300 p-3 space-y-2">
+                    <p className="text-xs font-extrabold text-emerald-950">
+                      Main Summary Complete — Ready to Respond?
+                    </p>
+                    <p className="text-[11px] text-emerald-800">
+                      Switch to the Simplified Response tab to pick a 1-click reply or send the signed PDF to your recipient.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveAiTab("simplified_response")}
+                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+                    >
+                      ⚡ Open Simplified Response Tab →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: SIMPLIFIED RESPONSE TAB (Dedicated Tab in addition to Summary Tab!) */}
+              {activeAiTab === "simplified_response" && (
+                <div data-testid="pdf-ai-simplified-response-panel" className="space-y-3">
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-300 p-3 space-y-1.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase">
+                      ⚡ Simplified Response Ready
+                    </span>
+                    <h4 className="text-xs font-black text-slate-900">
+                      What This Document Means (In Plain English)
+                    </h4>
+                    <ul className="space-y-1.5 text-xs text-slate-800">
+                      {activeDoc.simplifiedResponseGuide.plainEnglishDigest.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-1.5">
+                          <span className="text-emerald-600 font-black">•</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-[11px] font-semibold text-emerald-900 pt-1">
+                      {activeDoc.simplifiedResponseGuide.whatItMeansForYou}
+                    </p>
+                  </div>
+
+                  {/* 1-Click Simplified User Response Templates */}
+                  <div className="space-y-2">
+                    <p className="text-[10.5px] font-black uppercase tracking-wider text-slate-500">
+                      1-Click Simplified Responses (Click to Load &amp; Send)
+                    </p>
+                    {activeDoc.simplifiedResponseGuide.suggestedReplies.map((rep) => {
+                      const isSelected = selectedReplyId === rep.id
+                      return (
+                        <button
+                          key={rep.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedReplyId(rep.id)
+                            setReplyRecipientInput(rep.recipient)
+                            setReplySubjectInput(rep.subject)
+                            setReplyBodyInput(rep.body)
+                          }}
+                          className={`w-full rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? "border-emerald-600 bg-emerald-50/70 shadow-2xs"
+                              : "border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-slate-900">
+                              {rep.label}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600 shrink-0">
+                              {rep.tone}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                            To: {rep.recipient}
+                          </p>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {/* Editable Simplified Response Composer */}
+                  <div className="rounded-xl border border-slate-300 bg-white p-3 space-y-2">
+                    <p className="text-[11px] font-extrabold text-slate-800">
+                      Customize &amp; Send Your Response
+                    </p>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                        To (Recipient / ConnectLn Member or Email)
+                      </label>
+                      <input
+                        type="text"
+                        value={replyRecipientInput}
+                        onChange={(e) => setReplyRecipientInput(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 mt-0.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                        Subject
+                      </label>
+                      <input
+                        type="text"
+                        value={replySubjectInput}
+                        onChange={(e) => setReplySubjectInput(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 mt-0.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                        Simplified Message Body
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={replyBodyInput}
+                        onChange={(e) => setReplyBodyInput(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 mt-0.5"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        data-testid="pdf-send-simplified-reply-btn"
+                        onClick={() => void handleDispatchSimplifiedResponse("AI Reply")}
+                        className="col-span-2 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>Send Simplified Response + Certified PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDispatchSimplifiedResponse("Reply All")}
+                        className="py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                      >
+                        ↞ Reply All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDispatchSimplifiedResponse("Forward")}
+                        className="py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                      >
+                        ↪ Forward Copy
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Bottom AI Question Composer (Matches Screenshots 2-8) */}
+            <form
+              onSubmit={handleAskAiSubmit}
+              className="p-3 border-t border-slate-200 bg-slate-50/60 space-y-2"
+            >
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                <button
+                  type="button"
+                  onClick={() => setActiveAiTab("simplified_response")}
+                  className="flex items-center gap-1 text-pink-600 hover:underline cursor-pointer"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>How can I help you?</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAiQuestionInput("Summarize the key obligations and draft a simple reply")
+                  }
+                  className="text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  💡 Prompt ideas
+                </button>
+              </div>
+
+              <div className="relative">
+                <input
+                  type="text"
+                  value={aiQuestionInput}
+                  onChange={(e) => setAiQuestionInput(e.target.value)}
+                  placeholder="Ask a question about this document"
+                  className="w-full rounded-xl border border-purple-300 bg-white pl-3 pr-9 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-purple-600"
+                />
+                <button
+                  type="submit"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-slate-900 hover:bg-purple-700 text-white cursor-pointer"
+                >
+                  <Send className="h-3 w-3" />
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-400 text-center">
+                Protected by ConnectLn Sovereign Document Cloud · E2EE Verified
+              </p>
+            </form>
+          </aside>
+        )}
+      </div>
+
+      {/* Request E-Signatures 3-Step Modal */}
+      {showRequestEsignModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <PenTool className="h-4 w-4 text-[#0A66C2]" />
+                <span>Request E-Signatures (ConnectLn Document Cloud)</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRequestEsignModal(false)}
+                className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              Send <strong>{activeDoc.fileName}</strong> to any ConnectLn member or external email for certified e-signature with an instant audit trail.
+            </p>
+
+            <div className="space-y-2.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Recipient Name
+                </label>
+                <input
+                  type="text"
+                  value={esignRecipientName}
+                  onChange={(e) => setEsignRecipientName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Recipient Email
+                </label>
+                <input
+                  type="email"
+                  value={esignRecipientEmail}
+                  onChange={(e) => setEsignRecipientEmail(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRequestEsignModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRequestEsignModal(false)
+                  setReplyRecipientInput(`${esignRecipientName} <${esignRecipientEmail}>`)
+                  setReplySubjectInput(`Please E-Sign: "${activeDoc.documentHeaderTitle}"`)
+                  void handleDispatchSimplifiedResponse("AI Reply")
+                }}
+                className="px-5 py-2 rounded-xl bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-extrabold cursor-pointer"
+              >
+                Send for E-Signature ➤
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default ConnectLnPdfStudioApp

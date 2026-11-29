@@ -53,6 +53,29 @@ function matchesRecipient(
   return false;
 }
 
+function matchesCaller(
+  vm: ConnectLnVoicemailItem,
+  viewer: { phone?: string; email?: string; name?: string }
+): boolean {
+  const vTel = last10Digits(viewer.phone);
+  const vmTel = last10Digits(vm.callerPhone);
+  if (vTel && vmTel && vTel === vmTel) return true;
+
+  const vEmail = normStr(viewer.email);
+  const vmEmail = normStr(vm.callerEmail);
+  if (vEmail && vmEmail && vEmail === vmEmail) return true;
+
+  const vName = normStr(viewer.name);
+  const vmName = normStr(vm.callerName);
+  if (vName && vmName) {
+    if (vName === vmName) return true;
+    const vComp = vName.replace(/[^a-z0-9]/g, '');
+    const vmComp = vmName.replace(/[^a-z0-9]/g, '');
+    if (vComp.length >= 4 && vComp === vmComp) return true;
+  }
+  return false;
+}
+
 async function readBucket(): Promise<ConnectLnVoicemailItem[]> {
   const bucket = await firebaseKvGetItem<{ items: ConnectLnVoicemailItem[] }>(
     VOICEMAIL_KV_MAP,
@@ -78,12 +101,13 @@ export async function GET(req: Request) {
       return NextResponse.json({ ok: true, voicemails: [], unreadCount: 0 });
     }
 
+    const viewer = { phone: viewerPhone, email: viewerEmail, name: viewerName };
     const all = await readBucket();
     const voicemails = all
-      .filter((vm) => matchesRecipient(vm, { phone: viewerPhone, email: viewerEmail, name: viewerName }))
+      .filter((vm) => matchesRecipient(vm, viewer) || matchesCaller(vm, viewer))
       .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
 
-    const unreadCount = voicemails.filter((vm) => !vm.read).length;
+    const unreadCount = voicemails.filter((vm) => !vm.read && matchesRecipient(vm, viewer)).length;
     return NextResponse.json({ ok: true, voicemails, unreadCount });
   } catch (err: any) {
     return NextResponse.json(
@@ -104,7 +128,7 @@ export async function POST(req: Request) {
       const recipientName = String(body?.recipientName || '').trim() || 'ConnectLn Member';
       const rawAudio = typeof body?.audioDataUrl === 'string' ? body.audioDataUrl : '';
       const audioDataUrl =
-        rawAudio.startsWith('data:audio/') && rawAudio.length <= 650000 ? rawAudio : undefined;
+        rawAudio.startsWith('data:audio/') && rawAudio.length <= 5000000 ? rawAudio : undefined;
       const transcript = String(body?.transcript || '').trim().slice(0, 2000);
       const durationSec = Math.max(1, Math.min(300, Number(body?.durationSec) || 1));
 
@@ -141,6 +165,21 @@ export async function POST(req: Request) {
       const updated = all.map((vm) => (vm.id === id ? { ...vm, read: body?.read !== false } : vm));
       await writeBucket(updated);
       return NextResponse.json({ ok: true, id });
+    }
+
+    if (action === 'edit') {
+      const id = String(body?.id || '').trim();
+      const newTranscript = String(body?.transcript || '')
+        .replace(/^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|\d+\|/i, '')
+        .replace(/\|data:audio\/[^\]]*(\]\])?$/s, '')
+        .trim()
+        .slice(0, 2000);
+      const all = await readBucket();
+      const updated = all.map((vm) =>
+        vm.id === id ? { ...vm, transcript: newTranscript || vm.transcript } : vm
+      );
+      await writeBucket(updated);
+      return NextResponse.json({ ok: true, id, transcript: newTranscript });
     }
 
     if (action === 'delete') {

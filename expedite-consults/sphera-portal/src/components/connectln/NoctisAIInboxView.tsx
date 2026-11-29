@@ -98,6 +98,7 @@ export function NoctisAIInboxView({
   const [showAllTodos, setShowAllTodos] = useState(false)
   const [showFilterTray, setShowFilterTray] = useState(false)
   const [showDateBreakdown, setShowDateBreakdown] = useState(false)
+  const [responseSubTab, setResponseSubTab] = useState<'summary' | 'simplified_response'>('summary')
   const [dismissedTopicIds, setDismissedTopicIds] = useState<string[]>([])
   const [openMenuThreadId, setOpenMenuThreadId] = useState<string | null>(null)
 
@@ -328,13 +329,37 @@ export function NoctisAIInboxView({
           </div>
         </form>
 
-        {/* Live Noctis Answer Callout if the user asked a custom question */}
+        {/* Live Noctis Answer Callout if the user asked a custom question — with Summary & Simplified Response Tabs */}
         {noctisCustomAnswer && (
-          <div className="mb-5 rounded-2xl bg-[#F8FAFD] border border-[#D3E3FD] p-4 shadow-2xs">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-extrabold text-[#0B57D0] flex items-center gap-1.5">
-                <span>✨</span> Noctis AI Inbox Answer
-              </span>
+          <div className="mb-5 rounded-2xl bg-[#F8FAFD] border border-[#D3E3FD] p-4 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-extrabold text-[#0B57D0] flex items-center gap-1.5 mr-2">
+                  <span>✨</span> Noctis AI Response
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setResponseSubTab('summary')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-all ${
+                    responseSubTab === 'summary'
+                      ? 'bg-[#0B57D0] text-white shadow-2xs'
+                      : 'bg-white text-slate-700 border border-slate-200 hover:bg-blue-50'
+                  }`}
+                >
+                  📑 Summary
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResponseSubTab('simplified_response')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-all ${
+                    responseSubTab === 'simplified_response'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
+                  }`}
+                >
+                  ⚡ Simplified Response (Quick Reply)
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setNoctisCustomAnswer(null)}
@@ -343,9 +368,54 @@ export function NoctisAIInboxView({
                 Dismiss ✕
               </button>
             </div>
-            <div className="text-xs sm:text-sm text-slate-800 leading-relaxed">
-              <MiniMarkdown text={noctisCustomAnswer} />
-            </div>
+
+            {responseSubTab === 'summary' ? (
+              <div className="text-xs sm:text-sm text-slate-800 leading-relaxed bg-white rounded-xl border border-blue-100 p-3">
+                <MiniMarkdown text={noctisCustomAnswer} />
+                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-500">
+                    Main response complete — ready to reply?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setResponseSubTab('simplified_response')}
+                    className="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer"
+                  >
+                    ⚡ Open Simplified Response Tab →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-white border border-emerald-300 p-3.5 space-y-2.5">
+                <p className="text-xs font-extrabold text-emerald-950">
+                  ⚡ Simplified Plain-English Response Options (1-Click Reply when Main Response is Done)
+                </p>
+                <p className="text-xs text-slate-600">
+                  Click any simplified reply below to open the conversation with your response pre-filled and ready to send:
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(visibleTodos.length > 0 ? visibleTodos : formattedTodos.slice(0, 3)).map((item) => {
+                    const senderShort = item.thread.title.split('(')[0].trim()
+                    const quickReply = `Hi ${senderShort}, I reviewed your message and summary — confirming receipt and available to connect on next steps today.`
+                    return (
+                      <button
+                        key={item.thread.id}
+                        type="button"
+                        onClick={() => onOpenThread(item.thread.id, quickReply)}
+                        className="rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/80 p-2.5 text-left cursor-pointer transition-colors"
+                      >
+                        <p className="text-xs font-extrabold text-slate-900">
+                          ↩ Reply to {senderShort}
+                        </p>
+                        <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">
+                          &ldquo;{quickReply}&rdquo;
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -377,14 +447,38 @@ export function NoctisAIInboxView({
           </div>
         </div>
 
-        {/* Optional Collapsible Date-Grouped Summary Box when clicking "View" */}
+        {/* Optional Collapsible Date-Grouped Summary Box when clicking "View" — with Summary & Simplified Response Tabs */}
         {showDateBreakdown && (
-          <div className="mb-6 rounded-2xl bg-[#F8FAFD] border border-[#D3E3FD] p-4 animate-in fade-in">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-extrabold text-[#041E49]">
-                📅 Noctis Unread Email Summary by Arrival Date ({dateGroups.length}{' '}
-                {dateGroups.length === 1 ? 'date' : 'dates'})
-              </span>
+          <div className="mb-6 rounded-2xl bg-[#F8FAFD] border border-[#D3E3FD] p-4 animate-in fade-in space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-extrabold text-[#041E49] mr-2">
+                  📅 Noctis Unread Email Briefing ({dateGroups.length}{' '}
+                  {dateGroups.length === 1 ? 'date' : 'dates'})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setResponseSubTab('summary')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-all ${
+                    responseSubTab === 'summary'
+                      ? 'bg-[#0B57D0] text-white'
+                      : 'bg-white text-slate-700 border border-slate-200'
+                  }`}
+                >
+                  📑 Summary
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResponseSubTab('simplified_response')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-all ${
+                    responseSubTab === 'simplified_response'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-emerald-50 text-emerald-800 border border-emerald-300'
+                  }`}
+                >
+                  ⚡ Simplified Response
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowDateBreakdown(false)}
@@ -393,22 +487,55 @@ export function NoctisAIInboxView({
                 Close ✕
               </button>
             </div>
-            <div className="text-xs text-slate-800 leading-relaxed bg-white rounded-xl border border-blue-100 p-3">
-              <MiniMarkdown
-                text={
-                  noctisBriefingText ||
-                  dateGroups
-                    .map(
-                      (g) =>
-                        `#### 📅 ${g.dateKey} (${g.items.length} unread)\n` +
-                        g.items
-                          .map((i) => `- **${i.thread.title}** (${i.timeOnly}): "${i.thread.lastMessage}"`)
-                          .join('\n')
+            {responseSubTab === 'summary' ? (
+              <div className="text-xs text-slate-800 leading-relaxed bg-white rounded-xl border border-blue-100 p-3">
+                <MiniMarkdown
+                  text={
+                    noctisBriefingText ||
+                    dateGroups
+                      .map(
+                        (g) =>
+                          `#### 📅 ${g.dateKey} (${g.items.length} unread)\n` +
+                          g.items
+                            .map((i) => `- **${i.thread.title}** (${i.timeOnly}): "${i.thread.lastMessage}"`)
+                            .join('\n')
+                      )
+                      .join('\n\n')
+                  }
+                />
+              </div>
+            ) : (
+              <div className="rounded-xl bg-white border border-emerald-300 p-3.5 space-y-2">
+                <p className="text-xs font-extrabold text-emerald-950">
+                  ⚡ Simplified Response Tab — Respond to Any Summary Item in 1 Click
+                </p>
+                <div className="space-y-1.5">
+                  {formattedTodos.slice(0, 4).map((item) => {
+                    const senderShort = item.thread.title.split('(')[0].trim()
+                    const prefill = `Hi ${senderShort}, thanks for your message! I reviewed the summary and I'm ready to proceed with next steps.`
+                    return (
+                      <div
+                        key={item.thread.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50/60 border border-emerald-200 px-3 py-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-slate-900 truncate">
+                            {senderShort} · <span className="font-normal text-slate-600">{item.formattedTitle}</span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenThread(item.thread.id, prefill)}
+                          className="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
+                        >
+                          ↩ Send Quick Reply →
+                        </button>
+                      </div>
                     )
-                    .join('\n\n')
-                }
-              />
-            </div>
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

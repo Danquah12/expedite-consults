@@ -115,12 +115,19 @@ export function ConnectLn360LeftRail({
           )
         })}
 
-        {/* ConnectLn 360 Studio — Proprietary Docs, Sheets & Slides */}
+        {/* ConnectLn 360 Studio — Proprietary PDF Studio, Docs, Sheets & Slides */}
         <div className="w-full pt-1.5 mt-1 border-t border-[#E7E2DA] dark:border-zinc-800 flex flex-col items-center gap-0.5">
           <span className="text-[8.5px] font-extrabold tracking-widest uppercase text-[#0B5CAD] dark:text-sky-400">
             STUDIO
           </span>
           {[
+            {
+              id: "pdfstudio",
+              shortLabel: "PDF",
+              title: "ConnectLn PDF Studio — Edit, Convert, E-Sign, Summary & Simplified Response",
+              icon: FileText,
+              accentClass: "text-rose-600 dark:text-rose-400",
+            },
             {
               id: "docs",
               shortLabel: "Docs",

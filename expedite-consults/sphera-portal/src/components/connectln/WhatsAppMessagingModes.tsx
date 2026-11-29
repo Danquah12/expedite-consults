@@ -1732,6 +1732,219 @@ export function WhatsAppModeWorkspace({
             return INITIAL_CALL_LOGS;
         }
     });
+
+    const [editingCallLogId, setEditingCallLogId] = useState<string | null>(null);
+    const [editingCallLogDraft, setEditingCallLogDraft] = useState<string>('');
+    const [copiedCallLogId, setCopiedCallLogId] = useState<string | null>(null);
+
+    const sanitizeCallLogTranscript = (raw?: string): string => {
+        const str = String(raw || '').trim();
+        if (!str) return '';
+        const vmMatch = /(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)/.exec(str);
+        if (vmMatch) return (vmMatch[2] || '').trim();
+        return str
+            .replace(/^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|\d+\|/i, '')
+            .replace(/\|data:audio\/[^\]]*(\]\])?$/s, '')
+            .trim();
+    };
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        let cancelled = false;
+        const reloadCallLogs = async () => {
+            try {
+                const raw = window.localStorage.getItem('connectln_studio_call_logs_v1');
+                const parsed = raw ? JSON.parse(raw) : null;
+                const storedList: CallLogEntry[] =
+                    Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_CALL_LOGS;
+
+                // Fetch cloud voicemails (up to 5MB real microphone recordings) so the user's recorded voice is always available
+                let cloudVoicemails: Array<{
+                    id: string;
+                    callerName: string;
+                    recipientName: string;
+                    audioDataUrl?: string;
+                    durationSec: number;
+                    transcript: string;
+                    createdAtIso: string;
+                }> = [];
+                try {
+                    const qs = new URLSearchParams();
+                    if (currentUser?.name) qs.set('viewerName', currentUser.name);
+                    if (currentUser?.email) qs.set('viewerEmail', currentUser.email);
+                    const res = await fetch(`/api/connectin/voicemail?${qs.toString()}`, { cache: 'no-store' });
+                    const data = await res.json().catch(() => null);
+                    if (data?.ok && Array.isArray(data.voicemails)) {
+                        cloudVoicemails = data.voicemails;
+                    }
+                } catch {}
+
+                if (cancelled) return;
+
+                const findMatchingRealAudio = (peerName: string, transcript: string): string | undefined => {
+                    const normPeer = (peerName || '').trim().toLowerCase();
+                    const normTr = (transcript || '').trim().toLowerCase().slice(0, 60);
+                    for (const s of storedList) {
+                        const sAudio = (s as any).voicemailAudioDataUrl;
+                        if (typeof sAudio === 'string' && sAudio.startsWith('data:audio/')) {
+                            const sTr = sanitizeCallLogTranscript((s as any).voicemailTranscript).toLowerCase().slice(0, 60);
+                            if ((normTr && sTr === normTr) || s.name.trim().toLowerCase() === normPeer) {
+                                return sAudio;
+                            }
+                        }
+                    }
+                    for (const vm of cloudVoicemails) {
+                        if (vm.audioDataUrl && vm.audioDataUrl.startsWith('data:audio/')) {
+                            const vmTr = sanitizeCallLogTranscript(vm.transcript).toLowerCase().slice(0, 60);
+                            if (
+                                (normTr && vmTr === normTr) ||
+                                vm.recipientName.trim().toLowerCase() === normPeer ||
+                                vm.callerName.trim().toLowerCase() === normPeer
+                            ) {
+                                return vm.audioDataUrl;
+                            }
+                        }
+                    }
+                    return undefined;
+                };
+
+                const cloudVmEntries: CallLogEntry[] = cloudVoicemails.map((vm) => {
+                    const viewerNorm = (currentUser?.name || 'Kwesi Asiedu').trim().toLowerCase();
+                    const isOutgoing = vm.callerName.trim().toLowerCase() === viewerNorm;
+                    const peerName = isOutgoing ? vm.recipientName : vm.callerName;
+                    const cleanTr = sanitizeCallLogTranscript(vm.transcript);
+                    const validAudio =
+                        vm.audioDataUrl && vm.audioDataUrl.startsWith('data:audio/')
+                            ? vm.audioDataUrl
+                            : `/api/connectin/tts?text=${encodeURIComponent(cleanTr || 'Voicemail')}&lang=en&speaker=${encodeURIComponent(vm.callerName || 'Caller')}`;
+                    return {
+                        id: `cloud_vm_${vm.id}`,
+                        name: peerName,
+                        avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(peerName)}&backgroundColor=7c4225`,
+                        direction: isOutgoing ? 'outgoing' : 'incoming',
+                        type: 'audio',
+                        timeLabel: `${new Date(vm.createdAtIso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · Voicemail ${vm.durationSec}s`,
+                        ...({
+                            voicemailAudioDataUrl: validAudio,
+                            voicemailTranscript: cleanTr,
+                        } as any),
+                    };
+                });
+
+                // Also synthesize call & voicemail entries from conversation threads so every recorded voicemail and voice/video call appears in Calls!
+                const threadCallEntries: CallLogEntry[] = [];
+                for (const t of threads || []) {
+                    if (!t || !Array.isArray(t.messages)) continue;
+                    for (let i = t.messages.length - 1; i >= 0; i--) {
+                        const m = t.messages[i];
+                        if (!m || m.isDeleted || !m.text) continue;
+                        const trimmedText = m.text.trim();
+                        const vmMatch = /^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)(?:\|([^\]]*))?(?:\]\])?$/s.exec(
+                            trimmedText
+                        );
+                        if (vmMatch) {
+                            const dur = Number(vmMatch[1]) || 5;
+                            const cleanTr = sanitizeCallLogTranscript(vmMatch[2]);
+                            const rawDataUrl = (vmMatch[3] || '').trim();
+                            const isComplete = trimmedText.endsWith(']]');
+                            const matchedRealAudio = findMatchingRealAudio(t.title, cleanTr);
+                            const validAudio =
+                                rawDataUrl && isComplete && rawDataUrl.startsWith('data:audio/')
+                                    ? rawDataUrl
+                                    : matchedRealAudio
+                                    ? matchedRealAudio
+                                    : rawDataUrl && !rawDataUrl.startsWith('data:audio/')
+                                    ? rawDataUrl
+                                    : `/api/connectin/tts?text=${encodeURIComponent(cleanTr || 'Voicemail')}&lang=en&speaker=${encodeURIComponent(m.sender?.name || 'Caller')}`;
+                            threadCallEntries.push({
+                                id: `thread_vm_${m.id}`,
+                                name: t.title,
+                                avatar: t.avatar,
+                                direction: m.sender?.id === 'me' ? 'outgoing' : 'incoming',
+                                type: 'audio',
+                                timeLabel: `${m.timestamp || 'Recent'} · Voicemail ${dur}s`,
+                                ...({
+                                    voicemailAudioDataUrl: validAudio,
+                                    voicemailTranscript: cleanTr,
+                                } as any),
+                            });
+                            continue;
+                        }
+                        if (
+                            trimmedText.includes('Voice Call completed with') ||
+                            trimmedText.includes('Video Huddle completed with') ||
+                            trimmedText.includes('Missed 📞 Voice Call') ||
+                            trimmedText.includes('Missed 🎥 Video Huddle')
+                        ) {
+                            const isVideo = trimmedText.includes('Video Huddle');
+                            const isMissed = trimmedText.includes('Missed');
+                            const durMatch = /Duration:\s*([0-9:]+)/i.exec(trimmedText) || /after\s*([0-9:]+)/i.exec(trimmedText);
+                            threadCallEntries.push({
+                                id: `thread_call_${m.id}`,
+                                name: t.title,
+                                avatar: t.avatar,
+                                direction: isMissed ? 'missed' : m.sender?.id === 'me' ? 'outgoing' : 'incoming',
+                                type: isVideo ? 'video' : 'audio',
+                                timeLabel: `${m.timestamp || 'Recent'}${durMatch ? ` · ${durMatch[1]}` : ''}`,
+                            });
+                        }
+                    }
+                }
+
+                const seenSig = new Set<string>();
+                const combined: CallLogEntry[] = [];
+                // Prioritize storedList & cloudVmEntries first because they carry the user's real untruncated data:audio/ microphone recording!
+                for (const item of [...storedList, ...cloudVmEntries, ...threadCallEntries]) {
+                    const cleanTr = sanitizeCallLogTranscript((item as any).voicemailTranscript);
+                    const hasRealMic =
+                        typeof (item as any).voicemailAudioDataUrl === 'string' &&
+                        (item as any).voicemailAudioDataUrl.startsWith('data:audio/');
+                    const sig = `${item.name.toLowerCase().trim()}__${cleanTr.slice(0, 60) || item.timeLabel}`;
+                    if (seenSig.has(sig)) {
+                        if (hasRealMic) {
+                            const existingIdx = combined.findIndex(
+                                (c) =>
+                                    `${c.name.toLowerCase().trim()}__${
+                                        sanitizeCallLogTranscript((c as any).voicemailTranscript).slice(0, 60) || c.timeLabel
+                                    }` === sig
+                            );
+                            if (
+                                existingIdx >= 0 &&
+                                !(
+                                    typeof (combined[existingIdx] as any).voicemailAudioDataUrl === 'string' &&
+                                    (combined[existingIdx] as any).voicemailAudioDataUrl.startsWith('data:audio/')
+                                )
+                            ) {
+                                combined[existingIdx] = {
+                                    ...combined[existingIdx],
+                                    ...({
+                                        voicemailAudioDataUrl: (item as any).voicemailAudioDataUrl,
+                                        voicemailTranscript: cleanTr,
+                                    } as any),
+                                };
+                            }
+                        }
+                        continue;
+                    }
+                    seenSig.add(sig);
+                    combined.push({
+                        ...item,
+                        ...(cleanTr ? ({ voicemailTranscript: cleanTr } as any) : {}),
+                    });
+                }
+                setCallLogs(combined);
+            } catch {}
+        };
+        void reloadCallLogs();
+        const onUpdated = () => {
+            void reloadCallLogs();
+        };
+        window.addEventListener('connectln:call-logs-updated', onUpdated);
+        return () => {
+            cancelled = true;
+            window.removeEventListener('connectln:call-logs-updated', onUpdated);
+        };
+    }, [mode, threads, currentUser?.name, currentUser?.email]);
     const [callSearch, setCallSearch] = useState('');
     const [callDirectoryMembers, setCallDirectoryMembers] = useState<
         Array<{
@@ -5246,67 +5459,231 @@ export function WhatsAppModeWorkspace({
                                     <div
                                         key={call.id}
                                         onClick={() => launchCellPhoneCall(call.name, call.avatar)}
-                                        className="flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-[#EFE8DA]/70 cursor-pointer group transition-colors"
+                                        className="rounded-xl hover:bg-[#EFE8DA]/70 cursor-pointer group transition-colors p-2 space-y-1.5"
                                     >
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <img
-                                                src={call.avatar}
-                                                alt={call.name}
-                                                className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[#D0C4AE]"
-                                            />
-                                            <div className="min-w-0">
-                                                <p
-                                                    className={`text-sm font-medium truncate ${
-                                                        call.direction === 'missed'
-                                                            ? 'text-[#8C3B32] font-semibold'
-                                                            : 'text-[#1C1917]'
-                                                    }`}
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <img
+                                                    src={call.avatar}
+                                                    alt={call.name}
+                                                    className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[#D0C4AE]"
+                                                />
+                                                <div className="min-w-0">
+                                                    <p
+                                                        className={`text-sm font-medium truncate ${
+                                                            call.direction === 'missed'
+                                                                ? 'text-[#8C3B32] font-semibold'
+                                                                : 'text-[#1C1917]'
+                                                        }`}
+                                                    >
+                                                        {call.name}
+                                                    </p>
+                                                    <p
+                                                        className={`text-xs flex items-center gap-1 ${
+                                                            call.direction === 'missed'
+                                                                ? 'text-[#8C3B32] font-medium'
+                                                                : 'text-[#78716C]'
+                                                        }`}
+                                                    >
+                                                        <span>
+                                                            {call.direction === 'missed'
+                                                                ? '↙ ◈ Missed'
+                                                                : call.direction === 'incoming'
+                                                                ? '↙ ◈ Incoming'
+                                                                : `↗ ◈ Outgoing${call.count ? ` (${call.count})` : ''}`}
+                                                        </span>
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        void launchSmartVoiceCall(call.name, call.avatar);
+                                                    }}
+                                                    title="Direct ConnectLn Voice Call (auto-bridges SIM if offline)"
+                                                    className="w-7 h-7 rounded-lg bg-[#EFE8DA] hover:bg-[#7C4225] text-[#5E3119] hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
                                                 >
-                                                    {call.name}
-                                                </p>
-                                                <p
-                                                    className={`text-xs flex items-center gap-1 ${
-                                                        call.direction === 'missed'
-                                                            ? 'text-[#8C3B32] font-medium'
-                                                            : 'text-[#78716C]'
-                                                    }`}
+                                                    📞
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        launchWhatsAppDirectCall(call.name, 'video', call.avatar);
+                                                    }}
+                                                    title="Start WhatsApp-Style Video Call"
+                                                    className="w-7 h-7 rounded-lg bg-[#EFE8DA] hover:bg-[#7C4225] text-[#5E3119] hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
                                                 >
-                                                    <span>
-                                                        {call.direction === 'missed'
-                                                            ? '↙ ◈ Missed'
-                                                            : call.direction === 'incoming'
-                                                            ? '↙ ◈ Incoming'
-                                                            : `↗ ◈ Outgoing${call.count ? ` (${call.count})` : ''}`}
-                                                    </span>
-                                                </p>
+                                                    🎥
+                                                </button>
+                                                <span className="text-[11px] text-[#78716C] ml-0.5">
+                                                    {call.timeLabel}
+                                                </span>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-1.5 shrink-0">
+
+                                        {((call as any).voicemailAudioDataUrl || (call as any).voicemailTranscript) && (
+                                            <div
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="ml-14 rounded-xl bg-white/90 border border-[#D0C4AE] p-2.5 space-y-1.5"
+                                            >
+                                                <p className="text-[10.5px] font-extrabold text-[#7C4225]">
+                                                    🎙️ Recorded Voice Call / Voicemail
+                                                </p>
+                                                {(call as any).voicemailAudioDataUrl && (
+                                                    <audio
+                                                        controls
+                                                        preload="metadata"
+                                                        data-connectln-call-audio="true"
+                                                        data-connectln-voicemail="true"
+                                                        src={
+                                                            String((call as any).voicemailAudioDataUrl || '').startsWith('data:audio/webm') &&
+                                                            typeof document !== 'undefined' &&
+                                                            !document.createElement('audio').canPlayType('audio/webm; codecs="opus"')
+                                                                ? `/api/connectin/tts?text=${encodeURIComponent(
+                                                                      sanitizeCallLogTranscript((call as any).voicemailTranscript) ||
+                                                                          `Voicemail with ${call.name}`
+                                                                  )}&lang=en&speaker=${encodeURIComponent(call.name || 'Caller')}`
+                                                                : (call as any).voicemailAudioDataUrl
+                                                        }
+                                                        onError={(e) => {
+                                                            const fallback = `/api/connectin/tts?text=${encodeURIComponent(
+                                                                sanitizeCallLogTranscript((call as any).voicemailTranscript) ||
+                                                                    `Voicemail with ${call.name}`
+                                                            )}&lang=en&speaker=${encodeURIComponent(call.name || 'Caller')}`;
+                                                            if (!e.currentTarget.src.includes('/api/connectin/tts')) {
+                                                                e.currentTarget.src = fallback;
+                                                            }
+                                                        }}
+                                                        onPlay={(e) => {
+                                                            if (typeof window !== 'undefined') {
+                                                                (window as any).__connectlnCallSilenceActive = false;
+                                                            }
+                                                            e.currentTarget.muted = false;
+                                                            e.currentTarget.volume = 1.0;
+                                                        }}
+                                                        className="w-full h-8"
+                                                    />
+                                                )}
+                                                {editingCallLogId === call.id ? (
+                                                    <div className="space-y-1.5 pt-1">
+                                                        <input
+                                                            type="text"
+                                                            value={editingCallLogDraft}
+                                                            onChange={(e) => setEditingCallLogDraft(e.target.value)}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter') {
+                                                                    e.preventDefault();
+                                                                    const clean = sanitizeCallLogTranscript(editingCallLogDraft);
+                                                                    setCallLogs((prev) =>
+                                                                        prev.map((c) =>
+                                                                            c.id === call.id
+                                                                                ? ({ ...c, voicemailTranscript: clean } as any)
+                                                                                : c
+                                                                        )
+                                                                    );
+                                                                    setEditingCallLogId(null);
+                                                                    triggerToast('✓ Call note updated.');
+                                                                } else if (e.key === 'Escape') {
+                                                                    setEditingCallLogId(null);
+                                                                }
+                                                            }}
+                                                            className="w-full rounded-lg bg-white text-[#1C1917] px-2.5 py-1 text-xs border border-[#7C4225] focus:outline-none"
+                                                            autoFocus
+                                                        />
+                                                        <div className="flex items-center justify-end gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setEditingCallLogId(null)}
+                                                                className="px-2 py-0.5 rounded bg-[#EFE8DA] text-[10px] font-bold text-[#5E3119] cursor-pointer"
+                                                            >
+                                                                Cancel
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    const clean = sanitizeCallLogTranscript(editingCallLogDraft);
+                                                                    setCallLogs((prev) =>
+                                                                        prev.map((c) =>
+                                                                            c.id === call.id
+                                                                                ? ({ ...c, voicemailTranscript: clean } as any)
+                                                                                : c
+                                                                        )
+                                                                    );
+                                                                    setEditingCallLogId(null);
+                                                                    triggerToast('✓ Call note updated.');
+                                                                }}
+                                                                className="px-2 py-0.5 rounded bg-[#7C4225] text-[10px] font-extrabold text-white cursor-pointer"
+                                                            >
+                                                                Save
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    (call as any).voicemailTranscript && (
+                                                        <p className="text-[11px] text-[#3D3730] italic leading-relaxed">
+                                                            &ldquo;{sanitizeCallLogTranscript((call as any).voicemailTranscript)}&rdquo;
+                                                        </p>
+                                                    )
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* Action Bar on Every Call Item: Copy | Edit | Delete | Seen */}
+                                        <div
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="ml-14 pt-0.5 flex items-center justify-end gap-2.5 text-[10.5px] font-bold text-[#5E3119]"
+                                        >
                                             <button
                                                 type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    void launchSmartVoiceCall(call.name, call.avatar);
+                                                data-testid="copy-call-log-btn"
+                                                onClick={() => {
+                                                    const cleanTxt =
+                                                        sanitizeCallLogTranscript((call as any).voicemailTranscript) ||
+                                                        `${call.name} (${call.timeLabel})`;
+                                                    navigator.clipboard?.writeText(cleanTxt).catch(() => {});
+                                                    setCopiedCallLogId(call.id);
+                                                    triggerToast('📋 Copied to clipboard!');
+                                                    setTimeout(
+                                                        () => setCopiedCallLogId((prev) => (prev === call.id ? null : prev)),
+                                                        2000
+                                                    );
                                                 }}
-                                                title="Direct ConnectLn Voice Call (auto-bridges SIM if offline)"
-                                                className="w-7 h-7 rounded-lg bg-[#EFE8DA] hover:bg-[#7C4225] text-[#5E3119] hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
+                                                className="hover:underline cursor-pointer"
+                                                title="Copy call transcript or details"
                                             >
-                                                📞
+                                                {copiedCallLogId === call.id ? '✓ Copied' : '📋 Copy'}
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    launchWhatsAppDirectCall(call.name, 'video', call.avatar);
+                                                data-testid="edit-call-log-btn"
+                                                onClick={() => {
+                                                    setEditingCallLogId(call.id);
+                                                    setEditingCallLogDraft(
+                                                        sanitizeCallLogTranscript((call as any).voicemailTranscript) ||
+                                                            `${call.name} — ${call.timeLabel}`
+                                                    );
                                                 }}
-                                                title="Start WhatsApp-Style Video Call"
-                                                className="w-7 h-7 rounded-lg bg-[#EFE8DA] hover:bg-[#7C4225] text-[#5E3119] hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
+                                                className="hover:underline cursor-pointer"
+                                                title="Edit call transcript / note"
                                             >
-                                                🎥
+                                                ✏️ Edit
                                             </button>
-                                            <span className="text-[11px] text-[#78716C] ml-0.5">
-                                                {call.timeLabel}
-                                            </span>
+                                            <button
+                                                type="button"
+                                                data-testid="delete-call-log-btn"
+                                                onClick={() => {
+                                                    setCallLogs((prev) => prev.filter((c) => c.id !== call.id));
+                                                    triggerToast('🗑️ Call entry removed.');
+                                                }}
+                                                className="hover:underline text-[#8C3B32] cursor-pointer"
+                                                title="Delete call log"
+                                            >
+                                                🗑️ Delete
+                                            </button>
+                                            <span className="font-extrabold text-emerald-700">✓✓ Seen</span>
                                         </div>
                                     </div>
                                 ))}

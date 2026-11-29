@@ -82,6 +82,8 @@ export function VideoShareBanner({
   autoPlayOnScroll = true
 }: VideoShareBannerProps) {
   const [isPlayingInline, setIsPlayingInline] = useState(false)
+  const isPlayingInlineRef = useRef(isPlayingInline)
+  isPlayingInlineRef.current = isPlayingInline
   // Autoplay is OFF unless the user turns it on in Settings -> Behavior
   const [autoplayPref] = useAutoplayVideosPref()
   const autoplayAllowed = autoPlayOnScroll && autoplayPref
@@ -180,8 +182,10 @@ export function VideoShareBanner({
     return registerViewportVideoSlot({
       id: bannerPlayerIdRef.current,
       getElement: () => videoStageRef.current,
+      isActive: () => isPlayingInlineRef.current,
       startAutoplay: () => {
-        if (!autoplayAllowedRef.current || userManuallyStoppedRef.current) return
+        if (!autoplayAllowedRef.current) return
+        userManuallyStoppedRef.current = false
         setStartedByScroll(true)
         setIsDirectMuted(false)
         setIsPlayingInline(true)

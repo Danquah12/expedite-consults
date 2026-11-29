@@ -304,6 +304,8 @@ export function SkilledTradesLearnByDoingSection({
       (mode === 'home_videos_only' ? null : SKILLED_TRADES_LEARN_BY_DOING_LESSONS[0]?.id) ||
       null
   )
+  const activeVideoLessonIdRef = useRef<string | null>(activeVideoLessonId)
+  activeVideoLessonIdRef.current = activeVideoLessonId
   const [autoPlayRequested, setAutoPlayRequestedRaw] = useState<boolean>(true)
   // True while the active video was started automatically on scroll (it then starts muted with "Tap for Sound")
   const [autoPlayMuted, setAutoPlayMuted] = useState<boolean>(false)
@@ -472,6 +474,7 @@ export function SkilledTradesLearnByDoingSection({
         registerViewportVideoSlot({
           id: slotId,
           getElement: () => homeCardRefs.current[lesson.id] || null,
+          isActive: () => activeVideoLessonIdRef.current === lesson.id,
           startAutoplay: () => {
             if (!autoplayPrefRef.current) return
             setAutoPlayRequestedRaw(true)
@@ -488,7 +491,7 @@ export function SkilledTradesLearnByDoingSection({
     return () => {
       cleanups.forEach((fn) => fn())
     }
-  }, [mode, selectedCategory, homeVisibleLimit, allLessons])
+  }, [mode, selectedCategory, homeVisibleLimit, homeRotationOffset, allLessons])
 
   // Unmount active Learn-by-Doing inline player whenever another video on the page claims exclusive play
   useEffect(() => {
@@ -1410,7 +1413,17 @@ export function SkilledTradesLearnByDoingSection({
                 </div>
 
                 {/* 3. FULL-BLEED UNCLOUDED VIDEO STAGE (Multi-Source & YouTube Policy Compliant) */}
-                <div className="relative w-full bg-black border-y border-zinc-100 dark:border-zinc-800">
+                <div
+                  ref={el => {
+                    if (el) {
+                      homeCardRefs.current[lesson.id] = el
+                      requestViewportAutoplayEvaluation()
+                    } else {
+                      delete homeCardRefs.current[lesson.id]
+                    }
+                  }}
+                  className="relative w-full bg-black border-y border-zinc-100 dark:border-zinc-800"
+                >
                   {isActiveCard && (cardYoutubeId || lesson.embedUrl || lesson.directVideoUrl) ? (
                     <ConnectLnStudioPlayer
                       key={`home-card-${lesson.id}-${cardYoutubeId || lesson.sourceProvider || 'native'}-${lesson6Variant}`}

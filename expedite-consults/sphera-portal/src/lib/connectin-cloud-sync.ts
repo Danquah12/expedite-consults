@@ -796,11 +796,25 @@ function mergeCloudDirectMessageArrays(
     const prevEdit = prev.editedAtIso || ""
     const nextEdit = m.editedAtIso || ""
     const usePrevEdit = !isDeleted && prevEdit && (!nextEdit || prevEdit > nextEdit)
+    // If one version has the full data:audio/ payload (from MongoDB KV) and the other was compacted for Twilio Sync, always keep the complete rich text!
+    const prevHasFullAudio = (prev.text || "").includes("data:audio/") && (prev.text || "").endsWith("]]")
+    const nextHasFullAudio = (m.text || "").includes("data:audio/") && (m.text || "").endsWith("]]")
+    const chosenText = isDeleted
+      ? "This message was deleted"
+      : prevHasFullAudio && !nextHasFullAudio
+      ? prev.text
+      : nextHasFullAudio && !prevHasFullAudio
+      ? m.text
+      : usePrevEdit
+      ? prev.text
+      : (prev.text || "").length > (m.text || "").length && (prev.text || "").startsWith("[[")
+      ? prev.text
+      : m.text
     byId.set(m.id, {
       ...prev,
       ...m,
       isDeleted,
-      text: isDeleted ? "This message was deleted" : usePrevEdit ? prev.text : m.text,
+      text: chosenText,
       editedAtIso: usePrevEdit ? prevEdit : m.editedAtIso || prev.editedAtIso,
       readBy: Array.from(new Set([...(prev.readBy || []), ...(m.readBy || [])])),
     })
@@ -808,6 +822,17 @@ function mergeCloudDirectMessageArrays(
   return Array.from(byId.values()).sort((a, b) =>
     (a.createdAtIso || "").localeCompare(b.createdAtIso || "")
   )
+}
+
+function compactRichMessageTextSafely(rawText: string, textLimit: number): string {
+  const str = String(rawText || "")
+  if (str.length <= textLimit) return str
+  // Never slice a [[VOICE|dur|transcript|dataUrl]] marker in the middle of its base64 payload (which strips ']]' and causes raw base64 text to render!)
+  const voiceHeaderMatch = /^(\[\[VOICE\|\d+\|[^|\]]*\|)([\s\S]*?)(\]\])$/.exec(str.trim())
+  if (voiceHeaderMatch) {
+    return `${voiceHeaderMatch[1]}]]`
+  }
+  return str.slice(0, textLimit)
 }
 
 /**
@@ -837,11 +862,12 @@ export async function upsertCloudDirectConversation(convo: CloudDirectConversati
       ...m,
       senderAvatar: sanitizeAvatar(m.senderAvatar, m.senderName),
       senderRole: (m.senderRole || "").slice(0, 120),
-      text: (m.text || "").slice(0, textLimit),
+      text: compactRichMessageTextSafely(m.text || "", textLimit),
     })),
   })
 
-  const compactForKv = buildCompactConvo(40, 2000)
+  // Allow up to 3,500,000 chars per message in MongoDB KV so recorded voice messages (even 60s+ WAV/WebM recordings) keep their full data:audio/ base64 payload intact!
+  const compactForKv = buildCompactConvo(40, 3500000)
   const kvPromise = firebaseKvSetItem(SYNC_DM_MAP_NAME, key, compactForKv).catch(() => false)
 
   const auth = getTwilioAuthHeader()
@@ -891,6 +917,66 @@ export async function upsertCloudDirectConversation(convo: CloudDirectConversati
   return kvOk || twilioOk
 }
 
+async function rehydrateVoiceMessagesFromVoicemailBucket(
+  convos: CloudDirectConversation[]
+): Promise<CloudDirectConversation[]> {
+  const needsHydration = convos.some(c =>
+    (c.messages || []).some(
+      m =>
+        typeof m.text === "string" &&
+        m.text.includes("VOICE|") &&
+        !m.text.includes("data:audio/")
+    )
+  )
+  if (!needsHydration) return convos
+
+  try {
+    const bucket = await firebaseKvGetItem<{
+      items: Array<{
+        recipientName?: string
+        callerName?: string
+        durationSec?: number
+        transcript?: string
+        audioDataUrl?: string
+      }>
+    }>("connectln_voicemail_v1", "all_voicemails_v1").catch(() => null)
+    const vmItems = Array.isArray(bucket?.items)
+      ? bucket.items.filter(v => v?.audioDataUrl && v.audioDataUrl.startsWith("data:audio/"))
+      : []
+    if (vmItems.length === 0) return convos
+
+    return convos.map(c => ({
+      ...c,
+      messages: (c.messages || []).map(m => {
+        const txt = String(m.text || "").trim()
+        if (!txt.includes("VOICE|") || txt.includes("data:audio/")) return m
+        const match = /^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)(?:\|([^\]]*))?(?:\]\])?$/s.exec(
+          txt
+        )
+        if (!match) return m
+        const dur = Number(match[1]) || 0
+        const tr = (match[2] || "").trim()
+        const trPrefix = tr.slice(0, 36).toLowerCase()
+        const matchedVm = vmItems.find(v => {
+          const vTr = String(v.transcript || "").trim().toLowerCase()
+          if (trPrefix.length >= 10 && vTr.startsWith(trPrefix)) return true
+          if (dur > 0 && Number(v.durationSec) === dur && vTr && tr.toLowerCase().includes(vTr.slice(0, 20))) {
+            return true
+          }
+          return false
+        })
+        if (!matchedVm || !matchedVm.audioDataUrl) return m
+        return {
+          ...m,
+          text: `[[VOICE|${dur || matchedVm.durationSec || 10}|${tr}|${matchedVm.audioDataUrl}]]`,
+        }
+      }),
+    }))
+  } catch {
+    return convos
+  }
+}
+
 /**
  * Fetches a single bilateral conversation directly by pairKey from MongoDB KV.
  */
@@ -901,7 +987,9 @@ export async function pullCloudDirectConversationByPairKey(
   if (!cleanKey) return null
   try {
     const item = await firebaseKvGetItem<CloudDirectConversation>(SYNC_DM_MAP_NAME, cleanKey)
-    return item && item.pairKey && Array.isArray(item.messages) ? item : null
+    if (!item || !item.pairKey || !Array.isArray(item.messages)) return null
+    const [hydrated] = await rehydrateVoiceMessagesFromVoicemailBucket([item])
+    return hydrated || item
   } catch {
     return null
   }
@@ -958,7 +1046,7 @@ export async function pullCloudDirectConversations(): Promise<CloudDirectConvers
       })
     }
   }
-  return Array.from(merged.values())
+  return rehydrateVoiceMessagesFromVoicemailBucket(Array.from(merged.values()))
 }
 
 async function pullRawActivityMapItems(): Promise<any[]> {

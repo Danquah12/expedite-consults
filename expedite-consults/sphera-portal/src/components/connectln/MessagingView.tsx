@@ -92,6 +92,10 @@ import {
     updateCommPrivacySettings,
 } from '@/lib/connectln-comm-pro';
 import {
+    UniversalVoiceSessionHandle,
+    startUniversalVoiceCapture,
+} from '@/lib/connectln-universal-voice';
+import {
     encryptE2eeEnvelope,
     getOrCreateE2eeIdentity,
 } from '@/lib/connectln-e2ee-crypto';
@@ -1302,7 +1306,7 @@ export function MessagingView({
                 bindStreamToLocalVideo(localVideoRef.current, fallbackStream);
             }
         } else {
-            // Audio call mode
+            // Audio call mode — acquire microphone for the live voice call; voicemail capture starts cleanly in 0ms when the user clicks "Leave Voicemail & Transcribe"
             try {
                 stream = await navigator.mediaDevices.getUserMedia({
                     audio: {
@@ -1317,7 +1321,15 @@ export function MessagingView({
                 setHasLocalStream(true);
                 setIsUsingFallbackCam(false);
             } catch {
-                setHasLocalStream(false);
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    localStreamRef.current = stream;
+                    setLocalStreamState(stream);
+                    setHasLocalStream(true);
+                    setIsUsingFallbackCam(false);
+                } catch {
+                    setHasLocalStream(false);
+                }
             }
         }
     };
@@ -1597,34 +1609,16 @@ export function MessagingView({
     const [unansweredVmAudioDataUrl, setUnansweredVmAudioDataUrl] = useState('');
     const [unansweredVmTranscript, setUnansweredVmTranscript] = useState('');
     const [unansweredVmSending, setUnansweredVmSending] = useState(false);
+    const unansweredVmSessionRef = useRef<UniversalVoiceSessionHandle | null>(null);
     const unansweredVmRecRef = useRef<MediaRecorder | null>(null);
     const unansweredVmStreamRef = useRef<MediaStream | null>(null);
     const unansweredVmTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const unansweredVmSpeechRef = useRef<any>(null);
     const unansweredVmChunksRef = useRef<BlobPart[]>([]);
     const unansweredVmAudioDataUrlRef = useRef<string>('');
+    const unansweredVmTranscriptRef = useRef<string>('');
 
-    const convertAudioBlobToCleanDataUrl = (blob: Blob): Promise<string> =>
-        new Promise((resolve) => {
-            if (!blob || blob.size === 0) {
-                resolve('');
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = () => {
-                const rawResult = String(reader.result || '');
-                // Normalize "data:audio/webm;codecs=opus;base64,..." -> "data:audio/webm;base64,..." for universal HTML5 <audio> support
-                const normalized = rawResult.replace(
-                    /^data:audio\/([a-z0-9.+-]+);[^,]*;base64,/i,
-                    'data:audio/$1;base64,'
-                );
-                resolve(normalized);
-            };
-            reader.onerror = () => resolve('');
-            reader.readAsDataURL(blob);
-        });
-
-    const stopUnansweredVmCapture = async (): Promise<string> => {
+    const stopUnansweredVmCapture = async (): Promise<{ audioDataUrl: string; transcript: string }> => {
         if (unansweredVmTimerRef.current) {
             clearInterval(unansweredVmTimerRef.current);
             unansweredVmTimerRef.current = null;
@@ -1634,47 +1628,30 @@ export function MessagingView({
         } catch {}
 
         let finalizedDataUrl = unansweredVmAudioDataUrlRef.current || unansweredVmAudioDataUrl;
-        const mr = unansweredVmRecRef.current;
-        if (mr && mr.state !== 'inactive') {
-            finalizedDataUrl = await new Promise<string>((resolve) => {
-                let settled = false;
-                const finish = async () => {
-                    if (settled) return;
-                    settled = true;
-                    const mime = (mr.mimeType || 'audio/webm').split(';')[0] || 'audio/webm';
-                    const blob = new Blob(unansweredVmChunksRef.current, { type: mime });
-                    const url = await convertAudioBlobToCleanDataUrl(blob);
-                    if (url) {
-                        unansweredVmAudioDataUrlRef.current = url;
-                        setUnansweredVmAudioDataUrl(url);
-                    }
-                    resolve(url || unansweredVmAudioDataUrlRef.current);
-                };
-                const prevOnStop = mr.onstop;
-                mr.onstop = async (ev) => {
-                    try {
-                        prevOnStop?.call(mr, ev);
-                    } catch {}
-                    await finish();
-                };
-                try {
-                    mr.requestData?.();
-                } catch {}
-                try {
-                    mr.stop();
-                } catch {
-                    void finish();
+        let finalizedTranscript = unansweredVmTranscriptRef.current || unansweredVmTranscript;
+
+        const session = unansweredVmSessionRef.current;
+        if (session) {
+            try {
+                // Do not clear unansweredVmSessionRef.current until session.stop() resolves so clicking Stop then Send awaits the same promise!
+                const res = await session.stop();
+                if (unansweredVmSessionRef.current === session) {
+                    unansweredVmSessionRef.current = null;
                 }
-                setTimeout(() => {
-                    void finish();
-                }, 450);
-            });
-        } else if (!finalizedDataUrl && unansweredVmChunksRef.current.length > 0) {
-            const blob = new Blob(unansweredVmChunksRef.current, { type: 'audio/webm' });
-            finalizedDataUrl = await convertAudioBlobToCleanDataUrl(blob);
-            if (finalizedDataUrl) {
-                unansweredVmAudioDataUrlRef.current = finalizedDataUrl;
-                setUnansweredVmAudioDataUrl(finalizedDataUrl);
+                if (res.audioDataUrl) {
+                    finalizedDataUrl = res.audioDataUrl;
+                    unansweredVmAudioDataUrlRef.current = res.audioDataUrl;
+                    setUnansweredVmAudioDataUrl(res.audioDataUrl);
+                }
+                if (res.transcript) {
+                    finalizedTranscript = res.transcript;
+                    unansweredVmTranscriptRef.current = res.transcript;
+                    setUnansweredVmTranscript(res.transcript);
+                }
+            } catch {
+                if (unansweredVmSessionRef.current === session) {
+                    unansweredVmSessionRef.current = null;
+                }
             }
         }
 
@@ -1683,131 +1660,121 @@ export function MessagingView({
             unansweredVmStreamRef.current = null;
         }
         setUnansweredVmRecording(false);
-        return finalizedDataUrl;
+        return { audioDataUrl: finalizedDataUrl, transcript: finalizedTranscript };
     };
 
     const startUnansweredVmCapture = async () => {
-        // Release any active WebRTC call microphone stream & call-silence lock so the user's mic records cleanly
+        // Synchronously cancel any existing session in 0ms (never wait on server transcription of discarded ringing silence!)
+        if (unansweredVmSessionRef.current) {
+            try {
+                unansweredVmSessionRef.current.cancel();
+            } catch {}
+            unansweredVmSessionRef.current = null;
+        }
+        // Release any active WebRTC call microphone stream & call-silence lock so the user's mic records cleanly on Mac/iPhone/Windows
         stopCurrentCallMedia();
+        stopOutgoingCallerRingbackTone();
         setCallMediaSilenceActive(false, 'messaging-huddle-call');
         setUnansweredVmAudioDataUrl('');
         unansweredVmAudioDataUrlRef.current = '';
         unansweredVmChunksRef.current = [];
         setUnansweredVmSec(0);
-        // Clear auto-filled template text when user starts recording their own live voice
-        setUnansweredVmTranscript((prev) =>
-            /^Hi\s+.+,\s+I tried (reaching|calling) you on a /i.test(prev.trim()) ? '' : prev
-        );
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                audio: {
-                    echoCancellation: true,
-                    noiseSuppression: true,
-                    autoGainControl: true,
-                },
-                video: false,
-            });
-            unansweredVmStreamRef.current = stream;
-            const chunks: BlobPart[] = [];
-            unansweredVmChunksRef.current = chunks;
-            const preferredMime =
-                typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus')
-                    ? 'audio/webm;codecs=opus'
-                    : typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.('audio/mp4')
-                    ? 'audio/mp4'
-                    : undefined;
-            const mr = preferredMime
-                ? new MediaRecorder(stream, { mimeType: preferredMime, audioBitsPerSecond: 32000 })
-                : new MediaRecorder(stream);
-            unansweredVmRecRef.current = mr;
-            mr.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) {
-                    chunks.push(e.data);
-                }
-            };
-            mr.onstop = async () => {
-                const mime = (mr.mimeType || 'audio/webm').split(';')[0] || 'audio/webm';
-                const blob = new Blob(chunks, { type: mime });
-                const cleanUrl = await convertAudioBlobToCleanDataUrl(blob);
-                if (cleanUrl) {
-                    unansweredVmAudioDataUrlRef.current = cleanUrl;
-                    setUnansweredVmAudioDataUrl(cleanUrl);
-                }
-                stream.getTracks().forEach((t) => t.stop());
-            };
-            mr.start(200);
-            setUnansweredVmRecording(true);
-            unansweredVmTimerRef.current = setInterval(() => setUnansweredVmSec((s) => s + 1), 1000);
+        setUnansweredVmRecording(true);
+        if (unansweredVmTimerRef.current) clearInterval(unansweredVmTimerRef.current);
+        unansweredVmTimerRef.current = setInterval(() => setUnansweredVmSec((s) => s + 1), 1000);
 
-            const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-            if (SpeechRec) {
-                try {
-                    const sr = new SpeechRec();
-                    sr.continuous = true;
-                    sr.interimResults = true;
-                    sr.onresult = (ev: any) => {
-                        let finalChunk = '';
-                        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-                            if (ev.results[i].isFinal) {
-                                finalChunk += (ev.results[i][0]?.transcript || '') + ' ';
-                            }
-                        }
-                        if (finalChunk.trim()) {
-                            setUnansweredVmTranscript((prev) =>
-                                prev ? `${prev} ${finalChunk.trim()}` : finalChunk.trim()
-                            );
-                        }
-                    };
-                    sr.start();
-                    unansweredVmSpeechRef.current = sr;
-                } catch {}
-            }
+        const cleanedInitial = /^Hi\s+.+,\s+I tried (reaching|calling) you on a /i.test(unansweredVmTranscript.trim())
+            ? ''
+            : unansweredVmTranscript.trim();
+        setUnansweredVmTranscript(cleanedInitial);
+        unansweredVmTranscriptRef.current = cleanedInitial;
+
+        try {
+            const session = await startUniversalVoiceCapture({
+                initialTranscript: cleanedInitial,
+                onTranscriptChange: (liveTxt) => {
+                    unansweredVmTranscriptRef.current = liveTxt;
+                    setUnansweredVmTranscript(liveTxt);
+                },
+                stopStreamOnFinish: true,
+            });
+            unansweredVmSessionRef.current = session;
+            unansweredVmStreamRef.current = session.stream;
         } catch {
-            // If hardware mic is busy or unavailable in headless browser, simulate timer & allow speech-to-text / typed transcription with neural human voice audio attachment
-            setUnansweredVmRecording(true);
-            unansweredVmTimerRef.current = setInterval(() => setUnansweredVmSec((s) => s + 1), 1000);
+            // Keep timer active so user can type or speak if hardware mic was busy
         }
+    };
+
+    const appendCallToStudioCallLogs = (opts: {
+        name: string;
+        avatar: string;
+        type: 'audio' | 'video';
+        direction: 'outgoing' | 'incoming' | 'missed';
+        durationLabel?: string;
+        voicemailAudioDataUrl?: string;
+        voicemailTranscript?: string;
+    }) => {
+        if (typeof window === 'undefined') return;
+        try {
+            const raw = window.localStorage.getItem('connectln_studio_call_logs_v1');
+            const prev = raw ? JSON.parse(raw) : [];
+            const list = Array.isArray(prev) ? prev : [];
+            const nowTimeStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            const newEntry = {
+                id: `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                name: opts.name,
+                avatar:
+                    opts.avatar ||
+                    `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(opts.name)}&backgroundColor=7c4225`,
+                direction: opts.direction,
+                type: opts.type,
+                timeLabel: opts.durationLabel ? `${nowTimeStr} · ${opts.durationLabel}` : nowTimeStr,
+                voicemailAudioDataUrl: opts.voicemailAudioDataUrl,
+                voicemailTranscript: opts.voicemailTranscript,
+            };
+            const updated = [newEntry, ...list].slice(0, 40);
+            window.localStorage.setItem('connectln_studio_call_logs_v1', JSON.stringify(updated));
+            window.dispatchEvent(new CustomEvent('connectln:call-logs-updated'));
+        } catch {}
     };
 
     const openUnansweredVoicemailStage = () => {
         stopOutgoingCallerRingbackTone();
-        // Free the WebRTC call microphone stream & call-silence lock immediately so voicemail recording & playback work at full volume
-        stopCurrentCallMedia();
         setCallMediaSilenceActive(false, 'messaging-huddle-call');
-        const callKind = activeCallMode === 'video' ? 'video call' : 'voice call';
-        if (!unansweredVmTranscript.trim() && activeThread) {
-            setUnansweredVmTranscript(
-                `Hi ${activeThread.title}, I tried reaching you on a ${callKind} and missed you. Please listen to my attached voicemail and message me back when you are free.`
-            );
-        }
         setShowUnansweredVoicemailPanel(true);
+        // Always start a fresh, clean microphone & speech recognition session when entering the voicemail stage (after ringback tone stops)!
+        void startUnansweredVmCapture();
     };
 
     const handleSendUnansweredVoicemailToInbox = async () => {
         if (!activeThread || unansweredVmSending) return;
         setUnansweredVmSending(true);
         try {
-            const capturedDataUrl = await stopUnansweredVmCapture();
+            const captured = await stopUnansweredVmCapture();
             const resolvedRecordedAudio =
-                capturedDataUrl || unansweredVmAudioDataUrlRef.current || unansweredVmAudioDataUrl;
+                captured.audioDataUrl || unansweredVmAudioDataUrlRef.current || unansweredVmAudioDataUrl;
+            const resolvedTranscript =
+                (unansweredVmTranscript.trim() || captured.transcript || unansweredVmTranscriptRef.current || '').trim();
             const callKindLabel = activeCallMode === 'video' ? 'Video Call' : 'Voice Call';
+            const durSec = Math.max(1, unansweredVmSec || 5);
+            const hasRealMicRecording = Boolean(
+                resolvedRecordedAudio &&
+                    resolvedRecordedAudio.startsWith('data:audio/') &&
+                    resolvedRecordedAudio.length > 100
+            );
             const cleanTranscript =
-                unansweredVmTranscript.trim() ||
-                (resolvedRecordedAudio && resolvedRecordedAudio.startsWith('data:audio/')
-                    ? `Recorded voice message (${Math.max(1, unansweredVmSec || 9)}s) from ${
+                resolvedTranscript ||
+                (hasRealMicRecording
+                    ? `🎙️ Live recorded voice message (${durSec}s) from ${
                           currentUser?.name || 'Kwesi Asiedu'
-                      } for ${activeThread.title}.`
+                      }`
                     : `Hi ${activeThread.title}, I tried reaching you on a ${callKindLabel.toLowerCase()} and missed you. Please check this voicemail and reply when free.`);
-            const durSec = Math.max(1, unansweredVmSec || 9);
             const streamTtsUrl = `/api/connectin/tts?text=${encodeURIComponent(cleanTranscript)}&lang=en&speaker=${encodeURIComponent(
                 currentUser?.name || 'Kwesi Asiedu'
             )}`;
-            // Keep the user's real recorded microphone audio up to 5 MB (previously 35 KB truncated all real recordings > 1.5s!)
+            // Keep the user's real recorded microphone audio up to 5 MB so they ALWAYS hear their own recorded voice!
             const finalAudioDataUrl =
-                resolvedRecordedAudio &&
-                resolvedRecordedAudio.startsWith('data:audio/') &&
-                resolvedRecordedAudio.length > 100 &&
-                resolvedRecordedAudio.length < 5_000_000
+                hasRealMicRecording && resolvedRecordedAudio.length < 5_000_000
                     ? resolvedRecordedAudio
                     : streamTtsUrl;
 
@@ -1815,6 +1782,17 @@ export function MessagingView({
             setCallMediaSilenceActive(false, 'messaging-huddle-call');
             setCallMediaSilenceActive(false, 'incoming-call-banner');
             setCallMediaSilenceActive(false, 'incoming-call-ringtone');
+
+            // Log this voice call + user's recorded voice to the Calls tab (connectln_studio_call_logs_v1) so the user can always find and play their voice call!
+            appendCallToStudioCallLogs({
+                name: activeThread.title,
+                avatar: activeThread.avatar,
+                type: activeCallMode === 'video' ? 'video' : 'audio',
+                direction: 'outgoing',
+                durationLabel: `Voicemail ${durSec}s`,
+                voicemailAudioDataUrl: finalAudioDataUrl,
+                voicemailTranscript: cleanTranscript,
+            });
 
             // 1. Save to /api/connectin/voicemail asynchronously so UI updates immediately
             void fetch('/api/connectin/voicemail', {
@@ -1826,10 +1804,7 @@ export function MessagingView({
                     callerEmail: currentUser?.email,
                     recipientName: activeThread.title,
                     recipientEmail: activeThread.recipientEmail,
-                    audioDataUrl:
-                        resolvedRecordedAudio && resolvedRecordedAudio.startsWith('data:audio/')
-                            ? resolvedRecordedAudio
-                            : undefined,
+                    audioDataUrl: hasRealMicRecording ? resolvedRecordedAudio : undefined,
                     durationSec: durSec,
                     transcript: cleanTranscript,
                 }),
@@ -1865,20 +1840,67 @@ export function MessagingView({
             unansweredVmChunksRef.current = [];
             setUnansweredVmSec(0);
             await sendChatText(voiceMarkerText);
-            triggerToast(`📼 Voicemail audio & transcribed text delivered to ${activeThread.title}'s message box!`);
+            triggerToast(`📼 Your recorded voice (${durSec}s) delivered to ${activeThread.title}'s message box & Calls history!`);
         } finally {
             setUnansweredVmSending(false);
         }
     };
 
-    const handleFinalizeEndCallWithoutVoicemail = (wasAnswered: boolean) => {
-        stopUnansweredVmCapture();
+    const handleFinalizeEndCallWithoutVoicemail = async (wasAnswered: boolean) => {
+        const captured = await stopUnansweredVmCapture();
         setShowUnansweredVoicemailPanel(false);
         stopOutgoingCallerRingbackTone();
+        const currentCallType = activeCallMode === 'video' ? 'video' : 'audio';
         const modeLabel = activeCallMode === 'video' ? '🎥 Video Huddle' : '📞 Voice Call';
         const elapsedSecs = Math.max(1, Math.floor((Date.now() - (callStartMsRef.current || Date.now())) / 1000));
         const durationStr = formatCallTime(elapsedSecs);
         const endingThreadId = activeThread?.id;
+        const resolvedRecordedAudio =
+            captured.audioDataUrl || unansweredVmAudioDataUrlRef.current || unansweredVmAudioDataUrl;
+        const hasRealMicRecording = Boolean(
+            resolvedRecordedAudio &&
+                resolvedRecordedAudio.startsWith('data:audio/') &&
+                resolvedRecordedAudio.length > 100
+        );
+        const resolvedTranscript = (
+            unansweredVmTranscript.trim() ||
+            captured.transcript ||
+            unansweredVmTranscriptRef.current ||
+            ''
+        ).trim();
+        const cleanTranscript =
+            resolvedTranscript ||
+            (hasRealMicRecording
+                ? `🎙️ Live recorded voice call (${elapsedSecs}s) from ${currentUser?.name || 'Kwesi Asiedu'}`
+                : '');
+
+        if (activeThread) {
+            appendCallToStudioCallLogs({
+                name: activeThread.title,
+                avatar: activeThread.avatar,
+                type: currentCallType,
+                direction: 'outgoing',
+                durationLabel: wasAnswered ? durationStr : `Unanswered (${durationStr})`,
+                voicemailAudioDataUrl: hasRealMicRecording ? resolvedRecordedAudio : undefined,
+                voicemailTranscript: cleanTranscript || undefined,
+            });
+            if (hasRealMicRecording) {
+                void fetch('/api/connectin/voicemail', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'leave_voicemail',
+                        callerName: currentUser?.name || 'Kwesi Asiedu',
+                        callerEmail: currentUser?.email,
+                        recipientName: activeThread.title,
+                        recipientEmail: activeThread.recipientEmail,
+                        audioDataUrl: resolvedRecordedAudio,
+                        durationSec: elapsedSecs,
+                        transcript: cleanTranscript,
+                    }),
+                }).catch(() => {});
+            }
+        }
         isHandingOffToStudioRef.current = false;
         huddleActiveDataConnsRef.current.forEach((conn) => {
             if (conn?.open) {
@@ -1906,7 +1928,15 @@ export function MessagingView({
             }).catch(() => {});
         }
         if (activeThread) {
-            if (wasAnswered) {
+            if (hasRealMicRecording) {
+                const voiceMarkerText = encodeVoiceNoteMarker(
+                    elapsedSecs,
+                    cleanTranscript || `${modeLabel} recording (${durationStr})`,
+                    resolvedRecordedAudio
+                );
+                await sendChatText(voiceMarkerText);
+                triggerToast(`🎙️ Your recorded voice call (${durationStr}) saved to ${activeThread.title}'s message box & Calls history!`);
+            } else if (wasAnswered) {
                 sendChatText(`${modeLabel} completed with ${activeThread.title} (Duration: ${durationStr}) — E2EE verified session.`);
                 triggerToast(`${modeLabel} ended (${durationStr}) and logged to thread.`);
             } else {
@@ -1921,6 +1951,10 @@ export function MessagingView({
             remoteHuddleParticipants.length > 0 || Object.keys(huddleRemoteStreams).length > 0;
         if (!peerAnswered && !showUnansweredVoicemailPanel) {
             openUnansweredVoicemailStage();
+            return;
+        }
+        if (showUnansweredVoicemailPanel) {
+            void handleSendUnansweredVoicemailToInbox();
             return;
         }
         handleFinalizeEndCallWithoutVoicemail(peerAnswered);
@@ -4189,7 +4223,19 @@ export function MessagingView({
         const trimmed = editingMsgDraft.trim();
         if (!trimmed) return;
         const editedAtIso = new Date().toISOString();
-        updateMessage(msg.id, (m) => ({ ...m, text: trimmed, editedAtIso }));
+        const vmMatch = /^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)(?:\|([^\]]*))?(?:\]\])?$/s.exec(
+            (msg.text || '').trim()
+        );
+        const updatedText = vmMatch
+            ? encodeVoiceNoteMarker(
+                  Number(vmMatch[1]) || 5,
+                  trimmed,
+                  (vmMatch[3] || '').trim() && (msg.text || '').trim().endsWith(']]')
+                      ? (vmMatch[3] || '').trim()
+                      : undefined
+              )
+            : trimmed;
+        updateMessage(msg.id, (m) => ({ ...m, text: updatedText, editedAtIso }));
         setEditingMsgId(null);
         setEditingMsgDraft('');
         await fetch('/api/connectin/messages', {
@@ -4199,7 +4245,7 @@ export function MessagingView({
                 ...messageActionBody(msg),
                 action: 'edit_message',
                 messageId: msg.id,
-                newText: trimmed,
+                newText: updatedText,
             }),
         }).catch(() => {});
         triggerToast('✓ Message updated.');
@@ -4896,8 +4942,17 @@ export function MessagingView({
                         )}
                     </div>
 
-                    {/* Split "New Mail | ▾" Primary CTA Button */}
-                    <div className="relative flex items-center shrink-0">
+                    {/* Split "New Mail | ▾" Primary CTA Button + ConnectLn PDF Studio Button */}
+                    <div className="relative flex items-center gap-2 shrink-0">
+                        <a
+                            href="/connectin?tab=pdfstudio"
+                            data-testid="messaging-open-pdf-studio-btn"
+                            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-extrabold text-white flex items-center gap-1.5 shadow-2xs transition-colors"
+                            title="Open ConnectLn PDF Studio & Document Cloud E-Sign"
+                        >
+                            <span>📄</span>
+                            <span>PDF Studio &amp; E-Sign</span>
+                        </a>
                         <div className="inline-flex items-stretch rounded-lg bg-[#0A66C2] shadow-2xs overflow-hidden">
                             <button
                                 type="button"
@@ -6047,9 +6102,9 @@ export function MessagingView({
                                                         <span className="text-rose-600 font-bold">
                                                             📝 [Draft] {effectiveDraft}
                                                         </span>
-                                                    ) : thread.lastMessage.startsWith('[[VOICE|') ? (
+                                                    ) : thread.lastMessage.includes('VOICE|') ? (
                                                         (() => {
-                                                            const vmMatch = /^\[\[VOICE\|(\d+)\|([^|\]]*)/.exec(thread.lastMessage);
+                                                            const vmMatch = /(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)/.exec(thread.lastMessage);
                                                             return vmMatch
                                                                 ? `📼 Voicemail (${vmMatch[1]}s): "${vmMatch[2]}"`
                                                                 : '📼 Recorded Voicemail & Transcript';
@@ -6653,15 +6708,38 @@ export function MessagingView({
                                                     )}
 
                                                     {!msg.isDeleted && editingMsgId !== msg.id && (
-                                                        <div className={`mt-1 flex items-center justify-end gap-2 text-[10px] relative ${isMe ? 'text-white/80' : 'text-slate-400'}`}>
+                                                        <div className={`mt-1 flex items-center justify-end gap-2.5 text-[10px] relative ${isMe ? 'text-white/90' : 'text-slate-500'}`}>
+                                                            <button
+                                                                type="button"
+                                                                data-testid="copy-message-btn"
+                                                                onClick={() => {
+                                                                    const vmMatch = /(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)/.exec(msg.text || '');
+                                                                    const cleanCopyText = vmMatch
+                                                                        ? (vmMatch[2] || '').trim()
+                                                                        : (msg.text || '')
+                                                                              .replace(/^\[\[REPLY\|[^|\]]*\|[^|\]]*\]\]\s*\n?/, '')
+                                                                              .replace(/\|data:audio\/[^\]]*(\]\])?$/s, '')
+                                                                              .trim();
+                                                                    navigator.clipboard?.writeText(cleanCopyText).catch(() => {});
+                                                                    triggerToast('📋 Copied to clipboard!');
+                                                                }}
+                                                                className="hover:underline cursor-pointer font-semibold"
+                                                                title="Copy message text / transcript"
+                                                            >
+                                                                📋 Copy
+                                                            </button>
                                                             {isMe && (
                                                                 <button
                                                                     type="button"
+                                                                    data-testid="edit-message-btn"
                                                                     onClick={() => {
+                                                                        const vmMatch = /(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)/.exec(msg.text || '');
                                                                         setEditingMsgId(msg.id);
-                                                                        setEditingMsgDraft(msg.text);
+                                                                        setEditingMsgDraft(
+                                                                            vmMatch ? (vmMatch[2] || '').trim() : msg.text
+                                                                        );
                                                                     }}
-                                                                    className="opacity-0 group-hover:opacity-100 hover:underline cursor-pointer transition-opacity"
+                                                                    className="hover:underline cursor-pointer font-semibold"
                                                                     title="Edit message"
                                                                 >
                                                                     ✏️ Edit
@@ -6669,10 +6747,11 @@ export function MessagingView({
                                                             )}
                                                             <button
                                                                 type="button"
+                                                                data-testid="delete-message-btn"
                                                                 onClick={() =>
                                                                     setDeleteMenuMsgId((prev) => (prev === msg.id ? null : msg.id))
                                                                 }
-                                                                className="opacity-0 group-hover:opacity-100 hover:underline cursor-pointer transition-opacity"
+                                                                className="hover:underline cursor-pointer font-semibold"
                                                                 title="Delete options"
                                                             >
                                                                 🗑️ Delete
@@ -7870,6 +7949,33 @@ export function MessagingView({
                                 >
                                     🔗 Copy Invite Link
                                 </button>
+
+                                <button
+                                    type="button"
+                                    data-testid="close-call-modal-top-btn"
+                                    onClick={() => {
+                                        if (unansweredVmSessionRef.current) {
+                                            try {
+                                                unansweredVmSessionRef.current.cancel();
+                                            } catch {}
+                                            unansweredVmSessionRef.current = null;
+                                        }
+                                        if (unansweredVmTimerRef.current) {
+                                            clearInterval(unansweredVmTimerRef.current);
+                                            unansweredVmTimerRef.current = null;
+                                        }
+                                        setUnansweredVmRecording(false);
+                                        setShowUnansweredVoicemailPanel(false);
+                                        stopOutgoingCallerRingbackTone();
+                                        setCallMediaSilenceActive(false, 'messaging-huddle-call');
+                                        stopCurrentCallMedia();
+                                        setActiveCallMode(null);
+                                    }}
+                                    className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-black text-white cursor-pointer flex items-center gap-1 shadow-sm"
+                                    title="Close Call Window"
+                                >
+                                    <span>✕ Close</span>
+                                </button>
                             </div>
                         </div>
 
@@ -7889,6 +7995,7 @@ export function MessagingView({
                         />
 
                         {/* Multi-Participant Stage (Local Self-View + All Connected Remote Peers) */}
+                        {!showUnansweredVoicemailPanel && (
                         <div
                             className={`grid grid-cols-1 sm:grid-cols-2 ${
                                 remoteHuddleParticipants.length >= 2 ? 'lg:grid-cols-3' : ''
@@ -8246,14 +8353,14 @@ export function MessagingView({
                                     </span>
 
                                     {!Object.values(huddleRemoteStreams)[0] && (
-                                        <div className="relative z-20 flex flex-col items-center">
-                                            <div className="relative mb-2">
+                                        <div className="relative z-30 flex flex-col items-center pb-7">
+                                            <div className="relative mb-1.5">
                                                 <img
                                                     src={activeThread.avatar}
                                                     alt={activeThread.title}
-                                                    className="w-18 h-18 rounded-full object-cover border-4 border-amber-400 shadow-lg"
+                                                    className="w-16 h-16 rounded-full object-cover border-4 border-amber-400 shadow-lg"
                                                 />
-                                                <span className="w-4 h-4 rounded-full bg-amber-400 border-2 border-slate-900 absolute bottom-0 right-0 animate-ping" />
+                                                <span className="w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-slate-900 absolute bottom-0 right-0 animate-ping" />
                                             </div>
                                             <h4
                                                 className="font-black text-sm text-center truncate max-w-full"
@@ -8269,8 +8376,11 @@ export function MessagingView({
                                             </p>
                                             <button
                                                 type="button"
-                                                onClick={openUnansweredVoicemailStage}
-                                                className="mt-2.5 px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-[11px] font-black text-slate-950 shadow-lg cursor-pointer flex items-center gap-1.5"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    openUnansweredVoicemailStage();
+                                                }}
+                                                className="relative z-30 mt-2 px-4 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-[11px] font-black text-slate-950 shadow-lg cursor-pointer flex items-center gap-1.5"
                                             >
                                                 <span>📼</span>
                                                 <span>No Answer? Leave Voicemail &amp; Transcribe</span>
@@ -8279,7 +8389,7 @@ export function MessagingView({
                                     )}
 
                                     <div
-                                        className="absolute bottom-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-2 px-2.5 py-1 rounded"
+                                        className="absolute bottom-2 left-2.5 right-2.5 z-10 pointer-events-none flex items-center justify-between gap-2 px-2.5 py-1 rounded"
                                         style={{
                                             backgroundColor: 'rgba(2, 6, 23, 0.85)',
                                             border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -8312,6 +8422,7 @@ export function MessagingView({
                                 </div>
                             )}
                         </div>
+                        )}
 
                         {/* Unanswered Voice / Video Call Voicemail Recorder + Live Speech-to-Text Transcription to Recipient's Message Box */}
                         {showUnansweredVoicemailPanel && (
@@ -8335,18 +8446,46 @@ export function MessagingView({
                                             Record a voicemail and transcribe it to text — both the transcribed words and the recorded audio file will be attached directly to {activeThread.title}&apos;s message box.
                                         </p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleFinalizeEndCallWithoutVoicemail(false)}
-                                        className="px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
-                                        style={{
-                                            backgroundColor: '#1E293B',
-                                            color: '#E2E8F0',
-                                            border: '1px solid rgba(148, 163, 184, 0.35)',
-                                        }}
-                                    >
-                                        Skip Voicemail &amp; Log Missed Call
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleFinalizeEndCallWithoutVoicemail(false)}
+                                            className="px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
+                                            style={{
+                                                backgroundColor: '#1E293B',
+                                                color: '#E2E8F0',
+                                                border: '1px solid rgba(148, 163, 184, 0.35)',
+                                            }}
+                                        >
+                                            Skip Voicemail &amp; Log Missed Call
+                                        </button>
+                                        <button
+                                            type="button"
+                                            data-testid="close-voicemail-panel-btn"
+                                            onClick={() => {
+                                                if (unansweredVmSessionRef.current) {
+                                                    try {
+                                                        unansweredVmSessionRef.current.cancel();
+                                                    } catch {}
+                                                    unansweredVmSessionRef.current = null;
+                                                }
+                                                if (unansweredVmTimerRef.current) {
+                                                    clearInterval(unansweredVmTimerRef.current);
+                                                    unansweredVmTimerRef.current = null;
+                                                }
+                                                setUnansweredVmRecording(false);
+                                                setShowUnansweredVoicemailPanel(false);
+                                                stopOutgoingCallerRingbackTone();
+                                                setCallMediaSilenceActive(false, 'messaging-huddle-call');
+                                                stopCurrentCallMedia();
+                                                setActiveCallMode(null);
+                                            }}
+                                            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-black text-white cursor-pointer flex items-center gap-1"
+                                            title="Close Voicemail & Call Window"
+                                        >
+                                            <span>✕ Close</span>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {/* Step 1: Record Live Audio + Real-Time Speech-to-Text */}
@@ -8397,7 +8536,20 @@ export function MessagingView({
                                         <span className="text-[11px] font-bold text-emerald-300">
                                             📎 Recorded Voicemail Audio Attached ({Math.max(1, unansweredVmSec)}s)
                                         </span>
-                                        <audio controls src={unansweredVmAudioDataUrl} className="h-8 max-w-[260px]" />
+                                        <audio
+                                            controls
+                                            data-connectln-call-audio="true"
+                                            data-connectln-voicemail="true"
+                                            src={unansweredVmAudioDataUrl}
+                                            onPlay={(e) => {
+                                                if (typeof window !== 'undefined') {
+                                                    (window as any).__connectlnCallSilenceActive = false;
+                                                }
+                                                e.currentTarget.muted = false;
+                                                e.currentTarget.volume = 1.0;
+                                            }}
+                                            className="h-8 max-w-[260px]"
+                                        />
                                     </div>
                                 )}
 
@@ -8413,7 +8565,10 @@ export function MessagingView({
                                         data-testid="voicemail-transcript-textarea"
                                         rows={3}
                                         value={unansweredVmTranscript}
-                                        onChange={(e) => setUnansweredVmTranscript(e.target.value)}
+                                        onChange={(e) => {
+                                            setUnansweredVmTranscript(e.target.value);
+                                            unansweredVmTranscriptRef.current = e.target.value;
+                                        }}
                                         placeholder={`Speak while recording to transcribe automatically, or type your voicemail for ${activeThread.title}...`}
                                         className="w-full rounded-xl bg-slate-900 border border-emerald-500/40 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none"
                                     />

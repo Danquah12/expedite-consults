@@ -1081,7 +1081,8 @@ export function ConnectLnStudioPlayer({
 
   const compliantYouTubeSrc = useMemo(() => {
     if (!activeYoutubeId) return ""
-    const muteFlag = initialMuted || shouldMuteForTranslation() ? 1 : 0
+    // Always pass mute=1 when effectiveAutoPlay is true so cross-origin YouTube iframes are NEVER blocked from autoplaying on scroll by browser autoplay policy; onLoad/infoDelivery unmutes automatically when session audio is unlocked!
+    const muteFlag = effectiveAutoPlay || initialMuted || shouldMuteForTranslation() ? 1 : 0
     const params = new URLSearchParams({
       autoplay: effectiveAutoPlay ? "1" : "0",
       mute: String(muteFlag),
@@ -1100,6 +1101,28 @@ export function ConnectLnStudioPlayer({
     })
     return `https://www.youtube-nocookie.com/embed/${activeYoutubeId}?${params.toString()}`
   }, [activeYoutubeId, effectiveAutoPlay, initialMuted, normalizedSourceLang, playerOrigin, shouldMuteForTranslation])
+
+  // Ensure HTML5 direct <video> always starts playing when mounted with effectiveAutoPlay (falling back to muted autoplay if browser blocks unmuted scroll-autoplay)
+  useEffect(() => {
+    if (!effectiveAutoPlay || !isHtml5Direct || !activeDirectVideoUrl || isStoppedByOther) return
+    const vid = html5VideoRef.current
+    if (!vid) return
+    const muteForTrans = shouldMuteForTranslation()
+    if (initialMuted || muteForTrans) {
+      vid.muted = true
+      vid.volume = 0
+      setIsMutedState(true)
+      vid.play().catch(() => {})
+    } else {
+      vid.muted = false
+      vid.volume = 1
+      vid.play().catch(() => {
+        vid.muted = true
+        setIsMutedState(true)
+        vid.play().catch(() => {})
+      })
+    }
+  }, [effectiveAutoPlay, isHtml5Direct, activeDirectVideoUrl, isStoppedByOther, initialMuted, shouldMuteForTranslation])
 
   const handleResumePlayer = useCallback(() => {
     notifyExclusiveVideoPlay(effectivePlayerId)
@@ -1803,6 +1826,10 @@ function ConnectLnCreatorSubjectStrip({
   onPlayVideoInline: (v: StagedConnectLnVideo) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [noctisSummaryModal, setNoctisSummaryModal] = useState<{
+    label: string
+    href: string
+  } | null>(null)
 
   // Match other videos by the same creator/channel first, then related subject videos
   const creatorAndSubjectVideos = useMemo(() => {
@@ -1859,15 +1886,14 @@ function ConnectLnCreatorSubjectStrip({
         </button>
         <div className="flex items-center gap-2 flex-wrap">
           {subjectReferenceLinks.slice(0, 2).map((lnk) => (
-            <a
+            <button
               key={lnk.label}
-              href={lnk.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[10px] font-semibold text-sky-300 hover:text-sky-200 underline"
+              type="button"
+              onClick={() => setNoctisSummaryModal(lnk)}
+              className="text-[10px] font-semibold text-sky-300 hover:text-sky-200 underline cursor-pointer"
             >
-              {lnk.label} ↗
-            </a>
+              ✨ {lnk.label} (Noctis Pop-Out)
+            </button>
           ))}
         </div>
       </div>
@@ -1895,21 +1921,20 @@ function ConnectLnCreatorSubjectStrip({
             )}
           </div>
 
-          {/* Clickable Reference Links */}
+          {/* Clickable Reference Links (In-App Noctis Summary Pop-Out) */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400">
-              Reference Links:
+              Reference Links (Noctis In-App Summary):
             </span>
             {subjectReferenceLinks.map((lnk) => (
-              <a
+              <button
                 key={lnk.label}
-                href={lnk.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-sky-500/30 bg-sky-950/40 hover:bg-sky-900/50 px-2.5 py-1 text-[10.5px] font-bold text-sky-200"
+                type="button"
+                onClick={() => setNoctisSummaryModal(lnk)}
+                className="rounded-lg border border-sky-500/30 bg-sky-950/40 hover:bg-sky-900/50 px-2.5 py-1 text-[10.5px] font-bold text-sky-200 cursor-pointer"
               >
-                🔗 {lnk.label} ↗
-              </a>
+                ✨ {lnk.label}
+              </button>
             ))}
           </div>
 
@@ -1943,6 +1968,65 @@ function ConnectLnCreatorSubjectStrip({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {noctisSummaryModal && (
+        <div
+          onClick={() => setNoctisSummaryModal(null)}
+          className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white text-zinc-900 border-2 border-[#0B1F3A] rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl"
+          >
+            <div className="bg-[#0B1F3A] text-white px-4 py-3 flex items-center justify-between gap-2 border-b-2 border-[#B8935A]">
+              <div>
+                <span className="rounded bg-[#E6C687] text-[#0B1F3A] px-2 py-0.5 text-[9.5px] font-black uppercase">
+                  ✨ Noctis In-App Page Summary · Stays Inside ConnectLn
+                </span>
+                <h4 className="text-sm font-extrabold text-white mt-1">
+                  {noctisSummaryModal.label}
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNoctisSummaryModal(null)}
+                className="rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 text-xs font-bold text-white cursor-pointer"
+              >
+                ✕ Close
+              </button>
+            </div>
+            <div className="p-4 space-y-3 bg-[#FAF7F2] text-xs">
+              <div className="rounded-xl border border-[#D8CFC0] bg-white p-3.5 space-y-1.5">
+                <p className="text-[10px] font-mono font-extrabold uppercase text-[#9A7438]">
+                  NOCTIS EXECUTIVE SYNTHESIS · {activeSpeaker}
+                </p>
+                <p className="text-zinc-800 leading-relaxed font-medium">
+                  Noctis has summarized the reference archive for <strong>{activeTitle}</strong> by{" "}
+                  <strong>{activeSpeaker}</strong>{activeSpeakerRole ? ` (${activeSpeakerRole})` : ""} so you never have to leave ConnectLn.
+                </p>
+                {activeDescription && (
+                  <p className="text-zinc-600 leading-relaxed">{activeDescription}</p>
+                )}
+              </div>
+              {activeTakeaways && activeTakeaways.length > 0 && (
+                <div className="rounded-xl border border-[#D8CFC0] bg-white p-3.5 space-y-1.5">
+                  <p className="text-[10px] font-mono font-extrabold uppercase text-[#0B1F3A]">
+                    KEY TECHNICAL TAKEAWAYS &amp; STANDARDS
+                  </p>
+                  <ul className="space-y-1.5 text-zinc-700">
+                    {activeTakeaways.map((tk, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="font-extrabold text-emerald-700">✓</span>
+                        <span>{tk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

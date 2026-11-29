@@ -769,8 +769,15 @@ export function ConnectLnNavbar({
                       Built by ConnectLn
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     {[
+                      {
+                        id: "pdfstudio",
+                        label: "PDF",
+                        sub: "PDF & E-Sign",
+                        icon: FileSignature,
+                        bg: "bg-rose-600",
+                      },
                       {
                         id: "docs",
                         label: "Docs",
@@ -1417,6 +1424,21 @@ export function ConnectLnNavbar({
               <Download className="h-3.5 w-3.5 text-[#0067B8]" />
               <span>360 Portal</span>
             </Link>
+
+            <button
+              type="button"
+              data-testid="navbar-pdf-studio-btn"
+              onClick={() => onSelectTab("pdfstudio")}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+                activeTab === "pdfstudio"
+                  ? "border-rose-600 bg-rose-600 text-white"
+                  : "border-rose-200 dark:border-rose-800 bg-rose-50/90 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300"
+              }`}
+              title="Open ConnectLn PDF Studio & Document Cloud E-Sign"
+            >
+              <FileSignature strokeWidth={2} className="h-3.5 w-3.5" />
+              <span>PDF Studio</span>
+            </button>
 
             <button
               type="button"

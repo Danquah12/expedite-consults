@@ -66,6 +66,11 @@ import {
   importE2eeIdentityRecord,
   isE2eeEnvelope,
 } from "@/lib/connectln-e2ee-crypto"
+import {
+  UniversalVoiceSessionHandle,
+  startUniversalVoiceCapture,
+  useUniversalPlayableVoiceSrc,
+} from "@/lib/connectln-universal-voice"
 
 export interface ShareTargetItem {
   id: string
@@ -73,6 +78,181 @@ export interface ShareTargetItem {
   avatar?: string
   subtitle?: string
   email?: string
+}
+
+function ConnectLnVoicemailBubblePlayer({
+  voice,
+  senderName,
+  isMe,
+  quoteBlock,
+}: {
+  voice: { durationSec: number; transcript: string; dataUrl?: string }
+  senderName: string
+  isMe: boolean
+  quoteBlock: React.ReactNode
+}) {
+  const audioElRef = useRef<HTMLAudioElement | null>(null)
+  const [isPlayingVoicemail, setIsPlayingVoicemail] = useState<boolean>(false)
+
+  const fallbackTtsAudioSrc = `/api/connectin/tts?text=${encodeURIComponent(
+    voice.transcript || "Voicemail recorded on ConnectLn"
+  )}&lang=en&speaker=${encodeURIComponent(senderName || "Caller")}`
+
+  const {
+    playableSrc: playableAudioSrc,
+    setUseFallbackTts,
+    hasRecoveredMicAudio,
+  } = useUniversalPlayableVoiceSrc(voice.dataUrl, fallbackTtsAudioSrc, {
+    transcript: voice.transcript,
+    speakerName: senderName,
+    durationSec: voice.durationSec,
+  })
+
+  const isWav = Boolean(hasRecoveredMicAudio || (voice.dataUrl && voice.dataUrl.startsWith("data:audio/wav")))
+  const isMp4 = Boolean(voice.dataUrl && voice.dataUrl.startsWith("data:audio/mp4"))
+  const isRealMicRecording = Boolean(hasRecoveredMicAudio || (voice.dataUrl && voice.dataUrl.startsWith("data:audio/")))
+  const audioExt = isWav ? "wav" : isMp4 ? "m4a" : isRealMicRecording ? "webm" : "mp3"
+  const audioFileName = `Voicemail_${(senderName || "Caller").replace(/\s+/g, "_")}_${voice.durationSec}s.${audioExt}`
+
+  const handleTogglePlayVoicemail = async () => {
+    const el = audioElRef.current
+    if (!el) return
+    // Ensure call silence lock cannot mute user-initiated voicemail playback on iPhone/Mac
+    if (typeof window !== "undefined") {
+      ;(window as any).__connectlnCallSilenceActive = false
+    }
+    el.muted = false
+    el.volume = 1.0
+
+    if (!el.paused) {
+      el.pause()
+      setIsPlayingVoicemail(false)
+      return
+    }
+
+    try {
+      await el.play()
+      setIsPlayingVoicemail(true)
+    } catch {
+      // Synchronously switch to MP3 human voice TTS inside the same user tap gesture so iOS/macOS Safari plays immediately!
+      try {
+        setUseFallbackTts(true)
+        el.src = fallbackTtsAudioSrc
+        el.muted = false
+        el.volume = 1.0
+        el.load()
+        await el.play()
+        setIsPlayingVoicemail(true)
+      } catch {}
+    }
+  }
+
+  return (
+    <div
+      data-testid="voicemail-inbox-bubble"
+      className="min-w-0 max-w-full space-y-2 break-words [overflow-wrap:anywhere]"
+    >
+      {quoteBlock}
+      <div
+        className={`rounded-xl p-3 border space-y-2.5 ${
+          isMe
+            ? "bg-white/15 border-white/30 text-white"
+            : "bg-emerald-50/80 border-emerald-200 text-slate-900"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+          <span className="flex items-center gap-1.5">
+            <Mic className="h-3.5 w-3.5 shrink-0" />
+            <span>📼 Recorded Voicemail · {voice.durationSec}s</span>
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="play-voicemail-loud-btn"
+              onClick={() => void handleTogglePlayVoicemail()}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-0.5 text-[10.5px] font-extrabold cursor-pointer shadow-2xs ${
+                isMe
+                  ? "bg-amber-400 text-slate-950 hover:bg-amber-300"
+                  : "bg-emerald-700 text-white hover:bg-emerald-800"
+              }`}
+            >
+              <span>{isPlayingVoicemail ? "⏹ Stop" : "🔊 Play Voice"}</span>
+            </button>
+            <a
+              href={playableAudioSrc}
+              download={audioFileName}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
+                isMe
+                  ? "bg-white/20 text-white hover:bg-white/30"
+                  : "bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100"
+              }`}
+            >
+              <Download className="h-3 w-3" />
+              <span>Save Audio</span>
+            </a>
+          </div>
+        </div>
+
+        {/* Attached Recorded Audio Player */}
+        <div className="space-y-1">
+          <audio
+            ref={audioElRef}
+            controls
+            preload="metadata"
+            data-connectln-call-audio="true"
+            data-connectln-voicemail="true"
+            src={playableAudioSrc}
+            onPlay={(e) => {
+              if (typeof window !== "undefined") {
+                ;(window as any).__connectlnCallSilenceActive = false
+              }
+              e.currentTarget.muted = false
+              if (e.currentTarget.volume === 0) e.currentTarget.volume = 1.0
+              setIsPlayingVoicemail(true)
+            }}
+            onPause={() => setIsPlayingVoicemail(false)}
+            onEnded={() => setIsPlayingVoicemail(false)}
+            onError={() => {
+              if (!useFallbackTts) {
+                setUseFallbackTts(true)
+              }
+            }}
+            className="w-full h-9 max-w-[300px]"
+          />
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+              isMe ? "bg-black/20 text-emerald-200" : "bg-white text-slate-600 border border-slate-200"
+            }`}
+          >
+            <span>📎 Attached Audio:</span>
+            <span className="font-mono">{audioFileName}</span>
+          </div>
+        </div>
+
+        {/* Word-for-Word Speech-to-Text Transcription Box */}
+        {voice.transcript && (
+          <div
+            className={`rounded-lg p-2.5 border ${
+              isMe
+                ? "bg-black/25 border-white/20 text-white"
+                : "bg-white border-emerald-200 text-slate-800"
+            }`}
+          >
+            <p
+              className={`text-[10px] font-black uppercase tracking-wider mb-0.5 ${
+                isMe ? "text-amber-300" : "text-emerald-800"
+              }`}
+            >
+              📝 Transcribed to Text (Inbox Transcript)
+            </p>
+            <p className="text-xs font-semibold leading-relaxed">
+              “{voice.transcript}”
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export function ConnectLnRichBubbleContent({
@@ -378,91 +558,13 @@ export function ConnectLnRichBubbleContent({
   }
 
   if (parsed.voice) {
-    const fallbackTtsAudioSrc = `/api/connectin/tts?text=${encodeURIComponent(
-      parsed.voice.transcript || "Voicemail recorded on ConnectLn"
-    )}&lang=en&speaker=${encodeURIComponent(msg.sender?.name || "Caller")}`
-    const playableAudioSrc =
-      parsed.voice.dataUrl &&
-      (parsed.voice.dataUrl.startsWith("data:audio/") ||
-        parsed.voice.dataUrl.startsWith("/api/connectin/tts") ||
-        parsed.voice.dataUrl.startsWith("http") ||
-        parsed.voice.dataUrl.startsWith("blob:"))
-        ? parsed.voice.dataUrl
-        : fallbackTtsAudioSrc
-    const audioFileName = `Voicemail_${(msg.sender?.name || "Caller").replace(/\s+/g, "_")}_${parsed.voice.durationSec}s.mp3`
     return (
-      <div
-        data-testid="voicemail-inbox-bubble"
-        className="min-w-0 max-w-full space-y-2 break-words [overflow-wrap:anywhere]"
-      >
-        {quoteBlock}
-        <div
-          className={`rounded-xl p-3 border space-y-2.5 ${
-            isMe
-              ? "bg-white/15 border-white/30 text-white"
-              : "bg-emerald-50/80 border-emerald-200 text-slate-900"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-            <span className="flex items-center gap-1.5">
-              <Mic className="h-3.5 w-3.5 shrink-0" />
-              <span>📼 Recorded Voicemail · {parsed.voice.durationSec}s</span>
-            </span>
-            <a
-              href={playableAudioSrc}
-              download={audioFileName}
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
-                isMe
-                  ? "bg-white/20 text-white hover:bg-white/30"
-                  : "bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100"
-              }`}
-            >
-              <Download className="h-3 w-3" />
-              <span>Save Audio</span>
-            </a>
-          </div>
-
-          {/* Attached Recorded Audio Player */}
-          <div className="space-y-1">
-            <audio
-              controls
-              preload="none"
-              src={playableAudioSrc}
-              className="w-full h-9 max-w-[300px]"
-            />
-            <div
-              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                isMe ? "bg-black/20 text-emerald-200" : "bg-white text-slate-600 border border-slate-200"
-              }`}
-            >
-              <span>📎 Attached Audio:</span>
-              <span className="font-mono">{audioFileName}</span>
-            </div>
-          </div>
-
-          {/* Word-for-Word Speech-to-Text Transcription Box */}
-          {parsed.voice.transcript && (
-            <div
-              className={`rounded-lg p-2.5 border ${
-                isMe
-                  ? "bg-black/25 border-white/20 text-white"
-                  : "bg-white border-emerald-200 text-slate-800"
-              }`}
-            >
-              <p
-                className={`text-[10px] font-black uppercase tracking-wider mb-0.5 ${
-                  isMe ? "text-amber-300" : "text-emerald-800"
-                }`}
-              >
-                📝 Transcribed to Text (Inbox Transcript)
-              </p>
-              <p className="text-xs font-semibold leading-relaxed">
-                “{parsed.voice.transcript}”
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
+      <ConnectLnVoicemailBubblePlayer
+        voice={parsed.voice}
+        senderName={msg.sender?.name || "Caller"}
+        isMe={isMe}
+        quoteBlock={quoteBlock}
+      />
     )
   }
 
@@ -953,8 +1055,13 @@ export function ConnectLnThreadControlsDrawer({
               </div>
 
               {summaryOut && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-                  <p className="font-extrabold text-slate-900">Thread Summary</p>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-extrabold text-slate-900">📑 Summary &amp; ⚡ Simplified Response</p>
+                    <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-black">
+                      Main Response Done
+                    </span>
+                  </div>
                   <p className="text-slate-700 leading-relaxed">{summaryOut.summary}</p>
                   <div>
                     <p className="font-bold text-slate-800">Key Decisions:</p>
@@ -971,6 +1078,30 @@ export function ConnectLnThreadControlsDrawer({
                         <li key={i}>{n}</li>
                       ))}
                     </ul>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 space-y-1.5">
+                    <p className="text-[11px] font-extrabold text-emerald-950">
+                      ⚡ Simplified 1-Click User Responses:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        `Hi ${threadTitle.split(",")[0]}, I reviewed the summary and approve the next steps.`,
+                        `Hi ${threadTitle.split(",")[0]}, received and confirmed — let's schedule a quick 10-min call.`,
+                        `Hi ${threadTitle.split(",")[0]}, please share the updated PDF in ConnectLn PDF Studio for my e-signature.`,
+                      ].map((quickTxt, qIdx) => (
+                        <button
+                          key={qIdx}
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(quickTxt).catch(() => {})
+                            onToast("⚡ Simplified response copied — ready to paste & send!")
+                          }}
+                          className="rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 px-2.5 py-1 text-[10.5px] font-bold text-emerald-900 text-left cursor-pointer"
+                        >
+                          ↩ {quickTxt}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -1379,37 +1510,128 @@ export function ConnectLnRichComposerModal({
   const videoPreviewRef = useRef<HTMLVideoElement | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const speechRef = useRef<any>(null)
+  const chunksRef = useRef<BlobPart[]>([])
+  const mediaDataUrlRef = useRef<string>("")
+  const transcriptRef = useRef<string>("")
+  const universalVoiceSessionRef = useRef<UniversalVoiceSessionHandle | null>(null)
 
-  const stopTracks = () => {
+  const blobToCleanDataUrl = (blob: Blob, isVideo: boolean): Promise<string> =>
+    new Promise((resolve) => {
+      if (!blob || blob.size === 0) {
+        resolve("")
+        return
+      }
+      const reader = new FileReader()
+      reader.onload = () => {
+        const raw = String(reader.result || "")
+        const clean = isVideo
+          ? raw
+          : raw.replace(/^data:audio\/([a-z0-9.+-]+);[^,]*;base64,/i, "data:audio/$1;base64,")
+        resolve(clean)
+      }
+      reader.onerror = () => resolve("")
+      reader.readAsDataURL(blob)
+    })
+
+  const stopTracks = async (withVideo = mode === "video"): Promise<{ mediaUrl: string; transcriptText: string }> => {
     if (timerRef.current) clearInterval(timerRef.current)
     timerRef.current = null
     try {
       speechRef.current?.stop?.()
     } catch {}
-    if (mrRef.current && mrRef.current.state !== "inactive") {
+
+    let finalizedUrl = mediaDataUrlRef.current || mediaDataUrl
+    let finalizedTranscript = transcriptRef.current || transcript
+
+    if (!withVideo && universalVoiceSessionRef.current) {
+      const session = universalVoiceSessionRef.current
+      universalVoiceSessionRef.current = null
       try {
-        mrRef.current.stop()
+        const res = await session.stop()
+        if (res.audioDataUrl) {
+          finalizedUrl = res.audioDataUrl
+          mediaDataUrlRef.current = res.audioDataUrl
+          setMediaDataUrl(res.audioDataUrl)
+        }
+        if (res.transcript) {
+          finalizedTranscript = res.transcript
+          transcriptRef.current = res.transcript
+          setTranscript(res.transcript)
+        }
       } catch {}
     }
+
+    const mr = mrRef.current
+    if (mr && mr.state !== "inactive") {
+      finalizedUrl = await new Promise<string>((resolve) => {
+        let settled = false
+        const finish = async () => {
+          if (settled) return
+          settled = true
+          const fallbackMime = withVideo ? "video/webm" : "audio/webm"
+          const cleanMime = (mr.mimeType || fallbackMime).split(";")[0] || fallbackMime
+          const blob = new Blob(chunksRef.current, { type: cleanMime })
+          const url = await blobToCleanDataUrl(blob, withVideo)
+          if (url) {
+            mediaDataUrlRef.current = url
+            setMediaDataUrl(url)
+          }
+          resolve(url || mediaDataUrlRef.current)
+        }
+        const prevStop = mr.onstop
+        mr.onstop = async (ev) => {
+          try {
+            prevStop?.call(mr, ev)
+          } catch {}
+          await finish()
+        }
+        try {
+          mr.requestData?.()
+        } catch {}
+        try {
+          mr.stop()
+        } catch {
+          void finish()
+        }
+        setTimeout(() => void finish(), 400)
+      })
+    } else if (!finalizedUrl && chunksRef.current.length > 0) {
+      const blob = new Blob(chunksRef.current, { type: withVideo ? "video/webm" : "audio/webm" })
+      finalizedUrl = await blobToCleanDataUrl(blob, withVideo)
+      if (finalizedUrl) {
+        mediaDataUrlRef.current = finalizedUrl
+        setMediaDataUrl(finalizedUrl)
+      }
+    }
+
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop())
       streamRef.current = null
     }
     setRecording(false)
+    return { mediaUrl: finalizedUrl, transcriptText: finalizedTranscript }
   }
 
   useEffect(() => {
     if (!mode) {
-      stopTracks()
+      void stopTracks()
       setSec(0)
       setMediaDataUrl("")
+      mediaDataUrlRef.current = ""
+      chunksRef.current = []
       setTranscript("")
+      transcriptRef.current = ""
       setErr("")
+    } else if (mode === "voice") {
+      // Auto-start recording the user's microphone immediately when the Voice Message modal opens!
+      void startCapture(false)
     }
   }, [mode])
 
   useEffect(() => {
-    return () => stopTracks()
+    return () => {
+      void stopTracks()
+    }
   }, [])
 
   if (!mode) return null
@@ -1417,9 +1639,31 @@ export function ConnectLnRichComposerModal({
   const startCapture = async (withVideo: boolean) => {
     setErr("")
     setMediaDataUrl("")
+    mediaDataUrlRef.current = ""
+    chunksRef.current = []
     setSec(0)
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo })
+      if (!withVideo) {
+        const session = await startUniversalVoiceCapture({
+          initialTranscript: transcript.trim(),
+          onTranscriptChange: (liveTxt) => {
+            transcriptRef.current = liveTxt
+            setTranscript(liveTxt)
+          },
+          stopStreamOnFinish: true,
+        })
+        universalVoiceSessionRef.current = session
+        streamRef.current = session.stream
+        setRecording(true)
+        if (timerRef.current) clearInterval(timerRef.current)
+        timerRef.current = setInterval(() => setSec((s) => s + 1), 1000)
+        return
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: withVideo,
+      })
       streamRef.current = stream
       if (withVideo && videoPreviewRef.current) {
         videoPreviewRef.current.srcObject = stream
@@ -1427,50 +1671,34 @@ export function ConnectLnRichComposerModal({
         videoPreviewRef.current.play().catch(() => {})
       }
       const chunks: BlobPart[] = []
+      chunksRef.current = chunks
       const mr = new MediaRecorder(stream)
       mrRef.current = mr
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data)
       }
-      mr.onstop = () => {
-        const blob = new Blob(chunks, {
-          type: mr.mimeType || (withVideo ? "video/webm" : "audio/webm"),
-        })
-        const reader = new FileReader()
-        reader.onload = () => setMediaDataUrl(String(reader.result || ""))
-        reader.readAsDataURL(blob)
+      mr.onstop = async () => {
+        const fallbackMime = withVideo ? "video/webm" : "audio/webm"
+        const cleanMime = (mr.mimeType || fallbackMime).split(";")[0] || fallbackMime
+        const blob = new Blob(chunks, { type: cleanMime })
+        const url = await blobToCleanDataUrl(blob, withVideo)
+        if (url) {
+          mediaDataUrlRef.current = url
+          setMediaDataUrl(url)
+        }
         stream.getTracks().forEach((t) => t.stop())
       }
-      mr.start(250)
+      mr.start(200)
       setRecording(true)
       timerRef.current = setInterval(() => {
         setSec((s) => {
           if (withVideo && s >= 45) {
-            stopTracks()
+            void stopTracks(withVideo)
             return 45
           }
           return s + 1
         })
       }, 1000)
-
-      const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-      if (!withVideo && SpeechRec) {
-        try {
-          const sr = new SpeechRec()
-          sr.continuous = true
-          sr.interimResults = false
-          sr.onresult = (e: any) => {
-            const added = Array.from(e.results)
-              .slice(e.resultIndex)
-              .map((r: any) => r[0]?.transcript || "")
-              .join(" ")
-              .trim()
-            if (added) setTranscript((p) => (p ? `${p} ${added}` : added))
-          }
-          sr.start()
-          speechRef.current = sr
-        } catch {}
-      }
     } catch {
       setErr(
         withVideo
@@ -1541,7 +1769,13 @@ export function ConnectLnRichComposerModal({
               )}
             </div>
             {mediaDataUrl && mode === "voice" && (
-              <audio controls src={mediaDataUrl} className="w-full h-10" />
+              <audio
+                controls
+                data-connectln-call-audio="true"
+                data-connectln-voicemail="true"
+                src={mediaDataUrl}
+                className="w-full h-10"
+              />
             )}
             {mediaDataUrl && mode === "video" && (
               <video controls src={mediaDataUrl} className="w-full max-h-44 rounded-xl bg-black" />
@@ -1568,17 +1802,26 @@ export function ConnectLnRichComposerModal({
               </button>
               <button
                 type="button"
-                disabled={!mediaDataUrl && !transcript.trim()}
-                onClick={() => {
+                disabled={!recording && !mediaDataUrl && !transcript.trim()}
+                onClick={async () => {
+                  const captured = await stopTracks(mode === "video")
+                  const resolvedMediaUrl = captured.mediaUrl || mediaDataUrlRef.current || mediaDataUrl
+                  const resolvedTranscript = (transcript.trim() || captured.transcriptText || transcriptRef.current || "").trim()
+                  const effectiveDuration = Math.max(1, sec || 3)
+                  const fallbackTranscript =
+                    resolvedTranscript ||
+                    (mode === "voice"
+                      ? `Recorded voice message (${effectiveDuration}s)`
+                      : `Recorded video note (${effectiveDuration}s)`)
                   const marker =
                     mode === "voice"
-                      ? encodeVoiceNoteMarker(sec || 3, transcript || "Voice message", mediaDataUrl)
-                      : encodeVideoNoteMarker(sec || 3, transcript || "Video note", mediaDataUrl)
+                      ? encodeVoiceNoteMarker(effectiveDuration, fallbackTranscript, resolvedMediaUrl)
+                      : encodeVideoNoteMarker(effectiveDuration, fallbackTranscript, resolvedMediaUrl)
                   onSendMarker(marker)
                   onClose()
                 }}
                 className="rounded-xl bg-[#0A66C2] disabled:bg-slate-200 px-4 py-2 text-xs font-extrabold cursor-pointer"
-                style={mediaDataUrl || transcript.trim() ? { color: "#FFFFFF" } : undefined}
+                style={recording || mediaDataUrl || transcript.trim() ? { color: "#FFFFFF" } : undefined}
               >
                 Send ➤
               </button>
