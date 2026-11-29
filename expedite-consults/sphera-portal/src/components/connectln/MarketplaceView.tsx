@@ -280,6 +280,9 @@ export function MarketplaceView({
       combined.includes("dstrike") ||
       combined.includes("trepath") ||
       combined.includes("pentest") ||
+      combined.includes("ransomware") ||
+      combined.includes("threat") ||
+      combined.includes("veritaslens") ||
       combined.includes("security") ||
       combined.includes("cyber") ||
       combined.includes("axiom") ||
@@ -421,6 +424,8 @@ export function MarketplaceView({
       p.id === 'prod_trueplace_hometruth' ||
       p.id === 'prod_trueplace_housing_passport' ||
       p.id === 'prod_veritaslens_blindspot' ||
+      p.id === 'prod_17_ransomware' ||
+      p.id === 'prod_15_threat_modeler' ||
       p.id === 'prod_campussync_hub' ||
       p.id === 'prod_vibetok_clinic' ||
       p.id === 'prod_connectln_network_invite' ||
@@ -1186,6 +1191,153 @@ export function MarketplaceView({
 
           {(selectedMainCategory !== 'Solutions' || showFlagshipInSolutions) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* Flagship 1: 17-Ransomware Blast Radius & Recovery Platform */}
+            <div
+              data-testid="market-flagship-17-ransomware"
+              className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-gradient-to-br from-[#FBF8F3] to-rose-50/60 dark:from-zinc-900 dark:to-rose-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-rose-600/60 hover:shadow-md transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="rounded-md bg-rose-100 text-rose-800 border border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                    ☣️ 17-Ransomware Recovery
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
+                    Air-Gap Vault
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
+                    17-Ransomware Blast Radius &amp; Recovery Platform
+                  </h3>
+                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    Lateral blast radius mapping, domain controller isolation &amp; immutable air-gapped snapshot recovery.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEmbeddedMarketApp({
+                      title: '17-Ransomware Blast Radius & Recovery Platform',
+                      subtitle: 'https://17-ransomware-recovery-platform.vercel.app',
+                      url: 'https://17-ransomware-recovery-platform.vercel.app',
+                    })
+                  }
+                  className="rounded-lg border border-rose-600/40 bg-white dark:bg-zinc-900 hover:bg-rose-50 dark:hover:bg-zinc-800 px-2.5 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-400 cursor-pointer"
+                >
+                  Open Here
+                </button>
+                <a
+                  href="https://17-ransomware-recovery-platform.vercel.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: '#FBF8F3' }}
+                  className="rounded-lg bg-rose-700 hover:bg-rose-800 text-[#FBF8F3] px-3 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                >
+                  <span>17-Ransomware ↗</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Flagship 2: 15-Threat Modeling & Attack Chain Visualizer Platform */}
+            <div
+              data-testid="market-flagship-15-threat-modeling"
+              className="rounded-xl border border-violet-200 dark:border-violet-800/70 bg-gradient-to-br from-[#FBF8F3] to-violet-50/60 dark:from-zinc-900 dark:to-violet-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-violet-600/60 hover:shadow-md transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="rounded-md bg-violet-100 text-violet-800 border border-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                    🗺️ 15-Threat Modeling
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
+                    STRIDE · GraphSAGE
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
+                    15-Threat Modeling &amp; Attack Chain Platform
+                  </h3>
+                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    PyTorch GraphSAGE 3D attack-chain visualizer, MITRE ATT&amp;CK &amp; automated STRIDE threat modeling.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEmbeddedMarketApp({
+                      title: '15-Threat Modeling & Attack Chain Platform',
+                      subtitle: 'https://15-threat-modeling-platform.vercel.app',
+                      url: 'https://15-threat-modeling-platform.vercel.app',
+                    })
+                  }
+                  className="rounded-lg border border-violet-600/40 bg-white dark:bg-zinc-900 hover:bg-violet-50 dark:hover:bg-zinc-800 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-400 cursor-pointer"
+                >
+                  Open Here
+                </button>
+                <a
+                  href="https://15-threat-modeling-platform.vercel.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: '#FBF8F3' }}
+                  className="rounded-lg bg-violet-700 hover:bg-violet-800 text-[#FBF8F3] px-3 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                >
+                  <span>15-Threat Modeling ↗</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Flagship 3: VeritasLens — Blindspot Briefing & Unspun Fact Engine */}
+            <div
+              data-testid="market-flagship-veritaslens"
+              className="rounded-xl border border-teal-200 dark:border-teal-800/70 bg-gradient-to-br from-[#FBF8F3] to-teal-50/60 dark:from-zinc-900 dark:to-teal-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-teal-600/60 hover:shadow-md transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="rounded-md bg-teal-100 text-teal-800 border border-teal-200 dark:bg-teal-950 dark:text-teal-300 dark:border-teal-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                    🔍 VeritasLens Live
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
+                    Blindspot Radar
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
+                    VeritasLens — Blindspot &amp; Unspun Fact Engine
+                  </h3>
+                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    Cross-spectrum media bias splits (Left / Center / Right), wire-verified Unspun Facts &amp; Docket Briefings.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEmbeddedMarketApp({
+                      title: 'VeritasLens — Blindspot Briefing & Unspun Fact Engine',
+                      subtitle: 'https://expedite-consults.vercel.app/veritaslens',
+                      url: 'https://expedite-consults.vercel.app/veritaslens',
+                    })
+                  }
+                  className="rounded-lg border border-teal-600/40 bg-white dark:bg-zinc-900 hover:bg-teal-50 dark:hover:bg-zinc-800 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 cursor-pointer"
+                >
+                  Open Here
+                </button>
+                <a
+                  href="https://expedite-consults.vercel.app/veritaslens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: '#FBF8F3' }}
+                  className="rounded-lg bg-teal-700 hover:bg-teal-800 text-[#FBF8F3] px-3 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                >
+                  <span>VeritasLens ↗</span>
+                </a>
+              </div>
+            </div>
+
             {/* Flagship A: Expedite Launchpad — 67+ Platforms */}
             <div className="rounded-xl border border-sky-200 dark:border-sky-800/70 bg-gradient-to-br from-[#FBF8F3] to-sky-50/60 dark:from-zinc-900 dark:to-sky-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-[#0067B8]/60 hover:shadow-md transition-all">
               <div className="space-y-2">

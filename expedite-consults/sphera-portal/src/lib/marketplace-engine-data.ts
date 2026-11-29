@@ -295,8 +295,8 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
       { title: 'Shareable Docket Briefings', desc: 'One-click WhatsApp and workspace docket cards linking directly to the live VeritasLens briefing.' }
     ],
     screenshots: ['https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&auto=format&fit=crop&q=80'],
-    demoUrl: 'https://portal.expediteconsults.com/veritaslens',
-    liveUrl: 'https://portal.expediteconsults.com/veritaslens',
+    demoUrl: 'https://expedite-consults.vercel.app/veritaslens',
+    liveUrl: 'https://expedite-consults.vercel.app/veritaslens',
     isVercelLive: true,
     architecture: {
       title: 'Multi-Source Media Framing & Fact Graph',
@@ -324,8 +324,8 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
     ],
     reviews: [],
     documentation: {
-      quickstart: 'Open https://portal.expediteconsults.com/veritaslens to inspect live Blindspot Briefings and Unspun Facts.',
-      apiEndpoints: ['https://portal.expediteconsults.com/veritaslens'],
+      quickstart: 'Open https://expedite-consults.vercel.app/veritaslens to inspect live Blindspot Briefings and Unspun Facts.',
+      apiEndpoints: ['https://expedite-consults.vercel.app/veritaslens'],
       sdkSupport: ['Web Browser', 'ConnectLn Market Embed']
     },
     caseStudies: [],
@@ -333,6 +333,152 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
       sla: '99.9% Uptime SLA',
       channel: 'VeritasLens Editorial & Intelligence Desk',
       responseHours: '< 2 Hours'
+    }
+  },
+  {
+    id: 'prod_17_ransomware',
+    name: '17-Ransomware Blast Radius & Recovery Platform',
+    tagline: 'Automated lateral blast radius isolation, immutable air-gapped snapshot vault & recovery orchestration',
+    category: 'Software',
+    subCategory: 'Cybersecurity',
+    launchpadCategory: 'security',
+    isLaunchpadDeployed: true,
+    icon: '☣️',
+    badge: '⚡ 17-Ransomware Recovery Live',
+    rating: 4.99,
+    reviewsCount: 196,
+    activeUsersCount: '1,450+ Enclaves Protected',
+    pricing: {
+      displayPrice: '$890',
+      billingPeriod: '/ month',
+      hasFreeTrial: true,
+      trialDays: 14
+    },
+    vendor: {
+      name: 'Expedite Consults',
+      logo: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=100&auto=format&fit=crop&q=80',
+      isVerified: true,
+      isFellow: true
+    },
+    overview: 'Enterprise ransomware containment & disaster recovery platform (https://17-ransomware-recovery-platform.vercel.app). Automatically calculates the lateral infection blast radius graph, isolates compromised domain controllers, and orchestrates zero-data-loss immutable snapshot recovery.',
+    features: [
+      { title: 'Lateral Blast Radius Mapping', desc: 'Identifies infected domain controllers, backup repositories, and tier-0 credentials in seconds.' },
+      { title: 'Immutable Air-Gapped Snapshot Recovery', desc: 'Orchestrates point-in-time clean room restores across AWS, Azure, and on-prem VMware.' },
+      { title: 'Guided Expedite Consults 35/30/35 Setup', desc: 'Full turnaround with 35% kickoff setup, 30% midpoint containment drill, and 35% upon certified report delivery.' }
+    ],
+    screenshots: ['https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80'],
+    demoUrl: 'https://17-ransomware-recovery-platform.vercel.app',
+    liveUrl: 'https://17-ransomware-recovery-platform.vercel.app',
+    isVercelLive: true,
+    architecture: {
+      title: 'Immutable Air-Gap Recovery Bus',
+      summary: 'Air-gapped vault orchestration engine with hardware key verification and automated Active Directory clean-room restore.',
+      layers: ['Incident Commander Console', 'Immutable Object Storage Vault', 'Active Directory Clean-Room Restorer'],
+      latency: 'Sub-second blast radius calculation',
+      dataPrivacy: 'Zero-knowledge encrypted key vault'
+    },
+    integrations: ['CrowdStrike Falcon', 'SentinelOne', 'Veeam', 'AWS Backup', 'ConnectLn SOC'],
+    security: {
+      compliance: ['CMMC 2.0 Level 3', 'NIST SP 800-34', 'SOC 2 Type II'],
+      encryption: 'FIPS 140-3 Validated Cryptography',
+      isolation: 'Cryptographic air-gap'
+    },
+    pricingTiers: [
+      {
+        name: 'Enterprise Recovery Shield',
+        price: '$890',
+        period: '/ month',
+        description: 'Continuous blast radius monitoring and disaster recovery automation.',
+        features: ['Automated AD Recovery', 'Immutable Snapshots', 'Blast Radius Graphing', '24/7 War Room Access'],
+        recommended: true,
+        ctaText: 'Launch 17-Ransomware Platform'
+      }
+    ],
+    reviews: [],
+    documentation: {
+      quickstart: 'Open https://17-ransomware-recovery-platform.vercel.app to launch the 17-Ransomware Blast Radius & Recovery Console.',
+      apiEndpoints: ['https://17-ransomware-recovery-platform.vercel.app'],
+      sdkSupport: ['Web Browser', 'TypeScript', 'Python']
+    },
+    caseStudies: [],
+    support: {
+      sla: '99.999% Incident Readiness',
+      channel: '24/7 Red Alert Hotline & Signal',
+      responseHours: '< 5 Minutes'
+    }
+  },
+  {
+    id: 'prod_15_threat_modeler',
+    name: '15-Threat Modeling & Attack Chain Visualizer Platform',
+    tagline: 'PyTorch GraphSAGE Blast Radius Visualizer, MITRE ATT&CK & LLM-Synthesized STRIDE Threat Modeling',
+    category: 'Software',
+    subCategory: 'Cybersecurity',
+    launchpadCategory: 'security',
+    isLaunchpadDeployed: true,
+    liveUrl: 'https://15-threat-modeling-platform.vercel.app',
+    demoUrl: 'https://15-threat-modeling-platform.vercel.app',
+    isVercelLive: true,
+    icon: '🗺️',
+    badge: '🗺️ 15-Threat Modeling Live',
+    rating: 4.98,
+    reviewsCount: 184,
+    activeUsersCount: '5,600+ Threat Models Generated',
+    pricing: {
+      displayPrice: '$550',
+      billingPeriod: '/ month',
+      hasFreeTrial: true,
+      trialDays: 14
+    },
+    vendor: {
+      name: 'Expedite Consults',
+      logo: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=100&auto=format&fit=crop&q=80',
+      isVerified: true,
+      isFellow: true
+    },
+    overview: 'Automated architecture threat modeling platform (https://15-threat-modeling-platform.vercel.app) combining PyTorch GNN GraphSAGE attack-chain modeling with LLM-synthesized STRIDE & MITRE ATT&CK threat mapping and instant SOC 2 / NIST 800-53 / ISO 27001 report export.',
+    features: [
+      { title: 'Interactive Attack Chain Visualizer', desc: '3D graph visualizer tracing adversary lateral movement and privilege escalation across cloud and hybrid systems.' },
+      { title: 'Automated STRIDE & MITRE Modeler', desc: 'Parses architecture diagrams, Terraform, and repos into full STRIDE risk matrices and remediation controls.' },
+      { title: 'Guided Expedite Consults 35/30/35 Setup', desc: 'Turnkey threat modeling engagement with 35% kickoff, 30% midpoint architecture review, and 35% final report delivery.' }
+    ],
+    screenshots: [
+      'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80'
+    ],
+    architecture: {
+      title: 'Graph Neural Network Threat Engine',
+      summary: 'PyTorch GraphSAGE predicting unobserved attack choke points across complex microservice graphs.',
+      layers: ['Graph Visualizer Canvas', 'PyTorch GNN Core', 'STRIDE & MITRE LLM Generator'],
+      latency: '< 50ms graph inference',
+      dataPrivacy: 'Encrypted topology models'
+    },
+    integrations: ['Terraform', 'AWS CloudFormation', 'GitHub Architecture Diagrams', 'Lucidchart', 'ConnectLn Market'],
+    security: {
+      compliance: ['SOC 2 Type II', 'NIST SP 800-53', 'ISO 27001'],
+      encryption: 'AES-256 Storage',
+      isolation: 'Tenant Graph Enclave'
+    },
+    pricingTiers: [
+      {
+        name: 'Threat Modeler Pro',
+        price: '$550',
+        period: '/ month',
+        description: 'Unlimited automated STRIDE threat models and GraphSAGE blast radius predictions.',
+        features: ['Interactive 3D Attack Chain Graph', 'Automated STRIDE Reports', 'Architecture Ingestion', 'Compliance PDF Export'],
+        recommended: true,
+        ctaText: 'Launch 15-Threat Modeling Platform'
+      }
+    ],
+    reviews: [],
+    documentation: {
+      quickstart: 'Open https://15-threat-modeling-platform.vercel.app to generate STRIDE threat models and visualize attack chains.',
+      apiEndpoints: ['https://15-threat-modeling-platform.vercel.app'],
+      sdkSupport: ['Web Browser', 'REST', 'Python']
+    },
+    caseStudies: [],
+    support: {
+      sla: '99.9% Uptime',
+      channel: 'Threat Modeling Desk',
+      responseHours: '< 1 Hour'
     }
   },
   {
@@ -2323,76 +2469,6 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
     }
   },
   {
-    id: 'prod_17_ransomware',
-    professionEnclave: 'tech_cybersecurity',
-    name: '17-Ransomware Blast Radius & Recovery Console',
-    tagline: 'Automated lateral blast radius isolation, shadow copy decryption & recovery orchestration',
-    category: 'Software',
-    subCategory: 'Cybersecurity',
-    launchpadCategory: 'security',
-    isLaunchpadDeployed: true,
-    icon: '☣️',
-    badge: '⚡ Live Recovery',
-    rating: 4.98,
-    reviewsCount: 96,
-    activeUsersCount: '450+ Enclaves Protected',
-    pricing: {
-      displayPrice: '$890',
-      billingPeriod: '/ month',
-      hasFreeTrial: true,
-      trialDays: 14
-    },
-    vendor: {
-      name: 'Expedite Incident Recovery',
-      logo: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=100&auto=format&fit=crop&q=80',
-      isVerified: true
-    },
-    overview: 'Enterprise incident containment system for simulated and real ransomware attacks. Automatically calculates the lateral infection graph and generates immutable recovery orchestrations.',
-    features: [
-      { title: 'Blast Radius Mapping', desc: 'Identifies infected domain controllers, backup repositories, and tier-0 credentials in seconds.' },
-      { title: 'Zero-Data Loss Recovery', desc: 'Orchestrates point-in-time immutable snapshot restores across AWS, Azure, and on-prem VMware.' }
-    ],
-    screenshots: ['https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80'],
-    demoUrl: 'https://17-ransomware-recovery-platform.vercel.app',
-    liveUrl: 'https://17-ransomware-recovery-platform.vercel.app',
-    isVercelLive: true,
-    architecture: {
-      title: 'Immutable Recovery Bus',
-      summary: 'Air-gapped vault orchestration engine with hardware key verification.',
-      layers: ['Incident Commander Console', 'Immutable Object Storage', 'Active Directory Restorer'],
-      latency: 'Sub-second blast radius calculation',
-      dataPrivacy: 'Zero-knowledge encrypted key vault.'
-    },
-    integrations: ['CrowdStrike Falcon', 'SentinelOne', 'Veeam', 'AWS Backup'],
-    security: {
-      compliance: ['CMMC 2.0 Level 3', 'NIST SP 800-34'],
-      encryption: 'FIPS 140-3 Validated Cryptography',
-      isolation: 'Cryptographic air-gap'
-    },
-    pricingTiers: [
-      {
-        name: 'Enterprise Shield',
-        price: '$890',
-        period: '/ month',
-        description: 'Continuous blast radius monitoring and disaster recovery automation.',
-        features: ['Automated AD Recovery', 'Immutable Snapshots', 'Blast Radius Graphing', '24/7 War Room Access'],
-        ctaText: 'Activate Console'
-      }
-    ],
-    reviews: [],
-    documentation: {
-      quickstart: 'npx ransomware-guard init --enclave=prod-us-east',
-      apiEndpoints: ['POST /api/incident/isolate', 'GET /api/incident/blast-radius'],
-      sdkSupport: ['TypeScript', 'Python']
-    },
-    caseStudies: [],
-    support: {
-      sla: '99.999% Incident Readiness',
-      channel: '24/7 Red Alert Hotline & Signal',
-      responseHours: '< 5 Minutes'
-    }
-  },
-  {
     id: 'prod_aegis_rmf',
     professionEnclave: 'law_gov_defense',
     name: 'Aegis RMF Continuous ATO Platform',
@@ -4256,77 +4332,6 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
       sla: '99.9% Uptime',
       channel: 'AI Defense Hotline',
       responseHours: '< 30 Minutes'
-    }
-  },
-  {
-    id: 'prod_15_threat_modeler',
-    name: 'AXIOM Threat Modeler & Attack Chain Visualizer (Product 15)',
-    tagline: 'PyTorch GraphSAGE Blast Radius Visualizer & LLM-Synthesized STRIDE Threat Modeling',
-    category: 'Software',
-    subCategory: 'Threat Modeling',
-    launchpadCategory: 'security',
-    isLaunchpadDeployed: true,
-    liveUrl: 'https://15-threat-modeling-platform.vercel.app',
-    demoUrl: 'https://15-threat-modeling-platform.vercel.app/attack-chain',
-    isVercelLive: true,
-    icon: '🗺️',
-    badge: '🗺️ Product 15 · GraphSAGE Core',
-    rating: 4.96,
-    reviewsCount: 145,
-    activeUsersCount: '5,600+ Threat Models Generated',
-    pricing: {
-      displayPrice: '$550',
-      billingPeriod: '/ month',
-      hasFreeTrial: true,
-      trialDays: 14
-    },
-    vendor: {
-      name: 'AXIOM Threat Architecture',
-      logo: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=100&auto=format&fit=crop&q=80',
-      isVerified: true
-    },
-    overview: 'Automated architecture threat analysis combining PyTorch GNN GraphSAGE blast radius modeling with LLM-synthesized STRIDE threat mapping and instant SOC2 / ISO 27001 export.',
-    features: [
-      { title: 'Attack Chain Visualizer', desc: 'Interactive 3D graph visualizer tracing adversary movement across systems.' },
-      { title: 'Automated STRIDE Modeler', desc: 'Parses architecture diagrams and code repos into full STRIDE risk matrices.' }
-    ],
-    screenshots: [
-      'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80'
-    ],
-    architecture: {
-      title: 'Graph Neural Network Engine',
-      summary: 'PyTorch GraphSAGE predicting unobserved attack choke points across complex microservice graphs.',
-      layers: ['Graph Visualizer Canvas', 'PyTorch GNN Core', 'STRIDE LLM Generator'],
-      latency: '< 50ms graph inference',
-      dataPrivacy: 'Encrypted topology models.'
-    },
-    integrations: ['Terraform', 'AWS CloudFormation', 'GitHub Architecture Diagrams', 'Lucidchart'],
-    security: {
-      compliance: ['SOC 2 Type II', 'NIST SP 800-53', 'ISO 27001'],
-      encryption: 'AES-256 Storage',
-      isolation: 'Tenant Graph Enclave'
-    },
-    pricingTiers: [
-      {
-        name: 'Threat Modeler Pro',
-        price: '$550',
-        period: '/ month',
-        description: 'Unlimited automated STRIDE threat models and GraphSAGE blast radius predictions.',
-        features: ['Interactive 3D Attack Chain Graph', 'Automated STRIDE Reports', 'Architecture Ingestion', 'Compliance PDF Export'],
-        ctaText: 'Model Your Architecture'
-      }
-    ],
-    reviews: [],
-    documentation: {
-      quickstart: 'Explore threat models at https://15-threat-modeling-platform.vercel.app',
-      apiEndpoints: ['POST /api/model/generate', 'GET /api/graph/attack-chain'],
-      sdkSupport: ['REST', 'Python']
-    },
-    caseStudies: [],
-    support: {
-      sla: '99.9% Uptime',
-      channel: 'Threat Modeling Desk',
-      responseHours: '< 1 Hour'
     }
   },
   {
