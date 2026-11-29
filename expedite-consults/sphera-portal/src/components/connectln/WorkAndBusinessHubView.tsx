@@ -743,7 +743,6 @@ export function WorkAndBusinessHubView({
 
       {/* INTEGRATED CONNECTLN BUSINESS WORKSPACE (SRS v1.0 + Reconciled Bazaar Business Seller Center) */}
       <ConnectLnBusinessWorkspace
-        key={`${suiteViewMode}-${bazaarJumpSection}`}
         userName={currentUser.name || "Kwesi Asiedu"}
         userEmail={(currentUser as any).email || "kwesi@expediteconsults.com"}
         userHeadline={currentUser.headline || "Verified ConnectLn Operator"}

@@ -70,6 +70,12 @@ export function ConnectLnBusinessWorkspace({
   const [activeBusinessId, setActiveBusinessId] = useState<string>("biz_expedite_consults")
   const [activeTab, setActiveTab] = useState<BusinessWorkspaceTabId>(initialTab)
   const [bazaarInitialSection, setBazaarInitialSection] = useState<any>(initialBazaarSection)
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab)
+  }, [initialTab])
+  useEffect(() => {
+    if (initialBazaarSection) setBazaarInitialSection(initialBazaarSection)
+  }, [initialBazaarSection])
   const [storefrontPreviewMode, setStorefrontPreviewMode] = useState<boolean>(false)
   const [toast, setToast] = useState<string>("")
 
