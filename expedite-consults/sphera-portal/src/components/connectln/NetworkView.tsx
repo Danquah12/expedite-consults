@@ -1088,13 +1088,32 @@ export function NetworkView({
     showToast(`Removed ${name} from My Connections.`)
   }
 
+  const matchesSpecialtyCapability = React.useCallback((textOrCaps: string[], targetCap: string): boolean => {
+    if (!targetCap || targetCap === 'All') return true
+    const joined = textOrCaps.join(' ').toLowerCase()
+    const targetLower = targetCap.toLowerCase()
+    if (joined.includes(targetLower)) return true
+
+    const aliasMap: Record<string, string[]> = {
+      'Professions LinkedIn Ignored': ['cdl', 'lineman', 'elevator', 'evs', 'welder', 'plumber', 'carpenter', 'electrician', 'mechanic', 'technician', 'handyman', 'hvac', 'mason', 'barber', 'trades'],
+      'Veterans & DoD SkillBridge': ['veteran', 'skillbridge', 'sdvosb', 'dod', 'military', 'clearance', 'usmc', 'navy', 'army', 'air force'],
+      'Cloud Security': ['cloud', 'security', 'zero trust', 'soc', 'red team', 'cyber', 'cissp', 'siem', 'rmf', 'cmmc'],
+      'Timber Framing': ['timber', 'framing', 'carpenter', 'wood', 'joinery', 'millwork', 'lumber', 'structural'],
+      'Architectural Joinery': ['joinery', 'architectural', 'finish', 'cabinet', 'millwork', 'carpenter', 'trim', 'wood'],
+      'OSHA 30': ['osha', 'safety', 'superintendent', 'foreman', 'contractor', 'compliance', 'inspection'],
+      'Heavy Equipment': ['heavy', 'equipment', 'rigging', 'crane', 'excavat', 'diesel', 'operator', 'fleet'],
+      'Commercial Buildouts': ['commercial', 'buildout', 'general contractor', 'superintendent', 'construction', 'project', 'framing'],
+      'Building Enclosures': ['enclosure', 'envelope', 'roof', 'masonry', 'waterproof', 'glazing', 'hvac', 'structural'],
+    }
+    const keywords = aliasMap[targetCap]
+    if (keywords && keywords.some((kw) => joined.includes(kw))) return true
+    return false
+  }, [])
+
   // Filtered Connections
   const filteredConnections = connections.filter(c => {
     const safeCaps = (c.capabilities || []).map((cap: any) => (typeof cap === 'string' ? cap : String(cap?.name || cap || '')))
-    const matchCapability =
-      selectedCapability === 'All' ||
-      safeCaps.some(cap => cap.toLowerCase().includes(selectedCapability.toLowerCase())) ||
-      c.headline.toLowerCase().includes(selectedCapability.toLowerCase())
+    const matchCapability = matchesSpecialtyCapability([...safeCaps, c.headline || '', c.company || ''], selectedCapability)
     const matchSearch = !searchFilter || (
       c.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
       c.headline.toLowerCase().includes(searchFilter.toLowerCase()) ||
@@ -1119,10 +1138,7 @@ export function NetworkView({
     })
     .filter(p => {
       const safeCaps = (p.capabilities || []).map((cap: any) => (typeof cap === 'string' ? cap : String(cap?.name || cap || '')))
-      const matchCapability =
-        selectedCapability === 'All' ||
-        safeCaps.some(cap => cap.toLowerCase().includes(selectedCapability.toLowerCase())) ||
-        String(p.headline || '').toLowerCase().includes(selectedCapability.toLowerCase())
+      const matchCapability = matchesSpecialtyCapability([...safeCaps, String(p.headline || '')], selectedCapability)
       const matchSearch = !searchFilter || (
         String(p.name || '').toLowerCase().includes(searchFilter.toLowerCase()) ||
         String(p.headline || '').toLowerCase().includes(searchFilter.toLowerCase()) ||
@@ -1144,21 +1160,21 @@ export function NetworkView({
 
   // Filter Companies based on Capability
   const filteredCompanies = companies.filter(c => {
-    const matchCapability = selectedCapability === 'All' || c.capabilities.includes(selectedCapability)
+    const matchCapability = matchesSpecialtyCapability([...(c.capabilities || []), c.name, c.tagline], selectedCapability)
     const matchSearch = !searchFilter || c.name.toLowerCase().includes(searchFilter.toLowerCase()) || c.tagline.toLowerCase().includes(searchFilter.toLowerCase())
     return matchCapability && matchSearch
   })
 
   // Filter Organizations based on Capability
   const filteredOrganizations = organizations.filter(o => {
-    const matchCapability = selectedCapability === 'All' || o.capabilities.includes(selectedCapability)
+    const matchCapability = matchesSpecialtyCapability([...(o.capabilities || []), o.name], selectedCapability)
     const matchSearch = !searchFilter || o.name.toLowerCase().includes(searchFilter.toLowerCase())
     return matchCapability && matchSearch
   })
 
   // Filter Circles based on Capability
   const filteredCircles = circles.filter(c => {
-    const matchCapability = selectedCapability === 'All' || c.primaryCapability === selectedCapability
+    const matchCapability = matchesSpecialtyCapability([c.primaryCapability || '', c.name], selectedCapability)
     const matchSearch = !searchFilter || c.name.toLowerCase().includes(searchFilter.toLowerCase())
     return matchCapability && matchSearch
   })
@@ -1271,18 +1287,53 @@ export function NetworkView({
           </div>
         </div>
 
-        {/* Capability Selection Ribbon */}
-        <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+        {/* Capability Selection Ribbon (Wraps cleanly so all Specialties are visible & interactive) */}
+        <div
+          data-testid="network-specialties-ribbon"
+          className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-1.5 pb-1 text-xs"
+        >
           <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 shrink-0 mr-1 flex items-center gap-1">
             <Target className="h-3.5 w-3.5 text-[#0A66C2]" /> Specialties:
           </span>
           {capabilityFilters.map((cap) => {
             const isSelected = selectedCapability === cap.id
+            const matchingSpecialistsCount = suggestedPeople.filter((p) => {
+              const safeCaps = (p.capabilities || []).map((c: any) =>
+                typeof c === 'string' ? c : String(c?.name || c || '')
+              )
+              return matchesSpecialtyCapability([...safeCaps, String(p.headline || '')], cap.id)
+            }).length
             return (
               <button
                 key={cap.id}
                 type="button"
-                onClick={() => setSelectedCapability(cap.id)}
+                data-testid={`network-specialty-pill-${cap.id}`}
+                onClick={() => {
+                  setSelectedCapability(cap.id)
+                  // Switch to the live Specialty Directory / People view if the current tab has 0 matches
+                  if (
+                    activeTab !== 'people' &&
+                    activeTab !== 'companies' &&
+                    activeTab !== 'organizations' &&
+                    activeTab !== 'circles'
+                  ) {
+                    const hasMatching1stDegree = connections.some((c) => {
+                      const safeCaps = (c.capabilities || []).map((x: any) =>
+                        typeof x === 'string' ? x : String(x?.name || x || '')
+                      )
+                      return matchesSpecialtyCapability(
+                        [...safeCaps, c.headline || '', c.company || ''],
+                        cap.id
+                      )
+                    })
+                    if (!hasMatching1stDegree) {
+                      setActiveTab('people')
+                    }
+                  }
+                  showToast(
+                    `Showing ${matchingSpecialistsCount} verified specialists in "${cap.label}"`
+                  )
+                }}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
                   isSelected
                     ? "bg-[#0A66C2] text-white font-semibold shadow-xs"
@@ -1291,6 +1342,15 @@ export function NetworkView({
               >
                 <span>{cap.icon}</span>
                 <span>{cap.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono font-bold ${
+                    isSelected
+                      ? "bg-white/20 text-white"
+                      : "bg-zinc-200/80 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300"
+                  }`}
+                >
+                  {matchingSpecialistsCount}
+                </span>
               </button>
             )
           })}
@@ -1620,17 +1680,29 @@ export function NetworkView({
 
                 <div className="divide-y divide-zinc-100 dark:divide-zinc-800 mt-2">
                   {filteredConnections.length === 0 ? (
-                    <div className="py-12 text-center text-zinc-500">
-                      <p className="text-sm font-semibold">No connections match your filters.</p>
-                      <button
-                        onClick={() => {
-                          setSelectedCapability('All')
-                          setSearchFilter('')
-                        }}
-                        className="mt-2 text-xs text-[#0A66C2] font-bold hover:underline"
-                      >
-                        Reset filters
-                      </button>
+                    <div className="py-10 text-center text-zinc-500 space-y-3">
+                      <p className="text-sm font-semibold">
+                        No 1st-degree connections match your current specialty filter ({selectedCapability}).
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('people')}
+                          className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-4 py-1.5 text-xs font-extrabold cursor-pointer shadow-xs"
+                        >
+                          Explore {filteredPeople.length} Verified {selectedCapability === 'All' ? '' : `${selectedCapability} `}Specialists →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCapability('All')
+                            setSearchFilter('')
+                          }}
+                          className="rounded-full border border-zinc-300 dark:border-zinc-700 px-3.5 py-1.5 text-xs text-[#0A66C2] font-bold hover:underline cursor-pointer"
+                        >
+                          Reset filters
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     filteredConnections.map((conn) => (

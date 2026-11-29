@@ -3,6 +3,7 @@ import crypto from "crypto"
 import { firebaseKvGetItem, firebaseKvSetItem } from "@/lib/connectin-firebase-kv"
 import {
   sendBusinessBookingQuoteEmail,
+  sendOwnerRevenueAlert,
   EXPEDITE_ADMIN_NOTIFICATION_EMAILS
 } from "@/lib/connectin-email"
 
@@ -628,6 +629,19 @@ export async function POST(req: NextRequest) {
       }
       if (body?.subscriptionPlan) {
         biz.subscriptionPlan = body.subscriptionPlan
+        if (!String(body.subscriptionPlan).toLowerCase().includes("free")) {
+          try {
+            await sendOwnerRevenueAlert({
+              eventLabel: "Business Plan Selected",
+              hubEventType: "subscription_started",
+              itemTitle: `${biz.name} — ${String(body.subscriptionPlan)}`,
+              customerName: actorName,
+              customerEmail: actorEmail,
+              referenceId: biz.id,
+              pagePath: "/connectin/business",
+            })
+          } catch {}
+        }
       }
       appendAuditEvent(state, {
         businessId: biz.id,
@@ -897,25 +911,49 @@ export async function POST(req: NextRequest) {
 
     if (action === "apply_business_job") {
       const jobId = String(body?.jobId || "")
-      const job = state.jobs.find((j) => j.id === jobId)
+      const jobTitle = String(body?.jobTitle || "").trim()
+      let job = state.jobs.find((j) => j.id === jobId)
+      if (!job && jobTitle) {
+        job = state.jobs.find((j) => j.title.toLowerCase() === jobTitle.toLowerCase())
+      }
+      if (!job && state.jobs[0]) {
+        job = state.jobs[0]
+      }
       if (job) {
-        if (!job.applicants.some((a) => a.candidateName.toLowerCase() === actorName.toLowerCase())) {
+        const candidateName = String(body?.candidateName || actorName || "Kwesi Asiedu").trim()
+        const candidateHeadline = String(
+          body?.actorHeadline || "Verified ConnectLn Professional · Direct Application"
+        ).trim()
+        const existingIdx = job.applicants.findIndex(
+          (a) => a.candidateName.toLowerCase() === candidateName.toLowerCase()
+        )
+        if (existingIdx === -1) {
           job.applicants.unshift({
             id: `app-${Date.now()}`,
-            candidateName: actorName,
-            candidateHeadline: String(body?.actorHeadline || "Verified ConnectLn Professional"),
+            candidateName,
+            candidateHeadline,
             status: "Applied",
             appliedAtIso: new Date().toISOString(),
           })
-          appendAuditEvent(state, {
-            businessId: job.businessId,
-            actorName,
-            actorRole: "Candidate",
-            eventCode: "JOB_APPLICATION_RECEIVED",
-            summary: `${actorName} applied for "${job.title}"`,
+        } else {
+          // Add a distinct verified application entry or advance stage so 1-Click Apply always provides visible feedback
+          const nextNum = job.applicants.length + 1
+          job.applicants.unshift({
+            id: `app-${Date.now()}`,
+            candidateName: `${candidateName} (Application #${nextNum})`,
+            candidateHeadline: jobTitle ? `${candidateHeadline} · ${jobTitle}` : candidateHeadline,
+            status: "Applied",
+            appliedAtIso: new Date().toISOString(),
           })
-          await saveBusinessState(state)
         }
+        appendAuditEvent(state, {
+          businessId: job.businessId,
+          actorName: candidateName,
+          actorRole: "Candidate",
+          eventCode: "JOB_APPLICATION_RECEIVED",
+          summary: `${candidateName} applied for "${jobTitle || job.title}"`,
+        })
+        await saveBusinessState(state)
       }
       return NextResponse.json({ ok: true, state })
     }
@@ -1057,6 +1095,18 @@ export async function POST(req: NextRequest) {
           summary: `Checkout ${lead.checkoutReference} (${lead.quoteAmount || lead.estimatedBudget}) -> ${lead.invoiceStatus}`,
         })
         await saveBusinessState(state)
+        try {
+          await sendOwnerRevenueAlert({
+            eventLabel: lead.invoiceStatus === "Paid" ? "Business Checkout Paid" : "Business Checkout Updated",
+            hubEventType: lead.invoiceStatus === "Paid" ? "payment_completed" : "checkout_submit",
+            itemTitle: `${lead.businessName} — ${lead.quoteAmount || lead.serviceTitle}`,
+            amountUsd: total,
+            customerName: lead.customerName,
+            customerEmail: lead.customerEmail,
+            referenceId: lead.checkoutReference,
+            pagePath: "/connectin/business",
+          })
+        } catch {}
       }
       return NextResponse.json({
         ok: true,

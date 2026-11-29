@@ -325,27 +325,22 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
 
   useEffect(() => {
     if (typeof window === "undefined") return
+    const freshDecks = loadStudioDecks(user)
+    setDecks(freshDecks)
     const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
     if (pendingFocus === "slides") {
       localStorage.removeItem("connectln_studio_handoff_pending_focus")
-      const freshDecks = loadStudioDecks(user)
-      setDecks(freshDecks)
-      const targetId =
-        localStorage.getItem("connectln_studio_active_deck_id") || freshDecks[0]?.id || ""
-      if (targetId) {
-        setActiveDeckId(targetId)
-        setActiveSlideIndex(0)
-      }
+    }
+    const targetId =
+      localStorage.getItem("connectln_studio_active_deck_id") || freshDecks[0]?.id || ""
+    if (targetId && freshDecks.some((d) => d.id === targetId)) {
+      setActiveDeckId(targetId)
+      setActiveSlideIndex(0)
+    } else if (freshDecks[0]?.id) {
+      setActiveDeckId(freshDecks[0].id)
+      setActiveSlideIndex(0)
     }
   }, [user])
-
-  useEffect(() => {
-    if (!activeDeck || typeof window === "undefined") return
-    try {
-      localStorage.setItem("connectln_studio_active_deck_id", activeDeck.id)
-      localStorage.setItem("connectln_studio_handoff_deck_v1", JSON.stringify(activeDeck))
-    } catch {}
-  }, [activeDeck])
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {

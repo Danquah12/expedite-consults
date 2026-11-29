@@ -1001,6 +1001,15 @@ export function ConnectLnPdfStudioApp({
     return null
   }
 
+  // Automatically keep the currently open PDF in PDF Studio synced as the active document in ConnectLn Docs, Slides, and Sheets
+  // so clicking "Open in ConnectLn Docs" OR clicking "Docs" in the left Studio rail always opens the exact PDF currently open here.
+  React.useEffect(() => {
+    syncPdfToConnectLnStudioStorage("connectln_docs")
+    syncPdfToConnectLnStudioStorage("connectln_slides")
+    syncPdfToConnectLnStudioStorage("connectln_sheets")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDocId, documents, currentUser, currentUserName, currentUserEmail])
+
   const handleOpenInConnectLnStudio = (targetFormat: ConnectLnExportFormatId = convertTargetFormat) => {
     const studioApp = syncPdfToConnectLnStudioStorage(targetFormat)
     if (studioApp) {
@@ -1238,11 +1247,63 @@ export function ConnectLnPdfStudioApp({
     triggerToast(`📨 ${modeLabel} delivered to ${recipient}'s ConnectLn Inbox with certified PDF attached!`)
   }
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     const blobUrl = URL.createObjectURL(file)
     const cleanName = file.name.replace(/\.pdf$/i, "")
+
+    // Extract readable text segments from the uploaded PDF bytes if present
+    let extractedLines: string[] = []
+    try {
+      const buf = await file.arrayBuffer()
+      const latin = new TextDecoder("latin1").decode(new Uint8Array(buf).slice(0, 350000))
+      const parenMatches = latin.match(/\(([^()\\]{4,160})\)/g) || []
+      const cleaned = parenMatches
+        .map((m) =>
+          m
+            .slice(1, -1)
+            .replace(/\\[nrt]/g, " ")
+            .replace(/[^\x20-\x7E]/g, "")
+            .trim()
+        )
+        .filter(
+          (s) =>
+            s.length >= 5 &&
+            /[A-Za-z]{3,}/.test(s) &&
+            !/^(Identity-H|Adobe|WinAnsiEncoding|BaseFont|Subtype|Type|Font|Creator|Producer)/i.test(s)
+        )
+      extractedLines = Array.from(new Set(cleaned)).slice(0, 18)
+    } catch {
+      extractedLines = []
+    }
+
+    const extractedFields: PdfEditableField[] =
+      extractedLines.length > 0
+        ? extractedLines.slice(0, 8).map((line, idx) => ({
+            id: `up_ext_${Date.now()}_${idx}`,
+            label: `Extracted Document Section ${idx + 1}:`,
+            value: line,
+            fillablePlaceholder: "Click to edit or annotate section",
+            fillValue: "",
+          }))
+        : [
+            {
+              id: `up_f1_${Date.now()}`,
+              label: "Document Title & Reference:",
+              value: cleanName,
+              fillablePlaceholder: "Add reference or project number",
+              fillValue: "",
+            },
+            {
+              id: `up_f2_${Date.now()}`,
+              label: "Prepared / Uploaded By:",
+              value: `${currentUserName} (${currentUserEmail})`,
+              fillablePlaceholder: "Add department or client note",
+              fillValue: "",
+            },
+          ]
+
     const newDoc: PdfStudioDocument = {
       id: `doc_upload_${Date.now()}`,
       fileName: file.name,
@@ -1254,23 +1315,10 @@ export function ConnectLnPdfStudioApp({
       acknowledgmentNumber: `CLN-${Math.floor(100000 + Math.random() * 900000)}`,
       documentHeaderTitle: cleanName.toUpperCase(),
       swornStatement:
-        "Certified and indexed by ConnectLn PDF Studio. Ready for editing, e-signing, format conversion, and simplified AI response.",
+        "Certified and indexed by ConnectLn PDF Studio. Ready for editing, e-signing, format conversion, and simplified Noctis Assistance response.",
       uploadedBlobUrl: blobUrl,
       fields: [
-        {
-          id: `up_f1_${Date.now()}`,
-          label: "Document Title & Reference:",
-          value: cleanName,
-          fillablePlaceholder: "Add reference or project number",
-          fillValue: "",
-        },
-        {
-          id: `up_f2_${Date.now()}`,
-          label: "Prepared / Uploaded By:",
-          value: `${currentUserName} (${currentUserEmail})`,
-          fillablePlaceholder: "Add department or client note",
-          fillValue: "",
-        },
+        ...extractedFields,
         {
           id: `up_sig_${Date.now()}`,
           label: `Signed: ${currentUserName.toUpperCase()}`,

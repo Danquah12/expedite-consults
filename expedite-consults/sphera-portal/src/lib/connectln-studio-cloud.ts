@@ -25,17 +25,30 @@ const MODULE_LOCAL_PREFIX: Record<StudioCloudModuleName, string> = {
 }
 
 const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const recentHandoffLocks = new Map<string, number>()
 
 export function pushStudioModuleCloud(
   user: StudioCloudUserLike | null | undefined,
   module: StudioCloudModuleName,
-  data: unknown
+  data: unknown,
+  immediate = false
 ): void {
   if (typeof window === "undefined") return
   const userKey = getStudioUserKey(user)
   const timerKey = `${userKey}::${module}`
   const existing = debounceTimers.get(timerKey)
   if (existing) clearTimeout(existing)
+
+  if (immediate) {
+    debounceTimers.delete(timerKey)
+    recentHandoffLocks.set(timerKey, Date.now() + 5000)
+    fetch("/api/connectin/studio-state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userKey, module, data }),
+    }).catch(() => {})
+    return
+  }
 
   const handle = setTimeout(() => {
     debounceTimers.delete(timerKey)
@@ -67,8 +80,11 @@ export async function hydrateStudioModulesFromCloud(
     for (const [mod, prefix] of Object.entries(MODULE_LOCAL_PREFIX) as Array<
       [StudioCloudModuleName, string]
     >) {
-      // Never overwrite a module that has an in-flight local save waiting to push to cloud
-      if (debounceTimers.has(`${userKey}::${mod}`)) continue
+      const timerKey = `${userKey}::${mod}`
+      // Never overwrite a module that has an in-flight local save or a recent PDF Studio handoff lock
+      if (debounceTimers.has(timerKey)) continue
+      const lockUntil = recentHandoffLocks.get(timerKey) || 0
+      if (Date.now() < lockUntil) continue
 
       const cloudVal = modules[mod]
       if (!Array.isArray(cloudVal) || cloudVal.length === 0) continue

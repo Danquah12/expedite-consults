@@ -169,6 +169,13 @@ export function ConnectLnBusinessWorkspace({
 
   useEffect(() => {
     void fetchBusinessWorkspace()
+    if (typeof window !== "undefined") {
+      const onRefresh = () => {
+        void fetchBusinessWorkspace()
+      }
+      window.addEventListener("connectln-business-workspace-updated", onRefresh)
+      return () => window.removeEventListener("connectln-business-workspace-updated", onRefresh)
+    }
   }, [userName, userEmail])
 
   useEffect(() => {

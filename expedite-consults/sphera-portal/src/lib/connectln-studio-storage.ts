@@ -925,6 +925,49 @@ export function saveStudioDocs(
   pushStudioModuleCloud(user, 'docs', docs)
 }
 
+function mirrorHandoffAcrossAllKeys<T extends { id: string }>(
+  prefix: string,
+  user: { email?: string; id?: string; name?: string } | null | undefined,
+  item: T
+): void {
+  if (typeof window === 'undefined') return
+  const candidateKeys = new Set<string>([
+    `${prefix}${normalizeUserStorageKey(user)}`,
+    `${prefix}guest_unauthenticated`,
+    `${prefix}guest`,
+    `${prefix}kwesi@expediteconsults.com`,
+    `${prefix}asiedudanquah@gmail.com`,
+    `${prefix}kwesi asiedu`,
+  ])
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith(prefix)) candidateKeys.add(k)
+    }
+    const storedProfileRaw =
+      localStorage.getItem('connectin_user_profile') || localStorage.getItem('connectin_user_v1')
+    if (storedProfileRaw) {
+      const parsedProfile = JSON.parse(storedProfileRaw)
+      if (parsedProfile) {
+        candidateKeys.add(`${prefix}${normalizeUserStorageKey(parsedProfile)}`)
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  for (const fullKey of candidateKeys) {
+    try {
+      const raw = localStorage.getItem(fullKey)
+      const list: T[] = raw ? JSON.parse(raw) : []
+      const next = Array.isArray(list) ? [item, ...list.filter((x) => x.id !== item.id)] : [item]
+      localStorage.setItem(fullKey, JSON.stringify(next))
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export function handoffStudioDoc(
   user: { email?: string; id?: string; name?: string } | null | undefined,
   doc: StudioDocRecord
@@ -939,19 +982,8 @@ export function handoffStudioDoc(
   }
   const existing = loadStudioDocs(user)
   const merged = [doc, ...existing.filter((d) => d.id !== doc.id)]
-  saveStudioDocs(user, merged)
-  // Also mirror into guest_unauthenticated and guest keys so any session state sees the handoff immediately
-  for (const altKey of ['guest_unauthenticated', 'guest']) {
-    try {
-      const fullKey = `connectln_studio_docs_v1:${altKey}`
-      const raw = localStorage.getItem(fullKey)
-      const list: StudioDocRecord[] = raw ? JSON.parse(raw) : []
-      const next = Array.isArray(list) ? [doc, ...list.filter((d) => d.id !== doc.id)] : [doc]
-      localStorage.setItem(fullKey, JSON.stringify(next))
-    } catch {
-      // ignore
-    }
-  }
+  mirrorHandoffAcrossAllKeys('connectln_studio_docs_v1:', user, doc)
+  pushStudioModuleCloud(user, 'docs', merged, true)
 }
 
 export function loadStudioWorkbooks(
@@ -1050,18 +1082,8 @@ export function handoffStudioWorkbook(
   }
   const existing = loadStudioWorkbooks(user)
   const merged = [workbook, ...existing.filter((w) => w.id !== workbook.id)]
-  saveStudioWorkbooks(user, merged)
-  for (const altKey of ['guest_unauthenticated', 'guest']) {
-    try {
-      const fullKey = `connectln_studio_sheets_v1:${altKey}`
-      const raw = localStorage.getItem(fullKey)
-      const list: StudioWorkbookRecord[] = raw ? JSON.parse(raw) : []
-      const next = Array.isArray(list) ? [workbook, ...list.filter((w) => w.id !== workbook.id)] : [workbook]
-      localStorage.setItem(fullKey, JSON.stringify(next))
-    } catch {
-      // ignore
-    }
-  }
+  mirrorHandoffAcrossAllKeys('connectln_studio_sheets_v1:', user, workbook)
+  pushStudioModuleCloud(user, 'workbooks', merged, true)
 }
 
 export function loadStudioDecks(
@@ -1156,16 +1178,6 @@ export function handoffStudioDeck(
   }
   const existing = loadStudioDecks(user)
   const merged = [deck, ...existing.filter((d) => d.id !== deck.id)]
-  saveStudioDecks(user, merged)
-  for (const altKey of ['guest_unauthenticated', 'guest']) {
-    try {
-      const fullKey = `connectln_studio_slides_v1:${altKey}`
-      const raw = localStorage.getItem(fullKey)
-      const list: StudioDeckRecord[] = raw ? JSON.parse(raw) : []
-      const next = Array.isArray(list) ? [deck, ...list.filter((d) => d.id !== deck.id)] : [deck]
-      localStorage.setItem(fullKey, JSON.stringify(next))
-    } catch {
-      // ignore
-    }
-  }
+  mirrorHandoffAcrossAllKeys('connectln_studio_slides_v1:', user, deck)
+  pushStudioModuleCloud(user, 'decks', merged, true)
 }

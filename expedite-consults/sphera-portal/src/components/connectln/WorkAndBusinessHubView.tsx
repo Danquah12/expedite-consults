@@ -114,10 +114,11 @@ export function WorkAndBusinessHubView({
   const [postEntryReqsInput, setPostEntryReqsInput] = useState("High school diploma or GED, Valid driver license")
   const [postSuccessBanner, setPostSuccessBanner] = useState<string | null>(null)
 
-  // Apply / Submit Quote modal state
+  // Apply / Submit Quote modal & inline card drawer state
   const [selectedOppForAction, setSelectedOppForAction] = useState<WorkOpportunityItem | null>(null)
   const [submissionNote, setSubmissionNote] = useState("")
   const [submissionQuoteAmount, setSubmissionQuoteAmount] = useState("")
+  const [appSubmittedToast, setAppSubmittedToast] = useState<string | null>(null)
 
   // Offer your services form state
   const [srvTradeTitle, setSrvTradeTitle] = useState("")
@@ -259,25 +260,49 @@ export function WorkAndBusinessHubView({
     }, 1200)
   }
 
-  const handleSubmitOpportunityResponse = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!selectedOppForAction) return
+  const buildDefaultOpportunityNote = (opp: WorkOpportunityItem) => {
+    if (opp.kind === 'contract_project') {
+      return `Submitting turnkey contract proposal from ${currentUser.name || 'Kwesi Asiedu'} (${currentUser.profession || 'Verified Trade & Construction Specialist'}). Licensed, insured, and ready to mobilize on schedule with full milestone warranty.`
+    }
+    if (opp.kind === 'apprenticeship') {
+      return `Applying for Apprenticeship Cohort enrollment as ${currentUser.name || 'Kwesi Asiedu'}. Ready for hands-on OJT and classroom training schedule with full jobsite safety compliance.`
+    }
+    return `Submitting employment application as ${currentUser.name || 'Kwesi Asiedu'} (${currentUser.profession || 'Master Trade & Field Specialist'}). Verified ConnectLn credentials, OSHA safety compliance, and references attached.`
+  }
+
+  const handleInstantSubmitOpportunity = (opp: WorkOpportunityItem) => {
+    const defaultNote = buildDefaultOpportunityNote(opp)
+    const defaultQuote =
+      opp.kind === 'contract_project'
+        ? opp.optionalBudget || '$18,500 Fixed Milestone Contract'
+        : opp.payRange || opp.compensation || undefined
+
+    setSelectedOppForAction(opp)
+    setSubmissionNote(defaultNote)
+    setSubmissionQuoteAmount(defaultQuote || '')
+
+    const existing = submissions.find((s) => s.opportunityId === opp.id)
+    if (existing) {
+      setSubmissionNote(existing.proposalOrNote || defaultNote)
+      setSubmissionQuoteAmount(existing.proposedAmount || defaultQuote || '')
+      return
+    }
 
     const initialStage =
-      selectedOppForAction.kind === 'employment'
+      opp.kind === 'employment'
         ? 'Submitted'
-        : selectedOppForAction.kind === 'contract_project'
+        : opp.kind === 'contract_project'
         ? 'Quote submitted'
         : 'Submitted'
 
     const newSub: TrackedWorkSubmission = {
       id: 'sub_' + Date.now(),
-      opportunityId: selectedOppForAction.id,
-      opportunityKind: selectedOppForAction.kind,
-      opportunityTitle: selectedOppForAction.title,
-      organization: selectedOppForAction.organization,
-      location: selectedOppForAction.location,
-      applicantName: currentUser.name,
+      opportunityId: opp.id,
+      opportunityKind: opp.kind,
+      opportunityTitle: opp.title,
+      organization: opp.organization,
+      location: opp.location,
+      applicantName: currentUser.name || 'Kwesi Asiedu',
       submittedAt: 'Just now',
       currentStage: initialStage,
       stageHistory: [
@@ -285,30 +310,97 @@ export function WorkAndBusinessHubView({
           stage: initialStage,
           timestamp: 'Just now',
           note:
-            selectedOppForAction.kind === 'contract_project'
-              ? `Submitted project quote (${submissionQuoteAmount || 'Custom Estimate'}).`
+            opp.kind === 'contract_project'
+              ? `Submitted project quote (${defaultQuote || 'Custom Estimate'}).`
               : `Submitted application via ConnectLn Work & Business.`
         }
       ],
-      proposalOrNote: submissionNote || 'Submitted verified ConnectLn profile, work samples, and trade credentials.',
-      proposedAmount: submissionQuoteAmount || undefined
+      proposalOrNote: defaultNote,
+      proposedAmount: defaultQuote
     }
 
     const updated = [newSub, ...submissions]
     setSubmissions(updated)
     saveWorkBusinessSlice('SUBMISSIONS', updated)
+
     if (currentUser?.name) {
       recordLiveContentReach({
         userName: currentUser.name,
-        title: `Applied / Quoted on: ${selectedOppForAction.title}`,
+        title: `Applied / Quoted on: ${opp.title}`,
         category: 'Jobs',
         actorName: currentUser.name
       })
     }
-    setSelectedOppForAction(null)
-    setSubmissionNote("")
-    setSubmissionQuoteAmount("")
-    setActiveSection('my_work_applications')
+
+    // Also sync to ConnectLn Business Workspace Hiring board
+    if (typeof window !== 'undefined') {
+      fetch('/api/connectin/business', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'apply_business_job',
+          jobTitle: opp.title,
+          actorName: currentUser.name || 'Kwesi Asiedu',
+          actorEmail: (currentUser as any).email || 'kwesi@expediteconsults.com',
+          actorHeadline: `${currentUser.profession || currentUser.headline || 'Verified Trade Specialist'} · Applied for ${opp.title}`
+        })
+      })
+        .then(() => {
+          window.dispatchEvent(new Event('connectln-business-workspace-updated'))
+        })
+        .catch(() => {})
+    }
+
+    const msg =
+      opp.kind === 'contract_project'
+        ? `✓ Proposal & Quote submitted for "${opp.title}" (${opp.organization})!`
+        : opp.kind === 'apprenticeship'
+        ? `✓ Apprenticeship application submitted for "${opp.title}"!`
+        : `✓ Application submitted for "${opp.title}" at ${opp.organization}!`
+    setAppSubmittedToast(msg)
+    setTimeout(() => {
+      setAppSubmittedToast((prev) => (prev === msg ? null : prev))
+    }, 5000)
+  }
+
+  const handleSubmitOpportunityResponse = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedOppForAction) return
+
+    const existing = submissions.find((s) => s.opportunityId === selectedOppForAction.id)
+    if (existing) {
+      const updated = submissions.map((s) =>
+        s.opportunityId === selectedOppForAction.id
+          ? {
+              ...s,
+              proposalOrNote:
+                submissionNote.trim() ||
+                'Submitted verified ConnectLn profile, work samples, and trade credentials.',
+              proposedAmount: submissionQuoteAmount.trim() || s.proposedAmount,
+              stageHistory: [
+                ...s.stageHistory,
+                {
+                  stage: s.currentStage,
+                  timestamp: 'Updated just now',
+                  note: `Updated application note${
+                    submissionQuoteAmount.trim() ? ` & proposed rate (${submissionQuoteAmount.trim()})` : ''
+                  }.`
+                }
+              ]
+            }
+          : s
+      )
+      setSubmissions(updated)
+      saveWorkBusinessSlice('SUBMISSIONS', updated)
+      const msg = `✓ Saved updated details for "${selectedOppForAction.title}"!`
+      setAppSubmittedToast(msg)
+      setTimeout(() => {
+        setAppSubmittedToast((prev) => (prev === msg ? null : prev))
+      }, 4500)
+      return
+    }
+
+    handleInstantSubmitOpportunity(selectedOppForAction)
   }
 
   const handleAdvanceSubmissionStage = (subId: string) => {
@@ -1071,18 +1163,33 @@ export function WorkAndBusinessHubView({
                           </div>
 
                           {existingSub ? (
-                            <button
-                              type="button"
-                              onClick={() => setActiveSection('my_work_applications')}
-                              className="rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-xs font-bold cursor-pointer"
-                            >
-                              ✓ Status: {existingSub.currentStage} (Track →)
-                            </button>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                data-testid={`opp-submitted-status-btn-${opp.id}`}
+                                onClick={() =>
+                                  setSelectedOppForAction((prev) =>
+                                    prev?.id === opp.id ? null : opp
+                                  )
+                                }
+                                className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold cursor-pointer shadow-2xs"
+                              >
+                                ✓ Status: {existingSub.currentStage} (Details ▾)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveSection('my_work_applications')}
+                                className="rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+                              >
+                                Track All →
+                              </button>
+                            </div>
                           ) : (
                             <button
                               type="button"
-                              onClick={() => setSelectedOppForAction(opp)}
-                              className="rounded-lg bg-[#1E4E8C] hover:bg-[#153A6B] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                              data-testid={`opp-submit-application-btn-${opp.id}`}
+                              onClick={() => handleInstantSubmitOpportunity(opp)}
+                              className="rounded-lg bg-[#1E4E8C] hover:bg-[#153A6B] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer shadow-2xs"
                             >
                               {opp.kind === 'employment'
                                 ? 'Submit an application'
@@ -1092,79 +1199,143 @@ export function WorkAndBusinessHubView({
                             </button>
                           )}
                         </div>
+
+                        {/* INLINE APPLICATION CONFIRMATION, PIPELINE STAGE TRACKER & NOTE CUSTOMIZER (Expands right inside the clicked card!) */}
+                        {selectedOppForAction?.id === opp.id && (
+                          <form
+                            data-testid={`opp-inline-application-panel-${opp.id}`}
+                            onSubmit={handleSubmitOpportunityResponse}
+                            className="mt-3 rounded-2xl border-2 border-[#1E4E8C] bg-[#F6F9FC] dark:bg-zinc-800/90 p-4 space-y-3 shadow-sm"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200/70 dark:border-zinc-700 pb-2.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase">
+                                  ✓ {existingSub ? existingSub.currentStage : 'Submitted'}
+                                </span>
+                                <h4 className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
+                                  {opp.kind === 'employment'
+                                    ? `Application Submitted to ${opp.organization}`
+                                    : opp.kind === 'contract_project'
+                                    ? `Proposal & Quote Sent to ${opp.organization}`
+                                    : `Apprenticeship Enrollment Submitted to ${opp.organization}`}
+                                </h4>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOppForAction(null)}
+                                className="text-xs font-bold text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                              >
+                                Close ✕
+                              </button>
+                            </div>
+
+                            {/* Applicant Summary & Live Stage Progression Bar */}
+                            <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 p-3 space-y-2 text-xs">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <span className="font-bold text-zinc-900 dark:text-zinc-100">
+                                    Applicant: {currentUser.name || 'Kwesi Asiedu'}
+                                  </span>
+                                  <span className="text-zinc-500 ml-2">
+                                    · {currentUser.profession || currentUser.headline || 'Verified Trade & Engineering Specialist'}
+                                  </span>
+                                </div>
+                                {existingSub && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAdvanceSubmissionStage(existingSub.id)}
+                                    className="rounded-lg bg-blue-50 hover:bg-[#1E4E8C] hover:text-white text-[#1E4E8C] border border-blue-200 px-2.5 py-1 text-[11px] font-extrabold cursor-pointer transition-colors"
+                                  >
+                                    Advance Stage →
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* 4-Stage Pipeline Pills */}
+                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                {(opp.kind === 'employment'
+                                  ? ['Submitted', 'Under review', 'Interview', 'Offer']
+                                  : opp.kind === 'contract_project'
+                                  ? ['Quote submitted', 'Scope discussion', 'Accepted', 'Completed']
+                                  : ['Submitted', 'Aptitude review', 'Shop interview', 'Accepted to program']
+                                ).map((stg, idx) => {
+                                  const isCurrent = (existingSub?.currentStage || 'Submitted') === stg
+                                  return (
+                                    <span
+                                      key={stg}
+                                      className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                        isCurrent
+                                          ? 'bg-emerald-600 text-white shadow-2xs'
+                                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                                      }`}
+                                    >
+                                      {idx + 1}. {stg}
+                                    </span>
+                                  )
+                                })}
+                              </div>
+                            </div>
+
+                            {opp.kind === 'contract_project' && (
+                              <div>
+                                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
+                                  Your Proposed Quote / Estimate
+                                </label>
+                                <input
+                                  type="text"
+                                  value={submissionQuoteAmount}
+                                  onChange={(e) => setSubmissionQuoteAmount(e.target.value)}
+                                  placeholder="e.g., $18,500 Fixed Price (Includes materials, prep & milestone completion)"
+                                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs"
+                                />
+                              </div>
+                            )}
+
+                            <div>
+                              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
+                                {opp.kind === 'contract_project'
+                                  ? 'Scope Proposal, Crew Availability & Work Samples Note (Editable)'
+                                  : 'Application Note, Trade Experience & Availability (Editable)'}
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={submissionNote}
+                                onChange={(e) => setSubmissionNote(e.target.value)}
+                                placeholder="Describe your relevant trade experience, licenses/OSHA cards, and earliest start date..."
+                                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs"
+                              />
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setActiveSection('my_work_applications')}
+                                className="rounded-xl border border-[#1E4E8C] bg-white hover:bg-blue-50 text-[#1E4E8C] px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                              >
+                                View in My Work &amp; Applications ({submissions.length}) →
+                              </button>
+                              <button
+                                type="submit"
+                                className="rounded-xl bg-[#1E4E8C] hover:bg-[#153A6B] text-white px-4 py-1.5 text-xs font-bold cursor-pointer"
+                              >
+                                ✓ Save / Update Application Note
+                              </button>
+                            </div>
+                          </form>
+                        )}
                       </div>
                     )
                   })}
               </div>
 
-              {/* Modal / Drawer for Applying or Sending a Quote */}
-              {selectedOppForAction && (
-                <form
-                  onSubmit={handleSubmitOpportunityResponse}
-                  className="rounded-2xl border-2 border-[#1E4E8C] bg-[#F6F9FC] dark:bg-zinc-800 p-4 space-y-3"
+              {appSubmittedToast && (
+                <div
+                  data-testid="work-business-app-submitted-toast"
+                  className="fixed bottom-6 right-6 z-50 rounded-2xl bg-emerald-700 text-white px-4 py-3 text-xs font-extrabold shadow-2xl flex items-center gap-2 border border-emerald-400"
                 >
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                      {selectedOppForAction.kind === 'employment'
-                        ? `Submit Employment Application: ${selectedOppForAction.title}`
-                        : selectedOppForAction.kind === 'contract_project'
-                        ? `Send Contract Proposal / Quote: ${selectedOppForAction.title}`
-                        : `Apply to Apprenticeship Program: ${selectedOppForAction.title}`}
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedOppForAction(null)}
-                      className="text-xs text-zinc-500 hover:text-zinc-800"
-                    >
-                      Cancel ✕
-                    </button>
-                  </div>
-
-                  {selectedOppForAction.kind === 'contract_project' && (
-                    <div>
-                      <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
-                        Your Proposed Quote / Estimate
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={submissionQuoteAmount}
-                        onChange={(e) => setSubmissionQuoteAmount(e.target.value)}
-                        placeholder="e.g., $8,200 Fixed Price (Includes zero-VOC paint, prep & 5-day completion)"
-                        className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs"
-                      />
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
-                      {selectedOppForAction.kind === 'contract_project'
-                        ? 'Scope Proposal, Crew Availability & Work Samples Note'
-                        : 'Application Note, Trade Experience & Availability'}
-                    </label>
-                    <textarea
-                      rows={3}
-                      required
-                      value={submissionNote}
-                      onChange={(e) => setSubmissionNote(e.target.value)}
-                      placeholder="Describe your relevant trade experience, licenses/OSHA cards, and earliest start date..."
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs"
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="submit"
-                      className="rounded-xl bg-[#1E4E8C] hover:bg-[#153A6B] text-white px-4 py-2 text-xs font-bold cursor-pointer"
-                    >
-                      {selectedOppForAction.kind === 'employment'
-                        ? 'Submit Application'
-                        : selectedOppForAction.kind === 'contract_project'
-                        ? 'Send Proposal & Quote'
-                        : 'Submit Apprenticeship Application'}
-                    </button>
-                  </div>
-                </form>
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{appSubmittedToast}</span>
+                </div>
               )}
             </div>
           )}

@@ -381,27 +381,22 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
 
   useEffect(() => {
     if (typeof window === "undefined") return
+    const freshDocs = loadStudioDocs(user)
+    setDocs(freshDocs)
     const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
+    const targetId =
+      localStorage.getItem("connectln_studio_active_doc_id") || freshDocs[0]?.id || ""
     if (pendingFocus === "docs") {
       localStorage.removeItem("connectln_studio_handoff_pending_focus")
-      const freshDocs = loadStudioDocs(user)
-      setDocs(freshDocs)
-      const targetId =
-        localStorage.getItem("connectln_studio_active_doc_id") || freshDocs[0]?.id || ""
-      if (targetId) {
-        setActiveDocId(targetId)
-        setEditorRevision((r) => r + 1)
-      }
+    }
+    if (targetId && freshDocs.some((d) => d.id === targetId)) {
+      setActiveDocId(targetId)
+      setEditorRevision((r) => r + 1)
+    } else if (freshDocs[0]?.id) {
+      setActiveDocId(freshDocs[0].id)
+      setEditorRevision((r) => r + 1)
     }
   }, [user])
-
-  useEffect(() => {
-    if (!activeDoc || typeof window === "undefined") return
-    try {
-      localStorage.setItem("connectln_studio_active_doc_id", activeDoc.id)
-      localStorage.setItem("connectln_studio_handoff_doc_v1", JSON.stringify(activeDoc))
-    } catch {}
-  }, [activeDoc])
 
   useEffect(() => {
     if (!editorRef.current || !activeDoc) return
@@ -1360,6 +1355,10 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                   onClick={() => {
                     setActiveDocId(doc.id)
                     setEditorRevision((r) => r + 1)
+                    try {
+                      localStorage.setItem("connectln_studio_active_doc_id", doc.id)
+                      localStorage.setItem("connectln_studio_handoff_doc_v1", JSON.stringify(doc))
+                    } catch {}
                   }}
                   className={`group rounded-xl border p-2.5 transition-all cursor-pointer ${
                     isSelected
