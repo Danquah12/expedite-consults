@@ -41,7 +41,8 @@ export function pushStudioModuleCloud(
 
   if (immediate) {
     debounceTimers.delete(timerKey)
-    recentHandoffLocks.set(timerKey, Date.now() + 5000)
+    recentHandoffLocks.set(timerKey, Date.now() + 60000)
+    recentHandoffLocks.set(`*::${module}`, Date.now() + 60000)
     fetch("/api/connectin/studio-state", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -83,13 +84,16 @@ export async function hydrateStudioModulesFromCloud(
       const timerKey = `${userKey}::${mod}`
       // Never overwrite a module that has an in-flight local save or a recent PDF Studio handoff lock
       if (debounceTimers.has(timerKey)) continue
-      const lockUntil = recentHandoffLocks.get(timerKey) || 0
+      const lockUntil = Math.max(
+        recentHandoffLocks.get(timerKey) || 0,
+        recentHandoffLocks.get(`*::${mod}`) || 0
+      )
       if (Date.now() < lockUntil) continue
 
       const cloudVal = modules[mod]
       if (!Array.isArray(cloudVal) || cloudVal.length === 0) continue
       const lsKey = `${prefix}${userKey}`
-      const currentRaw = localStorage.getItem(lsKey)
+      const currentRaw = sessionStorage.getItem(lsKey) || localStorage.getItem(lsKey)
 
       let mergedArr = cloudVal
       if (currentRaw) {
@@ -126,9 +130,54 @@ export async function hydrateStudioModulesFromCloud(
         }
       }
 
+      // Always keep any active PDF Studio handoff document/workbook/deck at index 0
+      try {
+        const g = globalThis as unknown as {
+          __connectlnStudioHandoffStore?: {
+            doc?: any
+            workbook?: any
+            deck?: any
+            activeDocId?: string
+            activeWorkbookId?: string
+            activeDeckId?: string
+          }
+        }
+        const mem = g.__connectlnStudioHandoffStore
+        const handoffKey =
+          mod === "docs"
+            ? "connectln_studio_handoff_doc_v1"
+            : mod === "workbooks"
+            ? "connectln_studio_handoff_workbook_v1"
+            : mod === "decks"
+            ? "connectln_studio_handoff_deck_v1"
+            : ""
+        let handoffItem =
+          mod === "docs"
+            ? mem?.doc
+            : mod === "workbooks"
+            ? mem?.workbook
+            : mod === "decks"
+            ? mem?.deck
+            : null
+        if (!handoffItem && handoffKey) {
+          const hRaw = sessionStorage.getItem(handoffKey) || localStorage.getItem(handoffKey)
+          if (hRaw) handoffItem = JSON.parse(hRaw)
+        }
+        if (handoffItem && typeof handoffItem.id === "string") {
+          mergedArr = [handoffItem, ...mergedArr.filter((x: any) => x?.id !== handoffItem.id)]
+        }
+      } catch {
+        // ignore
+      }
+
       const serialized = JSON.stringify(mergedArr)
       if (currentRaw !== serialized) {
-        localStorage.setItem(lsKey, serialized)
+        try {
+          sessionStorage.setItem(lsKey, serialized)
+        } catch {}
+        try {
+          localStorage.setItem(lsKey, serialized)
+        } catch {}
         updated = true
       }
     }

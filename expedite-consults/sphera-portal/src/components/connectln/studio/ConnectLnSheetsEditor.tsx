@@ -102,6 +102,7 @@ import {
 } from "@/lib/connectln-sheets-pro-tools"
 import { buildXlsxBytes, downloadStudioFile } from "@/lib/connectln-studio-export"
 import {
+  getActiveHandoffWorkbookId,
   loadStudioWorkbooks,
   saveStudioWorkbooks,
   SHEET_TEMPLATES,
@@ -331,19 +332,30 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
 
   useEffect(() => {
     if (typeof window === "undefined") return
-    const freshWbs = loadStudioWorkbooks(user)
-    setWorkbooks(freshWbs)
-    const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
-    if (pendingFocus === "sheets") {
-      localStorage.removeItem("connectln_studio_handoff_pending_focus")
+    const syncFromHandoff = () => {
+      const freshWbs = loadStudioWorkbooks(user)
+      setWorkbooks(freshWbs)
+      const pendingFocus =
+        sessionStorage.getItem("connectln_studio_handoff_pending_focus") ||
+        localStorage.getItem("connectln_studio_handoff_pending_focus")
+      if (pendingFocus === "sheets") {
+        try {
+          sessionStorage.removeItem("connectln_studio_handoff_pending_focus")
+        } catch {}
+        try {
+          localStorage.removeItem("connectln_studio_handoff_pending_focus")
+        } catch {}
+      }
+      const targetId = getActiveHandoffWorkbookId() || freshWbs[0]?.id || ""
+      if (targetId && freshWbs.some((w) => w.id === targetId)) {
+        setActiveWorkbookId(targetId)
+      } else if (freshWbs[0]?.id) {
+        setActiveWorkbookId(freshWbs[0].id)
+      }
     }
-    const targetId =
-      localStorage.getItem("connectln_studio_active_workbook_id") || freshWbs[0]?.id || ""
-    if (targetId && freshWbs.some((w) => w.id === targetId)) {
-      setActiveWorkbookId(targetId)
-    } else if (freshWbs[0]?.id) {
-      setActiveWorkbookId(freshWbs[0].id)
-    }
+    syncFromHandoff()
+    window.addEventListener("connectln_studio_handoff_updated", syncFromHandoff)
+    return () => window.removeEventListener("connectln_studio_handoff_updated", syncFromHandoff)
   }, [user])
 
   useEffect(() => {

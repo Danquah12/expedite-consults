@@ -78,6 +78,7 @@ import {
 } from "@/lib/connectln-studio-export"
 import {
   DECK_TEMPLATES,
+  getActiveHandoffDeckId,
   getSlideThemeById,
   loadStudioDecks,
   saveStudioDecks,
@@ -325,21 +326,32 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
 
   useEffect(() => {
     if (typeof window === "undefined") return
-    const freshDecks = loadStudioDecks(user)
-    setDecks(freshDecks)
-    const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
-    if (pendingFocus === "slides") {
-      localStorage.removeItem("connectln_studio_handoff_pending_focus")
+    const syncFromHandoff = () => {
+      const freshDecks = loadStudioDecks(user)
+      setDecks(freshDecks)
+      const pendingFocus =
+        sessionStorage.getItem("connectln_studio_handoff_pending_focus") ||
+        localStorage.getItem("connectln_studio_handoff_pending_focus")
+      if (pendingFocus === "slides") {
+        try {
+          sessionStorage.removeItem("connectln_studio_handoff_pending_focus")
+        } catch {}
+        try {
+          localStorage.removeItem("connectln_studio_handoff_pending_focus")
+        } catch {}
+      }
+      const targetId = getActiveHandoffDeckId() || freshDecks[0]?.id || ""
+      if (targetId && freshDecks.some((d) => d.id === targetId)) {
+        setActiveDeckId(targetId)
+        setActiveSlideIndex(0)
+      } else if (freshDecks[0]?.id) {
+        setActiveDeckId(freshDecks[0].id)
+        setActiveSlideIndex(0)
+      }
     }
-    const targetId =
-      localStorage.getItem("connectln_studio_active_deck_id") || freshDecks[0]?.id || ""
-    if (targetId && freshDecks.some((d) => d.id === targetId)) {
-      setActiveDeckId(targetId)
-      setActiveSlideIndex(0)
-    } else if (freshDecks[0]?.id) {
-      setActiveDeckId(freshDecks[0].id)
-      setActiveSlideIndex(0)
-    }
+    syncFromHandoff()
+    window.addEventListener("connectln_studio_handoff_updated", syncFromHandoff)
+    return () => window.removeEventListener("connectln_studio_handoff_updated", syncFromHandoff)
   }, [user])
 
   useEffect(() => {

@@ -149,6 +149,7 @@ import {
 import {
   DEFAULT_DOC_PAGE_SETUP,
   DOC_TEMPLATES,
+  getActiveHandoffDocId,
   loadStudioDocs,
   saveStudioDocs,
   type DocMarginsPreset,
@@ -381,21 +382,32 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
 
   useEffect(() => {
     if (typeof window === "undefined") return
-    const freshDocs = loadStudioDocs(user)
-    setDocs(freshDocs)
-    const pendingFocus = localStorage.getItem("connectln_studio_handoff_pending_focus")
-    const targetId =
-      localStorage.getItem("connectln_studio_active_doc_id") || freshDocs[0]?.id || ""
-    if (pendingFocus === "docs") {
-      localStorage.removeItem("connectln_studio_handoff_pending_focus")
+    const syncFromHandoff = () => {
+      const freshDocs = loadStudioDocs(user)
+      setDocs(freshDocs)
+      const pendingFocus =
+        sessionStorage.getItem("connectln_studio_handoff_pending_focus") ||
+        localStorage.getItem("connectln_studio_handoff_pending_focus")
+      const targetId = getActiveHandoffDocId() || freshDocs[0]?.id || ""
+      if (pendingFocus === "docs") {
+        try {
+          sessionStorage.removeItem("connectln_studio_handoff_pending_focus")
+        } catch {}
+        try {
+          localStorage.removeItem("connectln_studio_handoff_pending_focus")
+        } catch {}
+      }
+      if (targetId && freshDocs.some((d) => d.id === targetId)) {
+        setActiveDocId(targetId)
+        setEditorRevision((r) => r + 1)
+      } else if (freshDocs[0]?.id) {
+        setActiveDocId(freshDocs[0].id)
+        setEditorRevision((r) => r + 1)
+      }
     }
-    if (targetId && freshDocs.some((d) => d.id === targetId)) {
-      setActiveDocId(targetId)
-      setEditorRevision((r) => r + 1)
-    } else if (freshDocs[0]?.id) {
-      setActiveDocId(freshDocs[0].id)
-      setEditorRevision((r) => r + 1)
-    }
+    syncFromHandoff()
+    window.addEventListener("connectln_studio_handoff_updated", syncFromHandoff)
+    return () => window.removeEventListener("connectln_studio_handoff_updated", syncFromHandoff)
   }, [user])
 
   useEffect(() => {

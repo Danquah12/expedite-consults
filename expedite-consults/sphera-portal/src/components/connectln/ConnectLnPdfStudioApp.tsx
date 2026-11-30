@@ -750,6 +750,90 @@ export function ConnectLnPdfStudioApp({
     if (sName || sEmail) {
       setReplyRecipientInput(sEmail ? `${sName || "Sender"} <${sEmail}>` : sName)
     }
+    try {
+      const customSowRaw = window.localStorage.getItem("connectln_active_studio_pdf_v1")
+      if (customSowRaw) {
+        const parsedSow = JSON.parse(customSowRaw)
+        if (parsedSow && parsedSow.id && parsedSow.title) {
+          const customFields: PdfEditableField[] = [
+            {
+              id: `${parsedSow.id}_entity`,
+              label: "Client / Entity Name:",
+              value: parsedSow.entityName || "Enterprise Client",
+              fillablePlaceholder: "Confirm client entity name",
+              fillValue: "",
+            },
+            {
+              id: `${parsedSow.id}_contract`,
+              label: "Engagement & Contract Scope:",
+              value: parsedSow.newEntityName || parsedSow.subtitle || parsedSow.title,
+              fillablePlaceholder: "Confirm contract value & engagement title",
+              fillValue: "",
+            },
+            {
+              id: `${parsedSow.id}_schedule`,
+              label: "Milestone Payment Schedule:",
+              value: parsedSow.officeAddress || "35% Kickoff · 30% Midpoint · 35% Final Report Delivery",
+              fillablePlaceholder: "Confirm milestone schedule",
+              fillValue: "",
+            },
+            ...(Array.isArray(parsedSow.customBlocks)
+              ? parsedSow.customBlocks.map((b: any, i: number) => ({
+                  id: `${parsedSow.id}_blk_${i}`,
+                  label: b.label || `Clause ${i + 1}:`,
+                  value: b.text || "",
+                  fillablePlaceholder: "Click to edit clause",
+                  fillValue: "",
+                }))
+              : []),
+            {
+              id: `${parsedSow.id}_sig_1`,
+              label: "Authorized Client & Provider Signatory:",
+              value: (parsedSow.signerName || currentUserName || "KWESI ASIEDU").toUpperCase(),
+              signatureRole: parsedSow.residentAgent || "Authorized Signatory",
+              isSignatureLine: true,
+              signedBy: parsedSow.isSigned ? parsedSow.signerName || currentUserName : "",
+            },
+          ]
+          const customDoc: PdfStudioDocument = {
+            id: String(parsedSow.id),
+            fileName: String(parsedSow.fileName || "Statement_of_Work.pdf"),
+            shortTabName: String(parsedSow.fileName || parsedSow.title).slice(0, 22),
+            categoryBadge: "Statement of Work · ConnectLn Cloud",
+            partnerBrand: "EXPEDITE CONSULTS, LLC",
+            senderLine: parsedSow.subtitle || "Expedite Consults Guided Setup & Milestone SOW",
+            filingDate: parsedSow.filingDate || new Date().toLocaleString(),
+            acknowledgmentNumber: parsedSow.ackNumber || "EXP-SOW-2026",
+            documentHeaderTitle: String(parsedSow.title),
+            swornStatement:
+              "Certified Statement of Work prepared in ConnectLn Document Cloud for review, editing, and electronic signature.",
+            fields: customFields,
+            executiveSummary: {
+              overview: `${parsedSow.title} — ${parsedSow.newEntityName || parsedSow.subtitle || ""}`,
+              keyEntities: [
+                `Client Organization: ${parsedSow.entityName || "Enterprise Client"}`,
+                `Contract Summary: ${parsedSow.newEntityName || ""}`,
+                `Milestones: ${parsedSow.officeAddress || ""}`,
+              ],
+              criticalDates: [`Prepared: ${parsedSow.filingDate || new Date().toLocaleDateString()}`],
+              actionRequired: "Review clauses, apply electronic signature, or open in ConnectLn Docs.",
+              statusBadge: "Active Statement of Work",
+            },
+            simplifiedResponseGuide: {
+              plainEnglishDigest: [
+                parsedSow.newEntityName || parsedSow.title,
+                parsedSow.officeAddress || "3-Stage Stripe Milestone Agreement (35% / 30% / 35%)",
+              ],
+              whatItMeansForYou: "Sign or open directly in ConnectLn Docs for collaborative editing.",
+              suggestedReplies: INITIAL_PDF_DOCUMENTS[0].simplifiedResponseGuide.suggestedReplies,
+            },
+          }
+          setDocuments((prev) => [customDoc, ...prev.filter((d) => d.id !== customDoc.id)])
+          setActiveDocId(customDoc.id)
+          window.localStorage.removeItem("connectln_active_studio_pdf_v1")
+        }
+      }
+    } catch {}
     if (docTitleParam) {
       const matched = INITIAL_PDF_DOCUMENTS.find(
         (d) =>
@@ -2029,7 +2113,7 @@ export function ConnectLnPdfStudioApp({
       : isMarylandReinstatement
       ? INITIAL_PDF_DOCUMENTS[0].fields.filter((f) => !f.isSignatureLine)
       : extractedLines.length > 0
-      ? extractedLines.slice(0, 8).map((line, idx) => ({
+      ? extractedLines.slice(0, 40).map((line, idx) => ({
           id: `up_ext_${Date.now()}_${idx}`,
           label: `Document Clause ${idx + 1}:`,
           value: line,
@@ -2365,6 +2449,19 @@ export function ConnectLnPdfStudioApp({
           >
             <Printer className="h-3.5 w-3.5" />
           </button>
+
+          {!isRecipientScopedView && (
+            <button
+              type="button"
+              data-testid="pdf-topbar-open-in-docs-btn"
+              onClick={() => handleOpenInConnectLnStudio("connectln_docs")}
+              title="Open this exact PDF document inside ConnectLn Docs editor"
+              className="px-2.5 py-1 rounded-full bg-[#0B5CAD] hover:bg-[#084482] text-white text-[11px] font-extrabold cursor-pointer transition-colors flex items-center gap-1 shadow-2xs"
+            >
+              <FileText className="h-3 w-3" />
+              <span>Open in ConnectLn Docs</span>
+            </button>
+          )}
 
           {!isLockedUrlEnvelope && (
             <button

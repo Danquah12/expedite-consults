@@ -807,6 +807,101 @@ export const DECK_TEMPLATES: DeckTemplateItem[] = [
   },
 ]
 
+interface StudioInMemoryHandoffStore {
+  doc?: StudioDocRecord
+  workbook?: StudioWorkbookRecord
+  deck?: StudioDeckRecord
+  activeDocId?: string
+  activeWorkbookId?: string
+  activeDeckId?: string
+  pendingFocus?: 'docs' | 'sheets' | 'slides' | null
+}
+
+function getHandoffMemStore(): StudioInMemoryHandoffStore {
+  const g = globalThis as unknown as { __connectlnStudioHandoffStore?: StudioInMemoryHandoffStore }
+  if (!g.__connectlnStudioHandoffStore) {
+    g.__connectlnStudioHandoffStore = {}
+  }
+  return g.__connectlnStudioHandoffStore
+}
+
+function safeSetLocalStorage(key: string, value: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(key, value)
+    return
+  } catch {
+    // Evict large non-essential cache keys when localStorage hits the 5MB browser quota
+    try {
+      const evictPrefixes = [
+        'connectin_posts_',
+        'connectin_media_',
+        'connectin_harvester_',
+        'connectin_learning_videos_',
+        'connectln_watch_',
+      ]
+      const keysToRemove: string[] = []
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i)
+        if (k && evictPrefixes.some((p) => k.startsWith(p))) {
+          keysToRemove.push(k)
+        }
+      }
+      for (const k of keysToRemove) {
+        localStorage.removeItem(k)
+      }
+      localStorage.setItem(key, value)
+    } catch {
+      // still full; sessionStorage and in-memory store will carry the handoff
+    }
+  }
+}
+
+export function getActiveHandoffDocId(): string {
+  const mem = getHandoffMemStore()
+  if (mem.activeDocId) return mem.activeDocId
+  if (typeof window === 'undefined') return ''
+  try {
+    return (
+      sessionStorage.getItem('connectln_studio_active_doc_id') ||
+      localStorage.getItem('connectln_studio_active_doc_id') ||
+      ''
+    )
+  } catch {
+    return ''
+  }
+}
+
+export function getActiveHandoffWorkbookId(): string {
+  const mem = getHandoffMemStore()
+  if (mem.activeWorkbookId) return mem.activeWorkbookId
+  if (typeof window === 'undefined') return ''
+  try {
+    return (
+      sessionStorage.getItem('connectln_studio_active_workbook_id') ||
+      localStorage.getItem('connectln_studio_active_workbook_id') ||
+      ''
+    )
+  } catch {
+    return ''
+  }
+}
+
+export function getActiveHandoffDeckId(): string {
+  const mem = getHandoffMemStore()
+  if (mem.activeDeckId) return mem.activeDeckId
+  if (typeof window === 'undefined') return ''
+  try {
+    return (
+      sessionStorage.getItem('connectln_studio_active_deck_id') ||
+      localStorage.getItem('connectln_studio_active_deck_id') ||
+      ''
+    )
+  } catch {
+    return ''
+  }
+}
+
 function normalizeUserStorageKey(user?: { email?: string; id?: string; name?: string } | null): string {
   const email = (user?.email || '').trim().toLowerCase()
   const id = (user?.id || '').trim().toLowerCase()
@@ -817,28 +912,37 @@ function normalizeUserStorageKey(user?: { email?: string; id?: string; name?: st
 function applyHandoffOrdering<T extends { id: string; updatedAt?: string }>(
   list: T[],
   handoffStorageKey: string,
-  activeIdStorageKey: string
+  activeIdStorageKey: string,
+  memItem?: T,
+  memActiveId?: string
 ): T[] {
   if (typeof window === 'undefined') return list
   let items = [...list]
   try {
-    const handoffRaw = localStorage.getItem(handoffStorageKey)
-    if (handoffRaw) {
-      const handoffItem = JSON.parse(handoffRaw) as T
-      if (handoffItem && typeof handoffItem.id === 'string') {
-        const existingIdx = items.findIndex((x) => x.id === handoffItem.id)
-        if (existingIdx === -1) {
-          items = [handoffItem, ...items]
-        } else {
-          const existing = items[existingIdx]
-          const existingTs = Date.parse(existing.updatedAt || '') || 0
-          const handoffTs = Date.parse(handoffItem.updatedAt || '') || 0
-          const winner = handoffTs >= existingTs ? handoffItem : existing
-          items = [winner, ...items.filter((x) => x.id !== handoffItem.id)]
-        }
+    let handoffItem: T | null = memItem || null
+    if (!handoffItem) {
+      const handoffRaw =
+        sessionStorage.getItem(handoffStorageKey) || localStorage.getItem(handoffStorageKey)
+      if (handoffRaw) {
+        handoffItem = JSON.parse(handoffRaw) as T
       }
     }
-    const activeId = localStorage.getItem(activeIdStorageKey)
+    if (handoffItem && typeof handoffItem.id === 'string') {
+      const existingIdx = items.findIndex((x) => x.id === handoffItem!.id)
+      if (existingIdx === -1) {
+        items = [handoffItem, ...items]
+      } else {
+        const existing = items[existingIdx]
+        const existingTs = Date.parse(existing.updatedAt || '') || 0
+        const handoffTs = Date.parse(handoffItem.updatedAt || '') || 0
+        const winner = handoffTs >= existingTs ? handoffItem : existing
+        items = [winner, ...items.filter((x) => x.id !== handoffItem!.id)]
+      }
+    }
+    const activeId =
+      memActiveId ||
+      sessionStorage.getItem(activeIdStorageKey) ||
+      localStorage.getItem(activeIdStorageKey)
     if (activeId) {
       const target = items.find((x) => x.id === activeId)
       if (target) {
@@ -880,7 +984,7 @@ export function loadStudioDocs(user?: { email?: string; id?: string; name?: stri
   if (typeof window === 'undefined') return seedDocs()
   let baseList: StudioDocRecord[] | null = null
   try {
-    const raw = localStorage.getItem(key)
+    const raw = sessionStorage.getItem(key) || localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length > 0) baseList = parsed
@@ -891,16 +995,18 @@ export function loadStudioDocs(user?: { email?: string; id?: string; name?: stri
   if (!baseList) {
     baseList = seedDocs()
   }
+  const mem = getHandoffMemStore()
   const ordered = applyHandoffOrdering(
     baseList,
     'connectln_studio_handoff_doc_v1',
-    'connectln_studio_active_doc_id'
+    'connectln_studio_active_doc_id',
+    mem.doc,
+    mem.activeDocId
   )
   try {
-    localStorage.setItem(key, JSON.stringify(ordered))
-  } catch {
-    // ignore storage quota
-  }
+    sessionStorage.setItem(key, JSON.stringify(ordered))
+  } catch {}
+  safeSetLocalStorage(key, JSON.stringify(ordered))
   return ordered
 }
 
@@ -910,17 +1016,26 @@ export function saveStudioDocs(
 ): void {
   if (typeof window === 'undefined') return
   const key = `connectln_studio_docs_v1:${normalizeUserStorageKey(user)}`
+  const serialized = JSON.stringify(docs)
   try {
-    localStorage.setItem(key, JSON.stringify(docs))
-    const activeId = localStorage.getItem('connectln_studio_active_doc_id')
+    sessionStorage.setItem(key, serialized)
+  } catch {}
+  safeSetLocalStorage(key, serialized)
+  try {
+    const activeId = getActiveHandoffDocId()
     if (activeId) {
       const activeDoc = docs.find((d) => d.id === activeId)
       if (activeDoc) {
-        localStorage.setItem('connectln_studio_handoff_doc_v1', JSON.stringify(activeDoc))
+        getHandoffMemStore().doc = activeDoc
+        const docJson = JSON.stringify(activeDoc)
+        try {
+          sessionStorage.setItem('connectln_studio_handoff_doc_v1', docJson)
+        } catch {}
+        safeSetLocalStorage('connectln_studio_handoff_doc_v1', docJson)
       }
     }
   } catch {
-    // ignore quota exceeded
+    // ignore
   }
   pushStudioModuleCloud(user, 'docs', docs)
 }
@@ -935,6 +1050,8 @@ function mirrorHandoffAcrossAllKeys<T extends { id: string }>(
     `${prefix}${normalizeUserStorageKey(user)}`,
     `${prefix}guest_unauthenticated`,
     `${prefix}guest`,
+    `${prefix}user_self`,
+    `${prefix}usr-kwesi-admin`,
     `${prefix}kwesi@expediteconsults.com`,
     `${prefix}asiedudanquah@gmail.com`,
     `${prefix}kwesi asiedu`,
@@ -958,10 +1075,14 @@ function mirrorHandoffAcrossAllKeys<T extends { id: string }>(
 
   for (const fullKey of candidateKeys) {
     try {
-      const raw = localStorage.getItem(fullKey)
+      const raw = sessionStorage.getItem(fullKey) || localStorage.getItem(fullKey)
       const list: T[] = raw ? JSON.parse(raw) : []
       const next = Array.isArray(list) ? [item, ...list.filter((x) => x.id !== item.id)] : [item]
-      localStorage.setItem(fullKey, JSON.stringify(next))
+      const serialized = JSON.stringify(next)
+      try {
+        sessionStorage.setItem(fullKey, serialized)
+      } catch {}
+      safeSetLocalStorage(fullKey, serialized)
     } catch {
       // ignore
     }
@@ -972,18 +1093,31 @@ export function handoffStudioDoc(
   user: { email?: string; id?: string; name?: string } | null | undefined,
   doc: StudioDocRecord
 ): void {
+  const mem = getHandoffMemStore()
+  mem.doc = doc
+  mem.activeDocId = doc.id
+  mem.pendingFocus = 'docs'
   if (typeof window === 'undefined') return
+  const docJson = JSON.stringify(doc)
   try {
-    localStorage.setItem('connectln_studio_handoff_doc_v1', JSON.stringify(doc))
-    localStorage.setItem('connectln_studio_active_doc_id', doc.id)
-    localStorage.setItem('connectln_studio_handoff_pending_focus', 'docs')
-  } catch {
-    // ignore
-  }
+    sessionStorage.setItem('connectln_studio_handoff_doc_v1', docJson)
+    sessionStorage.setItem('connectln_studio_active_doc_id', doc.id)
+    sessionStorage.setItem('connectln_studio_handoff_pending_focus', 'docs')
+  } catch {}
+  safeSetLocalStorage('connectln_studio_handoff_doc_v1', docJson)
+  safeSetLocalStorage('connectln_studio_active_doc_id', doc.id)
+  safeSetLocalStorage('connectln_studio_handoff_pending_focus', 'docs')
   const existing = loadStudioDocs(user)
   const merged = [doc, ...existing.filter((d) => d.id !== doc.id)]
   mirrorHandoffAcrossAllKeys('connectln_studio_docs_v1:', user, doc)
   pushStudioModuleCloud(user, 'docs', merged, true)
+  try {
+    window.dispatchEvent(
+      new CustomEvent('connectln_studio_handoff_updated', {
+        detail: { module: 'docs', id: doc.id, item: doc },
+      })
+    )
+  } catch {}
 }
 
 export function loadStudioWorkbooks(
@@ -1023,7 +1157,7 @@ export function loadStudioWorkbooks(
   if (typeof window === 'undefined') return seedWorkbooks()
   let baseList: StudioWorkbookRecord[] | null = null
   try {
-    const raw = localStorage.getItem(key)
+    const raw = sessionStorage.getItem(key) || localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length > 0) baseList = parsed
@@ -1034,16 +1168,18 @@ export function loadStudioWorkbooks(
   if (!baseList) {
     baseList = seedWorkbooks()
   }
+  const mem = getHandoffMemStore()
   const ordered = applyHandoffOrdering(
     baseList,
     'connectln_studio_handoff_workbook_v1',
-    'connectln_studio_active_workbook_id'
+    'connectln_studio_active_workbook_id',
+    mem.workbook,
+    mem.activeWorkbookId
   )
   try {
-    localStorage.setItem(key, JSON.stringify(ordered))
-  } catch {
-    // ignore
-  }
+    sessionStorage.setItem(key, JSON.stringify(ordered))
+  } catch {}
+  safeSetLocalStorage(key, JSON.stringify(ordered))
   return ordered
 }
 
@@ -1053,13 +1189,22 @@ export function saveStudioWorkbooks(
 ): void {
   if (typeof window === 'undefined') return
   const key = `connectln_studio_sheets_v1:${normalizeUserStorageKey(user)}`
+  const serialized = JSON.stringify(workbooks)
   try {
-    localStorage.setItem(key, JSON.stringify(workbooks))
-    const activeId = localStorage.getItem('connectln_studio_active_workbook_id')
+    sessionStorage.setItem(key, serialized)
+  } catch {}
+  safeSetLocalStorage(key, serialized)
+  try {
+    const activeId = getActiveHandoffWorkbookId()
     if (activeId) {
       const activeWb = workbooks.find((w) => w.id === activeId)
       if (activeWb) {
-        localStorage.setItem('connectln_studio_handoff_workbook_v1', JSON.stringify(activeWb))
+        getHandoffMemStore().workbook = activeWb
+        const wbJson = JSON.stringify(activeWb)
+        try {
+          sessionStorage.setItem('connectln_studio_handoff_workbook_v1', wbJson)
+        } catch {}
+        safeSetLocalStorage('connectln_studio_handoff_workbook_v1', wbJson)
       }
     }
   } catch {
@@ -1072,18 +1217,31 @@ export function handoffStudioWorkbook(
   user: { email?: string; id?: string; name?: string } | null | undefined,
   workbook: StudioWorkbookRecord
 ): void {
+  const mem = getHandoffMemStore()
+  mem.workbook = workbook
+  mem.activeWorkbookId = workbook.id
+  mem.pendingFocus = 'sheets'
   if (typeof window === 'undefined') return
+  const wbJson = JSON.stringify(workbook)
   try {
-    localStorage.setItem('connectln_studio_handoff_workbook_v1', JSON.stringify(workbook))
-    localStorage.setItem('connectln_studio_active_workbook_id', workbook.id)
-    localStorage.setItem('connectln_studio_handoff_pending_focus', 'sheets')
-  } catch {
-    // ignore
-  }
+    sessionStorage.setItem('connectln_studio_handoff_workbook_v1', wbJson)
+    sessionStorage.setItem('connectln_studio_active_workbook_id', workbook.id)
+    sessionStorage.setItem('connectln_studio_handoff_pending_focus', 'sheets')
+  } catch {}
+  safeSetLocalStorage('connectln_studio_handoff_workbook_v1', wbJson)
+  safeSetLocalStorage('connectln_studio_active_workbook_id', workbook.id)
+  safeSetLocalStorage('connectln_studio_handoff_pending_focus', 'sheets')
   const existing = loadStudioWorkbooks(user)
   const merged = [workbook, ...existing.filter((w) => w.id !== workbook.id)]
   mirrorHandoffAcrossAllKeys('connectln_studio_sheets_v1:', user, workbook)
   pushStudioModuleCloud(user, 'workbooks', merged, true)
+  try {
+    window.dispatchEvent(
+      new CustomEvent('connectln_studio_handoff_updated', {
+        detail: { module: 'sheets', id: workbook.id, item: workbook },
+      })
+    )
+  } catch {}
 }
 
 export function loadStudioDecks(
@@ -1119,7 +1277,7 @@ export function loadStudioDecks(
   if (typeof window === 'undefined') return seedDecks()
   let baseList: StudioDeckRecord[] | null = null
   try {
-    const raw = localStorage.getItem(key)
+    const raw = sessionStorage.getItem(key) || localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length > 0) baseList = parsed
@@ -1130,16 +1288,18 @@ export function loadStudioDecks(
   if (!baseList) {
     baseList = seedDecks()
   }
+  const mem = getHandoffMemStore()
   const ordered = applyHandoffOrdering(
     baseList,
     'connectln_studio_handoff_deck_v1',
-    'connectln_studio_active_deck_id'
+    'connectln_studio_active_deck_id',
+    mem.deck,
+    mem.activeDeckId
   )
   try {
-    localStorage.setItem(key, JSON.stringify(ordered))
-  } catch {
-    // ignore
-  }
+    sessionStorage.setItem(key, JSON.stringify(ordered))
+  } catch {}
+  safeSetLocalStorage(key, JSON.stringify(ordered))
   return ordered
 }
 
@@ -1149,13 +1309,22 @@ export function saveStudioDecks(
 ): void {
   if (typeof window === 'undefined') return
   const key = `connectln_studio_slides_v1:${normalizeUserStorageKey(user)}`
+  const serialized = JSON.stringify(decks)
   try {
-    localStorage.setItem(key, JSON.stringify(decks))
-    const activeId = localStorage.getItem('connectln_studio_active_deck_id')
+    sessionStorage.setItem(key, serialized)
+  } catch {}
+  safeSetLocalStorage(key, serialized)
+  try {
+    const activeId = getActiveHandoffDeckId()
     if (activeId) {
       const activeDeck = decks.find((d) => d.id === activeId)
       if (activeDeck) {
-        localStorage.setItem('connectln_studio_handoff_deck_v1', JSON.stringify(activeDeck))
+        getHandoffMemStore().deck = activeDeck
+        const deckJson = JSON.stringify(activeDeck)
+        try {
+          sessionStorage.setItem('connectln_studio_handoff_deck_v1', deckJson)
+        } catch {}
+        safeSetLocalStorage('connectln_studio_handoff_deck_v1', deckJson)
       }
     }
   } catch {
@@ -1168,16 +1337,29 @@ export function handoffStudioDeck(
   user: { email?: string; id?: string; name?: string } | null | undefined,
   deck: StudioDeckRecord
 ): void {
+  const mem = getHandoffMemStore()
+  mem.deck = deck
+  mem.activeDeckId = deck.id
+  mem.pendingFocus = 'slides'
   if (typeof window === 'undefined') return
+  const deckJson = JSON.stringify(deck)
   try {
-    localStorage.setItem('connectln_studio_handoff_deck_v1', JSON.stringify(deck))
-    localStorage.setItem('connectln_studio_active_deck_id', deck.id)
-    localStorage.setItem('connectln_studio_handoff_pending_focus', 'slides')
-  } catch {
-    // ignore
-  }
+    sessionStorage.setItem('connectln_studio_handoff_deck_v1', deckJson)
+    sessionStorage.setItem('connectln_studio_active_deck_id', deck.id)
+    sessionStorage.setItem('connectln_studio_handoff_pending_focus', 'slides')
+  } catch {}
+  safeSetLocalStorage('connectln_studio_handoff_deck_v1', deckJson)
+  safeSetLocalStorage('connectln_studio_active_deck_id', deck.id)
+  safeSetLocalStorage('connectln_studio_handoff_pending_focus', 'slides')
   const existing = loadStudioDecks(user)
   const merged = [deck, ...existing.filter((d) => d.id !== deck.id)]
   mirrorHandoffAcrossAllKeys('connectln_studio_slides_v1:', user, deck)
   pushStudioModuleCloud(user, 'decks', merged, true)
+  try {
+    window.dispatchEvent(
+      new CustomEvent('connectln_studio_handoff_updated', {
+        detail: { module: 'slides', id: deck.id, item: deck },
+      })
+    )
+  } catch {}
 }
