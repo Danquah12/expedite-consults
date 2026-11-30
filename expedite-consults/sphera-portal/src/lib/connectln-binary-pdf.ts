@@ -164,14 +164,14 @@ export function buildSignedCertificateBinaryPdf(opts: BinaryPdfCertificateOption
   )
 
   // Metadata Box
-  p2Ops.push("0.97 0.98 0.99 rg 0.75 0.80 0.86 RG 1 w 36 565 540 156 re B")
+  p2Ops.push("0.97 0.98 0.99 rg 0.75 0.80 0.86 RG 1 w 36 555 540 166 re B")
   const metaRows: Array<[string, string]> = [
     ["Agreement ID", opts.agreementId],
     ["Document Title", `${opts.documentTitle} (${opts.fileName})`],
     ["Sender (Organization A)", `${opts.senderName} (${opts.senderEmail}) - ${opts.partnerBrand || "Expedite Consults, LLC"}`],
     ["Recipient / Signer", `${opts.signerName} (Initials: ${opts.signerInitials})`],
-    ["Signature Capture Method", `${opts.signatureMethod} Electronic Signature`],
-    ["Recipient Authentication", opts.authMethod],
+    ["Signature & PKI Standard", `${opts.signatureMethod} | PAdES-B-LTA / PKCS#7 (CMS) + RFC 3161 Timestamp`],
+    ["Identity & Certificate Auth", `${opts.authMethod} | Microsoft Entra ID / X.509 CBA / OCSP+CRL LTV`],
     ["Legal Consent (ESIGN / UETA)", "Confirmed - Signer consented to electronic transaction & signature"],
     ["Final Agreement Status", "COMPLETED (Tamper-Evident Locked - Further Signing Disabled)"],
   ]

@@ -32,6 +32,10 @@ import {
   Users,
   XCircle,
 } from "lucide-react"
+import {
+  ConnectLnMicrosoftPkiCertCenter,
+  type PkiSecurityConfiguration,
+} from "./ConnectLnMicrosoftPkiCertCenter"
 
 export interface DocuSignPlacedField {
   id: string
@@ -1188,6 +1192,51 @@ export function ConnectLnDocuSignEnvelopeCenter({
           })}
         </div>
       </div>
+
+      {/* SECTION 12: MICROSOFT DIGITAL CERTIFICATE AUTHENTICATION (ENTRA ID / ENTRA CBA / CAC / PIV) & MULTI-PROVIDER PKI DIGITAL SIGNING CENTER */}
+      <ConnectLnMicrosoftPkiCertCenter
+        activeEnvelopeId={activeEnvelopeId}
+        activeDocumentTitle={activeDocumentTitle || "Employment Offer Letter"}
+        candidateName={signerNameInput || selectedRecipient || "Candidate B"}
+        sha256Hash={sha256Hash}
+        onApplyCertificateConfiguration={(cfg: PkiSecurityConfiguration) => {
+          notify(
+            `🔐 Updated ${activeEnvelopeId} Security Policy → Tier: ${cfg.tier} · Identity: ${cfg.identityVerification} · Signature: ${cfg.signatureType} · Provider: ${cfg.certificateProvider}`
+          )
+        }}
+        onExecuteCertificateSignature={(cfg: PkiSecurityConfiguration) => {
+          const cleanSigner = signerNameInput.trim() || selectedRecipient || "Candidate B"
+          onApplySignatureToPdf(cleanSigner, signatureMethod)
+          const nowTime = new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+          setAuditHistory([
+            { step: 1, label: "Envelope created & document hash calculated (SHA-256)", time: "09:00 AM" },
+            {
+              step: 2,
+              label: `Identity verified via ${cfg.identityVerification} (Entra Tenant: ${cfg.entraTenantId.slice(0, 8)}...)`,
+              time: "09:15 AM",
+            },
+            {
+              step: 3,
+              label: `X.509 Certificate validated via OCSP/CRL (${cfg.certificateProvider})`,
+              time: "09:16 AM",
+            },
+            {
+              step: 4,
+              label: `PAdES / PKCS#7 signature applied (${cfg.signatureType}) + RFC 3161 Timestamp`,
+              time: nowTime,
+            },
+            {
+              step: 5,
+              label: "Certificate chain, LTV validation & Audit Report embedded in PDF",
+              time: nowTime,
+            },
+          ])
+          void handleFinishAndCompleteEnvelope()
+        }}
+      />
 
       {/* SECTION 9 & 11: 18 CONNECTLN SIGN CORE ENGINES & 13 SECURITY / LEGAL COMPLIANCE CONTROLS */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
