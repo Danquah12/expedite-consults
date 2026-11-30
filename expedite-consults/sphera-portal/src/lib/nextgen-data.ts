@@ -411,6 +411,21 @@ export const flagshipProductsData: FlagshipProduct[] = [
     highlights: ['68 DC/MD/VA Restaurants', 'Instant ZIP delivery lookup', 'Real-time cart & split payments', 'eBay C2C sync']
   },
   {
+    id: 'prod_expedite_career_portal',
+    name: 'Expedite Career Matrix Portal',
+    tagline: 'High-Impact Tech, Defense Bounties, Cleared Careers & Verified Skill Passport',
+    description: 'Official Expedite Consults Career Matrix (https://portal.expediteconsults.com/career) — instant AI algorithmic matching with 90%+ clearance compatibility, 98% Skill Passport Match Score, and 1-click encrypted talent escrow applications.',
+    icon: '💼',
+    coverImage: 'https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=1200&auto=format&fit=crop&q=80',
+    badge: '💼 Career Matrix · Live',
+    category: 'Career & Professional',
+    priceDisplay: '$149 / mo',
+    url: 'https://portal.expediteconsults.com/career',
+    isOnline: true,
+    featured: true,
+    highlights: ['Cryptographically Verified Skill Passport (98% Match)', 'TS/SCI, Secret & Public Trust Cleared Bounties', '1-Click Encrypted Direct Talent Escrow', 'Full-Time, Contract & Defense Bounty Roles']
+  },
+  {
     id: 'prod_4',
     name: 'CareerOrbit Suite',
     tagline: '44-Tool Enterprise Career & ATS Mobility Suite',
@@ -637,7 +652,8 @@ export const spheraAppsData: SpheraMicroApp[] = [
   { id: 'sph_21', name: 'Recipe Hub', tagline: 'Share & discover culinary recipes', icon: '🍽', category: 'Social & Community (SPHERA Social)', url: 'https://sphera-social.vercel.app/?tool=recipehub', status: 'Available' },
   { id: 'sph_22', name: 'Fitness', tagline: 'Workout community & health tracking', icon: '💪', category: 'Social & Community (SPHERA Social)', url: 'https://sphera-social.vercel.app/?tool=fitness', status: 'Available' },
 
-  // 💼 CAREER & PROFESSIONAL (CAREERORBIT - 44 apps)
+  // 💼 CAREER & PROFESSIONAL (CAREERORBIT - 45 apps)
+  { id: 'sph_career_matrix_portal', name: 'Expedite Career Matrix Portal', tagline: 'High-impact tech, defense bounties, cleared careers & 98% Skill Passport', icon: '💼', badge: 'LIVE', category: 'Career & Professional (CareerOrbit)', url: 'https://portal.expediteconsults.com/career', status: 'Live' },
   { id: 'sph_23', name: 'CareerOrbit', tagline: 'Job search, orbit matching & applications', icon: '🚀', badge: 'HOT', category: 'Career & Professional (CareerOrbit)', url: 'https://careerorbit-standalone.vercel.app/?tool=careerorbit', status: 'Available' },
   { id: 'sph_24', name: 'Elevate', tagline: 'Learning & skill development courses', icon: '⚡', badge: 'PRO', category: 'Career & Professional (CareerOrbit)', url: 'https://careerorbit-standalone.vercel.app/?tool=elevate', status: 'Available' },
   { id: 'sph_25', name: 'Orbit Resume', tagline: 'AI resume builder with 4 modern templates', icon: '📋', category: 'Career & Professional (CareerOrbit)', url: 'https://careerorbit-standalone.vercel.app/?tool=resume', status: 'Available' },

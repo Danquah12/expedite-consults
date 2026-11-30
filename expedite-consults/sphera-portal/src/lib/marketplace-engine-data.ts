@@ -110,6 +110,111 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
   ...getAccumulatedDailyMarketProducts(),
   // ================= FEATURED CLOUD PLATFORMS & UTILITIES =================
   {
+    id: 'prod_expedite_career_matrix_portal',
+    name: 'Expedite Consults — Career Matrix & Cleared Talent Portal',
+    tagline: 'High-Impact Tech, Defense Bounties, Cleared Careers (TS/SCI, Secret, Public Trust) & Cryptographically Verified Skill Passport',
+    category: 'Enterprise Solutions',
+    subCategory: 'Enterprise software',
+    icon: '💼',
+    badge: '🚀 Featured · Career Matrix',
+    rating: 5.0,
+    reviewsCount: 384,
+    activeUsersCount: '19,400+ Cleared & Enterprise Engineers',
+    pricing: {
+      displayPrice: '$149',
+      billingPeriod: 'per month / talent seat',
+      hasFreeTrial: true,
+      trialDays: 14
+    },
+    vendor: {
+      name: 'Expedite Consults',
+      logo: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&auto=format&fit=crop&q=80',
+      isVerified: true,
+      isFellow: true
+    },
+    overview: 'Official Expedite Consults Career Matrix & Cleared Talent Portal (https://portal.expediteconsults.com/career). Delivers instant AI algorithmic matching with 90%+ clearance compatibility (TS/SCI Polygraph, Secret, Public Trust, Unclassified), cryptographically verified Skill Passports (98% Top 1% Candidate scoring), high-impact cybersecurity & AI engineering roles, defense contract bounties, and 1-click encrypted direct talent escrow applications.',
+    features: [
+      { title: 'Cryptographically Verified Skill Passport', desc: 'Real-time 98% Skill Passport match scoring across Zero-Trust Architecture, FIDO2 Passkeys, Next.js 16, LLM Agents, and AppSec with 1-click Passport export.' },
+      { title: 'Cleared Careers & Defense Contract Bounties', desc: 'Curated Full-Time, Contract Bounty, and Remote roles with TS/SCI Polygraph, Secret Required, Public Trust, and Unclassified clearance filtering.' },
+      { title: '1-Click Encrypted Direct Talent Escrow', desc: 'Verified direct talent escrow pipeline connecting defense primes, federal integrators, and enterprise engineering teams with 1-Click Easy Apply.' }
+    ],
+    screenshots: ['https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=800&auto=format&fit=crop&q=80'],
+    demoUrl: 'https://portal.expediteconsults.com/career',
+    liveUrl: 'https://portal.expediteconsults.com/career',
+    isVercelLive: true,
+    isLaunchpadDeployed: true,
+    launchpadCategory: 'career',
+    architecture: {
+      title: 'Zero-Trust Cleared Talent & Skill Passport Engine',
+      summary: 'Cryptographically signed candidate skill attestation combined with deterministic clearance compatibility matching and direct talent escrow.',
+      layers: ['Skill Passport Attestation Layer', 'AI Clearance & Role Match Engine (90%+ Precision)', 'Verified Direct Talent Escrow Gateway'],
+      latency: '< 18ms Match Evaluation',
+      dataPrivacy: 'Zero-Trust RBAC, SOC 2 Type II & FedRAMP High Ready'
+    },
+    integrations: ['ConnectLn Jobs', 'ConnectLn Forge Sign (DocuSign Offer Letters)', 'ConnectLn Recruitment Boards', 'GitHub', 'LinkedIn', 'Workday', 'Greenhouse'],
+    security: {
+      compliance: ['SOC 2 Type II', 'NIST 800-53 Rev 5', 'DoD 8570 / 8140 Aligned', 'GDPR / CCPA'],
+      encryption: 'TLS 1.3 + AES-256-GCM Skill Passport Signing',
+      isolation: 'Cleared Enclave Tenant Isolation'
+    },
+    pricingTiers: [
+      {
+        name: 'Candidate Skill Passport',
+        price: '$0',
+        period: 'free forever',
+        description: 'For engineers, cybersecurity specialists, and cleared professionals.',
+        features: ['Verified Skill Passport & 98% Match Meter', '1-Click Easy Apply to Full-Time & Bounty Roles', 'Exportable Cryptographic Skill Passport'],
+        ctaText: 'Launch Career Portal'
+      },
+      {
+        name: 'Enterprise Recruiter & Bounty Desk',
+        price: '$149',
+        period: 'per month',
+        description: 'For hiring managers, defense contractors, and technical recruiters.',
+        features: ['Unlimited Cleared & Unclassified Role Postings', 'Direct Talent Escrow & Bounty Dispatch', '90%+ AI Algorithmic Candidate Matching', 'Auto-Sync with ConnectLn Forge Sign Offer Envelopes'],
+        recommended: true,
+        ctaText: 'Start 14-Day Free Trial'
+      },
+      {
+        name: 'Federal & Defense Prime Enclave',
+        price: '$499',
+        period: 'per month',
+        description: 'Dedicated cleared talent pipeline for federal agencies and prime contractors.',
+        features: ['TS/SCI & Secret Clearance Compatibility Verification', 'Dedicated Talent Escrow & SLA Onboarding', 'Custom ATS & HRIS Bidirectional Integration'],
+        ctaText: 'Deploy Federal Talent Enclave'
+      }
+    ],
+    reviews: [
+      {
+        author: 'Marcus Vance',
+        role: 'VP of Federal Cyber Operations',
+        company: 'Apex Defense Systems',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
+        rating: 5,
+        text: 'The Career Matrix at portal.expediteconsults.com/career cut our TS/SCI and AppSec bounty hiring cycle from 45 days down to 6 days with verified Skill Passports.',
+        date: '2 days ago'
+      }
+    ],
+    documentation: {
+      quickstart: 'Open https://portal.expediteconsults.com/career to view your 98% Skill Passport Match Score, filter by All Roles, Full-Time, Contract, Defense Bounty, or Remote, and dispatch 1-Click Easy Apply via Verified Direct Talent Escrow.',
+      apiEndpoints: ['GET /api/career/bounties', 'POST /api/career/passport/verify', 'POST /api/career/escrow/apply'],
+      sdkSupport: ['TypeScript / Next.js', 'REST API', 'ConnectLn Forge Webhooks']
+    },
+    caseStudies: [
+      {
+        customer: 'Expedite Federal Systems',
+        logo: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&auto=format&fit=crop&q=80',
+        headline: 'Filled 14 Cleared Cybersecurity & AI Architecture Roles in 3 Weeks',
+        results: ['98% Skill Passport Match Accuracy', '74% faster time-to-offer with Direct Talent Escrow', 'Zero recruiter agency markup fees']
+      }
+    ],
+    support: {
+      sla: '99.99% Enterprise Uptime SLA',
+      channel: '24/7 Talent Escrow & Cleared Onboarding Desk',
+      responseHours: '< 1 Hour Priority Response'
+    }
+  },
+  {
     id: 'prod_expedite_ecosystem_launchpad',
     name: 'Expedite Consults — Digital Ecosystem Launchpad (67+ Platforms)',
     tagline: 'Direct single-click gateway across 67+ platforms: Autonomous AST Defense, Expedite Strike 2026, Ægis SOC, TruePlace™ Housing Credit & Real Estate, and Campus OS',

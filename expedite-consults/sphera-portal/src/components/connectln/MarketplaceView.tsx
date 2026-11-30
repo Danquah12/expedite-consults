@@ -1136,6 +1136,11 @@ export function MarketplaceView({
             <div className="flex flex-wrap gap-1.5">
               {[
                 {
+                  label: "Pitch Expedite Career Matrix (/career)",
+                  productId: "prod_expedite_career_matrix_portal",
+                  q: "Pitch the Expedite Consults Career Matrix & Cleared Talent Portal (https://portal.expediteconsults.com/career) — explain its Verified Skill Passport, TS/SCI & defense bounties, and direct talent escrow."
+                },
+                {
                   label: "Pitch DSTRIKE & Noctis Threat Prediction",
                   productId: "prod_dstrike_noctis_platform",
                   q: "Pitch DSTRIKE and Noctis Threat Prediction — explain everything it does, features, compliance, and ROI."
@@ -1190,7 +1195,7 @@ export function MarketplaceView({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded-md bg-[#EFE8DA] text-[#5E3119] border border-[#D8CEBE] dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-                Categorized Flagship Platforms (15 Live Cards)
+                Categorized Flagship Platforms (16 Live Cards)
               </span>
               <span className="text-xs text-[#78716C] dark:text-zinc-400">
                 Every platform organized into dedicated cards with direct launch buttons
@@ -1203,7 +1208,7 @@ export function MarketplaceView({
                   onClick={() => setShowFlagshipInSolutions(!showFlagshipInSolutions)}
                   className="rounded-lg bg-[#EFE8DA] dark:bg-zinc-800 hover:bg-[#E5DEC9] dark:hover:bg-zinc-700 text-[#292521] dark:text-zinc-300 px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors"
                 >
-                  {showFlagshipInSolutions ? '▲ Hide 15 Flagship Cards' : '▼ Show 15 Flagship Cards'}
+                  {showFlagshipInSolutions ? '▲ Hide 16 Flagship Cards' : '▼ Show 16 Flagship Cards'}
                 </button>
               )}
               {selectedSubCategory !== 'All' && (
@@ -1220,6 +1225,72 @@ export function MarketplaceView({
 
           {(selectedMainCategory !== 'Solutions' || showFlagshipInSolutions) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* Flagship 0: Expedite Consults — Career Matrix & Cleared Talent Portal (/career) */}
+            <div
+              data-testid="market-flagship-expedite-career-portal"
+              className="rounded-xl border border-cyan-300 dark:border-cyan-800/70 bg-gradient-to-br from-[#FBF8F3] to-cyan-50/70 dark:from-zinc-900 dark:to-cyan-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-cyan-600/60 hover:shadow-md transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="rounded-md bg-cyan-100 text-cyan-900 border border-cyan-200 dark:bg-cyan-950 dark:text-cyan-300 dark:border-cyan-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                    💼 Career Matrix Portal
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
+                    Skill Passport · 98%
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
+                    Expedite Career Matrix &amp; Cleared Talent Portal
+                  </h3>
+                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    High-impact tech, defense bounties, TS/SCI &amp; Secret cleared careers with cryptographically verified Skill Passports &amp; 1-click talent escrow.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="market-flagship-career-open-here-btn"
+                    onClick={() =>
+                      setEmbeddedMarketApp({
+                        title: 'Expedite Consults — Career Matrix & Cleared Talent Portal',
+                        subtitle: 'https://portal.expediteconsults.com/career',
+                        url: 'https://portal.expediteconsults.com/career',
+                      })
+                    }
+                    className="rounded-lg border border-cyan-600/40 bg-white dark:bg-zinc-900 hover:bg-cyan-50 dark:hover:bg-zinc-800 px-2 py-1 text-[11px] font-bold text-cyan-800 dark:text-cyan-300 cursor-pointer"
+                  >
+                    Open Here
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      fetchNoctisMarketplaceSalesAgent({
+                        productId: 'prod_expedite_career_matrix_portal',
+                        question: 'Pitch the Expedite Consults Career Matrix & Cleared Talent Portal (https://portal.expediteconsults.com/career) — explain its Skill Passport, TS/SCI bounties, and talent escrow.',
+                        scrollToHub: true
+                      })
+                    }
+                    className="text-[11px] font-semibold text-[#57534E] hover:text-[#292521] dark:text-zinc-400 dark:hover:text-zinc-200 hover:underline cursor-pointer"
+                  >
+                    Ask Noctis
+                  </button>
+                </div>
+                <a
+                  href="https://portal.expediteconsults.com/career"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="market-flagship-career-launch-link"
+                  style={{ color: '#FBF8F3' }}
+                  className="rounded-lg bg-cyan-700 hover:bg-cyan-800 text-[#FBF8F3] px-2.5 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                >
+                  <span>Career Portal ↗</span>
+                </a>
+              </div>
+            </div>
+
             {/* Flagship 1: 17-Ransomware Blast Radius & Recovery Platform */}
             <div
               data-testid="market-flagship-17-ransomware"
