@@ -16,6 +16,18 @@ export interface BoardChecklistItem {
   done: boolean
 }
 
+export interface BoardChangeRequestRecord {
+  rfcCode: string
+  changeType: 'Standard Pre-Approved' | 'Normal CAB Review' | 'Emergency Hotfix'
+  riskLevel: 'Low' | 'Moderate' | 'High — Maintenance Window'
+  resolutionPlan: string
+  rollbackPlan: string
+  approver: string
+  cabStatus: 'Pending CAB Review' | 'CAB Approved' | 'Implemented & Verified'
+  maintenanceWindow: string
+  submittedAt: string
+}
+
 export interface BoardTaskCard {
   id: string
   code: string
@@ -32,6 +44,12 @@ export interface BoardTaskCard {
   billable: boolean
   tags: string[]
   checklist: BoardChecklistItem[]
+  itemKind?: 'task' | 'ticket' | 'change_request'
+  affectedSystem?: string
+  reporter?: string
+  rootCause?: string
+  linkedTicketCode?: string
+  changeRequest?: BoardChangeRequestRecord
   createdAt: string
   updatedAt: string
 }
@@ -470,6 +488,81 @@ export const BOARD_TEMPLATES: BoardTemplateItem[] = [
       },
     ],
   },
+  {
+    id: 'itsm-ticketing-change-request',
+    name: 'Incident Ticketing & Change Request (CAB) Board',
+    category: 'ITSM, Ticketing & Change Control',
+    description:
+      'End-to-end issue ticketing pipeline connected to Change Request (RFC) resolution plans, rollback guardrails, and CAB approvals.',
+    columns: [
+      { id: 'col_backlog', title: 'Ticket Intake & Triage', colorHex: '#E11D48' },
+      { id: 'col_active', title: 'Root-Cause & RFC Prep', colorHex: '#0B5CAD', wipLimit: 5 },
+      { id: 'col_review', title: 'Change Request (CAB Review)', colorHex: '#6D28D9' },
+      { id: 'col_done', title: 'Resolved & Verified', colorHex: '#107C41' },
+    ],
+    tasks: [
+      {
+        code: 'INC-2026-101',
+        columnId: 'col_review',
+        title: 'Production Webhook Latency Spike on Payment Gateway',
+        description:
+          'P1 Incident: Elevated latency observed during peak checkout webhook bursts. Linked to Change Request RFC-2026-501 for worker pool auto-scaling.',
+        priority: 'urgent',
+        assignee: 'Kwesi Asiedu',
+        dueDate: '2026-12-02',
+        estimatedHours: 6,
+        loggedHours: 4.5,
+        hourlyRate: 195,
+        billable: true,
+        tags: ['Ticket', 'RFC-2026-501', 'ConnectLn Forge'],
+        itemKind: 'ticket',
+        affectedSystem: 'ConnectLn Market & Stripe Webhook Gateway',
+        reporter: 'OpsPulse Telemetry Monitor',
+        rootCause: 'Single-concurrency webhook consumer pool saturated above 250 req/s.',
+        changeRequest: {
+          rfcCode: 'RFC-2026-501',
+          changeType: 'Emergency Hotfix',
+          riskLevel: 'Moderate',
+          resolutionPlan:
+            'Increase serverless concurrency pool to 16 workers and enable idempotent Redis queue buffering.',
+          rollbackPlan:
+            'Revert worker concurrency flag in Forge Governance to baseline v1.4 within 60 seconds.',
+          approver: 'Kwesi Asiedu (CAB Chair)',
+          cabStatus: 'CAB Approved',
+          maintenanceWindow: '2026-12-01 22:00 EST',
+          submittedAt: '2026-11-29T18:30:00.000Z',
+        },
+        checklist: [
+          { id: 'inc1', text: 'Root cause isolated in OpsPulse logs', done: true },
+          { id: 'inc2', text: '[RFC-2026-501] Change Request & Rollback Plan submitted', done: true },
+          { id: 'inc3', text: '[RFC-2026-501] Post-change verification & ticket closure', done: false },
+        ],
+      },
+      {
+        code: 'INC-2026-102',
+        columnId: 'col_active',
+        title: 'SSO SAML Certificate Rotation Required Before Expiry',
+        description:
+          'Enterprise tenant IdP signing certificate expires in 7 days. Requires Change Request (RFC) to rotate metadata without downtime.',
+        priority: 'high',
+        assignee: 'Security Operations',
+        dueDate: '2026-12-04',
+        estimatedHours: 4,
+        loggedHours: 1.5,
+        hourlyRate: 185,
+        billable: true,
+        tags: ['Ticket', 'Security', 'Needs RFC'],
+        itemKind: 'ticket',
+        affectedSystem: 'ConnectLn Shield & Enterprise SSO',
+        reporter: 'Security Lead',
+        rootCause: 'Annual X.509 SAML signing certificate rotation schedule.',
+        checklist: [
+          { id: 'inc4', text: 'Stage secondary X.509 certificate in staging', done: true },
+          { id: 'inc5', text: 'Submit Change Request (RFC) for production cutover', done: false },
+        ],
+      },
+    ],
+  },
 ]
 
 function normalizeUserStorageKey(user?: { email?: string; id?: string; name?: string } | null): string {
@@ -504,8 +597,11 @@ export function loadBoards(
     updatedAt: nowIso,
   })
 
+  const itsmTemplate = BOARD_TEMPLATES.find((t) => t.id === 'itsm-ticketing-change-request') || BOARD_TEMPLATES[0]
+
   const seed = (): BoardRecord[] => [
     instantiate(BOARD_TEMPLATES[0], 'brd-starter-sprint', 'CLN-BRD-2026-6102', true),
+    instantiate(itsmTemplate, 'brd-starter-itsm-rfc', 'CLN-BRD-2026-7410', true),
     instantiate(BOARD_TEMPLATES[1], 'brd-starter-trades', 'CLN-BRD-2026-6108', false),
   ]
 
@@ -514,7 +610,14 @@ export function loadBoards(
     const raw = localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const hasItsm = parsed.some((b: any) => b.id === 'brd-starter-itsm-rfc' || /ticketing|change request/i.test(b.title || ''))
+        if (!hasItsm) {
+          const itsmBoard = instantiate(itsmTemplate, 'brd-starter-itsm-rfc', 'CLN-BRD-2026-7410', true)
+          return [parsed[0], itsmBoard, ...parsed.slice(1)]
+        }
+        return parsed
+      }
     }
   } catch {
     // Fallback

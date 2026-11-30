@@ -324,6 +324,37 @@ export const FORM_TEMPLATES: FormTemplateItem[] = [
       { id: 'v_w9', label: 'W-9 / Tax Registration Uploaded & Verified', type: 'checkbox', required: true },
     ],
   },
+  {
+    id: 'change-request-rfc',
+    name: 'Engineering Change Request (RFC) & Ticket Resolution Form',
+    category: 'ITSM, Ticketing & Change Control',
+    description:
+      'Submit a structured Change Request (RFC) linked to an open Incident Ticket with implementation steps, rollback guardrails, and CAB sign-off.',
+    fields: [
+      { id: 'rfc_ticket', label: 'Linked Incident Ticket Code (e.g. INC-2026-101 / TASK-102)', type: 'short_text', required: true, placeholder: 'INC-2026-101' },
+      { id: 'rfc_title', label: 'Change Request Summary & Resolution Title', type: 'short_text', required: true, placeholder: 'Auto-scale webhook concurrency & enable Redis queue buffer' },
+      { id: 'rfc_type', label: 'Change Classification', type: 'select', required: true, options: ['Standard Pre-Approved', 'Normal CAB Review', 'Emergency Hotfix'] },
+      { id: 'rfc_risk', label: 'Impact & Risk Assessment', type: 'select', required: true, options: ['Low', 'Moderate', 'High — Maintenance Window'] },
+      { id: 'rfc_plan', label: 'Step-by-Step Resolution & Implementation Plan', type: 'long_text', required: true, placeholder: 'Detail the exact configuration or code changes to resolve the ticket...' },
+      { id: 'rfc_rollback', label: 'Rollback / Backout Safety Plan', type: 'long_text', required: true, placeholder: 'How to revert within 60 seconds if post-change checks fail...' },
+      { id: 'rfc_window', label: 'Target Implementation Date', type: 'date', required: true },
+      { id: 'rfc_cab_ok', label: 'Confirm rollback plan tested and ready for ConnectLn Boards CAB routing', type: 'checkbox', required: true },
+    ],
+  },
+  {
+    id: 'incident-ticket-intake',
+    name: 'IT & Platform Incident Ticket Intake Form',
+    category: 'ITSM, Ticketing & Change Control',
+    description:
+      'Log a production incident, defect, or service disruption and route directly into ConnectLn Boards for triage and Change Request resolution.',
+    fields: [
+      { id: 'inc_title', label: 'Issue / Incident Summary', type: 'short_text', required: true, placeholder: 'API gateway timeout on high-concurrency burst' },
+      { id: 'inc_system', label: 'Affected Platform or Service', type: 'select', required: true, options: ['ConnectLn Forge', '17 Ransomware Recovery', '15 Threat Modeling', 'VeritasLens Forensics', 'ConnectLn Market & Stripe', 'ConnectLn PDF Studio & E-Sign', 'Bazaar Business'] },
+      { id: 'inc_severity', label: 'Severity / Priority Level', type: 'select', required: true, options: ['Urgent (P1 Critical)', 'High (P2 Major)', 'Medium (P3 Standard)', 'Low (P4 Minor)'] },
+      { id: 'inc_details', label: 'Symptoms, Logs & Reproduction Steps', type: 'long_text', required: true, placeholder: 'Describe observed error codes, impact, and steps...' },
+      { id: 'inc_email', label: 'Reporter Contact Email', type: 'email', required: true, placeholder: 'asiedudanquah@gmail.com' },
+    ],
+  },
 ]
 
 function normalizeUserStorageKey(user?: { email?: string; id?: string; name?: string } | null): string {
@@ -339,8 +370,43 @@ export function loadForms(
   const key = `connectln_power_forms_v1:${normalizeUserStorageKey(user)}`
   const nowIso = new Date().toISOString()
   const earlier = new Date(Date.now() - 86400000).toISOString()
+  const rfcTpl = FORM_TEMPLATES.find((t) => t.id === 'change-request-rfc') || FORM_TEMPLATES[0]
+
+  const rfcSeedForm: FormRecord = {
+    id: 'frm-starter-rfc',
+    formCode: 'CLN-FRM-2026-7310',
+    title: rfcTpl.name,
+    category: rfcTpl.category,
+    description: rfcTpl.description,
+    isOpen: true,
+    fields: rfcTpl.fields.map((f, idx) => ({
+      ...f,
+      id: f.id || `fld_rfc_${idx + 1}`,
+    })),
+    responses: [
+      {
+        id: 'resp_rfc_1',
+        submittedAt: nowIso,
+        respondentName: 'Kwesi Asiedu',
+        answers: {
+          rfc_ticket: 'INC-2026-101',
+          rfc_title: 'Increase serverless webhook concurrency to 16 workers + Redis buffer',
+          rfc_type: 'Emergency Hotfix',
+          rfc_risk: 'Moderate',
+          rfc_plan: 'Deploy concurrency pool scaling and enable idempotent retry queue.',
+          rfc_rollback: 'Revert Forge Governance concurrency flag to v1.4 baseline.',
+          rfc_window: '2026-12-01',
+          rfc_cab_ok: true,
+        },
+      },
+    ],
+    starred: true,
+    createdAt: earlier,
+    updatedAt: nowIso,
+  }
 
   const seed = (): FormRecord[] => [
+    rfcSeedForm,
     {
       id: 'frm-starter-intake',
       formCode: 'CLN-FRM-2026-7201',
@@ -431,7 +497,10 @@ export function loadForms(
     const raw = localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const hasRfc = parsed.some((f: any) => f.id === 'frm-starter-rfc' || /change request/i.test(f.title || ''))
+        return hasRfc ? parsed : [rfcSeedForm, ...parsed]
+      }
     }
   } catch {
     // Fallback

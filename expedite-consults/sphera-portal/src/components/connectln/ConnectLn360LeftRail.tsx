@@ -115,10 +115,10 @@ export function ConnectLn360LeftRail({
           )
         })}
 
-        {/* ConnectLn Forge — Build. Automate. Analyze. Innovate. (Unified 360 Studio + Noctis Clinic & Social + 12 Forge Pillars + Categorized Folders) */}
+        {/* Section 4 Spec: STUDIO -> Forge */}
         <div className="w-full pt-1.5 mt-1 border-t border-[#E7E2DA] dark:border-zinc-800 flex flex-col items-center gap-0.5">
-          <span className="text-[8.5px] font-extrabold tracking-widest uppercase text-[#6D28D9] dark:text-violet-400">
-            FORGE
+          <span className="text-[8.5px] font-extrabold tracking-widest uppercase text-zinc-500 dark:text-zinc-400">
+            STUDIO
           </span>
           {(() => {
             const isPowerOrStudioActive =
@@ -130,19 +130,17 @@ export function ConnectLn360LeftRail({
               activeTab === "sign" ||
               activeTab === "invoice" ||
               activeTab === "boards" ||
-              activeTab === "forms" ||
-              activeTab === "noctissocial" ||
-              activeTab === "noctisclinic"
+              activeTab === "forms"
             return (
               <button
                 type="button"
                 data-testid="left-rail-power-studio-btn"
                 onClick={() => onSelectTab("powerapps")}
-                title="ConnectLn Forge — Build. Automate. Analyze. Innovate. (360 Studio, Noctis Clinic, Noctis Social & All Categorized Forge Folders)"
+                title="ConnectLn Forge — Build Anything. Automate Everything. Powered by Noctis AI."
                 className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all cursor-pointer ${
                   isPowerOrStudioActive
-                    ? "bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(109,40,217,0.10)] border border-violet-200 dark:border-violet-800 text-[#0B1F3A] dark:text-white"
-                    : "text-zinc-600 dark:text-zinc-400 hover:bg-white/70 dark:hover:bg-zinc-900/70 hover:text-[#0B1F3A] dark:hover:text-white border border-transparent"
+                    ? "bg-violet-100/90 dark:bg-violet-950/70 shadow-[0_2px_10px_rgba(109,40,217,0.12)] border border-violet-300 dark:border-violet-700 text-[#6D28D9] dark:text-violet-300"
+                    : "bg-violet-50/70 dark:bg-violet-950/30 text-[#6D28D9] dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 border border-violet-200/60 dark:border-violet-800/50"
                 }`}
               >
                 {isPowerOrStudioActive && (
@@ -152,19 +150,72 @@ export function ConnectLn360LeftRail({
                   />
                 )}
                 <LayoutGrid
-                  strokeWidth={isPowerOrStudioActive ? 2.2 : 1.85}
+                  strokeWidth={isPowerOrStudioActive ? 2.2 : 1.95}
                   className="h-[18px] w-[18px] transition-colors text-[#6D28D9] dark:text-violet-400"
                 />
-                <span
-                  className={`mt-1 text-[10px] leading-tight tracking-tight truncate max-w-full ${
-                    isPowerOrStudioActive ? "font-bold" : "font-medium"
-                  }`}
-                >
+                <span className="mt-1 text-[10px] font-extrabold leading-tight tracking-tight truncate max-w-full">
                   Forge
                 </span>
               </button>
             )
           })()}
+        </div>
+
+        {/* Section 4 Spec: 360 -> Social & Clinic */}
+        <div className="w-full pt-1.5 mt-1 border-t border-[#E7E2DA] dark:border-zinc-800 flex flex-col items-center gap-0.5">
+          <span className="text-[9px] font-extrabold tracking-widest uppercase text-zinc-500 dark:text-zinc-400">
+            360
+          </span>
+          {[
+            {
+              id: "noctissocial",
+              shortLabel: "Social",
+              title: "Noctis Social (https://noctis.social) — Create, learn & connect in 60s",
+              icon: PlayCircle,
+              accentClass: "text-fuchsia-600 dark:text-fuchsia-400",
+            },
+            {
+              id: "noctisclinic",
+              shortLabel: "Clinic",
+              title: "Noctis Clinic (https://www.dstrike.app/noctis) — Sparks, Drills & Stamps",
+              icon: Zap,
+              accentClass: "text-cyan-600 dark:text-cyan-400",
+            },
+          ].map((uItem) => {
+            const UIcon = uItem.icon
+            const isUActive = activeTab === uItem.id
+            return (
+              <button
+                key={uItem.id}
+                type="button"
+                onClick={() => onSelectTab(uItem.id)}
+                title={uItem.title}
+                className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all cursor-pointer ${
+                  isUActive
+                    ? "bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(11,31,58,0.06)] border border-[#E7E2DA] dark:border-zinc-700 text-[#0B1F3A] dark:text-white"
+                    : "text-zinc-600 dark:text-zinc-400 hover:bg-white/70 dark:hover:bg-zinc-900/70 hover:text-[#0B1F3A] dark:hover:text-white border border-transparent"
+                }`}
+              >
+                {isUActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#0067B8] dark:bg-sky-400"
+                  />
+                )}
+                <UIcon
+                  strokeWidth={isUActive ? 2.2 : 1.85}
+                  className={`h-[18px] w-[18px] transition-colors ${uItem.accentClass}`}
+                />
+                <span
+                  className={`mt-1 text-[10px] leading-tight tracking-tight truncate max-w-full ${
+                    isUActive ? "font-bold" : "font-medium"
+                  }`}
+                >
+                  {uItem.shortLabel}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </nav>
 

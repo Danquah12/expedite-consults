@@ -191,6 +191,8 @@ export function ConnectLnPowerAppsHub({
   const [searchQuery, setSearchQuery] = useState("")
   const [activeCategory, setActiveCategory] = useState<PowerAppCategory>("All")
   const [showForgeEcosystemMatrix, setShowForgeEcosystemMatrix] = useState(true)
+  const [noctisForgePrompt, setNoctisForgePrompt] = useState("")
+  const [noctisGeneratedBanner, setNoctisGeneratedBanner] = useState<string | null>(null)
   const [openFolderIds, setOpenFolderIds] = useState<string[]>([
     "folder_studio_document_cloud",
     "folder_360_universe_social_clinic",
@@ -467,6 +469,182 @@ export function ConnectLnPowerAppsHub({
             </button>
           </div>
         </div>
+
+        {/* SECTION 4 & 5 SPEC: WELCOME TO CONNECTLN FORGE — 6 QUICK ACTIONS + POWERED BY NOCTIS AI BUILDER */}
+        {!searchQuery.trim() && (
+          <div
+            data-testid="welcome-connectln-forge-hero"
+            className="rounded-2xl border border-violet-200/90 dark:border-violet-900/60 bg-gradient-to-br from-white via-violet-50/40 to-indigo-50/30 dark:from-zinc-900 dark:to-zinc-950 p-5 space-y-4 shadow-2xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-black text-[#0B1F3A] dark:text-white">
+                    Welcome to ConnectLn Forge
+                  </h2>
+                  <span className="rounded-full bg-[#6D28D9] text-white px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                    Build Anything. Automate Everything.
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">
+                  Your intelligent business development platform — build applications, automate business processes, analyze data, and deploy AI-powered solutions.
+                </p>
+              </div>
+            </div>
+
+            {/* 6 Quick Action Cards from Section 4 Screenshot */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {[
+                {
+                  id: "create_app",
+                  label: "Create an app",
+                  sub: "Forge Apps · Low-code & no-code builder",
+                  icon: LayoutGrid,
+                  action: () => {
+                    const app = CONNECTLN_POWER_APPS.find((a) => a.id === "build-studio")
+                    if (app) handleLaunchApp(app)
+                  },
+                },
+                {
+                  id: "automate_workflow",
+                  label: "Automate a workflow",
+                  sub: "Forge Automate · Ticketing, RFC & Kanban Boards",
+                  icon: Workflow,
+                  action: () => onOpenStudioTab("boards"),
+                },
+                {
+                  id: "build_ai_agent",
+                  label: "Build an AI agent",
+                  sub: "Forge Agents · Powered by Noctis AI",
+                  icon: Bot,
+                  action: () => onOpenStudioTab("noctisclinic"),
+                },
+                {
+                  id: "analyze_data",
+                  label: "Analyze data",
+                  sub: "Forge Analytics · Formula Sheets & BI",
+                  icon: TrendingUp,
+                  action: () => onOpenStudioTab("sheets"),
+                },
+                {
+                  id: "create_website",
+                  label: "Create a website",
+                  sub: "Forge Pages · Rich Portals & Docs",
+                  icon: Globe,
+                  action: () => onOpenStudioTab("docs"),
+                },
+                {
+                  id: "request_signatures",
+                  label: "Request signatures",
+                  sub: "Forge Sign · PDF Studio & Adobe-grade E-Sign",
+                  icon: FileSignature,
+                  action: () => onOpenStudioTab("pdfstudio"),
+                },
+              ].map((card) => {
+                const CIcon = card.icon
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    data-testid={`forge-welcome-action-${card.id}`}
+                    onClick={card.action}
+                    className="group rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-[#6D28D9] hover:shadow-sm p-3.5 text-left transition-all cursor-pointer flex items-start gap-3"
+                  >
+                    <span className="h-9 w-9 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-[#6D28D9] dark:text-violet-300 group-hover:bg-[#6D28D9] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                      <CIcon className="h-4.5 w-4.5" />
+                    </span>
+                    <div>
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0B1F3A] dark:text-white">
+                        {card.label}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                        {card.sub}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Powered by Noctis AI Natural Language Prompt Box from Section 4 Screenshot */}
+            <div className="rounded-xl border border-violet-200 dark:border-violet-800 bg-white dark:bg-zinc-900 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <p className="text-xs font-black text-[#6D28D9] dark:text-violet-300 flex items-center gap-1.5">
+                    <span>✨ Powered by Noctis AI</span>
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Describe what you want to build using natural language.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    {
+                      label: "Incident Ticket & Change Request Board",
+                      prompt: "Build an IT incident ticketing and CAB change request resolution workflow",
+                      target: "boards" as const,
+                    },
+                    {
+                      label: "Employee Onboarding App",
+                      prompt: "Build an employee onboarding application with e-signature offer letter",
+                      target: "pdfstudio" as const,
+                    },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setNoctisForgePrompt(preset.prompt)
+                        setNoctisGeneratedBanner(
+                          `✨ Noctis AI provisioned "${preset.prompt}" — launching workspace...`
+                        )
+                        setTimeout(() => onOpenStudioTab(preset.target), 450)
+                      }}
+                      className="rounded-full bg-violet-50 hover:bg-violet-100 border border-violet-200 px-2.5 py-0.5 text-[10.5px] font-bold text-[#6D28D9] cursor-pointer"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input
+                  type="text"
+                  data-testid="forge-noctis-nl-input"
+                  value={noctisForgePrompt}
+                  onChange={(e) => setNoctisForgePrompt(e.target.value)}
+                  placeholder="Build an employee onboarding application..."
+                  className="flex-1 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-800 px-3.5 py-2 text-xs font-medium text-[#0B1F3A] dark:text-white outline-none focus:border-[#6D28D9] focus:bg-white"
+                />
+                <button
+                  type="button"
+                  data-testid="forge-noctis-nl-submit-btn"
+                  onClick={() => {
+                    const q = (noctisForgePrompt || "Build an employee onboarding application").toLowerCase()
+                    if (/ticket|change|rfc|incident|workflow|board|kanban/.test(q)) {
+                      onOpenStudioTab("boards")
+                    } else if (/sign|offer|pdf|contract/.test(q)) {
+                      onOpenStudioTab("pdfstudio")
+                    } else if (/sheet|data|analytics|bi/.test(q)) {
+                      onOpenStudioTab("sheets")
+                    } else if (/form|survey|intake/.test(q)) {
+                      onOpenStudioTab("forms")
+                    } else {
+                      onOpenStudioTab("boards")
+                    }
+                  }}
+                  className="rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white px-4 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  ✨ Build with Noctis AI →
+                </button>
+              </div>
+              {noctisGeneratedBanner && (
+                <p className="text-xs font-bold text-emerald-700">{noctisGeneratedBanner}</p>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* CONNECTLN FORGE 12-PILLAR ARCHITECTURE MATRIX (Matches Uploaded ConnectLn Forge Design!) */}
         {showForgeEcosystemMatrix && !searchQuery.trim() && (
