@@ -508,7 +508,7 @@ export function ConnectLnPowerAppsHub({
                 {
                   id: "automate_workflow",
                   label: "Automate a workflow",
-                  sub: "Forge Automate · Ticketing, RFC & Kanban Boards",
+                  sub: "Forge Automate · Business process & workflow automation",
                   icon: Workflow,
                   action: () => onOpenStudioTab("boards"),
                 },
@@ -580,14 +580,14 @@ export function ConnectLnPowerAppsHub({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {[
                     {
-                      label: "Incident Ticket & Change Request Board",
-                      prompt: "Build an IT incident ticketing and CAB change request resolution workflow",
-                      target: "boards" as const,
-                    },
-                    {
                       label: "Employee Onboarding App",
                       prompt: "Build an employee onboarding application with e-signature offer letter",
                       target: "pdfstudio" as const,
+                    },
+                    {
+                      label: "Client Delivery Sprint Board",
+                      prompt: "Automate a client delivery sprint workflow with billable invoice handoff",
+                      target: "boards" as const,
                     },
                   ].map((preset) => (
                     <button

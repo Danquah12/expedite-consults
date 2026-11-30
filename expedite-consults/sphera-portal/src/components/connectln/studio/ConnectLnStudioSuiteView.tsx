@@ -339,7 +339,6 @@ export function ConnectLnStudioSuiteView({
           user={user}
           pendingTasksFromForm={pendingBoardTasks}
           onClearPendingTasks={() => setPendingBoardTasks(null)}
-          onOpenFormsApp={() => onSwitchApp("forms")}
           onBillToInvoice={(payload) => {
             setPendingInvoiceSheet(payload)
             onSwitchApp("invoice")
