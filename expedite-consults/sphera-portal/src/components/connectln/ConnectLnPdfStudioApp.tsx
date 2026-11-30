@@ -61,8 +61,9 @@ import {
   type StudioWorkbookRecord,
 } from "@/lib/connectln-studio-storage"
 import { buildSignedCertificateBinaryPdf } from "@/lib/connectln-binary-pdf"
+import { ConnectLnDocuSignEnvelopeCenter } from "./ConnectLnDocuSignEnvelopeCenter"
 
-export type PdfStudioMainTab = "all_tools" | "read" | "edit" | "convert" | "esign" | "signed_confirmation"
+export type PdfStudioMainTab = "all_tools" | "read" | "edit" | "convert" | "esign" | "docusign_envelope" | "signed_confirmation"
 export type PdfAiAssistantTab = "assistant" | "summary" | "simplified_response"
 export type ConnectLnExportFormatId =
   | "connectln_docs"
@@ -2587,6 +2588,7 @@ export function ConnectLnPdfStudioApp({
                 { id: "edit", label: "Edit" },
                 { id: "convert", label: "Convert" },
                 { id: "esign", label: "E-Sign" },
+                { id: "docusign_envelope", label: "✉️ DocuSign Envelope Studio" },
                 { id: "signed_confirmation", label: "✓ Signed & Certified View" },
               ] as const)
           ).map((tab) => {
