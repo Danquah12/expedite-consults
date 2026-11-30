@@ -115,88 +115,54 @@ export function ConnectLn360LeftRail({
           )
         })}
 
-        {/* ConnectLn 360 Studio — Proprietary PDF Studio, Docs, Sheets & Slides */}
+        {/* ConnectLn Power & 360 Studio Hub — Unified Studio (PDF, Docs, Sheets, Slides, Sign, Invoice, Boards, Forms) + Categorized Power Folders */}
         <div className="w-full pt-1.5 mt-1 border-t border-[#E7E2DA] dark:border-zinc-800 flex flex-col items-center gap-0.5">
-          <span className="text-[8.5px] font-extrabold tracking-widest uppercase text-[#0B5CAD] dark:text-sky-400">
+          <span className="text-[8.5px] font-extrabold tracking-widest uppercase text-[#4338CA] dark:text-indigo-400">
             STUDIO
           </span>
-          {[
-            {
-              id: "pdfstudio",
-              shortLabel: "PDF",
-              title: "ConnectLn PDF Studio — Edit, Convert, E-Sign, Summary & Simplified Response",
-              icon: FileText,
-              accentClass: "text-rose-600 dark:text-rose-400",
-            },
-            {
-              id: "docs",
-              shortLabel: "Docs",
-              title: "ConnectLn Docs — Proprietary rich document studio",
-              icon: FileText,
-              accentClass: "text-[#0B5CAD] dark:text-sky-400",
-            },
-            {
-              id: "sheets",
-              shortLabel: "Sheets",
-              title: "ConnectLn Sheets — Proprietary formula spreadsheets",
-              icon: Table2,
-              accentClass: "text-[#107C41] dark:text-emerald-400",
-            },
-            {
-              id: "slides",
-              shortLabel: "Slides",
-              title: "ConnectLn Slides — Proprietary presentation decks",
-              icon: Presentation,
-              accentClass: "text-[#C84B28] dark:text-orange-400",
-            },
-            {
-              id: "powerapps",
-              shortLabel: "Power",
-              title: "ConnectLn Power Apps — All Apps",
-              icon: LayoutGrid,
-              accentClass: "text-[#4338CA] dark:text-indigo-400",
-            },
-          ].map((sItem) => {
-            const SIcon = sItem.icon
-            const isSActive =
-              activeTab === sItem.id ||
-              (sItem.id === "powerapps" &&
-                (activeTab === "sign" ||
-                  activeTab === "invoice" ||
-                  activeTab === "boards" ||
-                  activeTab === "forms"))
+          {(() => {
+            const isPowerOrStudioActive =
+              activeTab === "powerapps" ||
+              activeTab === "pdfstudio" ||
+              activeTab === "docs" ||
+              activeTab === "sheets" ||
+              activeTab === "slides" ||
+              activeTab === "sign" ||
+              activeTab === "invoice" ||
+              activeTab === "boards" ||
+              activeTab === "forms"
             return (
               <button
-                key={sItem.id}
                 type="button"
-                onClick={() => onSelectTab(sItem.id)}
-                title={sItem.title}
+                data-testid="left-rail-power-studio-btn"
+                onClick={() => onSelectTab("powerapps")}
+                title="ConnectLn Power & 360 Studio Hub — Categorized Folders (PDF Studio, Docs, Sheets, Slides, Sign, Invoice, Boards, Forms & All 30 Power Apps)"
                 className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all cursor-pointer ${
-                  isSActive
+                  isPowerOrStudioActive
                     ? "bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(11,31,58,0.06)] border border-[#E7E2DA] dark:border-zinc-700 text-[#0B1F3A] dark:text-white"
                     : "text-zinc-600 dark:text-zinc-400 hover:bg-white/70 dark:hover:bg-zinc-900/70 hover:text-[#0B1F3A] dark:hover:text-white border border-transparent"
                 }`}
               >
-                {isSActive && (
+                {isPowerOrStudioActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#0067B8] dark:bg-sky-400"
+                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#4338CA] dark:bg-indigo-400"
                   />
                 )}
-                <SIcon
-                  strokeWidth={isSActive ? 2.2 : 1.85}
-                  className={`h-[18px] w-[18px] transition-colors ${sItem.accentClass}`}
+                <LayoutGrid
+                  strokeWidth={isPowerOrStudioActive ? 2.2 : 1.85}
+                  className="h-[18px] w-[18px] transition-colors text-[#4338CA] dark:text-indigo-400"
                 />
                 <span
                   className={`mt-1 text-[10px] leading-tight tracking-tight truncate max-w-full ${
-                    isSActive ? "font-bold" : "font-medium"
+                    isPowerOrStudioActive ? "font-bold" : "font-medium"
                   }`}
                 >
-                  {sItem.shortLabel}
+                  Power
                 </span>
               </button>
             )
-          })}
+          })()}
         </div>
 
         {/* ConnectLn 360 Universe */}

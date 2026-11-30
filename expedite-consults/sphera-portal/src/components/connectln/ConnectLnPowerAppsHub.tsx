@@ -7,6 +7,8 @@ import {
   Briefcase,
   Building2,
   Car,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   Code2,
   Database,
@@ -14,16 +16,21 @@ import {
   Dumbbell,
   ExternalLink,
   FileSignature,
+  FileText,
+  Folder,
+  FolderOpen,
   Globe,
   Kanban,
   LayoutGrid,
   MailCheck,
   Plane,
+  Presentation,
   Receipt,
   Rocket,
   Search,
   ShieldCheck,
   Star,
+  Table2,
   Target,
   TrendingUp,
   Wrench,
@@ -34,13 +41,20 @@ import {
   ConnectLnPowerApp,
   loadPinnedPowerAppIds,
   POWER_APP_CATEGORIES,
+  POWER_APP_FOLDERS,
   PowerAppCategory,
+  PowerAppFolderMeta,
   PowerAppIconKey,
+  PowerAppStudioTabId,
   savePinnedPowerAppIds,
 } from "@/lib/connectln-power-apps"
 import { filterAndRankMembers } from "@/lib/connectin-search-match"
 
 const ICON_MAP: Record<PowerAppIconKey, React.ComponentType<{ className?: string }>> = {
+  pdfstudio: FileSignature,
+  docs: FileText,
+  sheets: Table2,
+  slides: Presentation,
   sign: FileSignature,
   invoice: Receipt,
   boards: Kanban,
@@ -65,7 +79,7 @@ const ICON_MAP: Record<PowerAppIconKey, React.ComponentType<{ className?: string
 
 interface ConnectLnPowerAppsHubProps {
   initialAppId?: string | null
-  onOpenStudioTab: (tab: "sign" | "invoice" | "boards" | "forms") => void
+  onOpenStudioTab: (tab: PowerAppStudioTabId) => void
   onReturnHome: () => void
 }
 
@@ -76,6 +90,10 @@ export function ConnectLnPowerAppsHub({
 }: ConnectLnPowerAppsHubProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [activeCategory, setActiveCategory] = useState<PowerAppCategory>("All")
+  const [openFolderIds, setOpenFolderIds] = useState<string[]>([
+    "folder_studio_document_cloud",
+    "folder_cybersecurity_ops",
+  ])
   const [pinnedIds, setPinnedIds] = useState<string[]>([])
   const [activeExternalApp, setActiveExternalApp] = useState<ConnectLnPowerApp | null>(() =>
     initialAppId
@@ -125,6 +143,18 @@ export function ConnectLnPowerAppsHub({
     savePinnedPowerAppIds(next)
   }
 
+  const toggleFolder = (folderId: string) => {
+    setOpenFolderIds((prev) =>
+      prev.includes(folderId) ? prev.filter((id) => id !== folderId) : [...prev, folderId]
+    )
+  }
+
+  const handleSelectFolderCard = (folder: PowerAppFolderMeta) => {
+    setOpenFolderIds((prev) =>
+      prev.includes(folder.id) ? prev.filter((id) => id !== folder.id) : [folder.id, ...prev]
+    )
+  }
+
   const handleLaunchApp = (app: ConnectLnPowerApp) => {
     if (app.kind === "studio" && app.studioTab) {
       onOpenStudioTab(app.studioTab)
@@ -133,13 +163,9 @@ export function ConnectLnPowerAppsHub({
     setActiveExternalApp(app)
   }
 
-  const pinnedApps = useMemo(
-    () =>
-      pinnedIds
-        .map((id) => CONNECTLN_POWER_APPS.find((a) => a.id === id))
-        .filter((a): a is ConnectLnPowerApp => Boolean(a))
-        .slice(0, 6),
-    [pinnedIds]
+  const studioApps = useMemo(
+    () => CONNECTLN_POWER_APPS.filter((a) => a.folderId === "folder_studio_document_cloud"),
+    []
   )
 
   const filteredApps = useMemo(() => {
@@ -155,7 +181,12 @@ export function ConnectLnPowerAppsHub({
     ])
   }, [activeCategory, searchQuery])
 
-  // Embedded Active Power App View (clean single header + full app canvas)
+  const visibleFolders = useMemo(() => {
+    if (activeCategory === "All") return POWER_APP_FOLDERS
+    return POWER_APP_FOLDERS.filter((f) => f.category === activeCategory)
+  }, [activeCategory])
+
+  // Embedded Active Power App View
   if (activeExternalApp && activeExternalApp.liveUrl) {
     const ActiveIcon = ICON_MAP[activeExternalApp.iconKey] || LayoutGrid
     const isPinned = pinnedIds.includes(activeExternalApp.id)
@@ -170,7 +201,7 @@ export function ConnectLnPowerAppsHub({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-bold text-[#0B1F3A] dark:text-zinc-100 hover:bg-slate-50 cursor-pointer shrink-0"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>All {CONNECTLN_POWER_APPS.length} Power Apps</span>
+              <span>All {CONNECTLN_POWER_APPS.length} Power &amp; Studio Apps</span>
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <span
@@ -227,25 +258,25 @@ export function ConnectLnPowerAppsHub({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Clean Header + Search + 6 Calm Category Pills */}
+    <div data-testid="connectln-power-apps-hub" className="space-y-5">
+      {/* Header + 1-Click ConnectLn 360 Studio Quick Bar + Category Filter Pills */}
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 p-5 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="h-10 w-10 rounded-xl bg-indigo-50 border border-indigo-200/80 text-[#4338CA] flex items-center justify-center shrink-0">
+            <span className="h-11 w-11 rounded-xl bg-indigo-50 border border-indigo-200/80 text-[#4338CA] flex items-center justify-center shrink-0">
               <LayoutGrid className="h-5 w-5" />
             </span>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-lg sm:text-xl font-extrabold text-[#0B1F3A] dark:text-zinc-100">
-                  ConnectLn Power Apps
+                  ConnectLn Power &amp; 360 Studio Hub
                 </h1>
-                <span className="rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:text-zinc-300">
-                  {CONNECTLN_POWER_APPS.length} Apps
+                <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 text-[11px] font-extrabold text-[#4338CA] dark:text-indigo-300">
+                  {POWER_APP_FOLDERS.length} Categorized Folders · {CONNECTLN_POWER_APPS.length} Apps
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Launch any app cleanly from one hub. Pin your daily favorites to the 9-dot menu.
+                All ConnectLn 360 Studio tools (PDF, Docs, Sheets, Slides, Sign, Invoice, Boards, Forms) and enterprise Power Apps organized into clickable domain folders.
               </p>
             </div>
           </div>
@@ -255,9 +286,10 @@ export function ConnectLnPowerAppsHub({
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                data-testid="power-hub-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${CONNECTLN_POWER_APPS.length} Power Apps (e.g. Fetch, SkillHands, Shield)...`}
+                placeholder={`Search all ${CONNECTLN_POWER_APPS.length} Studio & Power Apps...`}
                 className="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 focus:bg-white focus:border-[#0A66C2] pl-9 pr-8 py-2 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none"
               />
               {searchQuery && (
@@ -273,6 +305,20 @@ export function ConnectLnPowerAppsHub({
             </div>
             <button
               type="button"
+              onClick={() =>
+                setOpenFolderIds((prev) =>
+                  prev.length === POWER_APP_FOLDERS.length
+                    ? ["folder_studio_document_cloud"]
+                    : POWER_APP_FOLDERS.map((f) => f.id)
+                )
+              }
+              data-testid="power-hub-toggle-all-folders-btn"
+              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 px-3 py-2 text-xs font-extrabold text-[#4338CA] dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer whitespace-nowrap"
+            >
+              {openFolderIds.length === POWER_APP_FOLDERS.length ? "Collapse Folders" : "Open All Folders"}
+            </button>
+            <button
+              type="button"
               onClick={onReturnHome}
               className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-700 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 cursor-pointer"
             >
@@ -281,6 +327,50 @@ export function ConnectLnPowerAppsHub({
           </div>
         </div>
 
+        {/* 1-Click ConnectLn 360 Studio Dock inside Power Hub so Studio is always 1 click away */}
+        <div
+          data-testid="power-hub-studio-quick-bar"
+          className="rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-[#FAF7F2] dark:from-blue-950/40 dark:to-zinc-900 p-3 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-[#0B5CAD] dark:text-sky-400">
+                📁 ConnectLn 360 Studio Suite (Unified in Power)
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                1-click access to every first-party Studio application:
+              </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+            {studioApps.map((sApp) => {
+              const Icon = ICON_MAP[sApp.iconKey] || FileText
+              return (
+                <button
+                  key={`quick_studio_${sApp.id}`}
+                  type="button"
+                  data-testid={`power-studio-quick-${sApp.id}`}
+                  onClick={() => handleLaunchApp(sApp)}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer"
+                >
+                  <span
+                    className={`h-7 w-7 rounded-lg flex items-center justify-center text-white shrink-0 ${sApp.solidBgClass}`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-[#0B1F3A] dark:text-zinc-100 truncate">
+                      {sApp.name.replace("ConnectLn ", "")}
+                    </p>
+                    <p className="text-[9.5px] text-slate-500 truncate">Studio</p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Folder Category Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {POWER_APP_CATEGORIES.map((cat) => {
             const active = activeCategory === cat
@@ -292,7 +382,15 @@ export function ConnectLnPowerAppsHub({
               <button
                 key={cat}
                 type="button"
-                onClick={() => setActiveCategory(cat)}
+                onClick={() => {
+                  setActiveCategory(cat)
+                  if (cat !== "All") {
+                    const matchedFolder = POWER_APP_FOLDERS.find((f) => f.category === cat)
+                    if (matchedFolder && !openFolderIds.includes(matchedFolder.id)) {
+                      setOpenFolderIds((prev) => [matchedFolder.id, ...prev])
+                    }
+                  }
+                }}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
                   active
                     ? "bg-[#0B1F3A] border-[#0B1F3A] text-white"
@@ -306,129 +404,164 @@ export function ConnectLnPowerAppsHub({
         </div>
       </div>
 
-      {/* Compact Pinned Favorites Row (Only shown when unfiltered to keep canvas calm) */}
-      {!searchQuery.trim() && activeCategory === "All" && pinnedApps.length > 0 && (
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 px-4 py-3 shadow-2xs">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Pinned Shortcuts
-            </span>
-            <span className="text-[11px] text-slate-400">
-              Also in your top-left 9-dot App Launcher
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {pinnedApps.map((app) => {
-              const Icon = ICON_MAP[app.iconKey] || LayoutGrid
-              return (
-                <button
-                  key={`pin_${app.id}`}
-                  type="button"
-                  onClick={() => handleLaunchApp(app)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-[#FAF7F2] dark:bg-zinc-800/80 hover:border-[#0A66C2] hover:bg-white px-3 py-1.5 text-xs font-bold text-[#0B1F3A] dark:text-zinc-100 transition-colors cursor-pointer"
-                >
-                  <span
-                    className={`h-6 w-6 rounded-lg border flex items-center justify-center ${app.tintClass}`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  <span>{app.name}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
+      {/* Categorized Area Folders (Click any Folder / Group to Open or Collapse its Apps) */}
+      <div className="space-y-4">
+        {visibleFolders.map((folder) => {
+          const folderApps = filteredApps.filter((a) => a.folderId === folder.id)
+          if (searchQuery.trim() && folderApps.length === 0) return null
+          const isOpen =
+            Boolean(searchQuery.trim()) ||
+            activeCategory === folder.category ||
+            openFolderIds.includes(folder.id)
 
-      {/* Clean Minimal 4-Column Grid */}
-      {filteredApps.length === 0 ? (
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 p-10 text-center space-y-2">
-          <p className="text-sm font-bold text-slate-800 dark:text-zinc-100">
-            No Power Apps match &ldquo;{searchQuery}&rdquo;
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery("")
-              setActiveCategory("All")
-            }}
-            className="rounded-lg bg-[#0A66C2] text-white px-4 py-1.5 text-xs font-bold cursor-pointer"
-          >
-            Show all {CONNECTLN_POWER_APPS.length} apps
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-          {filteredApps.map((app) => {
-            const Icon = ICON_MAP[app.iconKey] || LayoutGrid
-            const isPinned = pinnedIds.includes(app.id)
-            return (
-              <div
-                key={app.id}
-                className="group bg-white dark:bg-zinc-900 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 hover:border-[#0A66C2]/60 p-4 flex flex-col justify-between gap-3.5 shadow-2xs hover:shadow-md transition-all"
+          return (
+            <div
+              key={folder.id}
+              data-testid={`power-folder-${folder.id}`}
+              className={`bg-white dark:bg-zinc-900 rounded-2xl border-2 transition-all overflow-hidden shadow-2xs ${folder.folderBorderClass}`}
+            >
+              {/* Clickable Folder Header */}
+              <button
+                type="button"
+                data-testid={`power-folder-toggle-${folder.id}`}
+                onClick={() => toggleFolder(folder.id)}
+                className={`w-full text-left px-5 py-4 bg-gradient-to-r ${folder.folderHeaderBgClass} flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors`}
               >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                  <span className="h-11 w-11 rounded-2xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-2xs flex items-center justify-center text-xl shrink-0">
+                    {isOpen ? (
+                      <FolderOpen className="h-5 w-5 text-[#0B5CAD]" />
+                    ) : (
+                      <Folder className="h-5 w-5 text-slate-600" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-base">{folder.emoji}</span>
+                      <h2 className="text-sm sm:text-base font-black text-[#0B1F3A] dark:text-zinc-100">
+                        {folder.title}
+                      </h2>
                       <span
-                        className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${app.tintClass}`}
+                        className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${folder.accentBadgeClass}`}
                       >
-                        <Icon className="h-5 w-5" />
+                        {folderApps.length} {folderApps.length === 1 ? "App" : "Apps"}
                       </span>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-extrabold text-[#0B1F3A] dark:text-zinc-100 truncate">
-                          {app.name}
-                        </h3>
-                        <p className="text-[10.5px] font-semibold text-slate-400 truncate">
-                          {app.category}
-                        </p>
-                      </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => togglePin(app.id)}
-                      title={isPinned ? "Unpin app" : "Pin to shortcuts"}
-                      className="h-7 w-7 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center text-slate-400 cursor-pointer shrink-0"
-                    >
-                      <Star
-                        className={`h-3.5 w-3.5 ${
-                          isPinned ? "fill-amber-500 text-amber-500" : "hover:text-slate-600"
-                        }`}
-                      />
-                    </button>
+                    <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 line-clamp-2">
+                      {folder.subtitle}
+                    </p>
                   </div>
-
-                  <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
-                    {app.tagline}
-                  </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                  <button
-                    type="button"
-                    onClick={() => handleLaunchApp(app)}
-                    className="flex-1 rounded-xl bg-[#0B1F3A] hover:bg-[#0A66C2] text-white py-1.5 px-3 text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    Launch
-                  </button>
-                  {app.kind === "external" && app.liveUrl && (
-                    <a
-                      href={app.liveUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`Open ${app.name} in new tab`}
-                      className="h-8 w-8 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center text-slate-500 hover:text-slate-800 shrink-0"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  )}
+                {/* Folder App Mini-Pills Preview + Open/Close Chevron */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="hidden md:flex items-center -space-x-1.5">
+                    {folderApps.slice(0, 6).map((app) => (
+                      <span
+                        key={`preview_${folder.id}_${app.id}`}
+                        title={app.name}
+                        className={`h-7 w-7 rounded-full border-2 border-white dark:border-zinc-900 flex items-center justify-center text-xs text-white shadow-2xs ${app.solidBgClass}`}
+                      >
+                        {app.emoji}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-3 py-1.5 text-xs font-extrabold text-[#0B1F3A] dark:text-zinc-200 shadow-2xs">
+                    <span>{isOpen ? "Open" : "Click to Open Folder"}</span>
+                    {isOpen ? (
+                      <ChevronDown className="h-4 w-4 text-[#0B5CAD]" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 text-slate-500" />
+                    )}
+                  </span>
                 </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+              </button>
+
+              {/* Expanded Folder App Grid */}
+              {isOpen && (
+                <div
+                  data-testid={`power-folder-content-${folder.id}`}
+                  className="p-4 sm:p-5 border-t border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    {folderApps.map((app) => {
+                      const Icon = ICON_MAP[app.iconKey] || LayoutGrid
+                      const isPinned = pinnedIds.includes(app.id)
+                      return (
+                        <div
+                          key={app.id}
+                          data-testid={`power-app-card-${app.id}`}
+                          className="group bg-[#FAF7F2]/60 dark:bg-zinc-950/50 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 hover:border-[#0A66C2] hover:bg-white dark:hover:bg-zinc-900 p-4 flex flex-col justify-between gap-3.5 shadow-2xs hover:shadow-md transition-all"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${app.tintClass}`}
+                                >
+                                  <Icon className="h-5 w-5" />
+                                </span>
+                                <div className="min-w-0">
+                                  <h3 className="text-sm font-extrabold text-[#0B1F3A] dark:text-zinc-100 truncate">
+                                    {app.name}
+                                  </h3>
+                                  <p className="text-[10.5px] font-semibold text-slate-500 truncate">
+                                    {folder.shortTitle}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => togglePin(app.id)}
+                                title={isPinned ? "Unpin app" : "Pin to shortcuts"}
+                                className="h-7 w-7 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center text-slate-400 cursor-pointer shrink-0"
+                              >
+                                <Star
+                                  className={`h-3.5 w-3.5 ${
+                                    isPinned
+                                      ? "fill-amber-500 text-amber-500"
+                                      : "hover:text-slate-600"
+                                  }`}
+                                />
+                              </button>
+                            </div>
+
+                            <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
+                              {app.tagline}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-zinc-800">
+                            <button
+                              type="button"
+                              onClick={() => handleLaunchApp(app)}
+                              className="flex-1 rounded-xl bg-[#0B1F3A] hover:bg-[#0A66C2] text-white py-1.5 px-3 text-xs font-bold transition-colors cursor-pointer"
+                            >
+                              {app.kind === "studio" ? "Open Studio App" : "Launch App"}
+                            </button>
+                            {app.kind === "external" && app.liveUrl && (
+                              <a
+                                href={app.liveUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Open ${app.name} in new tab`}
+                                className="h-8 w-8 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center text-slate-500 hover:text-slate-800 shrink-0"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

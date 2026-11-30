@@ -60,6 +60,7 @@ import {
   type StudioDocRecord,
   type StudioWorkbookRecord,
 } from "@/lib/connectln-studio-storage"
+import { buildSignedCertificateBinaryPdf } from "@/lib/connectln-binary-pdf"
 
 export type PdfStudioMainTab = "all_tools" | "read" | "edit" | "convert" | "esign" | "signed_confirmation"
 export type PdfAiAssistantTab = "assistant" | "summary" | "simplified_response"
@@ -1210,6 +1211,38 @@ export function ConnectLnPdfStudioApp({
     triggerToast(
       `🔒 Agreement ${activeAgreementId} finalized, tamper-evident sealed, and emailed to ${senderName} (${senderEmail})!`
     )
+  }
+
+  const handleDownloadSignedBinaryPdf = () => {
+    if (typeof window === "undefined") return
+    const signer = (selectedSignature || currentUserName || "Kwesi Asiedu").trim()
+    const pdfBytes = buildSignedCertificateBinaryPdf({
+      agreementId: activeAgreementId,
+      documentTitle: activeDoc.documentHeaderTitle,
+      fileName: activeDoc.fileName,
+      filingDate: activeDoc.filingDate,
+      acknowledgmentNumber: activeDoc.acknowledgmentNumber,
+      partnerBrand: activeDoc.partnerBrand,
+      senderName: originalSenderName,
+      senderEmail: originalSenderEmail,
+      signerName: signer,
+      signerInitials,
+      signatureMethod: signatureCaptureMethod,
+      authMethod: esignAuthMethod,
+      sha256Hash: activeAgreementSha256,
+      fields: activeDoc.fields,
+      auditEvents: esignAuditLog,
+    })
+    const blob = new Blob([pdfBytes as unknown as BlobPart], { type: "application/pdf" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `Signed_${activeAgreementId}_${activeDoc.fileName.replace(/\.pdf$/i, "")}_with_Audit_Certificate.pdf`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1500)
+    triggerToast(`📕 Downloaded 2-Page Signed Binary PDF (.pdf) with Appended SHA-256 Certificate of Completion (${activeAgreementId})!`)
   }
 
   const handleDownloadAuditCertificateHtml = () => {
@@ -3562,10 +3595,18 @@ export function ConnectLnPdfStudioApp({
                     </button>
                     <button
                       type="button"
+                      data-testid="pdf-download-binary-pdf-btn"
+                      onClick={handleDownloadSignedBinaryPdf}
+                      className="w-full py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-[11px] font-extrabold text-white transition-colors cursor-pointer shadow-2xs"
+                    >
+                      📕 Download Signed PDF + Audit (.pdf)
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleDownloadAuditCertificateHtml}
                       className="w-full py-1.5 rounded-full border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-extrabold text-emerald-900 transition-colors cursor-pointer"
                     >
-                      📜 Download Audit Certificate
+                      📜 Download Audit Certificate (.html)
                     </button>
                   </div>
 
@@ -5356,14 +5397,24 @@ export function ConnectLnPdfStudioApp({
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                data-testid="pdf-download-audit-certificate-btn"
-                onClick={handleDownloadAuditCertificateHtml}
-                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer"
-              >
-                📥 Download Certificate of Completion &amp; Audit Report (.html)
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="pdf-modal-download-binary-pdf-btn"
+                  onClick={handleDownloadSignedBinaryPdf}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shadow-2xs"
+                >
+                  📕 Download Signed PDF + Appended Audit Page (.pdf)
+                </button>
+                <button
+                  type="button"
+                  data-testid="pdf-download-audit-certificate-btn"
+                  onClick={handleDownloadAuditCertificateHtml}
+                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  📥 Download Audit Report (.html)
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowAuditCertificateModal(false)}

@@ -18,7 +18,7 @@ export type StudioAppId = "docs" | "sheets" | "slides" | "sign" | "invoice" | "b
 interface ConnectLnStudioSuiteViewProps {
   activeApp: StudioAppId
   user: UserProfile
-  onSwitchApp: (app: StudioAppId) => void
+  onSwitchApp: (app: StudioAppId | "pdfstudio" | "powerapps") => void
   onReturnHome: () => void
   onShareToFeed?: (payload: StudioSharePayload) => void
 }
@@ -188,8 +188,16 @@ export function ConnectLnStudioSuiteView({
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex flex-wrap items-center rounded-xl border border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2] dark:bg-zinc-950 p-1 gap-1">
             <span className="px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Create:
+              Studio:
             </span>
+            <button
+              type="button"
+              onClick={() => onSwitchApp("pdfstudio")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-white dark:hover:bg-zinc-800 transition-all cursor-pointer"
+            >
+              <FileSignature className="h-3.5 w-3.5" />
+              <span>PDF</span>
+            </button>
             {STUDIO_APPS.filter((a) => a.group === "create").map((app) => {
               const Icon = app.icon
               const isSelected = activeApp === app.id
@@ -233,6 +241,14 @@ export function ConnectLnStudioSuiteView({
               )
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={() => onSwitchApp("powerapps")}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/40 hover:bg-indigo-100 px-3 py-1.5 text-xs font-extrabold text-[#4338CA] dark:text-indigo-300 cursor-pointer"
+          >
+            <span>📁 Power Folders</span>
+          </button>
 
           <button
             type="button"

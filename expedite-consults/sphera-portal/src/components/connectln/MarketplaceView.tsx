@@ -78,6 +78,7 @@ import {
 } from "@/lib/nextgen-data"
 import { UserProfile } from "@/lib/connectln-data"
 import { LiveHarvestedMediaShowcase } from "./LiveHarvestedMediaShowcase"
+import { AdminMilestoneConsole } from "./AdminMilestoneConsole"
 import {
   Dialog,
   DialogContent,
@@ -103,6 +104,8 @@ export function MarketplaceView({
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [sortBy, setSortBy] = useState<'popular' | 'rating' | 'price_low' | 'price_high'>('popular')
+  const [showAdminMilestoneConsole, setShowAdminMilestoneConsole] = useState<boolean>(false)
+  const [milestoneConsoleRefresh, setMilestoneConsoleRefresh] = useState<number>(0)
   const [showAllEcosystem, setShowAllEcosystem] = useState<boolean>(false)
 
   // Solutions Layer State
@@ -899,6 +902,24 @@ export function MarketplaceView({
 
             <button
               type="button"
+              data-testid="market-toggle-admin-milestone-console-btn"
+              onClick={() => setShowAdminMilestoneConsole((prev) => !prev)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all shadow-xs ${
+                showAdminMilestoneConsole
+                  ? "bg-[#0B5CAD] text-white"
+                  : "bg-blue-50 hover:bg-blue-100 text-[#0B5CAD] border border-blue-200"
+              }`}
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              <span>
+                {showAdminMilestoneConsole
+                  ? "Hide 35/30/35 Milestone Console"
+                  : "35% / 30% / 35% Milestone & Webhook Console"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsVendorModalOpen(true)}
               className="rounded-xl bg-[#FBF8F3] dark:bg-zinc-800 hover:bg-[#EFE8DA] dark:hover:bg-zinc-700 text-[#57534E] dark:text-zinc-300 border border-[#DDD3C2] dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
@@ -907,6 +928,14 @@ export function MarketplaceView({
             </button>
           </div>
         </div>
+
+        {/* Admin 35% / 30% / 35% Milestone Billing, Stripe Webhook & Final Report Delivery Console */}
+        {showAdminMilestoneConsole && (
+          <AdminMilestoneConsole
+            refreshTrigger={milestoneConsoleRefresh}
+            onOpenPdfStudio={() => onNavigateTab && onNavigateTab("pdfstudio")}
+          />
+        )}
 
         {/* Live 1-Minute Auto-Pulled Product Demo Videos & Solution Visuals */}
         <LiveHarvestedMediaShowcase
