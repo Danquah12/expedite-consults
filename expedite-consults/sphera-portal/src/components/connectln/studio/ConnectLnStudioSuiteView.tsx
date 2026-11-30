@@ -218,8 +218,8 @@ export function ConnectLnStudioSuiteView({
               )
             })}
             <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[#E7E2DA] dark:bg-zinc-700" />
-            <span className="px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#4338CA] dark:text-indigo-400">
-              Power Apps:
+            <span className="px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#6D28D9] dark:text-violet-400">
+              Forge Suite:
             </span>
             {STUDIO_APPS.filter((a) => a.group === "power").map((app) => {
               const Icon = app.icon
@@ -232,7 +232,7 @@ export function ConnectLnStudioSuiteView({
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                     isSelected
                       ? app.activePillClass
-                      : "text-[#4338CA] dark:text-indigo-300 hover:bg-white dark:hover:bg-zinc-800"
+                      : "text-[#6D28D9] dark:text-violet-300 hover:bg-white dark:hover:bg-zinc-800"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -245,9 +245,9 @@ export function ConnectLnStudioSuiteView({
           <button
             type="button"
             onClick={() => onSwitchApp("powerapps")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/40 hover:bg-indigo-100 px-3 py-1.5 text-xs font-extrabold text-[#4338CA] dark:text-indigo-300 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50/80 dark:bg-violet-950/40 hover:bg-violet-100 px-3 py-1.5 text-xs font-extrabold text-[#6D28D9] dark:text-violet-300 cursor-pointer"
           >
-            <span>📁 Power Folders</span>
+            <span>📁 ConnectLn Forge</span>
           </button>
 
           <button

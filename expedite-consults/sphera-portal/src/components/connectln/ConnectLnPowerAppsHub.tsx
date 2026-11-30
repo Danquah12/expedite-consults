@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import {
   Activity,
   ArrowLeft,
+  Bot,
   Briefcase,
   Building2,
   Car,
@@ -11,6 +12,7 @@ import {
   ChevronRight,
   ClipboardList,
   Code2,
+  Cpu,
   Database,
   Download,
   Dumbbell,
@@ -19,11 +21,13 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  GitBranch,
   Globe,
   Kanban,
   LayoutGrid,
   MailCheck,
   Plane,
+  Plug,
   Presentation,
   Receipt,
   Rocket,
@@ -33,6 +37,7 @@ import {
   Table2,
   Target,
   TrendingUp,
+  Workflow,
   Wrench,
   X,
 } from "lucide-react"
@@ -77,6 +82,101 @@ const ICON_MAP: Record<PowerAppIconKey, React.ComponentType<{ className?: string
   devhub: Code2,
 }
 
+interface ForgeCorePillar {
+  id: string
+  name: string
+  description: string
+  icon: React.ComponentType<{ className?: string }>
+  targetAppId: string
+}
+
+const CONNECTLN_FORGE_CORE_PILLARS: ForgeCorePillar[] = [
+  {
+    id: "forge_apps",
+    name: "Forge Apps",
+    description: "Low-code and no-code application development",
+    icon: LayoutGrid,
+    targetAppId: "build-studio",
+  },
+  {
+    id: "forge_automate",
+    name: "Forge Automate",
+    description: "Business process and workflow automation",
+    icon: Workflow,
+    targetAppId: "boards",
+  },
+  {
+    id: "forge_analytics",
+    name: "Forge Analytics",
+    description: "Business intelligence and reporting",
+    icon: TrendingUp,
+    targetAppId: "sheets",
+  },
+  {
+    id: "forge_agents",
+    name: "Forge Agents",
+    description: "AI agent development powered by Noctis",
+    icon: Bot,
+    targetAppId: "noctisclinic",
+  },
+  {
+    id: "forge_pages",
+    name: "Forge Pages",
+    description: "Website and portal development",
+    icon: Globe,
+    targetAppId: "docs",
+  },
+  {
+    id: "forge_data",
+    name: "Forge Data",
+    description: "Database and enterprise data management",
+    icon: Database,
+    targetAppId: "openindex",
+  },
+  {
+    id: "forge_sign",
+    name: "Forge Sign",
+    description: "Electronic signatures and document approvals",
+    icon: FileSignature,
+    targetAppId: "pdfstudio",
+  },
+  {
+    id: "forge_connect",
+    name: "Forge Connect",
+    description: "API connectors and third-party integrations",
+    icon: Plug,
+    targetAppId: "devhub",
+  },
+  {
+    id: "forge_forms",
+    name: "Forge Forms",
+    description: "Intelligent forms and surveys",
+    icon: ClipboardList,
+    targetAppId: "forms",
+  },
+  {
+    id: "forge_process",
+    name: "Forge Process",
+    description: "Business process modeling and optimization",
+    icon: GitBranch,
+    targetAppId: "threat-modeling",
+  },
+  {
+    id: "forge_rpa",
+    name: "Forge RPA",
+    description: "Robotic process automation",
+    icon: Cpu,
+    targetAppId: "leadgen",
+  },
+  {
+    id: "forge_governance",
+    name: "Forge Governance",
+    description: "Security, compliance and administration",
+    icon: ShieldCheck,
+    targetAppId: "shield",
+  },
+]
+
 interface ConnectLnPowerAppsHubProps {
   initialAppId?: string | null
   onOpenStudioTab: (tab: PowerAppStudioTabId) => void
@@ -90,8 +190,10 @@ export function ConnectLnPowerAppsHub({
 }: ConnectLnPowerAppsHubProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [activeCategory, setActiveCategory] = useState<PowerAppCategory>("All")
+  const [showForgeEcosystemMatrix, setShowForgeEcosystemMatrix] = useState(true)
   const [openFolderIds, setOpenFolderIds] = useState<string[]>([
     "folder_studio_document_cloud",
+    "folder_360_universe_social_clinic",
     "folder_cybersecurity_ops",
   ])
   const [pinnedIds, setPinnedIds] = useState<string[]>([])
@@ -149,12 +251,6 @@ export function ConnectLnPowerAppsHub({
     )
   }
 
-  const handleSelectFolderCard = (folder: PowerAppFolderMeta) => {
-    setOpenFolderIds((prev) =>
-      prev.includes(folder.id) ? prev.filter((id) => id !== folder.id) : [folder.id, ...prev]
-    )
-  }
-
   const scrollPowerHubToTop = () => {
     if (typeof window === "undefined") return
     const snap = () => {
@@ -184,8 +280,21 @@ export function ConnectLnPowerAppsHub({
     setActiveExternalApp(app)
   }
 
-  const studioApps = useMemo(
-    () => CONNECTLN_POWER_APPS.filter((a) => a.folderId === "folder_studio_document_cloud"),
+  const handleClickForgePillar = (pillar: ForgeCorePillar) => {
+    const target = CONNECTLN_POWER_APPS.find((a) => a.id === pillar.targetAppId)
+    if (target) {
+      handleLaunchApp(target)
+    }
+  }
+
+  const studioAndUniverseApps = useMemo(
+    () =>
+      CONNECTLN_POWER_APPS.filter(
+        (a) =>
+          a.folderId === "folder_studio_document_cloud" ||
+          a.id === "noctisclinic" ||
+          a.id === "noctissocial"
+      ),
     []
   )
 
@@ -207,7 +316,7 @@ export function ConnectLnPowerAppsHub({
     return POWER_APP_FOLDERS.filter((f) => f.category === activeCategory)
   }, [activeCategory])
 
-  // Embedded Active Power App View
+  // Embedded Active Forge App View
   if (activeExternalApp && activeExternalApp.liveUrl) {
     const ActiveIcon = ICON_MAP[activeExternalApp.iconKey] || LayoutGrid
     const isPinned = pinnedIds.includes(activeExternalApp.id)
@@ -225,7 +334,7 @@ export function ConnectLnPowerAppsHub({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-bold text-[#0B1F3A] dark:text-zinc-100 hover:bg-slate-50 cursor-pointer shrink-0"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>All {CONNECTLN_POWER_APPS.length} Power &amp; Studio Apps</span>
+              <span>All {CONNECTLN_POWER_APPS.length} ConnectLn Forge Apps</span>
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <span
@@ -263,7 +372,7 @@ export function ConnectLnPowerAppsHub({
               href={activeExternalApp.liveUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1F3A] hover:bg-[#163259] text-white px-3 py-1.5 text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white px-3 py-1.5 text-xs font-bold transition-colors"
             >
               <span>Open Full Screen</span>
               <ExternalLink className="h-3.5 w-3.5" />
@@ -284,45 +393,45 @@ export function ConnectLnPowerAppsHub({
 
   return (
     <div data-testid="connectln-power-apps-hub" className="space-y-5">
-      {/* Header + 1-Click ConnectLn 360 Studio Quick Bar + Category Filter Pills */}
+      {/* 1. CONNECTLN FORGE BRAND HEADER + 12 FORGE ECOSYSTEM PILLARS + 1-CLICK 360 STUDIO & CLINIC/SOCIAL BAR */}
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 p-5 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="h-11 w-11 rounded-xl bg-indigo-50 border border-indigo-200/80 text-[#4338CA] flex items-center justify-center shrink-0">
-              <LayoutGrid className="h-5 w-5" />
+          <div className="flex items-center gap-3.5">
+            <span className="h-12 w-12 rounded-2xl bg-[#6D28D9] text-white shadow-sm flex items-center justify-center shrink-0">
+              <LayoutGrid className="h-6 w-6" />
             </span>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-extrabold text-[#0B1F3A] dark:text-zinc-100">
-                  ConnectLn Power &amp; 360 Studio Hub
+                <h1 className="text-lg sm:text-xl font-black text-[#0B1F3A] dark:text-zinc-100 tracking-tight">
+                  ConnectLn Forge
                 </h1>
-                <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 text-[11px] font-extrabold text-[#4338CA] dark:text-indigo-300">
+                <span className="rounded-full bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 px-2.5 py-0.5 text-[11px] font-extrabold text-[#6D28D9] dark:text-violet-300">
                   {POWER_APP_FOLDERS.length} Categorized Folders · {CONNECTLN_POWER_APPS.length} Apps
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                All ConnectLn 360 Studio tools (PDF, Docs, Sheets, Slides, Sign, Invoice, Boards, Forms) and enterprise Power Apps organized into clickable domain folders.
+              <p className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                Build. Automate. Analyze. Innovate. — Unified 360 Studio, Noctis Clinic, Noctis Social &amp; Enterprise Forge Ecosystem.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-72">
+          <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+            <div className="relative flex-1 sm:w-68">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 data-testid="power-hub-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search all ${CONNECTLN_POWER_APPS.length} Studio & Power Apps...`}
-                className="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 focus:bg-white focus:border-[#0A66C2] pl-9 pr-8 py-2 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none"
+                placeholder={`Search all ${CONNECTLN_POWER_APPS.length} ConnectLn Forge apps...`}
+                className="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 focus:bg-white focus:border-[#6D28D9] pl-9 pr-8 py-2 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  aria-label="Clear Power Apps search"
+                  aria-label="Clear Forge search"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -330,15 +439,22 @@ export function ConnectLnPowerAppsHub({
             </div>
             <button
               type="button"
+              onClick={() => setShowForgeEcosystemMatrix((prev) => !prev)}
+              className="inline-flex items-center gap-1 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50/80 dark:bg-violet-950/40 px-3 py-2 text-xs font-extrabold text-[#6D28D9] dark:text-violet-300 hover:bg-violet-100 cursor-pointer whitespace-nowrap"
+            >
+              {showForgeEcosystemMatrix ? "Hide 12 Forge Pillars" : "Show 12 Forge Pillars"}
+            </button>
+            <button
+              type="button"
               onClick={() =>
                 setOpenFolderIds((prev) =>
                   prev.length === POWER_APP_FOLDERS.length
-                    ? ["folder_studio_document_cloud"]
+                    ? ["folder_studio_document_cloud", "folder_360_universe_social_clinic"]
                     : POWER_APP_FOLDERS.map((f) => f.id)
                 )
               }
               data-testid="power-hub-toggle-all-folders-btn"
-              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 px-3 py-2 text-xs font-extrabold text-[#4338CA] dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs font-extrabold text-[#0B1F3A] dark:text-zinc-200 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
             >
               {openFolderIds.length === POWER_APP_FOLDERS.length ? "Collapse Folders" : "Open All Folders"}
             </button>
@@ -352,31 +468,77 @@ export function ConnectLnPowerAppsHub({
           </div>
         </div>
 
-        {/* 1-Click ConnectLn 360 Studio Dock inside Power Hub so Studio is always 1 click away */}
+        {/* CONNECTLN FORGE 12-PILLAR ARCHITECTURE MATRIX (Matches Uploaded ConnectLn Forge Design!) */}
+        {showForgeEcosystemMatrix && !searchQuery.trim() && (
+          <div
+            data-testid="connectln-forge-12-pillars-matrix"
+            className="rounded-2xl border border-violet-200/80 dark:border-violet-900/60 bg-gradient-to-br from-violet-50/60 via-white to-slate-50/60 dark:from-violet-950/30 dark:to-zinc-900 p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-[#6D28D9] dark:text-violet-400">
+                  ⚡ ConnectLn Forge Platform Pillars (12 Core Capabilities)
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Click any Forge capability to launch its active workspace:
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {CONNECTLN_FORGE_CORE_PILLARS.map((pillar) => {
+                const PIcon = pillar.icon
+                return (
+                  <button
+                    key={pillar.id}
+                    type="button"
+                    data-testid={`forge-pillar-${pillar.id}`}
+                    onClick={() => handleClickForgePillar(pillar)}
+                    className="group rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-[#6D28D9] hover:shadow-sm p-3 text-left transition-all cursor-pointer flex items-start gap-2.5"
+                  >
+                    <span className="h-8 w-8 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-[#6D28D9] dark:text-violet-300 flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-[#6D28D9] group-hover:text-white transition-colors">
+                      <PIcon className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0B1F3A] dark:text-zinc-100">
+                        {pillar.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
+                        {pillar.description}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 1-Click ConnectLn 360 Studio + Noctis Clinic & Noctis Social Quick Bar inside ConnectLn Forge */}
         <div
           data-testid="power-hub-studio-quick-bar"
-          className="rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-[#FAF7F2] dark:from-blue-950/40 dark:to-zinc-900 p-3 space-y-2"
+          className="rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-fuchsia-50/40 dark:from-blue-950/40 dark:to-zinc-900 p-3 space-y-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-black uppercase tracking-wider text-[#0B5CAD] dark:text-sky-400">
-                📁 ConnectLn 360 Studio Suite (Unified in Power)
+                📁 360 Studio + Noctis Clinic &amp; Social (Unified in ConnectLn Forge)
               </span>
               <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                1-click access to every first-party Studio application:
+                1-click access to PDF, Docs, Sheets, Slides, Sign, Invoice, Boards, Forms, Noctis Clinic &amp; Noctis Social:
               </span>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-            {studioApps.map((sApp) => {
+          <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
+            {studioAndUniverseApps.map((sApp) => {
               const Icon = ICON_MAP[sApp.iconKey] || FileText
+              const isUniverse = sApp.id === "noctisclinic" || sApp.id === "noctissocial"
               return (
                 <button
                   key={`quick_studio_${sApp.id}`}
                   type="button"
                   data-testid={`power-studio-quick-${sApp.id}`}
                   onClick={() => handleLaunchApp(sApp)}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer"
+                  className="flex items-center gap-2 rounded-xl border border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#6D28D9] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer"
                 >
                   <span
                     className={`h-7 w-7 rounded-lg flex items-center justify-center text-white shrink-0 ${sApp.solidBgClass}`}
@@ -387,7 +549,9 @@ export function ConnectLnPowerAppsHub({
                     <p className="text-xs font-extrabold text-[#0B1F3A] dark:text-zinc-100 truncate">
                       {sApp.name.replace("ConnectLn ", "")}
                     </p>
-                    <p className="text-[9.5px] text-slate-500 truncate">Studio</p>
+                    <p className="text-[9.5px] text-slate-500 truncate">
+                      {isUniverse ? "360 Universe" : "360 Studio"}
+                    </p>
                   </div>
                 </button>
               )
@@ -418,7 +582,7 @@ export function ConnectLnPowerAppsHub({
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
                   active
-                    ? "bg-[#0B1F3A] border-[#0B1F3A] text-white"
+                    ? "bg-[#6D28D9] border-[#6D28D9] text-white"
                     : "bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100"
                 }`}
               >
@@ -455,7 +619,7 @@ export function ConnectLnPowerAppsHub({
                 <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
                   <span className="h-11 w-11 rounded-2xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-2xs flex items-center justify-center text-xl shrink-0">
                     {isOpen ? (
-                      <FolderOpen className="h-5 w-5 text-[#0B5CAD]" />
+                      <FolderOpen className="h-5 w-5 text-[#6D28D9]" />
                     ) : (
                       <Folder className="h-5 w-5 text-slate-600" />
                     )}
@@ -494,7 +658,7 @@ export function ConnectLnPowerAppsHub({
                   <span className="inline-flex items-center gap-1 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-3 py-1.5 text-xs font-extrabold text-[#0B1F3A] dark:text-zinc-200 shadow-2xs">
                     <span>{isOpen ? "Open" : "Click to Open Folder"}</span>
                     {isOpen ? (
-                      <ChevronDown className="h-4 w-4 text-[#0B5CAD]" />
+                      <ChevronDown className="h-4 w-4 text-[#6D28D9]" />
                     ) : (
                       <ChevronRight className="h-4 w-4 text-slate-500" />
                     )}
@@ -516,7 +680,7 @@ export function ConnectLnPowerAppsHub({
                         <div
                           key={app.id}
                           data-testid={`power-app-card-${app.id}`}
-                          className="group bg-[#FAF7F2]/60 dark:bg-zinc-950/50 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 hover:border-[#0A66C2] hover:bg-white dark:hover:bg-zinc-900 p-4 flex flex-col justify-between gap-3.5 shadow-2xs hover:shadow-md transition-all"
+                          className="group bg-[#FAF7F2]/60 dark:bg-zinc-950/50 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 hover:border-[#6D28D9] hover:bg-white dark:hover:bg-zinc-900 p-4 flex flex-col justify-between gap-3.5 shadow-2xs hover:shadow-md transition-all"
                         >
                           <div className="space-y-2.5">
                             <div className="flex items-start justify-between gap-2">
@@ -561,11 +725,11 @@ export function ConnectLnPowerAppsHub({
                             <button
                               type="button"
                               onClick={() => handleLaunchApp(app)}
-                              className="flex-1 rounded-xl bg-[#0B1F3A] hover:bg-[#0A66C2] text-white py-1.5 px-3 text-xs font-bold transition-colors cursor-pointer"
+                              className="flex-1 rounded-xl bg-[#0B1F3A] hover:bg-[#6D28D9] text-white py-1.5 px-3 text-xs font-bold transition-colors cursor-pointer"
                             >
-                              {app.kind === "studio" ? "Open Studio App" : "Launch App"}
+                              {app.kind === "studio" ? "Open in ConnectLn Forge" : "Launch Forge App"}
                             </button>
-                            {app.kind === "external" && app.liveUrl && (
+                            {app.liveUrl && (
                               <a
                                 href={app.liveUrl}
                                 target="_blank"

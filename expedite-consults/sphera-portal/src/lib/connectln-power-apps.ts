@@ -1,6 +1,7 @@
 export type PowerAppCategory =
   | "All"
   | "ConnectLn 360 Studio & Document Cloud"
+  | "ConnectLn 360 Universe (Clinic & Social)"
   | "Cybersecurity, Threat Defense & Ops"
   | "Enterprise Growth, B2B LeadGen & Talent"
   | "Quantitative Markets, Data Vault & AI"
@@ -16,6 +17,8 @@ export type PowerAppStudioTabId =
   | "invoice"
   | "boards"
   | "forms"
+  | "noctissocial"
+  | "noctisclinic"
 
 export type PowerAppIconKey =
   | "pdfstudio"
@@ -75,6 +78,7 @@ export interface ConnectLnPowerApp {
 export const POWER_APP_CATEGORIES: PowerAppCategory[] = [
   "All",
   "ConnectLn 360 Studio & Document Cloud",
+  "ConnectLn 360 Universe (Clinic & Social)",
   "Cybersecurity, Threat Defense & Ops",
   "Enterprise Growth, B2B LeadGen & Talent",
   "Quantitative Markets, Data Vault & AI",
@@ -94,6 +98,18 @@ export const POWER_APP_FOLDERS: PowerAppFolderMeta[] = [
     accentBadgeClass: "bg-blue-100 text-[#0B5CAD] border-blue-200",
     folderBorderClass: "border-[#0B5CAD]/30 hover:border-[#0B5CAD]",
     folderHeaderBgClass: "from-blue-50/90 via-indigo-50/50 to-white dark:from-blue-950/40 dark:to-zinc-900",
+  },
+  {
+    id: "folder_360_universe_social_clinic",
+    category: "ConnectLn 360 Universe (Clinic & Social)",
+    title: "ConnectLn 360 Universe — Noctis Clinic & Noctis Social",
+    shortTitle: "360 Clinic & Social",
+    subtitle:
+      "Noctis Clinic (Watch a Spark, pass a drill & earn verified skill stamps), Noctis Social (Create, learn & connect in 60s), and ConnectLn Editorial Social.",
+    emoji: "🌐",
+    accentBadgeClass: "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200",
+    folderBorderClass: "border-fuchsia-500/30 hover:border-fuchsia-600",
+    folderHeaderBgClass: "from-fuchsia-50/90 via-cyan-50/50 to-white dark:from-fuchsia-950/40 dark:to-zinc-900",
   },
   {
     id: "folder_cybersecurity_ops",
@@ -122,10 +138,10 @@ export const POWER_APP_FOLDERS: PowerAppFolderMeta[] = [
   {
     id: "folder_markets_data_ai",
     category: "Quantitative Markets, Data Vault & AI",
-    title: "Quantitative Markets, Cloud Data Vault & AI Drills",
-    shortTitle: "Markets, Vault & AI",
+    title: "Quantitative Markets & Cloud Data Vault",
+    shortTitle: "Markets & Data Vault",
     subtitle:
-      "World markets quantitative terminal (Markets AI), multi-segment file accelerator (Fetch), open dataset archive (OpenIndex), Noctis Clinic & Editorial Social.",
+      "World markets quantitative terminal (Markets AI), multi-segment file accelerator (Fetch) & curated open dataset archive (OpenIndex).",
     emoji: "📈",
     accentBadgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
     folderBorderClass: "border-emerald-500/30 hover:border-emerald-600",
@@ -163,8 +179,8 @@ export const DEFAULT_PINNED_POWER_APP_IDS = [
   "docs",
   "sheets",
   "slides",
-  "sign",
-  "invoice",
+  "noctisclinic",
+  "noctissocial",
 ]
 
 export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
@@ -289,7 +305,58 @@ export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
   },
 
   // ============================================================================
-  // FOLDER 2: CYBERSECURITY, THREAT DEFENSE & OPS TELEMETRY (6 Apps)
+  // FOLDER 2: CONNECTLN 360 UNIVERSE — NOCTIS CLINIC & NOCTIS SOCIAL (3 Apps)
+  // ============================================================================
+  {
+    id: "noctisclinic",
+    name: "Noctis Clinic",
+    tagline:
+      "Watch a Spark, pass a drill, and earn verified clinical & skill stamps (https://www.dstrike.app/noctis).",
+    category: "ConnectLn 360 Universe (Clinic & Social)",
+    folderId: "folder_360_universe_social_clinic",
+    kind: "studio",
+    studioTab: "noctisclinic",
+    liveUrl: "https://www.dstrike.app/noctis",
+    iconKey: "pulse",
+    emoji: "⚡",
+    tintClass: "bg-cyan-50 text-cyan-700 border-cyan-200/70",
+    solidBgClass: "bg-cyan-600",
+    keywords: ["clinic", "noctis clinic", "spark", "drill", "stamps", "360", "dstrike"],
+  },
+  {
+    id: "noctissocial",
+    name: "Noctis Social",
+    tagline:
+      "Create, learn, and connect in 60 seconds across the Noctis 360 Universe (https://noctis.social).",
+    category: "ConnectLn 360 Universe (Clinic & Social)",
+    folderId: "folder_360_universe_social_clinic",
+    kind: "studio",
+    studioTab: "noctissocial",
+    liveUrl: "https://noctis.social",
+    iconKey: "social",
+    emoji: "🎬",
+    tintClass: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200/70",
+    solidBgClass: "bg-fuchsia-600",
+    keywords: ["social", "noctis social", "360", "video", "create", "connect", "60s"],
+  },
+  {
+    id: "social",
+    name: "ConnectLn Editorial Social",
+    tagline: "Editorial social community for builders, designers & innovators.",
+    category: "ConnectLn 360 Universe (Clinic & Social)",
+    folderId: "folder_360_universe_social_clinic",
+    kind: "external",
+    liveUrl: "https://connectln-social.vercel.app",
+    localPort: 3021,
+    iconKey: "social",
+    emoji: "🌐",
+    tintClass: "bg-purple-50 text-purple-700 border-purple-200/70",
+    solidBgClass: "bg-purple-600",
+    keywords: ["social", "community", "editorial", "builders", "designers"],
+  },
+
+  // ============================================================================
+  // FOLDER 3: CYBERSECURITY, THREAT DEFENSE & OPS TELEMETRY (6 Apps)
   // ============================================================================
   {
     id: "ransomware-recovery",
@@ -382,7 +449,7 @@ export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
   },
 
   // ============================================================================
-  // FOLDER 3: ENTERPRISE GROWTH, B2B LEADGEN & GLOBAL TALENT (4 Apps)
+  // FOLDER 4: ENTERPRISE GROWTH, B2B LEADGEN & GLOBAL TALENT (4 Apps)
   // ============================================================================
   {
     id: "build-studio",
@@ -446,7 +513,7 @@ export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
   },
 
   // ============================================================================
-  // FOLDER 4: QUANTITATIVE MARKETS, DATA VAULT & AI DRILLS (5 Apps)
+  // FOLDER 5: QUANTITATIVE MARKETS & DATA VAULT (3 Apps)
   // ============================================================================
   {
     id: "markets-ai",
@@ -493,38 +560,9 @@ export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
     solidBgClass: "bg-slate-800",
     keywords: ["openindex", "datasets", "open source", "magnet", "archive"],
   },
-  {
-    id: "noctis-clinic",
-    name: "Noctis Clinic",
-    tagline: "Watch a Spark, pass a drill, and earn verified clinical & skill stamps.",
-    category: "Quantitative Markets, Data Vault & AI",
-    folderId: "folder_markets_data_ai",
-    kind: "external",
-    liveUrl: "https://comet-fair-turbo-clover.grok.me/start",
-    iconKey: "pulse",
-    emoji: "⚡",
-    tintClass: "bg-cyan-50 text-cyan-700 border-cyan-200/70",
-    solidBgClass: "bg-cyan-600",
-    keywords: ["noctis", "clinic", "spark", "drill", "stamps", "training", "clinical", "learning"],
-  },
-  {
-    id: "social",
-    name: "ConnectLn Social",
-    tagline: "Editorial social community for builders, designers & innovators.",
-    category: "Quantitative Markets, Data Vault & AI",
-    folderId: "folder_markets_data_ai",
-    kind: "external",
-    liveUrl: "https://connectln-social.vercel.app",
-    localPort: 3021,
-    iconKey: "social",
-    emoji: "🌐",
-    tintClass: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200/70",
-    solidBgClass: "bg-fuchsia-600",
-    keywords: ["social", "community", "editorial", "builders", "designers"],
-  },
 
   // ============================================================================
-  // FOLDER 5: HOME SERVICES, SKILLED TRADES & AUTO MARKETPLACE (3 Apps)
+  // FOLDER 6: HOME SERVICES, SKILLED TRADES & AUTO MARKETPLACE (3 Apps)
   // ============================================================================
   {
     id: "services",
@@ -572,7 +610,7 @@ export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
   },
 
   // ============================================================================
-  // FOLDER 6: EVENT VENUES, CAMPUS & LIFESTYLE (4 Apps)
+  // FOLDER 7: EVENT VENUES, CAMPUS & LIFESTYLE (4 Apps)
   // ============================================================================
   {
     id: "venues",

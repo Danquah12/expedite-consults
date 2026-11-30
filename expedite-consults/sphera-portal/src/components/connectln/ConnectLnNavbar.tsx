@@ -833,11 +833,11 @@ export function ConnectLnNavbar({
                   </div>
                 </div>
 
-                {/* ConnectLn Power Apps — Top 4 Pinned + All 20 Hub Link */}
-                <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-2.5 space-y-2">
+                {/* ConnectLn Forge — Build. Automate. Analyze. Innovate. */}
+                <div className="rounded-xl border border-violet-200/80 dark:border-violet-900/60 bg-violet-50/70 dark:bg-violet-950/30 p-2.5 space-y-2">
                   <div className="flex items-center justify-between px-0.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#4338CA] dark:text-indigo-400">
-                      ConnectLn Power Apps
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#6D28D9] dark:text-violet-400">
+                      ConnectLn Forge
                     </span>
                     <button
                       type="button"
@@ -845,9 +845,9 @@ export function ConnectLnNavbar({
                         setIsAppLauncherOpen(false)
                         onSelectTab("powerapps")
                       }}
-                      className="rounded-full bg-white dark:bg-zinc-800 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 text-[10px] font-bold text-[#4338CA] dark:text-indigo-300 hover:bg-indigo-50 transition-colors cursor-pointer"
+                      className="rounded-full bg-white dark:bg-zinc-800 border border-violet-200 dark:border-violet-800 px-2.5 py-0.5 text-[10px] font-bold text-[#6D28D9] dark:text-violet-300 hover:bg-violet-50 transition-colors cursor-pointer"
                     >
-                      All {CONNECTLN_POWER_APPS.length} Apps →
+                      All {CONNECTLN_POWER_APPS.length} Forge Apps →
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">

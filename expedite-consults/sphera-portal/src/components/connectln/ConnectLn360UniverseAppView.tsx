@@ -150,6 +150,18 @@ export function ConnectLn360UniverseAppView({
               onClick={() => {
                 setIsFullscreen(false)
                 forceScrollWindowToTop()
+                onSwitchApp("powerapps")
+              }}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[#6D28D9] hover:text-[#4C1D95] dark:text-violet-300 dark:hover:text-white transition-colors cursor-pointer"
+              title="Back to ConnectLn Forge Hub"
+            >
+              <span>📁 ConnectLn Forge</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsFullscreen(false)
+                forceScrollWindowToTop()
                 onSwitchApp("home")
               }}
               className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[#4B5563] hover:text-[#0B1F3A] dark:text-zinc-300 dark:hover:text-white transition-colors cursor-pointer"
