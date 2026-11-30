@@ -38,18 +38,20 @@ export interface NoctisTopicGroup {
   summary: string
 }
 
-interface ComprehensiveSuggestedTodo {
+type ConnectLnTodoCategory =
+  | 'Direct Messages & Peers'
+  | 'Recruiters & Career Matrix'
+  | 'Market & 35/30/35 Milestones'
+  | 'PDF Studio & Forge Sign'
+  | 'Forge Boards, Docs & Invoices'
+  | 'Cybersecurity & Zero-Day CVEs'
+  | 'Guilds, Pulse & 360 Universe'
+
+interface ConnectLnComprehensiveTodo {
   id: string
   title: string
   explanation: string
-  category:
-    | 'Health & Wellness'
-    | 'Career & Employment'
-    | 'Finances & Billing'
-    | 'ConnectLn Milestones & E-Sign'
-    | 'Education & Family'
-    | 'Security & DevOps'
-    | 'Community & Events'
+  category: ConnectLnTodoCategory
   sender: string
   dateStr: string
   linkLabel: string
@@ -62,7 +64,7 @@ interface ComprehensiveSuggestedTodo {
   threadId?: string
 }
 
-interface ComprehensiveCatchUpTopic {
+interface ConnectLnCatchUpTopicCard {
   id: string
   icon: string
   title: string
@@ -72,468 +74,312 @@ interface ComprehensiveCatchUpTopic {
     detail: string
     timeLabel: string
     actionPrompt: string
+    threadId?: string
+    targetHref?: string
   }>
 }
 
-const COMPREHENSIVE_SUGGESTED_TODOS: ComprehensiveSuggestedTodo[] = [
+/**
+ * Synthesizes a rich, multi-sentence, action-oriented ConnectLn Suggested To-Do
+ * directly from a real ConnectLn Mail & Chat conversation thread.
+ */
+function synthesizeComprehensiveTodoFromConnectLnThread(
+  item: NoctisTodoItem,
+  idx: number
+): ConnectLnComprehensiveTodo {
+  const t = item.thread
+  const senderShort = t.title.split('(')[0].trim()
+  const orgOrRole = t.subtitle || 'Verified ConnectLn Member'
+  const cleanMsg = t.lastMessage.replace(/^Subject:\s*/i, '').trim()
+  const isUnread = (t.unreadCount || 0) > 0
+
+  // Gather any attachment file names from the thread
+  const attachmentNames: string[] = []
+  for (const m of t.messages || []) {
+    for (const a of m.attachments || []) {
+      if (a?.name && !attachmentNames.includes(a.name)) {
+        attachmentNames.push(a.name)
+      }
+    }
+  }
+  const primaryAttachment = attachmentNames[0]
+
+  if (t.channelType === 'Companies' || t.subType === 'Recruiter') {
+    const companyName = t.companyMetadata?.companyName || orgOrRole
+    const openJobs = t.companyMetadata?.openJobsCount
+    return {
+      id: t.id,
+      threadId: t.id,
+      title: `Reply to ${senderShort} regarding open leadership role & interview briefing`,
+      explanation: `${senderShort} (${orgOrRole} at ${companyName}) messaged you in ConnectLn Mail & Chat: "${cleanMsg}".${
+        openJobs ? ` ${companyName} currently has ${openJobs} active requisitions on ConnectLn Jobs.` : ''
+      } You should reply with your availability for a ConnectLn Video Huddle or attach your cryptographically verified ConnectLn Skill Passport via the`,
+      category: 'Recruiters & Career Matrix',
+      sender: `${t.title} · ${companyName}`,
+      dateStr: item.dateStr,
+      linkLabel: 'recruiter conversation thread',
+      actionType: 'reply',
+      actionCtaLabel: 'Reply to Recruiter',
+      isNewBadge: isUnread || idx === 0,
+      citationCount: Math.max(1, item.msgCount),
+      prefillReply: `Hi ${senderShort}, thank you for reaching out on ConnectLn! I reviewed the role details ("${cleanMsg.slice(
+        0,
+        70
+      )}") and I am available for a ConnectLn Video Huddle or briefing call today.`,
+    }
+  }
+
+  if (t.channelType === 'Products' || t.productMetadata) {
+    const prodName = t.productMetadata?.productName || senderShort
+    const price = t.productMetadata?.price || 'Commercial Tier'
+    const license = t.productMetadata?.licenseType || 'Enterprise License'
+    return {
+      id: t.id,
+      threadId: t.id,
+      title: `Review commercial quote & license activation from ${senderShort}`,
+      explanation: `${senderShort} (${orgOrRole}) updated your ConnectLn Market procurement thread for ${prodName} (${price} · ${license}): "${cleanMsg}". You can confirm delivery specifications, generate a trial/commercial key, or initiate a 35% / 30% / 35% milestone checkout via the`,
+      category: 'Market & 35/30/35 Milestones',
+      sender: `${t.title} · ConnectLn Market`,
+      dateStr: item.dateStr,
+      linkLabel: 'vendor quote thread',
+      actionType: 'open',
+      actionCtaLabel: 'Open Vendor Thread',
+      isNewBadge: isUnread,
+      citationCount: Math.max(1, item.msgCount),
+      prefillReply: `Hello ${senderShort}, confirming receipt of the update for ${prodName} (${price}). Please share the final deployment checklist in our ConnectLn thread.`,
+    }
+  }
+
+  if (t.channelType === 'Communities') {
+    const membersCount = t.communityMetadata?.membersCount
+    const topic = t.communityMetadata?.topic
+    return {
+      id: t.id,
+      threadId: t.id,
+      title: `Review peer technical briefing in ${t.title}`,
+      explanation: `New activity was posted in ${t.title}${
+        membersCount ? ` (${membersCount.toLocaleString()} verified ConnectLn members)` : ''
+      }: "${cleanMsg}".${
+        topic ? ` Active guild focus: ${topic}.` : ''
+      } Open the enclave discussion to contribute your field notes or share a verified specification via the`,
+      category: 'Guilds, Pulse & 360 Universe',
+      sender: t.title,
+      dateStr: item.dateStr,
+      linkLabel: 'guild discussion channel',
+      actionType: 'view',
+      actionCtaLabel: 'View Guild Thread',
+      isNewBadge: isUnread,
+      citationCount: Math.max(1, item.msgCount),
+      prefillReply: `Sharing our verified field telemetry and specifications with the ${t.title} channel.`,
+    }
+  }
+
+  // Default: Direct Peer ('People') or Document/Huddle thread
+  return {
+    id: t.id,
+    threadId: t.id,
+    title: primaryAttachment
+      ? `Review attached specification (${primaryAttachment}) from ${senderShort}`
+      : `Reply to ${senderShort} regarding direct ConnectLn message`,
+    explanation: `${senderShort} (${orgOrRole}) sent you a direct message in ConnectLn Mail & Chat on ${item.dateStr}: "${cleanMsg}".${
+      primaryAttachment
+        ? ` The thread includes attached file "${primaryAttachment}" ready for inspection or handoff into ConnectLn PDF Studio.`
+        : ' You can send a direct reply, launch an E2EE Video Huddle, or share a ConnectLn Studio document via the'
+    }`,
+    category: 'Direct Messages & Peers',
+    sender: `${t.title} · ${orgOrRole}`,
+    dateStr: item.dateStr,
+    linkLabel: primaryAttachment ? `Open ${primaryAttachment}` : 'direct message thread',
+    actionType: 'reply',
+    actionCtaLabel: 'Reply',
+    isNewBadge: isUnread || idx === 0,
+    citationCount: Math.max(1, item.attCount + item.msgCount),
+    prefillReply: `Hi ${senderShort}, I reviewed your message${
+      primaryAttachment ? ` and attached file (${primaryAttachment})` : ''
+    } on ConnectLn — ready to proceed with next steps today.`,
+  }
+}
+
+/**
+ * ConnectLn-native platform to-dos synthesized strictly from ConnectLn modules
+ * (PDF Studio, Forge Sign, Market 35/30/35 Milestones, Career Matrix, Forge Boards/Invoices, Pulse Zero-Day CVEs, 360 Social & Clinic).
+ */
+const CONNECTLN_PLATFORM_TODOS: ConnectLnComprehensiveTodo[] = [
   {
-    id: 'todo_hopkins_echeckin_rachel_jenks',
-    title: 'Complete eCheck-in for visit with Rachel Jenks',
+    id: 'cln_todo_pdfstudio_reinstatement_50000000011128591',
+    title: 'Review & seal Articles or Certificate of Reinstatement in ConnectLn PDF Studio',
     explanation:
-      "Johns Hopkins Medicine notified you to complete online check-in for your upcoming visit with Rachel Jenks, CRNP on December 1, 2026, at 2:30 PM EST via the 'Get ready' link provided in the email.",
-    category: 'Health & Wellness',
-    sender: 'Johns Hopkins Medicine MyChart',
-    dateStr: 'Nov 30, 2026 · 8:15 AM',
-    linkLabel: 'Get ready',
+      'ConnectLn PDF Studio indexed your official Maryland SDAT filing for EXPEDITE CONSULTS, LLC (Acknowledgment #50000000011128591 · Resident Agent: Kwesi Asiedu at 1 Oak Run Rd, Laurel, MD 20724). You can apply your 1-click electronic signature, download the 2-page tamper-evident binary PDF with SHA-256 Certificate of Completion, or open the clauses directly in ConnectLn Docs via the',
+    category: 'PDF Studio & Forge Sign',
+    sender: 'ConnectLn PDF Studio & Document Cloud',
+    dateStr: 'Today · Active Filing',
+    linkLabel: 'PDF Studio workspace',
     actionType: 'open',
-    actionCtaLabel: 'Get ready',
-    isNewBadge: true,
-    citationCount: 1,
-    prefillReply:
-      'Confirmed eCheck-in completed for my December 1, 2026 appointment at 2:30 PM EST with Rachel Jenks, CRNP.',
-  },
-  {
-    id: 'todo_adelphi_offer_call_shannan_farmer',
-    title: 'Attend Adelphi Offer Call with Shannan Farmer',
-    explanation:
-      'Shannan Farmer updated the calendar invitation for the Adelphi Offer Call, which is now scheduled for Tuesday, December 1, 2026, from 2:30 PM to 2:45 PM EST. You should attend the call and can join via the Zoom meeting link provided in the email invitation.',
-    category: 'Career & Employment',
-    sender: 'Shannan Farmer (Adelphi Recruitment)',
-    dateStr: 'Nov 30, 2026 · 8:40 AM',
-    linkLabel: 'Zoom meeting link',
-    actionType: 'view',
-    actionCtaLabel: 'View Invite',
-    isNewBadge: true,
-    citationCount: 2,
-    prefillReply:
-      'Hi Shannan, thank you for the updated calendar invitation. I will be on the Zoom call tomorrow, Tuesday, December 1, from 2:30 PM to 2:45 PM EST.',
-  },
-  {
-    id: 'todo_navy_federal_debit_2882',
-    title: 'Verify debit card transactions with Navy Federal',
-    explanation:
-      'Navy Federal Fraud Alerts notified you that your debit card ending in 2882 has unverified transactions, including a $211.99 charge to Google. You must respond to the recent text message sent to your phone or call 1-888-842-6328 to confirm the transactions and secure your account.',
-    category: 'Finances & Billing',
-    sender: 'Navy Federal Fraud Alerts',
-    dateStr: 'Nov 30, 2026 · 9:05 AM',
-    linkLabel: 'confirm the transactions',
-    actionType: 'view',
-    actionCtaLabel: 'Verify Alert',
-    isNewBadge: true,
-    citationCount: 1,
-    prefillReply:
-      'YES — I confirm and authorize the $211.99 transaction to Google on my Navy Federal debit card ending in 2882.',
-  },
-  {
-    id: 'todo_stage3_17_ransomware_recovery',
-    title: 'Pay Stage 3 final balance for 17 Ransomware Recovery Platform',
-    explanation:
-      'ConnectLn notified you that the Stage 2 payment of $3,000 for the 17 Ransomware Recovery Platform has been received. The Stage 3 final balance of $3,500 is currently pending, which is required to unlock the final unwatermarked report via the platform link.',
-    category: 'ConnectLn Milestones & E-Sign',
-    sender: 'ConnectLn Marketplace & Milestone Escrow',
-    dateStr: 'Nov 30, 2026 · 9:18 AM',
-    linkLabel: 'platform link',
-    actionType: 'open',
-    actionCtaLabel: 'Pay $3,500 Balance',
-    targetHref: '/connectin?tab=marketplace',
-    isNewBadge: true,
-    citationCount: 2,
-  },
-  {
-    id: 'todo_gcp_billing_32ef53',
-    title: 'Update payment information for Google Cloud billing account',
-    explanation:
-      'Google Cloud Platform, Firebase, and APIs notified you that your billing account ending in 32EF53 is past due or has invalid payment information. You need to update your billing account with valid payment information via the console link provided in the email to prevent service suspension.',
-    category: 'Security & DevOps',
-    sender: 'Google Cloud Platform, Firebase & APIs',
-    dateStr: 'Nov 30, 2026 · 9:32 AM',
-    linkLabel: 'console link',
-    actionType: 'open',
-    actionCtaLabel: 'Open Console',
-    isNewBadge: true,
-    citationCount: 1,
-  },
-  {
-    id: 'todo_acc_library_access_form',
-    title: 'Complete ACC Library access form',
-    explanation:
-      'The AP Capstone Seminar course (via Instructure Canvas) notified you to complete the ACC Library access form via the link provided before Wednesday, 2026-12-02.',
-    category: 'Education & Family',
-    sender: 'AP Capstone Seminar (Instructure Canvas)',
-    dateStr: 'Nov 30, 2026 · 9:45 AM',
-    linkLabel: 'ACC Library access form',
-    actionType: 'open',
-    actionCtaLabel: 'Complete Form',
-    citationCount: 1,
-  },
-  {
-    id: 'todo_google_one_ai_ultra_8875',
-    title: 'Update payment method for Google One subscription',
-    explanation:
-      "Google Play notified you that your payment of $211.99 for your Google AI Ultra Google One subscription using Visa ending in 8875 was declined. You need to update your payment method via the 'UPDATE PAYMENT' link by December 2, 2026, to prevent subscription cancellation.",
-    category: 'Finances & Billing',
-    sender: 'Google Play & Google One Billing',
-    dateStr: 'Nov 30, 2026 · 10:02 AM',
-    linkLabel: 'UPDATE PAYMENT',
-    actionType: 'open',
-    actionCtaLabel: 'Update Payment',
-    citationCount: 1,
-  },
-  {
-    id: 'todo_hopkins_mychart_test_result',
-    title: 'Review test result message in MyChart',
-    explanation:
-      "Hopkins Medicine notified you that a new message regarding your test result is available. You can sign in to MyChart via the 'View message' link provided in the email to read and review the message.",
-    category: 'Health & Wellness',
-    sender: 'Johns Hopkins Medicine MyChart',
-    dateStr: 'Nov 30, 2026 · 10:15 AM',
-    linkLabel: 'View message',
-    actionType: 'view',
-    actionCtaLabel: 'View message',
-    citationCount: 1,
-  },
-  {
-    id: 'todo_netscout_401k_fidelity',
-    title: 'Enroll in NetScout Systems 401(k) Plan',
-    explanation:
-      "Fidelity Investments reminded you to enroll in the NetScout Systems, Inc. 401(k) Plan to choose your own savings rate and investment options. If you do not enroll manually, you will be automatically enrolled in the default options by December 24, 2026. You can complete your enrollment via the 'Enroll now' link in the email.",
-    category: 'Finances & Billing',
-    sender: 'Fidelity Investments (NetScout Benefits)',
-    dateStr: 'Nov 30, 2026 · 10:30 AM',
-    linkLabel: 'Enroll now',
-    actionType: 'open',
-    actionCtaLabel: 'Enroll now',
-    citationCount: 1,
-  },
-  {
-    id: 'todo_expedite_milestone1_zero_trust_mcp',
-    title: 'Pay Milestone 1 invoice for Expedite Consults.',
-    explanation:
-      'Expedite Consults notified you that Milestone 1 (35% Upfront Kickoff & Setup) of $35,000 USD for the Zero-Trust MCP & Cloud Guardrail Pack (Engagement Reference: EXP-SOW-MX2ECCRX) is currently active. You can complete the payment via the Stripe hosted invoice link provided in the email.',
-    category: 'ConnectLn Milestones & E-Sign',
-    sender: 'Expedite Consults Billing (EXP-SOW-MX2ECCRX)',
-    dateStr: 'Nov 30, 2026 · 10:48 AM',
-    linkLabel: 'Stripe hosted invoice link',
-    actionType: 'open',
-    actionCtaLabel: 'Pay $35,000 Milestone 1',
-    targetHref: '/connectin?tab=marketplace',
-    isNewBadge: true,
-    citationCount: 2,
-  },
-  {
-    id: 'todo_esign_trepath_agr_305672',
-    title: 'Electronically sign TREPATH-POST-EXPLOITATION-REPORT-SCAN-2626022 agreement',
-    explanation:
-      "ConnectLn notified you that agreement AGR-2026-305672 (TREPATH-POST-EXPLOITATION-REPORT-SCAN-2626022) requires your electronic signature as the primary candidate/signer. You need to review the document terms and complete your signature via the 'Review and Sign Online' link provided in the email within 14 days.",
-    category: 'ConnectLn Milestones & E-Sign',
-    sender: 'ConnectLn Document Cloud & Forge Sign',
-    dateStr: 'Nov 30, 2026 · 11:05 AM',
-    linkLabel: 'Review and Sign Online',
-    actionType: 'open',
-    actionCtaLabel: 'Review & Sign',
+    actionCtaLabel: 'Open PDF Studio',
     targetHref: '/connectin?tab=pdfstudio',
     isNewBadge: true,
     citationCount: 2,
   },
   {
-    id: 'todo_teamsnap_knights_xc_2026',
-    title: 'Accept TeamSnap invitation for KNIGHTS Cross Country 2026',
+    id: 'cln_todo_docusign_envelope_env_2026_000145',
+    title: 'Complete DocuSign Envelope ENV-2026-000145 & auto-advance Recruitment Kanban Board',
     explanation:
-      "TeamSnap invited you to join KNIGHTS Cross Country 2026 to view the schedule, chat with the team, and volunteer for assignments. You can accept the invitation via the 'Accept invite' link provided in the email.",
-    category: 'Education & Family',
-    sender: 'TeamSnap (KNIGHTS Cross Country 2026)',
-    dateStr: 'Nov 30, 2026 · 11:20 AM',
-    linkLabel: 'Accept invite',
+      'Envelope ENV-2026-000145 in ConnectLn Forge Sign / DocuSign Envelope Studio is configured with sequential multi-signer routing (HR Manager → Department Director → Candidate B) and Microsoft Entra CBA / PAdES PKI digital signature options. Completing the envelope automatically moves the candidate card on the ConnectLn Recruitment Board from Awaiting Signature to Completed via the',
+    category: 'PDF Studio & Forge Sign',
+    sender: 'ConnectLn Forge Sign · DocuSign Envelope Studio',
+    dateStr: 'Today · ENV-2026-000145',
+    linkLabel: 'DocuSign Envelope Studio',
     actionType: 'open',
-    actionCtaLabel: 'Accept invite',
-    citationCount: 1,
+    actionCtaLabel: 'Review & Sign Envelope',
+    targetHref: '/connectin?tab=sign',
+    isNewBadge: true,
+    citationCount: 2,
   },
   {
-    id: 'todo_reply_karan_negi_pyramid',
-    title: 'Reply to Karan Negi regarding redeployment resume and details',
+    id: 'cln_todo_esign_trepath_agr_2026_305672',
+    title: 'Electronically sign TREPATH-POST-EXPLOITATION-REPORT-SCAN-2626022 (AGR-2026-305672)',
     explanation:
-      'Karan Negi from Pyramid Consulting Inc. requested an updated copy of your resume along with details such as your expected project end date, desired start date, desired pay rate, current location, desired work location, best time for a call, visa status, and LinkedIn profile to consider you for a new project opportunity.',
-    category: 'Career & Employment',
-    sender: 'Karan Negi (Pyramid Consulting Inc.)',
-    dateStr: 'Nov 30, 2026 · 11:42 AM',
-    linkLabel: 'updated copy of your resume',
-    actionType: 'reply',
-    actionCtaLabel: 'Reply',
-    citationCount: 1,
-    prefillReply:
-      'Hi Karan, please find attached my updated resume. Current location: Laurel, MD (open to Remote/Hybrid DMV). Available to connect for a call today after 3:00 PM EST.',
+      'ConnectLn Document Cloud notified you that agreement AGR-2026-305672 (TREPATH-POST-EXPLOITATION-REPORT-SCAN-2626022) is awaiting your primary signature and ESIGN/UETA consent. Review the extracted post-exploitation clauses and seal the document with an RFC 3161 trusted timestamp via the',
+    category: 'PDF Studio & Forge Sign',
+    sender: 'ConnectLn Document Cloud (AGR-2026-305672)',
+    dateStr: 'Today · Pending Signature',
+    linkLabel: 'Review and Sign Online',
+    actionType: 'open',
+    actionCtaLabel: 'Sign in PDF Studio',
+    targetHref: '/connectin?tab=pdfstudio',
+    isNewBadge: true,
+    citationCount: 2,
   },
   {
-    id: 'todo_reply_shelton_mens_breakfast',
-    title: "Reply to Shelton regarding Men's Breakfast attendance",
+    id: 'cln_todo_market_stage3_17_ransomware_recovery',
+    title: 'Complete Stage 3 final balance ($3,500) for 17-Ransomware Blast Radius & Recovery Platform',
     explanation:
-      "Shelton notified you that the sign-up list for the Men's Breakfast on Saturday, December 5, 2026, at 9:00 AM was missed. You should reply to him if you plan to attend and let him know if you can bring a food item to help with the event.",
-    category: 'Community & Events',
-    sender: "Shelton (Men's Fellowship Coordinator)",
-    dateStr: 'Nov 30, 2026 · 12:10 PM',
-    linkLabel: "Men's Breakfast on Saturday, December 5",
-    actionType: 'reply',
-    actionCtaLabel: 'Reply',
-    citationCount: 1,
-    prefillReply:
-      "Hi Shelton, count me in for the Men's Breakfast on Saturday, December 5 at 9:00 AM! I would be glad to bring a tray of breakfast pastries and fruit.",
+      'ConnectLn Market Milestone Escrow confirmed receipt of Stage 1 (35% Kickoff) and Stage 2 ($3,000 Midpoint Telemetry Review) for the 17-Ransomware Blast Radius & Recovery Platform (78 Studios). Releasing the Stage 3 final balance of $3,500 USD via the 35% / 30% / 35% Milestone Console unlocks the certified unwatermarked Final Executive Report via the',
+    category: 'Market & 35/30/35 Milestones',
+    sender: 'ConnectLn Market · 35/30/35 Milestone Console',
+    dateStr: 'Today · Stage 3 Active',
+    linkLabel: 'ConnectLn Market Milestone Console',
+    actionType: 'open',
+    actionCtaLabel: 'Open Milestone Console',
+    targetHref: '/connectin?tab=marketplace',
+    isNewBadge: true,
+    citationCount: 2,
   },
   {
-    id: 'todo_pay_fieldpro_takeoff_milestone3',
-    title: 'Pay $3,500 Milestone 3 balance for FieldPro Takeoff',
+    id: 'cln_todo_market_stage1_zero_trust_mcp_sow',
+    title: 'Execute Milestone 1 kickoff ($35,000 USD) for Zero-Trust MCP & Cloud Guardrail Pack',
     explanation:
-      'Expedite Consults notified you that Milestone 3 (35% final balance) for the FieldPro Takeoff & NEC/IBC Estimator Pack contract (Engagement Reference: EXP-SOW-MX2DY4KA) is active, with an amount of $3,500 USD due. You can complete the payment via the Stripe hosted invoice link provided in the email.',
-    category: 'ConnectLn Milestones & E-Sign',
-    sender: 'Expedite Consults Billing (EXP-SOW-MX2DY4KA)',
-    dateStr: 'Nov 30, 2026 · 12:35 PM',
-    linkLabel: 'Stripe hosted invoice link',
+      'Engagement EXP-SOW-MX2ECCRX for the Expedite Consults Zero-Trust MCP & Cloud Guardrail Pack has Milestone 1 (35% Upfront Kickoff & Guided Setup · $35,000 USD) staged in ConnectLn Market. You can inspect the Statement of Work (SOW) in ConnectLn PDF Studio or dispatch the Stripe hosted milestone invoice via the',
+    category: 'Market & 35/30/35 Milestones',
+    sender: 'Expedite Consults · ConnectLn Market (EXP-SOW-MX2ECCRX)',
+    dateStr: 'Today · SOW Ready',
+    linkLabel: 'Market Solutions & Milestone Hub',
+    actionType: 'open',
+    actionCtaLabel: 'Review SOW & Milestone 1',
+    targetHref: '/connectin?tab=marketplace',
+    isNewBadge: true,
+    citationCount: 2,
+  },
+  {
+    id: 'cln_todo_market_stage3_fieldpro_takeoff',
+    title: 'Release $3,500 Milestone 3 balance for FieldPro Takeoff & NEC/IBC Estimator Pack',
+    explanation:
+      'ConnectLn Market notified you that Milestone 3 (35% Final Balance · $3,500 USD) for the FieldPro Takeoff & NEC/IBC Estimator Pack contract (Engagement Reference: EXP-SOW-MX2DY4KA) is ready after midpoint walkthrough completion. Settle Stage 3 or trigger the Stripe webhook simulator in the Admin Milestone Console via the',
+    category: 'Market & 35/30/35 Milestones',
+    sender: 'ConnectLn Market · Skilled Trades Solutions (EXP-SOW-MX2DY4KA)',
+    dateStr: 'Today · Stage 3 Pending',
+    linkLabel: 'Market Milestone Console',
     actionType: 'open',
     actionCtaLabel: 'Pay $3,500 Balance',
     targetHref: '/connectin?tab=marketplace',
-    citationCount: 2,
-  },
-  {
-    id: 'todo_update_x_subscription_8875',
-    title: 'Update payment method for X subscription',
-    explanation:
-      "X notified you that your $8.00 payment was unsuccessful because your Visa ending in 8875 could not be charged. You need to update your billing information via the 'Update payment method' link provided in the email to continue your subscription.",
-    category: 'Finances & Billing',
-    sender: 'X Premium Billing',
-    dateStr: 'Nov 30, 2026 · 1:05 PM',
-    linkLabel: 'Update payment method',
-    actionType: 'open',
-    actionCtaLabel: 'Update payment',
     citationCount: 1,
   },
   {
-    id: 'todo_stepp_dashboard_175_days',
-    title: 'Log in and review STEPP Dashboard',
+    id: 'cln_todo_career_matrix_skill_passport_98',
+    title: 'Export 98% Verified Skill Passport & apply to Cleared Bounties on ConnectLn Career Matrix',
     explanation:
-      'Application Administrator via STEPP notified you that your account has been inactive for 175 days and will be suspended within 5 days. You must log in and review your Dashboard via the provided link by 2026-12-01 to maintain an active account.',
-    category: 'Security & DevOps',
-    sender: 'Application Administrator (CDSE STEPP)',
-    dateStr: 'Nov 30, 2026 · 1:25 PM',
-    linkLabel: 'review your Dashboard',
+      'Your ConnectLn Skill Passport Match Score is 98% (Top 1% Candidate) across Zero-Trust Architecture, FIDO2 Passkeys, Next.js 16, LLM Agents, and AppSec. You have 4 high-match roles waiting in the ConnectLn Career Matrix Portal (including Lead Cybersecurity Architect at $185k–$225k and Autonomous AI Agent Systems Engineer at $170k–$210k) ready for 1-Click Direct Talent Escrow application via the',
+    category: 'Recruiters & Career Matrix',
+    sender: 'ConnectLn Career Matrix & Jobs Engine',
+    dateStr: 'Today · 98% Match Score',
+    linkLabel: 'ConnectLn Career Matrix Portal',
     actionType: 'open',
-    actionCtaLabel: 'Log in to STEPP',
-    isNewBadge: true,
-    citationCount: 1,
-  },
-  {
-    id: 'todo_gsc_indexing_dstrike_app',
-    title: 'Review Search Console indexing report for dstrike.app',
-    explanation:
-      "Google Search Console notified you that certain pages on your site are not being indexed due to new reasons such as 'Page with redirect' and 'Duplicate without user-selected canonical'. You can review the issues via the 'Open indexing report' link provided in the email.",
-    category: 'Security & DevOps',
-    sender: 'Google Search Console (dstrike.app)',
-    dateStr: 'Nov 30, 2026 · 1:50 PM',
-    linkLabel: 'Open indexing report',
-    actionType: 'open',
-    actionCtaLabel: 'Open indexing report',
-    citationCount: 1,
-  },
-  {
-    id: 'todo_adobe_payment_details_8875',
-    title: 'Update payment details for Adobe account',
-    explanation:
-      "Adobe notified you of a billing failure for your subscription (Visa ending in 8875, total due US$26.48/mo). You need to update your payment details via the 'Update payment info' link in Adobe Account Management by 2026-12-25.",
-    category: 'Finances & Billing',
-    sender: 'Adobe Account Management',
-    dateStr: 'Nov 30, 2026 · 2:15 PM',
-    linkLabel: 'Update payment info',
-    actionType: 'open',
-    actionCtaLabel: 'Update payment info',
-    citationCount: 1,
-  },
-  {
-    id: 'todo_sentar_detection_engineer_quantico',
-    title: 'Apply for Detection Engineer role with Sentar',
-    explanation:
-      'Madeline Land from Sentar sent a follow-up regarding the Detection Engineer role in Quantico, VA. To move forward, you need to complete the attached clearance verification form and apply via the link provided in the email.',
-    category: 'Career & Employment',
-    sender: 'Madeline Land (Sentar Defense Talent)',
-    dateStr: 'Nov 30, 2026 · 2:45 PM',
-    linkLabel: 'clearance verification form',
-    actionType: 'reply',
-    actionCtaLabel: 'Complete & Reply',
+    actionCtaLabel: 'Open Career Matrix',
+    targetHref: '/connectin?tab=jobs',
     isNewBadge: true,
     citationCount: 2,
-    prefillReply:
-      'Hi Madeline, I have completed the attached clearance verification form and submitted my application for the Detection Engineer role in Quantico, VA. Looking forward to speaking soon.',
-  },
-]
-
-const COMPREHENSIVE_CATCH_UP_TOPICS: ComprehensiveCatchUpTopic[] = [
-  {
-    id: 'topic_health_wellness',
-    icon: '⚪',
-    title: 'Health & Wellness',
-    summary:
-      'Your visit with Rachel Jenks, CRNP is scheduled for 12/01 at 2:30 PM EST. Please complete pre-visit information on the patient portal.',
-    bulletDetails: [
-      {
-        sender: 'Johns Hopkins Medicine — Pre-Visit eCheck-In',
-        detail:
-          'Complete online eCheck-in and verify insurance/medications for your upcoming appointment with Rachel Jenks, CRNP on Tuesday, December 1, 2026, at 2:30 PM EST.',
-        timeLabel: '12/01 at 2:30 PM EST',
-        actionPrompt:
-          'Summarize my Johns Hopkins Medicine appointment with Rachel Jenks, CRNP and MyChart test result items.',
-      },
-      {
-        sender: 'Hopkins Medicine MyChart — New Test Result Message',
-        detail:
-          'A new clinician message regarding your recent lab/test result is available in MyChart for review.',
-        timeLabel: 'Today',
-        actionPrompt: 'Draft a follow-up note for my MyChart test result message.',
-      },
-    ],
   },
   {
-    id: 'topic_software_development',
-    icon: '💻',
-    title: 'Software Development',
-    summary:
-      "Google Cloud billing is past due for 'resume-genious'. Update payment details immediately to prevent service suspension.",
-    bulletDetails: [
-      {
-        sender: "Google Cloud Platform & Firebase ('resume-genious' · Account 32EF53)",
-        detail:
-          "Billing account ending in 32EF53 for project 'resume-genious' has an overdue balance or invalid payment method. Update payment details in the GCP Console to prevent API & cloud service suspension.",
-        timeLabel: 'Action Required',
-        actionPrompt:
-          "Show me the details for Google Cloud billing account 32EF53 ('resume-genious') and dstrike.app Search Console indexing.",
-      },
-      {
-        sender: 'Google Search Console — dstrike.app Indexing Report',
-        detail:
-          "Pages flagged with 'Page with redirect' and 'Duplicate without user-selected canonical'. Open the Search Console indexing report to validate canonical tags.",
-        timeLabel: 'Today',
-        actionPrompt:
-          'How should I fix the Page with redirect and canonical indexing notices on dstrike.app?',
-      },
-    ],
+    id: 'cln_todo_careertwin_25_question_interview_prep',
+    title: 'Complete Noctis CareerTwin 25-Question Interview Simulation & download study guide',
+    explanation:
+      'Noctis CareerTwin generated 25 role-specific interview questions across 5 structured rounds (Screening, Technical Depth, Architecture Design, Behavioral Leadership, and Executive Compensation) for your saved ConnectLn Jobs. Launch the interactive voice/text simulator to receive real-time AI rubric scoring via the',
+    category: 'Recruiters & Career Matrix',
+    sender: 'Noctis CareerTwin · ConnectLn Jobs',
+    dateStr: 'Today · 5 Rounds Ready',
+    linkLabel: 'ConnectLn Jobs & CareerTwin',
+    actionType: 'open',
+    actionCtaLabel: 'Launch CareerTwin',
+    targetHref: '/connectin?tab=jobs',
+    citationCount: 1,
   },
   {
-    id: 'topic_finances',
-    icon: '🏦',
-    title: 'Finances',
-    summary:
-      'Google One and Xfinity payments were successfully processed. Your Share Savings account remains below the required $100 balance threshold.',
-    bulletDetails: [
-      {
-        sender: 'Navy Federal Credit Union & Share Savings',
-        detail:
-          'Debit card ending in 2882 has unverified transactions including $211.99 to Google (reply to SMS or call 1-888-842-6328). Your Share Savings account balance remains below the $100 threshold.',
-        timeLabel: 'Urgent Verification',
-        actionPrompt:
-          'Summarize all my finance, banking, 401(k), and ConnectLn milestone billing items.',
-      },
-      {
-        sender: 'Google One, Xfinity & Fidelity NetScout 401(k)',
-        detail:
-          'Recent Google One and Xfinity payments were processed, while Visa ending in 8875 requires renewal for Google AI Ultra ($211.99). Fidelity NetScout Systems 401(k) manual enrollment deadline is December 24, 2026.',
-        timeLabel: 'Dec 2026 Deadlines',
-        actionPrompt:
-          'List every upcoming payment deadline across Google One, Fidelity 401(k), and ConnectLn Milestones.',
-      },
-    ],
+    id: 'cln_todo_forge_boards_client_delivery_sprint',
+    title: 'Advance TASK-102 & TASK-103 on Client Delivery Sprint Board and bill 17.5h ($3,187.50) to Invoice',
+    explanation:
+      'On your ConnectLn Boards workspace ("Client Delivery Sprint Board" · CLN-BRD-2026-8102), TASK-102 ("Implement Core Integration Pipeline" · Urgent) is In Progress and TASK-103 ("Executive Security Sign-Off Packet") is in Client Review with 17.5 billable hours ($3,187.50) logged. Click Bill to Invoice to transfer all logged hours directly into ConnectLn Invoice via the',
+    category: 'Forge Boards, Docs & Invoices',
+    sender: 'ConnectLn Forge · Boards & Invoice Suite',
+    dateStr: 'Today · 17.5h Logged',
+    linkLabel: 'ConnectLn Boards workspace',
+    actionType: 'open',
+    actionCtaLabel: 'Open ConnectLn Boards',
+    targetHref: '/connectin?tab=boards',
+    isNewBadge: true,
+    citationCount: 2,
   },
   {
-    id: 'topic_career_employment',
-    icon: '💼',
-    title: 'Career & Employment',
-    summary:
-      'Shannan Farmer confirmed your offer call. VibeLoop scheduled your audio consultation. Martina Fuentes and Karan Negi requested updated resumes. 3 other updates.',
-    bulletDetails: [
-      {
-        sender: 'Shannan Farmer (Adelphi Offer Call) & VibeLoop Audio Consultation',
-        detail:
-          'Adelphi Offer Call is confirmed for Tuesday, December 1, 2026 (2:30 PM – 2:45 PM EST via Zoom). VibeLoop scheduled your audio consultation session.',
-        timeLabel: 'Tue 12/01 · 2:30 PM',
-        actionPrompt:
-          'Prepare my talking points for the Adelphi Offer Call with Shannan Farmer and my VibeLoop audio consultation.',
-      },
-      {
-        sender: 'Martina Fuentes, Karan Negi (Pyramid Consulting) & Madeline Land (Sentar)',
-        detail:
-          'Martina Fuentes and Karan Negi requested updated resumes and redeployment availability. Madeline Land (Sentar) sent the clearance verification form for the Detection Engineer role in Quantico, VA.',
-        timeLabel: '5 Active Threads',
-        actionPrompt:
-          'Draft replies to Karan Negi, Martina Fuentes, and Madeline Land at Sentar with my updated resume summary.',
-      },
-    ],
+    id: 'cln_todo_forge_docs_executive_proposal',
+    title: 'Review synced PDF clauses in ConnectLn Docs, Sheets & Slides Studio',
+    explanation:
+      'Your active PDF Studio document has been automatically synchronized across ConnectLn Docs (editable rich specification), ConnectLn Sheets (clause & signatory formula ledger), and ConnectLn Slides (4-slide executive presentation deck). Open ConnectLn Docs to customize clauses or export to .docx/.html via the',
+    category: 'Forge Boards, Docs & Invoices',
+    sender: 'ConnectLn 360 Studio · Docs, Sheets & Slides',
+    dateStr: 'Today · Auto-Synced',
+    linkLabel: 'ConnectLn Docs Editor',
+    actionType: 'open',
+    actionCtaLabel: 'Open ConnectLn Docs',
+    targetHref: '/connectin?tab=docs',
+    citationCount: 1,
   },
   {
-    id: 'topic_childrens_education',
-    icon: '🏫',
-    title: "Children's Education",
-    summary:
-      'The 5th-grade Water Ready trip is scheduled for 11/30 and 12/1. Submit missing permission slips and review packing lists by Monday morning.',
-    bulletDetails: [
-      {
-        sender: '5th-Grade Water Ready Field Trip (11/30 & 12/1)',
-        detail:
-          'The 5th-grade Water Ready trip takes place on 11/30 and 12/1. Submit any missing permission slips and verify towel/swimwear packing lists by Monday morning.',
-        timeLabel: '11/30 & 12/01',
-        actionPrompt:
-          "Summarize all Children's Education items including the 5th-grade Water Ready trip, ACC Library form, and KNIGHTS Cross Country.",
-      },
-      {
-        sender: 'AP Capstone Seminar (ACC Library Form) & KNIGHTS Cross Country 2026',
-        detail:
-          'Complete the ACC Library access form on Instructure Canvas before Wednesday, 2026-12-02, and accept the TeamSnap invitation for KNIGHTS Cross Country 2026.',
-        timeLabel: 'Due 12/02',
-        actionPrompt: 'Show my checklist for the ACC Library form and KNIGHTS Cross Country TeamSnap invite.',
-      },
-    ],
+    id: 'cln_todo_market_launch_noctis_social_and_skillhands',
+    title: 'Explore newly added Noctis Social (/start), SkillHands Client & VeritasLens in ConnectLn Market',
+    explanation:
+      'Four flagship platforms are newly featured at the top of ConnectLn Market: Noctis Social (Reels, Creator AI Studio & Live Audio Rooms), SkillHands Client (30-second licensed skilled trades booking), 17-Ransomware Recovery (78 Studios), and VeritasLens (Blindspot Radar & DeBERTa claim verification). Ask the Noctis Marketing & Sales Agent for an instant executive ROI pitch via the',
+    category: 'Market & 35/30/35 Milestones',
+    sender: 'ConnectLn Market · Noctis Sales Concierge',
+    dateStr: 'Today · 18 Flagship Cards Live',
+    linkLabel: 'ConnectLn Market Flagship Grid',
+    actionType: 'open',
+    actionCtaLabel: 'Explore in Market',
+    targetHref: '/connectin?tab=marketplace',
+    isNewBadge: true,
+    citationCount: 4,
   },
   {
-    id: 'topic_account_security',
-    icon: '🔒',
-    title: 'Account Security',
-    summary:
-      'Verify your Samsung account via the provided link. Log in to the STEPP portal immediately to prevent automatic account deactivation.',
-    bulletDetails: [
-      {
-        sender: 'STEPP Portal (175 Days Inactive) & Samsung Account Security',
-        detail:
-          'Your STEPP account will be suspended within 5 days unless you log in and review your Dashboard by 2026-12-01. Complete your Samsung account security verification link.',
-        timeLabel: 'Due 12/01',
-        actionPrompt:
-          'Summarize my urgent Account Security tasks for STEPP, Samsung account, and ConnectLn E-Sign.',
-      },
-      {
-        sender: 'ConnectLn Forge Sign — Agreement AGR-2026-305672',
-        detail:
-          'TREPATH-POST-EXPLOITATION-REPORT-SCAN-2626022 requires your primary electronic signature within 14 days.',
-        timeLabel: 'Pending Signature',
-        actionPrompt: 'Open or summarize the TREPATH-POST-EXPLOITATION-REPORT-SCAN-2626022 agreement terms.',
-      },
-    ],
-  },
-  {
-    id: 'topic_other_important_updates',
-    icon: '🔄',
-    title: 'Other Important Updates',
-    summary:
-      'Payment failures reported for Adobe, Prezi, and X. eBay restricted your account. EXPEDITE CONSULTS, LLC reinstatement completed. 3 other updates.',
-    bulletDetails: [
-      {
-        sender: 'EXPEDITE CONSULTS, LLC Reinstatement & Milestone Contracts',
-        detail:
-          'Maryland SDAT Articles of Reinstatement for EXPEDITE CONSULTS, LLC is completed and certified. Active milestone invoices are open for 17 Ransomware Recovery ($3,500), FieldPro Takeoff ($3,500), and Zero-Trust MCP ($35,000).',
-        timeLabel: 'Certified ✓',
-        actionPrompt:
-          'Summarize the EXPEDITE CONSULTS, LLC reinstatement and all open subscription/account updates.',
-      },
-      {
-        sender: "Adobe ($26.48/mo), Prezi, X ($8.00), eBay & Shelton's Men's Breakfast",
-        detail:
-          "Update Visa ending in 8875 for Adobe (by 12/25), Prezi, and X. Review eBay account restriction notice, and reply to Shelton regarding Saturday's Men's Breakfast (12/05 at 9:00 AM).",
-        timeLabel: '3+ Updates',
-        actionPrompt: 'List the resolution steps for Adobe, Prezi, X, eBay, and the Mens Breakfast RSVP.',
-      },
-    ],
+    id: 'cln_todo_360_clinic_and_social_check',
+    title: 'Review Noctis Clinic 360 clinical triage telemetry & ConnectLn 360 Social feed',
+    explanation:
+      'Your ConnectLn Forge & 360 left rail provides 1-click access to Noctis Clinic (clinical diagnostics, MDCalc & patient triage telemetry) and ConnectLn 360 Social (creator reels, live streams & community enclaves). Open either workspace at the top of the viewport via the',
+    category: 'Guilds, Pulse & 360 Universe',
+    sender: 'ConnectLn 360 Universe · Social & Clinic',
+    dateStr: 'Today · Live Telemetry',
+    linkLabel: 'ConnectLn Forge & 360 Hub',
+    actionType: 'open',
+    actionCtaLabel: 'Open ConnectLn Forge',
+    targetHref: '/connectin?tab=power',
+    citationCount: 2,
   },
 ]
 
@@ -594,7 +440,6 @@ export function NoctisAIInboxView({
     announceNewZeroDay,
   } = useLiveCveIntelStream()
   const [selectedZeroDayCve, setSelectedZeroDayCve] = useState<CveIntelRecord | null>(null)
-  // Default to true so all 20 comprehensive Suggested To-Dos are visible immediately!
   const [showAllTodos, setShowAllTodos] = useState(true)
   const [selectedTodoCategory, setSelectedTodoCategory] = useState<string>('All')
   const [showFilterTray, setShowFilterTray] = useState(false)
@@ -603,7 +448,7 @@ export function NoctisAIInboxView({
   const [dismissedTopicIds, setDismissedTopicIds] = useState<string[]>([])
   const [openMenuThreadId, setOpenMenuThreadId] = useState<string | null>(null)
   const [activeTodoDetailModal, setActiveTodoDetailModal] =
-    useState<ComprehensiveSuggestedTodo | null>(null)
+    useState<ConnectLnComprehensiveTodo | null>(null)
 
   const askFromTopicsCard = (promptText: string) => {
     setNoctisQuestionInput(promptText)
@@ -611,99 +456,257 @@ export function NoctisAIInboxView({
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  // Merge the 20 comprehensive Suggested To-Dos with any live dynamic inbox threads not already covered
-  const allCombinedTodos: ComprehensiveSuggestedTodo[] = useMemo(() => {
-    const baseList = COMPREHENSIVE_SUGGESTED_TODOS.filter(
+  // Build 100% ConnectLn-driven Suggested To-Dos:
+  // 1) Real ConnectLn Mailbox threads (`activeNoctisTodos`) synthesized with rich multi-sentence explanations
+  // 2) Live Zero-Day CVEs from ConnectLn's CISA KEV stream
+  // 3) ConnectLn Platform & Workspace To-Dos (PDF Studio, Forge Sign, Market 35/30/35 Milestones, Career Matrix, Forge Boards/Invoices, 360 Social/Clinic)
+  const allConnectLnTodos: ConnectLnComprehensiveTodo[] = useMemo(() => {
+    const mailTodos = activeNoctisTodos
+      .filter((item) => !completedNoctisTodoIds.includes(item.thread.id))
+      .map((item, idx) => synthesizeComprehensiveTodoFromConnectLnThread(item, idx))
+
+    const zeroDayTodos: ConnectLnComprehensiveTodo[] = (
+      activeZeroDays.length > 0 ? activeZeroDays : cveRecords.slice(0, 2)
+    )
+      .slice(0, 2)
+      .filter((zd) => !completedNoctisTodoIds.includes(`cln_zd_${zd.cveId}`))
+      .map((zd) => ({
+        id: `cln_zd_${zd.cveId}`,
+        title: `Inspect & patch ${zd.cveId} (${zd.severity}) in ConnectLn Zero-Day Threat Stream`,
+        explanation: `ConnectLn Noctis Threat Intelligence flagged ${zd.cveId} ("${zd.title}"): ${zd.whatItIs} Review the Exploit-DB (${zd.edbId}), Metasploit, and NVD advisories and apply the recommended mitigation steps via the`,
+        category: 'Cybersecurity & Zero-Day CVEs',
+        sender: 'ConnectLn Noctis Zero-Day & CISA KEV Stream',
+        dateStr: zd.publishedAt || 'Live Stream',
+        linkLabel: `${zd.cveId} remediation dossier`,
+        actionType: 'view',
+        actionCtaLabel: 'Inspect CVE Dossier',
+        isNewBadge: true,
+        citationCount: 3,
+      }))
+
+    const platformTodos = CONNECTLN_PLATFORM_TODOS.filter(
       (item) => !completedNoctisTodoIds.includes(item.id)
     )
 
-    const existingTitlesLower = new Set(baseList.map((b) => b.title.toLowerCase()))
-    const dynamicExtras: ComprehensiveSuggestedTodo[] = []
-
-    for (const item of activeNoctisTodos) {
-      const t = item.thread
-      if (completedNoctisTodoIds.includes(t.id)) continue
-      const senderShort = t.title.split('(')[0].trim()
-      const cleanLastMsg = t.lastMessage.replace(/^Subject:\s*/i, '').trim()
-
-      // Avoid duplicating an item already in the 20 curated comprehensive to-dos
-      const isAlreadyCovered = Array.from(existingTitlesLower).some(
-        (title) =>
-          title.includes(senderShort.toLowerCase()) ||
-          (cleanLastMsg.length > 18 &&
-            title.includes(cleanLastMsg.slice(0, 18).toLowerCase()))
-      )
-      if (isAlreadyCovered) continue
-
-      const isDirectPeer = t.channelType === 'People'
-      const isCompany = t.channelType === 'Companies'
-      const isProduct = t.channelType === 'Products'
-
-      const synthesizedTitle = isCompany
-        ? `Respond to ${senderShort} regarding role & interview update`
-        : isProduct
-        ? `Review commercial quote & deliverables from ${senderShort}`
-        : isDirectPeer
-        ? `Reply to ${senderShort} regarding recent project message`
-        : `Review update from ${senderShort}`
-
-      const synthesizedExplanation = `${senderShort} (${t.subtitle || 'Verified ConnectLn Contact'}) sent an update on ${item.dateStr}: "${cleanLastMsg}". You should review the full message history${
-        item.attCount > 0 ? ` and ${item.attCount} attached document(s)` : ''
-      } and reply or confirm next steps via the conversation thread.`
-
-      dynamicExtras.push({
-        id: t.id,
-        threadId: t.id,
-        title: synthesizedTitle,
-        explanation: synthesizedExplanation,
-        category: isCompany
-          ? 'Career & Employment'
-          : isProduct
-          ? 'ConnectLn Milestones & E-Sign'
-          : 'Community & Events',
-        sender: t.title,
-        dateStr: item.dateStr,
-        linkLabel: item.attCount > 0 ? 'attached dossier' : 'conversation thread',
-        actionType: isDirectPeer ? 'reply' : 'view',
-        actionCtaLabel: isDirectPeer ? 'Reply' : 'View',
-        isNewBadge: (t.unreadCount || 0) > 0,
-        citationCount: Math.max(1, item.attCount || Math.min(2, item.msgCount)),
-        prefillReply: `Hi ${senderShort}, I reviewed your message ("${cleanLastMsg.slice(
-          0,
-          60
-        )}") and I am available to connect on next steps today.`,
-      })
-    }
-
-    return [...baseList, ...dynamicExtras]
-  }, [activeNoctisTodos, completedNoctisTodoIds])
+    return [...mailTodos, ...platformTodos, ...zeroDayTodos]
+  }, [activeNoctisTodos, activeZeroDays, cveRecords, completedNoctisTodoIds])
 
   const filteredTodos = useMemo(() => {
-    if (selectedTodoCategory === 'All') return allCombinedTodos
-    return allCombinedTodos.filter((t) => t.category === selectedTodoCategory)
-  }, [allCombinedTodos, selectedTodoCategory])
+    if (selectedTodoCategory === 'All') return allConnectLnTodos
+    return allConnectLnTodos.filter((t) => t.category === selectedTodoCategory)
+  }, [allConnectLnTodos, selectedTodoCategory])
 
-  const visibleTodos = showAllTodos ? filteredTodos : filteredTodos.slice(0, 5)
-  const hiddenTodoCount = Math.max(0, filteredTodos.length - 5)
+  const visibleTodos = showAllTodos ? filteredTodos : filteredTodos.slice(0, 6)
+  const hiddenTodoCount = Math.max(0, filteredTodos.length - 6)
 
-  const handleTriggerTodoAction = (item: ComprehensiveSuggestedTodo) => {
-    if (item.targetHref && typeof window !== 'undefined') {
-      window.location.href = item.targetHref
-      return
+  // Build 100% ConnectLn-driven "Topics to catch up on" dynamically from live ConnectLn threads + ConnectLn workspaces
+  const connectLnCatchUpTopics: ConnectLnCatchUpTopicCard[] = useMemo(() => {
+    const peopleThreads = threads.filter((t) => t.channelType === 'People')
+    const recruiterThreads = threads.filter((t) => t.channelType === 'Companies')
+    const productThreads = threads.filter((t) => t.channelType === 'Products')
+    const communityThreads = threads.filter((t) => t.channelType === 'Communities')
+
+    const topPeerNames =
+      peopleThreads
+        .slice(0, 3)
+        .map((t) => t.title.split('(')[0].trim())
+        .join(', ') || 'your verified ConnectLn peers'
+    const topRecruiterNames =
+      recruiterThreads
+        .slice(0, 3)
+        .map((t) => t.title.split('(')[0].trim())
+        .join(', ') || 'ConnectLn hiring partners'
+    const topVendorNames =
+      productThreads
+        .slice(0, 2)
+        .map((t) => t.title.split('(')[0].trim())
+        .join(' and ') || 'ConnectLn Market vendors'
+
+    return [
+      {
+        id: 'cln_topic_direct_messages',
+        icon: '✉️',
+        title: 'ConnectLn Direct Messages & Peer Collaboration',
+        summary: `${peopleThreads.length} active 1-on-1 ConnectLn conversations with ${topPeerNames}. Review attached engineering specifications, PE-stamped calculations, and peer review updates.`,
+        bulletDetails: peopleThreads.slice(0, 3).map((t) => ({
+          sender: `${t.title} (${t.subtitle})`,
+          detail: `"${t.lastMessage}" — Click to open the conversation in ConnectLn Mail & Chat, reply with a Noctis draft, or start an E2EE Video Huddle.`,
+          timeLabel: t.lastMessageTime || 'Recent',
+          actionPrompt: `Summarize my ConnectLn conversation with ${t.title} and draft a reply.`,
+          threadId: t.id,
+        })),
+      },
+      {
+        id: 'cln_topic_career_recruiters',
+        icon: '💼',
+        title: 'ConnectLn Jobs, Career Matrix & Recruiter Outreach',
+        summary: `${topRecruiterNames} sent role briefings in ConnectLn Mail & Chat. Your ConnectLn Career Matrix Skill Passport is verified at 98% match compatibility with 25-question CareerTwin interview prep ready.`,
+        bulletDetails: [
+          ...recruiterThreads.slice(0, 2).map((t) => ({
+            sender: `${t.title} · ${t.companyMetadata?.companyName || t.subtitle}`,
+            detail: `"${t.lastMessage}" — Reply with your availability or attach your verified ConnectLn Skill Passport.`,
+            timeLabel: t.lastMessageTime || 'Active Role',
+            actionPrompt: `Draft an executive reply to recruiter ${t.title} regarding "${t.lastMessage}".`,
+            threadId: t.id,
+          })),
+          {
+            sender: 'ConnectLn Career Matrix Portal (portal.expediteconsults.com/career)',
+            detail:
+              'High-impact tech, defense bounties, and cleared careers (TS/SCI, Secret, Public Trust) with 98% Skill Passport Match Score and 1-Click Direct Talent Escrow.',
+            timeLabel: '98% Match',
+            actionPrompt:
+              'Summarize my top matched roles in the ConnectLn Career Matrix and CareerTwin 25-Question Interview Prep.',
+            targetHref: '/connectin?tab=jobs',
+          },
+        ],
+      },
+      {
+        id: 'cln_topic_market_milestones',
+        icon: '💳',
+        title: 'ConnectLn Market & 35% / 30% / 35% Milestone Billing',
+        summary: `Active milestone engagements open for 17-Ransomware Recovery ($3,500 Stage 3), Zero-Trust MCP ($35,000 Stage 1), and FieldPro Takeoff ($3,500 Stage 3), plus commercial quotes from ${topVendorNames}.`,
+        bulletDetails: [
+          {
+            sender: 'ConnectLn Market — 35% / 30% / 35% Milestone & Webhook Console',
+            detail:
+              'Stage 3 final balance ($3,500) for 17-Ransomware Recovery Platform (78 Studios) and FieldPro Takeoff ($3,500) are ready to unlock certified unwatermarked Final Executive Reports. Stage 1 ($35,000) is active for Zero-Trust MCP (EXP-SOW-MX2ECCRX).',
+            timeLabel: '3 Active SOWs',
+            actionPrompt:
+              'Summarize my active 35% / 30% / 35% milestone engagements in ConnectLn Market.',
+            targetHref: '/connectin?tab=marketplace',
+          },
+          ...productThreads.slice(0, 1).map((t) => ({
+            sender: `${t.title} (${t.productMetadata?.price || 'Verified Vendor'})`,
+            detail: `"${t.lastMessage}" — Open your vendor inquiry thread in ConnectLn Mail & Chat.`,
+            timeLabel: t.lastMessageTime || 'Active Quote',
+            actionPrompt: `Summarize my commercial vendor thread with ${t.title}.`,
+            threadId: t.id,
+          })),
+        ],
+      },
+      {
+        id: 'cln_topic_pdf_studio_forge_sign',
+        icon: '✒️',
+        title: 'ConnectLn PDF Studio & Forge Sign Agreements',
+        summary:
+          'EXPEDITE CONSULTS, LLC Articles of Reinstatement (Ack #50000000011128591), DocuSign Envelope ENV-2026-000145, and Agreement AGR-2026-305672 are active with Microsoft Entra CBA & PAdES PKI digital signing.',
+        bulletDetails: [
+          {
+            sender: 'ConnectLn PDF Studio — Articles of Reinstatement & AGR-2026-305672',
+            detail:
+              'Review and e-sign Maryland SDAT Articles of Reinstatement (50000000011128591) and TREPATH-POST-EXPLOITATION-REPORT-SCAN-2626022 (AGR-2026-305672), or export clauses to ConnectLn Docs.',
+            timeLabel: 'Ready to Sign',
+            actionPrompt:
+              'Summarize my active documents in ConnectLn PDF Studio and Forge Sign.',
+            targetHref: '/connectin?tab=pdfstudio',
+          },
+          {
+            sender: 'DocuSign Envelope Studio & Microsoft Entra CBA / PAdES PKI Center',
+            detail:
+              'Envelope ENV-2026-000145 supports Standard, Enterprise (Microsoft Entra CBA + PAdES), and High Assurance (Smart Card CAC/PIV) signing tiers and auto-updates the ConnectLn Recruitment Kanban Board.',
+            timeLabel: 'ENV-2026-000145',
+            actionPrompt:
+              'How do the 11-section DocuSign Envelope Studio and Microsoft Entra CBA / PAdES PKI signing tiers work in ConnectLn?',
+            targetHref: '/connectin?tab=sign',
+          },
+        ],
+      },
+      {
+        id: 'cln_topic_forge_boards_studio',
+        icon: '🛠️',
+        title: 'ConnectLn Forge — Boards, Invoices, Docs, Sheets & Slides',
+        summary:
+          'Client Delivery Sprint Board (CLN-BRD-2026-8102) has 2 active tasks in flight with 17.5 billable hours ($3,187.50) ready for 1-click transfer to ConnectLn Invoice. Active PDFs are synced with ConnectLn Docs.',
+        bulletDetails: [
+          {
+            sender: 'ConnectLn Boards — Client Delivery Sprint Board (33% Complete)',
+            detail:
+              'TASK-102 ("Implement Core Integration Pipeline" · Urgent) is In Progress; TASK-103 ("Executive Security Sign-Off Packet") is in Client Review; TASK-101 ("Kickoff Architecture & Access Audit") is Done & Approved.',
+            timeLabel: '$3,187.50 Billable',
+            actionPrompt:
+              'Summarize my tasks and billable hours on ConnectLn Boards and how to bill them to ConnectLn Invoice.',
+            targetHref: '/connectin?tab=boards',
+          },
+          {
+            sender: 'ConnectLn Forge Platform (12 Forge Pillars & 7 Domain Folders)',
+            detail:
+              'Build apps, automate workflows, deploy Noctis AI agents, analyze data in ConnectLn Sheets, and edit rich documents in ConnectLn Docs.',
+            timeLabel: 'Forge Suite',
+            actionPrompt:
+              'Explain the 12 ConnectLn Forge platform pillars and how Docs, Sheets, Slides, Sign, Invoice, Boards, and Forms work together.',
+            targetHref: '/connectin?tab=power',
+          },
+        ],
+      },
+      {
+        id: 'cln_topic_cybersecurity_zeroday',
+        icon: '🛡️',
+        title: 'ConnectLn Cybersecurity, Zero-Day CVEs & AST Fleet',
+        summary: `${activeZeroDays.length} active Zero-Day CVEs are tracked in the CISA KEV stream. 17-Ransomware Recovery (78 Studios), EXPEDITE STRIKE™ DAST (/engine), Aagiis DoD RMF, and VeritasLens are live in ConnectLn Market.`,
+        bulletDetails: [
+          {
+            sender: 'Noctis Live Zero-Day & CISA KEV Threat Intelligence Stream',
+            detail:
+              'Real-time CVE monitoring with direct NVD, Exploit-DB, Metasploit, and SearchSploit links plus 1-click remediation dossiers.',
+            timeLabel: `Synced ${cveSyncedAt}`,
+            actionPrompt:
+              'Report all active Zero-Day CVEs, CISA KEV advisories, and remediation steps in ConnectLn.',
+          },
+          {
+            sender: 'Expedite Consults Security Fleet (17-Ransomware, DAST /engine, Aagiis, Trepath 2.0)',
+            detail:
+              'Direct single-click launch and in-app embedding for 17-Ransomware Recovery, 15-Threat Modeling, EXPEDITE STRIKE DAST Engine, 05-SAST, and Aagiis Federal RMF.',
+            timeLabel: '18 Flagship Cards',
+            actionPrompt:
+              'Summarize the cybersecurity platforms available in ConnectLn Market and Launchpad.',
+            targetHref: '/connectin?tab=marketplace',
+          },
+        ],
+      },
+      {
+        id: 'cln_topic_guilds_pulse_360',
+        icon: '🌐',
+        title: 'ConnectLn Guilds, Pulse Audio Rooms, 360 Social & Noctis Clinic',
+        summary: `${communityThreads.length} active Profession Enclave Guild channels in Mail & Chat, live multi-speaker Pulse Audio Rooms, plus 1-click access to Noctis Social (/start), SkillHands Client, and Noctis Clinic 360.`,
+        bulletDetails: [
+          ...communityThreads.slice(0, 1).map((t) => ({
+            sender: `${t.title} (${t.subtitle})`,
+            detail: `"${t.lastMessage}" — Click to open the guild discussion channel in ConnectLn Mail & Chat.`,
+            timeLabel: t.lastMessageTime || 'Live Guild',
+            actionPrompt: `Summarize the latest peer discussion in ${t.title}.`,
+            threadId: t.id,
+          })),
+          {
+            sender: 'ConnectLn 360 Social, Noctis Clinic & Pulse Audio Rooms',
+            detail:
+              'Switch between ConnectLn 360 Social, Noctis Clinic, and live Pulse Audio Rooms directly from the left navigation rail or ConnectLn Forge.',
+            timeLabel: 'Live Rooms',
+            actionPrompt:
+              'How do ConnectLn 360 Social, Noctis Clinic, and Pulse Audio Rooms work together?',
+            targetHref: '/connectin?tab=pulserooms',
+          },
+        ],
+      },
+    ]
+  }, [threads, activeZeroDays.length, cveSyncedAt])
+
+  const handleTriggerTodoAction = (item: ConnectLnComprehensiveTodo) => {
+    if (item. id.startsWith('cln_zd_')) {
+      const cveId = item.id.replace('cln_zd_', '')
+      const found =
+        activeZeroDays.find((z) => z.cveId === cveId) ||
+        cveRecords.find((z) => z.cveId === cveId)
+      if (found) {
+        setSelectedZeroDayCve(found)
+        return
+      }
     }
     if (item.threadId) {
       onOpenThread(item.threadId, item.prefillReply)
       return
     }
-    // Try matching a thread in `threads` by sender keywords
-    const senderWord = item.sender.split(/\s+/)[0]?.toLowerCase() || ''
-    const matchedThread = threads.find(
-      (t) =>
-        (senderWord && t.title.toLowerCase().includes(senderWord)) ||
-        t.lastMessage.toLowerCase().includes(item.title.slice(0, 16).toLowerCase())
-    )
-    if (matchedThread) {
-      onOpenThread(matchedThread.id, item.prefillReply)
+    if (item.targetHref && typeof window !== 'undefined') {
+      window.location.href = item.targetHref
       return
     }
     setActiveTodoDetailModal(item)
@@ -745,7 +748,7 @@ export function NoctisAIInboxView({
               type="text"
               value={noctisQuestionInput}
               onChange={(e) => setNoctisQuestionInput(e.target.value)}
-              placeholder="Ask Noctis anything about your 20+ suggested to-dos, 7 topics, or any ConnectLn tab..."
+              placeholder="Ask Noctis anything about your ConnectLn inbox, PDF Studio E-Sign, Market milestones, Boards, or Jobs..."
               className="flex-1 bg-transparent text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:outline-none"
             />
 
@@ -762,7 +765,7 @@ export function NoctisAIInboxView({
             <button
               type="button"
               onClick={() => setShowFilterTray((prev) => !prev)}
-              title="Filter Noctis AI Inbox scope & arrival dates"
+              title="Filter Noctis AI ConnectLn Inbox scope & arrival dates"
               className="w-8 h-8 rounded-full hover:bg-slate-300/60 flex items-center justify-center text-slate-700 transition-colors cursor-pointer shrink-0"
             >
               <svg
@@ -786,7 +789,7 @@ export function NoctisAIInboxView({
             <div className="mt-2 rounded-2xl bg-[#F8FAFD] border border-[#D3E3FD] p-3.5 shadow-sm space-y-2.5 animate-in fade-in">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-slate-500 mr-1">Scope:</span>
+                  <span className="text-[11px] font-bold text-slate-500 mr-1">ConnectLn Scope:</span>
                   <button
                     type="button"
                     onClick={() => setNoctisUnreadFilterMode('unread_and_pending')}
@@ -796,7 +799,7 @@ export function NoctisAIInboxView({
                         : 'bg-white text-slate-700 border border-slate-200'
                     }`}
                   >
-                    Suggested &amp; Pending ({allCombinedTodos.length})
+                    Suggested &amp; Pending ({allConnectLnTodos.length})
                   </button>
                   <button
                     type="button"
@@ -807,7 +810,7 @@ export function NoctisAIInboxView({
                         : 'bg-white text-slate-700 border border-slate-200'
                     }`}
                   >
-                    Unread Only ({strictUnreadThreadsCount})
+                    Unread Mailbox Threads ({strictUnreadThreadsCount})
                   </button>
                   <button
                     type="button"
@@ -818,7 +821,7 @@ export function NoctisAIInboxView({
                         : 'bg-white text-slate-700 border border-slate-200'
                     }`}
                   >
-                    All Threads ({threads.length})
+                    All ConnectLn Threads ({threads.length})
                   </button>
                 </div>
                 <button
@@ -832,7 +835,7 @@ export function NoctisAIInboxView({
             </div>
           )}
 
-          {/* Always-visible 1-click Quick Platform, Zero-Day & Inbox Pills under Ask Noctis */}
+          {/* Always-visible 1-click ConnectLn Quick Prompt Pills */}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 px-1">
             {[
               {
@@ -842,26 +845,27 @@ export function NoctisAIInboxView({
                 urgent: true,
               },
               {
-                label: '📋 Summarize All 20 To-Dos & Deadlines',
+                label: '📬 Summarize All ConnectLn To-Dos',
                 prompt:
-                  'Summarize my 20 suggested to-dos across Hopkins MyChart, Adelphi Offer Call, Navy Federal, ConnectLn Milestones, Google Cloud, and Sentar',
+                  'Summarize all my active ConnectLn Mail & Chat threads, PDF Studio E-Sign envelopes, Market 35/30/35 milestones, and Forge Boards tasks',
                 urgent: false,
               },
               {
-                label: '💼 Career & Offer Calls (Adelphi / Sentar / Pyramid)',
+                label: '✒️ PDF Studio & DocuSign Envelopes',
                 prompt:
-                  'Summarize my Career & Employment updates from Shannan Farmer, Karan Negi, Martina Fuentes, and Madeline Land at Sentar',
+                  'Summarize my pending ConnectLn PDF Studio documents, ENV-2026-000145, AGR-2026-305672, and Microsoft Entra CBA / PAdES signing options',
                 urgent: false,
               },
               {
-                label: '🏦 Billing & Milestones (Navy Federal / GCP / Stripe)',
+                label: '💳 Market 35% / 30% / 35% Milestones',
                 prompt:
-                  'List all urgent financial, billing, and ConnectLn Milestone payment items needing attention',
+                  'Summarize my active ConnectLn Market milestone engagements for 17-Ransomware Recovery, Zero-Trust MCP, and FieldPro Takeoff',
                 urgent: false,
               },
               {
-                label: '📬 Summarize unread by date',
-                prompt: 'Summarize my unread emails grouped by the dates they came in',
+                label: '💼 Recruiters & 98% Skill Passport',
+                prompt:
+                  'Summarize my ConnectLn recruiter messages and top matched roles in the ConnectLn Career Matrix Portal',
                 urgent: false,
               },
             ].map((pill) => (
@@ -891,7 +895,7 @@ export function NoctisAIInboxView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-extrabold text-[#0B57D0] flex items-center gap-1.5 mr-2">
-                  <span>✨</span> Noctis AI Response
+                  <span>✨</span> Noctis AI ConnectLn Response
                 </span>
                 <button
                   type="button"
@@ -913,7 +917,7 @@ export function NoctisAIInboxView({
                       : 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
                   }`}
                 >
-                  ⚡ Simplified Response (Quick Reply)
+                  ⚡ Simplified Response (1-Click Action)
                 </button>
               </div>
               <button
@@ -930,7 +934,7 @@ export function NoctisAIInboxView({
                 <MiniMarkdown text={noctisCustomAnswer} />
                 <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-500">
-                    Main response complete — ready to reply?
+                    Main response complete — ready to reply in ConnectLn?
                   </span>
                   <button
                     type="button"
@@ -944,10 +948,10 @@ export function NoctisAIInboxView({
             ) : (
               <div className="rounded-xl bg-white border border-emerald-300 p-3.5 space-y-2.5">
                 <p className="text-xs font-extrabold text-emerald-950">
-                  ⚡ Simplified Plain-English Response Options (1-Click Reply)
+                  ⚡ Simplified ConnectLn Response Options (1-Click Reply)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {allCombinedTodos.slice(0, 4).map((item) => (
+                  {allConnectLnTodos.slice(0, 4).map((item) => (
                     <button
                       key={item.id}
                       type="button"
@@ -971,7 +975,7 @@ export function NoctisAIInboxView({
         {/* 2. GREETING & HEADLINE WITH BLUE "VIEW" PILL BUTTON */}
         <div className="mb-5">
           <span className="inline-block rounded-md bg-[#E8F0FE] text-[#1967D2] px-2 py-0.5 text-[11px] font-bold mb-1.5">
-            Beta · Noctis Executive Inbox Intelligence
+            ConnectLn Sovereign Inbox Intelligence · Powered by Noctis AI
           </span>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -1018,7 +1022,7 @@ export function NoctisAIInboxView({
           <div className="mb-6 rounded-2xl bg-[#F8FAFD] border border-[#D3E3FD] p-4 animate-in fade-in space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-[#041E49]">
-                📅 Noctis Unread Email Briefing ({dateGroups.length}{' '}
+                📅 Noctis ConnectLn Unread Email Briefing ({dateGroups.length}{' '}
                 {dateGroups.length === 1 ? 'date' : 'dates'})
               </span>
               <button
@@ -1036,7 +1040,7 @@ export function NoctisAIInboxView({
                   dateGroups
                     .map(
                       (g) =>
-                        `#### 📅 ${g.dateKey} (${g.items.length} unread)\n` +
+                        `#### 📅 ${g.dateKey} (${g.items.length} ConnectLn messages)\n` +
                         g.items
                           .map((i) => `- **${i.thread.title}** (${i.timeOnly}): "${i.thread.lastMessage}"`)
                           .join('\n')
@@ -1048,7 +1052,7 @@ export function NoctisAIInboxView({
           </div>
         )}
 
-        {/* 3. SUGGESTED TO-DOS SECTION (COMPREHENSIVE 20+ ACTIONABLE ITEMS) */}
+        {/* 3. SUGGESTED TO-DOS SECTION (100% CONNECTLN THREADS & WORKSPACES) */}
         <div data-testid="noctis-suggested-todos-section" className="mb-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
@@ -1056,7 +1060,7 @@ export function NoctisAIInboxView({
                 Suggested to-dos
               </h3>
               <span className="rounded-full bg-[#E8F0FE] text-[#1967D2] px-2.5 py-0.5 text-[11px] font-extrabold">
-                {filteredTodos.length} actionable items
+                {filteredTodos.length} ConnectLn actions
               </span>
             </div>
             {completedNoctisTodoIds.length > 0 && (
@@ -1070,17 +1074,17 @@ export function NoctisAIInboxView({
             )}
           </div>
 
-          {/* Category Filter Pills for Suggested To-Dos */}
+          {/* ConnectLn Category Filter Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5">
             {[
               'All',
-              'Health & Wellness',
-              'Career & Employment',
-              'Finances & Billing',
-              'ConnectLn Milestones & E-Sign',
-              'Education & Family',
-              'Security & DevOps',
-              'Community & Events',
+              'Direct Messages & Peers',
+              'Recruiters & Career Matrix',
+              'Market & 35/30/35 Milestones',
+              'PDF Studio & Forge Sign',
+              'Forge Boards, Docs & Invoices',
+              'Cybersecurity & Zero-Day CVEs',
+              'Guilds, Pulse & 360 Universe',
             ].map((cat) => {
               const active = selectedTodoCategory === cat
               return (
@@ -1103,7 +1107,7 @@ export function NoctisAIInboxView({
           {visibleTodos.length === 0 ? (
             <div className="rounded-2xl bg-[#F0F4F9] p-6 text-center">
               <p className="text-sm font-bold text-slate-800 mb-1">
-                All suggested to-dos in this category completed!
+                All ConnectLn suggested to-dos in this category completed!
               </p>
               <button
                 type="button"
@@ -1113,7 +1117,7 @@ export function NoctisAIInboxView({
                 }}
                 className="mt-2 rounded-full bg-[#0B57D0] text-white px-4 py-1.5 text-xs font-bold cursor-pointer"
               >
-                Show All Suggested To-Dos
+                Show All ConnectLn To-Dos
               </button>
             </div>
           ) : (
@@ -1162,10 +1166,11 @@ export function NoctisAIInboxView({
                             {item.linkLabel}
                           </button>
                         )}
+                        .
                         <button
                           type="button"
                           onClick={() => setActiveTodoDetailModal(item)}
-                          title={`Inspect source details (${item.sender} · ${item.dateStr})`}
+                          title={`Inspect ConnectLn source details (${item.sender} · ${item.dateStr})`}
                           className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 hover:text-[#0B57D0] ml-1.5 align-baseline cursor-pointer"
                         >
                           <span>🔗</span>
@@ -1174,7 +1179,7 @@ export function NoctisAIInboxView({
                       </p>
                     </div>
 
-                    {/* Right-side Action Pills: (Reply / View / Open) + Clock + Check + 3-dots */}
+                    {/* Right-side Action Pills */}
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
@@ -1249,7 +1254,7 @@ export function NoctisAIInboxView({
                               type="button"
                               onClick={() => {
                                 askFromTopicsCard(
-                                  `Give me a full breakdown and recommended response for: "${item.title}" — ${item.explanation}`
+                                  `Give me a full ConnectLn breakdown and recommended response for: "${item.title}" — ${item.explanation}`
                                 )
                                 setOpenMenuThreadId(null)
                               }}
@@ -1260,12 +1265,12 @@ export function NoctisAIInboxView({
                             <button
                               type="button"
                               onClick={() => {
-                                setActiveTodoDetailModal(item)
+                                handleTriggerTodoAction(item)
                                 setOpenMenuThreadId(null)
                               }}
                               className="w-full text-left px-3 py-2 hover:bg-slate-100"
                             >
-                              📬 Inspect Full Email Summary
+                              📬 Open in ConnectLn
                             </button>
                             <button
                               type="button"
@@ -1287,8 +1292,7 @@ export function NoctisAIInboxView({
             </div>
           )}
 
-          {/* "⌄ Show X more / Show less" expander button */}
-          {filteredTodos.length > 5 && (
+          {filteredTodos.length > 6 && (
             <button
               type="button"
               onClick={() => setShowAllTodos((prev) => !prev)}
@@ -1297,15 +1301,15 @@ export function NoctisAIInboxView({
               <span>{showAllTodos ? '⌃' : '⌄'}</span>
               <span>
                 {showAllTodos
-                  ? 'Show compact view (top 5)'
-                  : `Show ${hiddenTodoCount} more suggested to-dos`}
+                  ? 'Show compact view (top 6)'
+                  : `Show ${hiddenTodoCount} more ConnectLn to-dos`}
               </span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 4. SCALLOPED WAVY DIVIDER + "TOPICS TO CATCH UP ON" SECTION (7 COMPREHENSIVE CATEGORIES + LIVE TOPICS) */}
+      {/* 4. SCALLOPED WAVY DIVIDER + "TOPICS TO CATCH UP ON" SECTION (100% CONNECTLN DOMAINS & LIVE THREADS) */}
       <div data-testid="noctis-topics-to-catch-up-section" className="w-full mt-2">
         <div className="w-full overflow-hidden leading-none">
           <svg
@@ -1334,163 +1338,91 @@ export function NoctisAIInboxView({
               )}
             </div>
 
-            {/* 7 COMPREHENSIVE CATCH-UP TOPIC CARDS (Health & Wellness, Software Development, Finances, Career & Employment, Children's Education, Account Security, Other Important Updates) */}
+            {/* 7 COMPREHENSIVE CONNECTLN TOPIC CARDS */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-5">
-              {COMPREHENSIVE_CATCH_UP_TOPICS.filter(
-                (t) => !dismissedTopicIds.includes(t.id)
-              ).map((topic) => (
-                <div
-                  key={topic.id}
-                  data-testid={`noctis-catchup-topic-${topic.id}`}
-                  className="rounded-2xl bg-white border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between space-y-3.5 hover:border-blue-300 transition-all"
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-7 h-7 rounded-lg bg-[#E8F0FE] flex items-center justify-center text-base shrink-0">
-                          {topic.icon}
-                        </span>
-                        <h4 className="text-sm font-extrabold text-slate-900">
-                          {topic.title}
-                        </h4>
-                      </div>
-                      <div className="flex items-center gap-1 text-slate-500">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            askFromTopicsCard(
-                              `Provide a comprehensive briefing and action plan for ${topic.title}: ${topic.summary}`
-                            )
-                          }
-                          className="rounded-full bg-[#D3E3FD] hover:bg-[#C2E7FF] text-[#041E49] px-2.5 py-1 text-[10.5px] font-bold transition-colors cursor-pointer"
-                        >
-                          ✨ Ask Noctis
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDismissedTopicIds((p) => [...p, topic.id])
-                          }
-                          title="Mark topic caught up"
-                          className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-                        >
-                          ✓
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Main Executive Headline Summary matching user request */}
-                    <p className="text-xs sm:text-[13.5px] font-semibold text-slate-800 leading-relaxed bg-[#F8FAFD] border border-[#E2ECF9] rounded-xl p-3">
-                      {topic.summary}
-                    </p>
-
-                    {/* Detailed Sub-Items */}
-                    <div className="space-y-2 pt-1">
-                      {topic.bulletDetails.map((b, bIdx) => (
-                        <div
-                          key={bIdx}
-                          onClick={() => askFromTopicsCard(b.actionPrompt)}
-                          className="rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/30 p-2.5 transition-colors cursor-pointer"
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-0.5">
-                            <span className="text-xs font-bold text-slate-900">
-                              {b.sender}
-                            </span>
-                            <span className="text-[10px] font-bold text-[#0B57D0] shrink-0">
-                              {b.timeLabel}
-                            </span>
-                          </div>
-                          <p className="text-[11.5px] text-slate-600 leading-snug">
-                            {b.detail}
-                          </p>
+              {connectLnCatchUpTopics
+                .filter((t) => !dismissedTopicIds.includes(t.id))
+                .map((topic) => (
+                  <div
+                    key={topic.id}
+                    data-testid={`noctis-catchup-topic-${topic.id}`}
+                    className="rounded-2xl bg-white border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between space-y-3.5 hover:border-blue-300 transition-all"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-lg bg-[#E8F0FE] flex items-center justify-center text-base shrink-0">
+                            {topic.icon}
+                          </span>
+                          <h4 className="text-sm font-extrabold text-slate-900">
+                            {topic.title}
+                          </h4>
                         </div>
-                      ))}
+                        <div className="flex items-center gap-1 text-slate-500">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              askFromTopicsCard(
+                                `Provide a comprehensive ConnectLn briefing and action plan for ${topic.title}: ${topic.summary}`
+                              )
+                            }
+                            className="rounded-full bg-[#D3E3FD] hover:bg-[#C2E7FF] text-[#041E49] px-2.5 py-1 text-[10.5px] font-bold transition-colors cursor-pointer"
+                          >
+                            ✨ Ask Noctis
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDismissedTopicIds((p) => [...p, topic.id])
+                            }
+                            title="Mark topic caught up"
+                            className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                          >
+                            ✓
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-xs sm:text-[13.5px] font-semibold text-slate-800 leading-relaxed bg-[#F8FAFD] border border-[#E2ECF9] rounded-xl p-3">
+                        {topic.summary}
+                      </p>
+
+                      <div className="space-y-2 pt-1">
+                        {topic.bulletDetails.map((b, bIdx) => (
+                          <div
+                            key={bIdx}
+                            onClick={() => {
+                              if (b.threadId) {
+                                onOpenThread(b.threadId)
+                              } else if (b.targetHref && typeof window !== 'undefined') {
+                                window.location.href = b.targetHref
+                              } else {
+                                askFromTopicsCard(b.actionPrompt)
+                              }
+                            }}
+                            className="rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/30 p-2.5 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-0.5">
+                              <span className="text-xs font-bold text-slate-900">
+                                {b.sender}
+                              </span>
+                              <span className="text-[10px] font-bold text-[#0B57D0] shrink-0">
+                                {b.timeLabel}
+                              </span>
+                            </div>
+                            <p className="text-[11.5px] text-slate-600 leading-snug">
+                              {b.detail}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
             </div>
 
+            {/* DYNAMIC TOPIC CARDS FROM REAL CONNECTLN MAILBOX THREADS */}
             <div className="space-y-4">
-              {/* LIVE ZERO-DAY & CISA KEV THREAT REPORTING CARD */}
-              <div className="rounded-2xl border-2 border-red-200 bg-gradient-to-br from-red-50 via-rose-50/70 to-white p-4 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
-                      <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
-                      {activeZeroDays.length} Active Zero-Days
-                    </span>
-                    <h3 className="text-xs sm:text-sm font-extrabold text-red-950">
-                      🚨 Noctis AI — Zero-Day &amp; CISA KEV Threat Reporting
-                    </h3>
-                    <span className="text-[10px] font-semibold text-red-700/80">
-                      CISA KEV · NVD · Exploit-DB · Metasploit (Synced {cveSyncedAt})
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const q =
-                          'Report all active Zero-Day CVEs, CISA KEV advisories, Exploit-DB/Metasploit modules, and remediation steps'
-                        askFromTopicsCard(q)
-                      }}
-                      className="rounded-full bg-red-600 hover:bg-red-700 text-white px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer"
-                    >
-                      ✨ Ask Noctis 0-Day Briefing
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => announceNewZeroDay()}
-                      className="rounded-full bg-white hover:bg-red-100 text-red-800 border border-red-300 px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer"
-                    >
-                      ⚡ Announce 0-Day
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {(activeZeroDays.length > 0 ? activeZeroDays : cveRecords)
-                    .slice(0, 2)
-                    .map((zd) => (
-                      <div
-                        key={zd.cveId}
-                        className="rounded-xl bg-white/95 border border-red-200/80 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedZeroDayCve(zd)}
-                              className="rounded-md bg-red-600 hover:bg-red-700 text-white px-2 py-0.5 font-mono text-[11px] font-black cursor-pointer"
-                            >
-                              {zd.cveId}
-                            </button>
-                            <span className="text-[11px] font-bold text-red-800">
-                              {zd.severity}
-                            </span>
-                            <span className="text-[10px] text-slate-500 font-medium">
-                              · {zd.publishedAt}
-                            </span>
-                          </div>
-                          <p className="text-xs font-bold text-slate-900 leading-snug">
-                            {zd.title}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedZeroDayCve(zd)}
-                          className="rounded-full bg-red-600 hover:bg-red-700 text-white px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer shrink-0"
-                        >
-                          Inspect Dossier →
-                        </button>
-                      </div>
-                    ))}
-                </div>
-              </div>
-
-              {/* DYNAMIC TOPIC CARDS FROM REAL MAILBOX THREADS */}
               {noctisTopics
                 .filter(
                   (topic) =>
@@ -1537,7 +1469,7 @@ export function NoctisAIInboxView({
                               </strong>{' '}
                               — {t.subtitle}: &ldquo;{t.lastMessage}&rdquo;. Click to open the{' '}
                               <span className="underline text-slate-800 group-hover:text-[#0B57D0]">
-                                conversation thread
+                                ConnectLn conversation thread
                               </span>
                               .{' '}
                               <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500 ml-1">
@@ -1558,11 +1490,11 @@ export function NoctisAIInboxView({
         </div>
       </div>
 
-      {/* Interactive To-Do Email & Action Dossier Modal */}
+      {/* Interactive ConnectLn To-Do Detail Modal */}
       {activeTodoDetailModal && (
         <div
           role="dialog"
-          aria-label="Noctis To-Do Email & Action Dossier"
+          aria-label="ConnectLn Noctis To-Do Dossier"
           className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-5 shadow-2xl space-y-4 text-xs">
@@ -1575,7 +1507,7 @@ export function NoctisAIInboxView({
                   {activeTodoDetailModal.title}
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  From: <strong>{activeTodoDetailModal.sender}</strong> ·{' '}
+                  Source: <strong>{activeTodoDetailModal.sender}</strong> ·{' '}
                   {activeTodoDetailModal.dateStr}
                 </p>
               </div>
@@ -1589,13 +1521,13 @@ export function NoctisAIInboxView({
             </div>
 
             <div className="rounded-xl bg-[#F8FAFD] border border-[#D3E3FD] p-3.5 text-xs sm:text-sm text-slate-800 leading-relaxed">
-              {activeTodoDetailModal.explanation}
+              {activeTodoDetailModal.explanation} {activeTodoDetailModal.linkLabel}.
             </div>
 
             {activeTodoDetailModal.prefillReply && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
                 <p className="text-[11px] font-extrabold text-emerald-950">
-                  ✨ Noctis Suggested Quick Reply:
+                  ✨ Noctis Suggested ConnectLn Reply:
                 </p>
                 <p className="text-xs text-slate-700 italic">
                   &ldquo;{activeTodoDetailModal.prefillReply}&rdquo;
@@ -1621,23 +1553,20 @@ export function NoctisAIInboxView({
                     const item = activeTodoDetailModal
                     setActiveTodoDetailModal(null)
                     askFromTopicsCard(
-                      `Provide full details and next steps for "${item.title}": ${item.explanation}`
+                      `Provide full ConnectLn details and next steps for "${item.title}": ${item.explanation}`
                     )
                   }}
                   className="rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white px-4 py-2 text-xs font-extrabold cursor-pointer"
                 >
                   ✨ Ask Noctis AI
                 </button>
-                {activeTodoDetailModal.targetHref && (
+                {(activeTodoDetailModal.targetHref || activeTodoDetailModal.threadId) && (
                   <button
                     type="button"
                     onClick={() => {
-                      if (
-                        activeTodoDetailModal.targetHref &&
-                        typeof window !== 'undefined'
-                      ) {
-                        window.location.href = activeTodoDetailModal.targetHref
-                      }
+                      const item = activeTodoDetailModal
+                      setActiveTodoDetailModal(null)
+                      handleTriggerTodoAction(item)
                     }}
                     className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 text-xs font-extrabold cursor-pointer"
                   >

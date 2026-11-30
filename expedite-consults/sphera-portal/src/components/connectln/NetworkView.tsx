@@ -425,21 +425,21 @@ export function NetworkView({
         .then(data => {
           if (cancelled || !data?.prefs) return
           const prefs = data.prefs
-          if (Array.isArray(prefs.followedCompanyIds)) {
-            const setIds = new Set<string>(prefs.followedCompanyIds)
-            setCompanies(getEnclaveCompanies(enclaveId).map(c => ({ ...c, isFollowing: setIds.has(c.id) })))
+          if (Array.isArray(prefs.unfollowedCompanyIds)) {
+            const unfollowed = new Set<string>(prefs.unfollowedCompanyIds)
+            setCompanies(getEnclaveCompanies(enclaveId).map(c => ({ ...c, isFollowing: !unfollowed.has(c.id) })))
           }
-          if (Array.isArray(prefs.followedOrgIds)) {
-            const setIds = new Set<string>(prefs.followedOrgIds)
-            setOrganizations(getEnclaveOrganizations(enclaveId).map(o => ({ ...o, isFollowing: setIds.has(o.id) })))
+          if (Array.isArray(prefs.unfollowedOrgIds)) {
+            const unfollowed = new Set<string>(prefs.unfollowedOrgIds)
+            setOrganizations(getEnclaveOrganizations(enclaveId).map(o => ({ ...o, isFollowing: !unfollowed.has(o.id) })))
           }
-          if (Array.isArray(prefs.joinedCircleIds)) {
-            const setIds = new Set<string>(prefs.joinedCircleIds)
-            setCircles(getEnclaveCircles(enclaveId).map(c => ({ ...c, isJoined: setIds.has(c.id) })))
+          if (Array.isArray(prefs.unjoinedCircleIds)) {
+            const unjoined = new Set<string>(prefs.unjoinedCircleIds)
+            setCircles(getEnclaveCircles(enclaveId).map(c => ({ ...c, isJoined: !unjoined.has(c.id) })))
           }
-          if (Array.isArray(prefs.followedTopicIds)) {
-            const setIds = new Set<string>(prefs.followedTopicIds)
-            setTopics(getEnclaveTopics(enclaveId).map(t => ({ ...t, isFollowing: setIds.has(t.id) })))
+          if (Array.isArray(prefs.unfollowedTopicIds)) {
+            const unfollowed = new Set<string>(prefs.unfollowedTopicIds)
+            setTopics(getEnclaveTopics(enclaveId).map(t => ({ ...t, isFollowing: !unfollowed.has(t.id) })))
           }
           if (prefs.endorsedSkillsByConn && typeof prefs.endorsedSkillsByConn === 'object') {
             setEndorsedSkillsByConn(prefs.endorsedSkillsByConn)
@@ -1024,7 +1024,10 @@ export function NetworkView({
     setCompanies(prev => {
       const next = prev.map(c => c.id === id ? { ...c, isFollowing: !c.isFollowing } : c)
       const target = next.find(c => c.id === id)
-      void persistNetworkPrefsPatch({ followedCompanyIds: next.filter(c => c.isFollowing).map(c => c.id) })
+      void persistNetworkPrefsPatch({
+        followedCompanyIds: next.filter(c => c.isFollowing).map(c => c.id),
+        unfollowedCompanyIds: next.filter(c => !c.isFollowing).map(c => c.id)
+      })
       if (target) showToast(target.isFollowing ? `Following ${target.name}.` : `Unfollowed ${target.name}.`)
       return next
     })
@@ -1034,7 +1037,10 @@ export function NetworkView({
     setOrganizations(prev => {
       const next = prev.map(o => o.id === id ? { ...o, isFollowing: !o.isFollowing } : o)
       const target = next.find(o => o.id === id)
-      void persistNetworkPrefsPatch({ followedOrgIds: next.filter(o => o.isFollowing).map(o => o.id) })
+      void persistNetworkPrefsPatch({
+        followedOrgIds: next.filter(o => o.isFollowing).map(o => o.id),
+        unfollowedOrgIds: next.filter(o => !o.isFollowing).map(o => o.id)
+      })
       if (target) showToast(target.isFollowing ? `Following ${target.name}.` : `Unfollowed ${target.name}.`)
       return next
     })
@@ -1044,7 +1050,10 @@ export function NetworkView({
     setCircles(prev => {
       const next = prev.map(c => c.id === id ? { ...c, isJoined: !c.isJoined } : c)
       const target = next.find(c => c.id === id)
-      void persistNetworkPrefsPatch({ joinedCircleIds: next.filter(c => c.isJoined).map(c => c.id) })
+      void persistNetworkPrefsPatch({
+        joinedCircleIds: next.filter(c => c.isJoined).map(c => c.id),
+        unjoinedCircleIds: next.filter(c => !c.isJoined).map(c => c.id)
+      })
       if (target) showToast(target.isJoined ? `✓ Joined ${target.name}.` : `Left ${target.name}.`)
       return next
     })
@@ -1054,7 +1063,10 @@ export function NetworkView({
     setTopics(prev => {
       const next = prev.map(t => t.id === id ? { ...t, isFollowing: !t.isFollowing } : t)
       const target = next.find(t => t.id === id)
-      void persistNetworkPrefsPatch({ followedTopicIds: next.filter(t => t.isFollowing).map(t => t.id) })
+      void persistNetworkPrefsPatch({
+        followedTopicIds: next.filter(t => t.isFollowing).map(t => t.id),
+        unfollowedTopicIds: next.filter(t => !t.isFollowing).map(t => t.id)
+      })
       if (target) showToast(target.isFollowing ? `Following ${target.hashtag}.` : `Unfollowed ${target.hashtag}.`)
       return next
     })
@@ -1179,6 +1191,37 @@ export function NetworkView({
     return matchCapability && matchSearch
   })
 
+  // Filter Topics based on Capability & Search
+  const filteredTopics = topics.filter(t => {
+    const matchCapability = matchesSpecialtyCapability(
+      [t.capability || '', t.name, t.hashtag, t.category],
+      selectedCapability
+    )
+    const matchSearch =
+      !searchFilter ||
+      t.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
+      t.hashtag.toLowerCase().includes(searchFilter.toLowerCase()) ||
+      t.category.toLowerCase().includes(searchFilter.toLowerCase())
+    return matchCapability && matchSearch
+  })
+
+  // Exact verified ConnectLn specialists count for any capability / topic
+  const getVerifiedSpecialistsCountForCapability = React.useCallback(
+    (capOrText: string) => {
+      if (!capOrText) return 0
+      return suggestedPeople.filter((p) => {
+        const safeCaps = (p.capabilities || []).map((c: any) =>
+          typeof c === 'string' ? c : String(c?.name || c || '')
+        )
+        return matchesSpecialtyCapability([...safeCaps, String(p.headline || '')], capOrText)
+      }).length
+    },
+    [suggestedPeople, matchesSpecialtyCapability]
+  )
+
+  const pendingCatchUpCount = catchUpEvents.filter(e => !e.hasCongratulated).length
+  const followedTopicsCountDisplay = filteredTopics.filter(t => t.isFollowing).length
+
   // Exact 1-to-1 count matching the actual 1st-degree connections in My Connections
   const totalConnectionsDisplay = connections.length
 
@@ -1271,7 +1314,7 @@ export function NetworkView({
               className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-4 py-2 text-xs font-semibold text-white shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <UserPlus className="h-4 w-4" />
-              <span>+ Invite to ConnectIn</span>
+              <span>+ Invite to ConnectLn</span>
             </button>
 
             <div className="relative w-full sm:w-60">
@@ -1310,12 +1353,13 @@ export function NetworkView({
                 data-testid={`network-specialty-pill-${cap.id}`}
                 onClick={() => {
                   setSelectedCapability(cap.id)
-                  // Switch to the live Specialty Directory / People view if the current tab has 0 matches
+                  // Switch to the live Specialty Directory / People view if the current tab does not filter by specialty
                   if (
                     activeTab !== 'people' &&
                     activeTab !== 'companies' &&
                     activeTab !== 'organizations' &&
-                    activeTab !== 'circles'
+                    activeTab !== 'circles' &&
+                    activeTab !== 'topics'
                   ) {
                     const hasMatching1stDegree = connections.some((c) => {
                       const safeCaps = (c.capabilities || []).map((x: any) =>
@@ -1368,6 +1412,16 @@ export function NetworkView({
                 <Users className="h-4 w-4 text-[#0A66C2]" />
                 <span>Manage My Network</span>
               </span>
+              {selectedCapability !== 'All' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCapability('All')}
+                  className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 text-[10px] font-bold text-[#0A66C2] dark:text-sky-300 hover:underline cursor-pointer"
+                  title="Reset specialty filter to All"
+                >
+                  Reset Filter
+                </button>
+              )}
             </h3>
 
             <div className="space-y-1 text-xs">
@@ -1518,12 +1572,12 @@ export function NetworkView({
                   <Users className="h-4 w-4" />
                   <span>People You May Know</span>
                 </span>
-                <span className={`text-[10px] rounded-full px-1.5 py-0.2 ${activeTab === 'people' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800"}`}>
-                  {suggestedPeople.length}
+                <span className={`text-[10px] rounded-full px-1.5 py-0.2 font-mono font-bold ${activeTab === 'people' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                  {filteredPeople.length}
                 </span>
               </button>
 
-              {/* 5. Companies */}
+              {/* 6. Companies & Vendors */}
               <button
                 onClick={() => setActiveTab('companies')}
                 className={`flex w-full items-center justify-between py-2 px-2.5 rounded-lg font-semibold transition-all ${
@@ -1536,12 +1590,12 @@ export function NetworkView({
                   <Building2 className="h-4 w-4" />
                   <span>Companies & Vendors</span>
                 </span>
-                <span className={`text-[10px] rounded-full px-1.5 py-0.2 ${activeTab === 'companies' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800"}`}>
-                  {companies.length}
+                <span className={`text-[10px] rounded-full px-1.5 py-0.2 font-mono font-bold ${activeTab === 'companies' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                  {filteredCompanies.length}
                 </span>
               </button>
 
-              {/* 6. Organizations */}
+              {/* 7. Organizations */}
               <button
                 onClick={() => setActiveTab('organizations')}
                 className={`flex w-full items-center justify-between py-2 px-2.5 rounded-lg font-semibold transition-all ${
@@ -1554,12 +1608,12 @@ export function NetworkView({
                   <Building className="h-4 w-4" />
                   <span>GovTech & Standards</span>
                 </span>
-                <span className={`text-[10px] rounded-full px-1.5 py-0.2 ${activeTab === 'organizations' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800"}`}>
-                  {organizations.length}
+                <span className={`text-[10px] rounded-full px-1.5 py-0.2 font-mono font-bold ${activeTab === 'organizations' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                  {filteredOrganizations.length}
                 </span>
               </button>
 
-              {/* 7. Circles */}
+              {/* 8. Circles */}
               <button
                 onClick={() => setActiveTab('circles')}
                 className={`flex w-full items-center justify-between py-2 px-2.5 rounded-lg font-semibold transition-all ${
@@ -1572,12 +1626,12 @@ export function NetworkView({
                   <Shield className="h-4 w-4" />
                   <span>Professional Circles</span>
                 </span>
-                <span className={`text-[10px] rounded-full px-1.5 py-0.2 ${activeTab === 'circles' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800"}`}>
-                  {circles.length}
+                <span className={`text-[10px] rounded-full px-1.5 py-0.2 font-mono font-bold ${activeTab === 'circles' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                  {filteredCircles.length}
                 </span>
               </button>
 
-              {/* 8. Topics */}
+              {/* 9. Topics */}
               <button
                 onClick={() => setActiveTab('topics')}
                 className={`flex w-full items-center justify-between py-2 px-2.5 rounded-lg font-semibold transition-all ${
@@ -1590,12 +1644,12 @@ export function NetworkView({
                   <Tag className="h-4 w-4" />
                   <span>Followed Topics</span>
                 </span>
-                <span className={`text-[10px] rounded-full px-1.5 py-0.2 ${activeTab === 'topics' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800"}`}>
-                  {topics.length}
+                <span className={`text-[10px] rounded-full px-1.5 py-0.2 font-mono font-bold ${activeTab === 'topics' ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                  {followedTopicsCountDisplay}
                 </span>
               </button>
 
-              {/* 9. Catch-Up */}
+              {/* 10. Catch-Up */}
               <button
                 onClick={() => setActiveTab('catchup')}
                 className={`flex w-full items-center justify-between py-2 px-2.5 rounded-lg font-semibold transition-all ${
@@ -1608,8 +1662,14 @@ export function NetworkView({
                   <Calendar className="h-4 w-4" />
                   <span>Catch-Up & Milestones</span>
                 </span>
-                <span className="rounded-full bg-red-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
-                  3
+                <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono font-bold ${
+                  activeTab === 'catchup'
+                    ? "bg-white/20 text-white"
+                    : pendingCatchUpCount > 0
+                    ? "bg-red-600 text-white"
+                    : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                }`}>
+                  {pendingCatchUpCount}
                 </span>
               </button>
             </div>
@@ -3371,68 +3431,93 @@ export function NetworkView({
           {/* TAB 2: COMPANIES & VENDORS */}
           {activeTab === 'companies' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
-                    Companies & Technology Vendors
+                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2 flex-wrap">
+                    <span>Companies &amp; Technology Vendors ({filteredCompanies.length})</span>
+                    {selectedCapability !== 'All' && (
+                      <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-[11px] font-bold text-[#0A66C2] dark:text-sky-300 border border-blue-200 dark:border-blue-800">
+                        Specialty: {selectedCapability}
+                      </span>
+                    )}
                   </h3>
-                  <p className="text-xs text-zinc-500">
-                    Follow enterprise security leaders, AI model builders, and cloud platforms.
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Follow verified ConnectLn industry vendors, tooling manufacturers, and prime contracting partners.
                   </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    ✓ {filteredCompanies.filter(c => c.isFollowing).length} of {filteredCompanies.length} Following
+                  </span>
+                  {selectedCapability !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCapability('All')}
+                      className="rounded-full bg-[#0A66C2] px-3 py-1 text-xs font-bold text-white hover:bg-[#004182] transition-colors cursor-pointer"
+                    >
+                      Show All ({companies.length})
+                    </button>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {filteredCompanies.map((comp) => (
-                  <div
-                    key={comp.id}
-                    className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between space-y-3"
-                  >
-                    <div className="flex items-start gap-3">
-                      <img
-                        src={comp.logo}
-                        alt={comp.name}
-                        className="h-12 w-12 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between">
-                          <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                            {comp.name}
-                          </h4>
-                          <span className="text-[10px] font-mono text-zinc-400">{comp.industry}</span>
-                        </div>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-2">
-                          {comp.tagline}
-                        </p>
+                {filteredCompanies.map((comp) => {
+                  const realSpecialistsCount = getVerifiedSpecialistsCountForCapability(comp.capabilities?.[0] || comp.name)
+                  return (
+                    <div
+                      key={comp.id}
+                      className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between space-y-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        <img
+                          src={comp.logo}
+                          alt={comp.name}
+                          className="h-12 w-12 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
+                              {comp.name}
+                            </h4>
+                            <span className="text-[10px] font-mono text-zinc-400 shrink-0">{comp.industry}</span>
+                          </div>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-2">
+                            {comp.tagline}
+                          </p>
 
-                        <div className="flex flex-wrap gap-1 mt-2">
-                          {comp.capabilities.map((cap) => (
-                            <span
-                              key={cap}
-                              className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[9px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                            >
-                              {cap}
-                            </span>
-                          ))}
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {comp.capabilities.map((cap) => (
+                              <span
+                                key={cap}
+                                onClick={() => setSelectedCapability(cap)}
+                                className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[9px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 cursor-pointer hover:bg-blue-50 hover:text-[#0A66C2]"
+                              >
+                                {cap}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
-                      <span className="text-zinc-500">{comp.followersCount} · {comp.jobOpeningsCount} jobs</span>
-                      <button
-                        onClick={() => toggleFollowCompany(comp.id)}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                          comp.isFollowing
-                            ? "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200"
-                            : "bg-[#0A66C2] text-white hover:bg-[#004182]"
-                        }`}
-                      >
-                        {comp.isFollowing ? "Following" : "+ Follow"}
-                      </button>
+                      <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
+                        <span className="text-zinc-600 dark:text-zinc-400 font-medium">
+                          {realSpecialistsCount > 0 ? `${realSpecialistsCount} verified specialists` : comp.followersCount} · {comp.jobOpeningsCount} active contracts
+                        </span>
+                        <button
+                          onClick={() => toggleFollowCompany(comp.id)}
+                          className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                            comp.isFollowing
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "bg-[#0A66C2] text-white hover:bg-[#004182]"
+                          }`}
+                        >
+                          {comp.isFollowing ? "✓ Following" : "+ Follow"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
@@ -3440,70 +3525,95 @@ export function NetworkView({
           {/* TAB 3: ORGANIZATIONS & GOVTECH */}
           {activeTab === 'organizations' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
-                    Federal Agencies & Standards Organizations
+                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2 flex-wrap">
+                    <span>Federal Agencies &amp; Standards Organizations ({filteredOrganizations.length})</span>
+                    {selectedCapability !== 'All' && (
+                      <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-[11px] font-bold text-[#0A66C2] dark:text-sky-300 border border-blue-200 dark:border-blue-800">
+                        Specialty: {selectedCapability}
+                      </span>
+                    )}
                   </h3>
-                  <p className="text-xs text-zinc-500">
-                    Connect with regulatory authorities, NIST framework authors, and non-profit cyber consortiums.
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Connect with regulatory authorities, trade accreditation bodies, and defense standards directorates on ConnectLn.
                   </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    ✓ {filteredOrganizations.filter(o => o.isFollowing).length} of {filteredOrganizations.length} Following
+                  </span>
+                  {selectedCapability !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCapability('All')}
+                      className="rounded-full bg-[#0A66C2] px-3 py-1 text-xs font-bold text-white hover:bg-[#004182] transition-colors cursor-pointer"
+                    >
+                      Show All ({organizations.length})
+                    </button>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {filteredOrganizations.map((org) => (
-                  <div
-                    key={org.id}
-                    className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between space-y-3"
-                  >
-                    <div className="flex items-start gap-3">
-                      <img
-                        src={org.logo}
-                        alt={org.name}
-                        className="h-12 w-12 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between">
-                          <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                            {org.name}
-                          </h4>
-                          <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-[#0A66C2] dark:bg-blue-950 dark:text-sky-300">
-                            {org.type}
-                          </span>
-                        </div>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-2">
-                          {org.tagline}
-                        </p>
-
-                        <div className="flex flex-wrap gap-1 mt-2">
-                          {org.capabilities.map((cap) => (
-                            <span
-                              key={cap}
-                              className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[9px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                            >
-                              {cap}
+                {filteredOrganizations.map((org) => {
+                  const realSpecialistsCount = getVerifiedSpecialistsCountForCapability(org.capabilities?.[0] || org.name)
+                  return (
+                    <div
+                      key={org.id}
+                      className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between space-y-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        <img
+                          src={org.logo}
+                          alt={org.name}
+                          className="h-12 w-12 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
+                              {org.name}
+                            </h4>
+                            <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-[#0A66C2] dark:bg-blue-950 dark:text-sky-300 shrink-0">
+                              {org.type}
                             </span>
-                          ))}
+                          </div>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-2">
+                            {org.tagline}
+                          </p>
+
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {org.capabilities.map((cap) => (
+                              <span
+                                key={cap}
+                                onClick={() => setSelectedCapability(cap)}
+                                className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[9px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 cursor-pointer hover:bg-blue-50 hover:text-[#0A66C2]"
+                              >
+                                {cap}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
-                      <span className="text-zinc-500">{org.membersCount}</span>
-                      <button
-                        onClick={() => toggleFollowOrg(org.id)}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                          org.isFollowing
-                            ? "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200"
-                            : "bg-[#0A66C2] text-white hover:bg-[#004182]"
-                        }`}
-                      >
-                        {org.isFollowing ? "Following" : "+ Follow"}
-                      </button>
+                      <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
+                        <span className="text-zinc-600 dark:text-zinc-400 font-medium">
+                          {realSpecialistsCount > 0 ? `${realSpecialistsCount} verified ConnectLn specialists` : org.membersCount}
+                        </span>
+                        <button
+                          onClick={() => toggleFollowOrg(org.id)}
+                          className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                            org.isFollowing
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "bg-[#0A66C2] text-white hover:bg-[#004182]"
+                          }`}
+                        >
+                          {org.isFollowing ? "✓ Following" : "+ Follow"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
@@ -3511,60 +3621,84 @@ export function NetworkView({
           {/* TAB 4: PROFESSIONAL CIRCLES */}
           {activeTab === 'circles' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
-                    Professional Circles & Guilds
+                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2 flex-wrap">
+                    <span>Professional Circles &amp; Guilds ({filteredCircles.length})</span>
+                    {selectedCapability !== 'All' && (
+                      <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-[11px] font-bold text-[#0A66C2] dark:text-sky-300 border border-blue-200 dark:border-blue-800">
+                        Specialty: {selectedCapability}
+                      </span>
+                    )}
                   </h3>
-                  <p className="text-xs text-zinc-500">
-                    Peer groups organized around specific technical competencies and certifications.
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Peer guilds organized around verified ConnectLn technical competencies and trade certifications.
                   </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    ✓ {filteredCircles.filter(c => c.isJoined).length} of {filteredCircles.length} Joined
+                  </span>
+                  {selectedCapability !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCapability('All')}
+                      className="rounded-full bg-[#0A66C2] px-3 py-1 text-xs font-bold text-white hover:bg-[#004182] transition-colors cursor-pointer"
+                    >
+                      Show All ({circles.length})
+                    </button>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {filteredCircles.map((circle) => (
-                  <div
-                    key={circle.id}
-                    className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between space-y-3"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-2xl">{circle.icon}</span>
-                          <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                            {circle.name}
-                          </h4>
+                {filteredCircles.map((circle) => {
+                  const realSpecialistsCount = getVerifiedSpecialistsCountForCapability(circle.primaryCapability || circle.name)
+                  return (
+                    <div
+                      key={circle.id}
+                      className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between space-y-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-2xl">{circle.icon}</span>
+                            <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
+                              {circle.name}
+                            </h4>
+                          </div>
+                          <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:bg-purple-950 dark:text-purple-300 shrink-0">
+                            {circle.primaryCapability}
+                          </span>
                         </div>
-                        <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                          {circle.primaryCapability}
-                        </span>
+
+                        <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                          {circle.description}
+                        </p>
                       </div>
 
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                        {circle.description}
-                      </p>
-                    </div>
+                      <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
+                        <div>
+                          <p className="font-semibold text-zinc-700 dark:text-zinc-300">
+                            {realSpecialistsCount > 0 ? `${realSpecialistsCount} verified ConnectLn specialists` : circle.membersCount}
+                          </p>
+                          <p className="text-[10px] text-zinc-400">{circle.recentActivity}</p>
+                        </div>
 
-                    <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
-                      <div>
-                        <p className="font-semibold text-zinc-700 dark:text-zinc-300">{circle.membersCount}</p>
-                        <p className="text-[10px] text-zinc-400">{circle.recentActivity}</p>
+                        <button
+                          onClick={() => toggleJoinCircle(circle.id)}
+                          className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                            circle.isJoined
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-[#0A66C2] text-white hover:bg-[#004182]"
+                          }`}
+                        >
+                          {circle.isJoined ? "✓ Joined Circle" : "Join Circle"}
+                        </button>
                       </div>
-
-                      <button
-                        onClick={() => toggleJoinCircle(circle.id)}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                          circle.isJoined
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
-                            : "bg-[#0A66C2] text-white hover:bg-[#004182]"
-                        }`}
-                      >
-                        {circle.isJoined ? "✓ Joined Circle" : "Join Circle"}
-                      </button>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
@@ -3572,45 +3706,100 @@ export function NetworkView({
           {/* TAB 5: FOLLOWED TOPICS */}
           {activeTab === 'topics' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
-                    Followed Topics & Disciplines
+                  <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2 flex-wrap">
+                    <span>Followed Topics &amp; Disciplines ({filteredTopics.length})</span>
+                    {selectedCapability !== 'All' && (
+                      <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-[11px] font-bold text-[#0A66C2] dark:text-sky-300 border border-blue-200 dark:border-blue-800">
+                        Filtered by Specialty: {selectedCapability}
+                      </span>
+                    )}
                   </h3>
-                  <p className="text-xs text-zinc-500">
-                    Hashtags and capability streams that tune your ConnectIn feed algorithms.
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Hashtags and verified capability streams that tune your ConnectLn feed algorithms and specialist counts.
                   </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    ✓ {followedTopicsCountDisplay} of {filteredTopics.length} Topics Followed
+                  </span>
+                  {selectedCapability !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCapability('All')}
+                      className="rounded-full bg-[#0A66C2] px-3 py-1 text-xs font-bold text-white hover:bg-[#004182] transition-colors cursor-pointer"
+                    >
+                      Show All Topics ({topics.length})
+                    </button>
+                  )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {topics.map((t) => (
-                  <div
-                    key={t.id}
-                    className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 flex items-center justify-between"
-                  >
-                    <div>
-                      <h4 className="font-bold text-xs text-zinc-900 dark:text-zinc-100">
-                        {t.name}
-                      </h4>
-                      <span className="font-mono text-xs font-semibold text-[#0A66C2]">
-                        {t.hashtag}
-                      </span>
-                      <p className="text-[10px] text-zinc-400 mt-0.5">{t.followersCount}</p>
-                    </div>
-
-                    <button
-                      onClick={() => toggleFollowTopic(t.id)}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${
-                        t.isFollowing
-                          ? "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                          : "bg-[#0A66C2] text-white hover:bg-[#004182]"
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {filteredTopics.map((t) => {
+                  const realSpecialistsCount = getVerifiedSpecialistsCountForCapability(t.capability || t.name)
+                  const isHighlightedSpecialty =
+                    selectedCapability !== 'All' &&
+                    matchesSpecialtyCapability([t.capability || '', t.name, t.hashtag], selectedCapability)
+                  return (
+                    <div
+                      key={t.id}
+                      className={`rounded-xl border bg-white p-4 shadow-2xs dark:bg-zinc-900 flex flex-col justify-between gap-3 transition-all ${
+                        isHighlightedSpecialty
+                          ? "border-[#0A66C2] ring-2 ring-blue-500/20"
+                          : "border-zinc-200 dark:border-zinc-800 hover:border-[#0A66C2]"
                       }`}
                     >
-                      {t.isFollowing ? "Following" : "+ Follow"}
-                    </button>
-                  </div>
-                ))}
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="font-bold text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 leading-snug">
+                            {t.name}
+                          </h4>
+                          <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:text-zinc-300 shrink-0">
+                            {t.category}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-[#0A66C2]">
+                            {t.hashtag}
+                          </span>
+                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            · {realSpecialistsCount > 0 ? `${realSpecialistsCount} verified specialists` : t.followersCount}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (t.capability) {
+                              setSelectedCapability(t.capability)
+                            }
+                            setActiveTab('people')
+                          }}
+                          className="text-[11px] font-bold text-[#0A66C2] hover:underline cursor-pointer"
+                        >
+                          View {realSpecialistsCount} Specialists →
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleFollowTopic(t.id)}
+                          className={`rounded-full px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                            t.isFollowing
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "bg-[#0A66C2] text-white hover:bg-[#004182]"
+                          }`}
+                        >
+                          {t.isFollowing ? "✓ Following" : "+ Follow"}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}
@@ -3618,15 +3807,18 @@ export function NetworkView({
           {/* TAB 6: CATCH-UP & MILESTONES */}
           {activeTab === 'catchup' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
-                    Catch-Up with Your Network
+                    Catch-Up with Your Network ({catchUpEvents.length})
                   </h3>
-                  <p className="text-xs text-zinc-500">
-                    Celebrate promotions, work anniversaries, and new credentials across your graph.
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Celebrate promotions, work anniversaries, and new credentials across your ConnectLn graph.
                   </p>
                 </div>
+                <span className="rounded-full bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                  {pendingCatchUpCount} Pending Milestones · {catchUpEvents.length - pendingCatchUpCount} Celebrated
+                </span>
               </div>
 
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">

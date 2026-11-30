@@ -334,6 +334,7 @@ export interface FollowedTopicItem {
   hashtag: string
   followersCount: string
   category: string
+  capability?: string
   isFollowing?: boolean
 }
 
@@ -2908,12 +2909,15 @@ export const professionalCirclesData: ProfessionalCircleItem[] = [
 ]
 
 export const followedTopicsData: FollowedTopicItem[] = [
-  { id: 'topic_1', name: 'Zero Trust Architecture', hashtag: '#ZeroTrust', followersCount: '480k followers', category: 'Security Architecture', isFollowing: true },
-  { id: 'topic_2', name: 'Autonomous AI Security', hashtag: '#AISecurity', followersCount: '620k followers', category: 'Artificial Intelligence', isFollowing: true },
-  { id: 'topic_3', name: 'Offensive Penetration Testing', hashtag: '#PenetrationTesting', followersCount: '310k followers', category: 'AppSec', isFollowing: true },
-  { id: 'topic_4', name: 'Risk Management Framework', hashtag: '#RMF', followersCount: '140k followers', category: 'Governance & GovTech', isFollowing: true },
-  { id: 'topic_5', name: 'DevSecOps & Platform Engineering', hashtag: '#DevSecOps', followersCount: '530k followers', category: 'Cloud Infrastructure', isFollowing: false },
-  { id: 'topic_6', name: 'Cloud Security Posture Management', hashtag: '#CloudSecurity', followersCount: '780k followers', category: 'Cloud Infrastructure', isFollowing: true }
+  { id: 'topic_1', name: 'Cloud Security & Zero Trust Architecture', hashtag: '#ZeroTrust', followersCount: '37 verified specialists', category: 'Security Architecture', capability: 'Cloud Security', isFollowing: true },
+  { id: 'topic_2', name: 'Autonomous AI & LLM Security', hashtag: '#AISecurity', followersCount: '18 verified specialists', category: 'Artificial Intelligence', capability: 'AI Security', isFollowing: true },
+  { id: 'topic_3', name: 'Offensive Penetration Testing & Red Team', hashtag: '#PenetrationTesting', followersCount: '14 verified specialists', category: 'Offensive AppSec', capability: 'Penetration Testing', isFollowing: true },
+  { id: 'topic_4', name: 'GRC, CMMC & DoD Risk Management (RMF)', hashtag: '#RMF', followersCount: '11 verified specialists', category: 'Governance & GovTech', capability: 'RMF', isFollowing: true },
+  { id: 'topic_5', name: 'AppSec, DevSecOps & Platform Engineering', hashtag: '#DevSecOps', followersCount: '15 verified specialists', category: 'Cloud Infrastructure', capability: 'DevSecOps', isFollowing: true },
+  { id: 'topic_6', name: 'SOC SIEM & DFIR Threat Hunting', hashtag: '#SOCThreatHunting', followersCount: '16 verified specialists', category: 'SOC & Incident Response', capability: 'SOC SIEM & Sigma Threat Hunting', isFollowing: true },
+  { id: 'topic_7', name: 'OT / ICS / SCADA Critical Infrastructure', hashtag: '#OTSecurity', followersCount: '9 verified specialists', category: 'Industrial & Critical Infrastructure', capability: 'SCADA / OT Security', isFollowing: true },
+  { id: 'topic_8', name: 'Professions LinkedIn Ignored (CDL, Lineman, Elevator, EVS)', hashtag: '#EssentialTrades', followersCount: '28 verified specialists', category: 'Skilled & Essential Trades', capability: 'Professions LinkedIn Ignored', isFollowing: true },
+  { id: 'topic_9', name: 'Veterans, DoD SkillBridge & SDVOSB', hashtag: '#SkillBridgeVeterans', followersCount: '3 verified specialists', category: 'Military Transition & Federal Contracting', capability: 'Veterans & DoD SkillBridge', isFollowing: true }
 ]
 
 export const initialJobs: JobItem[] = [
@@ -3425,10 +3429,10 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         name: 'Festool USA',
         tagline: 'Precision Woodworking, Domino Joiners & Dust Extraction Systems',
         logo: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=100&auto=format&fit=crop&q=80',
-        industry: 'Tooling & Machinery',
-        followersCount: '185k followers',
+        industry: 'Tooling & Architectural Joinery',
+        followersCount: '12 verified ConnectLn specialists',
         capabilities: ['Architectural Joinery', 'Timber Framing'],
-        jobOpeningsCount: 12,
+        jobOpeningsCount: 6,
         isFollowing: true
       },
       {
@@ -3436,11 +3440,55 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         name: 'Simpson Strong-Tie',
         tagline: 'Structural Building Connectors, Fasteners & Lateral Force Engineering',
         logo: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=100&auto=format&fit=crop&q=80',
-        industry: 'Building Materials & Engineering',
-        followersCount: '95k followers',
+        industry: 'Building Materials & Structural Engineering',
+        followersCount: '17 verified ConnectLn specialists',
         capabilities: ['Timber Framing', 'Commercial Buildouts', 'OSHA 30'],
         jobOpeningsCount: 8,
-        isFollowing: false
+        isFollowing: true
+      },
+      {
+        id: 'comp_tc_3',
+        name: 'Tremco & Carlisle Building Enclosures',
+        tagline: 'High-Performance Building Envelope, Air Barriers, Passivhaus Glazing & Waterproofing',
+        logo: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=100&auto=format&fit=crop&q=80',
+        industry: 'Building Enclosures & Envelope',
+        followersCount: '2 verified ConnectLn specialists',
+        capabilities: ['Building Enclosures', 'Commercial Buildouts', 'Architectural Joinery'],
+        jobOpeningsCount: 4,
+        isFollowing: true
+      },
+      {
+        id: 'comp_tc_4',
+        name: 'Caterpillar & Liebherr Heavy Crane Rigging',
+        tagline: 'Tower Cranes, Hydraulic Excavators, NCCCO Heavy Rigging & Fleet Diesel Systems',
+        logo: 'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=100&auto=format&fit=crop&q=80',
+        industry: 'Heavy Equipment & Crane Rigging',
+        followersCount: '11 verified ConnectLn specialists',
+        capabilities: ['Heavy Equipment', 'OSHA 30', 'Professions LinkedIn Ignored'],
+        jobOpeningsCount: 7,
+        isFollowing: true
+      },
+      {
+        id: 'comp_tc_5',
+        name: 'Expedite Consults · Critical Infrastructure & Cyber-Physical Ops',
+        tagline: 'Zero Trust OT/SCADA Security, FieldPro NEC/IBC Takeoff & SDVOSB Federal Delivery',
+        logo: 'https://images.unsplash.com/photo-1572021335469-31706a17aaef?w=100&auto=format&fit=crop&q=80',
+        industry: 'Cybersecurity & Critical Infrastructure',
+        followersCount: '37 verified ConnectLn specialists',
+        capabilities: ['Cloud Security', 'Veterans & DoD SkillBridge', 'Commercial Buildouts'],
+        jobOpeningsCount: 9,
+        isFollowing: true
+      },
+      {
+        id: 'comp_tc_6',
+        name: 'SkillHands & Essential Trades Alliance',
+        tagline: 'Verified Dispatch Mesh for CDL Drivers, High-Voltage Linemen, Elevator Mechanics & Master Trades',
+        logo: 'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?w=100&auto=format&fit=crop&q=80',
+        industry: 'Essential & Skilled Trades',
+        followersCount: '28 verified ConnectLn specialists',
+        capabilities: ['Professions LinkedIn Ignored', 'Veterans & DoD SkillBridge', 'OSHA 30'],
+        jobOpeningsCount: 14,
+        isFollowing: true
       }
     ]
   }
@@ -3453,9 +3501,9 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         tagline: 'Advancing Clinical Pharmacy, USP <797>/<800> Sterile Compounding & Medication Safety',
         logo: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=100&auto=format&fit=crop&q=80',
         industry: 'Clinical Pharmacy & Pharmacology',
-        followersCount: '195k followers',
-        capabilities: ['Clinical Pharmacy & Pharmacology', 'Antimicrobial Stewardship', 'USP <797>/<800> IV Compounding'],
-        jobOpeningsCount: 28,
+        followersCount: '14 verified ConnectLn specialists',
+        capabilities: ['Clinical Pharmacy & Pharmacology', 'PharmD', 'Antimicrobial Stewardship', 'USP <797>/<800> IV Compounding'],
+        jobOpeningsCount: 12,
         isFollowing: true
       },
       {
@@ -3464,9 +3512,9 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         tagline: 'Integrated Physician, Nursing, Pharmacy & Hospital Administration Excellence',
         logo: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=100&auto=format&fit=crop&q=80',
         industry: 'Hospitals & Health Systems',
-        followersCount: '840k followers',
-        capabilities: ['Trauma Surgery', 'Critical Care & Trauma Nursing', 'Hospital & Medical Administration'],
-        jobOpeningsCount: 64,
+        followersCount: '24 verified ConnectLn specialists',
+        capabilities: ['Trauma Surgery', 'Physician', 'Critical Care', 'Hospital Operations'],
+        jobOpeningsCount: 18,
         isFollowing: true
       },
       {
@@ -3475,9 +3523,9 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         tagline: 'Handheld Point-of-Care Ultrasound (POCUS) & Evidence-Based Clinical Decision Support',
         logo: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=100&auto=format&fit=crop&q=80',
         industry: 'Medical Devices & Clinical HealthTech',
-        followersCount: '142k followers',
-        capabilities: ['Level 1 Trauma Triage', 'Critical Care & Trauma Nursing', 'Clinical Medical Assistant (CCMA)'],
-        jobOpeningsCount: 16,
+        followersCount: '16 verified ConnectLn specialists',
+        capabilities: ['Trauma Surgery', 'Critical Care', 'Medical Assistant'],
+        jobOpeningsCount: 9,
         isFollowing: true
       }
     ]
@@ -3491,9 +3539,9 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         tagline: 'Professional Automotive Diagnostic Scopes, Hand Tools & Shop Equipment',
         logo: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=100&auto=format&fit=crop&q=80',
         industry: 'Automotive Equipment',
-        followersCount: '520k followers',
+        followersCount: '19 verified ConnectLn specialists',
         capabilities: ['Automotive Diagnostics & EV', 'CAN-Bus Oscilloscope', '800V EV Lockout'],
-        jobOpeningsCount: 22,
+        jobOpeningsCount: 11,
         isFollowing: true
       },
       {
@@ -3502,10 +3550,10 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         tagline: 'The Global Standard in PC-Based Oscilloscopes & Vehicle Diagnostics',
         logo: 'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=100&auto=format&fit=crop&q=80',
         industry: 'Diagnostic Electronics',
-        followersCount: '135k followers',
-        capabilities: ['CAN-Bus Oscilloscope', 'Automotive Diagnostics & EV'],
+        followersCount: '15 verified ConnectLn specialists',
+        capabilities: ['CAN-Bus Oscilloscope', 'Automotive Diagnostics & EV', 'Cummins Fleet', 'Transmission Rebuild'],
         jobOpeningsCount: 9,
-        isFollowing: false
+        isFollowing: true
       }
     ]
   }
@@ -3522,18 +3570,58 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'Enforcing Job-Site Safety Standards, 1926 Subpart M & Worker Health',
         logo: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=100&auto=format&fit=crop&q=80',
         type: 'Federal Agency',
-        capabilities: ['OSHA 30', 'Commercial Buildouts', 'Timber Framing'],
-        membersCount: '210k members',
+        capabilities: ['OSHA 30', 'Commercial Buildouts', 'Timber Framing', 'Professions LinkedIn Ignored'],
+        membersCount: '20 verified ConnectLn specialists',
         isFollowing: true
       },
       {
         id: 'org_tc_2',
-        name: 'Timber Framers Guild (TFG)',
-        tagline: 'Dedicated to the Art, Science & Practice of Traditional Heavy Timber Craft',
+        name: 'Timber Framers Guild (TFG) & AWI',
+        tagline: 'Dedicated to the Art, Science & Practice of Heavy Timber & Architectural Joinery',
         logo: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=100&auto=format&fit=crop&q=80',
         type: 'Trade Guild & Standards Body',
         capabilities: ['Timber Framing', 'Architectural Joinery'],
-        membersCount: '48k members',
+        membersCount: '12 verified ConnectLn specialists',
+        isFollowing: true
+      },
+      {
+        id: 'org_tc_3',
+        name: 'IIBEC & Building Enclosure Council (BEC)',
+        tagline: 'Building Envelope Consultants, Waterproofing, Passivhaus Air-Barrier & Glazing Standards',
+        logo: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=100&auto=format&fit=crop&q=80',
+        type: 'Standards Body',
+        capabilities: ['Building Enclosures', 'Commercial Buildouts', 'Architectural Joinery'],
+        membersCount: '2 verified ConnectLn specialists',
+        isFollowing: true
+      },
+      {
+        id: 'org_tc_4',
+        name: 'NCCCO (National Commission for the Certification of Crane Operators)',
+        tagline: 'National Accreditation for Mobile/Tower Crane Operators, Riggers & Heavy Equipment',
+        logo: 'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=100&auto=format&fit=crop&q=80',
+        type: 'Credentialing & Standards Body',
+        capabilities: ['Heavy Equipment', 'OSHA 30', 'Professions LinkedIn Ignored'],
+        membersCount: '11 verified ConnectLn specialists',
+        isFollowing: true
+      },
+      {
+        id: 'org_tc_5',
+        name: 'DoD SkillBridge & VA OSDBU (SDVOSB Directorate)',
+        tagline: 'Transitioning Military Veterans into Cleared Trades, Federal Contracting & Infrastructure',
+        logo: 'https://images.unsplash.com/photo-1541354329998-f4d9a9f9297f?w=100&auto=format&fit=crop&q=80',
+        type: 'Defense Entity',
+        capabilities: ['Veterans & DoD SkillBridge', 'Cloud Security', 'Commercial Buildouts'],
+        membersCount: '3 verified ConnectLn specialists',
+        isFollowing: true
+      },
+      {
+        id: 'org_tc_6',
+        name: 'CISA & NIST Critical Infrastructure Directorate',
+        tagline: 'Securing Cyber-Physical Systems, Industrial Control Networks & Zero Trust Enclaves',
+        logo: 'https://images.unsplash.com/photo-1555215695-3004980ad54e?w=100&auto=format&fit=crop&q=80',
+        type: 'Federal Agency',
+        capabilities: ['Cloud Security', 'Veterans & DoD SkillBridge'],
+        membersCount: '37 verified ConnectLn specialists',
         isFollowing: true
       }
     ]
@@ -3547,8 +3635,8 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'Advancing Emergency & ICU Critical Care Nursing, TNCC, CCRN & Bedside Telemetry',
         logo: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=100&auto=format&fit=crop&q=80',
         type: 'Clinical Nursing Association',
-        capabilities: ['Critical Care & Trauma Nursing', 'Level 1 Trauma Triage', 'Arterial Lines'],
-        membersCount: '145k members',
+        capabilities: ['Critical Care', 'Trauma Surgery', 'Medical Assistant'],
+        membersCount: '18 verified ConnectLn specialists',
         isFollowing: true
       },
       {
@@ -3557,8 +3645,8 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'Center for Drug Evaluation & Research (CDER), MedWatch Drug Safety & USP Standards',
         logo: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=100&auto=format&fit=crop&q=80',
         type: 'Federal Public Health Agency',
-        capabilities: ['Clinical Pharmacy & Pharmacology', 'USP <797>/<800> IV Compounding', 'Antimicrobial Stewardship'],
-        membersCount: '310k members',
+        capabilities: ['PharmD', 'Physician', 'Clinical Pharmacy & Pharmacology'],
+        membersCount: '14 verified ConnectLn specialists',
         isFollowing: true
       },
       {
@@ -3567,8 +3655,8 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'Hospital Accreditation, National Patient Safety Goals (NPSG) & Healthcare Administration',
         logo: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=100&auto=format&fit=crop&q=80',
         type: 'Healthcare Accreditation & Executive Body',
-        capabilities: ['Hospital & Medical Administration', 'Joint Commission (TJC) Audits', 'HIPAA HITECH Governance'],
-        membersCount: '185k members',
+        capabilities: ['Hospital Operations', 'Physician', 'Critical Care'],
+        membersCount: '12 verified ConnectLn specialists',
         isFollowing: true
       }
     ]
@@ -3582,8 +3670,8 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'Certifying Master Automotive, Heavy Duty Truck & Advanced EV Technicians',
         logo: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=100&auto=format&fit=crop&q=80',
         type: 'Credentialing & Standards Body',
-        capabilities: ['Automotive Diagnostics & EV', '800V EV Lockout', 'Cummins Fleet'],
-        membersCount: '310k members',
+        capabilities: ['Automotive Diagnostics & EV', '800V EV Lockout', 'Cummins Fleet', 'Transmission Rebuild'],
+        membersCount: '19 verified ConnectLn specialists',
         isFollowing: true
       },
       {
@@ -3592,8 +3680,8 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'Engineering Ground Vehicle Standards, CAN-FD Protocols & High Voltage EV Specs',
         logo: 'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=100&auto=format&fit=crop&q=80',
         type: 'Engineering Standards Organization',
-        capabilities: ['CAN-Bus Oscilloscope', '800V EV Lockout'],
-        membersCount: '180k members',
+        capabilities: ['CAN-Bus Oscilloscope', '800V EV Lockout', 'Automotive Diagnostics & EV'],
+        membersCount: '15 verified ConnectLn specialists',
         isFollowing: true
       }
     ]
@@ -3611,7 +3699,7 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         icon: '🌲',
         description: 'Master craftsmen sharing mortise and tenon layouts, 5-axis CNC timber specs, and clear-span truss calculations.',
         primaryCapability: 'Timber Framing',
-        membersCount: '3,200 members',
+        membersCount: '12 verified specialists',
         recentActivity: 'Active today · 18 new joinery details shared',
         isJoined: true
       },
@@ -3621,8 +3709,48 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         icon: '🦺',
         description: 'Commercial superintendents managing Subpart M tie-off protocols, crane pick plans, and subcontractor safety.',
         primaryCapability: 'OSHA 30',
-        membersCount: '4,800 members',
-        recentActivity: 'Active 1h ago · 24 discussions',
+        membersCount: '20 verified specialists',
+        recentActivity: 'Active 1h ago · 24 safety & inspection threads',
+        isJoined: true
+      },
+      {
+        id: 'circle_tc_3',
+        name: 'Architectural Finish Joinery & Custom Millwork Guild',
+        icon: '🪚',
+        description: 'Fine finish carpenters and cabinetmakers collaborating on AWI premium-grade architectural millwork and stair joinery.',
+        primaryCapability: 'Architectural Joinery',
+        membersCount: '10 verified specialists',
+        recentActivity: 'Active 30m ago · 14 shop drawing reviews',
+        isJoined: true
+      },
+      {
+        id: 'circle_tc_4',
+        name: 'Building Enclosures, Passivhaus & Waterproofing Circle',
+        icon: '📐',
+        description: 'Envelope engineers, masonry waterproofing leads, and curtain-wall specialists verifying blower-door and thermal bridging specs.',
+        primaryCapability: 'Building Enclosures',
+        membersCount: '2 verified specialists',
+        recentActivity: 'Active today · 7 envelope & glazing detail audits',
+        isJoined: true
+      },
+      {
+        id: 'circle_tc_5',
+        name: 'Heavy Equipment, Crane Rigging & Commercial Buildouts Guild',
+        icon: '🏗️',
+        description: 'NCCCO crane operators, structural ironworkers, and commercial GC superintendents coordinating critical-lift rigging plans.',
+        primaryCapability: 'Heavy Equipment',
+        membersCount: '11 verified specialists',
+        recentActivity: 'Active 45m ago · 16 crane pick & buildout logs',
+        isJoined: true
+      },
+      {
+        id: 'circle_tc_6',
+        name: 'Essential Skilled Trades, Veterans & Cyber-Infrastructure Mesh',
+        icon: '🛠️',
+        description: 'CDL fleet drivers, high-voltage linemen, elevator mechanics, SkillBridge veterans, and critical-infrastructure SOC defenders.',
+        primaryCapability: 'Professions LinkedIn Ignored',
+        membersCount: '28 verified specialists',
+        recentActivity: 'Active 15m ago · 31 field dispatch & ticket updates',
         isJoined: true
       }
     ]
@@ -3635,8 +3763,8 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         name: 'Clinical Pharmacists, PharmD & USP <797>/<800> Guild',
         icon: '💊',
         description: 'Hospital & retail pharmacists sharing Vancomycin AUC/MIC dosing protocols, sterile IV compounding logs, and OpenFDA drug alerts.',
-        primaryCapability: 'Clinical Pharmacy & Pharmacology',
-        membersCount: '5,400 members',
+        primaryCapability: 'PharmD',
+        membersCount: '14 verified specialists',
         recentActivity: 'Active 10m ago · 29 formulary & dosing reviews',
         isJoined: true
       },
@@ -3645,8 +3773,8 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         name: 'Attending Physicians, Surgeons & Level 1 Trauma Enclave',
         icon: '🩺',
         description: 'Physicians and surgeons discussing POCUS ultrasound, sepsis Hour-1 resuscitation, and multidisciplinary rounding.',
-        primaryCapability: 'MTP Rapid Infusion',
-        membersCount: '4,900 members',
+        primaryCapability: 'Physician',
+        membersCount: '18 verified specialists',
         recentActivity: 'Active today · 22 grand rounds cases',
         isJoined: true
       },
@@ -3655,8 +3783,8 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         name: 'Registered Nurses (RN / CCRN), LPNs & Medical Aides (CCMA / CNA)',
         icon: '❤️‍🩹',
         description: 'ICU/ER nurses, LPNs, Certified Medical Assistants, and CNAs sharing SBAR handoffs, 12-lead ECG triage, phlebotomy, and bedside care.',
-        primaryCapability: 'Critical Care & Trauma Nursing',
-        membersCount: '8,300 members',
+        primaryCapability: 'Critical Care',
+        membersCount: '21 verified specialists',
         recentActivity: 'Active 5m ago · 46 clinical shift discussions',
         isJoined: true
       },
@@ -3665,8 +3793,8 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         name: 'Hospital & Medical Administrators (MHA / FACHE / RHIA)',
         icon: '🏥',
         description: 'Healthcare executives, practice managers, and HIM coding directors coordinating Joint Commission surveys, HIPAA compliance, and bed flow.',
-        primaryCapability: 'Hospital & Medical Administration',
-        membersCount: '3,600 members',
+        primaryCapability: 'Hospital Operations',
+        membersCount: '12 verified specialists',
         recentActivity: 'Active 30m ago · 19 accreditation & FHIR threads',
         isJoined: true
       }
@@ -3681,7 +3809,7 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         icon: '⚡',
         description: 'World-class automotive technicians diagnosing 800-volt high-voltage inverters, DC contactors, and battery thermal circuits.',
         primaryCapability: '800V EV Lockout',
-        membersCount: '3,800 members',
+        membersCount: '14 verified specialists',
         recentActivity: 'Active today · 21 waveform traces shared',
         isJoined: true
       },
@@ -3691,7 +3819,7 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         icon: '🔧',
         description: 'Master scope instructors analyzing differential CAN-FD signal ring-down, LIN bus shorts, and inductive current ramps.',
         primaryCapability: 'CAN-Bus Oscilloscope',
-        membersCount: '2,600 members',
+        membersCount: '16 verified specialists',
         recentActivity: 'Active 35m ago · 16 diagnostic cases',
         isJoined: true
       }
@@ -3704,27 +3832,108 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
 export function getEnclaveTopics(enclaveId?: string): FollowedTopicItem[] {
   if (enclaveId === 'trades_construction') {
     return [
-      { id: 'top_tc_1', name: 'Timber Framing & Heavy Timber', hashtag: '#TimberFraming', followersCount: '380k followers', category: 'Craftsmanship', isFollowing: true },
-      { id: 'top_tc_2', name: 'OSHA 1926 Job-Site Safety', hashtag: '#OSHA30', followersCount: '450k followers', category: 'Safety Standards', isFollowing: true },
-      { id: 'top_tc_3', name: 'Architectural Finish Joinery', hashtag: '#FinishCarpentry', followersCount: '290k followers', category: 'Fine Woodworking', isFollowing: true }
+      {
+        id: 'top_tc_1',
+        name: 'Timber Framing & Heavy Timber',
+        hashtag: '#TimberFraming',
+        followersCount: '12 verified specialists',
+        category: 'Craftsmanship & Mass Timber',
+        capability: 'Timber Framing',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_2',
+        name: 'OSHA 1926 Job-Site Safety',
+        hashtag: '#OSHA30',
+        followersCount: '20 verified specialists',
+        category: 'Safety & Subpart M Standards',
+        capability: 'OSHA 30',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_3',
+        name: 'Architectural Finish Joinery',
+        hashtag: '#FinishCarpentry',
+        followersCount: '10 verified specialists',
+        category: 'Fine Woodworking & Millwork',
+        capability: 'Architectural Joinery',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_4',
+        name: 'Building Enclosures & Envelope',
+        hashtag: '#BuildingEnclosures',
+        followersCount: '2 verified specialists',
+        category: 'Passivhaus, Glazing & Waterproofing',
+        capability: 'Building Enclosures',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_5',
+        name: 'Commercial Buildouts & Contracting',
+        hashtag: '#CommercialBuildouts',
+        followersCount: '17 verified specialists',
+        category: 'General Contracting & Superintendents',
+        capability: 'Commercial Buildouts',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_6',
+        name: 'Heavy Equipment & Crane Rigging',
+        hashtag: '#HeavyEquipment',
+        followersCount: '11 verified specialists',
+        category: 'NCCCO Crane, Rigging & Earthwork',
+        capability: 'Heavy Equipment',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_7',
+        name: 'Professions LinkedIn Ignored (CDL, Lineman, Elevator, EVS)',
+        hashtag: '#EssentialTrades',
+        followersCount: '28 verified specialists',
+        category: 'Skilled & Essential Field Trades',
+        capability: 'Professions LinkedIn Ignored',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_8',
+        name: 'Veterans, SkillBridge & SDVOSB',
+        hashtag: '#SkillBridgeVeterans',
+        followersCount: '3 verified specialists',
+        category: 'Military Transition & Federal Contracting',
+        capability: 'Veterans & DoD SkillBridge',
+        isFollowing: true
+      },
+      {
+        id: 'top_tc_9',
+        name: 'Cybersecurity, SOC & Red Team',
+        hashtag: '#CyberDefenseSOC',
+        followersCount: '37 verified specialists',
+        category: 'Zero Trust, SOC & Critical Infrastructure',
+        capability: 'Cloud Security',
+        isFollowing: true
+      }
     ]
   }
 
   if (enclaveId === 'healthcare_medicine') {
     return [
-      { id: 'top_hm_pharm', name: 'Clinical Pharmacy & Pharmacology (PharmD)', hashtag: '#ClinicalPharmacy', followersCount: '610k followers', category: 'Pharmacy', isFollowing: true },
-      { id: 'top_hm_1', name: 'Physicians, Trauma Surgery & POCUS', hashtag: '#ClinicalMedicine', followersCount: '740k followers', category: 'Physicians & Surgeons', isFollowing: true },
-      { id: 'top_hm_2', name: 'Registered Nursing, ICU & Bedside Care', hashtag: '#NursingExcellence', followersCount: '890k followers', category: 'Nursing & Clinical', isFollowing: true },
-      { id: 'top_hm_aide', name: 'Medical Assistants, CNAs & Phlebotomy', hashtag: '#MedicalAides', followersCount: '420k followers', category: 'Clinical Support', isFollowing: true },
-      { id: 'top_hm_admin', name: 'Hospital & Medical Administration (FACHE)', hashtag: '#HealthcareAdmin', followersCount: '510k followers', category: 'Administration', isFollowing: true }
+      { id: 'top_hm_pharm', name: 'Clinical Pharmacy & Pharmacology (PharmD)', hashtag: '#ClinicalPharmacy', followersCount: '14 verified specialists', category: 'Pharmacy', capability: 'PharmD', isFollowing: true },
+      { id: 'top_hm_1', name: 'Physicians, Trauma Surgery & POCUS', hashtag: '#ClinicalMedicine', followersCount: '18 verified specialists', category: 'Physicians & Surgeons', capability: 'Physician', isFollowing: true },
+      { id: 'top_hm_2', name: 'Registered Nursing, ICU & Bedside Care', hashtag: '#NursingExcellence', followersCount: '21 verified specialists', category: 'Nursing & Clinical', capability: 'Critical Care', isFollowing: true },
+      { id: 'top_hm_aide', name: 'Medical Assistants, CNAs & Phlebotomy', hashtag: '#MedicalAides', followersCount: '12 verified specialists', category: 'Clinical Support', capability: 'Medical Assistant', isFollowing: true },
+      { id: 'top_hm_admin', name: 'Hospital & Medical Administration (FACHE)', hashtag: '#HealthcareAdmin', followersCount: '11 verified specialists', category: 'Administration', capability: 'Hospital Operations', isFollowing: true },
+      { id: 'top_hm_trauma', name: 'Trauma & Emergency Resuscitation Triage', hashtag: '#TraumaTriage', followersCount: '15 verified specialists', category: 'Emergency Medicine', capability: 'Trauma Surgery', isFollowing: true }
     ]
   }
 
   if (enclaveId === 'automotive_mechanics') {
     return [
-      { id: 'top_am_1', name: 'ASE Master Diagnostics', hashtag: '#ASEMasterTech', followersCount: '410k followers', category: 'Master Diagnostics', isFollowing: true },
-      { id: 'top_am_2', name: '800-Volt EV Powertrains', hashtag: '#800VArchitecture', followersCount: '360k followers', category: 'Electric Vehicles', isFollowing: true },
-      { id: 'top_am_3', name: 'PicoScope Waveform Analysis', hashtag: '#PicoScope', followersCount: '280k followers', category: 'Oscilloscope Diagnostics', isFollowing: true }
+      { id: 'top_am_1', name: 'ASE Master Automotive Diagnostics', hashtag: '#ASEMasterTech', followersCount: '19 verified specialists', category: 'Master Diagnostics', capability: 'Automotive Diagnostics & EV', isFollowing: true },
+      { id: 'top_am_2', name: '800-Volt EV Safety & Powertrains', hashtag: '#800VArchitecture', followersCount: '14 verified specialists', category: 'Electric Vehicles', capability: '800V EV Lockout', isFollowing: true },
+      { id: 'top_am_3', name: 'PicoScope & CAN-Bus Waveform Analysis', hashtag: '#PicoScope', followersCount: '16 verified specialists', category: 'Oscilloscope Diagnostics', capability: 'CAN-Bus Oscilloscope', isFollowing: true },
+      { id: 'top_am_4', name: 'Cummins & Heavy Fleet Diesel Systems', hashtag: '#CumminsFleet', followersCount: '12 verified specialists', category: 'Fleet Diesel', capability: 'Cummins Fleet', isFollowing: true },
+      { id: 'top_am_5', name: 'Transmission Rebuild & Dyno Calibration', hashtag: '#TransmissionDyno', followersCount: '10 verified specialists', category: 'Drivetrain Engineering', capability: 'Transmission Rebuild', isFollowing: true }
     ]
   }
 
