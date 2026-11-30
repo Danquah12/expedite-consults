@@ -55,6 +55,7 @@ import {
 import { loadStudioDocs, type StudioDocRecord } from "@/lib/connectln-studio-storage"
 import type { StudioSharePayload } from "./ConnectLnDocsEditor"
 import { ConnectLnStudioPrintModal } from "./ConnectLnStudioPrintModal"
+import { ConnectLnDocuSignEnvelopeCenter } from "../ConnectLnDocuSignEnvelopeCenter"
 
 interface ConnectLnSignAppProps {
   user: UserProfile
@@ -63,7 +64,7 @@ interface ConnectLnSignAppProps {
   onShareToFeed?: (payload: StudioSharePayload) => void
 }
 
-type SignWorkspaceTab = "document" | "signers" | "audit"
+type SignWorkspaceTab = "document" | "signers" | "audit" | "docusign_studio"
 type SignCaptureMode = "draw" | "type" | "upload"
 
 const SIGNATURE_FONTS = [
@@ -976,6 +977,7 @@ export function ConnectLnSignApp({
             {(
               [
                 { id: "document", label: "Document & Sign", Icon: FileSignature },
+                { id: "docusign_studio", label: "✉️ DocuSign Envelope Studio", Icon: PenTool },
                 { id: "signers", label: `Signers & Routing (${activeEnv?.signers.length || 0})`, Icon: Users },
                 { id: "audit", label: "Audit Certificate", Icon: ShieldCheck },
               ] as const
@@ -983,6 +985,7 @@ export function ConnectLnSignApp({
               <button
                 key={id}
                 type="button"
+                data-testid={`connectln-sign-tab-${id}`}
                 onClick={() => setWorkspaceTab(id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
                   workspaceTab === id
@@ -1014,8 +1017,61 @@ export function ConnectLnSignApp({
 
         {/* Workspace Tab Content */}
         <div className="flex-1 overflow-y-auto bg-[#EFECE6] dark:bg-zinc-950 p-4 sm:p-7">
+          {workspaceTab === "docusign_studio" && activeEnv && (
+            <div className="mx-auto max-w-[920px]">
+              <ConnectLnDocuSignEnvelopeCenter
+                activeDocumentTitle={activeEnv.title}
+                activeFileName={`${safeSlug(activeEnv.title)}.pdf`}
+                senderOrganization="Organization A"
+                currentUserName={user.name || "Kwesi Asiedu"}
+                currentUserEmail={user.email || "asiedudanquah@gmail.com"}
+                activeEnvelopeId={activeEnv.envelopeCode || "ENV-2026-000145"}
+                sha256Hash={
+                  activeEnv.documentSha256 ||
+                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                }
+                onApplySignatureToPdf={() => {
+                  const nextPending =
+                    activeEnv.signers.find((s) => s.status !== "signed") || activeEnv.signers[0]
+                  if (nextPending) void handleOneClickSign(nextPending.id)
+                }}
+                onDownloadBinaryPdf={() => handleExport("print")}
+                onDownloadHtmlCertificate={() => handleExport("html")}
+                onOpenConnectLnBoards={() => {
+                  if (typeof window !== "undefined") {
+                    window.location.href = "/connectin?tab=boards"
+                  }
+                }}
+              />
+            </div>
+          )}
+
           {workspaceTab === "document" && activeEnv && (
             <div className="mx-auto max-w-[840px] space-y-5">
+              <ConnectLnDocuSignEnvelopeCenter
+                activeDocumentTitle={activeEnv.title}
+                activeFileName={`${safeSlug(activeEnv.title)}.pdf`}
+                senderOrganization="Organization A"
+                currentUserName={user.name || "Kwesi Asiedu"}
+                currentUserEmail={user.email || "asiedudanquah@gmail.com"}
+                activeEnvelopeId={activeEnv.envelopeCode || "ENV-2026-000145"}
+                sha256Hash={
+                  activeEnv.documentSha256 ||
+                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                }
+                onApplySignatureToPdf={() => {
+                  const nextPending =
+                    activeEnv.signers.find((s) => s.status !== "signed") || activeEnv.signers[0]
+                  if (nextPending) void handleOneClickSign(nextPending.id)
+                }}
+                onDownloadBinaryPdf={() => handleExport("print")}
+                onDownloadHtmlCertificate={() => handleExport("html")}
+                onOpenConnectLnBoards={() => {
+                  if (typeof window !== "undefined") {
+                    window.location.href = "/connectin?tab=boards"
+                  }
+                }}
+              />
               {activeEnv.status === "completed" && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-200">
                   <div className="flex items-center gap-2.5">
