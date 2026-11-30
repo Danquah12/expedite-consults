@@ -4228,14 +4228,14 @@ export function ConnectLnPdfStudioApp({
                       <div
                         data-testid={`pdf-signature-box-${field.id}`}
                         onClick={applyOneClickSignatureToBox}
-                        className={`mt-1.5 h-9 w-full rounded-xs border px-3 flex items-center justify-between cursor-pointer transition-colors ${
+                        className={`mt-1.5 min-h-10 py-1.5 w-full rounded-xs border px-3 flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-colors ${
                           field.signedBy
                             ? "bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-400"
                             : "bg-[#C9DCF2]/85 hover:bg-[#B5D0EE] border-[#7FAEE0]"
                         }`}
                       >
                         <span
-                          className="text-base text-slate-900"
+                          className="text-base text-slate-900 shrink-0"
                           style={{
                             fontFamily: field.signedBy
                               ? "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive"
@@ -4243,7 +4243,7 @@ export function ConnectLnPdfStudioApp({
                           }}
                         >
                           {field.signedBy ? (
-                            <span className="inline-flex items-center gap-2">
+                            <span className="inline-flex items-center gap-2 flex-wrap">
                               <span>{field.signedBy}</span>
                               <span className="text-[10px] font-sans font-extrabold text-emerald-700">
                                 ✓ Signature Populated
@@ -4255,12 +4255,12 @@ export function ConnectLnPdfStudioApp({
                             </span>
                           )}
                         </span>
-                        <span className="text-[10px] font-sans font-bold text-slate-700">
+                        <span className="text-[10px] font-sans font-bold text-slate-700 break-words max-w-full">
                           {field.signatureRole || "Authorized Person"}
                         </span>
                       </div>
 
-                      <p className="text-xs italic text-slate-700 mt-0.5">
+                      <p className="text-xs italic text-slate-700 mt-0.5 break-words">
                         {field.signatureRole || "Authorized Person"}
                       </p>
                     </div>
@@ -4313,7 +4313,7 @@ export function ConnectLnPdfStudioApp({
               {/* INLINE 1-CLICK SIGN & SEND BACK TO SENDER BAR AT BOTTOM OF PDF DOCUMENT PAGE */}
               <div
                 data-testid="pdf-canvas-one-click-sign-and-return-bar"
-                className="mt-6 pt-4 border-t-2 border-slate-300 font-sans rounded-xl bg-emerald-50/80 border border-emerald-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="mt-6 pt-4 border-t-2 border-slate-300 font-sans rounded-xl bg-emerald-50/80 border border-emerald-300 p-4 flex flex-col gap-3 overflow-hidden"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -4329,7 +4329,7 @@ export function ConnectLnPdfStudioApp({
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] font-semibold text-slate-700">
+                  <p className="text-[11px] font-semibold text-slate-700 leading-relaxed">
                     Click once on any signature box above (or click <strong>1-Click Populate Signature</strong>), then click <strong>Send Back to Sender</strong> to seal and return the signed agreement &amp; Certificate of Completion to{" "}
                     <strong>{originalSenderName}</strong> ({originalSenderEmail}).
                   </p>
@@ -4337,7 +4337,7 @@ export function ConnectLnPdfStudioApp({
                     <p className="text-xs font-extrabold text-emerald-800">{signedReturnSentNotice}</p>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-emerald-200/70">
                   <button
                     type="button"
                     data-testid="pdf-canvas-one-click-populate-sig-btn"

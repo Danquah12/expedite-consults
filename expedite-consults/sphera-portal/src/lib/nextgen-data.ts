@@ -606,25 +606,42 @@ export const flagshipProductsData: FlagshipProduct[] = [
     highlights: ['Enterprise zero-trust consulting', 'Fractional CISO advisory', 'SOC 2 & ISO 27001 readiness audits', 'Defense architecture reviews']
   },
   {
+    id: 'prod_noctis_social',
+    name: 'Noctis Social',
+    tagline: 'Next-Gen AI Social Universe, Creator Studio, Reels & Live Audio Rooms',
+    description: 'Official Noctis Social platform (https://noctis-social.vercel.app/start) — high-velocity social feeds, vertical Reels creator studio, live audio rooms, encrypted chat, and creator monetization.',
+    icon: '🌌',
+    coverImage: 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=1200&auto=format&fit=crop&q=80',
+    badge: '🌌 Noctis Social · Live',
+    category: 'Social & Community',
+    priceDisplay: 'Free / $29 Pro',
+    url: 'https://noctis-social.vercel.app/start',
+    isOnline: true,
+    featured: true,
+    highlights: ['Vertical Reels & AI Creator Studio', 'Live multi-speaker audio rooms', 'Encrypted direct messaging', 'Creator monetization & enclaves']
+  },
+  {
     id: 'prod_16',
     name: 'SkillHands',
-    tagline: 'Book Quality Home Services',
-    description: 'Need a certified expert? Licensed & insured, background checked pros with same-day service. Book in 30 seconds.',
+    tagline: 'Book Quality Home Services & Skilled Trades in 30 Seconds',
+    description: 'Need a certified expert? Licensed & insured, background checked pros with same-day service. Book in 30 seconds at https://skillhands-client.vercel.app/.',
     icon: '🔧',
     coverImage: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1200&auto=format&fit=crop&q=80',
-    badge: '🔧 Home Services',
+    badge: '🔧 SkillHands · Live',
     category: 'Home Services',
     priceDisplay: 'Instant Booking',
-    url: 'https://skillhands.expediteconsults.com/',
+    url: 'https://skillhands-client.vercel.app/',
     isOnline: true,
-    featured: false,
+    featured: true,
     highlights: ['Licensed & insured contractors', 'Same-day booking in 30 seconds', 'Background checked professionals', 'Transparent upfront pricing']
   }
 ]
 
-// 137 SPHERA PLATFORM APPS CATEGORIZED
+// 139 SPHERA PLATFORM APPS CATEGORIZED
 export const spheraAppsData: SpheraMicroApp[] = [
-  // 👤 PROFILE & IDENTITY (3 apps)
+  // 👤 PROFILE & IDENTITY (5 apps)
+  { id: 'sph_noctis_social', name: 'Noctis Social', tagline: 'AI Social Universe, Reels, Creator Studio & Live Rooms', icon: '🌌', badge: 'LIVE', category: 'Social & Community (SPHERA Social)', url: 'https://noctis-social.vercel.app/start', status: 'Live' },
+  { id: 'sph_skillhands_client', name: 'SkillHands Client', tagline: 'Book licensed & insured home service pros in 30 seconds', icon: '🔧', badge: 'LIVE', category: 'Marketplace & Services (BAZAAR)', url: 'https://skillhands-client.vercel.app/', status: 'Live' },
   { id: 'sph_1', name: 'My Profile', tagline: 'Manage your identity & personal orbit', icon: '◯', category: 'Profile & Identity', url: 'https://sphera.expediteconsults.com/?tab=profile', status: 'Available' },
   { id: 'sph_2', name: 'Orbiters', tagline: 'Followers & following network', icon: '🌐', category: 'Profile & Identity', url: 'https://sphera-social.vercel.app/?tool=network', status: 'Available' },
   { id: 'sph_3', name: 'Your Channels', tagline: 'Professional, Creative, Personal & Business', icon: '📺', badge: 'NEW', category: 'Profile & Identity', url: 'https://sphera.expediteconsults.com/?tab=feed', status: 'Available' },

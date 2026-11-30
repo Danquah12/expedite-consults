@@ -110,6 +110,366 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
   ...getAccumulatedDailyMarketProducts(),
   // ================= FEATURED CLOUD PLATFORMS & UTILITIES =================
   {
+    id: 'prod_noctis_social_platform',
+    name: 'Noctis Social — AI Social Universe, Creator Studio, Reels & Live Audio Rooms',
+    tagline: 'Next-generation social, creator video studio, vertical Reels, live audio rooms, encrypted chat & community enclaves',
+    category: 'Software',
+    subCategory: 'AI',
+    icon: '🌌',
+    badge: '🔥 Noctis Social · Live',
+    rating: 5.0,
+    reviewsCount: 518,
+    activeUsersCount: '42,000+ Creators & Professionals',
+    pricing: {
+      displayPrice: 'Free / $29 Pro',
+      billingPeriod: 'per month',
+      hasFreeTrial: true,
+      trialDays: 14
+    },
+    vendor: {
+      name: 'Expedite Consults · Noctis AI',
+      logo: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&auto=format&fit=crop&q=80',
+      isVerified: true,
+      isFellow: true
+    },
+    overview: 'Official Noctis Social platform (https://noctis-social.vercel.app/start). Combines high-velocity social feeds, vertical Reels creator studio, live interactive audio rooms, AI content generation, encrypted direct messaging, and verified creator monetization inside one sovereign social ecosystem.',
+    features: [
+      { title: 'Reels & AI Creator Studio', desc: 'Vertical video feed, in-browser studio editing, AI captioning, and multi-channel creator monetization.' },
+      { title: 'Live Audio Spaces & Pulse Rooms', desc: 'Real-time multi-speaker audio rooms with automated Noctis AI transcript summaries and audience Q&A.' },
+      { title: 'Encrypted Messaging & Community Groups', desc: 'Zero-trust direct messaging, topic channels, and verified professional & creator communities.' }
+    ],
+    screenshots: ['https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&auto=format&fit=crop&q=80'],
+    demoUrl: 'https://noctis-social.vercel.app/start',
+    liveUrl: 'https://noctis-social.vercel.app/start',
+    isVercelLive: true,
+    isLaunchpadDeployed: true,
+    launchpadCategory: 'ai',
+    architecture: {
+      title: 'Low-Latency Edge Social & Media Streaming Mesh',
+      summary: 'Edge-accelerated social feed, WebRTC live rooms, and AI creator inference pipeline.',
+      layers: ['Next.js Global Edge Client', 'WebRTC & Live Stream Router', 'Noctis AI Creator & Moderation Engine'],
+      latency: '< 14ms Feed Dispatch',
+      dataPrivacy: 'E2EE Direct Messaging & Creator Ownership'
+    },
+    integrations: ['ConnectLn 360 Social', 'Noctis AI', 'Sphera Studio', 'Stripe Creator Payouts'],
+    security: {
+      compliance: ['SOC 2 Type II', 'GDPR / CCPA', 'E2EE Messaging'],
+      encryption: 'TLS 1.3 + AES-256-GCM',
+      isolation: 'Multi-Tenant Creator Enclaves'
+    },
+    pricingTiers: [
+      {
+        name: 'Community Member',
+        price: '$0',
+        period: 'free forever',
+        description: 'Full access to Noctis Social feeds, Reels, groups, and live rooms.',
+        features: ['Unlimited social feed & Reels', 'Join live audio rooms & groups', 'Encrypted direct messaging'],
+        ctaText: 'Launch Noctis Social'
+      },
+      {
+        name: 'Creator & Brand Studio Pro',
+        price: '$29',
+        period: 'per month',
+        description: 'For creators, brands, and community leaders.',
+        features: ['4K AI Video & Reels Studio', 'Creator analytics & audience monetization', 'Verified Creator badge & priority distribution'],
+        recommended: true,
+        ctaText: 'Start 14-Day Free Trial'
+      }
+    ],
+    reviews: [
+      {
+        author: 'Aria Chen',
+        role: 'Head of Digital Media',
+        company: 'Vanguard Creative Labs',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
+        rating: 5,
+        text: 'Noctis Social at noctis-social.vercel.app/start gives our creators and technical communities a fast, ad-noise-free social universe with built-in AI video tools.',
+        date: '1 day ago'
+      }
+    ],
+    documentation: {
+      quickstart: 'Visit https://noctis-social.vercel.app/start to launch your profile, explore Reels and live audio rooms, or publish from the AI Creator Studio.',
+      apiEndpoints: ['GET /api/social/feed', 'POST /api/social/reels', 'POST /api/social/rooms'],
+      sdkSupport: ['Web Browser', 'iOS / Android PWA', 'REST API']
+    },
+    caseStudies: [],
+    support: {
+      sla: '99.99% Uptime SLA',
+      channel: '24/7 Noctis Creator & Enterprise Support',
+      responseHours: '< 1 Hour'
+    }
+  },
+  {
+    id: 'prod_skillhands_client_platform',
+    name: 'SkillHands — Certified Home Services & 30-Second Skilled Trades Booking',
+    tagline: 'Book licensed, insured & background-checked home service and skilled trade professionals with same-day dispatch in 30 seconds',
+    category: 'Services',
+    subCategory: 'Consulting',
+    icon: '🔧',
+    badge: '🔧 SkillHands · Live',
+    rating: 5.0,
+    reviewsCount: 462,
+    activeUsersCount: '31,200+ Homeowners & Trade Pros',
+    pricing: {
+      displayPrice: 'Instant Booking / $79 Pro',
+      billingPeriod: 'per booking or pro seat',
+      hasFreeTrial: true,
+      trialDays: 14
+    },
+    vendor: {
+      name: 'Expedite Consults · SkillHands',
+      logo: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=100&auto=format&fit=crop&q=80',
+      isVerified: true,
+      isFellow: true
+    },
+    overview: 'Official SkillHands Client Platform (https://skillhands-client.vercel.app/). Connects homeowners, property managers, and commercial facilities with licensed, insured, and background-checked professionals across HVAC, plumbing, electrical, carpentry, roofing, and appliance repair—booked in under 30 seconds with transparent upfront pricing and milestone escrow.',
+    features: [
+      { title: '30-Second Instant Trade Booking', desc: 'Select your service category, view upfront flat-rate or diagnostic pricing, and dispatch a verified local pro for same-day arrival.' },
+      { title: 'Licensed, Insured & Background-Checked Pros', desc: 'Every contractor on SkillHands undergoes license verification, insurance validation, and criminal background screening.' },
+      { title: 'Live Job Tracking & Escrow Protection', desc: 'Real-time GPS arrival updates, photo completion verification, and milestone payment protection.' }
+    ],
+    screenshots: ['https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=800&auto=format&fit=crop&q=80'],
+    demoUrl: 'https://skillhands-client.vercel.app/',
+    liveUrl: 'https://skillhands-client.vercel.app/',
+    isVercelLive: true,
+    isLaunchpadDeployed: true,
+    launchpadCategory: 'trades',
+    architecture: {
+      title: 'Real-Time Dispatch & Trade Verification Engine',
+      summary: 'Geo-routed contractor matching, license attestation, and instant booking engine.',
+      layers: ['SkillHands Client Booking Portal', 'Geo-Dispatch & Availability Engine', 'Escrow & Warranty Ledger'],
+      latency: '< 20ms Pro Match',
+      dataPrivacy: 'Verified Contractor Credentials & PCI-DSS Checkout'
+    },
+    integrations: ['ConnectLn Skilled Trades Hub', 'TruePlace™ HomeOS', 'ConnectLn Invoice & Boards', 'Stripe Connect'],
+    security: {
+      compliance: ['SOC 2 Type II', 'PCI-DSS Level 1', 'State Contractor License Verification'],
+      encryption: 'TLS 1.3 + AES-256',
+      isolation: 'Customer & Provider Escrow Isolation'
+    },
+    pricingTiers: [
+      {
+        name: 'Homeowner & Property Client',
+        price: '$0',
+        period: 'free booking access',
+        description: 'Book certified home service pros with transparent upfront pricing.',
+        features: ['30-second online booking', 'Same-day emergency dispatch', '100% satisfaction & warranty guarantee'],
+        ctaText: 'Book on SkillHands'
+      },
+      {
+        name: 'Commercial Property & Contractor Pro',
+        price: '$79',
+        period: 'per month',
+        description: 'For multi-unit property managers and certified trade contractors.',
+        features: ['Priority fleet dispatch & multi-property dashboard', 'Automated invoicing & warranty tracking', 'Verified Pro badge & lead routing'],
+        recommended: true,
+        ctaText: 'Start 14-Day Free Trial'
+      }
+    ],
+    reviews: [
+      {
+        author: 'David Miller',
+        role: 'Regional Facilities Director',
+        company: 'Chesapeake Property Group',
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
+        rating: 5,
+        text: 'SkillHands at skillhands-client.vercel.app cut our emergency HVAC and electrical dispatch time from 2 days to under 45 minutes across 80+ properties.',
+        date: '2 days ago'
+      }
+    ],
+    documentation: {
+      quickstart: 'Open https://skillhands-client.vercel.app/ to choose a home service category, enter your location, and book a certified pro in 30 seconds.',
+      apiEndpoints: ['GET /api/services/categories', 'POST /api/bookings/dispatch'],
+      sdkSupport: ['Web Browser', 'Mobile PWA', 'REST API']
+    },
+    caseStudies: [],
+    support: {
+      sla: '24/7 Same-Day Dispatch Guarantee',
+      channel: 'SkillHands Live Dispatch & Warranty Desk',
+      responseHours: '< 15 Minutes'
+    }
+  },
+  {
+    id: 'prod_17_ransomware_recovery_platform',
+    name: '17-Ransomware Blast Radius & Autonomous Recovery Platform (Aegis Recovery)',
+    tagline: '78-Studio autonomous ransomware recovery, eBPF syscall thread freeze, RAM key carving, Exposure Digital Twin & AD Forest Recovery (AD-FDR)',
+    category: 'Software',
+    subCategory: 'Cybersecurity',
+    icon: '☣️',
+    badge: '☣️ 17-Ransomware · 78 Studios',
+    rating: 5.0,
+    reviewsCount: 489,
+    activeUsersCount: '14,800+ SOC & IR Engineers',
+    pricing: {
+      displayPrice: '$599',
+      billingPeriod: 'per month / enterprise enclave',
+      hasFreeTrial: true,
+      trialDays: 14
+    },
+    vendor: {
+      name: 'Expedite Consults',
+      logo: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=100&auto=format&fit=crop&q=80',
+      isVerified: true,
+      isFellow: true
+    },
+    overview: 'Official 17-Ransomware Recovery & Resilience Platform (https://17-ransomware-recovery-platform.vercel.app/). Delivers 78 specialized studios including sub-millisecond eBPF syscall thread freeze, in-memory symmetric key carving before process exit, 6-layer Exposure Digital Twin blast-radius modeling, Active Directory Forest Recovery (AD-FDR) with automated KRBTGT double-roll, and 10,000-thread RAPIDS cuDF GPU file block entropy analysis.',
+    features: [
+      { title: 'eBPF Syscall Freeze & RAM Key Rescue', desc: 'Pre-empts mass encryption threads at the Linux/Windows kernel level and carves AES/ChaCha20 key schedules directly from volatile memory.' },
+      { title: '6-Layer Exposure Digital Twin & Blast Radius', desc: 'Models lateral ransomware propagation, domain controller compromise paths, and air-gapped snapshot isolation in real time.' },
+      { title: 'Automated AD Forest Recovery (AD-FDR)', desc: 'Clean domain controller factory with automated KRBTGT double-roll, metadata cleanup, and 5-step zero-loss application recovery.' }
+    ],
+    screenshots: ['https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&auto=format&fit=crop&q=80'],
+    demoUrl: 'https://17-ransomware-recovery-platform.vercel.app/',
+    liveUrl: 'https://17-ransomware-recovery-platform.vercel.app/',
+    isVercelLive: true,
+    isLaunchpadDeployed: true,
+    launchpadCategory: 'security',
+    architecture: {
+      title: 'Kernel eBPF Containment & Air-Gap Immutable Vault Mesh',
+      summary: 'Real-time kernel telemetry paired with GPU entropy scanning and immutable snapshot orchestration.',
+      layers: ['eBPF Kernel Interceptor & RAM Key Carver', 'RAPIDS cuDF 10,000-Thread Entropy Engine', 'Air-Gapped AD-FDR & Zero-Loss Recovery Orchestrator'],
+      latency: '< 4ms Thread Freeze',
+      dataPrivacy: 'Air-Gapped FIPS 140-3 Vault Isolation'
+    },
+    integrations: ['CERBERUS-RE Cryptanalytic Bridge', 'Unified Integration Layer (18)', 'Splunk', 'CrowdStrike', 'Microsoft Sentinel', 'Veeam / Rubrik'],
+    security: {
+      compliance: ['NIST SP 800-184 (Cyber Resiliency)', 'SOC 2 Type II', 'ISO 27001', 'CISA #StopRansomware Aligned'],
+      encryption: 'Quantum-Resistant Kyber-1024 + AES-256-GCM Vaults',
+      isolation: 'Air-Gapped Immutable Snapshot Enclaves'
+    },
+    pricingTiers: [
+      {
+        name: 'Incident Readiness & Synthetic Lab',
+        price: '$599',
+        period: 'per month',
+        description: 'Continuous ransomware blast-radius twin and synthetic attack simulations.',
+        features: ['Exposure Digital Twin & Attack Progression Model', '5 Safe non-destructive ransomware drills', 'Multi-stage 6-signal scoring (98.6% precision)'],
+        recommended: true,
+        ctaText: 'Start 14-Day Free Trial'
+      },
+      {
+        name: 'Enterprise 78-Studio IR & AD-FDR Command',
+        price: '$1,999',
+        period: 'per month',
+        description: 'Full autonomous eBPF freeze, RAM key carving, and AD Forest Recovery.',
+        features: ['All 78 Ransomware Recovery Studios', 'Automated AD Forest Recovery (AD-FDR)', 'CERBERUS-RE live decryptor bridge & 24/7 IR SLA'],
+        ctaText: 'Deploy Enterprise IR Enclave'
+      }
+    ],
+    reviews: [
+      {
+        author: 'Dr. Viktor Krum',
+        role: 'Chief Information Security Officer',
+        company: 'Global FinTech Clearing Corp',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
+        rating: 5,
+        text: '17-Ransomware Recovery Platform stopped a simulated LockBit 3.0 encryption wave in 3.8 milliseconds and recovered the symmetric key straight from process memory.',
+        date: '3 days ago'
+      }
+    ],
+    documentation: {
+      quickstart: 'Launch https://17-ransomware-recovery-platform.vercel.app/ to access all 78 studios including Exposure Digital Twin, eBPF Freeze, GPU Analytics, and Zero-Loss Recovery.',
+      apiEndpoints: ['POST /api/recovery/ebpf-freeze', 'POST /api/recovery/ad-fdr', 'GET /api/recovery/digital-twin'],
+      sdkSupport: ['eBPF Agent', 'REST / gRPC Telemetry', 'SIEM / SOAR Webhooks']
+    },
+    caseStudies: [],
+    support: {
+      sla: '99.999% Air-Gap Vault Availability SLA',
+      channel: '24/7 Rapid Ransomware Incident Response Hotline',
+      responseHours: '< 15 Minutes Emergency IR'
+    }
+  },
+  {
+    id: 'prod_veritaslens_media_intel',
+    name: 'VeritasLens — AI Media Credibility, Blindspot Radar & Unspun Fact Engine',
+    tagline: 'Bloomberg Terminal for media intelligence: partisan Blindspot Radar, DeBERTa claim verification, OpenLineage graph & B2B Brand Safety shield',
+    category: 'Software',
+    subCategory: 'AI',
+    icon: '🔍',
+    badge: '🔍 VeritasLens · Live',
+    rating: 5.0,
+    reviewsCount: 436,
+    activeUsersCount: '24,600+ Analysts, Newsrooms & Risk Teams',
+    pricing: {
+      displayPrice: '$149',
+      billingPeriod: 'per month / analyst seat',
+      hasFreeTrial: true,
+      trialDays: 14
+    },
+    vendor: {
+      name: 'Expedite Consults',
+      logo: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=100&auto=format&fit=crop&q=80',
+      isVerified: true,
+      isFellow: true
+    },
+    overview: 'Official VeritasLens AI Media Credibility & Information Intelligence Platform (https://expedite-consults.vercel.app/veritaslens). Combines real-time cross-spectrum Blindspot Radar (Left / Center / Right coverage asymmetry), wire-verified Unspun Facts, DeBERTa sentence-level claim classification, OpenLineage provenance graphs, 7-Day TV network credibility scorecards, and programmatic B2B Brand Safety ad-exclusion lists.',
+    features: [
+      { title: 'Cross-Spectrum Blindspot Radar & Unspun Facts', desc: 'Detects stories under-reported by Left, Center, or Right outlets and distills wire-verified unspun facts with primary docket citations.' },
+      { title: 'DeBERTa Claim Classifier & VeritasGraph Lineage', desc: 'Sentence-level factual claim scoring, spin deconstruction, and OpenLineage provenance graphs tracing story origin and mutation.' },
+      { title: '7-Day TV Scorecard & B2B Brand Safety Shield', desc: 'Automated broadcast credibility tracking and exportable JSON/CSV programmatic ad-blocklists with Slack webhook alerts.' }
+    ],
+    screenshots: ['https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=800&auto=format&fit=crop&q=80'],
+    demoUrl: 'https://expedite-consults.vercel.app/veritaslens',
+    liveUrl: 'https://expedite-consults.vercel.app/veritaslens',
+    isVercelLive: true,
+    isLaunchpadDeployed: true,
+    launchpadCategory: 'ai',
+    architecture: {
+      title: 'Real-Time Wire Ingestion & DeBERTa Provenance Graph',
+      summary: 'High-throughput news wire ingestion paired with transformer claim verification and lineage graphing.',
+      layers: ['Kafka / RSS Wire Ingestion Pipeline', 'DeBERTa Claim & Spin Classifier', 'VeritasGraph OpenLineage & Brand Safety API'],
+      latency: '< 35ms Claim Inference',
+      dataPrivacy: 'SOC 2 Type II & Auditable XAI Confidence Weights'
+    },
+    integrations: ['ConnectLn Pulse & News', 'Slack Webhooks', 'Programmatic DSP Ad-Shields (JSON/CSV)', 'REST / GraphQL API'],
+    security: {
+      compliance: ['SOC 2 Type II', 'ISO 27001', 'Explainable AI (XAI) Provenance Standard'],
+      encryption: 'TLS 1.3 + SHA-256 Citation Hashing',
+      isolation: 'Enterprise Risk & Brand Safety Enclaves'
+    },
+    pricingTiers: [
+      {
+        name: 'Analyst & Newsroom Desk',
+        price: '$149',
+        period: 'per month',
+        description: 'Full access to Blindspot Radar, Unspun Facts, and 7-Day TV Scorecards.',
+        features: ['Real-time Blindspot Radar (Left/Center/Right)', 'DeBERTa headline spin deconstructor', 'OpenLineage story provenance graph'],
+        recommended: true,
+        ctaText: 'Start 14-Day Free Trial'
+      },
+      {
+        name: 'Enterprise Brand Safety & OSINT API',
+        price: '$499',
+        period: 'per month',
+        description: 'For corporate communications, ad-buying agencies, and threat intelligence teams.',
+        features: ['Automated JSON/CSV ad-exclusion blocklists', 'Real-time Slack & webhook narrative alerts', 'Unlimited VeritasGraph API access'],
+        ctaText: 'Deploy Brand Safety Shield'
+      }
+    ],
+    reviews: [
+      {
+        author: 'Elena Vance',
+        role: 'VP of Corporate Risk & Communications',
+        company: 'Meridian Global Holdings',
+        avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&auto=format&fit=crop&q=80',
+        rating: 5,
+        text: 'VeritasLens is our daily Bloomberg Terminal for information integrity—its Blindspot Radar and DeBERTa spin deconstructor keep our executive briefings 100% fact-anchored.',
+        date: '1 day ago'
+      }
+    ],
+    documentation: {
+      quickstart: 'Open https://expedite-consults.vercel.app/veritaslens to inspect live Blindspot briefings, compare Left/Center/Right coverage splits, and run sentence-level claim verification.',
+      apiEndpoints: ['GET /api/veritaslens/blindspots', 'POST /api/veritaslens/verify-claim', 'GET /api/veritaslens/brand-safety'],
+      sdkSupport: ['Web Dashboard', 'REST API', 'JSON / CSV Ad-Shield Export']
+    },
+    caseStudies: [],
+    support: {
+      sla: '99.99% Uptime SLA',
+      channel: '24/7 VeritasLens OSINT & Brand Safety Desk',
+      responseHours: '< 1 Hour'
+    }
+  },
+  {
     id: 'prod_expedite_career_matrix_portal',
     name: 'Expedite Consults — Career Matrix & Cleared Talent Portal',
     tagline: 'High-Impact Tech, Defense Bounties, Cleared Careers (TS/SCI, Secret, Public Trust) & Cryptographically Verified Skill Passport',

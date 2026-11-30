@@ -1136,6 +1136,26 @@ export function MarketplaceView({
             <div className="flex flex-wrap gap-1.5">
               {[
                 {
+                  label: "Pitch Noctis Social (/start)",
+                  productId: "prod_noctis_social_platform",
+                  q: "Pitch Noctis Social (https://noctis-social.vercel.app/start) — explain its Reels & AI Creator Studio, live audio rooms, encrypted chat, and creator monetization."
+                },
+                {
+                  label: "Pitch SkillHands Home Services",
+                  productId: "prod_skillhands_client_platform",
+                  q: "Pitch SkillHands (https://skillhands-client.vercel.app/) — explain how 30-second skilled trade booking, licensed/insured pro dispatch, and escrow work."
+                },
+                {
+                  label: "Pitch 17-Ransomware Recovery",
+                  productId: "prod_17_ransomware_recovery_platform",
+                  q: "Pitch the 17-Ransomware Blast Radius & Autonomous Recovery Platform (https://17-ransomware-recovery-platform.vercel.app/) — explain its 78 studios, eBPF freeze, RAM key carving, and AD-FDR."
+                },
+                {
+                  label: "Pitch VeritasLens Media Intel",
+                  productId: "prod_veritaslens_media_intel",
+                  q: "Pitch VeritasLens (https://expedite-consults.vercel.app/veritaslens) — explain its Blindspot Radar, DeBERTa claim verification, OpenLineage provenance graph, and Brand Safety shield."
+                },
+                {
                   label: "Pitch Expedite Career Matrix (/career)",
                   productId: "prod_expedite_career_matrix_portal",
                   q: "Pitch the Expedite Consults Career Matrix & Cleared Talent Portal (https://portal.expediteconsults.com/career) — explain its Verified Skill Passport, TS/SCI & defense bounties, and direct talent escrow."
@@ -1195,7 +1215,7 @@ export function MarketplaceView({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded-md bg-[#EFE8DA] text-[#5E3119] border border-[#D8CEBE] dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-                Categorized Flagship Platforms (16 Live Cards)
+                Categorized Flagship Platforms (18 Live Cards)
               </span>
               <span className="text-xs text-[#78716C] dark:text-zinc-400">
                 Every platform organized into dedicated cards with direct launch buttons
@@ -1208,7 +1228,7 @@ export function MarketplaceView({
                   onClick={() => setShowFlagshipInSolutions(!showFlagshipInSolutions)}
                   className="rounded-lg bg-[#EFE8DA] dark:bg-zinc-800 hover:bg-[#E5DEC9] dark:hover:bg-zinc-700 text-[#292521] dark:text-zinc-300 px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors"
                 >
-                  {showFlagshipInSolutions ? '▲ Hide 16 Flagship Cards' : '▼ Show 16 Flagship Cards'}
+                  {showFlagshipInSolutions ? '▲ Hide 18 Flagship Cards' : '▼ Show 18 Flagship Cards'}
                 </button>
               )}
               {selectedSubCategory !== 'All' && (
@@ -1225,7 +1245,137 @@ export function MarketplaceView({
 
           {(selectedMainCategory !== 'Solutions' || showFlagshipInSolutions) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {/* Flagship 0: Expedite Consults — Career Matrix & Cleared Talent Portal (/career) */}
+            {/* Flagship 1: Noctis Social — AI Social Universe, Creator Studio & Live Rooms (/start) */}
+            <div
+              data-testid="market-flagship-noctis-social"
+              className="rounded-xl border border-fuchsia-300 dark:border-fuchsia-800/70 bg-gradient-to-br from-[#FBF8F3] to-fuchsia-50/70 dark:from-zinc-900 dark:to-fuchsia-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-fuchsia-600/60 hover:shadow-md transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="rounded-md bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-200 dark:bg-fuchsia-950 dark:text-fuchsia-300 dark:border-fuchsia-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                    🌌 Noctis Social Live
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
+                    Reels · Creator AI
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
+                    Noctis Social — AI Social &amp; Creator Universe
+                  </h3>
+                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    Next-gen social feeds, vertical Reels creator studio, live audio rooms, encrypted chat &amp; community enclaves.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEmbeddedMarketApp({
+                        title: 'Noctis Social — AI Social & Creator Universe',
+                        subtitle: 'https://noctis-social.vercel.app/start',
+                        url: 'https://noctis-social.vercel.app/start',
+                      })
+                    }
+                    className="rounded-lg border border-fuchsia-600/40 bg-white dark:bg-zinc-900 hover:bg-fuchsia-50 dark:hover:bg-zinc-800 px-2 py-1 text-[11px] font-bold text-fuchsia-800 dark:text-fuchsia-300 cursor-pointer"
+                  >
+                    Open Here
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      fetchNoctisMarketplaceSalesAgent({
+                        productId: 'prod_noctis_social_platform',
+                        question: 'Pitch Noctis Social (https://noctis-social.vercel.app/start) — explain its Reels & AI Creator Studio, live audio rooms, and encrypted messaging.',
+                        scrollToHub: true
+                      })
+                    }
+                    className="text-[11px] font-semibold text-[#57534E] hover:text-[#292521] dark:text-zinc-400 dark:hover:text-zinc-200 hover:underline cursor-pointer"
+                  >
+                    Ask Noctis
+                  </button>
+                </div>
+                <a
+                  href="https://noctis-social.vercel.app/start"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="market-flagship-noctis-social-launch-link"
+                  style={{ color: '#FBF8F3' }}
+                  className="rounded-lg bg-fuchsia-700 hover:bg-fuchsia-800 text-[#FBF8F3] px-2.5 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                >
+                  <span>Noctis Social ↗</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Flagship 2: SkillHands — Certified Home Services & 30-Second Pro Booking */}
+            <div
+              data-testid="market-flagship-skillhands-client"
+              className="rounded-xl border border-orange-300 dark:border-orange-800/70 bg-gradient-to-br from-[#FBF8F3] to-orange-50/70 dark:from-zinc-900 dark:to-orange-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-orange-600/60 hover:shadow-md transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="rounded-md bg-orange-100 text-orange-900 border border-orange-200 dark:bg-orange-950 dark:text-orange-300 dark:border-orange-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                    🔧 SkillHands Live
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
+                    30s Pro Booking
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
+                    SkillHands — Certified Home Services &amp; Trades
+                  </h3>
+                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    Book licensed, insured &amp; background-checked home service and skilled trade pros with same-day dispatch in 30 seconds.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEmbeddedMarketApp({
+                        title: 'SkillHands — Certified Home Services & Skilled Trades',
+                        subtitle: 'https://skillhands-client.vercel.app/',
+                        url: 'https://skillhands-client.vercel.app/',
+                      })
+                    }
+                    className="rounded-lg border border-orange-600/40 bg-white dark:bg-zinc-900 hover:bg-orange-50 dark:hover:bg-zinc-800 px-2 py-1 text-[11px] font-bold text-orange-800 dark:text-orange-300 cursor-pointer"
+                  >
+                    Open Here
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      fetchNoctisMarketplaceSalesAgent({
+                        productId: 'prod_skillhands_client_platform',
+                        question: 'Pitch SkillHands (https://skillhands-client.vercel.app/) — explain how 30-second skilled trade booking, licensed/insured pro dispatch, and escrow work.',
+                        scrollToHub: true
+                      })
+                    }
+                    className="text-[11px] font-semibold text-[#57534E] hover:text-[#292521] dark:text-zinc-400 dark:hover:text-zinc-200 hover:underline cursor-pointer"
+                  >
+                    Ask Noctis
+                  </button>
+                </div>
+                <a
+                  href="https://skillhands-client.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="market-flagship-skillhands-launch-link"
+                  style={{ color: '#FBF8F3' }}
+                  className="rounded-lg bg-orange-700 hover:bg-orange-800 text-[#FBF8F3] px-2.5 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                >
+                  <span>SkillHands ↗</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Flagship 3: Expedite Consults — Career Matrix & Cleared Talent Portal (/career) */}
             <div
               data-testid="market-flagship-expedite-career-portal"
               className="rounded-xl border border-cyan-300 dark:border-cyan-800/70 bg-gradient-to-br from-[#FBF8F3] to-cyan-50/70 dark:from-zinc-900 dark:to-cyan-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-cyan-600/60 hover:shadow-md transition-all"
@@ -1291,7 +1441,7 @@ export function MarketplaceView({
               </div>
             </div>
 
-            {/* Flagship 1: 17-Ransomware Blast Radius & Recovery Platform */}
+            {/* Flagship 4: 17-Ransomware Blast Radius & Recovery Platform */}
             <div
               data-testid="market-flagship-17-ransomware"
               className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-gradient-to-br from-[#FBF8F3] to-rose-50/60 dark:from-zinc-900 dark:to-rose-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-rose-600/60 hover:shadow-md transition-all"
@@ -1302,7 +1452,7 @@ export function MarketplaceView({
                     ☣️ 17-Ransomware Recovery
                   </span>
                   <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
-                    Air-Gap Vault
+                    Air-Gap Vault · 78 Studios
                   </span>
                 </div>
                 <div>
@@ -1310,37 +1460,118 @@ export function MarketplaceView({
                     17-Ransomware Blast Radius &amp; Recovery Platform
                   </h3>
                   <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
-                    Lateral blast radius mapping, domain controller isolation &amp; immutable air-gapped snapshot recovery.
+                    Lateral blast radius mapping, eBPF thread freeze, RAM key carving &amp; immutable air-gapped AD-FDR recovery.
                   </p>
                 </div>
               </div>
-              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEmbeddedMarketApp({
-                      title: '17-Ransomware Blast Radius & Recovery Platform',
-                      subtitle: 'https://17-ransomware-recovery-platform.vercel.app',
-                      url: 'https://17-ransomware-recovery-platform.vercel.app',
-                    })
-                  }
-                  className="rounded-lg border border-rose-600/40 bg-white dark:bg-zinc-900 hover:bg-rose-50 dark:hover:bg-zinc-800 px-2.5 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-400 cursor-pointer"
-                >
-                  Open Here
-                </button>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEmbeddedMarketApp({
+                        title: '17-Ransomware Blast Radius & Recovery Platform',
+                        subtitle: 'https://17-ransomware-recovery-platform.vercel.app/',
+                        url: 'https://17-ransomware-recovery-platform.vercel.app/',
+                      })
+                    }
+                    className="rounded-lg border border-rose-600/40 bg-white dark:bg-zinc-900 hover:bg-rose-50 dark:hover:bg-zinc-800 px-2 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-400 cursor-pointer"
+                  >
+                    Open Here
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      fetchNoctisMarketplaceSalesAgent({
+                        productId: 'prod_17_ransomware_recovery_platform',
+                        question: 'Pitch the 17-Ransomware Blast Radius & Autonomous Recovery Platform (https://17-ransomware-recovery-platform.vercel.app/) — explain its 78 studios, eBPF freeze, and AD-FDR.',
+                        scrollToHub: true
+                      })
+                    }
+                    className="text-[11px] font-semibold text-[#57534E] hover:text-[#292521] dark:text-zinc-400 dark:hover:text-zinc-200 hover:underline cursor-pointer"
+                  >
+                    Ask Noctis
+                  </button>
+                </div>
                 <a
-                  href="https://17-ransomware-recovery-platform.vercel.app"
+                  href="https://17-ransomware-recovery-platform.vercel.app/"
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-testid="market-flagship-17-ransomware-launch-link"
                   style={{ color: '#FBF8F3' }}
-                  className="rounded-lg bg-rose-700 hover:bg-rose-800 text-[#FBF8F3] px-3 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                  className="rounded-lg bg-rose-700 hover:bg-rose-800 text-[#FBF8F3] px-2.5 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
                 >
                   <span>17-Ransomware ↗</span>
                 </a>
               </div>
             </div>
 
-            {/* Flagship 2: 15-Threat Modeling & Attack Chain Visualizer Platform */}
+            {/* Flagship 5: VeritasLens — Blindspot Briefing & Unspun Fact Engine */}
+            <div
+              data-testid="market-flagship-veritaslens"
+              className="rounded-xl border border-teal-200 dark:border-teal-800/70 bg-gradient-to-br from-[#FBF8F3] to-teal-50/60 dark:from-zinc-900 dark:to-teal-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-teal-600/60 hover:shadow-md transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="rounded-md bg-teal-100 text-teal-800 border border-teal-200 dark:bg-teal-950 dark:text-teal-300 dark:border-teal-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                    🔍 VeritasLens Live
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
+                    Blindspot Radar
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
+                    VeritasLens — Blindspot &amp; Unspun Fact Engine
+                  </h3>
+                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    Cross-spectrum media bias splits (Left / Center / Right), wire-verified Unspun Facts &amp; Docket Briefings.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEmbeddedMarketApp({
+                        title: 'VeritasLens — Blindspot Briefing & Unspun Fact Engine',
+                        subtitle: 'https://expedite-consults.vercel.app/veritaslens',
+                        url: 'https://expedite-consults.vercel.app/veritaslens',
+                      })
+                    }
+                    className="rounded-lg border border-teal-600/40 bg-white dark:bg-zinc-900 hover:bg-teal-50 dark:hover:bg-zinc-800 px-2 py-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 cursor-pointer"
+                  >
+                    Open Here
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      fetchNoctisMarketplaceSalesAgent({
+                        productId: 'prod_veritaslens_media_intel',
+                        question: 'Pitch VeritasLens (https://expedite-consults.vercel.app/veritaslens) — explain its Blindspot Radar, DeBERTa claim verification, and B2B Brand Safety shield.',
+                        scrollToHub: true
+                      })
+                    }
+                    className="text-[11px] font-semibold text-[#57534E] hover:text-[#292521] dark:text-zinc-400 dark:hover:text-zinc-200 hover:underline cursor-pointer"
+                  >
+                    Ask Noctis
+                  </button>
+                </div>
+                <a
+                  href="https://expedite-consults.vercel.app/veritaslens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="market-flagship-veritaslens-launch-link"
+                  style={{ color: '#FBF8F3' }}
+                  className="rounded-lg bg-teal-700 hover:bg-teal-800 text-[#FBF8F3] px-2.5 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
+                >
+                  <span>VeritasLens ↗</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Flagship 6: 15-Threat Modeling & Attack Chain Visualizer Platform */}
             <div
               data-testid="market-flagship-15-threat-modeling"
               className="rounded-xl border border-violet-200 dark:border-violet-800/70 bg-gradient-to-br from-[#FBF8F3] to-violet-50/60 dark:from-zinc-900 dark:to-violet-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-violet-600/60 hover:shadow-md transition-all"
@@ -1385,55 +1616,6 @@ export function MarketplaceView({
                   className="rounded-lg bg-violet-700 hover:bg-violet-800 text-[#FBF8F3] px-3 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
                 >
                   <span>15-Threat Modeling ↗</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Flagship 3: VeritasLens — Blindspot Briefing & Unspun Fact Engine */}
-            <div
-              data-testid="market-flagship-veritaslens"
-              className="rounded-xl border border-teal-200 dark:border-teal-800/70 bg-gradient-to-br from-[#FBF8F3] to-teal-50/60 dark:from-zinc-900 dark:to-teal-950/30 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-teal-600/60 hover:shadow-md transition-all"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="rounded-md bg-teal-100 text-teal-800 border border-teal-200 dark:bg-teal-950 dark:text-teal-300 dark:border-teal-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
-                    🔍 VeritasLens Live
-                  </span>
-                  <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
-                    Blindspot Radar
-                  </span>
-                </div>
-                <div>
-                  <h3 className="font-bold text-xs sm:text-sm text-[#0B1F3A] dark:text-zinc-100 leading-snug">
-                    VeritasLens — Blindspot &amp; Unspun Fact Engine
-                  </h3>
-                  <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
-                    Cross-spectrum media bias splits (Left / Center / Right), wire-verified Unspun Facts &amp; Docket Briefings.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-2.5 border-t border-[#E6DEC8] dark:border-zinc-800 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEmbeddedMarketApp({
-                      title: 'VeritasLens — Blindspot Briefing & Unspun Fact Engine',
-                      subtitle: 'https://expedite-consults.vercel.app/veritaslens',
-                      url: 'https://expedite-consults.vercel.app/veritaslens',
-                    })
-                  }
-                  className="rounded-lg border border-teal-600/40 bg-white dark:bg-zinc-900 hover:bg-teal-50 dark:hover:bg-zinc-800 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 cursor-pointer"
-                >
-                  Open Here
-                </button>
-                <a
-                  href="https://expedite-consults.vercel.app/veritaslens"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: '#FBF8F3' }}
-                  className="rounded-lg bg-teal-700 hover:bg-teal-800 text-[#FBF8F3] px-3 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
-                >
-                  <span>VeritasLens ↗</span>
                 </a>
               </div>
             </div>
