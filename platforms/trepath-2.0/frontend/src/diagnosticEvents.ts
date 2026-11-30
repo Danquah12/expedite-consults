@@ -1,5 +1,7 @@
+import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+
 /**
- * TrePath 2.23.0 — Assessment Lifecycle State Machine & Diagnostic Failure Telemetry
+ * TrePath — Assessment Lifecycle State Machine & Diagnostic Failure Telemetry
  * (TP222-CRITICAL-001, TP222-CRITICAL-006 / AT-001..AT-016).
  */
 
@@ -193,7 +195,7 @@ export function evaluateAssessmentDiagnostics(params: {
       severity: 'HIGH',
       title: 'Risk calculation unavailable',
       detail: 'Deterministic RiskEngine returned null (N/A) because valid target observations are absent.',
-      remediation: 'Complete target probing before computing RiskEngine 2.23.0 metrics.',
+      remediation: `Complete target probing before computing RiskEngine ${TREPATH_BUILD_MANIFEST.platform_version} metrics.`,
       timestamp: ts
     })
   }

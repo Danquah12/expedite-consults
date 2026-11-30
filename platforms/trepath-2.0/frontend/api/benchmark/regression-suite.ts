@@ -72,7 +72,7 @@ export async function GET(request: Request) {
         body: JSON.stringify({
           targets: ['https://owasp.org/'],
           engagement_name: 'AT-019 Live OWASP Verification',
-          client_name: 'TrePath 2.23.0 QA'
+          client_name: `TrePath ${TREPATH_BUILD_MANIFEST.platform_version} QA`
         })
       }),
       fetch(`${origin}/api/assessments/2284057`),
@@ -449,7 +449,7 @@ export async function GET(request: Request) {
 
     return Response.json(
       {
-        suite: 'TrePath 2.23.0 Scan #0 Negative Regression Suite (AT-001..AT-020)',
+        suite: `TrePath ${TREPATH_BUILD_MANIFEST.platform_version} Scan #0 Negative Regression Suite (AT-001..AT-020)`,
         release_id: TREPATH_BUILD_MANIFEST.release_id,
         build_identifier: TREPATH_BUILD_MANIFEST.build_identifier,
         risk_policy_version: RISK_POLICY_222.policy_version,

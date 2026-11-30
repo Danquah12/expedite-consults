@@ -1,5 +1,6 @@
 import { loadPersistentAssessmentById } from '../../../src/assessmentStore.js'
 import { getExportBehaviorForLifecycle } from '../../../src/diagnosticEvents.js'
+import { buildSarif210Report, buildCsvFindingsReport } from '../../../src/reportExporters.js'
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -121,9 +122,53 @@ export async function GET(request: Request) {
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       )
 
+    case 'sarif':
+      if (exportPolicy.http_status_for_report_endpoint === 409) {
+        return Response.json(
+          {
+            blocked: true,
+            code: 'EXPORT_BLOCKED_NOT_COMPLETED',
+            scan_id: scanId,
+            lifecycle_status: record.lifecycle_status,
+            export_behavior: exportPolicy.export_behavior
+          },
+          { status: 409, headers: { 'Cache-Control': 'no-store' } }
+        )
+      }
+      return new Response(JSON.stringify(buildSarif210Report(record), null, 2), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/sarif+json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="trepath-scan-${scanId}.sarif.json"`,
+          'Cache-Control': 'no-store'
+        }
+      })
+
+    case 'csv':
+      if (exportPolicy.http_status_for_report_endpoint === 409) {
+        return Response.json(
+          {
+            blocked: true,
+            code: 'EXPORT_BLOCKED_NOT_COMPLETED',
+            scan_id: scanId,
+            lifecycle_status: record.lifecycle_status,
+            export_behavior: exportPolicy.export_behavior
+          },
+          { status: 409, headers: { 'Cache-Control': 'no-store' } }
+        )
+      }
+      return new Response(buildCsvFindingsReport(record), {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="trepath-scan-${scanId}-findings.csv"`,
+          'Cache-Control': 'no-store'
+        }
+      })
+
     default:
       return Response.json(
-        { error: `Unknown assessment sub-resource '${action}'. Supported: status, jobs, evidence, diagnostics, report.` },
+        { error: `Unknown assessment sub-resource '${action}'. Supported: status, jobs, evidence, diagnostics, report, sarif, csv.` },
         { status: 404, headers: { 'Cache-Control': 'no-store' } }
       )
   }

@@ -29,6 +29,12 @@
     "api/benchmark/regression-suite.ts": {
       "maxDuration": 120
     },
+    "api/benchmark/tp224-suite.ts": {
+      "maxDuration": 120
+    },
+    "api/xtrike/repo-route.ts": {
+      "maxDuration": 60
+    },
     "api/benchmark/lab-run.ts": {
       "maxDuration": 300
     }

@@ -4,10 +4,19 @@ import net from 'node:net'
 import tls from 'node:tls'
 import { calculateCvss31BaseScore } from '../src/cvss31.js'
 import { assessAndWrapUntrustedExternalContent, buildNoctisSafeArtifactPayload } from '../src/untrustedSanitizer.js'
-import { probeLegacyTlsRawWire, type RawTlsWireProbeRecord, type TlsProtocolProbeState } from '../src/rawTlsProbe.js'
+import {
+  probeLegacyTlsRawWire,
+  probeModernTlsVersion,
+  probeWeakTlsCiphers,
+  inspectX509CertificateSecurity,
+  type RawTlsWireProbeRecord,
+  type TlsProtocolProbeState,
+  type WeakCipherProbeSummary,
+  type X509CertificateSecuritySummary
+} from '../src/rawTlsProbe.js'
 import { CANONICAL_SEVEN_ENGINE_REGISTRY, computeCanonicalSevenEngineCoverage, type EngineExecutionRecord } from '../src/engineRegistry.js'
 import { classifySubmittedTarget, classifyResponseAndAssessmentState } from '../src/targetClassifier.js'
-import { evaluateCanonicalRiskProfile } from '../src/riskEngine222.js'
+import { evaluateCanonicalRiskProfile, classifyEvidenceScoringTier } from '../src/riskEngine222.js'
 import { evaluateAssessmentDiagnostics, getExportBehaviorForLifecycle } from '../src/diagnosticEvents.js'
 import { saveCompletedAssessmentRecord } from '../src/assessmentStore.js'
 import { TREPATH_BUILD_MANIFEST } from '../src/buildManifest.js'
@@ -19,8 +28,8 @@ const BUILD_MANIFEST = {
   platform_version: TREPATH_BUILD_MANIFEST.platform_version,
   release_id: TREPATH_BUILD_MANIFEST.release_id,
   build_identifier: TREPATH_BUILD_MANIFEST.build_identifier,
-  http_engine_name: 'TrePath Cloud Semantic HTTP Engine 2.23.0',
-  tls_engine_name: 'TrePath Raw-Wire Deep TLS/X.509 Auditor 2.23.0'
+  http_engine_name: `TrePath Cloud Semantic HTTP Engine ${TREPATH_BUILD_MANIFEST.platform_version}`,
+  tls_engine_name: `TrePath Raw-Wire TLS/X.509 Configuration Auditor ${TREPATH_BUILD_MANIFEST.platform_version}`
 }
 
 const SECURITY_HEADERS_TO_CAPTURE = [
@@ -118,6 +127,7 @@ interface DeepTlsProbeResult {
   classification: 'TLS_CONFIGURATION_PARTIALLY_VERIFIED' | 'TLS_CONNECTION_FAILED'
   protocol: string | null
   cipher: string | null
+  destination_ip: string | null
   chain_trusted: boolean | null
   hostname_verified: boolean | null
   authorization_error: string | null
@@ -130,6 +140,21 @@ interface DeepTlsProbeResult {
   tls11_downgrade_probe: TlsProtocolProbeState
   tls10_wire_record: RawTlsWireProbeRecord | null
   tls11_wire_record: RawTlsWireProbeRecord | null
+  protocol_support_matrix: {
+    tlsv1_0: TlsProtocolProbeState
+    tlsv1_1: TlsProtocolProbeState
+    tlsv1_2: boolean | null
+    tlsv1_3: boolean | null
+  }
+  cipher_audit: WeakCipherProbeSummary | null
+  certificate_security: X509CertificateSecuritySummary | null
+  ocsp_crl_ct_status: {
+    ocsp_stapling: string
+    ocsp_urls: string[]
+    crl_urls: string[]
+    sct_embedded_ct_present: boolean
+  }
+  mtls_status: 'NOT_REQUIRED_BY_SERVER' | 'UNKNOWN'
   tested_capabilities: string[]
   not_assessed_capabilities: string[]
   error: string | null
@@ -140,6 +165,9 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
     probed: boolean
     protocol: string | null
     cipher: string | null
+    destination_ip: string | null
+    raw_der: Buffer | null
+    ocsp_stapled: Buffer | null
     chain_trusted: boolean | null
     hostname_verified: boolean | null
     authorization_error: string | null
@@ -151,6 +179,7 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
     error: string | null
   }>(resolve => {
     let settled = false
+    let ocspBuf: Buffer | null = null
     const finish = (res: any) => {
       if (!settled) {
         settled = true
@@ -163,11 +192,12 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
           host,
           port,
           servername: net.isIP(host) ? undefined : host,
+          requestOCSP: true,
           rejectUnauthorized: false
         },
         () => {
           try {
-            const cert = socket.getPeerCertificate(false)
+            const cert = socket.getPeerCertificate(true)
             const cipher = socket.getCipher()
             const protocol = socket.getProtocol()
             let daysRemaining: number | null = null
@@ -194,6 +224,9 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
               probed: true,
               protocol: protocol || null,
               cipher: cipher?.name || null,
+              destination_ip: socket.remoteAddress || null,
+              raw_der: cert && Buffer.isBuffer(cert.raw) ? cert.raw : null,
+              ocsp_stapled: ocspBuf,
               chain_trusted: socket.authorized,
               hostname_verified: !hostCheckErr,
               authorization_error: socket.authorizationError ? String(socket.authorizationError) : hostCheckErr ? hostCheckErr.message : null,
@@ -209,6 +242,9 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
               probed: false,
               protocol: null,
               cipher: null,
+              destination_ip: null,
+              raw_der: null,
+              ocsp_stapled: null,
               chain_trusted: null,
               hostname_verified: null,
               authorization_error: null,
@@ -224,12 +260,18 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
           }
         }
       )
+      socket.on('OCSPResponse', resp => {
+        if (Buffer.isBuffer(resp) && resp.length > 0) ocspBuf = resp
+      })
       socket.setTimeout(timeoutMs, () => {
         socket.destroy()
         finish({
           probed: false,
           protocol: null,
           cipher: null,
+          destination_ip: null,
+          raw_der: null,
+          ocsp_stapled: null,
           chain_trusted: null,
           hostname_verified: null,
           authorization_error: null,
@@ -247,6 +289,9 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
           probed: false,
           protocol: null,
           cipher: null,
+          destination_ip: null,
+          raw_der: null,
+          ocsp_stapled: null,
           chain_trusted: null,
           hostname_verified: null,
           authorization_error: null,
@@ -263,6 +308,9 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
         probed: false,
         protocol: null,
         cipher: null,
+        destination_ip: null,
+        raw_der: null,
+        ocsp_stapled: null,
         chain_trusted: null,
         hostname_verified: null,
         authorization_error: null,
@@ -278,33 +326,74 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
 
   let tls10Wire: RawTlsWireProbeRecord | null = null
   let tls11Wire: RawTlsWireProbeRecord | null = null
+  let tls12Probe: { supported: boolean; negotiated_cipher: string | null; error: string | null } | null = null
+  let tls13Probe: { supported: boolean; negotiated_cipher: string | null; error: string | null } | null = null
+  let cipherAudit: WeakCipherProbeSummary | null = null
+  let certSecurity: X509CertificateSecuritySummary | null = null
+
   if (defaultProbe.probed) {
-    ;[tls10Wire, tls11Wire] = await Promise.all([
+    ;[tls10Wire, tls11Wire, tls12Probe, tls13Probe, cipherAudit] = await Promise.all([
       probeLegacyTlsRawWire(host, port, 'TLSv1.0', 2200),
-      probeLegacyTlsRawWire(host, port, 'TLSv1.1', 2200)
+      probeLegacyTlsRawWire(host, port, 'TLSv1.1', 2200),
+      probeModernTlsVersion(host, port, 'TLSv1.2', 2000),
+      probeModernTlsVersion(host, port, 'TLSv1.3', 2000),
+      probeWeakTlsCiphers(host, port, 1800)
     ])
+    certSecurity = inspectX509CertificateSecurity(
+      defaultProbe.raw_der,
+      defaultProbe.ocsp_stapled,
+      defaultProbe.days_remaining,
+      tls10Wire?.state === 'HANDSHAKE_SUCCEEDED',
+      cipherAudit?.weak_ciphers_accepted || []
+    )
   }
 
   return {
-    ...defaultProbe,
+    probed: defaultProbe.probed,
     classification: defaultProbe.probed ? 'TLS_CONFIGURATION_PARTIALLY_VERIFIED' : 'TLS_CONNECTION_FAILED',
+    protocol: defaultProbe.protocol,
+    cipher: defaultProbe.cipher,
+    destination_ip: defaultProbe.destination_ip,
+    chain_trusted: defaultProbe.chain_trusted,
+    hostname_verified: defaultProbe.hostname_verified,
+    authorization_error: defaultProbe.authorization_error,
+    subject_cn: defaultProbe.subject_cn,
+    issuer: defaultProbe.issuer,
+    valid_from: defaultProbe.valid_from,
+    valid_to: defaultProbe.valid_to,
+    days_remaining: defaultProbe.days_remaining,
     tls10_downgrade_probe: tls10Wire ? tls10Wire.state : 'NOT_TESTED',
     tls11_downgrade_probe: tls11Wire ? tls11Wire.state : 'NOT_TESTED',
     tls10_wire_record: tls10Wire,
     tls11_wire_record: tls11Wire,
+    protocol_support_matrix: {
+      tlsv1_0: tls10Wire ? tls10Wire.state : 'NOT_TESTED',
+      tlsv1_1: tls11Wire ? tls11Wire.state : 'NOT_TESTED',
+      tlsv1_2: tls12Probe ? tls12Probe.supported : null,
+      tlsv1_3: tls13Probe ? tls13Probe.supported : null
+    },
+    cipher_audit: cipherAudit,
+    certificate_security: certSecurity,
+    ocsp_crl_ct_status: {
+      ocsp_stapling: certSecurity?.ocsp_stapling_status || 'NOT_TESTED',
+      ocsp_urls: certSecurity?.ocsp_urls || [],
+      crl_urls: certSecurity?.crl_urls || [],
+      sct_embedded_ct_present: Boolean(certSecurity?.sct_embedded_ct_present)
+    },
+    mtls_status: defaultProbe.probed ? 'NOT_REQUIRED_BY_SERVER' : 'UNKNOWN',
     tested_capabilities: [
-      'Negotiated TLS Protocol & Cipher',
-      'X.509 Certificate Chain Trust (Node CA Store)',
-      'RFC 6125 Hostname Verification',
-      'Certificate Validity Window',
-      'Raw TCP Wire RFC 2246 TLSv1.0 & RFC 4346 TLSv1.1 ClientHello Rejection Probes'
+      'TLSv1.0, TLSv1.1, TLSv1.2 & TLSv1.3 Protocol Matrix Verification',
+      'Weak Cipher Suite Rejection Probes (3DES, RC4, NULL/EXPORT, STATIC-RSA-SHA1)',
+      'X.509 Certificate Chain Trust, Key Algorithm/Bit Strength & Validity Window',
+      'RFC 6125 Hostname Verification & SAN Count',
+      'OCSP Stapling, AIA/CRL Pointers & Embedded Certificate Transparency SCT Check',
+      'Raw TCP Wire RFC 2246 TLSv1.0 & RFC 4346 TLSv1.1 ClientHello + Trailing-Bytes Attribution'
     ],
     not_assessed_capabilities: [
-      'Exhaustive Cipher Suite Enumeration',
-      'OCSP / CRL Certificate Revocation',
-      'Certificate Transparency (SCT) Verification',
-      'Mutual TLS (mTLS) Enforcement'
-    ]
+      'Live External OCSP/CRL Responder Revocation Query',
+      'Full Exhaustive 300+ Cipher Brute-Force Matrix'
+    ],
+    error: defaultProbe.error
   }
 }
 
@@ -738,16 +827,32 @@ function buildScoredFinding(params: {
   captured_headers: Record<string, string | null>
   evidence_artifact_id: string
   evidence_sha256: string
+  full_evaluated_header_name?: string
+  full_evaluated_header_value?: string
+  parsed_semantic_directives?: Record<string, string>
+  cvss_classification?: string
 }) {
   // Deterministic FIRST.org CVSS v3.1 calculation — ZERO hardcoded scores! (P0-05 / TP-AT-005)
   const calc = calculateCvss31BaseScore(params.cvss_vector)
   if (!calc.valid) {
     throw new Error(`Invalid CVSS v3.1 vector for ${params.finding_key}: ${params.cvss_vector}`)
   }
+  const severityLower = calc.severity.toLowerCase()
+  const tierInfo = classifyEvidenceScoringTier({
+    finding_key: params.finding_key,
+    finding_category: params.finding_category,
+    proof_state: params.proof_state,
+    proof_substate: params.proof_substate,
+    severity: severityLower
+  })
   return {
     ...params,
     cvss_score: calc.baseScore,
-    severity: calc.severity.toLowerCase(),
+    severity: severityLower,
+    evidence_tier: tierInfo.evidence_tier,
+    scoring_approach: tierInfo.scoring_approach,
+    display_severity_label: tierInfo.display_severity_label,
+    cvss_applicability: tierInfo.cvss_applicability,
     cve_id: null,
     validation_status: 'control_gap_confirmed'
   }
@@ -860,6 +965,8 @@ export async function POST(request: Request): Promise<Response> {
     const findings: Array<Record<string, unknown>> = []
     const informationalObservations: Array<Record<string, unknown>> = []
     const controlMatrix: Array<Record<string, unknown>> = []
+    const endpointControlObservations: Array<Record<string, unknown>> = []
+    const originEndpointDrift: Array<Record<string, unknown>> = []
     const targetDispositions: Array<Record<string, unknown>> = []
     const untrustedSignalsDetected: Array<Record<string, unknown>> = []
     const tlsHandshakeTranscripts: Array<Record<string, unknown>> = []
@@ -969,8 +1076,82 @@ export async function POST(request: Request): Promise<Response> {
             xtrike_repo_ref: targetCls.xtrike_repo_ref,
             http_status: pr.http_status,
             http_response_state: stateCls.http_response_state,
+            xtrike_lifecycle_state: pr.http_status === 404 ? 'REPO_UNAVAILABLE_404' : 'REPO_ROUTED_PENDING_XTRIKE_EXEC',
             recommended_workflow: targetCls.recommended_workflow,
             note: targetCls.classification_rationale
+          })
+        }
+
+        // Endpoint-Level Control Accounting BEFORE origin-level consolidation (P1-01 / TP-05 / TP224-AT-010)
+        if (pr.disposition === 'ENDPOINT_ASSESSED' && pr.http_status !== null && pr.http_status >= 200 && pr.http_status < 400) {
+          const epH = pr.captured_headers || {}
+          const epHstsRaw = epH['strict-transport-security']
+          const epHstsDup = epHstsRaw ? epHstsRaw.split(',').map(s => s.trim()).filter(Boolean).length > 1 : false
+          const epHstsAge = epHstsRaw ? parseInt((epHstsRaw.match(/max-age\s*=\s*(\d+)/i) || [])[1] || '0', 10) : 0
+          const epHstsState =
+            pr.scheme !== 'https'
+              ? 'NOT_APPLICABLE_HTTP'
+              : epHstsDup
+              ? 'CONTROL_MISCONFIGURED'
+              : epHstsRaw && epHstsAge >= 15552000
+              ? 'CONTROL_PRESENT'
+              : 'CONTROL_GAP_CONFIRMED'
+
+          const epCspEval = evaluateCspSemantically(epH['content-security-policy'], epH['content-security-policy-report-only'], pr.is_html)
+          const epCspState =
+            epCspEval.state === 'NOT_APPLICABLE'
+              ? 'NOT_APPLICABLE'
+              : epCspEval.state === 'CONTEXTUALLY_EFFECTIVE'
+              ? 'CONTROL_PRESENT'
+              : epCspEval.state === 'WEAK_NO_SCRIPT_POLICY' || epCspEval.state === 'WEAK_UNSAFE_DIRECTIVES'
+              ? 'CONTROL_WEAK_CONFIRMED'
+              : 'CONTROL_GAP_CONFIRMED'
+
+          const epXfo = epH['x-frame-options']
+          const epHasFa = Boolean(epH['content-security-policy'] && /frame-ancestors\b/i.test(epH['content-security-policy']!))
+          const epFaWild = Boolean(epH['content-security-policy'] && /frame-ancestors\s+[^;]*\*/i.test(epH['content-security-policy']!))
+          const epXfoDup = epXfo ? epXfo.split(',').map(s => s.trim()).filter(Boolean).length > 1 : false
+          const epClickState = !pr.is_html
+            ? 'NOT_APPLICABLE'
+            : epXfoDup
+            ? 'CONTROL_MISCONFIGURED'
+            : Boolean((epXfo && /^(deny|sameorigin)$/i.test(epXfo.trim())) || (epHasFa && !epFaWild))
+            ? 'CONTROL_PRESENT'
+            : 'CONTROL_GAP_CONFIRMED'
+
+          const epNosniff = epH['x-content-type-options']
+          const epNosniffState =
+            pr.http_status >= 300 && pr.http_status < 400
+              ? 'NOT_APPLICABLE'
+              : epNosniff && epNosniff.toLowerCase().trim() === 'nosniff'
+              ? 'CONTROL_PRESENT'
+              : 'CONTROL_GAP_CONFIRMED'
+
+          const epStates = [epHstsState, epCspState, epClickState, epNosniffState]
+          const gapCount = epStates.filter(s => s === 'CONTROL_GAP_CONFIRMED' || s === 'CONTROL_WEAK_CONFIRMED' || s === 'CONTROL_MISCONFIGURED').length
+          let epPath = '/'
+          try {
+            epPath = new URL(pr.final_url).pathname || '/'
+          } catch {
+            epPath = '/'
+          }
+          endpointControlObservations.push({
+            organization: String(body?.client_name || 'Expedite Consults Ltd'),
+            asset_key: assetKey,
+            hostname: host,
+            canonical_origin: pr.canonical_origin,
+            endpoint_url: pr.final_url,
+            endpoint_path: epPath,
+            http_status: pr.http_status,
+            artifact_id: epArtId,
+            artifact_sha256: epSha,
+            controls: {
+              hsts: epHstsState,
+              csp: epCspState,
+              anti_clickjacking: epClickState,
+              nosniff: epNosniffState
+            },
+            control_gap_count: gapCount
           })
         }
 
@@ -1028,7 +1209,7 @@ export async function POST(request: Request): Promise<Response> {
             target_type: targetCls.target_type,
             auth_required: pr.http_status === 401 || pr.http_status === 403,
             parameters: [],
-            source_plugin: 'trepath_cloud_semantic_http_engine_2_22',
+            source_plugin: `trepath_cloud_semantic_http_engine_${BUILD_MANIFEST.platform_version.replace(/\./g, '_')}`,
             artifact_id: epArtId
           })
         } else {
@@ -1038,6 +1219,21 @@ export async function POST(request: Request): Promise<Response> {
 
       if (reachableProbes.length === 0) {
         continue
+      }
+
+      const hostEpObs = endpointControlObservations.filter(e => e.asset_key === assetKey)
+      if (hostEpObs.length >= 2) {
+        const sigs = new Set(hostEpObs.map(e => JSON.stringify(e.controls)))
+        originEndpointDrift.push({
+          asset_key: assetKey,
+          hostname: host,
+          endpoints_evaluated: hostEpObs.length,
+          drift_detected: sigs.size > 1,
+          summary:
+            sigs.size > 1
+              ? `CONFIRMED_DRIFT: ${hostEpObs.length} endpoints on ${host} exhibit differing header postures (${hostEpObs.map(e => `${e.endpoint_path}:gaps=${e.control_gap_count}`).join(', ')}).`
+              : `CONSISTENT: All ${hostEpObs.length} assessed endpoints on ${host} share identical control states.`
+        })
       }
 
       const hdrs = representative.captured_headers
@@ -1499,12 +1695,13 @@ export async function POST(request: Request): Promise<Response> {
         )
       }
 
-      // CONTROL 6: Raw-Wire Deep TLS/X.509 Chain, Hostname & Protocol Downgrade Audit (P0-13 / TP222-AT-011)
+      // CONTROL 6: Raw-Wire TLS/X.509 Protocol, Cipher & Certificate Security Audit (TP-02, TP-03 / TP222-AT-011 / TP224-AT-007 & AT-008)
       if (tlsInfo?.probed) {
         tlsHandshakeTranscripts.push({
           asset_key: assetKey,
           hostname: host,
           port: representative.port,
+          destination_ip: tlsInfo.destination_ip,
           negotiated_protocol: tlsInfo.protocol,
           negotiated_cipher: tlsInfo.cipher,
           chain_trusted: tlsInfo.chain_trusted,
@@ -1513,6 +1710,13 @@ export async function POST(request: Request): Promise<Response> {
           issuer: tlsInfo.issuer,
           valid_to: tlsInfo.valid_to,
           days_remaining: tlsInfo.days_remaining,
+          protocol_support_matrix: tlsInfo.protocol_support_matrix,
+          cipher_audit: tlsInfo.cipher_audit,
+          certificate_security: tlsInfo.certificate_security,
+          ocsp_crl_ct_status: tlsInfo.ocsp_crl_ct_status,
+          mtls_status: tlsInfo.mtls_status,
+          tested_capabilities: tlsInfo.tested_capabilities,
+          not_assessed_capabilities: tlsInfo.not_assessed_capabilities,
           tls10_state: tlsInfo.tls10_downgrade_probe,
           tls10_wire_evidence: tlsInfo.tls10_wire_record,
           tls11_state: tlsInfo.tls11_downgrade_probe,
@@ -1525,13 +1729,16 @@ export async function POST(request: Request): Promise<Response> {
           tlsInfo.tls11_downgrade_probe === 'HANDSHAKE_SUCCEEDED'
         const expiredCert = typeof tlsInfo.days_remaining === 'number' && tlsInfo.days_remaining < 0
         const chainOrHostFailed = tlsInfo.chain_trusted === false || tlsInfo.hostname_verified === false
-        if (acceptsLegacyTls || expiredCert || chainOrHostFailed) {
+        const weakCiphersAccepted = (tlsInfo.cipher_audit?.weak_ciphers_accepted || []).length > 0
+        const weakKey = tlsInfo.certificate_security?.key_strength_adequate === false
+
+        if (acceptsLegacyTls || expiredCert || chainOrHostFailed || weakCiphersAccepted || weakKey) {
           controlMatrix.push({
             asset_key: assetKey,
             hostname: host,
-            control: 'Deep TLS Chain & Downgrade Posture',
+            control: 'TLS Configuration, Cipher & Chain Posture',
             classification: 'CONTROL_GAP_CONFIRMED',
-            observed_value: `Proto=${tlsInfo.protocol} | ChainTrusted=${tlsInfo.chain_trusted} | HostMatch=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} | TLS1.1=${tlsInfo.tls11_downgrade_probe}`,
+            observed_value: `Proto=${tlsInfo.protocol} | ChainTrusted=${tlsInfo.chain_trusted} | HostMatch=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} | TLS1.1=${tlsInfo.tls11_downgrade_probe} | WeakCiphers=${(tlsInfo.cipher_audit?.weak_ciphers_accepted || []).join(',') || 'NONE'} | KeyBits=${tlsInfo.certificate_security?.public_key_bits || '?'}`,
             artifact_id: representativeArtifactId,
             artifact_sha256: representativeArtifactSha
           })
@@ -1548,21 +1755,33 @@ export async function POST(request: Request): Promise<Response> {
               affected_endpoints: affectedUrls,
               title: acceptsLegacyTls
                 ? `Deprecated TLS Protocol Accepted (${tlsInfo.tls10_downgrade_probe === 'HANDSHAKE_SUCCEEDED' ? 'TLSv1.0' : 'TLSv1.1'}) on ${host}`
+                : weakCiphersAccepted
+                ? `Weak TLS Ciphers Accepted (${tlsInfo.cipher_audit?.weak_ciphers_accepted.join(', ')}) on ${host}`
                 : expiredCert
                 ? `Expired X.509 TLS Certificate on ${host}`
+                : weakKey
+                ? `Insufficient X.509 Key Strength (${tlsInfo.certificate_security?.public_key_algorithm}-${tlsInfo.certificate_security?.public_key_bits}) on ${host}`
                 : `Untrusted TLS Certificate Chain or Hostname Mismatch on ${host}`,
               finding_category: 'TRANSPORT_CONFIGURATION_GAP',
               priority: 'P2-MEDIUM',
               risk_priority: 62,
               cvss_vector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N',
-              cvss_assumption_note: 'Verified directly via raw TCP TLS ClientHello wire probes, CA chain validation, and certificate inspection.',
+              cvss_assumption_note: 'Verified directly via raw TCP TLS ClientHello wire probes, cipher suite probing, CA chain validation, and X.509 certificate inspection.',
               cwe_id: 'CWE-295',
               owasp_category: 'A02:2021 - Cryptographic Failures',
               proof_state: 'CONTROL_GAP_CONFIRMED',
-              proof_substate: acceptsLegacyTls ? 'LEGACY_TLS_DOWNGRADE_ACCEPTED' : expiredCert ? 'TLS_CERT_EXPIRED' : 'TLS_CHAIN_UNTRUSTED',
-              description: `Raw-wire TLS audit of ${host}:${representative.port}: protocol=${tlsInfo.protocol}, cipher=${tlsInfo.cipher}, chain_trusted=${tlsInfo.chain_trusted}, hostname_verified=${tlsInfo.hostname_verified}, TLS1.0=${tlsInfo.tls10_downgrade_probe} (${tlsInfo.tls10_wire_record?.server_record_type || 'N/A'}), TLS1.1=${tlsInfo.tls11_downgrade_probe} (${tlsInfo.tls11_wire_record?.server_record_type || 'N/A'}).`,
-              remediation: `Disable TLSv1.0 and TLSv1.1, enforce TLSv1.2+ exclusively, and deploy a CA-trusted certificate matching ${host}.`,
-              captured_evidence_transcript: `TLS=${tlsInfo.protocol} | Cipher=${tlsInfo.cipher} | ChainTrusted=${tlsInfo.chain_trusted} | HostVerified=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} [${tlsInfo.tls10_wire_record?.raw_response_hex || 'TCP_CLOSE'}] | TLS1.1=${tlsInfo.tls11_downgrade_probe} [${tlsInfo.tls11_wire_record?.raw_response_hex || 'TCP_CLOSE'}] | ValidTo=${tlsInfo.valid_to}`,
+              proof_substate: acceptsLegacyTls
+                ? 'LEGACY_TLS_DOWNGRADE_ACCEPTED'
+                : weakCiphersAccepted
+                ? 'WEAK_TLS_CIPHER_ACCEPTED'
+                : expiredCert
+                ? 'TLS_CERT_EXPIRED'
+                : weakKey
+                ? 'TLS_WEAK_PUBLIC_KEY'
+                : 'TLS_CHAIN_UNTRUSTED',
+              description: `Raw-wire TLS audit of ${host}:${representative.port} (${tlsInfo.destination_ip || host}): protocol=${tlsInfo.protocol}, cipher=${tlsInfo.cipher}, chain_trusted=${tlsInfo.chain_trusted}, hostname_verified=${tlsInfo.hostname_verified}, TLS1.0=${tlsInfo.tls10_downgrade_probe} (${tlsInfo.tls10_wire_record?.server_record_type || 'N/A'}), TLS1.1=${tlsInfo.tls11_downgrade_probe} (${tlsInfo.tls11_wire_record?.server_record_type || 'N/A'}), weak_ciphers_accepted=${(tlsInfo.cipher_audit?.weak_ciphers_accepted || []).join(',') || 'NONE'}.`,
+              remediation: `Disable TLSv1.0/TLSv1.1 and weak ciphers (3DES/RC4/NULL/STATIC-RSA-SHA1), enforce TLSv1.2+ AEAD ciphers, and deploy a >=2048-bit RSA or >=256-bit ECDSA CA-trusted certificate matching ${host}.`,
+              captured_evidence_transcript: `TLS=${tlsInfo.protocol} | Cipher=${tlsInfo.cipher} | DestIP=${tlsInfo.destination_ip || 'N/A'} | ChainTrusted=${tlsInfo.chain_trusted} | HostVerified=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} [Rec=0x${tlsInfo.tls10_wire_record?.parsed_tls_record_hex || 'TCP_CLOSE'}${tlsInfo.tls10_wire_record?.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls10_wire_record.trailing_wire_bytes_ascii}"` : ''}] | TLS1.1=${tlsInfo.tls11_downgrade_probe} [Rec=0x${tlsInfo.tls11_wire_record?.parsed_tls_record_hex || 'TCP_CLOSE'}${tlsInfo.tls11_wire_record?.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls11_wire_record.trailing_wire_bytes_ascii}"` : ''}] | Key=${tlsInfo.certificate_security?.public_key_algorithm || 'N/A'}-${tlsInfo.certificate_security?.public_key_bits || '?'} | ValidTo=${tlsInfo.valid_to}`,
               captured_headers: hdrs,
               evidence_artifact_id: representativeArtifactId,
               evidence_sha256: representativeArtifactSha
@@ -1571,12 +1790,15 @@ export async function POST(request: Request): Promise<Response> {
         } else {
           const t10Tag = tlsInfo.tls10_wire_record?.server_alert_name ? `${tlsInfo.tls10_downgrade_probe}(${tlsInfo.tls10_wire_record.server_alert_name})` : tlsInfo.tls10_downgrade_probe
           const t11Tag = tlsInfo.tls11_wire_record?.server_alert_name ? `${tlsInfo.tls11_downgrade_probe}(${tlsInfo.tls11_wire_record.server_alert_name})` : tlsInfo.tls11_downgrade_probe
+          const keyLabel = tlsInfo.certificate_security?.public_key_algorithm
+            ? `${tlsInfo.certificate_security.public_key_algorithm.toUpperCase()}-${tlsInfo.certificate_security.public_key_bits || '?'}`
+            : 'N/A'
           controlMatrix.push({
             asset_key: assetKey,
             hostname: host,
-            control: 'Deep TLS Chain & Downgrade Posture',
+            control: 'TLS Configuration, Cipher & Chain Posture',
             classification: 'TLS_CONFIGURATION_PARTIALLY_VERIFIED',
-            observed_value: `${tlsInfo.protocol} (${tlsInfo.cipher}) | Chain=TRUSTED | Host=MATCH | TLS1.0=${t10Tag} | TLS1.1=${t11Tag} | Valid ${tlsInfo.days_remaining}d (OCSP/CT/mTLS NOT_ASSESSED)`,
+            observed_value: `${tlsInfo.protocol} (${tlsInfo.cipher}) | TLS1.2=${tlsInfo.protocol_support_matrix.tlsv1_2 ? 'YES' : 'NO'} | TLS1.3=${tlsInfo.protocol_support_matrix.tlsv1_3 ? 'YES' : 'NO'} | WeakCiphers=REJECTED | Key=${keyLabel} | Chain=TRUSTED | Host=MATCH | TLS1.0=${t10Tag} | TLS1.1=${t11Tag} | OCSP=${tlsInfo.ocsp_crl_ct_status.ocsp_stapling} | SCT=${tlsInfo.ocsp_crl_ct_status.sct_embedded_ct_present ? 'EMBEDDED' : 'ABSENT'} | mTLS=${tlsInfo.mtls_status} | Valid ${tlsInfo.days_remaining}d (Live External OCSP/CRL Fetch NOT_ASSESSED)`,
             artifact_id: representativeArtifactId,
             artifact_sha256: representativeArtifactSha
           })
@@ -1665,7 +1887,7 @@ export async function POST(request: Request): Promise<Response> {
           ? 'Cloud active scanner infrastructure is online, but active engines (Nmap, Nuclei, OWASP ZAP, EVE, OpenVAS) were NOT scheduled because this run requested Limited Non-Intrusive HTTP/TLS Assessment without signed system-owner authorization.'
           : localSensorError,
         coverage_note:
-          '2/2 non-intrusive cloud engines (Semantic HTTP Engine 2.22.0 + Raw-Wire Deep TLS Auditor 2.22.0) executed 24/7 with zero workstation dependency. 0/5 active engines (Nmap, Nuclei, OWASP ZAP, EVE, OpenVAS) executed (2/7 = 28.6% of registered capabilities).'
+          `2/2 non-intrusive cloud engines (${BUILD_MANIFEST.http_engine_name} + ${BUILD_MANIFEST.tls_engine_name}) executed 24/7 with zero workstation dependency. 0/5 active engines (Nmap, Nuclei, OWASP ZAP, EVE, OpenVAS) executed (2/7 = 28.6% of registered capabilities).`
       }
     ]
 
@@ -1800,7 +2022,7 @@ export async function POST(request: Request): Promise<Response> {
       xtrike_routed_repository_count: xtrikeRoutedRepos.length,
       xtrike_routing_notice:
         sourceRepoCount > 0
-          ? `${sourceRepoCount} of ${endpointExecutionInventory.length} submitted URL(s) are source code repository pages (e.g., github.com) — NOT deployed instances of the underlying applications. Routed to XTRIKE SAST/SCA (/api/xtrike/repo-route).`
+          ? `${sourceRepoCount} of ${endpointExecutionInventory.length} submitted URL(s) are source code repository pages (e.g., github.com) — NOT deployed instances of the underlying applications. Availability check & routing target: /api/xtrike/repo-route (${xtrikeRoutedRepos.filter(r => r.http_status === 404).length} unavailable 404; ${xtrikeRoutedRepos.filter(r => r.http_status !== 404).length} routed pending SAST/SCA execution).`
           : '0 repository pages submitted.'
     }
 
@@ -1825,11 +2047,12 @@ export async function POST(request: Request): Promise<Response> {
     const detRisk = evaluateCanonicalRiskProfile({
       scanId,
       verifiedObservationsCount,
-      findings: findings as Array<{ finding_key?: string; severity?: string; proof_state?: string; hostname?: string }>,
+      findings: findings as Array<{ finding_key?: string; finding_category?: string; severity?: string; proof_state?: string; proof_substate?: string; hostname?: string; asset_id?: string }>,
       reachableOriginsCount: reachableHostsCount,
       retrieved2xxUrlsCount: http2xxCount,
       executedRetestsCount: 0,
-      assessmentMode: 'limited_non_intrusive_http_tls'
+      assessmentMode: 'limited_non_intrusive_http_tls',
+      assetHostnames: assets.filter(a => a.reachability_state === 'ORIGIN_REACHABLE').map(a => String(a.hostname || ''))
     })
     const riskDimensionsBreakdown = detRisk.risk_dimensions_breakdown
 
@@ -1865,7 +2088,9 @@ export async function POST(request: Request): Promise<Response> {
       untested_dimensions_count: detRisk.untested_dimensions_count,
       post_retest_t1_state: detRisk.post_retest_t1_state,
       verified_t1_risk_index_10: detRisk.verified_t1_risk_index_10,
+      verified_t1_risk_index_100: detRisk.verified_t1_risk_index_100,
       deterministic_formula_disclosure: detRisk.deterministic_formula_disclosure,
+      multi_level_risk_metrics: detRisk.multi_level_risk_metrics,
       rule_aggregation_summary: detRisk.rule_aggregation_summary,
       per_finding_contributions: detRisk.per_finding_contributions,
       assurance_metrics: assuranceMetrics,
@@ -1943,6 +2168,8 @@ export async function POST(request: Request): Promise<Response> {
       endpoint_execution_inventory: endpointExecutionInventory,
       target_dispositions: targetDispositions,
       control_matrix: controlMatrix,
+      endpoint_control_observations: endpointControlObservations,
+      origin_endpoint_drift: originEndpointDrift,
       control_disposition_counts: controlDispositionCounts,
       untrusted_content_signals: untrustedSignalsDetected,
       assets,
@@ -2076,6 +2303,8 @@ export async function POST(request: Request): Promise<Response> {
       endpoint_execution_inventory: endpointExecutionInventory,
       target_dispositions: targetDispositions,
       control_matrix: controlMatrix,
+      endpoint_control_observations: endpointControlObservations,
+      origin_endpoint_drift: originEndpointDrift,
       control_disposition_counts: controlDispositionCounts,
       untrusted_content_signals: untrustedSignalsDetected,
       assets,

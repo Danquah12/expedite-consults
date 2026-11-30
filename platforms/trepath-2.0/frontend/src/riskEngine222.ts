@@ -1,12 +1,14 @@
+import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+
 /**
- * TrePath 2.23.0 — Transparent, Deterministic RiskEngine 2.23.0
- * (TP222-CRITICAL-003 / TP222-CRITICAL-005 / AT-009, AT-010, AT-011).
+ * TrePath 2.24.0 — Transparent, Deterministic RiskEngine 2.24.0
+ * (P1-02 Multi-Level Normalized Risk + P1-04 / TP-04 5-Tier Evidence Scoring + T0->T1 RTEX Residual Risk).
  *
  * Every risk point is deterministically reproducible from a single versioned,
  * SHA-256-hashed 7-dimension (115-point ceiling) policy definition.
+ * Size-monotonicity invariant: Adding secure/hardened assets NEVER increases normalized risk.
  * Invalid assessments (scan_id <= 0) or empty observation sets (0 verified observations)
- * ALWAYS return null risk scores (never 0/100 or ZERO_RISK_OBSERVED), preserve unknown
- * dimensions explicitly, and never fall back to any legacy 95-point schema.
+ * ALWAYS return null risk scores (never 0/100 or ZERO_RISK_OBSERVED).
  */
 
 const SHA256_K = new Uint32Array([
@@ -85,8 +87,10 @@ export function sha256HexSync(input: string): string {
     .join('')
 }
 
+export const PER_ASSET_HARDENING_BASELINE = 2.6
+
 export const RISK_POLICY_222 = {
-  policy_version: 'TrePath-RiskPolicy-2.23.0',
+  policy_version: TREPATH_BUILD_MANIFEST.risk_policy_version,
   total_dimension_max: 115.0,
   dimensions: [
     { id: 'CONFIRMED_EXPLOITABILITY', name: 'Confirmed Exploitability', max_score: 25.0 },
@@ -104,6 +108,7 @@ export const RISK_POLICY_222 = {
   threat_intel_dimension_max: 15.0,
   attack_paths_dimension_max: 10.0,
   business_criticality_dimension_max: 10.0,
+  per_asset_hardening_baseline: PER_ASSET_HARDENING_BASELINE,
   per_finding_weights: {
     HTTP_CSP_MISSING: 0.6,
     HTTP_CSP_WEAK: 0.5,
@@ -114,22 +119,106 @@ export const RISK_POLICY_222 = {
     HTTP_NOSNIFF_MISSING: 0.35,
     TLS_PROTOCOL_WEAK: 2.0,
     TLS_CERT_DEFECT: 1.5,
+    ACTIVE_EXPLOIT_CRITICAL: 4.0,
+    ACTIVE_EXPLOIT_HIGH: 3.0,
+    ACTIVE_DAST_MEDIUM: 1.8,
     DEFAULT_HARDENING_LOW: 0.4,
     DEFAULT_HARDENING_MEDIUM: 1.8
   },
-  exposure_formula: 'min(15.0, round1(reachable_origins * 0.30 + min(4.5, retrieved_2xx_urls * 0.03)))',
-  hardening_formula: 'min(20.0, round1(sum(per_finding_weight[rule_id])))',
+  hardening_formula: 'min(20.0, round1((sum(per_finding_weight[rule_id]) / max(1, reachable_origins * 2.60)) * 20.0))',
+  exposure_formula: 'min(15.0, round1((risky_origins / max(1, reachable_origins)) * 15.0))',
   normalization_formula: 'observed_scope_risk_100 = round1((executed_dimension_sum / executed_dimension_max) * 100); observed_scope_risk_10 = round1(observed_scope_risk_100 / 10)'
 } as const
 
 export const RISK_POLICY_223 = RISK_POLICY_222
+export const RISK_POLICY_224 = RISK_POLICY_222
 export const CANONICAL_RISK_POLICY = RISK_POLICY_222
 export const RISK_POLICY_SHA256 = sha256HexSync(JSON.stringify(RISK_POLICY_222))
+
+export type EvidenceTier =
+  | 'HARDENING_OBSERVATION'
+  | 'CONFIGURATION_WEAKNESS'
+  | 'SUSPECTED_VULNERABILITY'
+  | 'VALIDATED_VULNERABILITY'
+  | 'DEMONSTRATED_EXPLOITATION'
+
+export interface EvidenceScoringClassification {
+  evidence_tier: EvidenceTier
+  scoring_approach: string
+  display_severity_label: string
+  cvss_applicability: string
+}
+
+/**
+ * 5-Tier Evidence-to-Scoring Taxonomy (TP-04 / P1-04 / TP224-AT-009):
+ * Separates hypothetical hardening/config observations from validated vulnerabilities
+ * and demonstrated exploitation impact.
+ */
+export function classifyEvidenceScoringTier(finding: {
+  finding_key?: string
+  finding_category?: string
+  proof_state?: string
+  proof_substate?: string
+  severity?: string
+}): EvidenceScoringClassification {
+  const proof = String(finding.proof_state || '').toUpperCase()
+  const sub = String(finding.proof_substate || '').toUpperCase()
+  const key = String(finding.finding_key || '').toUpperCase()
+  const cat = String(finding.finding_category || '').toUpperCase()
+  const sev = String(finding.severity || 'low').toUpperCase()
+
+  if (proof === 'IMPACT_VERIFIED' || proof === 'CONFIRMED_ADMIN_AUTH') {
+    return {
+      evidence_tier: 'DEMONSTRATED_EXPLOITATION',
+      scoring_approach: 'Verified Impact & Exploitability CVSS v3.1',
+      display_severity_label: `VERIFIED IMPACT (${sev})`,
+      cvss_applicability: 'VERIFIED_IMPACT_EXPLOITATION_CVSS'
+    }
+  }
+  if (proof === 'RUNTIME_REPRODUCED') {
+    return {
+      evidence_tier: 'VALIDATED_VULNERABILITY',
+      scoring_approach: 'Evidence-Supported CVSS v3.1',
+      display_severity_label: `VALIDATED VULN (${sev})`,
+      cvss_applicability: 'EVIDENCE_SUPPORTED_VULNERABILITY_CVSS'
+    }
+  }
+  if (proof === 'SUSPECTED_VULNERABILITY' || cat.includes('SUSPECTED')) {
+    return {
+      evidence_tier: 'SUSPECTED_VULNERABILITY',
+      scoring_approach: 'Provisional Vulnerability Severity',
+      display_severity_label: `PROVISIONAL (${sev})`,
+      cvss_applicability: 'PROVISIONAL_CVSS_PENDING_VERIFICATION'
+    }
+  }
+  if (
+    sub.includes('WEAK') ||
+    sub.includes('DUPLICATE') ||
+    cat.includes('MISCONFIGURATION') ||
+    cat.includes('WEAK') ||
+    key.includes('-WEAK-') ||
+    key.includes('-DUPLICATE-')
+  ) {
+    return {
+      evidence_tier: 'CONFIGURATION_WEAKNESS',
+      scoring_approach: 'Configuration Risk',
+      display_severity_label: `CONFIG RISK (${sev})`,
+      cvss_applicability: 'HYPOTHETICAL_CONFIGURATION_ESTIMATE'
+    }
+  }
+  return {
+    evidence_tier: 'HARDENING_OBSERVATION',
+    scoring_approach: 'Hardening Severity',
+    display_severity_label: `HARDENING (${sev})`,
+    cvss_applicability: 'HYPOTHETICAL_HARDENING_ESTIMATE_NOT_VULNERABILITY_CVSS'
+  }
+}
 
 export interface PerFindingRiskContribution {
   finding_key: string
   rule_id: keyof typeof RISK_POLICY_222.per_finding_weights
   cvss_classification: 'HYPOTHETICAL_HARDENING_ESTIMATE' | 'CONFIRMED_VULNERABILITY_CVSS'
+  scoring_approach: string
   weight_points: number
   hostname: string
 }
@@ -142,8 +231,45 @@ export interface CanonicalRiskDimension {
   rationale: string
 }
 
+export interface MultiLevelRiskMetrics {
+  individual_asset_risk: Array<{
+    hostname: string
+    findings_count: number
+    hardening_points: number
+    normalized_risk_100: number
+    risk_band: 'NONE_OBSERVED' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+  }>
+  application_risk: {
+    evaluated_applications: number
+    risky_applications: number
+    max_application_risk_100: number
+  }
+  enterprise_portfolio_risk: {
+    portfolio_risk_100: number | null
+    max_asset_risk_100: number
+    hardened_assets_pct: number
+    size_monotonicity_invariant: 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'
+  }
+  exposure_inventory: {
+    reachable_origins: number
+    retrieved_2xx_urls: number
+    risky_origins: number
+    inventory_excluded_from_risk_inflation: true
+  }
+  assessment_coverage: {
+    assessment_mode: string
+    executed_dimensions_count: number
+    untested_dimensions_count: number
+  }
+  business_adjusted_risk: {
+    status: 'NOT_ASSESSED'
+    score: null
+    note: string
+  }
+}
+
 export interface CanonicalRiskEvaluationResult {
-  status: 'INVALID_ASSESSMENT' | 'INSUFFICIENT_EVIDENCE' | 'EVALUATED_LIMITED_SCOPE'
+  status: 'INVALID_ASSESSMENT' | 'INSUFFICIENT_EVIDENCE' | 'EVALUATED_LIMITED_SCOPE' | 'EVALUATED_ACTIVE_SCOPED'
   risk_policy_version: string
   risk_policy_sha256: string
   total_dimension_max: number
@@ -155,11 +281,13 @@ export interface CanonicalRiskEvaluationResult {
   overall_security_posture: string
   post_retest_t1_state: 'NOT_RETESTED' | 'RETEST_VERIFIED'
   verified_t1_risk_index_10: number | null
+  verified_t1_risk_index_100: number | null
   deterministic_formula_disclosure: {
     hardening: string
     exposure: string
     normalization: string
   } | null
+  multi_level_risk_metrics: MultiLevelRiskMetrics | null
   rule_aggregation_summary: Array<{ rule_id: string; count: number; unit_weight: number; subtotal_points: number }>
   per_finding_contributions: PerFindingRiskContribution[]
   risk_dimensions_breakdown: CanonicalRiskDimension[]
@@ -167,15 +295,18 @@ export interface CanonicalRiskEvaluationResult {
 
 export function classifyFindingRiskWeight(finding: {
   finding_key?: string
+  finding_category?: string
   severity?: string
   proof_state?: string
+  proof_substate?: string
   hostname?: string
 }): PerFindingRiskContribution {
   const key = String(finding.finding_key || '').toUpperCase()
   const sev = String(finding.severity || 'low').toLowerCase()
-  const proof = String(finding.proof_state || '')
+  const proof = String(finding.proof_state || '').toUpperCase()
   const isConfirmedExploit =
     proof === 'CONFIRMED_ADMIN_AUTH' || proof === 'IMPACT_VERIFIED' || proof === 'RUNTIME_REPRODUCED'
+  const tierInfo = classifyEvidenceScoringTier(finding)
 
   let ruleId: keyof typeof RISK_POLICY_222.per_finding_weights = 'DEFAULT_HARDENING_LOW'
   if (key.includes('HTTP-CSP-MISSING')) ruleId = 'HTTP_CSP_MISSING'
@@ -187,35 +318,139 @@ export function classifyFindingRiskWeight(finding: {
   else if (key.includes('HTTP-NOSNIFF-MISSING')) ruleId = 'HTTP_NOSNIFF_MISSING'
   else if (key.includes('TLS-PROTO') || key.includes('TLS-DOWNGRADE')) ruleId = 'TLS_PROTOCOL_WEAK'
   else if (key.includes('TLS-CERT') || key.includes('TLS-CHAIN')) ruleId = 'TLS_CERT_DEFECT'
+  else if (isConfirmedExploit && sev === 'critical') ruleId = 'ACTIVE_EXPLOIT_CRITICAL'
+  else if (isConfirmedExploit && sev === 'high') ruleId = 'ACTIVE_EXPLOIT_HIGH'
+  else if (isConfirmedExploit) ruleId = 'ACTIVE_DAST_MEDIUM'
   else if (sev === 'medium') ruleId = 'DEFAULT_HARDENING_MEDIUM'
 
   return {
     finding_key: String(finding.finding_key || 'UNKNOWN'),
     rule_id: ruleId,
     cvss_classification: isConfirmedExploit ? 'CONFIRMED_VULNERABILITY_CVSS' : 'HYPOTHETICAL_HARDENING_ESTIMATE',
+    scoring_approach: tierInfo.scoring_approach,
     weight_points: RISK_POLICY_222.per_finding_weights[ruleId],
     hostname: String(finding.hostname || '')
   }
 }
 
 export function computeDeterministicObservedRisk(params: {
-  findings: Array<{ finding_key?: string; severity?: string; proof_state?: string; hostname?: string }>
+  findings: Array<{ finding_key?: string; finding_category?: string; severity?: string; proof_state?: string; proof_substate?: string; hostname?: string; asset_id?: string }>
   reachableOriginsCount: number
   retrieved2xxUrlsCount: number
   executedRetestsCount: number
+  assessmentMode?: string
+  validatedAttackPathsCount?: number
+  remediatedFindingKeys?: string[]
+  assetHostnames?: string[]
 }) {
   const contributions = params.findings.map(classifyFindingRiskWeight)
   const rawHardeningSum = Number(contributions.reduce((acc, c) => acc + c.weight_points, 0).toFixed(2))
-  const hardeningScore = Number(Math.min(RISK_POLICY_222.hardening_dimension_max, rawHardeningSum).toFixed(1))
+  const origins = Math.max(0, Number(params.reachableOriginsCount) || 0)
 
-  const originTerm = Number((params.reachableOriginsCount * 0.3).toFixed(2))
-  const urlTerm = Number(Math.min(4.5, params.retrieved2xxUrlsCount * 0.03).toFixed(2))
-  const exposureScore = Number(Math.min(RISK_POLICY_222.exposure_dimension_max, originTerm + urlTerm).toFixed(1))
+  // Normalized Hardening Posture (size-invariant: divided by reachableOriginsCount * PER_ASSET_HARDENING_BASELINE)
+  const hardeningScore =
+    origins > 0
+      ? Number(
+          Math.min(
+            RISK_POLICY_222.hardening_dimension_max,
+            (rawHardeningSum / (origins * PER_ASSET_HARDENING_BASELINE)) * RISK_POLICY_222.hardening_dimension_max
+          ).toFixed(1)
+        )
+      : 0
 
-  const executedSum = Number((hardeningScore + exposureScore).toFixed(1))
-  const executedMax = RISK_POLICY_222.hardening_dimension_max + RISK_POLICY_222.exposure_dimension_max // 35.0
+  // Exposure Risk (ratio of risky origins / total reachable origins — NEVER increases when secure assets are added!)
+  const distinctRiskyHosts = new Set<string>()
+  params.findings.forEach((f, idx) => {
+    const h = String(f.hostname || f.asset_id || '').trim()
+    distinctRiskyHosts.add(h || `risky_origin_${idx === 0 ? '0' : h || '0'}`)
+  })
+  const rawRiskyCount = params.findings.length === 0 ? 0 : Math.max(1, distinctRiskyHosts.size)
+  const riskyOriginsCount = origins > 0 ? Math.min(origins, rawRiskyCount) : 0
+  const exposureScore =
+    origins > 0
+      ? Number(Math.min(RISK_POLICY_222.exposure_dimension_max, (riskyOriginsCount / origins) * RISK_POLICY_222.exposure_dimension_max).toFixed(1))
+      : 0
+
+  const isActiveMode =
+    params.assessmentMode === 'authorized_isolated_active_benchmark' || params.assessmentMode === 'active_authorized_pentest'
+
+  let exploitabilityScore: number | null = null
+  let impactScore: number | null = null
+  let threatIntelScore: number | null = null
+  let attackPathsScore: number | null = null
+
+  let executedSum = Number((hardeningScore + exposureScore).toFixed(1))
+  let executedMax = RISK_POLICY_222.hardening_dimension_max + RISK_POLICY_222.exposure_dimension_max // 35.0
+
+  if (isActiveMode) {
+    const reproCount = params.findings.filter(f => String(f.proof_state || '').toUpperCase() === 'RUNTIME_REPRODUCED').length
+    const impactCount = params.findings.filter(f => {
+      const p = String(f.proof_state || '').toUpperCase()
+      return p === 'IMPACT_VERIFIED' || p === 'CONFIRMED_ADMIN_AUTH'
+    }).length
+    const highCritRuntime = params.findings.filter(f => {
+      const s = String(f.severity || '').toLowerCase()
+      const p = String(f.proof_state || '').toUpperCase()
+      return (s === 'high' || s === 'critical') && (p === 'RUNTIME_REPRODUCED' || p === 'IMPACT_VERIFIED' || p === 'CONFIRMED_ADMIN_AUTH')
+    }).length
+    const pathsCount = Math.max(0, Number(params.validatedAttackPathsCount) || 0)
+
+    exploitabilityScore = Number(Math.min(25.0, reproCount * 4.0 + impactCount * 7.5).toFixed(1))
+    impactScore = Number(Math.min(20.0, impactCount * 8.5).toFixed(1))
+    threatIntelScore = Number(Math.min(15.0, highCritRuntime * 3.5).toFixed(1))
+    attackPathsScore = Number(Math.min(10.0, pathsCount * 5.0).toFixed(1))
+
+    executedSum = Number((hardeningScore + exposureScore + exploitabilityScore + impactScore + threatIntelScore + attackPathsScore).toFixed(1))
+    executedMax = 105.0 // All 6 technical dimensions (Business Criticality 10 pts stays Context/NOT_ASSESSED)
+  }
+
   const risk100 = Number(((executedSum / executedMax) * 100).toFixed(1))
   const risk10 = Number((risk100 / 10).toFixed(1))
+
+  // Compute deterministic Post-Retest T1 residual risk when RTEX retests actually ran
+  let t1Risk100: number | null = null
+  let t1Risk10: number | null = null
+  if (params.executedRetestsCount > 0) {
+    const remSet = new Set((params.remediatedFindingKeys || []).map(k => k.toUpperCase()))
+    const remainingFindings =
+      remSet.size > 0
+        ? params.findings.filter(f => !remSet.has(String(f.finding_key || '').toUpperCase()))
+        : []
+    const t1ActivePaths = remainingFindings.some(f => {
+      const p = String(f.proof_state || '').toUpperCase()
+      return p === 'IMPACT_VERIFIED' || p === 'RUNTIME_REPRODUCED'
+    })
+      ? Math.max(0, (params.validatedAttackPathsCount || 1) - 1)
+      : 0
+    const t1Contribs = remainingFindings.map(classifyFindingRiskWeight)
+    const t1HardRaw = Number(t1Contribs.reduce((acc, c) => acc + c.weight_points, 0).toFixed(2))
+    const t1Hard = origins > 0 ? Number(Math.min(20.0, (t1HardRaw / (origins * PER_ASSET_HARDENING_BASELINE)) * 20.0).toFixed(1)) : 0
+    const t1RiskyHosts = new Set(remainingFindings.map(f => String(f.hostname || f.asset_id || 'lab')))
+    const t1RiskyCount = remainingFindings.length === 0 ? 0 : Math.min(origins || 1, Math.max(1, t1RiskyHosts.size))
+    const t1Exp = origins > 0 ? Number(Math.min(15.0, (t1RiskyCount / origins) * 15.0).toFixed(1)) : 0
+    if (isActiveMode) {
+      const rRepro = remainingFindings.filter(f => String(f.proof_state || '').toUpperCase() === 'RUNTIME_REPRODUCED').length
+      const rImp = remainingFindings.filter(f => {
+        const p = String(f.proof_state || '').toUpperCase()
+        return p === 'IMPACT_VERIFIED' || p === 'CONFIRMED_ADMIN_AUTH'
+      }).length
+      const rHigh = remainingFindings.filter(f => {
+        const s = String(f.severity || '').toLowerCase()
+        const p = String(f.proof_state || '').toUpperCase()
+        return (s === 'high' || s === 'critical') && (p === 'RUNTIME_REPRODUCED' || p === 'IMPACT_VERIFIED')
+      }).length
+      const t1Exploit = Number(Math.min(25.0, rRepro * 4.0 + rImp * 7.5).toFixed(1))
+      const t1Impact = Number(Math.min(20.0, rImp * 8.5).toFixed(1))
+      const t1Intel = Number(Math.min(15.0, rHigh * 3.5).toFixed(1))
+      const t1Path = Number(Math.min(10.0, t1ActivePaths * 5.0).toFixed(1))
+      const t1Sum = Number((t1Hard + t1Exp + t1Exploit + t1Impact + t1Intel + t1Path).toFixed(1))
+      t1Risk100 = Number(((t1Sum / 105.0) * 100).toFixed(1))
+    } else {
+      const t1Sum = Number((t1Hard + t1Exp).toFixed(1))
+      t1Risk100 = Number(((t1Sum / 35.0) * 100).toFixed(1))
+    }
+    t1Risk10 = Number((t1Risk100 / 10).toFixed(1))
+  }
 
   const byRule = new Map<string, { rule_id: string; count: number; unit_weight: number; subtotal_points: number }>()
   for (const c of contributions) {
@@ -225,6 +460,33 @@ export function computeDeterministicObservedRisk(params: {
     byRule.set(c.rule_id, prev)
   }
 
+  // Per-asset normalized breakdown
+  const hostMap = new Map<string, { findings_count: number; hardening_points: number }>()
+  for (const h of params.assetHostnames || []) {
+    if (h) hostMap.set(h, { findings_count: 0, hardening_points: 0 })
+  }
+  for (const c of contributions) {
+    const h = c.hostname || 'unknown-origin'
+    const cur = hostMap.get(h) || { findings_count: 0, hardening_points: 0 }
+    cur.findings_count += 1
+    cur.hardening_points = Number((cur.hardening_points + c.weight_points).toFixed(2))
+    hostMap.set(h, cur)
+  }
+  const individualAssetRisk = Array.from(hostMap.entries()).map(([hostname, stat]) => {
+    const norm100 = Number(Math.min(100, (stat.hardening_points / PER_ASSET_HARDENING_BASELINE) * 100).toFixed(1))
+    const band: 'NONE_OBSERVED' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' =
+      stat.findings_count === 0 ? 'NONE_OBSERVED' : norm100 >= 75 ? 'HIGH' : norm100 >= 40 ? 'MEDIUM' : 'LOW'
+    return {
+      hostname,
+      findings_count: stat.findings_count,
+      hardening_points: stat.hardening_points,
+      normalized_risk_100: norm100,
+      risk_band: band
+    }
+  })
+  const hardenedCount = individualAssetRisk.filter(a => a.findings_count === 0).length
+  const maxAssetNorm = individualAssetRisk.length > 0 ? Math.max(...individualAssetRisk.map(a => a.normalized_risk_100)) : 0
+
   return {
     policy_version: RISK_POLICY_222.policy_version,
     policy_sha256: RISK_POLICY_SHA256,
@@ -232,21 +494,56 @@ export function computeDeterministicObservedRisk(params: {
     hardening_raw_uncapped_sum: rawHardeningSum,
     hardening_max: RISK_POLICY_222.hardening_dimension_max,
     exposure_score: exposureScore,
-    exposure_origin_term: originTerm,
-    exposure_url_term: urlTerm,
+    risky_origins_count: riskyOriginsCount,
     exposure_max: RISK_POLICY_222.exposure_dimension_max,
+    exploitability_score: exploitabilityScore,
+    impact_score: impactScore,
+    threat_intel_score: threatIntelScore,
+    attack_paths_score: attackPathsScore,
     executed_observed_sum: executedSum,
     executed_max_sum: executedMax,
     observed_scope_risk_100: risk100,
     observed_scope_risk_10: risk10,
     post_retest_t1_state: params.executedRetestsCount > 0 ? ('RETEST_VERIFIED' as const) : ('NOT_RETESTED' as const),
-    post_retest_t1_score_10: params.executedRetestsCount > 0 ? risk10 : null,
+    post_retest_t1_score_10: t1Risk10,
+    post_retest_t1_score_100: t1Risk100,
     per_finding_contributions: contributions,
     rule_aggregation_summary: Array.from(byRule.values()),
+    multi_level_risk_metrics: {
+      individual_asset_risk: individualAssetRisk,
+      application_risk: {
+        evaluated_applications: Math.max(origins, individualAssetRisk.length),
+        risky_applications: riskyOriginsCount,
+        max_application_risk_100: maxAssetNorm
+      },
+      enterprise_portfolio_risk: {
+        portfolio_risk_100: risk100,
+        max_asset_risk_100: maxAssetNorm,
+        hardened_assets_pct:
+          individualAssetRisk.length > 0 ? Number(((hardenedCount / individualAssetRisk.length) * 100).toFixed(1)) : origins > 0 && riskyOriginsCount < origins ? Number((((origins - riskyOriginsCount) / origins) * 100).toFixed(1)) : 0,
+        size_monotonicity_invariant: 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'
+      },
+      exposure_inventory: {
+        reachable_origins: origins,
+        retrieved_2xx_urls: Math.max(0, Number(params.retrieved2xxUrlsCount) || 0),
+        risky_origins: riskyOriginsCount,
+        inventory_excluded_from_risk_inflation: true
+      },
+      assessment_coverage: {
+        assessment_mode: params.assessmentMode || 'limited_non_intrusive_http_tls',
+        executed_dimensions_count: isActiveMode ? 6 : 2,
+        untested_dimensions_count: isActiveMode ? 1 : 5
+      },
+      business_adjusted_risk: {
+        status: 'NOT_ASSESSED',
+        score: null,
+        note: 'No business criticality weighting provided; kept strictly separate from technical risk.'
+      }
+    } as MultiLevelRiskMetrics,
     formula_disclosure: {
-      hardening: `${RISK_POLICY_222.hardening_formula} => min(20.0, ${rawHardeningSum}) = ${hardeningScore}/20.0`,
-      exposure: `${RISK_POLICY_222.exposure_formula} => min(15.0, ${params.reachableOriginsCount}*0.30 [${originTerm}] + min(4.5, ${params.retrieved2xxUrlsCount}*0.03 [${urlTerm}])) = ${exposureScore}/15.0`,
-      normalization: `(${executedSum} / ${executedMax}) * 100 = ${risk100}/100 (${risk10}/10) within executed non-intrusive scope only`
+      hardening: `${RISK_POLICY_222.hardening_formula} => min(20.0, (${rawHardeningSum} / (${Math.max(1, origins)} * ${PER_ASSET_HARDENING_BASELINE})) * 20.0) = ${hardeningScore}/20.0`,
+      exposure: `${RISK_POLICY_222.exposure_formula} => min(15.0, (${riskyOriginsCount} / ${Math.max(1, origins)}) * 15.0) = ${exposureScore}/15.0 [Inventory: ${origins} origins, ${params.retrieved2xxUrlsCount} HTTP 2xx URLs]`,
+      normalization: `(${executedSum} / ${executedMax}) * 100 = ${risk100}/100 (${risk10}/10) within ${isActiveMode ? 'authorized isolated active scope' : 'executed non-intrusive scope only'}${t1Risk10 !== null ? ` | Post-Retest T1 Residual = ${t1Risk100}/100 (${t1Risk10}/10)` : ''}`
     }
   }
 }
@@ -308,11 +605,14 @@ function buildUnknownSevenDimensions(reasonPrefix: string): CanonicalRiskDimensi
 export function evaluateCanonicalRiskProfile(params: {
   scanId: number
   verifiedObservationsCount: number
-  findings: Array<{ finding_key?: string; severity?: string; proof_state?: string; hostname?: string }>
+  findings: Array<{ finding_key?: string; finding_category?: string; severity?: string; proof_state?: string; proof_substate?: string; hostname?: string; asset_id?: string }>
   reachableOriginsCount: number
   retrieved2xxUrlsCount: number
   executedRetestsCount: number
   assessmentMode?: string
+  validatedAttackPathsCount?: number
+  remediatedFindingKeys?: string[]
+  assetHostnames?: string[]
 }): CanonicalRiskEvaluationResult {
   // Guard 1: Reject missing or default scan_id <= 0 (AT-002 / AT-009 / AT-010 / AT-011)
   if (!Number.isFinite(params.scanId) || params.scanId <= 0) {
@@ -330,7 +630,9 @@ export function evaluateCanonicalRiskProfile(params: {
       overall_security_posture: 'INVALID_ASSESSMENT (MISSING OR DEFAULT SCAN ID)',
       post_retest_t1_state: 'NOT_RETESTED',
       verified_t1_risk_index_10: null,
+      verified_t1_risk_index_100: null,
       deterministic_formula_disclosure: null,
+      multi_level_risk_metrics: null,
       rule_aggregation_summary: [],
       per_finding_contributions: [],
       risk_dimensions_breakdown: dims
@@ -353,7 +655,9 @@ export function evaluateCanonicalRiskProfile(params: {
       overall_security_posture: 'UNDETERMINED (INSUFFICIENT EVIDENCE — 0 VERIFIED OBSERVATIONS)',
       post_retest_t1_state: 'NOT_RETESTED',
       verified_t1_risk_index_10: null,
+      verified_t1_risk_index_100: null,
       deterministic_formula_disclosure: null,
+      multi_level_risk_metrics: null,
       rule_aggregation_summary: [],
       per_finding_contributions: [],
       risk_dimensions_breakdown: dims
@@ -364,27 +668,37 @@ export function evaluateCanonicalRiskProfile(params: {
     findings: params.findings,
     reachableOriginsCount: params.reachableOriginsCount,
     retrieved2xxUrlsCount: params.retrieved2xxUrlsCount,
-    executedRetestsCount: params.executedRetestsCount
+    executedRetestsCount: params.executedRetestsCount,
+    assessmentMode: params.assessmentMode,
+    validatedAttackPathsCount: params.validatedAttackPathsCount,
+    remediatedFindingKeys: params.remediatedFindingKeys,
+    assetHostnames: params.assetHostnames
   })
 
   const medCount = params.findings.filter(f => String(f.severity || '').toLowerCase() === 'medium').length
   const lowCount = params.findings.filter(f => String(f.severity || '').toLowerCase() === 'low').length
   const hardeningState = params.findings.length > 0 ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED'
+  const isActiveMode =
+    params.assessmentMode === 'authorized_isolated_active_benchmark' || params.assessmentMode === 'active_authorized_pentest'
 
   const dims: CanonicalRiskDimension[] = [
     {
       dimension: 'Confirmed Exploitability',
-      state: 'NOT_TESTED',
-      score: null,
+      state: isActiveMode ? (detRisk.exploitability_score ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED') : 'NOT_TESTED',
+      score: detRisk.exploitability_score,
       max_score: 25.0,
-      rationale: 'NOT_TESTED — Active exploitation & DAST engines (EVE, OWASP ZAP, Nuclei) did not execute. Unknown risk is NOT scored as zero.'
+      rationale: isActiveMode
+        ? `Evaluated via OWASP ZAP DAST + TrePath EVE bounded verification (${detRisk.exploitability_score}/25.0).`
+        : 'NOT_TESTED — Active exploitation & DAST engines (EVE, OWASP ZAP, Nuclei) did not execute. Unknown risk is NOT scored as zero.'
     },
     {
       dimension: 'Verified Technical Impact',
-      state: 'NOT_TESTED',
-      score: null,
+      state: isActiveMode ? (detRisk.impact_score ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED') : 'NOT_TESTED',
+      score: detRisk.impact_score,
       max_score: 20.0,
-      rationale: 'NOT_TESTED — Post-exploitation & impact validation (PEVE, EVE) did not execute. Hardening gaps are scored separately below.'
+      rationale: isActiveMode
+        ? `Evaluated via bounded EVE/PEVE non-destructive impact proofs (${detRisk.impact_score}/20.0).`
+        : 'NOT_TESTED — Post-exploitation & impact validation (PEVE, EVE) did not execute. Hardening gaps are scored separately below.'
     },
     {
       dimension: 'Observed Hardening & Transport Posture',
@@ -398,27 +712,33 @@ export function evaluateCanonicalRiskProfile(params: {
     },
     {
       dimension: 'Observed Web/TLS Surface Exposure',
-      state: params.reachableOriginsCount > 0 ? 'CONFIRMED_RISK' : 'UNKNOWN',
+      state: params.reachableOriginsCount > 0 ? (detRisk.exposure_score > 0 ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED') : 'UNKNOWN',
       score: params.reachableOriginsCount > 0 ? detRisk.exposure_score : null,
       max_score: 15.0,
       rationale:
         params.reachableOriginsCount > 0
-          ? `${detRisk.formula_disclosure.exposure}. Non-HTTP TCP/UDP port surface is NOT_TESTED (Nmap not executed).`
+          ? `${detRisk.formula_disclosure.exposure}.${isActiveMode ? '' : ' Non-HTTP TCP/UDP port surface is NOT_TESTED (Nmap not executed).'}`
           : 'UNKNOWN — 0 reachable origins observed during HTTP/TLS execution.'
     },
     {
       dimension: 'Applicable Threat Intelligence (CVEs/KEVs)',
-      state: 'NOT_TESTED',
-      score: null,
+      state: isActiveMode ? (detRisk.threat_intel_score ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED') : 'NOT_TESTED',
+      score: detRisk.threat_intel_score,
       max_score: 15.0,
-      rationale: 'NOT_TESTED — Active service fingerprinting (Nmap) and CVE template validation (Nuclei) did not execute.'
+      rationale: isActiveMode
+        ? `Evaluated via Nmap service version discovery + Nuclei YAML + OpenVAS NVT (${detRisk.threat_intel_score}/15.0).`
+        : 'NOT_TESTED — Active service fingerprinting (Nmap) and CVE template validation (Nuclei) did not execute.'
     },
     {
       dimension: 'Evidence-Backed Attack Paths',
-      state: 'INSUFFICIENT_EVIDENCE',
-      score: null,
+      state: isActiveMode
+        ? (detRisk.attack_paths_score ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED')
+        : 'INSUFFICIENT_EVIDENCE',
+      score: detRisk.attack_paths_score,
       max_score: 10.0,
-      rationale: 'INSUFFICIENT_EVIDENCE — 0 validated attack paths and 0 correlated exposure clusters supported by non-intrusive observations.'
+      rationale: isActiveMode
+        ? `${params.validatedAttackPathsCount || 0} evidence-backed attack path(s) validated in isolated benchmark (${detRisk.attack_paths_score}/10.0).`
+        : 'INSUFFICIENT_EVIDENCE — 0 validated attack paths and 0 correlated exposure clusters supported by non-intrusive observations.'
     },
     {
       dimension: 'Asset Business Criticality (Context)',
@@ -430,7 +750,7 @@ export function evaluateCanonicalRiskProfile(params: {
   ]
 
   return {
-    status: 'EVALUATED_LIMITED_SCOPE',
+    status: isActiveMode ? 'EVALUATED_ACTIVE_SCOPED' : 'EVALUATED_LIMITED_SCOPE',
     risk_policy_version: detRisk.policy_version,
     risk_policy_sha256: detRisk.policy_sha256,
     total_dimension_max: RISK_POLICY_222.total_dimension_max,
@@ -439,10 +759,14 @@ export function evaluateCanonicalRiskProfile(params: {
     observed_scope_risk_raw_sum: detRisk.executed_observed_sum,
     observed_scope_risk_max_sum: detRisk.executed_max_sum,
     untested_dimensions_count: dims.filter(d => d.score === null).length,
-    overall_security_posture: 'UNDETERMINED (INSUFFICIENT ASSESSMENT COVERAGE)',
+    overall_security_posture: isActiveMode
+      ? 'EVALUATED_AUTHORIZED_ISOLATED_ACTIVE_BENCHMARK'
+      : 'UNDETERMINED (INSUFFICIENT ASSESSMENT COVERAGE)',
     post_retest_t1_state: detRisk.post_retest_t1_state,
     verified_t1_risk_index_10: detRisk.post_retest_t1_score_10,
+    verified_t1_risk_index_100: detRisk.post_retest_t1_score_100,
     deterministic_formula_disclosure: detRisk.formula_disclosure,
+    multi_level_risk_metrics: detRisk.multi_level_risk_metrics,
     rule_aggregation_summary: detRisk.rule_aggregation_summary,
     per_finding_contributions: detRisk.per_finding_contributions,
     risk_dimensions_breakdown: dims

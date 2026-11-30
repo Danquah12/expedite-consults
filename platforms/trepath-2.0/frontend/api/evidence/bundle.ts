@@ -1,7 +1,8 @@
 import { readPrivateText, listPrivatePrefix } from '../../src/blobStore.js'
+import { TREPATH_BUILD_MANIFEST } from '../../src/buildManifest.js'
 
 /**
- * TrePath 2.22.0 — Detached Cryptographic Evidence Bundle Download API (P0-16 / TP222-AT-014 & TP222-AT-015)
+ * TrePath — Detached Cryptographic Evidence Bundle Download API (P0-16 / TP222-AT-014 & TP222-AT-015)
  * Allows external independent auditors to download:
  *   - scan-<id>-evidence.bundle.json
  *   - scan-<id>-ed25519-pub.pem
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
     )
     return Response.json(
       {
-        schema: 'TrePath-DetachedBundleDirectory-v2.22.0',
+        schema: `TrePath-DetachedBundleDirectory-v${TREPATH_BUILD_MANIFEST.platform_version}`,
         available_scan_ids: scanIds,
         usage: 'GET /api/evidence/bundle?scan_id=<id>&file=bundle|pubkey|sig|metadata'
       },

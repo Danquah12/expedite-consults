@@ -60,8 +60,13 @@ export interface PersistentAssessmentRecord {
   endpoint_execution_inventory?: unknown[]
   target_dispositions?: unknown[]
   control_matrix?: unknown[]
+  endpoint_control_observations?: unknown[]
+  origin_endpoint_drift?: unknown[]
   control_disposition_counts?: Record<string, number>
   untrusted_content_signals?: unknown[]
+  benchmark_accuracy?: Record<string, unknown> | null
+  raw_scanner_process_logs?: unknown[]
+  retest_executions?: unknown[]
   assets?: unknown[]
   endpoints?: unknown[]
   findings?: unknown[]
@@ -244,8 +249,13 @@ export async function saveCompletedAssessmentRecord(params: {
     endpoint_execution_inventory: params.payload.endpoint_execution_inventory,
     target_dispositions: params.payload.target_dispositions,
     control_matrix: params.payload.control_matrix,
+    endpoint_control_observations: params.payload.endpoint_control_observations,
+    origin_endpoint_drift: params.payload.origin_endpoint_drift,
     control_disposition_counts: params.payload.control_disposition_counts,
     untrusted_content_signals: params.payload.untrusted_content_signals,
+    benchmark_accuracy: params.payload.benchmark_accuracy,
+    raw_scanner_process_logs: params.payload.raw_scanner_process_logs,
+    retest_executions: params.payload.retest_executions,
     assets: assetsArr,
     endpoints: params.payload.endpoints,
     findings: params.payload.findings,

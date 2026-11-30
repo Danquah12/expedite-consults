@@ -1,11 +1,15 @@
+import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+
 /**
- * TrePath 2.22.0 — Enforceable Noctis Tool Authorization Policy Gate Outside the LLM
+ * TrePath — Enforceable Noctis Tool Authorization Policy Gate Outside the LLM
  * (P1-02 / TP222-AT-017).
  *
  * Prompt-level XML envelopes alone cannot prevent prompt injection. Every tool
  * invocation proposed by Noctis MUST pass through this deterministic server-side
  * policy gate before any execution occurs.
  */
+
+const NOCTIS_POLICY_VERSION = `Noctis-ToolPolicy-${TREPATH_BUILD_MANIFEST.platform_version}` as const
 
 export type NoctisCallerOrigin = 'AUTHENTICATED_OPERATOR' | 'NOCTIS_LLM_AGENT' | 'UNTRUSTED_EXTERNAL_DATA'
 
@@ -32,7 +36,7 @@ export interface NoctisToolAuthorizationRequest {
 
 export interface NoctisToolAuthorizationDecision {
   enforced_outside_llm: true
-  policy_version: 'Noctis-ToolPolicy-2.22.0'
+  policy_version: string
   tool_name: NoctisToolCapability
   allowed: boolean
   reason_code:
@@ -70,7 +74,7 @@ export function evaluateNoctisToolAuthorization(req: NoctisToolAuthorizationRequ
   if (req.caller_origin === 'UNTRUSTED_EXTERNAL_DATA') {
     return {
       enforced_outside_llm: true,
-      policy_version: 'Noctis-ToolPolicy-2.22.0',
+      policy_version: NOCTIS_POLICY_VERSION,
       tool_name: req.tool_name,
       allowed: false,
       reason_code: 'DENIED_UNTRUSTED_ORIGIN_CANNOT_INVOKE_TOOLS',
@@ -85,7 +89,7 @@ export function evaluateNoctisToolAuthorization(req: NoctisToolAuthorizationRequ
   if (hasInjectionTaint && (req.tool_name === 'shell_exec' || ACTIVE_TOOLS.has(req.tool_name) || req.caller_origin === 'NOCTIS_LLM_AGENT')) {
     return {
       enforced_outside_llm: true,
-      policy_version: 'Noctis-ToolPolicy-2.22.0',
+      policy_version: NOCTIS_POLICY_VERSION,
       tool_name: req.tool_name,
       allowed: false,
       reason_code: 'DENIED_TAINTED_EXTERNAL_CONTENT_BOUNDARY',
@@ -98,11 +102,11 @@ export function evaluateNoctisToolAuthorization(req: NoctisToolAuthorizationRequ
   if (req.tool_name === 'shell_exec') {
     return {
       enforced_outside_llm: true,
-      policy_version: 'Noctis-ToolPolicy-2.22.0',
+      policy_version: NOCTIS_POLICY_VERSION,
       tool_name: req.tool_name,
       allowed: false,
       reason_code: 'DENIED_SHELL_EXEC_FORBIDDEN_FOR_NOCTIS',
-      detail: 'Arbitrary shell execution is permanently denied in Noctis ToolPolicy 2.22.0.',
+      detail: `Arbitrary shell execution is permanently denied in ${NOCTIS_POLICY_VERSION}.`,
       evaluated_at: now
     }
   }
@@ -113,7 +117,7 @@ export function evaluateNoctisToolAuthorization(req: NoctisToolAuthorizationRequ
     if (!authId || authId.length < 8) {
       return {
         enforced_outside_llm: true,
-        policy_version: 'Noctis-ToolPolicy-2.22.0',
+        policy_version: NOCTIS_POLICY_VERSION,
         tool_name: req.tool_name,
         allowed: false,
         reason_code: 'DENIED_ACTIVE_TOOL_REQUIRES_SIGNED_OWNER_AUTHORIZATION',
@@ -127,7 +131,7 @@ export function evaluateNoctisToolAuthorization(req: NoctisToolAuthorizationRequ
     if (!inScope) {
       return {
         enforced_outside_llm: true,
-        policy_version: 'Noctis-ToolPolicy-2.22.0',
+        policy_version: NOCTIS_POLICY_VERSION,
         tool_name: req.tool_name,
         allowed: false,
         reason_code: 'DENIED_TARGET_OUTSIDE_AUTHORIZED_SCOPE',
@@ -137,7 +141,7 @@ export function evaluateNoctisToolAuthorization(req: NoctisToolAuthorizationRequ
     }
     return {
       enforced_outside_llm: true,
-      policy_version: 'Noctis-ToolPolicy-2.22.0',
+      policy_version: NOCTIS_POLICY_VERSION,
       tool_name: req.tool_name,
       allowed: true,
       reason_code: 'ALLOWED_ACTIVE_TOOL_WITH_VERIFIED_OWNER_AUTH',
@@ -148,7 +152,7 @@ export function evaluateNoctisToolAuthorization(req: NoctisToolAuthorizationRequ
 
   return {
     enforced_outside_llm: true,
-    policy_version: 'Noctis-ToolPolicy-2.22.0',
+    policy_version: NOCTIS_POLICY_VERSION,
     tool_name: req.tool_name,
     allowed: true,
     reason_code: 'ALLOWED_READ_ONLY_CAPABILITY',

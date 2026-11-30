@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       test_id: 'TP222-AT-001',
       requirement: 'Cloud workers remain available without a local workstation',
       status: workerStatus?.workstation_dependency === false && (daemonsOnline > 0 || snapshotReady) ? 'PASS' : 'LIMITED_PASS',
-      evidence: `workstation_dependency=${workerStatus?.workstation_dependency}; cloud_daemons_online=${daemonsOnline}; firecracker_snapshot=${snapshotId || 'NONE'} (Nmap 7.98, Nuclei v3.11.1, httpx v1.12.0, OWASP ZAP v2.17.0, openvas-nasl 23.38.1, EVE 2.22.0).`
+      evidence: `workstation_dependency=${workerStatus?.workstation_dependency}; cloud_daemons_online=${daemonsOnline}; firecracker_snapshot=${snapshotId || 'NONE'} (Nmap 7.98, Nuclei v3.11.1, httpx v1.12.0, OWASP ZAP v2.17.0, openvas-nasl 23.38.1, EVE ${TREPATH_BUILD_MANIFEST.platform_version}).`
     })
 
     // 2. Run real live scans against Expedite Consults Ltd benchmark fixtures
@@ -399,7 +399,7 @@ export async function GET(request: Request) {
 
     return Response.json(
       {
-        suite: 'TrePath 2.23.0 Mandatory Acceptance Test Suite (TP222-AT-001..TP222-AT-020)',
+        suite: `TrePath ${TREPATH_BUILD_MANIFEST.platform_version} Mandatory Acceptance Test Suite (TP222-AT-001..TP222-AT-020)`,
         release_id: TREPATH_BUILD_MANIFEST.release_id,
         build_identifier: TREPATH_BUILD_MANIFEST.build_identifier,
         executed_at: startedAt,

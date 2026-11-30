@@ -1,5 +1,7 @@
+import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+
 /**
- * TrePath 2.23.0 — Canonical Seven-Engine Capability Registry & Execution-State Model
+ * TrePath — Canonical Seven-Engine Capability Registry & Execution-State Model
  * (TP222-CRITICAL-002, TP222-CRITICAL-006 / AT-007, AT-008, AT-017).
  *
  * Enforces strict separation between:
@@ -61,21 +63,21 @@ export interface CanonicalEngineSpec {
 export const CANONICAL_SEVEN_ENGINE_REGISTRY: readonly CanonicalEngineSpec[] = [
   {
     engine_id: 'ENG-HTTP-SEMANTIC',
-    sensor_engine: 'TrePath Cloud Semantic HTTP Engine 2.23.0',
+    sensor_engine: `TrePath Cloud Semantic HTTP Engine ${TREPATH_BUILD_MANIFEST.platform_version}`,
     category: 'NON_INTRUSIVE',
     is_active_scanner: false,
     execution_layer: 'cloud_fluid_compute',
-    binary_name: 'node-http-semantic-2.23.0',
+    binary_name: `node-http-semantic-${TREPATH_BUILD_MANIFEST.platform_version}`,
     description: 'Full-header semantic CSP, HSTS, Clickjacking, nosniff, CORS, and cookie analysis'
   },
   {
     engine_id: 'ENG-TLS-DEEP',
-    sensor_engine: 'TrePath Raw-Wire Deep TLS/X.509 Auditor 2.23.0',
+    sensor_engine: `TrePath Raw-Wire TLS/X.509 Configuration Auditor ${TREPATH_BUILD_MANIFEST.platform_version}`,
     category: 'NON_INTRUSIVE_HANDSHAKE',
     is_active_scanner: false,
     execution_layer: 'cloud_fluid_compute',
-    binary_name: 'node-raw-tls-wire-2.23.0',
-    description: 'X.509 chain trust, hostname match, certificate validity, and raw TCP TLSv1.0/1.1 ClientHello server-rejection verification'
+    binary_name: `node-raw-tls-wire-${TREPATH_BUILD_MANIFEST.platform_version}`,
+    description: 'TLS 1.0–1.3 protocol matrix, weak cipher probes, X.509 chain/key-strength inspection, OCSP/SCT checks, and raw TCP ClientHello server-rejection verification'
   },
   {
     engine_id: 'ENG-NMAP',
@@ -106,7 +108,7 @@ export const CANONICAL_SEVEN_ENGINE_REGISTRY: readonly CanonicalEngineSpec[] = [
   },
   {
     engine_id: 'ENG-EVE',
-    sensor_engine: 'TrePath EVE 2.23.0 Bounded Exploitation Verifier',
+    sensor_engine: `TrePath EVE ${TREPATH_BUILD_MANIFEST.platform_version} Bounded Exploitation Verifier`,
     category: 'ACTIVE_EXPLOITATION',
     is_active_scanner: true,
     execution_layer: 'isolated_cloud_worker',

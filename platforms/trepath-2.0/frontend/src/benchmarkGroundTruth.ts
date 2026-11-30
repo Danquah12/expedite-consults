@@ -1,24 +1,28 @@
+import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+
 /**
- * TrePath 2.22.0 — Independent Benchmark Ground Truth Specification (P0-09, P0-10 / TP222-AT-007, TP222-AT-008).
+ * TrePath — Independent Benchmark Ground Truth Specification
+ * (P0-09, P0-10, P1-06, P1-10 / TP222-AT-007, TP222-AT-008, TP224-AT-015).
  */
 
 export const BENCHMARK_GROUND_TRUTH = {
-  schema: 'TrePath-BenchmarkGroundTruth-v2.22.0',
+  schema: `TrePath-BenchmarkGroundTruth-v${TREPATH_BUILD_MANIFEST.platform_version}`,
   owner_organization: 'Expedite Consults Ltd',
   authorization_policy: 'ISOLATED_FIRECRACKER_LOOPBACK_ONLY_AUTHORIZED_BY_SYSTEM_OWNER',
   network_isolation: 'Vercel Sandbox Firecracker microVM with networkPolicy=deny-all (zero external egress)',
   lab_services: [
-    { port: 8080, protocol: 'tcp', service: 'http', description: 'TrePath Authorized Multi-Control Benchmark App (Python HTTP + SQLite)' },
-    { port: 8081, protocol: 'tcp', service: 'http', description: 'TrePath Hardened Reference Control Service (True-Negative Baseline)' }
+    { port: 8080, protocol: 'tcp', service: 'http', description: 'TrePath Authorized Multi-Control Vulnerable App (Python HTTP + SQLite)' },
+    { port: 8081, protocol: 'tcp', service: 'http', description: 'TrePath Hardened Reference Control Service (True-Negative Baseline)' },
+    { port: 8443, protocol: 'tcp', service: 'https', description: 'TrePath Local Loopback TLS 1.2/1.3 Service (RSA-2048 Ephemeral Lab Cert)' }
   ],
   expected_true_positives: [
     {
       gt_id: 'GT-TP-001',
-      title: 'Open HTTP Benchmark Service Ports Discovered (8080/tcp, 8081/tcp)',
+      title: 'Open Benchmark Service Ports Discovered (8080/tcp, 8081/tcp, 8443/tcp)',
       cwe_id: 'CWE-200',
       category: 'NETWORK_SERVICE_DISCOVERY',
       expected_engine: 'ENG-NMAP',
-      endpoint: '127.0.0.1:8080,8081',
+      endpoint: '127.0.0.1:8080,8081,8443',
       severity: 'info'
     },
     {
@@ -71,20 +75,43 @@ export const BENCHMARK_GROUND_TRUTH = {
     {
       gt_id: 'GT-TN-001',
       title: 'Hardened Parameterized Orders API Rejecting Unauthenticated Access (HTTP 401)',
+      expected_engine: 'ENG-EVE',
+      category: 'INJECTION_VALIDATION',
       endpoint: 'http://127.0.0.1:8081/api/orders',
       expected_result: 'NO_DEFECT_CONFIRMED'
     },
     {
       gt_id: 'GT-TN-002',
       title: 'Hardened Admin Export Requiring Privileged Role Token (HTTP 403)',
+      expected_engine: 'ENG-EVE',
+      category: 'BROKEN_ACCESS_CONTROL',
       endpoint: 'http://127.0.0.1:8081/api/admin/ledger-export',
       expected_result: 'NO_DEFECT_CONFIRMED'
     },
     {
       gt_id: 'GT-TN-003',
       title: 'Hardened Response Emitting Strict CSP, HSTS, XFO=DENY, nosniff',
+      expected_engine: 'ENG-HTTP-SEMANTIC',
+      category: 'WEB_DAST_HEADER_AND_REFLECTION',
       endpoint: 'http://127.0.0.1:8081/health',
       expected_result: 'NO_DEFECT_CONFIRMED'
+    },
+    {
+      gt_id: 'GT-TN-004',
+      title: 'Hardened Server Does Not Expose /.env File (HTTP 404 / 0 Nuclei Matches)',
+      expected_engine: 'ENG-NUCLEI',
+      category: 'SENSITIVE_CONFIG_EXPOSURE',
+      endpoint: 'http://127.0.0.1:8081/.env',
+      expected_result: 'NO_DEFECT_CONFIRMED'
+    },
+    {
+      gt_id: 'GT-TN-005',
+      title: 'Hardened Server Does Not Expose /debug/config Endpoint (HTTP 404 / 0 OpenVAS Matches)',
+      expected_engine: 'ENG-OPENVAS',
+      category: 'DEBUG_EXPOSURE',
+      endpoint: 'http://127.0.0.1:8081/debug/config',
+      expected_result: 'NO_DEFECT_CONFIRMED'
     }
-  ]
+  ],
+  rtex_remediation_targets: ['GT-TP-002', 'GT-TP-004', 'GT-TP-005']
 } as const

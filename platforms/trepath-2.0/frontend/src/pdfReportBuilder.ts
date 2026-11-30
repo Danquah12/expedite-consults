@@ -1,5 +1,5 @@
 /**
- * TrePath 2.23.0 (TP223.0) — Evidence-Backed Multi-Page PDF Report Builder,
+ * TrePath 2.24.0 (TP224.0) — Evidence-Backed Multi-Page PDF Report Builder,
  * Deterministic RiskEngine, Scan-Isolated AttackGraph, Diagnostic Telemetry,
  * and 25-Gate Fail-Closed Validator.
  */
@@ -7,6 +7,7 @@
 import { BANNED_FIXTURE_MARKERS, LEGACY_CONTRADICTION_MARKERS, TREPATH_BUILD_MANIFEST } from './buildManifest.js'
 import { verifyCvssScoreMatchesVector } from './cvss31.js'
 import {
+  classifyEvidenceScoringTier,
   evaluateCanonicalRiskProfile,
   RISK_POLICY_222,
   RISK_POLICY_SHA256
@@ -743,6 +744,11 @@ export interface ClientPdfBuildParams {
   targetDispositions?: any[]
   controlMatrix?: any[]
   tlsHandshakeTranscripts?: any[]
+  endpointControlObservations?: any[]
+  originEndpointDrift?: any[]
+  xtrikeRecords?: any[]
+  rawScannerProcessLogs?: any[]
+  benchmarkAccuracy?: any
   targetCompositionSummary?: any
   untrustedContentSignals?: any[]
   cryptographicEvidence?: any
@@ -750,6 +756,23 @@ export interface ClientPdfBuildParams {
   authorizationStatus?: string
   diagnosticEvents?: DiagnosticEvent[]
   requestedTargetsCount?: number
+}
+
+function detectVersionContradictions(texts: string[]): string[] {
+  const expected = TREPATH_BUILD_MANIFEST.platform_version
+  const rx = /(?:TrePath(?:\s+EVE)?|Semantic HTTP(?: Header)? Engine|Raw-Wire[^0-9\n]{0,35}Auditor|RiskEngine|TrePath-RiskPolicy-)\s*v?(2\.\d+\.\d+)/gi
+  const mismatches = new Set<string>()
+  for (const t of texts) {
+    if (!t) continue
+    let m: RegExpExecArray | null
+    rx.lastIndex = 0
+    while ((m = rx.exec(t)) !== null) {
+      if (m[1] && m[1] !== expected) {
+        mismatches.add(`${m[0]} (expected ${expected})`)
+      }
+    }
+  }
+  return Array.from(mismatches)
 }
 
 export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
@@ -775,6 +798,11 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     targetDispositions = [],
     controlMatrix = [],
     tlsHandshakeTranscripts = [],
+    endpointControlObservations = [],
+    originEndpointDrift = [],
+    xtrikeRecords = [],
+    rawScannerProcessLogs = [],
+    benchmarkAccuracy = null,
     targetCompositionSummary = null,
     untrustedContentSignals = [],
     cryptographicEvidence = null,
@@ -1080,6 +1108,15 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     .filter(s => isEngineRecordVerifiedExecuted(s))
     .map(s => s.job_id)
 
+  const preRenderVersionMismatches = detectVersionContradictions([
+    JSON.stringify(effectiveSensorLedger),
+    JSON.stringify(scannerHealthCoverage),
+    JSON.stringify(reconItems),
+    JSON.stringify(params.diagnosticEvents || []),
+    String(riskPolicyVersion || ''),
+    String(scan?.build_identifier || '')
+  ])
+
   const gates: ReleaseGateResult[] = [
     {
       gate_id: 'RISK-001',
@@ -1093,13 +1130,13 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'CVSS-002',
-      domain: 'Deterministic CVSS v3.1 Math Verification',
+      domain: 'Deterministic CVSS v3.1 & Evidence-Tier Separation',
       status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allCvssAligned ? 'PASS' : 'FAIL',
       detail:
         consolidatedSec.length === 0
           ? 'NOT_APPLICABLE: 0 confirmed security findings present for CVSS vector verification.'
           : allCvssAligned
-          ? `${consolidatedSec.length}/${consolidatedSec.length} findings verified via independent FIRST.org CVSS v3.1 vector recomputation (0 mathematical discrepancies).`
+          ? `${consolidatedSec.length}/${consolidatedSec.length} findings verified via independent FIRST.org CVSS v3.1 math + 5-tier separation (Hardening Severity isolated from Evidence-Supported Vulnerability CVSS).`
           : `CVSS math failure on ${cvssMismatches.length} finding(s): ${cvssMismatches.slice(0, 3).join('; ')}`,
       blocking: true
     },
@@ -1222,7 +1259,9 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       status: riskDimCheckOk ? 'PASS' : 'FAIL',
       detail:
         risk100 !== null
-          ? '0 exploitability/impact points awarded without demonstrated exploitation; untested dimensions explicitly marked NOT_TESTED (Overall Posture: UNDETERMINED).'
+          ? proofCounts.IMPACT + proofCounts.REPRO > 0
+            ? `${proofCounts.IMPACT + proofCounts.REPRO} verified exploit/impact finding(s) traced to Firecracker artifacts.`
+            : '0 exploitability/impact points awarded without demonstrated exploitation; untested dimensions explicitly marked NOT_TESTED (Overall Posture: UNDETERMINED).'
           : 'FAIL: Risk calculation returned N/A (null) due to 0 verified observations; unknown dimensions explicitly preserved without 0/100 score fabrication.',
       blocking: true
     },
@@ -1288,8 +1327,11 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     {
       gate_id: 'VERSION-022',
       domain: 'Engine & Report Version Reconciliation',
-      status: 'PASS',
-      detail: `Unified manifest: ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.build_identifier}) | Policy ${riskPolicyVersion} (SHA-256: ${riskPolicySha256.slice(0, 12)}...).`,
+      status: preRenderVersionMismatches.length === 0 ? 'PASS' : 'FAIL',
+      detail:
+        preRenderVersionMismatches.length === 0
+          ? `Unified manifest: ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.build_identifier}) | Policy ${riskPolicyVersion} (SHA-256: ${riskPolicySha256.slice(0, 12)}...).`
+          : `FAIL: Version contradiction detected against ${TREPATH_BUILD_MANIFEST.platform_version}: ${preRenderVersionMismatches.slice(0, 3).join('; ')}`,
       blocking: true
     },
     {
@@ -1424,7 +1466,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       : 'NOT_RETESTED (0 Executed RTEX Retests; Baseline T0 Observed Risk = N/A)'
   const coverRiskStr =
     risk100 !== null && rawTechSum !== null && maxTechSum !== null
-      ? `${rawTechSum} / ${maxTechSum} (${risk100} / 100 | ${risk10} / 10 within non-intrusive scope; Policy: ${riskPolicyVersion})`
+      ? `${rawTechSum} / ${maxTechSum} (${risk100} / 100 | ${risk10} / 10 ${isLimitedPassive ? 'within non-intrusive scope' : 'within authorized isolated active scope'}; Policy: ${riskPolicyVersion})`
       : `N/A (INSUFFICIENT EVIDENCE - 0 Verified Observations; Policy: ${riskPolicyVersion} SHA-256: ${riskPolicySha256.slice(0, 12)}...)`
 
   elements.push({
@@ -1449,8 +1491,12 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ['Finding & Control Reconciliation', `${consolidatedSec.length} Findings + ${reconItems.length} Recon + ${scannerHealthCoverage.length} Health + ${mergedDiagnosticEvents.length} Diagnostics | Controls: ${ctrlDisp.CONTROL_PRESENT} PRESENT, ${ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED} TLS_PARTIAL, ${ctrlDisp.CONTROL_GAP_CONFIRMED} GAP, ${ctrlDisp.CONTROL_WEAK_CONFIRMED} WEAK, ${ctrlDisp.CONTROL_MISCONFIGURED} MISCONFIG, ${ctrlDisp.NOT_APPLICABLE} N/A (Total=${ctrlDisp.TOTAL_CHECKS})`],
       ['Cryptographic Trust Anchor', hasRealCryptoManifest ? `Scan #${scanId} | Key: ${cryptographicEvidence.signing_key_id || 'EPHEMERAL'} | SHA-256: ${cryptographicEvidence.canonical_manifest_sha256.slice(0, 24)}...` : 'NO DETACHED CRYPTOGRAPHIC BUNDLE SUPPLIED (CRYPTO-007 FAIL)'],
       [
-        '25-Gate Release Evaluation',
-        `PASS=${gateSummary.passed} | LIMITED=${gateSummary.limited_pass} | PENDING=${gateSummary.pending}${gateSummary.not_applicable ? ` | N/A=${gateSummary.not_applicable}` : ''}${gateSummary.not_exercised ? ` | NOT_EXERCISED=${gateSummary.not_exercised}` : ''} | FAIL=${gateSummary.failed} (of 25 Mandatory Gates)`
+        '25-Gate Automated Check (Self-Evaluated)',
+        `PASS=${gateSummary.passed} | LIMITED=${gateSummary.limited_pass} | PENDING=${gateSummary.pending}${gateSummary.not_applicable ? ` | N/A=${gateSummary.not_applicable}` : ''}${gateSummary.not_exercised ? ` | NOT_EXERCISED=${gateSummary.not_exercised}` : ''} | FAIL=${gateSummary.failed} (of 25 Gates; self-evaluated by TrePath)`
+      ],
+      [
+        'Independent Third-Party Audit Status',
+        hasRealCryptoManifest ? 'PENDING_EXTERNAL_AUDIT (Self-evaluation is NOT independent third-party attestation)' : 'BLOCKED (Cryptographic bundle missing)'
       ]
     ],
     attestation: `Prepared by ${TREPATH_BUILD_MANIFEST.developer} | ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.release_id}) | Generated ${nowIso}`
@@ -1571,6 +1617,72 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     ]
   })
 
+  // Multi-Level Risk Metrics (P1-02: Asset vs App vs Portfolio vs Exposure Inventory vs Coverage)
+  if (riskProfile?.multi_level_risk_metrics) {
+    const ml = riskProfile.multi_level_risk_metrics
+    elements.push({ type: 'H2', text: '1.4B Multi-Level Normalized Risk Decomposition (Non-Inflationary Model - P1-02)' })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Risk Level / Dimension', 'Measured Output', 'Methodology & Monotonicity Invariant'],
+      colWidths: [155, 165, 220],
+      rows: [
+        [
+          'Enterprise Portfolio Risk',
+          ml.enterprise_portfolio_risk?.portfolio_risk_100 !== null ? `${ml.enterprise_portfolio_risk.portfolio_risk_100}/100 (Max Asset: ${ml.enterprise_portfolio_risk.max_asset_risk_100}/100 | Hardened Assets: ${ml.enterprise_portfolio_risk.hardened_assets_pct}%)` : 'N/A',
+          `Invariant: ${ml.enterprise_portfolio_risk?.size_monotonicity_invariant || 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'}`
+        ],
+        [
+          'Application Risk',
+          `${ml.application_risk?.risky_applications ?? 0} Risky / ${ml.application_risk?.evaluated_applications ?? 0} Evaluated Apps`,
+          `Max application normalized deficit: ${ml.application_risk?.max_application_risk_100 ?? 0}/100`
+        ],
+        [
+          'Exposure Inventory (Separated)',
+          `${ml.exposure_inventory?.reachable_origins ?? 0} Reachable Origin(s) | ${ml.exposure_inventory?.retrieved_2xx_urls ?? 0} HTTP 2xx URLs`,
+          `Risky Origins Ratio: ${ml.exposure_inventory?.risky_origins ?? 0}/${ml.exposure_inventory?.reachable_origins ?? 0} (URL count excluded from risk inflation)`
+        ],
+        [
+          'Assessment Coverage',
+          `Mode=${ml.assessment_coverage?.assessment_mode || assessmentProfile}`,
+          `${ml.assessment_coverage?.executed_dimensions_count ?? 0}/7 Technical Dimensions Evaluated (${ml.assessment_coverage?.untested_dimensions_count ?? 7} Untested)`
+        ],
+        [
+          'Business-Adjusted Risk',
+          String(ml.business_adjusted_risk?.status || 'NOT_ASSESSED'),
+          String(ml.business_adjusted_risk?.note || 'No business criticality weighting supplied.')
+        ]
+      ]
+    })
+  }
+
+  // Independent Ground-Truth Benchmark Accuracy Metrics (P1-06)
+  if (benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number') {
+    elements.push({ type: 'H2', text: '1.5 Independent Ground-Truth Benchmark Accuracy Metrics (P1-06)' })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Metric Domain', 'TP / FP / TN / FN', 'Precision & Recall', 'Specificity / FPR / FNR', 'F1 Score'],
+      colWidths: [120, 110, 115, 130, 65],
+      rows: [
+        [
+          'Overall 7-Engine Benchmark',
+          `TP=${benchmarkAccuracy.true_positives_detected ?? 0} | FP=${benchmarkAccuracy.false_positives ?? 0} | TN=${benchmarkAccuracy.true_negatives_verified ?? 0} | FN=${benchmarkAccuracy.false_negatives ?? 0}`,
+          `Prec=${benchmarkAccuracy.precision} | Rec=${benchmarkAccuracy.recall}`,
+          `Spec=${benchmarkAccuracy.specificity ?? 'N/A'} | FPR=${benchmarkAccuracy.false_positive_rate ?? 'N/A'} | FNR=${benchmarkAccuracy.false_negative_rate ?? 'N/A'}`,
+          String(benchmarkAccuracy.f1_score ?? 'N/A')
+        ],
+        ...(Array.isArray(benchmarkAccuracy.per_scanner_accuracy)
+          ? benchmarkAccuracy.per_scanner_accuracy.map((ps: any) => [
+              `Scanner: ${ps.engine_id}`,
+              `TP=${ps.tp} | FP=${ps.fp} | TN=${ps.tn} | FN=${ps.fn}`,
+              `Prec=${ps.precision} | Rec=${ps.recall}`,
+              `Spec=${ps.specificity}`,
+              '-'
+            ])
+          : [])
+      ]
+    })
+  }
+
   // SECTION 2: SCOPE, ASSET INVENTORY, SENSOR LEDGER & ROE
   elements.push({ type: 'H1', text: '2. Scope Reconciliation, Asset Inventory, Sensor Execution Ledger & Authorization' })
 
@@ -1668,23 +1780,44 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     }
   }
 
-  // SECTION 2.4B: RAW-WIRE TLS HANDSHAKE & DOWNGRADE EVIDENCE TRANSCRIPTS (P0-13 / TP222-AT-011)
+  // SECTION 2.4B: RAW-WIRE TLS HANDSHAKE & DOWNGRADE EVIDENCE TRANSCRIPTS (TP-02, TP-03 / TP222-AT-011 / TP224-AT-007 & AT-008)
   if (Array.isArray(tlsHandshakeTranscripts) && tlsHandshakeTranscripts.length > 0) {
     elements.push({
       type: 'H2',
-      text: `2.4B Raw-Wire TLS Handshake & Legacy Protocol Rejection Evidence (${tlsHandshakeTranscripts.length} Origins — Gate TP222-AT-011)`
+      text: `2.4B Raw-Wire TLS Handshake, Wire Framing & Configuration Audit (${tlsHandshakeTranscripts.length} Origins — Gates TP-02/TP-03)`
     })
     elements.push({
       type: 'TABLE',
-      headers: ['Asset / Host', 'Negotiated Protocol / Cipher', 'Cert & Chain', 'Raw TCP TLSv1.0 Probe', 'Raw TCP TLSv1.1 Probe'],
-      colWidths: [100, 118, 92, 115, 115],
-      rows: tlsHandshakeTranscripts.map((t: any) => [
-        `${t.asset_key} (${t.hostname})`,
-        `${t.negotiated_protocol || 'N/A'} | ${t.negotiated_cipher || 'N/A'}`,
-        `Chain=${t.chain_trusted ? 'TRUSTED' : 'FAIL'} | Host=${t.hostname_verified ? 'MATCH' : 'FAIL'} | ${t.days_remaining ?? '?'}d`,
-        `${t.tls10_state} | ${t.tls10_wire_evidence?.server_record_type || 'N/A'}${t.tls10_wire_evidence?.server_alert_name ? ` (${t.tls10_wire_evidence.server_alert_name})` : ''}${t.tls10_wire_evidence?.raw_response_hex ? ` [0x${t.tls10_wire_evidence.raw_response_hex}]` : ''}`,
-        `${t.tls11_state} | ${t.tls11_wire_evidence?.server_record_type || 'N/A'}${t.tls11_wire_evidence?.server_alert_name ? ` (${t.tls11_wire_evidence.server_alert_name})` : ''}${t.tls11_wire_evidence?.raw_response_hex ? ` [0x${t.tls11_wire_evidence.raw_response_hex}]` : ''}`
-      ])
+      headers: ['Asset / Host (IP)', 'Protocol Matrix & Key', 'Cert, OCSP, SCT & Weak Ciphers', 'Raw TCP TLSv1.0 Probe', 'Raw TCP TLSv1.1 Probe'],
+      colWidths: [92, 118, 118, 106, 106],
+      rows: tlsHandshakeTranscripts.map((t: any) => {
+        const formatWire = (w: any, st: string) => {
+          if (!w) return `${st} | N/A`
+          const recHex = w.parsed_tls_record_hex || w.raw_response_hex || ''
+          const trailHex = w.trailing_wire_bytes_hex || ''
+          const trailAscii = w.trailing_wire_bytes_ascii || ''
+          return `${st} | Offered=${w.offered_tls_version || w.target_version || 'N/A'} | SNI=${w.sni_hostname || t.hostname} | ${w.server_record_type || 'N/A'}${w.server_alert_name ? ` (${w.server_alert_name})` : ''}${recHex ? ` [TLSRec:0x${recHex}]` : ''}${trailHex ? ` [Trailing:"${trailAscii}" 0x${trailHex}]` : ''}`
+        }
+        const protoMat = t.protocol_support_matrix
+          ? `TLS1.2=${t.protocol_support_matrix.tlsv1_2 ? 'YES' : 'NO'}, TLS1.3=${t.protocol_support_matrix.tlsv1_3 ? 'YES' : 'NO'}`
+          : ''
+        const keyTxt = t.certificate_security?.public_key_algorithm
+          ? `Key=${String(t.certificate_security.public_key_algorithm).toUpperCase()}-${t.certificate_security.public_key_bits || '?'}`
+          : ''
+        const weakTxt = t.cipher_audit
+          ? `WeakCiphers=${t.cipher_audit.all_tested_weak_ciphers_rejected ? 'ALL_REJECTED' : t.cipher_audit.weak_ciphers_accepted.join(',')}`
+          : ''
+        const ocspTxt = t.ocsp_crl_ct_status
+          ? `OCSP=${t.ocsp_crl_ct_status.ocsp_stapling} | SCT=${t.ocsp_crl_ct_status.sct_embedded_ct_present ? 'YES' : 'NO'} | mTLS=${t.mtls_status || 'NO'}`
+          : ''
+        return [
+          `${t.asset_key} (${t.hostname}${t.destination_ip ? ` / ${t.destination_ip}` : ''})`,
+          `${t.negotiated_protocol || 'N/A'} | ${t.negotiated_cipher || 'N/A'}${protoMat ? ` | ${protoMat}` : ''}${keyTxt ? ` | ${keyTxt}` : ''}`,
+          `Chain=${t.chain_trusted ? 'TRUSTED' : 'FAIL'} | Host=${t.hostname_verified ? 'MATCH' : 'FAIL'} | ${t.days_remaining ?? '?'}d${weakTxt ? ` | ${weakTxt}` : ''}${ocspTxt ? ` | ${ocspTxt}` : ''}`,
+          formatWire(t.tls10_wire_evidence, String(t.tls10_state || 'NOT_TESTED')),
+          formatWire(t.tls11_wire_evidence, String(t.tls11_state || 'NOT_TESTED'))
+        ]
+      })
     })
   }
 
@@ -1737,6 +1870,54 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     })
   }
 
+  // SECTION 2.6B: ENDPOINT-LEVEL CONTROL ACCOUNTING BEFORE ORIGIN CONSOLIDATION (P1-01 / TP-05)
+  if (Array.isArray(endpointControlObservations) && endpointControlObservations.length > 0) {
+    elements.push({
+      type: 'H2',
+      text: `2.6B Endpoint-Level Control Accounting (${endpointControlObservations.length} Endpoints Evaluated Prior to Origin Consolidation)`
+    })
+    if (Array.isArray(originEndpointDrift) && originEndpointDrift.length > 0) {
+      elements.push({
+        type: 'BODY',
+        text: `Multi-Endpoint Origin Drift Check: ${originEndpointDrift.map((d: any) => `${d.hostname}: ${d.summary}`).join(' | ')}`
+      })
+    }
+    elements.push({
+      type: 'TABLE',
+      headers: ['Asset / Path', 'Endpoint URL', 'HTTP', 'HSTS / CSP / Clickjack / nosniff', 'Gaps'],
+      colWidths: [90, 155, 38, 222, 35],
+      rows: endpointControlObservations.slice(0, 60).map((eo: any) => [
+        `${eo.asset_key} (${eo.endpoint_path})`,
+        String(eo.endpoint_url || ''),
+        String(eo.http_status || ''),
+        `HSTS=${eo.controls?.hsts} | CSP=${eo.controls?.csp} | XFO=${eo.controls?.anti_clickjacking} | nosniff=${eo.controls?.nosniff}`,
+        String(eo.control_gap_count ?? 0)
+      ])
+    })
+  }
+
+  // SECTION 2.7: TREPATH-TO-XTRIKE REPOSITORY LIFECYCLE (P1-05 / TP-08)
+  if (Array.isArray(xtrikeRecords) && xtrikeRecords.length > 0) {
+    elements.push({
+      type: 'H2',
+      text: `2.7 TrePath-to-XTRIKE Repository SAST/SCA Lifecycle (${xtrikeRecords.length} Repository Record(s))`
+    })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Repository URL', 'Availability / HTTP', 'XTRIKE Job ID', 'Commit SHA & Files', 'SAST/SCA Lifecycle State'],
+      colWidths: [140, 88, 95, 102, 115],
+      rows: xtrikeRecords.map((xr: any) => [
+        String(xr.original_url || ''),
+        `${xr.repository_metadata?.repo_availability || (xr.http_status === 404 ? '404_NOT_FOUND' : 'AVAILABLE')} (HTTP ${xr.http_status ?? xr.repository_metadata?.http_status ?? '?'})`,
+        String(xr.xtrike_job_id || xr.dispatch_id || 'NONE_404'),
+        xr.acquisition_and_inventory?.commit_sha
+          ? `${String(xr.acquisition_and_inventory.commit_sha).slice(0, 12)} | ${xr.acquisition_and_inventory.files_analyzed_count ?? 0} file(s)`
+          : 'Not acquired',
+        `${xr.lifecycle_status || xr.xtrike_lifecycle_state || 'PENDING'}${xr.sast_sca_results ? ` (${xr.sast_sca_results.findings_count} SAST/SCA)` : ''}`
+      ])
+    })
+  }
+
   // SECTION 3A: CONSOLIDATED SECURITY FINDINGS
   elements.push({
     type: 'H1',
@@ -1750,17 +1931,20 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   } else {
     elements.push({
       type: 'TABLE',
-      headers: ['ID / Key', 'Origin (Asset)', 'Severity / CVSS', 'Priority', 'Proof Classification', 'CWE / CVE', 'Verified Finding Title'],
-      colWidths: [76, 86, 56, 46, 98, 48, 130],
-      rows: consolidatedSec.map((cf: any, idx: number) => [
-        `F-${String(idx + 1).padStart(2, '0')} (${cf.finding_key})`,
-        `${cf.effective_origin} (${cf.asset_id})`,
-        `${String(cf.severity).toUpperCase()} (${cf.cvss_score})`,
-        cf.priority,
-        `${cf.proof_category}`,
-        cf.cve_id || cf.cwe_id,
-        cf.title
-      ])
+      headers: ['ID / Key', 'Origin (Asset)', 'Scoring Approach / Severity', 'Priority', 'Proof Classification', 'CWE / CVE', 'Verified Finding Title'],
+      colWidths: [72, 82, 72, 44, 88, 48, 134],
+      rows: consolidatedSec.map((cf: any, idx: number) => {
+        const tier = classifyEvidenceScoringTier(cf)
+        return [
+          `F-${String(idx + 1).padStart(2, '0')} (${cf.finding_key})`,
+          `${cf.effective_origin} (${cf.asset_id})`,
+          `${cf.scoring_approach || tier.scoring_approach}: ${String(cf.severity).toUpperCase()} (${cf.cvss_score})`,
+          cf.priority,
+          `${cf.proof_category}`,
+          cf.cve_id || cf.cwe_id,
+          cf.title
+        ]
+      })
     })
 
     elements.push({ type: 'H2', text: '3A.1 Detailed Evidence-Backed Finding Cards (Verbatim Captured Transcripts)' })
@@ -1769,10 +1953,11 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       const ws = workspaces[String(cf.id)]
       const artSha = cf.evidence_sha256 || ws?.evidence_management?.artifacts?.[0]?.sha256 || 'MISSING_ARTIFACT_HASH'
       const artId = cf.evidence_artifact_id || ws?.evidence_management?.artifacts?.[0]?.artifact_id || `FINDING-${cf.id}`
+      const tier = classifyEvidenceScoringTier(cf)
 
       elements.push({
         type: 'H2',
-        text: `${fId}: ${cf.title} [${String(cf.severity).toUpperCase()} | CVSS ${cf.cvss_score} | ${cf.priority}]`,
+        text: `${fId}: ${cf.title} [${tier.scoring_approach} | ${String(cf.severity).toUpperCase()} (${cf.cvss_score}) | ${cf.priority}]`,
         keepWithNextPt: 150
       })
       elements.push({
@@ -1781,7 +1966,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ['Finding ID & Key', `${fId} | Key: ${cf.finding_key} | Priority: ${cf.priority} (Rank ${cf.risk_priority}/100)`],
           ['Canonical Origin & Asset', `${cf.effective_origin} (${cf.asset_id} | Host:Port=${cf.host_port})`],
           ['Proof State & Substate', `${cf.proof_category} :: ${cf.proof_substate}`],
-          ['Taxonomy & CVSS v3.1', `Category: ${cf.finding_category || 'HARDENING_OBSERVATION'} | CWE: ${cf.cwe_id} | CVE: ${cf.cve_id || 'N/A'} | Calculated Score: ${cf.cvss_score} (${String(cf.severity).toUpperCase()}) | Vector: ${cf.cvss_vector}`],
+          ['Evidence Scoring Tier', `${cf.scoring_approach || tier.scoring_approach} (${cf.cvss_applicability || tier.cvss_applicability})`],
+          ['Taxonomy & CVSS v3.1', `Category: ${cf.finding_category || tier.evidence_tier} | CWE: ${cf.cwe_id} | CVE: ${cf.cve_id || 'N/A'} | Vector Score: ${cf.cvss_score} (${String(cf.severity).toUpperCase()}) | Vector: ${cf.cvss_vector}`],
           ...(cf.cvss_assumption_note ? [['CVSS Methodological Note', String(cf.cvss_assumption_note)] as [string, string]] : []),
           ['Technical Observation', String(cf.description || '')],
           ['Control-Specific Remediation', String(cf.remediation || '')],
@@ -1881,8 +2067,27 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   // P1-04 / TP-AT-016: Untrusted External Content & Noctis Prompt-Injection Boundary Summary
   elements.push({
     type: 'BODY',
-    text: `Untrusted Content & Noctis Boundary (P1-04 / TP-AT-016): All external HTTP headers, server banners, and responses are sanitized and encapsulated inside <UNTRUSTED_EXTERNAL_DATA policy="DATA_ONLY_NEVER_EXECUTE_INSTRUCTIONS"> envelopes so Noctis never interprets external web data as instructions or tool calls. Suspicious untrusted payloads isolated in this scan: ${untrustedContentSignals.length}.`
+    text: `Untrusted Content & Noctis Boundary (P1-04 / TP-AT-016): All external HTTP headers, server banners, and responses are sanitized and encapsulated inside <UNTRUSTED_EXTERNAL_DATA policy="DATA_ONLY_NEVER_EXECUTE_INSTRUCTIONS"> envelopes and gated outside the LLM via Noctis ToolPolicy (${TREPATH_BUILD_MANIFEST.platform_version}) so Noctis never executes tools from untrusted web data. Suspicious untrusted payloads isolated in this scan: ${untrustedContentSignals.length}.`
   })
+
+  // SECTION 3C: RAW ACTIVE SCANNER PROCESS LOGS & ARTIFACT DIGESTS (P0-05)
+  if (Array.isArray(rawScannerProcessLogs) && rawScannerProcessLogs.length > 0) {
+    elements.push({
+      type: 'H2',
+      text: `3C. Raw Scanner Execution Process Logs & Artifact SHA-256 Digests (${rawScannerProcessLogs.length} Engines — P0-05)`
+    })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Engine', 'Command & Exit', 'Timestamps', 'Artifact SHA-256 & Raw Stdout Excerpt'],
+      colWidths: [92, 130, 108, 210],
+      rows: rawScannerProcessLogs.map((rl: any) => [
+        String(rl.engine || ''),
+        `${String(rl.command || '').slice(0, 75)} | Exit=${rl.exit_code}`,
+        `${String(rl.started_at || '').slice(11, 19)} -> ${String(rl.completed_at || '').slice(11, 19)} UTC`,
+        `Artifact ${rl.artifact_id} (SHA-256: ${String(rl.sha256 || '').slice(0, 16)}...) | ${String(rl.stdout_excerpt || '').slice(0, 140)}`
+      ])
+    })
+  }
 
   // SECTION 4: SCAN-ISOLATED ATTACK GRAPH (TP-AUDIT-004 / GRAPH-006 / GRAPH-016)
   elements.push({ type: 'H1', text: '4. Scan-Isolated AttackGraph Analysis (Gates GRAPH-006 & GRAPH-016)' })
@@ -1952,30 +2157,75 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     })
   }
 
-  // SECTION 6: EVIDENCE-SPECIFIC COMPLIANCE MAPPING (P1-05 — Mapping != Certification!)
-  elements.push({ type: 'H1', text: '6. Related Compliance Control Mapping (Evidence Mapping Only — Not Compliance Certification)' })
+  // SECTION 6: CONTEXT-SPECIFIC COMPLIANCE MAPPING FOR NOCTIS RMF (P1-08 / TP-09 — Mapping != Certification!)
+  elements.push({ type: 'H1', text: '6. Context-Specific Compliance Mapping for Noctis RMF (Evidence Mapping Only — Not Certification)' })
   elements.push({
     type: 'BODY',
-    text: 'IMPORTANT COMPLIANCE DISCLAIMER (P1-05): Mapping observed HTTP/TLS headers to NIST SP 800-53, PCI DSS, ISO 27001, or CIS Controls provides CONTROL_RELATED / PARTIAL_EVIDENCE context for Noctis RMF only. Neither presence nor absence of a single HTTP header establishes compliance certification or full control satisfaction.'
+    text: 'IMPORTANT COMPLIANCE DISCLAIMER (P1-08): Compliance mappings below include framework revision, specific requirement, applicability conditions, assessment objective, evidence limitations, and current satisfaction status for Noctis RMF. Neither presence nor absence of a single HTTP header establishes compliance certification.'
   })
   const complianceRows: string[][] = []
   const hasHstsOrTls = consolidatedSec.some(c => /HSTS|CLEARTEXT|TLS/i.test(c.finding_key))
   const hasCspOrClickjack = consolidatedSec.some(c => /CSP|CLICKJACK|XFO|NOSNIFF/i.test(c.finding_key))
-  const hasCorsOrCookie = consolidatedSec.some(c => /CORS|COOKIE/i.test(c.finding_key))
+  const hasActiveAuthOrSqli = consolidatedSec.some(c => /BFLA|SQLI|EXPOSED-ENV|ZAP/i.test(c.finding_key))
   if (hasHstsOrTls) {
-    complianceRows.push(['Transport Security (HSTS / HTTPS / TLS)', 'PARTIAL_EVIDENCE', 'PCI-DSS v4.0 Req 4.2.1', 'NIST SP 800-53 SC-8', 'ISO 27001 A.8.24 / CIS 3.10'])
+    complianceRows.push([
+      'NIST SP 800-53 Rev. 5 / SC-8',
+      'Transmission Confidentiality and Integrity',
+      'Applies to public/sensitive web sessions transmitting authentication or session tokens',
+      'Verify TLS 1.2+ transport protection & HSTS downgrade resistance',
+      'Non-intrusive TLS check covers TLS 1.0–1.3 matrix & stapling; live OCSP responder fetch not queried',
+      'PARTIAL_EVIDENCE (TRANSPORT_GAPS_OBSERVED)'
+    ])
+    complianceRows.push([
+      'PCI DSS v4.0 / Req 4.2.1',
+      'Strong cryptography during PAN transmission',
+      'Applicable only if endpoints fall within Cardholder Data Environment (CDE)',
+      'Prevent insecure fallback protocols/ciphers for PAN transmission',
+      'CDE scope classification not provided by system owner',
+      'APPLICABILITY_CONDITIONAL_CDE_REQUIRED'
+    ])
+    complianceRows.push([
+      'ISO/IEC 27001:2022 / A.8.24',
+      'Use of cryptography',
+      'Applies where cryptographic keys and protocols protect in-scope data in transit',
+      'Confirm approved cipher suites, key sizes >=2048 RSA/256 EC, and certificate validity',
+      'Server-side HSM/KMS key protection out of external scan scope',
+      'PARTIAL_EVIDENCE'
+    ])
   }
   if (hasCspOrClickjack) {
-    complianceRows.push(['Browser Defense Headers (CSP / Frame / MIME)', 'CONTROL_RELATED', 'PCI-DSS v4.0 Req 6.4.1', 'NIST SP 800-53 SI-10', 'ISO 27001 A.8.26 / CIS 16.11'])
+    complianceRows.push([
+      'NIST SP 800-53 Rev. 5 / SI-10 & SC-18',
+      'Information Input Validation & Mobile Code',
+      'Applies to HTML browser applications rendering untrusted/dynamic client scripts',
+      'Mitigate DOM/script injection and UI redressing via CSP & frame-ancestors',
+      'Header absence is a defense-in-depth hardening gap; does not prove XSS exploitability',
+      'CONTROL_RELATED_HARDENING_GAP'
+    ])
+    complianceRows.push([
+      'ISO/IEC 27001:2022 / A.8.26 & PCI DSS 6.4.1',
+      'Application security requirements & public web protections',
+      'Applies to customer-facing web applications subject to browser execution attacks',
+      'Evaluate browser script execution restrictions (CSP) vs active WAF/DAST verification',
+      'Header inspection alone cannot replace authenticated DAST or code review',
+      'CONTROL_RELATED_REQUIRES_ACTIVE_DAST'
+    ])
   }
-  if (hasCorsOrCookie) {
-    complianceRows.push(['Cross-Origin & Session Cookie Hardening', 'CONTROL_RELATED', 'PCI-DSS v4.0 Req 6.2.4', 'NIST SP 800-53 AC-3', 'ISO 27001 A.8.28 / CIS 16.12'])
+  if (hasActiveAuthOrSqli) {
+    complianceRows.push([
+      'NIST SP 800-53 Rev. 5 / AC-3 & SI-10',
+      'Access Enforcement & SQL Input Validation (Lab)',
+      'Authorized isolated Firecracker benchmark endpoints (/api/admin/ledger-export, /api/orders)',
+      'Verify RBAC enforcement and parameterized query boundary before and after RTEX patch',
+      'Demonstrated inside isolated loopback lab only; re-verify in staging/production',
+      retestExecutions.length > 0 ? 'REMEDIATION_VERIFIED_IN_LAB_RTEX' : 'NON_COMPLIANT_GAP_CONFIRMED'
+    ])
   }
   if (complianceRows.length > 0) {
     elements.push({
       type: 'TABLE',
-      headers: ['Observed Control Domain', 'Applicability State', 'PCI-DSS v4.0', 'NIST SP 800-53', 'ISO 27001 / CIS v8'],
-      colWidths: [140, 88, 96, 96, 120],
+      headers: ['Framework & Revision', 'Requirement', 'Applicability Conditions', 'Assessment Objective', 'Evidence Limitations', 'Satisfaction Status'],
+      colWidths: [85, 82, 96, 95, 102, 80],
       rows: complianceRows
     })
   } else {
@@ -2050,15 +2300,15 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   elements.push({ type: 'H2', text: '8.1 Deterministic Retest Execution Ledger (RTEX)' })
   elements.push({
     type: 'TABLE',
-    headers: ['Retest Key', 'Finding', 'Execution Status', 'Resulting State', 'Verification Note'],
-    colWidths: [80, 75, 95, 95, 195],
+    headers: ['Retest Key', 'Finding Key', 'Execution Status', 'Before / After Artifact SHA-256', 'Before & After Verification Evidence'],
+    colWidths: [72, 98, 86, 114, 170],
     rows:
       retestExecutions.length > 0
         ? retestExecutions.map((rx: any) => [
             String(rx.retest_exec_key || 'RTEX'),
-            `Finding #${rx.finding_id}`,
-            String(rx.status || 'EXECUTED'),
-            String(rx.proof_state || 'REMEDIATION_VERIFIED'),
+            String(rx.finding_key || `Finding #${rx.finding_id}`),
+            `${rx.status || 'EXECUTED'} (${rx.proof_state || 'REMEDIATION_VERIFIED'})`,
+            rx.before_artifact_sha256 ? `T0: ${String(rx.before_artifact_sha256).slice(0, 12)}... -> T1: ${String(rx.after_artifact_sha256 || '').slice(0, 12)}...` : 'Verified',
             String(rx.notes || '')
           ])
         : [
@@ -2072,10 +2322,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ]
   })
 
-  // SECTION 9: ALL 25 INDEPENDENT FAIL-CLOSED RELEASE GATES & CRYPTOGRAPHIC EVIDENCE
+  // SECTION 9: ALL 25 AUTOMATED RELEASE GATES (SELF-EVALUATED; INDEPENDENT AUDIT PENDING)
   elements.push({
     type: 'H1',
-    text: `9. Mandatory 25-Gate Independent Release Evaluation & Cryptographic Evidence (Scan #${scanId})`
+    text: `9. Mandatory 25-Gate Automated Release Evaluation (Self-Evaluated; Independent Audit Pending — Scan #${scanId})`
   })
   elements.push({
     type: 'TABLE',
@@ -2529,6 +2779,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       pdfTextViolations.push(`Legacy contradictory narrative detected (TEMPLATE-014 / TP222-AT-016): "${legacyPhrase}"`)
     }
   }
+  const streamVersionMismatches = detectVersionContradictions([allRenderedText])
+  for (const vm of streamVersionMismatches) {
+    pdfTextViolations.push(`Version contradiction detected in rendered PDF stream (VERSION-022): ${vm}`)
+  }
   // Rendered reconciliation: confirm every F-01..F-NN appears in Section 8 Remediation Roadmap AND every ASSET appears!
   const sec8Idx = allRenderedText.indexOf('8. Prioritized Remediation Roadmap')
   const sec8Slice = sec8Idx >= 0 ? allRenderedText.slice(sec8Idx) : ''
@@ -2547,6 +2801,11 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     }
   }
   if (pdfTextViolations.length > 0) {
+    const vGate = gates.find(g => g.gate_id === 'VERSION-022')
+    if (vGate && pdfTextViolations.some(v => v.includes('VERSION-022'))) {
+      vGate.status = 'FAIL'
+      vGate.detail = pdfTextViolations.filter(v => v.includes('VERSION-022')).slice(0, 3).join('; ')
+    }
     const tGate = gates.find(g => g.gate_id === 'TEMPLATE-014')
     if (tGate && pdfTextViolations.some(v => v.includes('Banned marker'))) {
       tGate.status = 'FAIL'
@@ -2563,6 +2822,12 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       pGate.detail = `Post-render PDF stream check caught ${pdfTextViolations.length} defect(s).`
     }
     gateSummary = computeGateSummary(gates)
+    const rGate = gates.find(g => g.gate_id === 'RELEASE-025')
+    if (rGate && gateSummary.blocking_failures.length > 0) {
+      rGate.status = 'FAIL'
+      rGate.detail = `Disposition: FAIL_RELEASE_BLOCKED | Blocking Failures: ${gateSummary.blocking_failures.length} (${gateSummary.blocking_failures.join(', ')})`
+      gateSummary = computeGateSummary(gates)
+    }
   }
 
   const objects: string[] = []

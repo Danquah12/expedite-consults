@@ -16,6 +16,7 @@ import {
   MAX_FLEET_TARGETS,
   type ReleaseGateEvaluationSummary
 } from './pdfReportBuilder'
+import { buildSarif210Report, buildCsvFindingsReport } from './reportExporters'
 
 const REMOTE_TUNNEL_API = ''
 const IS_LOCAL_BROWSER = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -349,6 +350,14 @@ export default function App() {
   const [cryptographicEvidence, setCryptographicEvidence] = useState<any | null>(null)
   const [canonicalManifestJson, setCanonicalManifestJson] = useState<string>('')
   const [authorizationStatus, setAuthorizationStatus] = useState<string>('USER_SUBMITTED_ALLOWLIST_ONLY_NON_INTRUSIVE')
+  const [authorizationRecord, setAuthorizationRecord] = useState<any | null>(null)
+  const [endpointControlObservations, setEndpointControlObservations] = useState<any[]>([])
+  const [originEndpointDrift, setOriginEndpointDrift] = useState<any[]>([])
+  const [benchmarkAccuracy, setBenchmarkAccuracy] = useState<any | null>(null)
+  const [rawScannerProcessLogs, setRawScannerProcessLogs] = useState<any[]>([])
+  const [retestExecutions, setRetestExecutions] = useState<any[]>([])
+  const [benchmarkAuthRef, setBenchmarkAuthRef] = useState<string>('EXPEDITE-LAB-AUTH-2026-01')
+  const [runningBenchmark, setRunningBenchmark] = useState<boolean>(false)
   const [lastGateReport, setLastGateReport] = useState<ReleaseGateEvaluationSummary | null>(null)
   const [recentAssessments, setRecentAssessments] = useState<any[]>([])
   const [liveWorkerStatus, setLiveWorkerStatus] = useState<any | null>(null)
@@ -671,12 +680,19 @@ export default function App() {
     const realCrypto = data.cryptographic_evidence || null
     const realManifestJson = String(data.canonical_manifest_json || '')
     const realDiags = Array.isArray(data.diagnostic_events) ? data.diagnostic_events : []
+    const realEpCtrlObs = Array.isArray(data.endpoint_control_observations) ? data.endpoint_control_observations : []
+    const realEpDrift = Array.isArray(data.origin_endpoint_drift) ? data.origin_endpoint_drift : []
+    const realBenchAcc = data.benchmark_accuracy || null
+    const realProcLogs = Array.isArray(data.raw_scanner_process_logs) ? data.raw_scanner_process_logs : []
+    const realRetests = Array.isArray(data.retest_executions) ? data.retest_executions : []
+    const realAttackPaths = Array.isArray(data.attack_paths) ? data.attack_paths : []
+    const realAuthRec = data.authorization_record || null
 
     setAssets(realAssets)
     setEndpoints(realEndpoints)
     setFindings(secFindings)
     setSelectedFinding(secFindings.length > 0 ? secFindings[0] : null)
-    setAttackPaths(Array.isArray(data.attack_paths) ? data.attack_paths : [])
+    setAttackPaths(realAttackPaths)
     setRemediations(Array.isArray(data.remediations) ? data.remediations : [])
     setIntelMatches(Array.isArray(data.intel_matches) ? data.intel_matches : [])
     setSensorExecutionLedger(realLedger)
@@ -690,6 +706,12 @@ export default function App() {
     setCryptographicEvidence(realCrypto)
     setCanonicalManifestJson(realManifestJson)
     setAuthorizationStatus(String(data.authorization_status || 'USER_SUBMITTED_ALLOWLIST_ONLY_NON_INTRUSIVE'))
+    setAuthorizationRecord(realAuthRec)
+    setEndpointControlObservations(realEpCtrlObs)
+    setOriginEndpointDrift(realEpDrift)
+    setBenchmarkAccuracy(realBenchAcc)
+    setRawScannerProcessLogs(realProcLogs)
+    setRetestExecutions(realRetests)
     setRiskProfile(data.risk_profile || null)
     setAssessmentDiagnostics(realDiags)
     setAssessmentLifecycleStatus(String(data.lifecycle_status || 'COMPLETED_VERIFIED'))
@@ -705,10 +727,11 @@ export default function App() {
       assets: realAssets,
       endpoints: realEndpoints,
       technologies: [],
-      intelMatches: [],
+      intelMatches: Array.isArray(data.intel_matches) ? data.intel_matches : [],
       findings: secFindings,
-      attackPaths: [],
-      remediations: [],
+      attackPaths: realAttackPaths,
+      remediations: Array.isArray(data.remediations) ? data.remediations : [],
+      retestExecutions: realRetests,
       riskProfile: data.risk_profile,
       workspaces: {},
       sensorExecutionLedger: realLedger,
@@ -717,9 +740,14 @@ export default function App() {
       targetDispositions: realDispositions,
       controlMatrix: realControlMatrix,
       tlsHandshakeTranscripts: realTlsTranscripts,
+      endpointControlObservations: realEpCtrlObs,
+      originEndpointDrift: realEpDrift,
+      rawScannerProcessLogs: realProcLogs,
+      benchmarkAccuracy: realBenchAcc,
       targetCompositionSummary: realTargetComp,
       untrustedContentSignals: realUntrusted,
       cryptographicEvidence: realCrypto,
+      authorizationRecord: realAuthRec,
       authorizationStatus: data.authorization_status,
       diagnosticEvents: realDiags
     })
@@ -928,6 +956,7 @@ export default function App() {
       findings,
       attackPaths,
       remediations,
+      retestExecutions,
       riskProfile,
       workspaces: {},
       sensorExecutionLedger,
@@ -936,14 +965,77 @@ export default function App() {
       targetDispositions,
       controlMatrix,
       tlsHandshakeTranscripts,
+      endpointControlObservations,
+      originEndpointDrift,
+      rawScannerProcessLogs,
+      benchmarkAccuracy,
       targetCompositionSummary,
       untrustedContentSignals,
       cryptographicEvidence,
+      authorizationRecord,
       authorizationStatus,
       diagnosticEvents: assessmentDiagnostics
     })
     setLastGateReport(gateReport)
     triggerBlobDownload(blob, `trepath-assessment-report-scan-${scanId}.pdf`, 'application/pdf')
+  }
+
+  function handleDownloadSarifReport() {
+    if (!hasCompletedValidScan || !selectedScan) return
+    const sarif = buildSarif210Report({
+      scan: selectedScan,
+      security_findings: findings,
+      retest_executions: retestExecutions,
+      risk_profile: riskProfile
+    })
+    triggerBlobDownload(JSON.stringify(sarif, null, 2), `trepath-scan-${selectedScan.id}.sarif.json`, 'application/sarif+json;charset=utf-8')
+  }
+
+  function handleDownloadCsvReport() {
+    if (!hasCompletedValidScan || !selectedScan) return
+    const csv = buildCsvFindingsReport({
+      scan: selectedScan,
+      security_findings: findings,
+      retest_executions: retestExecutions
+    })
+    triggerBlobDownload(csv, `trepath-scan-${selectedScan.id}-findings.csv`, 'text/csv;charset=utf-8')
+  }
+
+  async function handleRunIsolatedBenchmark() {
+    if (scanning || runningBenchmark) return
+    setRunningBenchmark(true)
+    setExportBlockedNotice('')
+    setScanStage('FIRECRACKER_7_ENGINE_LAB')
+    setScanProgress(25)
+    setScanMessage('Launching isolated Firecracker microVM (deny-all egress) with all 7 engines + RTEX remediation retests...')
+    try {
+      const resp = await fetch('/api/benchmark/lab-run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authorization_ref: benchmarkAuthRef.trim() })
+      })
+      const data = await resp.json().catch(() => ({}))
+      if (!resp.ok) {
+        setExportBlockedNotice(data?.detail || data?.error || `Benchmark lab failed (HTTP ${resp.status}).`)
+        setScanStage('FAILED')
+        setScanProgress(0)
+        return
+      }
+      hydrateCompletedAssessmentPayload(data)
+      loadPersistedAssessments()
+      setScanProgress(100)
+      setScanStage('COMPLETE')
+      const acc = data.benchmark_accuracy || {}
+      setScanMessage(
+        `[BENCHMARK COMPLETE — Scan #${data.scan?.id}] 7/7 engines executed in isolated Firecracker lab | Precision=${acc.precision ?? 'N/A'}, Recall=${acc.recall ?? 'N/A'}, Specificity=${acc.specificity ?? 'N/A'}, F1=${acc.f1_score ?? 'N/A'} | RTEX Verified Closed=${(data.retest_executions || []).length}.`
+      )
+    } catch (e: any) {
+      setExportBlockedNotice(`Benchmark execution error: ${e?.message || 'network failure'}`)
+      setScanStage('FAILED')
+      setScanProgress(0)
+    } finally {
+      setRunningBenchmark(false)
+    }
   }
 
   async function loadData(authToken?: string) {
@@ -1026,6 +1118,12 @@ export default function App() {
     setUntrustedContentSignals([])
     setCryptographicEvidence(null)
     setCanonicalManifestJson('')
+    setAuthorizationRecord(null)
+    setEndpointControlObservations([])
+    setOriginEndpointDrift([])
+    setBenchmarkAccuracy(null)
+    setRawScannerProcessLogs([])
+    setRetestExecutions([])
     setLastGateReport(null)
     setSelectedScan(null)
     setAssessmentDiagnostics([])
@@ -1445,7 +1543,7 @@ export default function App() {
               {/* 4 Pipeline Guarantees Strip */}
               <div style={{ marginTop: '18px', background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
-                  Execution Assurance Pipeline (TP222.0)
+                  Execution Assurance Pipeline ({TREPATH_BUILD_MANIFEST.release_id})
                 </div>
                 <div style={{ display: 'grid', gap: '6px', fontSize: '12px', color: '#cbd5e1' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -2402,6 +2500,42 @@ export default function App() {
                   >
                     <RefreshCw size={15} /> Reset Previous Scan to 0
                   </button>
+                  <button
+                    type="button"
+                    disabled={scanning || runningBenchmark}
+                    onClick={handleRunIsolatedBenchmark}
+                    style={{
+                      background: runningBenchmark ? '#1e293b' : '#172554',
+                      color: runningBenchmark ? '#94a3b8' : '#93c5fd',
+                      border: '1px solid #3b82f6',
+                      fontWeight: 700,
+                      padding: '12px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      borderRadius: '7px',
+                      cursor: scanning || runningBenchmark ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    <Cpu size={15} /> {runningBenchmark ? 'Running 7-Engine Firecracker Lab...' : 'Run 7-Engine Firecracker Benchmark'}
+                  </button>
+                  <input
+                    aria-label="System-Owner Authorization Ref"
+                    value={benchmarkAuthRef}
+                    onChange={e => setBenchmarkAuthRef(e.target.value)}
+                    placeholder="EXPEDITE-LAB-AUTH-2026-01"
+                    title="Signed system-owner authorization_ref required for isolated Firecracker lab"
+                    style={{
+                      background: '#081426',
+                      color: '#cbd5e1',
+                      border: '1px solid #1e3a5f',
+                      padding: '11px 10px',
+                      borderRadius: '7px',
+                      fontSize: '11.5px',
+                      fontFamily: 'monospace',
+                      width: '195px'
+                    }}
+                  />
                   {recentAssessments.length > 0 && !scanning && (
                     <select
                       aria-label="Load Persisted Assessment"
@@ -3158,6 +3292,44 @@ export default function App() {
                       }}
                     >
                       <Download size={14} /> Markdown (.md)
+                    </button>
+                    <button
+                      disabled={!hasCompletedValidScan}
+                      onClick={handleDownloadSarifReport}
+                      style={{
+                        background: hasCompletedValidScan ? '#0f2942' : '#1e293b',
+                        color: hasCompletedValidScan ? '#c4b5fd' : '#64748b',
+                        border: `1px solid ${hasCompletedValidScan ? '#7c3aed' : '#334155'}`,
+                        padding: '10px 13px',
+                        borderRadius: '7px',
+                        fontWeight: 700,
+                        fontSize: '12px',
+                        cursor: hasCompletedValidScan ? 'pointer' : 'not-allowed',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <Download size={14} /> SARIF 2.1.0 (.sarif.json)
+                    </button>
+                    <button
+                      disabled={!hasCompletedValidScan}
+                      onClick={handleDownloadCsvReport}
+                      style={{
+                        background: hasCompletedValidScan ? '#0f2942' : '#1e293b',
+                        color: hasCompletedValidScan ? '#6ee7b7' : '#64748b',
+                        border: `1px solid ${hasCompletedValidScan ? '#059669' : '#334155'}`,
+                        padding: '10px 13px',
+                        borderRadius: '7px',
+                        fontWeight: 700,
+                        fontSize: '12px',
+                        cursor: hasCompletedValidScan ? 'pointer' : 'not-allowed',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <Download size={14} /> CSV (.csv)
                     </button>
                   </div>
                 </div>

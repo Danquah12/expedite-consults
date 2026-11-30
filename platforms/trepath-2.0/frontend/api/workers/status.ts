@@ -38,15 +38,15 @@ export async function GET() {
       cloud_non_intrusive_engines: [
         {
           engine_id: 'ENG-HTTP-SEMANTIC',
-          name: 'TrePath Cloud Semantic HTTP Engine 2.23.0',
+          name: `TrePath Cloud Semantic HTTP Engine ${TREPATH_BUILD_MANIFEST.platform_version}`,
           status: 'ONLINE_24X7',
           runtime: 'Vercel Fluid Compute (Node.js 24/7)'
         },
         {
           engine_id: 'ENG-TLS-DEEP',
-          name: 'TrePath Raw-Wire Deep TLS/X.509 Auditor 2.23.0',
+          name: `TrePath Raw-Wire TLS/X.509 Configuration Auditor ${TREPATH_BUILD_MANIFEST.platform_version}`,
           status: 'ONLINE_24X7',
-          runtime: 'Vercel Fluid Compute (Raw TCP Wire ClientHello + X.509)'
+          runtime: 'Vercel Fluid Compute (Raw TCP Wire ClientHello + TLS 1.0–1.3 + X.509)'
         }
       ],
       infrastructure_dimensions: {
@@ -75,7 +75,7 @@ export async function GET() {
                 httpx: 'httpx v1.12.0',
                 owasp_zap: 'OWASP ZAP v2.17.0 (Java 25.0.5.1)',
                 openvas_nasl: 'openvas-nasl 23.38.1 (Greenbone OpenVAS Scanner)',
-                eve: 'TrePath EVE 2.22.0 Bounded PoC Engine (Python 3.14.4)'
+                eve: `TrePath EVE ${TREPATH_BUILD_MANIFEST.platform_version} Bounded PoC Engine (Python 3.14.4)`
               }
             : {}
         },
