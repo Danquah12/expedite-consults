@@ -26,7 +26,7 @@ const tabLoadingFallback = (label: string) => () => (
   </div>
 )
 
-const ConnectLn360UniverseAppView = dynamic(() => import("@/components/connectln/ConnectLn360UniverseAppView").then((m) => m.ConnectLn360UniverseAppView), { ssr: false, loading: tabLoadingFallback("ConnectLn 360 Studio") })
+import { ConnectLn360UniverseAppView } from "@/components/connectln/ConnectLn360UniverseAppView"
 const ConnectLnSovereignSuiteHub = dynamic(() => import("@/components/connectln/ConnectLnSovereignSuiteHub").then((m) => m.ConnectLnSovereignSuiteHub), { ssr: false })
 const ConnectLnPortalRequestSection = dynamic(() => import("@/components/connectln/ConnectLnPortalRequestSection").then((m) => m.ConnectLnPortalRequestSection), { ssr: false })
 const ConnectLnStagedVideoModal = dynamic(() => import("@/components/connectln/ConnectLnStagedVideoModal").then((m) => m.ConnectLnStagedVideoModal), { ssr: false })

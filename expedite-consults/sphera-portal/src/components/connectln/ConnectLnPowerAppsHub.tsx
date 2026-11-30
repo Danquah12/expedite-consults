@@ -155,7 +155,28 @@ export function ConnectLnPowerAppsHub({
     )
   }
 
+  const scrollPowerHubToTop = () => {
+    if (typeof window === "undefined") return
+    const snap = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" })
+      if (document.documentElement) document.documentElement.scrollTop = 0
+      if (document.body) document.body.scrollTop = 0
+    }
+    snap()
+    requestAnimationFrame(snap)
+    setTimeout(snap, 50)
+    setTimeout(snap, 180)
+    setTimeout(snap, 450)
+  }
+
+  useEffect(() => {
+    if (activeExternalApp) {
+      scrollPowerHubToTop()
+    }
+  }, [activeExternalApp])
+
   const handleLaunchApp = (app: ConnectLnPowerApp) => {
+    scrollPowerHubToTop()
     if (app.kind === "studio" && app.studioTab) {
       onOpenStudioTab(app.studioTab)
       return
@@ -197,7 +218,10 @@ export function ConnectLnPowerAppsHub({
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => setActiveExternalApp(null)}
+              onClick={() => {
+                scrollPowerHubToTop()
+                setActiveExternalApp(null)
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-bold text-[#0B1F3A] dark:text-zinc-100 hover:bg-slate-50 cursor-pointer shrink-0"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -250,6 +274,7 @@ export function ConnectLnPowerAppsHub({
         <iframe
           src={activeExternalApp.liveUrl}
           title={activeExternalApp.name}
+          onLoad={scrollPowerHubToTop}
           className="w-full h-[calc(100vh-185px)] min-h-[680px] border-0 bg-white"
           allow="clipboard-read; clipboard-write; microphone; camera; geolocation"
         />

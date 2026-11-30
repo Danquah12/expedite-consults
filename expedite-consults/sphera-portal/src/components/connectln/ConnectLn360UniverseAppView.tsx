@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import {
   ExternalLink,
   House,
@@ -54,11 +54,28 @@ export const CONNECTLN_360_UNIVERSE_APPS: Record<
 
 interface ConnectLn360UniverseAppViewProps {
   appId: ConnectLn360UniverseAppId
+  resetTrigger?: number
   onSwitchApp: (tab: string) => void
+}
+
+function forceScrollWindowToTop() {
+  if (typeof window === "undefined") return
+  const snapTop = () => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" })
+    if (document.documentElement) document.documentElement.scrollTop = 0
+    if (document.body) document.body.scrollTop = 0
+  }
+  snapTop()
+  requestAnimationFrame(snapTop)
+  setTimeout(snapTop, 40)
+  setTimeout(snapTop, 120)
+  setTimeout(snapTop, 280)
+  setTimeout(snapTop, 600)
 }
 
 export function ConnectLn360UniverseAppView({
   appId,
+  resetTrigger = 0,
   onSwitchApp,
 }: ConnectLn360UniverseAppViewProps) {
   const app = CONNECTLN_360_UNIVERSE_APPS[appId]
@@ -66,11 +83,23 @@ export function ConnectLn360UniverseAppView({
   const [isLoading, setIsLoading] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showAuthTip, setShowAuthTip] = useState(true)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const prevResetRef = useRef(resetTrigger)
+
+  useEffect(() => {
+    forceScrollWindowToTop()
+    if (prevResetRef.current !== resetTrigger) {
+      prevResetRef.current = resetTrigger
+      setIframeKey((prev) => prev + 1)
+    }
+  }, [appId, resetTrigger])
 
   useEffect(() => {
     setIsLoading(true)
+    forceScrollWindowToTop()
     const fallbackTimer = setTimeout(() => {
       setIsLoading(false)
+      forceScrollWindowToTop()
     }, 4000)
     return () => clearTimeout(fallbackTimer)
   }, [appId, iframeKey])
@@ -79,6 +108,7 @@ export function ConnectLn360UniverseAppView({
 
   return (
     <section
+      data-testid={`connectln-360-universe-${app.id}`}
       aria-label={`${app.name} — ConnectLn 360 Universe`}
       className={
         isFullscreen
@@ -119,6 +149,7 @@ export function ConnectLn360UniverseAppView({
               type="button"
               onClick={() => {
                 setIsFullscreen(false)
+                forceScrollWindowToTop()
                 onSwitchApp("home")
               }}
               className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[#4B5563] hover:text-[#0B1F3A] dark:text-zinc-300 dark:hover:text-white transition-colors cursor-pointer"
@@ -129,7 +160,14 @@ export function ConnectLn360UniverseAppView({
             </button>
             <button
               type="button"
-              onClick={() => onSwitchApp("noctissocial")}
+              onClick={() => {
+                forceScrollWindowToTop()
+                if (appId === "noctissocial") {
+                  setIframeKey((prev) => prev + 1)
+                } else {
+                  onSwitchApp("noctissocial")
+                }
+              }}
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors cursor-pointer ${
                 appId === "noctissocial"
                   ? "bg-fuchsia-600 text-white shadow-2xs"
@@ -142,7 +180,14 @@ export function ConnectLn360UniverseAppView({
             </button>
             <button
               type="button"
-              onClick={() => onSwitchApp("noctisclinic")}
+              onClick={() => {
+                forceScrollWindowToTop()
+                if (appId === "noctisclinic") {
+                  setIframeKey((prev) => prev + 1)
+                } else {
+                  onSwitchApp("noctisclinic")
+                }
+              }}
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors cursor-pointer ${
                 appId === "noctisclinic"
                   ? "bg-cyan-600 text-white shadow-2xs"
@@ -159,6 +204,7 @@ export function ConnectLn360UniverseAppView({
             type="button"
             onClick={() => {
               setIsLoading(true)
+              forceScrollWindowToTop()
               setIframeKey((prev) => prev + 1)
             }}
             className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0B1F3A] dark:text-zinc-200 hover:bg-[#F3EFE8] dark:hover:bg-zinc-800 transition-colors cursor-pointer"
@@ -243,13 +289,20 @@ export function ConnectLn360UniverseAppView({
         )}
 
         <iframe
+          ref={iframeRef}
           key={`${app.id}-${iframeKey}`}
           src={app.url}
           title={`${app.name} — ConnectLn 360 Universe`}
           className="w-full h-full border-0 bg-white dark:bg-zinc-950"
           allow="camera; microphone; autoplay; clipboard-read; clipboard-write; fullscreen; picture-in-picture; display-capture"
           allowFullScreen
-          onLoad={() => setIsLoading(false)}
+          onLoad={() => {
+            setIsLoading(false)
+            forceScrollWindowToTop()
+            try {
+              iframeRef.current?.contentWindow?.postMessage({ type: "SCROLL_TO_TOP" }, "*")
+            } catch {}
+          }}
         />
       </div>
     </section>
