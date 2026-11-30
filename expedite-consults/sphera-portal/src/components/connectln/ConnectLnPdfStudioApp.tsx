@@ -3315,10 +3315,16 @@ export function ConnectLnPdfStudioApp({
               </div>
             )}
 
-            {(activeMainTab === "esign" || activeMainTab === "signed_confirmation") && (
+            {(activeMainTab === "esign" ||
+              activeMainTab === "docusign_envelope" ||
+              activeMainTab === "signed_confirmation") && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black text-slate-900">E-Sign (Adobe Acrobat Sign Flow)</h3>
+                  <h3 className="text-xs font-black text-slate-900">
+                    {activeMainTab === "docusign_envelope"
+                      ? "✉️ DocuSign Envelope Studio"
+                      : "E-Sign (DocuSign + Acrobat Sign Flow)"}
+                  </h3>
                   <button
                     type="button"
                     onClick={() => setShowLeftPanel(false)}
@@ -3843,6 +3849,34 @@ export function ConnectLnPdfStudioApp({
                 </div>
               )}
             </div>
+          )}
+
+          {/* DOCUSIGN ENVELOPE STUDIO & ELECTRONIC AGREEMENT MANAGEMENT PLATFORM (11-Section End-to-End Workflow) */}
+          {(activeMainTab === "docusign_envelope" || activeMainTab === "esign") && (
+            <ConnectLnDocuSignEnvelopeCenter
+              activeDocumentTitle={activeDoc.documentHeaderTitle}
+              activeFileName={activeDoc.fileName}
+              senderOrganization={activeDoc.partnerBrand || "Organization A"}
+              currentUserName={selectedSignature || currentUserName || "Candidate B"}
+              currentUserEmail={currentUserEmail || "candidate.b@email.com"}
+              activeEnvelopeId={activeAgreementId.replace(/^AGR-/, "ENV-")}
+              sha256Hash={activeAgreementSha256}
+              onApplySignatureToPdf={(signerName, method) => {
+                setSignatureCaptureMethod(method)
+                setSelectedSignature(signerName)
+                setEsignConsentChecked(true)
+                handleApplySignatureToNextLine(signerName)
+              }}
+              onDownloadBinaryPdf={handleDownloadSignedBinaryPdf}
+              onDownloadHtmlCertificate={handleDownloadAuditCertificateHtml}
+              onOpenConnectLnBoards={() => {
+                if (onOpenStudioApp) {
+                  onOpenStudioApp("boards")
+                } else if (typeof window !== "undefined") {
+                  window.location.href = "/connectin?tab=boards"
+                }
+              }}
+            />
           )}
 
           {/* MODE A: "YOU'RE DONE SIGNING" CERTIFIED AGREEMENT CONFIRMATION CARD (Matches Screenshots 9 & 10!) */}
