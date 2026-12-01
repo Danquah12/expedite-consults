@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { BuyersAndFansCrmSection } from './BuyersAndFansCrmSection';
 
 export type ExtendedSellerSection =
   | 'shop_promotions'
@@ -700,152 +701,10 @@ export default function SellerCenterMoreSections({
   // =========================================================================
   if (activeSection === 'customers') {
     return (
-      <div style={{ maxWidth: 1020, margin: '0 auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Buyers &amp; Fans</h1>
-          <span
-            style={{
-              padding: '3px 10px',
-              borderRadius: 999,
-              background: '#FEF3C7',
-              color: '#B45309',
-              fontSize: 11.5,
-              fontWeight: 700,
-            }}
-          >
-            🛡️ Active CRM
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            borderBottom: '1px solid #E5E7EB',
-            marginBottom: 18,
-          }}
-        >
-          <div style={{ display: 'flex', gap: 24 }}>
-            {[
-              { id: 'overview' as const, label: 'Overview' },
-              { id: 'outreach' as const, label: 'Outreach' },
-              { id: 'segments' as const, label: 'Segments' },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setCustTab(t.id)}
-                style={{
-                  padding: '10px 2px',
-                  border: 'none',
-                  borderBottom: custTab === t.id ? '2.5px solid #0D9488' : '2.5px solid transparent',
-                  background: 'transparent',
-                  color: custTab === t.id ? '#111827' : '#6B7280',
-                  fontWeight: custTab === t.id ? 800 : 600,
-                  fontSize: 13.5,
-                  cursor: 'pointer',
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <span style={{ fontSize: 12, color: '#6B7280' }}>
-            Last 7 days: Nov 21, 2026 – Nov 27, 2026 📅
-          </span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 18 }}>
-          <div style={whiteCardStyle}>
-            <div style={{ fontSize: 14, fontWeight: 800 }}>Total followers ⓘ</div>
-            <div style={{ fontSize: 24, fontWeight: 900, margin: '8px 0 4px' }}>512,480 ▲ 14%</div>
-            <div style={{ fontSize: 12, color: '#6B7280' }}>GMV $11,420.00</div>
-          </div>
-          <div style={whiteCardStyle}>
-            <div style={{ fontSize: 14, fontWeight: 800 }}>Customers ⓘ</div>
-            <div style={{ fontSize: 24, fontWeight: 900, margin: '8px 0 4px' }}>1,247 ▲ 22%</div>
-            <div style={{ fontSize: 12, color: '#6B7280' }}>GMV $14,820.00</div>
-          </div>
-        </div>
-
-        {/* Banner: Followers see your products 3.5x more frequently */}
-        <div
-          style={{
-            ...whiteCardStyle,
-            background: 'linear-gradient(90deg, #FFFFFF 0%, #F0FDFA 100%)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 18,
-          }}
-        >
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4 }}>
-              📈 Followers see your products 3.5x more frequently, with up to 6x conversion rate to purchase
-            </div>
-            <div style={{ fontSize: 12.5, color: '#6B7280', marginBottom: 12 }}>
-              Increase exposure, conversion, and repurchase rate to drive sustained shop growth.
-            </div>
-            <button
-              type="button"
-              onClick={() => onNotify('✓ Sent follower-exclusive 15% Coupon to SPHERA-BAZAAR followers!')}
-              style={topActionGrayBtn}
-            >
-              Learn more
-            </button>
-          </div>
-          <div style={{ fontSize: 48 }}>🏪📈</div>
-        </div>
-
-        <div style={whiteCardStyle}>
-          <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 14 }}>
-            Follower performance
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 20 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ padding: 14, borderRadius: 10, border: '1px solid #99F6E4', background: '#F0FDFA' }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0D9488' }}>Followers GMV</div>
-                <div style={{ fontSize: 18, fontWeight: 900, marginTop: 4 }}>$11,420.00</div>
-                <div style={{ fontSize: 11, color: '#6B7280' }}>77.1% of total GMV</div>
-              </div>
-              <div style={{ padding: 14, borderRadius: 10, border: '1px solid #E5E7EB', background: '#F9FAFB' }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800 }}>Follower avg spending</div>
-                <div style={{ fontSize: 18, fontWeight: 900, marginTop: 4 }}>$68.40</div>
-                <div style={{ fontSize: 11, color: '#6B7280' }}>Non-follower: $41.20</div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <span style={{ padding: '10px 12px', borderRadius: '50%', background: '#E0F2FE', color: '#0369A1', fontWeight: 900, fontSize: 12 }}>
-                  77.1%
-                </span>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 13.5 }}>
-                    Followers account for 77.1% of repeat customer GMV
-                  </div>
-                  <div style={{ fontSize: 12, color: '#6B7280' }}>
-                    Repeat customers generate 64% of total GMV across SPHERA-BAZAAR.
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <span style={{ padding: '10px 12px', borderRadius: '50%', background: '#CCFBF1', color: '#0F766E', fontWeight: 900, fontSize: 12 }}>
-                  100%
-                </span>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 13.5 }}>
-                    Follower GMV share outperforms 98% of industry
-                  </div>
-                  <div style={{ fontSize: 12, color: '#6B7280' }}>
-                    Ranking in the top tier of Creator Studio &amp; Broadcast Equipment stores.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <BuyersAndFansCrmSection
+        sellerListings={sellerListings}
+        onNotify={onNotify}
+      />
     );
   }
 
