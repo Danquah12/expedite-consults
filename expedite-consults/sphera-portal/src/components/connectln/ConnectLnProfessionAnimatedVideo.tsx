@@ -12,6 +12,8 @@ import {
   ExternalLink,
   Film,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
 
@@ -1051,6 +1053,8 @@ export function ConnectLnProfessionAnimatedVideo({
   >("saved")
   const [selectedEnclaveFilter, setSelectedEnclaveFilter] = useState<string>("all")
   const [selectedSkillPill, setSelectedSkillPill] = useState<string>("All")
+  const [compactPage, setCompactPage] = useState<number>(0)
+  const [showAllCompact, setShowAllCompact] = useState<boolean>(false)
   const [speakingCourseId, setSpeakingCourseId] = useState<string | null>(null)
   const [activeVoiceBanner, setActiveVoiceBanner] = useState<{
     title: string
@@ -1204,11 +1208,21 @@ export function ConnectLnProfessionAnimatedVideo({
   // ==========================================================================
   if (compact || mode === "home_compact") {
     const homeCourses = filteredCatalog.length > 0 ? filteredCatalog : CONNECTLN_COURSE_CATALOG
+    const pageSize = 3
+    const totalPages = Math.max(1, Math.ceil(homeCourses.length / pageSize))
+    const safePage = Math.min(compactPage, totalPages - 1)
+    const startIdx = safePage * pageSize
+    const visibleCourses = showAllCompact
+      ? homeCourses
+      : homeCourses.slice(startIdx, startIdx + pageSize)
+    const rangeStart = homeCourses.length === 0 ? 0 : startIdx + 1
+    const rangeEnd = Math.min(homeCourses.length, startIdx + pageSize)
+
     return (
       <div className={`rounded-xl border border-[#E0DFDC] bg-white p-4 text-[#191919] shadow-2xs ${className}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E0DFDC]">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#0B1F3A] text-[#E6C687] font-black text-xs shadow-2xs">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#0B1F3A] text-[#E6C687] font-black text-xs shadow-2xs shrink-0">
               CL
             </span>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1221,10 +1235,13 @@ export function ConnectLnProfessionAnimatedVideo({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={selectedEnclaveFilter}
-              onChange={(e) => setSelectedEnclaveFilter(e.target.value)}
+              onChange={(e) => {
+                setSelectedEnclaveFilter(e.target.value)
+                setCompactPage(0)
+              }}
               className="rounded-full bg-[#F3F2EE] border border-zinc-300 px-3 py-1 text-[11px] font-bold text-[#191919] focus:outline-none cursor-pointer"
             >
               <option value="all">All ConnectLn Enclaves</option>
@@ -1235,6 +1252,40 @@ export function ConnectLnProfessionAnimatedVideo({
               <option value="automotive_mechanics">🔧 J1939 Diesel CAN-Bus &amp; 800V EV</option>
               <option value="healthcare_medicine">🩺 Level-1 ICU POCUS &amp; Clinical PharmD</option>
             </select>
+
+            {!showAllCompact && totalPages > 1 && (
+              <div className="inline-flex items-center gap-1 rounded-full bg-[#F3F2EE] border border-zinc-300 px-1.5 py-0.5">
+                <button
+                  type="button"
+                  aria-label="Previous academy briefings"
+                  onClick={() => setCompactPage((p) => (p <= 0 ? totalPages - 1 : p - 1))}
+                  className="h-5 w-5 rounded-full hover:bg-zinc-200 flex items-center justify-center text-[#0B1F3A] cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="text-[10.5px] font-bold text-[#0B1F3A] px-1 tabular-nums">
+                  {rangeStart}–{rangeEnd} of {homeCourses.length}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next academy briefings"
+                  onClick={() => setCompactPage((p) => (p + 1 >= totalPages ? 0 : p + 1))}
+                  className="h-5 w-5 rounded-full hover:bg-zinc-200 flex items-center justify-center text-[#0B1F3A] cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {homeCourses.length > pageSize && (
+              <button
+                type="button"
+                onClick={() => setShowAllCompact((prev) => !prev)}
+                className="rounded-full bg-[#FAF7F2] hover:bg-[#EFE8DC] border border-[#D8CFC0] px-2.5 py-1 text-[11px] font-extrabold text-[#0B1F3A] cursor-pointer transition-colors"
+              >
+                {showAllCompact ? "Show 3" : `View All (${homeCourses.length})`}
+              </button>
+            )}
 
             {speakingCourseId && (
               <button
@@ -1267,8 +1318,11 @@ export function ConnectLnProfessionAnimatedVideo({
           </div>
         )}
 
-        <div className="flex gap-3.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {homeCourses.map((course) => {
+        <div
+          data-testid="connectln-academy-compact-grid"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
+        >
+          {visibleCourses.map((course) => {
             const isSpeaking = speakingCourseId === course.id
             return (
               <article
@@ -1277,30 +1331,31 @@ export function ConnectLnProfessionAnimatedVideo({
                   setModalCourse(course)
                   speakLesson(course)
                 }}
-                className="w-[236px] shrink-0 cursor-pointer group flex flex-col"
+                className="w-full min-w-0 cursor-pointer group flex flex-col"
               >
-                <div className="relative h-[132px] w-full rounded-lg overflow-hidden border border-[#D8CFC0] bg-[#0B1F3A] mb-2">
-                  <span className="absolute top-2 left-2 z-10 rounded bg-[#0B1F3A]/90 text-[#E6C687] border border-[#B8935A]/60 px-2 py-0.5 text-[9.5px] font-extrabold">
-                    {course.skillTag}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => speakLesson(course, e)}
-                    className={`absolute bottom-1.5 left-1.5 z-10 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold flex items-center gap-1 shadow-sm cursor-pointer ${
-                      isSpeaking ? "bg-amber-500 text-zinc-950" : "bg-[#0A66C2] text-white hover:bg-[#004182]"
-                    }`}
-                  >
-                    <Volume2 className="h-3 w-3" />
-                    <span>{isSpeaking ? "Human Voice..." : "Human Voice"}</span>
-                  </button>
-                  <span className="absolute bottom-1.5 right-1.5 z-10 rounded bg-black/80 text-white px-1.5 py-0.5 text-[10px] font-bold">
-                    {course.duration}
-                  </span>
-                  <ConnectLnSovereignBlueprintCanvas
-                    scene={course.scene}
-                    clock={clock}
-                    skillTag={course.skillTag}
-                  />
+                <div className="w-full rounded-lg overflow-hidden border border-[#D8CFC0] bg-[#0B1F3A] mb-2 flex flex-col shadow-2xs">
+                  <div className="relative aspect-[246/138] w-full overflow-hidden">
+                    <ConnectLnSovereignBlueprintCanvas
+                      scene={course.scene}
+                      clock={clock}
+                      skillTag={course.skillTag}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 bg-[#061124] border-t border-[#B8935A]/30 px-2.5 py-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => speakLesson(course, e)}
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold flex items-center gap-1 shadow-sm cursor-pointer ${
+                        isSpeaking ? "bg-amber-500 text-zinc-950" : "bg-[#0A66C2] text-white hover:bg-[#004182]"
+                      }`}
+                    >
+                      <Volume2 className="h-3 w-3" />
+                      <span>{isSpeaking ? "Human Voice..." : "Human Voice"}</span>
+                    </button>
+                    <span className="rounded bg-white/10 text-white px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
+                      {course.duration}
+                    </span>
+                  </div>
                 </div>
 
                 <span className="text-[10.5px] font-semibold text-[#666666]">
@@ -1548,7 +1603,7 @@ export function ConnectLnProfessionAnimatedVideo({
                     </div>
                   )}
 
-                  <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                     {shelf.courses.map((course) => {
                       const isSpeaking = speakingCourseId === course.id
                       return (
@@ -1558,29 +1613,33 @@ export function ConnectLnProfessionAnimatedVideo({
                             setModalCourse(course)
                             speakLesson(course)
                           }}
-                          className="w-[248px] shrink-0 cursor-pointer group flex flex-col"
+                          className="w-full min-w-0 cursor-pointer group flex flex-col"
                         >
-                          <div className="relative h-[138px] w-full rounded-lg overflow-hidden border border-[#D8CFC0] bg-[#0B1F3A] mb-2">
-                            <button
-                              type="button"
-                              onClick={(e) => speakLesson(course, e)}
-                              className={`absolute bottom-1.5 left-1.5 z-10 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold flex items-center gap-1 shadow-sm cursor-pointer ${
-                                isSpeaking
-                                  ? "bg-amber-500 text-zinc-950"
-                                  : "bg-[#0B1F3A]/95 text-[#E6C687] border border-[#B8935A] hover:bg-[#16325B]"
-                              }`}
-                            >
-                              <Volume2 className="h-3 w-3" />
-                              <span>{isSpeaking ? "Speaking..." : "Human Voice"}</span>
-                            </button>
-                            <span className="absolute bottom-1.5 right-1.5 z-10 rounded bg-black/80 text-white px-1.5 py-0.5 text-[10.5px] font-bold">
-                              {course.duration}
-                            </span>
-                            <ConnectLnSovereignBlueprintCanvas
-                              scene={course.scene}
-                              clock={clock}
-                              skillTag={course.skillTag}
-                            />
+                          <div className="w-full rounded-lg overflow-hidden border border-[#D8CFC0] bg-[#0B1F3A] mb-2 flex flex-col shadow-2xs">
+                            <div className="relative aspect-[246/138] w-full overflow-hidden">
+                              <ConnectLnSovereignBlueprintCanvas
+                                scene={course.scene}
+                                clock={clock}
+                                skillTag={course.skillTag}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-2 bg-[#061124] border-t border-[#B8935A]/30 px-2.5 py-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => speakLesson(course, e)}
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold flex items-center gap-1 shadow-sm cursor-pointer ${
+                                  isSpeaking
+                                    ? "bg-amber-500 text-zinc-950"
+                                    : "bg-[#0B1F3A]/95 text-[#E6C687] border border-[#B8935A] hover:bg-[#16325B]"
+                                }`}
+                              >
+                                <Volume2 className="h-3 w-3" />
+                                <span>{isSpeaking ? "Speaking..." : "Human Voice"}</span>
+                              </button>
+                              <span className="rounded bg-white/10 text-white px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums">
+                                {course.duration}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="text-[11px] font-semibold text-[#9A7438]">

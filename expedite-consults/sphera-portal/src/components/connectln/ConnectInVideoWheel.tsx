@@ -644,11 +644,24 @@ export function ConnectInVideoWheel({
         </div>
       </div>
 
-      {/* Multi-Profession Enclave Filter Chips — Slow Left-to-Right Auto-Scroll */}
-      <div className="flex items-center gap-2 py-2.5 text-xs">
-        <span className="text-[10px] uppercase font-bold tracking-wider text-[#EFE8DC]/50 shrink-0">
+      {/* Multi-Profession Enclave Filter Chips — Slow Left-to-Right Auto-Scroll with Clean Scroll Arrows */}
+      <div className="flex items-center gap-1.5 py-2.5 text-xs">
+        <span className="text-[10px] uppercase font-bold tracking-wider text-[#EFE8DC]/60 shrink-0 mr-0.5">
           Disciplines ({PROFESSION_ENCLAVES.length}):
         </span>
+        <button
+          type="button"
+          aria-label="Scroll disciplines left"
+          onClick={() => {
+            if (disciplinesRef.current) {
+              disciplinesPausedRef.current = true
+              disciplinesRef.current.scrollBy({ left: -240, behavior: "smooth" })
+            }
+          }}
+          className="h-6 w-6 shrink-0 rounded-full bg-white/10 hover:bg-white/20 text-[#EFE8DC] flex items-center justify-center text-xs font-bold cursor-pointer border border-white/10"
+        >
+          ‹
+        </button>
         <div
           ref={disciplinesRef}
           onMouseEnter={() => {
@@ -678,7 +691,7 @@ export function ConnectInVideoWheel({
               disciplinesPausedRef.current = false
             }, 2000)
           }}
-          className="flex-1 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {[0, 1].map(copyIdx =>
             filterChips.map(chip => (
@@ -710,6 +723,19 @@ export function ConnectInVideoWheel({
             ))
           )}
         </div>
+        <button
+          type="button"
+          aria-label="Scroll disciplines right"
+          onClick={() => {
+            if (disciplinesRef.current) {
+              disciplinesPausedRef.current = true
+              disciplinesRef.current.scrollBy({ left: 240, behavior: "smooth" })
+            }
+          }}
+          className="h-6 w-6 shrink-0 rounded-full bg-white/10 hover:bg-white/20 text-[#EFE8DC] flex items-center justify-center text-xs font-bold cursor-pointer border border-white/10"
+        >
+          ›
+        </button>
       </div>
 
       {/* Profession Selector & Search Bar across All Professions */}
