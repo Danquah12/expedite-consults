@@ -424,8 +424,22 @@ export function ConnectLnStudioPlayer({
       if (isPlayingStateRef.current) {
         setControlsVisible(false)
       }
-    }, 3200)
+    }, 2400)
   }, [])
+
+  // Auto-hide bottom playback controls shortly after playback starts so the video canvas is 100% unobstructed
+  useEffect(() => {
+    if (isPlaying) {
+      if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current)
+      hideControlsTimerRef.current = setTimeout(() => {
+        if (isPlayingStateRef.current) {
+          setControlsVisible(false)
+        }
+      }, 2200)
+    } else {
+      setControlsVisible(true)
+    }
+  }, [isPlaying, activeYoutubeId])
 
   const moreVideosList = useMemo(
     () =>
@@ -1260,11 +1274,73 @@ export function ConnectLnStudioPlayer({
       ref={containerRef}
       className={`flex flex-col w-full bg-black overflow-hidden ${className}`}
     >
-      {/* 860x496 Ultra-Wide Studio Stage Video Canvas (Strict Sandbox + Native ConnectLn Controls & In-Player Shelf) */}
+      {/* Dedicated Cinema Top Bar Positioned Cleanly ABOVE the Video Canvas (Never Covers Video Content) */}
+      {effectiveProvider === "youtube" && activeYoutubeId && !isStoppedByOther && (
+        <div
+          data-testid="connectln-studio-top-header-bar"
+          className="flex items-center justify-between gap-2 bg-[#0d1016] border-b border-zinc-800/80 px-3 py-1.5 text-white"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {inlineVideoHistory.length > 0 && (
+              <button
+                type="button"
+                data-connectln-inline-back="true"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleReturnToPreviousInlineVideo()
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-zinc-800 hover:bg-[#0A66C2] border border-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs cursor-pointer shrink-0 transition-colors"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Back</span>
+              </button>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#0A66C2]/90 text-white px-2 py-0.5 text-[9px] font-black uppercase tracking-wider shrink-0">
+              ConnectLn Studio
+            </span>
+            <span className="text-[11px] font-semibold text-zinc-100 line-clamp-1">
+              {activeTitle}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isMutedState && !shouldMuteForTranslation() && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleYouTubeMute()
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-zinc-800 hover:bg-[#0A66C2] border border-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white cursor-pointer transition-colors"
+              >
+                <VolumeX className="h-3 w-3" />
+                <span>Tap for sound</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-connectln-inplayer-more="true"
+              onClick={(e) => {
+                e.stopPropagation()
+                openInPlayerMoreVideos()
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-zinc-900 hover:bg-[#0A66C2] border border-white/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300 hover:text-white cursor-pointer transition-colors"
+            >
+              <Film className="h-3 w-3" />
+              <span>More Videos</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 860x496 Ultra-Wide Studio Stage Video Canvas (Strict Sandbox + Unobstructed Video Frame) */}
       <div
         data-testid="connectln-studio-player-stage"
         className="relative w-full max-w-[860px] mx-auto aspect-[860/496] min-h-[200px] bg-black overflow-hidden group/canvas"
         onMouseMove={revealControlsTemporarily}
+        onMouseLeave={() => {
+          if (isPlayingStateRef.current) setControlsVisible(false)
+        }}
         onTouchStart={revealControlsTemporarily}
       >
         {isStoppedByOther ? (
@@ -1415,7 +1491,7 @@ export function ConnectLnStudioPlayer({
           !showMoreVideosOverlay && (
             <div
               data-connectln-player-controls="true"
-              className="absolute inset-0 z-10 flex flex-col justify-between pointer-events-none"
+              className="absolute inset-0 z-10 flex flex-col justify-end pointer-events-none"
             >
               {/* Transparent canvas click target to pause/play cleanly inside ConnectLn */}
               <button
@@ -1425,66 +1501,6 @@ export function ConnectLnStudioPlayer({
                 onClick={handleCanvasClick}
                 className="absolute inset-0 z-0 w-full h-full bg-transparent pointer-events-auto cursor-pointer focus:outline-none"
               />
-
-              {/* Top Bar: Inline History Back + Active Title + Audio & More Videos */}
-              <div
-                className={`relative z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-black/80 via-black/40 to-transparent px-3 py-2 text-white pointer-events-auto transition-opacity duration-200 ${
-                  controlsVisible || !isPlaying || inlineVideoHistory.length > 0 || isMutedState
-                    ? "opacity-100"
-                    : "opacity-0 group-hover/canvas:opacity-100"
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  {inlineVideoHistory.length > 0 && (
-                    <button
-                      type="button"
-                      data-connectln-inline-back="true"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleReturnToPreviousInlineVideo()
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full bg-black/75 hover:bg-[#0A66C2] border border-white/25 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm cursor-pointer shrink-0 transition-colors"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      <span>Back</span>
-                    </button>
-                  )}
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#0A66C2]/90 text-white px-2 py-0.5 text-[9px] font-black uppercase tracking-wider shrink-0 shadow-sm">
-                    ConnectLn Studio
-                  </span>
-                  <span className="text-[11px] font-semibold text-white/95 line-clamp-1 drop-shadow">
-                    {activeTitle}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {isMutedState && !shouldMuteForTranslation() && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        toggleYouTubeMute()
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full bg-black/75 hover:bg-[#0A66C2] border border-white/25 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm cursor-pointer transition-colors"
-                    >
-                      <VolumeX className="h-3 w-3" />
-                      <span>Tap for sound</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    data-connectln-inplayer-more="true"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      openInPlayerMoreVideos()
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-zinc-900/85 hover:bg-[#0A66C2] border border-white/25 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:text-white shadow-sm cursor-pointer transition-colors"
-                  >
-                    <Film className="h-3 w-3" />
-                    <span>More Videos</span>
-                  </button>
-                </div>
-              </div>
 
               {/* Bottom Control Bar: Seek Slider, Play/Pause, -10s/+10s, Mute, Time, Videos, Fullscreen */}
               <div

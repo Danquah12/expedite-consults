@@ -895,7 +895,13 @@ export function ConnectInVideoWheel({
           </div>
 
           {/* 860x496 Ultra-Wide Studio Stage Showing the Logged-In Profession's Video */}
-          <div className="relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-black overflow-hidden">
+          <div
+            className={
+              isPlayingHeroInline
+                ? "relative w-full max-w-[860px] mx-auto bg-black overflow-hidden"
+                : "relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-black overflow-hidden"
+            }
+          >
             {isPlayingHeroInline ? (
               <ConnectLnStudioPlayer
                 key={`${assignedUserVideo.id}-${assignedUserVideo.youtubeId}`}
