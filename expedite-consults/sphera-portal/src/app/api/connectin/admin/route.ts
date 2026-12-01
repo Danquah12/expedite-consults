@@ -126,7 +126,7 @@ export async function GET(req: NextRequest) {
         verifiedBy2FA: Boolean(primaryPhoneEntry?.verifiedBy2FA || (phoneStr && (u as any).phoneVerified)),
         pushDevicesCount: pushCount,
         avatar: p?.avatar || existingInAdmin?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(u.email)}`,
-        headline: p?.headline || existingInAdmin?.headline || `${u.role.toUpperCase()} Professional · ConnectIn Member`,
+        headline: p?.headline || existingInAdmin?.headline || `${u.role.toUpperCase()} Professional · ConnectLn Member`,
         roles: existingInAdmin?.roles || [u.role.toUpperCase()],
         enforcementStatus: (u.status || "Active") as any,
         verificationLevel: (existingInAdmin?.verificationLevel || "Email Verified") as any,

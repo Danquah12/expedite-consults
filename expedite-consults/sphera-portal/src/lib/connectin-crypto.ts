@@ -167,9 +167,9 @@ export function createSignedSessionToken(
     (userAgent.includes("Mac")
       ? "Safari / macOS"
       : userAgent.includes("iPhone")
-      ? "ConnectIn iOS App"
+      ? "ConnectLn iOS App"
       : userAgent.includes("Android")
-      ? "ConnectIn Android App"
+      ? "ConnectLn Android App"
       : "Chrome / Windows Desktop")
 
   const payload: SignedSessionPayload = {

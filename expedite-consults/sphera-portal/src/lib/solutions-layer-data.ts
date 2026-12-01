@@ -112,7 +112,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedLearning: [
       {
         title: 'Zero Trust Cloud Architecture & NIST SP 800-207 Defense',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         duration: '14 Hours (Hands-On Labs)',
         skillsGained: ['Cilium eBPF', 'AWS GuardDuty', 'IAM Least-Privilege', 'mTLS Mesh']
       }
@@ -185,7 +185,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedLearning: [
       {
         title: 'Continuous ATO (cATO) & NIST 800-53 Rev 5 Automation',
-        provider: "O'Reilly & ConnectIn",
+        provider: "O'Reilly & ConnectLn",
         duration: '10 Hours',
         skillsGained: ['OSCAL JSON', 'STIG Compliance', 'Continuous Monitoring', 'FedRAMP PMO']
       }
@@ -268,7 +268,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedLearning: [
       {
         title: 'Offensive Security & Autonomous Exploit Development',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         duration: '16 Hours',
         skillsGained: ['Buffer Overflows', 'WebAssembly Exploitation', 'Auto-PR Dispatch', 'STRIDE']
       }
@@ -341,7 +341,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedLearning: [
       {
         title: 'LLM Agent Safety, MCP Nonce Security & Guardrails Engineering',
-        provider: "O'Reilly & ConnectIn",
+        provider: "O'Reilly & ConnectLn",
         duration: '10 Hours',
         skillsGained: ['Ed25519 Nonces', 'Prompt Injection Defense', 'MCP Protocol', 'AI-BOM']
       }
@@ -394,7 +394,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedServices: [
       {
         name: 'Turnkey BIM-to-Field Total Station Calibration & Crew Onboarding',
-        provider: 'ConnectIn Master Builders & Surveying Guild',
+        provider: 'ConnectLn Master Builders & Surveying Guild',
         scope: '3D Point-Cloud Site Setup, Leica/Trimble Calibration & Foreman Workflow Setup',
         price: '$4,200 / Site',
         deliveryTimeline: '5 Days'
@@ -414,7 +414,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedLearning: [
       {
         title: 'Robotic Total Station Layout, BIM Sync & Heavy Timber Joinery',
-        provider: 'ConnectIn Trade Academy',
+        provider: 'ConnectLn Trade Academy',
         duration: '12 Hours (Field Video Labs)',
         skillsGained: ['Robotic Total Station', 'BIM 360 Field', 'Blueprint Redlining', 'OSHA Site Safety']
       }
@@ -467,7 +467,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedServices: [
       {
         name: 'Turnkey Hospital Pharmacy USP <797>/<800>, Nursing Telemetry & Joint Commission Readiness',
-        provider: 'ConnectIn Clinical Health & Hospital Administration Practice',
+        provider: 'ConnectLn Clinical Health & Hospital Administration Practice',
         scope: 'Antimicrobial Stewardship, BCMA Infusion Integration, RN/CNA Staffing Ratios & HIPAA Audit',
         price: '$9,800 / Facility',
         deliveryTimeline: '2 Weeks'
@@ -496,7 +496,7 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
     recommendedLearning: [
       {
         title: 'Multidisciplinary Clinical Rounds: PharmD IV Dosing, ICU Nursing Triage & Hospital Admin',
-        provider: 'ConnectIn Health Academy & Johns Hopkins CME',
+        provider: 'ConnectLn Health Academy & Johns Hopkins CME',
         duration: '15 Hours (CME / CEU Accredited)',
         skillsGained: ['Vancomycin AUC Dosing', 'ICU Vasopressor Titration', 'Medical Aide Vitals Triage', 'HL7 FHIR Revenue Cycle']
       }

@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
       const finalClearance = isSuperAdmin
         ? "TS/SCI Polygraph (Level 5 Top Secret Enclave)"
         : (enclaveDef?.securityClearanceTier || "Standard Verified Identity (Level 2)")
-      const finalHeadline = incomingHeadline || (profDef?.defaultHeadline) || (isSuperAdmin ? "Platform IAM & Super Administrator · ConnectIn Master Control" : `${finalProfessionTitle} · Verified ConnectIn Member`)
+      const finalHeadline = incomingHeadline || (profDef?.defaultHeadline) || (isSuperAdmin ? "Platform IAM & Super Administrator · ConnectLn Master Control" : `${finalProfessionTitle} · Verified ConnectLn Member`)
       const finalSkills = (profDef?.typicalSkills && profDef.typicalSkills.length > 0)
         ? profDef.typicalSkills
         : (isSuperAdmin ? ["Zero Trust IAM", "eBPF SIEM Telemetry", "FedRAMP High IAM"] : ["Trade Skills", "Project Management"])
@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
             ? "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1200&auto=format&fit=crop&q=80"
             : "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
           location: isSuperAdmin ? "Washington, DC · Top Secret Security Operations Center" : "United States · Cryptographically Verified",
-          about: isSuperAdmin ? "Lead Platform IAM Architect and Master Administrator." : `Verified ${finalProfessionTitle} operating in the ${enclaveDef?.name || 'ConnectIn'} Enclave.`,
+          about: isSuperAdmin ? "Lead Platform IAM Architect and Master Administrator." : `Verified ${finalProfessionTitle} operating in the ${enclaveDef?.name || 'ConnectLn'} Enclave.`,
           skills: finalSkills,
           clearanceLevel: finalClearance,
           fido2MfaVerified: true,
@@ -236,8 +236,8 @@ export async function POST(req: NextRequest) {
         profile.professionId = nextProfId
         profile.professionCategory = nextCategory
         profile.professionEnclave = nextEnclave
-        profile.headline = incomingHeadline || profDef?.defaultHeadline || `${nextProfTitle} · Verified ConnectIn Member`
-        profile.about = `Verified ${nextProfTitle} operating in the ${enclaveDef?.name || 'ConnectIn'} Enclave.`
+        profile.headline = incomingHeadline || profDef?.defaultHeadline || `${nextProfTitle} · Verified ConnectLn Member`
+        profile.about = `Verified ${nextProfTitle} operating in the ${enclaveDef?.name || 'ConnectLn'} Enclave.`
         profile.clearanceLevel = enclaveDef?.securityClearanceTier || "Standard Verified Identity (Level 2)"
       }
       // If name changed or existing avatar belongs to a foreign persona, regenerate user's personal signature avatar
@@ -410,7 +410,7 @@ export async function POST(req: NextRequest) {
           applicantAvatar: profile.avatar,
           requestType: "Executive Identity",
           submittedDocument: `${authMethodLabel} (${geo.locationLabel})`,
-          organizationName: profile.profession || "ConnectIn Global Network",
+          organizationName: profile.profession || "ConnectLn Global Network",
           submittedAt: "Just Now",
           status: "Approved"
         }

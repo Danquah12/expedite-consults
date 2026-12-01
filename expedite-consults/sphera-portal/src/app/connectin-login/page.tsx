@@ -1545,7 +1545,7 @@ export default function ConnectInLoginPage() {
                 <div className="space-y-5">
                   <div className="space-y-1">
                     <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                      {t("join_connectin", "Join ConnectIn")}
+                      {t("join_connectin", "Join ConnectLn")}
                     </h1>
                     <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
                       {t("join_now_title", "Make the most of your professional life")}
@@ -1814,7 +1814,7 @@ export default function ConnectInLoginPage() {
                     })()}
 
                     <p className="text-[10px] text-zinc-500 leading-tight pt-1">
-                      By clicking Agree &amp; Join, you agree to the ConnectIn User Agreement, Privacy Policy, and Zero-Trust Identity Terms.
+                      By clicking Agree &amp; Join, you agree to the ConnectLn User Agreement, Privacy Policy, and Zero-Trust Identity Terms.
                     </p>
 
                     {/* Primary Join Button */}

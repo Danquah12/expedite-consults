@@ -19,7 +19,7 @@ export interface LearningCourse {
     | 'Skilled Trades: Learn by Doing'
   provider:
     | "O'Reilly"
-    | "ConnectIn Masterclass"
+    | "ConnectLn Masterclass"
     | "Coursera"
     | "Udemy"
     | "AWS Training"
@@ -148,7 +148,7 @@ export const LEARNING_COURSES_DATA: LearningCourse[] = [
     id: 'crs_zt_arch',
     title: 'Zero Trust Cloud Architecture & NIST SP 800-207 Defense',
     category: 'Cybersecurity',
-    provider: 'ConnectIn Masterclass',
+    provider: 'ConnectLn Masterclass',
     instructor: {
       name: 'Alex Taylor',
       role: 'Principal Cloud & Security Architect',
@@ -230,7 +230,7 @@ export const LEARNING_COURSES_DATA: LearningCourse[] = [
     id: 'crs_rust_syssec',
     title: 'Rust for High-Performance Systems Security & Firecracker MicroVMs',
     category: 'Programming',
-    provider: "ConnectIn Masterclass",
+    provider: "ConnectLn Masterclass",
     instructor: {
       name: 'David Sterling',
       role: 'Principal Offensive Red Team Lead',
@@ -266,7 +266,7 @@ export const LEARNING_COURSES_DATA: LearningCourse[] = [
     id: 'crs_intl_fr_anssi_cyber',
     title: '42 Règles ANSSI : Sécurité des Systèmes & Réseaux (French National Cyber Agency)',
     category: 'Cybersecurity',
-    provider: 'ConnectIn Masterclass',
+    provider: 'ConnectLn Masterclass',
     sourceVideoUrl: 'https://www.youtube.com/watch?v=zGVM7myTE6E',
     referenceArticleUrl: 'https://cyber.gouv.fr/publications/guide-dhygiene-informatique',
     sourceLanguage: 'fr',
@@ -295,7 +295,7 @@ export const LEARNING_COURSES_DATA: LearningCourse[] = [
     id: 'crs_intl_es_incibe_cyber',
     title: 'Ciberseguridad para la Empresa e Infraestructura (INCIBE Spain)',
     category: 'Cybersecurity',
-    provider: 'ConnectIn Masterclass',
+    provider: 'ConnectLn Masterclass',
     sourceVideoUrl: 'https://www.youtube.com/watch?v=EHjmxujXIaQ',
     referenceArticleUrl: 'https://www.incibe.es/empresas',
     sourceLanguage: 'es',
@@ -382,7 +382,7 @@ export const LEARNING_COURSES_DATA: LearningCourse[] = [
     id: 'crs_intl_pt_finance_dfc',
     title: 'Demonstração de Fluxo de Caixa (DFC) : Operacional, Investimento e Financiamento (Portuguese Finance)',
     category: 'Business',
-    provider: 'ConnectIn Masterclass',
+    provider: 'ConnectLn Masterclass',
     sourceVideoUrl: 'https://www.youtube.com/watch?v=L9DNl1nJFPE',
     referenceArticleUrl: 'https://cfc.org.br/',
     sourceLanguage: 'pt',
@@ -1006,7 +1006,7 @@ export const SKILLED_TRADES_LEARN_BY_DOING_COURSES: LearningCourse[] =
     id: lesson.id,
     title: `${lesson.title} (${lesson.videoLabel})`,
     category: 'Skilled Trades: Learn by Doing',
-    provider: (lesson.originalCreator as LearningCourse['provider']) || 'ConnectIn Masterclass',
+    provider: (lesson.originalCreator as LearningCourse['provider']) || 'ConnectLn Masterclass',
     originalCreator: lesson.originalCreator,
     sourceVideoUrl: lesson.sourceVideoUrl,
     referenceArticleUrl: lesson.referenceArticleUrl,
@@ -1081,7 +1081,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_timber_1',
         title: 'Heavy Timber Mortise & Tenon Joinery & Bent Fabrication',
         category: 'Business',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         instructor: {
           name: 'David Miller',
           role: 'Master Timber Carpenter & Joinery Superintendent',
@@ -1119,7 +1119,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_trade_finish',
         title: 'Architectural Finish Carpentry & Custom Coffered Ceilings',
         category: 'Business',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         instructor: {
           name: 'Frank Gallagher',
           role: 'General Contractor & Construction Superintendent',
@@ -1174,7 +1174,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_health_atls',
         title: 'Advanced Trauma Life Support (ATLS 10th Ed) & Damage Control',
         category: 'Business',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         instructor: {
           name: 'Dr. Angela Vance, MD, FACS',
           role: 'Attending Orthopedic Trauma Surgeon',
@@ -1211,7 +1211,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_health_mtp',
         title: 'Massive Transfusion Protocol (MTP) & Belmont RI-2 Infusion',
         category: 'Business',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         instructor: {
           name: 'Elena Rostova, RN, CCRN, TNCC',
           role: 'Emergency Trauma Resuscitation Nurse Lead',
@@ -1236,7 +1236,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_intl_es_health_rcp',
         title: 'Cómo Realizar RCP en Adultos y Bebés (Mass General Brigham Spanish Clinical Portal)',
         category: 'Business',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         sourceVideoUrl: 'https://www.youtube.com/watch?v=86V_9l84GL0',
         referenceArticleUrl: 'https://www.massgeneralbrigham.org/',
         sourceLanguage: 'es',
@@ -1265,7 +1265,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_intl_fr_health_secours',
         title: 'Premiers Secours : Réagir en Cas d’Urgence Médicale (French Clinical Portal)',
         category: 'Business',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         sourceVideoUrl: 'https://www.youtube.com/watch?v=yXsLB1hOpIM',
         referenceArticleUrl: 'https://www.info.gouv.fr/risques/les-gestes-qui-sauvent',
         sourceLanguage: 'fr',
@@ -1301,7 +1301,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_auto_scope',
         title: 'PicoScope 4-Channel CAN-FD & Oscilloscope Waveforms',
         category: 'Programming',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         instructor: {
           name: 'Marcus Miller, ASE Master Tech',
           role: 'Lead Master Diagnostic Specialist',
@@ -1338,7 +1338,7 @@ export function getEnclaveLearningCourses(enclaveId?: string): LearningCourse[] 
         id: 'crs_auto_ev',
         title: '800V High-Voltage EV Powertrain & Battery Safety (NFPA 70E)',
         category: 'Cloud',
-        provider: 'ConnectIn Masterclass',
+        provider: 'ConnectLn Masterclass',
         instructor: {
           name: 'Marcus Miller, ASE Master Tech',
           role: 'EV Powertrain & High-Voltage Specialist',

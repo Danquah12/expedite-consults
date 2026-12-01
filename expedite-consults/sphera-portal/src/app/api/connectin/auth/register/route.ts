@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     const finalEnclaveId = profDef ? profDef.enclaveId : (incomingEnclave || (role === 'developer' ? 'tech_software' : 'trades_construction'))
     const finalCategory = profDef ? profDef.categoryName : (incomingCategory || (role === 'developer' ? 'Software Engineering & Cloud' : 'Skilled Trades & Construction'))
     const finalClearance = enclaveDef ? enclaveDef.securityClearanceTier : "Standard Verified Identity (Level 2)"
-    const finalHeadline = profDef?.defaultHeadline || `${finalProfessionTitle} · Verified ConnectIn Member`
+    const finalHeadline = profDef?.defaultHeadline || `${finalProfessionTitle} · Verified ConnectLn Member`
     const finalSkills = profDef?.typicalSkills || []
 
     // 2. Generate brand new, dynamic random OTP & HMAC signed challenge bound to the mandatory phone number
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
             ? "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1200&auto=format&fit=crop&q=80"
             : "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
           location: geo.locationLabel,
-          about: `Verified ${finalProfessionTitle} operating within the ${enclaveDef?.name || 'ConnectIn'} Enclave.`,
+          about: `Verified ${finalProfessionTitle} operating within the ${enclaveDef?.name || 'ConnectLn'} Enclave.`,
           skills: finalSkills,
           clearanceLevel: finalClearance,
           fido2MfaVerified: true,

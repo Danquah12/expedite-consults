@@ -382,7 +382,7 @@ export interface MessageThread {
 export interface CourseItem {
   id: string
   title: string
-  provider?: 'O\'Reilly' | 'Coursera' | 'Udemy' | 'Pluralsight' | 'ConnectIn Masterclass'
+  provider?: 'O\'Reilly' | 'Coursera' | 'Udemy' | 'Pluralsight' | 'ConnectLn Masterclass'
   externalUrl?: string
   instructor: {
     name: string
@@ -818,11 +818,11 @@ We are accepting sealed subcontractor bids for:
 3. Commercial hydronic supply & backflow certification.
 
 Requirements:
-✓ Active Maryland trade license & verified ConnectIn Trade ID
+✓ Active Maryland trade license & verified ConnectLn Trade ID
 ✓ OSHA 30 supervisor on site + 100% fall protection compliance
 ✓ Escrow funded milestone progress draws with unconditional lien releases.
 
-Submit bids directly through the ConnectIn Subcontractor Board.`,
+Submit bids directly through the ConnectLn Subcontractor Board.`,
     hashtags: ['#Construction', '#SubcontractorBids', '#GeneralContractor', '#Framing', '#OSHAGuidelines'],
     stats: {
       likesCount: 198,
@@ -2519,7 +2519,7 @@ export const initialConnectedMembers: ConnectedMember[] = [
     verifiedBadges: ['✓ PharmD, BCPS', '✓ ASHP Fellow'],
     mutualCount: 53,
     isOnline: true,
-    company: 'Johns Hopkins & ConnectIn Clinical Pharmacy',
+    company: 'Johns Hopkins & ConnectLn Clinical Pharmacy',
     location: 'Baltimore, MD',
     email: 'k.mensah@clinicalpharmacy.org'
   },
@@ -2549,7 +2549,7 @@ export const initialConnectedMembers: ConnectedMember[] = [
     verifiedBadges: ['✓ BSN, RN, CCRN', '✓ Chief Nursing Officer'],
     mutualCount: 47,
     isOnline: true,
-    company: 'Mass General Brigham / ConnectIn Health',
+    company: 'Mass General Brigham / ConnectLn Health',
     location: 'Boston, MA',
     email: 'e.boateng@mgb-nursing.org'
   },
@@ -3053,7 +3053,7 @@ export const initialCourses: CourseItem[] = [
   {
     id: 'course_1',
     title: 'Autonomous AI Defense & Deterministic Sandboxing Masterclass',
-    provider: 'ConnectIn Masterclass',
+    provider: 'ConnectLn Masterclass',
     instructor: {
       name: 'Dr. Elena Rostova',
       role: 'Stanford AI Lab Fellow & Chief Scientist',
@@ -3092,7 +3092,7 @@ export const initialCourses: CourseItem[] = [
   {
     id: 'course_3',
     title: 'High-Performance Next.js 16, React Server Actions & Tailwind v4',
-    provider: 'ConnectIn Masterclass',
+    provider: 'ConnectLn Masterclass',
     instructor: {
       name: 'Devon Hughes',
       role: 'Senior Principal Frontend Architect',

@@ -910,7 +910,7 @@ const DAILY_LEARNING_ROTATION = [
   {
     titlePrefix: "Zero-Trust Cloud & AI Agent Runtime Security Masterclass",
     category: "Cybersecurity" as const,
-    provider: "ConnectIn Masterclass" as const,
+    provider: "ConnectLn Masterclass" as const,
     vidIdx: 3,
     duration: "3h 30m · CPE Accredited",
     level: "Advanced" as const,
@@ -925,7 +925,7 @@ const DAILY_LEARNING_ROTATION = [
   {
     titlePrefix: "Multi-Process Structural Welding: MIG, Stick & TIG Field Guide",
     category: "Skilled Trades: Learn by Doing" as const,
-    provider: "ConnectIn Masterclass" as const,
+    provider: "ConnectLn Masterclass" as const,
     vidIdx: 1,
     duration: "2h 45m · Hands-On Video",
     level: "Intermediate" as const,
@@ -940,7 +940,7 @@ const DAILY_LEARNING_ROTATION = [
   {
     titlePrefix: "High-Acuity Clinical Triage & Resuscitation Grand Rounds",
     category: "Business" as const,
-    provider: "ConnectIn Masterclass" as const,
+    provider: "ConnectLn Masterclass" as const,
     vidIdx: 5,
     duration: "2h 00m · CE Ready",
     level: "Intermediate" as const,

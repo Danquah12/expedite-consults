@@ -223,7 +223,7 @@ export async function POST(req: NextRequest) {
           applicantAvatar: profile.avatar || resolvedAvatar,
           requestType: "Executive Identity",
           submittedDocument: `Google SSO OAuth2 (${geo.locationLabel})`,
-          organizationName: selectedProf?.title || profile.profession || "ConnectIn Global Network",
+          organizationName: selectedProf?.title || profile.profession || "ConnectLn Global Network",
           submittedAt: "Just Now",
           status: "Approved"
         }

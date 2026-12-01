@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
             },
             {
               name: defaultName,
-              headline: `${provider === "microsoft-entra-id" ? "Microsoft Entra ID Verified Identity" : "Google Workspace Verified Identity"} · ConnectIn Member`,
+              headline: `${provider === "microsoft-entra-id" ? "Microsoft Entra ID Verified Identity" : "Google Workspace Verified Identity"} · ConnectLn Member`,
               avatar: nextAuthSession.user.image || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(defaultName)}&backgroundColor=0a66c2`,
               coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
               location: "United States · Cryptographically Verified",

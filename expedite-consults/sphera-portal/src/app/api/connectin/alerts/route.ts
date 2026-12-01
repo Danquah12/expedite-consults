@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     )
   } catch (error: any) {
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retrieve ConnectIn alerts" },
+      { success: false, error: error.message || "Failed to retrieve ConnectLn alerts" },
       { status: 500, headers: CORS_HEADERS }
     )
   }
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         mongoSaved,
-        message: "Alert delivered to ConnectIn Alert menu and persisted to MongoDB Atlas.",
+        message: "Alert delivered to ConnectLn Alert menu and persisted to MongoDB Atlas.",
         unreadCount: allAlerts.filter(a => a.unread).length,
         alert: newAlert
       },
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
     )
   } catch (error: any) {
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to dispatch alert to ConnectIn" },
+      { success: false, error: error.message || "Failed to dispatch alert to ConnectLn" },
       { status: 500, headers: CORS_HEADERS }
     )
   }

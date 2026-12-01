@@ -25,7 +25,7 @@ export function getLocalizedInitialMessage(user: UserProfile, lang: LanguageCode
     return {
       id: "msg_welcome",
       sender: "assistant",
-      text: `¡Hola ${firstName}! Soy **ConnectIn AI**, tu copiloto de inteligencia profesional. Puedo responder preguntas sobre ciberseguridad, arquitectura Zero Trust, RMF ATO, optimización de currículum, herramientas, certificaciones y contratos gubernamentales.`,
+      text: `¡Hola ${firstName}! Soy **ConnectLn AI**, tu copiloto de inteligencia profesional. Puedo responder preguntas sobre ciberseguridad, arquitectura Zero Trust, RMF ATO, optimización de currículum, herramientas, certificaciones y contratos gubernamentales.`,
       suggestedCards: [
         {
           title: "🛡️ Explicar arquitectura DoD Zero Trust",
@@ -56,7 +56,7 @@ export function getLocalizedInitialMessage(user: UserProfile, lang: LanguageCode
     return {
       id: "msg_welcome",
       sender: "assistant",
-      text: `Bonjour ${firstName} ! Je suis **ConnectIn AI**, votre copilote d'intelligence professionnelle. Je peux répondre à vos questions sur la cybersécurité Zero Trust, les accréditations RMF ATO, l'optimisation de CV, les outils et les opportunités de carrière.`,
+      text: `Bonjour ${firstName} ! Je suis **ConnectLn AI**, votre copilote d'intelligence professionnelle. Je peux répondre à vos questions sur la cybersécurité Zero Trust, les accréditations RMF ATO, l'optimisation de CV, les outils et les opportunités de carrière.`,
       suggestedCards: [
         {
           title: "🛡️ Architecture DoD Zero Trust",
@@ -80,7 +80,7 @@ export function getLocalizedInitialMessage(user: UserProfile, lang: LanguageCode
     return {
       id: "msg_welcome",
       sender: "assistant",
-      text: `Hallo ${firstName}! Ich bin **ConnectIn AI**, Ihr Copilot für berufliche Intelligenz. Ich unterstütze Sie bei Fragen zu Zero Trust-Architektur, RMF ATO-Compliance, Lebenslaufoptimierung, Tools und Führungspositionen.`,
+      text: `Hallo ${firstName}! Ich bin **ConnectLn AI**, Ihr Copilot für berufliche Intelligenz. Ich unterstütze Sie bei Fragen zu Zero Trust-Architektur, RMF ATO-Compliance, Lebenslaufoptimierung, Tools und Führungspositionen.`,
       suggestedCards: [
         {
           title: "🛡️ DoD Zero Trust-Architektur verstehen",
@@ -104,7 +104,7 @@ export function getLocalizedInitialMessage(user: UserProfile, lang: LanguageCode
     return {
       id: "msg_welcome",
       sender: "assistant",
-      text: `مرحباً ${firstName}! أنا **ConnectIn AI**، مساعدك الذكي للتطوير المهني. يمكنني الإجابة على أسئلتك حول أمن نموذج الثقة الصفرية Zero Trust، وتراخيص RMF ATO، وتحسين السيرة الذاتية، والأدوات، والفرص القيادية.`,
+      text: `مرحباً ${firstName}! أنا **ConnectLn AI**، مساعدك الذكي للتطوير المهني. يمكنني الإجابة على أسئلتك حول أمن نموذج الثقة الصفرية Zero Trust، وتراخيص RMF ATO، وتحسين السيرة الذاتية، والأدوات، والفرص القيادية.`,
       suggestedCards: [
         {
           title: "🛡️ شرح هندسة نموذج الثقة الصفرية DoD Zero Trust",
@@ -128,7 +128,7 @@ export function getLocalizedInitialMessage(user: UserProfile, lang: LanguageCode
   return {
     id: "msg_welcome",
     sender: "assistant",
-    text: `Hello ${firstName}! I am **ConnectIn AI**, your professional intelligence copilot. I can answer questions about DoD Zero Trust, RMF ATO compliance, federal resume optimization, tooling comparisons, certifications, or code.`,
+    text: `Hello ${firstName}! I am **ConnectLn AI**, your professional intelligence copilot. I can answer questions about DoD Zero Trust, RMF ATO compliance, federal resume optimization, tooling comparisons, certifications, or code.`,
     suggestedCards: [
       {
         title: "🛡️ Explain DoD Zero Trust Architecture",
@@ -300,7 +300,7 @@ Grundprinzip: **„Niemals vertrauen, immer verifizieren“** (*Never Trust, Alw
 2. **Métricas de Impacto:** En lugar de solo listar tareas, cuantifica los resultados: *"Reducción del 40% en vulnerabilidades críticas de POA&M en 60 días"*.
 3. **Alineación con Marcos Federales:** Haz referencia explícita a NIST SP 800-53 Rev. 5, FedRAMP High, Zero Trust y XACTA / eMASS.
 4. **Herramientas Clave:** Menciona ACAS Nessus, Splunk, QRadar, AWS GovCloud, Azure Government y Burp Suite.
-5. **Integración ConnectIn:** Conecta tu perfil verificado para que los reclutadores federales puedan validar tus credenciales en tiempo real.`,
+5. **Integración ConnectLn:** Conecta tu perfil verificado para que los reclutadores federales puedan validar tus credenciales en tiempo real.`,
         suggestedCards: [
           {
             title: "Subir currículum para actualizar perfil",
@@ -323,23 +323,23 @@ Grundprinzip: **„Niemals vertrauen, immer verifizieren“** (*Never Trust, Alw
 
   // Generic fallback translation for any other prompt
   const langPrefixes: Partial<Record<LanguageCode, string>> = {
-    ak: `Mayɛ w'abisaeɛ a ɛfa "${prompt}" ho no ho adwuma. ConnectIn AI ahyehyɛ abenfoɔ a wɔagye wɔn atom ne adesua a ɛfata:`,
-    ee: `Meɖo ŋu na wò biabia si ku ɖe "${prompt}" ŋu. ConnectIn AI ƒo eŋuti nunyalagãwo kple nusɔsrɔ̃wo nu ƒu:`,
-    gaa: `Mitsu osɛɛbii ni kɔɔ "${prompt}" he lɛ he nii. ConnectIn AI ebua nilee kɛ nikasemɔi anaa:`,
-    ha: `Na sarrafa tambayarku game da "${prompt}". ConnectIn AI ya tattara ƙwararru da darussan da suka dace:`,
-    yo: `Mo ti ṣiṣẹ́ lórí ìbéèrè rẹ nípa "${prompt}". ConnectIn AI ti ṣajọpọ̀ àwọn amọ̀jọ̀gbọ́n àti ẹ̀kọ́ tó báramu:`,
-    ig: `Emezuru m ajụjụ gịbasara "${prompt}". ConnectIn AI achịkọtala ndị ọkachamara na ọmụmụ ihe dabara adaba:`,
-    es: `He procesado tu consulta sobre "${prompt}". ConnectIn AI ha indexado expertos verificados, cursos técnicos y soluciones recomendadas:`,
-    fr: `J'ai traité votre demande concernant « ${prompt} ». ConnectIn AI a répertorié les experts vérifiés, formations et solutions correspondantes :`,
-    de: `Ich habe Ihre Anfrage zu „${prompt}“ verarbeitet. ConnectIn AI hat passende verifizierte Experten und Fachkurse indiziert:`,
-    pt: `Processei sua solicitação sobre "${prompt}". O ConnectIn AI indexou especialistas verificados, cursos e soluções:`,
-    zh: `我已处理您关于“${prompt}”的咨询。ConnectIn AI 已为您索引相关的经过验证的专家、技术课程和企业解决方案：`,
-    ja: `「${prompt}」に関するリクエストを処理しました。ConnectIn AI は関連する認証エキスパート、技術コース、ソリューションをインデックス化しました：`,
-    ar: `تمت معالجة استفسارك بشأن "${prompt}". قام ConnectIn AI بفهرسة الخبراء المعتمدين والدورات الفنية والحلول ذات الصلة:`,
-    hi: `मैंने "${prompt}" के बारे में आपके अनुरोध को संसाधित किया है। ConnectIn AI ने प्रासंगिक सत्यापित विशेषज्ञों और तकनीकी पाठ्यक्रमों को अनुक्रमित किया है:`,
-    sw: `Nimeshughulikia ombi lako kuhusu "${prompt}". ConnectIn AI imeorodhesha wataalamu waliothibitishwa na mafunzo husika:`,
-    ru: `Я обработал ваш запрос по теме «${prompt}». ConnectIn AI проиндексировал проверенных специалистов, технические курсы и решения:`,
-    en: `I processed your request for "${prompt}". ConnectIn AI has indexed relevant verified experts, technical courses, and enterprise solutions.`
+    ak: `Mayɛ w'abisaeɛ a ɛfa "${prompt}" ho no ho adwuma. ConnectLn AI ahyehyɛ abenfoɔ a wɔagye wɔn atom ne adesua a ɛfata:`,
+    ee: `Meɖo ŋu na wò biabia si ku ɖe "${prompt}" ŋu. ConnectLn AI ƒo eŋuti nunyalagãwo kple nusɔsrɔ̃wo nu ƒu:`,
+    gaa: `Mitsu osɛɛbii ni kɔɔ "${prompt}" he lɛ he nii. ConnectLn AI ebua nilee kɛ nikasemɔi anaa:`,
+    ha: `Na sarrafa tambayarku game da "${prompt}". ConnectLn AI ya tattara ƙwararru da darussan da suka dace:`,
+    yo: `Mo ti ṣiṣẹ́ lórí ìbéèrè rẹ nípa "${prompt}". ConnectLn AI ti ṣajọpọ̀ àwọn amọ̀jọ̀gbọ́n àti ẹ̀kọ́ tó báramu:`,
+    ig: `Emezuru m ajụjụ gịbasara "${prompt}". ConnectLn AI achịkọtala ndị ọkachamara na ọmụmụ ihe dabara adaba:`,
+    es: `He procesado tu consulta sobre "${prompt}". ConnectLn AI ha indexado expertos verificados, cursos técnicos y soluciones recomendadas:`,
+    fr: `J'ai traité votre demande concernant « ${prompt} ». ConnectLn AI a répertorié les experts vérifiés, formations et solutions correspondantes :`,
+    de: `Ich habe Ihre Anfrage zu „${prompt}“ verarbeitet. ConnectLn AI hat passende verifizierte Experten und Fachkurse indiziert:`,
+    pt: `Processei sua solicitação sobre "${prompt}". O ConnectLn AI indexou especialistas verificados, cursos e soluções:`,
+    zh: `我已处理您关于“${prompt}”的咨询。ConnectLn AI 已为您索引相关的经过验证的专家、技术课程和企业解决方案：`,
+    ja: `「${prompt}」に関するリクエストを処理しました。ConnectLn AI は関連する認証エキスパート、技術コース、ソリューションをインデックス化しました：`,
+    ar: `تمت معالجة استفسارك بشأن "${prompt}". قام ConnectLn AI بفهرسة الخبراء المعتمدين والدورات الفنية والحلول ذات الصلة:`,
+    hi: `मैंने "${prompt}" के बारे में आपके अनुरोध को संसाधित किया है। ConnectLn AI ने प्रासंगिक सत्यापित विशेषज्ञों और तकनीकी पाठ्यक्रमों को अनुक्रमित किया है:`,
+    sw: `Nimeshughulikia ombi lako kuhusu "${prompt}". ConnectLn AI imeorodhesha wataalamu waliothibitishwa na mafunzo husika:`,
+    ru: `Я обработал ваш запрос по теме «${prompt}». ConnectLn AI проиндексировал проверенных специалистов, технические курсы и решения:`,
+    en: `I processed your request for "${prompt}". ConnectLn AI has indexed relevant verified experts, technical courses, and enterprise solutions.`
   };
 
   return {

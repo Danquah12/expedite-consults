@@ -400,7 +400,7 @@ function generateAutoReply(thread: B2BConversationThread, userText: string): str
             lower.includes('kit') ||
             lower.includes('license')
         ) {
-            return `Thanks for reaching out to ${thread.title}! I've generated your commercial partner quote with verified ConnectIn member pricing and attached the itemized breakdown to your workspace.`;
+            return `Thanks for reaching out to ${thread.title}! I've generated your commercial partner quote with verified ConnectLn member pricing and attached the itemized breakdown to your workspace.`;
         }
         if (
             lower.includes('ship') ||
@@ -432,7 +432,7 @@ function generateAutoReply(thread: B2BConversationThread, userText: string): str
         ) {
             return `Great question — we offer top-quartile base pay plus full overtime/bonus structures and immediate benefits eligibility. Happy to share the formal offer sheet!`;
         }
-        return `Thank you for following up with ${thread.title}! Our lead hiring partner reviewed your ConnectIn credentials and moved your profile to the priority shortlist.`;
+        return `Thank you for following up with ${thread.title}! Our lead hiring partner reviewed your ConnectLn credentials and moved your profile to the priority shortlist.`;
     }
 
     if (thread.channelType === 'Communities') {
@@ -533,7 +533,7 @@ export async function POST(request: Request) {
             senderName = 'You',
             senderEmail = '',
             senderAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-            senderRole = 'Verified ConnectIn Professional',
+            senderRole = 'Verified ConnectLn Professional',
             attachment,
             // Recipient metadata for bilateral user-to-user messaging
             recipientName,
@@ -1275,7 +1275,7 @@ export async function POST(request: Request) {
                 channelType,
                 subType: subTypeMap[channelType as 'People' | 'Companies' | 'Products' | 'Communities'] || 'DM',
                 title,
-                subtitle: subtitle || 'Verified ConnectIn Partner • Direct Channel',
+                subtitle: subtitle || 'Verified ConnectLn Partner • Direct Channel',
                 avatar: effectiveRecipientAvatar,
                 isVerified: true,
                 onlineStatus: 'online',

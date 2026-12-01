@@ -284,11 +284,11 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89450",
     name: "Kofi Agyarko",
-    headline: "Senior Cloud Infrastructure & Enterprise Systems Specialist · ConnectIn Verified Member",
+    headline: "Senior Cloud Infrastructure & Enterprise Systems Specialist · ConnectLn Verified Member",
     avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Kofi+Agyarko&backgroundColor=0a66c2",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Accra, Ghana 🇬🇭 · Global Verified Enclave",
-    about: "Verified member on ConnectIn Global Network specializing in enterprise systems, cloud security, and cross-border engineering operations.",
+    about: "Verified member on ConnectLn Global Network specializing in enterprise systems, cloud security, and cross-border engineering operations.",
     skills: ["Cloud Infrastructure", "Enterprise Systems", "Zero Trust Security", "Project Operations"],
     clearanceLevel: "Standard Verified Identity (Level 2)",
     fido2MfaVerified: true,
@@ -306,11 +306,11 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89451",
     name: "Isaac Boye",
-    headline: "Operations & Technical Specialist · ConnectIn Verified Network",
+    headline: "Operations & Technical Specialist · ConnectLn Verified Network",
     avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Isaac+Boye&backgroundColor=0f766e",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Accra, Ghana 🇬🇭 · Global Verified Enclave",
-    about: "Verified professional on ConnectIn Global Network driving operational excellence, technical systems delivery, and quality assurance.",
+    about: "Verified professional on ConnectLn Global Network driving operational excellence, technical systems delivery, and quality assurance.",
     skills: ["Technical Operations", "Systems Engineering", "Quality Assurance", "Field Compliance"],
     clearanceLevel: "Standard Verified Identity (Level 2)",
     fido2MfaVerified: true,
@@ -332,7 +332,7 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
     avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Patience+Addo&backgroundColor=4338ca",
     coverImage: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1200&auto=format&fit=crop&q=80",
     location: "Washington DC-Baltimore Area · Verified Identity",
-    about: "Doctor of Veterinary Medicine (DVM) operating in the Healthcare & Clinical Medicine Enclave on ConnectIn.",
+    about: "Doctor of Veterinary Medicine (DVM) operating in the Healthcare & Clinical Medicine Enclave on ConnectLn.",
     skills: ["Veterinary Surgery", "Pharmacology", "Preventive Care", "Clinical Diagnostics"],
     clearanceLevel: "Standard Verified Identity (Level 2)",
     fido2MfaVerified: true,
@@ -376,7 +376,7 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
     avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Washington DC-Baltimore Area · TS/SCI Cleared",
-    about: "Founder of Expedite Consults and ConnectIn. Leading autonomous cyber defense, zero-trust cloud infrastructure, enterprise DevSecOps, and cleared talent systems.",
+    about: "Founder of Expedite Consults and ConnectLn. Leading autonomous cyber defense, zero-trust cloud infrastructure, enterprise DevSecOps, and cleared talent systems.",
     skills: ["Zero Trust Architecture", "GovCloud Security", "Enterprise IAM", "eBPF Kernel Defense", "AI AppSec"],
     clearanceLevel: "TS/SCI with Full Scope Polygraph",
     fido2MfaVerified: true,
@@ -390,7 +390,7 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89410",
     name: "Alex Taylor",
-    headline: "Lead AI & Cloud Security Architect @ ConnectIn · Top Voice",
+    headline: "Lead AI & Cloud Security Architect @ ConnectLn · Top Voice",
     avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Washington DC-Baltimore Area · TS/SCI Polygraph Cleared",
@@ -426,7 +426,7 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89412",
     name: "Sarah Chen",
-    headline: "Executive Producer & Host @ ConnectIn TV · Creator Studio",
+    headline: "Executive Producer & Host @ ConnectLn TV · Creator Studio",
     avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "San Francisco, CA · Media Enclave",
@@ -462,7 +462,7 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89414",
     name: "Commander Robert Hayes",
-    headline: "Platform IAM & Super Administrator · ConnectIn Master Control",
+    headline: "Platform IAM & Super Administrator · ConnectLn Master Control",
     avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Washington, DC · Top Secret Security Operations Center",
@@ -484,7 +484,7 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
     avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Washington DC-Baltimore Area · TS/SCI Cleared",
-    about: "Founder of Expedite Consults and ConnectIn. Leading autonomous cyber defense, zero-trust cloud infrastructure, enterprise DevSecOps, and cleared talent systems.",
+    about: "Founder of Expedite Consults and ConnectLn. Leading autonomous cyber defense, zero-trust cloud infrastructure, enterprise DevSecOps, and cleared talent systems.",
     skills: ["Zero Trust Architecture", "GovCloud Security", "Enterprise IAM", "eBPF Kernel Defense", "AI AppSec"],
     clearanceLevel: "TS/SCI with Full Scope Polygraph",
     fido2MfaVerified: true,
@@ -498,7 +498,7 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89415",
     name: "Commander Robert Hayes",
-    headline: "Platform IAM & Super Administrator · ConnectIn Master Control",
+    headline: "Platform IAM & Super Administrator · ConnectLn Master Control",
     avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Washington, DC · Top Secret Security Operations Center",
@@ -516,11 +516,11 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89420",
     name: "Rhoda Mensah",
-    headline: "Senior Cyber Compliance & Risk Analyst · ConnectIn Member",
+    headline: "Senior Cyber Compliance & Risk Analyst · ConnectLn Member",
     avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "Washington DC-Baltimore Area · Verified Identity",
-    about: "Verified Member on ConnectIn Zero-Trust Network. Specialized in Governance, Risk & Compliance (GRC), FedRAMP audits, and Zero Trust security controls.",
+    about: "Verified Member on ConnectLn Zero-Trust Network. Specialized in Governance, Risk & Compliance (GRC), FedRAMP audits, and Zero Trust security controls.",
     skills: ["FedRAMP Compliance", "NIST SP 800-53", "Risk Management", "SOC 2 Type II"],
     clearanceLevel: "Standard Verified Identity (Level 2)",
     fido2MfaVerified: true,
@@ -534,11 +534,11 @@ const INITIAL_PROFILES: UserProfileRecord[] = [
   {
     userId: "USR-89421",
     name: "Rhoda",
-    headline: "Cybersecurity & Technology Professional · ConnectIn Member",
+    headline: "Cybersecurity & Technology Professional · ConnectLn Member",
     avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Rhoda&backgroundColor=0a66c2",
     coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
     location: "United States · Cryptographically Verified",
-    about: "Verified member on ConnectIn Zero-Trust Network.",
+    about: "Verified member on ConnectLn Zero-Trust Network.",
     skills: ["Cloud Security", "Enterprise IAM"],
     clearanceLevel: "Standard Verified Identity (Level 2)",
     fido2MfaVerified: true,
@@ -600,17 +600,17 @@ const INITIAL_POSTS: PostRecord[] = [
     id: "post_live_1",
     authorId: "USR-89410",
     authorName: "Alex Taylor",
-    authorHeadline: "Lead AI & Cloud Security Architect @ ConnectIn",
+    authorHeadline: "Lead AI & Cloud Security Architect @ ConnectLn",
     authorAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
     authorDegree: "1st",
-    content: "🚀 We are excited to announce that ConnectIn is now officially live for real technical professionals and defense engineers worldwide! Register your account with 2FA email/SMS verification, test the live Firecracker Linux sandbox, and explore verified bounties.",
+    content: "🚀 We are excited to announce that ConnectLn is now officially live for real technical professionals and defense engineers worldwide! Register your account with 2FA email/SMS verification, test the live Firecracker Linux sandbox, and explore verified bounties.",
     timestamp: "2 hours ago",
     likesCount: 148,
     commentsCount: 32,
     sharesCount: 19,
     feedCategory: "for_you",
     feedSubCategory: "AI discussions",
-    hashtags: ["#ConnectIn", "#GovCloud", "#ZeroTrust", "#AIArchitecture"]
+    hashtags: ["#ConnectLn", "#GovCloud", "#ZeroTrust", "#AIArchitecture"]
   },
   {
     id: "post_live_2",
@@ -619,7 +619,7 @@ const INITIAL_POSTS: PostRecord[] = [
     authorHeadline: "VP Enterprise Procurement & Spend @ Defense Systems Group",
     authorAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
     authorDegree: "2nd",
-    content: "🏢 We have just funded a new $25,000 Zero-Trust eBPF Kernel Policy Bounty in escrow on ConnectIn. Looking for cleared kernel engineers to submit verified pull requests!",
+    content: "🏢 We have just funded a new $25,000 Zero-Trust eBPF Kernel Policy Bounty in escrow on ConnectLn. Looking for cleared kernel engineers to submit verified pull requests!",
     timestamp: "4 hours ago",
     likesCount: 94,
     commentsCount: 18,
@@ -902,7 +902,7 @@ class ConnectInDatabase {
         const newProfile: UserProfileRecord = {
           userId: newId,
           name: cleanName,
-          headline: item.headline || item.profession || "Verified ConnectIn Member",
+          headline: item.headline || item.profession || "Verified ConnectLn Member",
           avatar:
             item.avatar ||
             `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(cleanName + "-" + cleanEmail)}&backgroundColor=0a66c2`,
@@ -910,7 +910,7 @@ class ConnectInDatabase {
             item.coverImage ||
             "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
           location: item.location || "Global Verified Member",
-          about: item.about || `Verified professional on ConnectIn.`,
+          about: item.about || `Verified professional on ConnectLn.`,
           skills: Array.isArray(item.skills) ? item.skills : [],
           clearanceLevel: "Standard Verified Identity (Level 2)",
           fido2MfaVerified: true,
@@ -950,7 +950,7 @@ class ConnectInDatabase {
             existingProf.location = item.location
             modified = true
           }
-          if (item.headline && (!existingProf.headline || existingProf.headline.includes("ConnectIn Member"))) {
+          if (item.headline && (!existingProf.headline || (existingProf.headline.includes("ConnectIn Member") || existingProf.headline.includes("ConnectLn Member")))) {
             existingProf.headline = item.headline
             modified = true
           }
@@ -1085,11 +1085,11 @@ class ConnectInDatabase {
       const newProfile: UserProfileRecord = {
         userId: resolvedId,
         name: resolvedName,
-        headline: updates.headline || updates.profession || "Verified ConnectIn Member",
+        headline: updates.headline || updates.profession || "Verified ConnectLn Member",
         avatar: updates.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(resolvedName + "-" + resolvedEmail)}&backgroundColor=0a66c2`,
         coverImage: updates.coverImage || "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
         location: updates.location || "United States · Verified",
-        about: updates.about || `Verified professional on ConnectIn.`,
+        about: updates.about || `Verified professional on ConnectLn.`,
         skills: updates.skills || [],
         clearanceLevel: "Standard Verified Identity (Level 2)",
         fido2MfaVerified: true,
@@ -1163,9 +1163,9 @@ class ConnectInDatabase {
       const deviceName = metadata.userAgent.includes("Mac")
         ? "Safari / macOS"
         : metadata.userAgent.includes("iPhone")
-        ? "ConnectIn iOS App"
+        ? "ConnectLn iOS App"
         : metadata.userAgent.includes("Android")
-        ? "ConnectIn Android App"
+        ? "ConnectLn Android App"
         : "Chrome / Windows Desktop"
 
       session = {
@@ -1224,11 +1224,11 @@ class ConnectInDatabase {
           profile = payload.profile || {
             userId: payload.userId,
             name: payload.email.split("@")[0],
-            headline: "Verified ConnectIn Member",
+            headline: "Verified ConnectLn Member",
             avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(payload.email)}`,
             coverImage: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=80",
             location: "United States · Cryptographically Verified",
-            about: "Verified member on ConnectIn Zero-Trust Network.",
+            about: "Verified member on ConnectLn Zero-Trust Network.",
             skills: [],
             clearanceLevel: "Standard Verified Identity (Level 2)",
             fido2MfaVerified: true,
@@ -1347,7 +1347,7 @@ class ConnectInDatabase {
         phone: user.phone,
         role: user.role,
         status: user.status,
-        headline: profile?.headline || "ConnectIn Member",
+        headline: profile?.headline || "ConnectLn Member",
         avatar: profile?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.email)}&backgroundColor=0a66c2`,
         clearanceLevel: profile?.clearanceLevel || "Standard Identity",
         createdAt: user.createdAt,

@@ -1259,7 +1259,7 @@ const MULTI_USER_ENGAGEMENT_BASELINE: any[] = [
     actionType: "POST_SHARED",
     actionLabel: "Shared Masterclass Broadcast Link",
     category: "engagement",
-    targetTitle: "ConnectIn TV · Creator Studio",
+    targetTitle: "ConnectLn TV · Creator Studio",
     details: "Shared live stream episode on AI & Autonomous Cyber Defense via WhatsApp & LinkedIn",
     timestampIso: "2026-10-27T16:20:00Z"
   },

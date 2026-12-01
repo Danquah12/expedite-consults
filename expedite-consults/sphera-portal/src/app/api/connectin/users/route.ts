@@ -217,7 +217,7 @@ export async function PUT(req: NextRequest) {
             applicantAvatar: cleanAvatar,
             requestType: "Executive Identity",
             submittedDocument: `${authProvider} Verified (${geo.locationLabel})`,
-            organizationName: updatedProfile.profession || "ConnectIn Global Network",
+            organizationName: updatedProfile.profession || "ConnectLn Global Network",
             submittedAt: "Just Now",
             status: "Approved"
           }
@@ -236,7 +236,7 @@ export async function PUT(req: NextRequest) {
             name: String(bu.name).trim(),
             role: "personal",
             status: (bu.enforcementStatus || "Active") as any,
-            headline: bu.headline || "Verified ConnectIn Member",
+            headline: bu.headline || "Verified ConnectLn Member",
             avatar:
               bu.avatar &&
               typeof bu.avatar === "string" &&
