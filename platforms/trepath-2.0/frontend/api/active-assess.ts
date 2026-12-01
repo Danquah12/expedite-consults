@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import dns from 'node:dns/promises'
 import https from 'node:https'
 import http from 'node:http'
+import net from 'node:net'
 import { Sandbox } from '@vercel/sandbox'
 import { readPrivateJson } from '../src/blobStore.js'
 import { TREPATH_BUILD_MANIFEST } from '../src/buildManifest.js'
@@ -39,13 +40,47 @@ interface RawHttpCapture {
   snippet: string
 }
 
+function isPrivateOrReservedIp(ip: string): boolean {
+  const lower = String(ip || '').toLowerCase().trim()
+  if (!lower) return true
+  if (lower === 'localhost' || lower === '::1' || lower === '0.0.0.0' || lower.endsWith('.local') || lower.endsWith('.internal')) return true
+  if (net.isIPv4(lower)) {
+    const p = lower.split('.').map(n => parseInt(n, 10))
+    if (p[0] === 10 || p[0] === 127 || p[0] === 0) return true
+    if (p[0] === 169 && p[1] === 254) return true
+    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true
+    if (p[0] === 192 && p[1] === 168) return true
+    if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true
+    if (p[0] >= 224) return true
+    return false
+  }
+  if (net.isIPv6(lower)) {
+    return (
+      lower.startsWith('fc') ||
+      lower.startsWith('fd') ||
+      lower.startsWith('fe80:') ||
+      lower.startsWith('::ffff:127.') ||
+      lower.startsWith('::ffff:10.') ||
+      lower.startsWith('::ffff:192.168.') ||
+      lower.startsWith('::ffff:169.254.')
+    )
+  }
+  return false
+}
+
 async function captureHttpRaw(rawUrl: string): Promise<RawHttpCapture> {
   const u = new URL(rawUrl)
   const hostname = u.hostname.toLowerCase()
+  if (isPrivateOrReservedIp(hostname)) {
+    throw new Error(`SSRF blocked: private/reserved hostname ${hostname}`)
+  }
   const scheme: 'http' | 'https' = u.protocol === 'http:' ? 'http' : 'https'
   const port = u.port ? parseInt(u.port, 10) : scheme === 'https' ? 443 : 80
   const dnsRes = await dns.lookup(hostname, { all: true, family: 4 }).catch(() => [])
   const dnsIps = dnsRes.map(d => d.address)
+  if (dnsIps.some(ip => isPrivateOrReservedIp(ip))) {
+    throw new Error(`SSRF blocked: ${hostname} resolves to private/reserved IP`)
+  }
 
   return new Promise((resolve, reject) => {
     const mod = scheme === 'https' ? https : http
@@ -200,6 +235,23 @@ export async function POST(request: Request) {
       },
       { status: 403 }
     )
+  }
+
+  // 1b. SSRF / loopback / link-local guard on every authorized target hostname & resolved DNS IP
+  for (const h of auth.allowed_hostnames) {
+    if (isPrivateOrReservedIp(h)) {
+      return Response.json(
+        { blocked: true, disposition: 'SSRF_PRIVATE_TARGET_BLOCKED', error: `Private/reserved host blocked from external active scan: ${h}` },
+        { status: 403 }
+      )
+    }
+    const looked = await dns.lookup(h, { all: true }).catch(() => [])
+    if (looked.some(l => isPrivateOrReservedIp(l.address))) {
+      return Response.json(
+        { blocked: true, disposition: 'SSRF_PRIVATE_IP_BLOCKED', error: `Resolved private/reserved IP blocked for host: ${h}` },
+        { status: 403 }
+      )
+    }
   }
 
   const snapshotId = (process.env.TREPATH_SCANNER_SNAPSHOT_ID || process.env.TREPATH_JUICESHOP_SNAPSHOT_ID || '').trim()

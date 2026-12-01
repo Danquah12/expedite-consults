@@ -102,9 +102,10 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
         setOpStatusMsg(msg)
         return
       }
-      setJuiceShopResult(data.juiceshop_oracle || null)
-      const solved = data.juiceshop_oracle?.solved_after_scan ?? '?'
-      const total = data.juiceshop_oracle?.challenges_total ?? '?'
+      const oracle = data.juice_shop_oracle || data.juiceshop_oracle || null
+      setJuiceShopResult(oracle)
+      const solved = oracle?.solved_after_scan ?? '?'
+      const total = oracle?.challenges_total ?? '?'
       const msg = `[JUICE SHOP COMPLETE — Scan #${data.scan?.id}] Standard scanners solved ${solved}/${total} independent OWASP Juice Shop challenges; ${(data.security_findings || []).length} finding(s) recorded.`
       setOpStatusMsg(msg)
       onHydrateAssessment(data, msg)

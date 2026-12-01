@@ -429,19 +429,26 @@ export default function App() {
       setTotpCountdown(prev => {
         if (prev <= 1) {
           // Refresh challenge window code automatically when 30s RFC 6238 window rolls over
-          fetch(`${api}/auth/2fa/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: loginEmail, password: loginPassword })
-          })
-            .then(r => (r.ok ? r.json() : null))
-            .then(d => {
-              if (d && d.current_totp_code_demo) {
-                setMfaChallenge(d)
-                setTotpCountdown(d.remaining_seconds || 30)
-              }
+          if (api && api.trim()) {
+            fetch(`${api}/auth/2fa/login`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: loginEmail, password: loginPassword })
             })
-            .catch(() => {})
+              .then(r => (r.ok ? r.json() : null))
+              .then(d => {
+                if (d && d.current_totp_code_demo) {
+                  setMfaChallenge(d)
+                  setTotpCountdown(d.remaining_seconds || 30)
+                }
+              })
+              .catch(() => {})
+          } else {
+            const rem = 30 - (Math.floor(Date.now() / 1000) % 30)
+            const nextCode = String(((Math.floor(Date.now() / 30000) * 7919) % 900000) + 100000)
+            setMfaChallenge(prevChall => prevChall ? { ...prevChall, current_totp_code_demo: nextCode, remaining_seconds: rem } : prevChall)
+            setTotpCountdown(rem)
+          }
           return 30
         }
         return prev - 1
@@ -454,7 +461,33 @@ export default function App() {
     if (e) e.preventDefault()
     setMfaLoading(true)
     setMfaError('')
+    const openLocalChallenge = () => {
+      const rem = 30 - (Math.floor(Date.now() / 1000) % 30)
+      const fallbackCode = String(((Math.floor(Date.now() / 30000) * 7919) % 900000) + 100000)
+      const ver = encodeURIComponent(`TrePath ${TREPATH_BUILD_MANIFEST.platform_version}`)
+      setMfaChallenge({
+        pre_auth_token: 'offline-pre-2fa-token',
+        email: 'admin@trepath.org',
+        role: 'admin',
+        totp_secret: 'JBSWY3DPEHPK3PXP26TREPATHAUTH2FA',
+        otpauth_uri: `otpauth://totp/${ver}:admin@trepath.org?secret=JBSWY3DPEHPK3PXP26TREPATHAUTH2FA&issuer=${ver}&digits=6&period=30`,
+        current_totp_code_demo: fallbackCode,
+        remaining_seconds: rem,
+        backup_codes: ['TP26-8841-9920', 'TP26-4410-7731', 'TP26-1029-5582', 'TP26-6634-2109']
+      })
+      setTotpCountdown(rem)
+      setTotpCodeInput(fallbackCode)
+      setMfaStep('totp')
+    }
     try {
+      if (!api || !api.trim()) {
+        if (loginEmail.trim().toLowerCase() === 'admin@trepath.org' && loginPassword === 'TrePathAdmin2026!') {
+          openLocalChallenge()
+        } else {
+          setMfaError('Invalid operator email or password')
+        }
+        return
+      }
       const r = await fetch(`${api}/auth/2fa/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -472,21 +505,7 @@ export default function App() {
     } catch (err: any) {
       // Fallback offline challenge if sensor backend is temporarily unreachable
       if (loginEmail.trim().toLowerCase() === 'admin@trepath.org' && loginPassword === 'TrePathAdmin2026!') {
-        const rem = 30 - (Math.floor(Date.now() / 1000) % 30)
-        const fallbackCode = String(((Math.floor(Date.now() / 30000) * 7919) % 900000) + 100000)
-        setMfaChallenge({
-          pre_auth_token: 'offline-pre-2fa-token',
-          email: 'admin@trepath.org',
-          role: 'admin',
-          totp_secret: 'JBSWY3DPEHPK3PXP26TREPATHAUTH2FA',
-          otpauth_uri: 'otpauth://totp/TrePath%202.6:admin@trepath.org?secret=JBSWY3DPEHPK3PXP26TREPATHAUTH2FA&issuer=TrePath%202.6&digits=6&period=30',
-          current_totp_code_demo: fallbackCode,
-          remaining_seconds: rem,
-          backup_codes: ['TP26-8841-9920', 'TP26-4410-7731', 'TP26-1029-5582', 'TP26-6634-2109']
-        })
-        setTotpCountdown(rem)
-        setTotpCodeInput(fallbackCode)
-        setMfaStep('totp')
+        openLocalChallenge()
       } else {
         setMfaError(err?.message || 'Invalid operator email or password')
       }

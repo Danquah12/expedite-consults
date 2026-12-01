@@ -1,7 +1,9 @@
 import crypto from 'node:crypto'
 import { createPersistentAssessmentRecord, listPersistentAssessments, saveCompletedAssessmentRecord } from '../../src/assessmentStore.js'
+import { readPrivateJson } from '../../src/blobStore.js'
 import { TREPATH_BUILD_MANIFEST } from '../../src/buildManifest.js'
 import { evaluateAssessmentDiagnostics } from '../../src/diagnosticEvents.js'
+import { AUTHZ_LEDGER_BLOB, verifyOwnerAuthorizationForTargets, type OwnerAuthorizationLedgerEntry } from '../../src/ownerAuthorization.js'
 
 export const maxDuration = 90
 
@@ -66,22 +68,24 @@ export async function POST(request: Request) {
     }
 
     const requestedMode = String(body.requested_mode || 'passive').toLowerCase()
-    const authorizationRecord = body.authorization_record || null
-    const hasValidOwnerAuth = Boolean(
-      authorizationRecord &&
-        String(authorizationRecord.document_ref || '').trim() &&
-        String(authorizationRecord.signed_by || '').trim()
-    )
-    if (requestedMode === 'active' && !hasValidOwnerAuth) {
-      return Response.json(
-        {
-          blocked: true,
-          disposition: 'ACTIVE_TESTING_BLOCKED_MISSING_AUTHORIZATION',
-          gate: 'SCOPE-021 / TP222-AT-004',
-          error: 'Active testing requires a documented system-owner authorization record (document_ref & signed_by).'
-        },
-        { status: 403 }
-      )
+    let verifiedActiveAuth = false
+    if (requestedMode === 'active') {
+      const ledgerState = await readPrivateJson<{ authorizations: OwnerAuthorizationLedgerEntry[] }>(AUTHZ_LEDGER_BLOB, { authorizations: [] })
+      const revokedRefs = new Set((ledgerState.authorizations || []).filter(a => a.revoked).map(a => a.document_ref))
+      const authCheck = verifyOwnerAuthorizationForTargets(String(body.authorization_token || ''), targets, revokedRefs)
+      if (!authCheck.valid) {
+        return Response.json(
+          {
+            blocked: true,
+            disposition: 'ACTIVE_TESTING_BLOCKED_MISSING_AUTHORIZATION',
+            gate: 'SCOPE-021 / TP222-AT-004',
+            code: authCheck.code,
+            error: authCheck.reason || 'Active testing requires a valid signed TrePath-OwnerAuth-v1 authorization_token.'
+          },
+          { status: 403 }
+        )
+      }
+      verifiedActiveAuth = true
     }
 
     const scanId =
@@ -141,8 +145,9 @@ export async function POST(request: Request) {
       )
     }
 
-    // 2. Execute real assessment through /api/passive-assess preserving backend scan_id & requested_targets
-    const assessResp = await fetch(`${origin}/api/passive-assess`, {
+    // 2. Execute real assessment through /api/active-assess (when verified signed auth) or /api/passive-assess
+    const targetEndpoint = verifiedActiveAuth ? `${origin}/api/active-assess` : `${origin}/api/passive-assess`
+    const assessResp = await fetch(targetEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

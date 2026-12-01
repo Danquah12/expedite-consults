@@ -27,16 +27,41 @@ function synthesizeCloudWorkspace(finding: any, fallbackScanId = 0): any | null 
   if (!finding) return null
   const sev = String(finding.severity || 'medium').toLowerCase()
   const nowIso = finding.observed_at || finding.created_at || new Date().toISOString()
-  const rawEvidence = String(finding.raw_evidence || finding.evidence_summary || finding.description || 'Captured verbatim telemetry attached in parent assessment bundle.')
+  const weakTx = Array.isArray(finding.weak_cipher_handshake_transcripts) ? finding.weak_cipher_handshake_transcripts : []
+  const rawEvidence = String(
+    finding.captured_evidence_transcript ||
+      finding.raw_evidence ||
+      finding.evidence_summary ||
+      (weakTx.length > 0 ? JSON.stringify(weakTx, null, 2) : '') ||
+      (finding.captured_headers ? JSON.stringify(finding.captured_headers, null, 2) : '') ||
+      finding.description ||
+      'Captured verbatim telemetry attached in parent assessment bundle.'
+  )
   const sha = String(finding.evidence_sha256 || finding.sha256 || '').trim() || 'pending-bundle-seal'
-  const endpoint = String(finding.endpoint_url || finding.affected_endpoint || finding.target_url || '/')
+  const endpoint = String(
+    finding.endpoint_url ||
+      finding.affected_endpoint ||
+      finding.endpoint ||
+      finding.target_url ||
+      (Array.isArray(finding.affected_endpoints) && finding.affected_endpoints[0]) ||
+      '/'
+  )
   let hostname = String(finding.hostname || '')
   if (!hostname && /^https?:\/\//i.test(endpoint)) {
     try { hostname = new URL(endpoint).hostname } catch { hostname = endpoint }
   }
   const proofState = String(finding.proof_state || 'OBSERVATION_CONFIRMED')
-  const score100 = Number(finding.trepath_risk_priority ?? finding.priority_score ?? (sev === 'critical' ? 88 : sev === 'high' ? 72 : sev === 'medium' ? 50 : 25))
+  const score100 = Number(finding.trepath_risk_priority ?? finding.risk_priority ?? finding.priority_score ?? (sev === 'critical' ? 88 : sev === 'high' ? 72 : sev === 'medium' ? 50 : 25))
   const score10 = Number((score100 / 10).toFixed(1))
+
+  const synthesizedInstances = Array.isArray(finding.instances) && finding.instances.length > 0
+    ? finding.instances
+    : weakTx.map((tx: any) => ({
+        method: tx.handshake_type || 'TLS_CLIENTHELLO',
+        url: `${tx.sni || hostname}:${tx.port || 443} (${tx.dest_ip || 'resolved'})`,
+        param: tx.cipher_suite || tx.cipher_hex,
+        evidence: `Protocol=${tx.protocol_accepted} ServerHelloHex=${String(tx.server_hello_hex || '').slice(0, 32)}... SHA256=${String(tx.artifact_sha256 || '').slice(0, 16)}`
+      }))
 
   return {
     finding_id: finding.id ?? 0,
@@ -51,19 +76,19 @@ function synthesizeCloudWorkspace(finding: any, fallbackScanId = 0): any | null 
       proofState === 'IMPACT_VERIFIED' || proofState === 'EXPLOIT_VERIFIED'
         ? 'Live security impact verified directly inside isolated execution context.'
         : 'Verified configuration/header/handshake observation backed by captured evidence.',
-    validation_status: finding.sensor_engine || finding.engine || 'Cloud Assessment Engine',
-    exploitability_note: finding.classification_basis || 'Observed directly during executed scan.',
+    validation_status: finding.sensor_engine || finding.engine || finding.validation_status || 'Cloud Assessment Engine',
+    exploitability_note: finding.cvss_assumption_note || finding.classification_basis || 'Observed directly during executed scan.',
     evidence_confidence: sha !== 'pending-bundle-seal' ? 'HIGH (SHA-256 Sealed)' : 'OBSERVED',
     overview: {
-      finding_category: finding.category || finding.cwe_id || 'Security Control / Vulnerability',
-      discovery_engine: finding.sensor_engine || finding.engine || 'TrePath Cloud Engine',
+      finding_category: finding.finding_category || finding.category || finding.cwe_id || 'Security Control / Vulnerability',
+      discovery_engine: finding.sensor_engine || finding.engine || finding.validation_status || 'TrePath Cloud Engine',
       owasp_mapping: finding.owasp_category || 'OWASP Top 10 / ASVS',
       wasc_mapping: finding.wasc_id || 'N/A',
       cwe_id: finding.cwe_id || 'CWE-200',
       cwe_name: finding.cwe_name || finding.title || 'Security Weakness',
-      affected_asset: endpoint,
+      affected_asset: finding.effective_origin || endpoint,
       affected_hostname: hostname || 'target-asset',
-      http_method: finding.http_method || 'GET',
+      http_method: finding.http_method || (weakTx.length > 0 ? 'TLS' : 'GET'),
       affected_endpoint: endpoint,
       authentication_scheme: finding.auth_scheme || 'Public / Target Session',
       affected_environment: finding.environment || 'Evaluated Target Origin'
@@ -104,7 +129,7 @@ function synthesizeCloudWorkspace(finding: any, fallbackScanId = 0): any | null 
           http_response_transcript: finding.http_response_transcript || rawEvidence,
           raw_evidence: rawEvidence,
           integrity: sha !== 'pending-bundle-seal',
-          instances: Array.isArray(finding.instances) ? finding.instances : []
+          instances: synthesizedInstances
         }
       ]
     },
