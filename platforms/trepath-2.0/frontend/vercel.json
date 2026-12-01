@@ -32,6 +32,9 @@
     "api/benchmark/tp224-suite.ts": {
       "maxDuration": 120
     },
+    "api/benchmark/tp225-suite.ts": {
+      "maxDuration": 120
+    },
     "api/xtrike/repo-route.ts": {
       "maxDuration": 60
     },

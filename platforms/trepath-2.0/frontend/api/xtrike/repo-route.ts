@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { classifySubmittedTarget } from '../../src/targetClassifier.js'
 import { TREPATH_BUILD_MANIFEST } from '../../src/buildManifest.js'
 import { readPrivateJson, writePrivateJson } from '../../src/blobStore.js'
+import { validateFindingCweSemantics } from '../../src/cweTaxonomyValidator.js'
 
 export const maxDuration = 60
 
@@ -243,7 +244,7 @@ export async function POST(request: Request) {
     let treeFiles: string[] = []
     let filesAnalyzed: string[] = []
     let sastScaFindings: SastScaFinding[] = []
-    let lifecycleStatus: 'XTRIKE_JOB_ACCEPTED' | 'SAST_SCA_COMPLETED' = 'XTRIKE_JOB_ACCEPTED'
+    let lifecycleStatus: 'ROUTED_PENDING_SAST_SCA' | 'SAST_SCA_COMPLETED' = 'ROUTED_PENDING_SAST_SCA'
 
     const shouldAnalyze = executeSastSca && activeAnalyzeCount < 5
     if (shouldAnalyze) {
@@ -294,10 +295,31 @@ export async function POST(request: Request) {
           sastScaFindings.push(...analyzeFileContent(f.fp, f.text))
         }
       }
-      lifecycleStatus = 'SAST_SCA_COMPLETED'
+      lifecycleStatus = filesAnalyzed.length > 0 ? 'SAST_SCA_COMPLETED' : 'ROUTED_PENDING_SAST_SCA'
     }
 
+    const normalizedFindings = sastScaFindings.map(sf => {
+      const cweCheck = validateFindingCweSemantics({
+        finding_key: sf.rule_id,
+        title: `${sf.category} ${sf.rule_id}`,
+        cwe_id: sf.cwe_id
+      })
+      return {
+        ...sf,
+        cwe_semantic_validation: cweCheck
+      }
+    })
+
     const nowIso = new Date().toISOString()
+    const workflowStages = [
+      { stage: 'REPO_RETRIEVAL', status: filesAnalyzed.length > 0 ? 'COMPLETED' : lifecycleStatus === 'ROUTED_PENDING_SAST_SCA' && !executeSastSca ? 'PENDING_EXECUTION' : 'PARTIAL', commit_sha: commitSha },
+      { stage: 'SAST_SCA_EXECUTION', status: lifecycleStatus === 'SAST_SCA_COMPLETED' ? 'COMPLETED' : 'NOT_EXECUTED', files_analyzed_count: filesAnalyzed.length },
+      { stage: 'FINDING_NORMALIZATION', status: lifecycleStatus === 'SAST_SCA_COMPLETED' ? 'COMPLETED' : 'NOT_EXECUTED', normalized_count: normalizedFindings.length },
+      { stage: 'ISOLATED_APP_DEPLOYMENT', status: 'NOT_EXECUTED_REQUIRES_AUTHORIZED_SANDBOX_DEPLOY', note: 'External repository not deployed live without owner authorization; see /api/benchmark/lab-run for full Firecracker runtime workflow.' },
+      { stage: 'AUTHORIZED_RUNTIME_VALIDATION', status: 'NOT_EXECUTED_REQUIRES_AUTHORIZED_SANDBOX_DEPLOY' },
+      { stage: 'CONSOLIDATED_REPORTING', status: lifecycleStatus === 'SAST_SCA_COMPLETED' ? 'SAST_ONLY_PERSISTED' : 'ROUTING_RECORD_ONLY' }
+    ]
+
     const record = {
       dispatch_id: xtrikeJobId,
       xtrike_job_id: xtrikeJobId,
@@ -305,6 +327,7 @@ export async function POST(request: Request) {
       target_type: 'SOURCE_REPOSITORY_PAGE',
       routed_to_xtrike: true,
       xtrike_job_accepted: true,
+      routing_alone_is_not_completed_sast: true,
       lifecycle_status: lifecycleStatus,
       recommended_workflow: 'XTRIKE_SOURCE_CODE_SAST_SCA',
       xtrike_repo_ref: cls.xtrike_repo_ref,
@@ -327,22 +350,23 @@ export async function POST(request: Request) {
         files_analyzed: filesAnalyzed
       },
       sast_sca_results: {
-        findings_count: sastScaFindings.length,
-        findings: sastScaFindings,
+        findings_count: normalizedFindings.length,
+        findings: normalizedFindings,
         coverage_evidence:
           filesAnalyzed.length > 0
             ? `Acquired ${filesAnalyzed.length} source/manifest file(s) at commit ${(commitSha || defaultBranch).slice(0, 12)} and executed deterministic SAST/SCA/IAC/Secret rules.`
-            : 'Repository availability verified; queued for isolated lab clone.'
+            : 'Repository availability verified ONLY — repository routing alone is NOT classified as completed SAST/SCA.'
       },
+      workflow_stages: workflowStages,
       lifecycle_stages: [
         { stage: 'REPOSITORY_CLASSIFICATION', status: 'COMPLETED', at: nowIso },
         { stage: 'REPOSITORY_AVAILABILITY_VALIDATION', status: 'COMPLETED', http_status: 200 },
         { stage: 'XTRIKE_JOB_ACCEPTED', status: 'COMPLETED', xtrike_job_id: xtrikeJobId },
         { stage: 'REPOSITORY_ACQUIRED', status: filesAnalyzed.length > 0 ? 'COMPLETED' : 'QUEUED', commit_sha: commitSha },
-        { stage: 'SAST_SCA_COMPLETED', status: lifecycleStatus === 'SAST_SCA_COMPLETED' ? 'COMPLETED' : 'QUEUED', findings_count: sastScaFindings.length }
+        { stage: 'SAST_SCA_COMPLETED', status: lifecycleStatus === 'SAST_SCA_COMPLETED' ? 'COMPLETED' : 'NOT_EXECUTED', findings_count: normalizedFindings.length }
       ],
       boundary_statement:
-        'Repository acquired via XTRIKE SAST/SCA workflow with exact commit SHA and file inventory. Runtime DAST still requires deploying the application into an isolated lab instance.'
+        'Repository routing alone is NEVER classified as completed source-code assessment. Full 6-stage SAST->Deploy->DAST->Report workflow requires authorized isolated Firecracker execution.'
     }
 
     await writePrivateJson(`trepath-xtrike/jobs/${xtrikeJobId}.json`, record).catch(() => null)
@@ -353,8 +377,10 @@ export async function POST(request: Request) {
     {
       schema: `TrePath-XTRIKE-RepoRouter-v${TREPATH_BUILD_MANIFEST.platform_version}`,
       platform_version: TREPATH_BUILD_MANIFEST.platform_version,
+      routing_alone_is_not_completed_sast: true,
       total_submitted: rawUrls.length,
       routed_to_xtrike_count: records.filter(r => r.routed_to_xtrike).length,
+      routed_pending_sast_sca_count: records.filter(r => r.lifecycle_status === 'ROUTED_PENDING_SAST_SCA').length,
       completed_sast_sca_count: records.filter(r => r.lifecycle_status === 'SAST_SCA_COMPLETED').length,
       unavailable_404_count: records.filter(r => r.lifecycle_status === 'REPO_UNAVAILABLE_404').length,
       records

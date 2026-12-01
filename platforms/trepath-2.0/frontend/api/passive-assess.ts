@@ -21,6 +21,7 @@ import { evaluateAssessmentDiagnostics, getExportBehaviorForLifecycle } from '..
 import { saveCompletedAssessmentRecord } from '../src/assessmentStore.js'
 import { TREPATH_BUILD_MANIFEST } from '../src/buildManifest.js'
 import { isBlobConfigured, readPrivateJson, writePrivateJson, writePrivateText } from '../src/blobStore.js'
+import { selectCanonicalTlsCwe } from '../src/cweTaxonomyValidator.js'
 
 export const maxDuration = 60
 
@@ -482,12 +483,14 @@ function evaluateCspSemantically(csp: string | null, cspReportOnly: string | nul
 
 interface HttpProbeResult {
   requested_url: string
+  normalized_url?: string
   final_url: string
   canonical_origin: string
   hostname: string
   port: number
   scheme: 'http' | 'https'
   resolved_ip: string | null
+  dns_resolution_set?: string[]
   disposition: 'ENDPOINT_ASSESSED' | 'REDIRECT_BLOCKED' | 'NOT_TESTED'
   not_tested_reason: string | null
   http_status: number | null
@@ -508,12 +511,14 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
   } catch {
     return {
       requested_url: rawUrl,
+      normalized_url: rawUrl,
       final_url: rawUrl,
       canonical_origin: rawUrl,
       hostname: rawUrl,
       port: 443,
       scheme: 'https',
       resolved_ip: null,
+      dns_resolution_set: [],
       disposition: 'NOT_TESTED',
       not_tested_reason: 'INVALID_URL_SYNTAX',
       http_status: null,
@@ -533,14 +538,17 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
   const canonicalOrigin = `${scheme}://${hostname}:${port}`
 
   if (isPrivateHostname(hostname)) {
+    const privIp = net.isIP(hostname) ? hostname : null
     return {
       requested_url: parsed.toString(),
+      normalized_url: parsed.toString(),
       final_url: parsed.toString(),
       canonical_origin: canonicalOrigin,
       hostname,
       port,
       scheme,
-      resolved_ip: net.isIP(hostname) ? hostname : null,
+      resolved_ip: privIp,
+      dns_resolution_set: privIp ? [privIp] : [],
       disposition: 'NOT_TESTED',
       not_tested_reason: 'PRIVATE_NETWORK_REQUIRES_ISOLATED_ACTIVE_WORKER',
       http_status: null,
@@ -555,19 +563,29 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
   }
 
   let resolvedIp: string | null = net.isIP(hostname) ? hostname : null
+  let dnsResolutionSet: string[] = resolvedIp ? [resolvedIp] : []
   if (!resolvedIp) {
     try {
-      const lookup = await dns.lookup(hostname)
-      resolvedIp = lookup.address
+      const allLookups = await dns.lookup(hostname, { all: true, family: 4 }).catch(() => [])
+      if (Array.isArray(allLookups) && allLookups.length > 0) {
+        dnsResolutionSet = Array.from(new Set(allLookups.map(r => r.address).filter(Boolean)))
+        resolvedIp = dnsResolutionSet[0] || null
+      } else {
+        const lookup = await dns.lookup(hostname)
+        resolvedIp = lookup.address
+        dnsResolutionSet = resolvedIp ? [resolvedIp] : []
+      }
     } catch {
       return {
         requested_url: parsed.toString(),
+        normalized_url: parsed.toString(),
         final_url: parsed.toString(),
         canonical_origin: canonicalOrigin,
         hostname,
         port,
         scheme,
         resolved_ip: null,
+        dns_resolution_set: [],
         disposition: 'NOT_TESTED',
         not_tested_reason: 'DNS_RESOLUTION_FAILED',
         http_status: null,
@@ -585,12 +603,14 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
   if (resolvedIp && isPrivateOrReservedIp(resolvedIp)) {
     return {
       requested_url: parsed.toString(),
+      normalized_url: parsed.toString(),
       final_url: parsed.toString(),
       canonical_origin: canonicalOrigin,
       hostname,
       port,
       scheme,
       resolved_ip: resolvedIp,
+      dns_resolution_set: dnsResolutionSet,
       disposition: 'NOT_TESTED',
       not_tested_reason: 'RESOLVED_PRIVATE_IP_BLOCKED_ON_CLOUD_SENSOR',
       http_status: null,
@@ -616,7 +636,7 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'TrePath-Cloud-Sensor/2.21.0 (Passive HTTP/TLS Auditor)',
+          'User-Agent': `TrePath-Cloud-Sensor/${BUILD_MANIFEST.platform_version} (Passive HTTP/TLS Auditor)`,
           'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8'
         }
       })
@@ -643,12 +663,14 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
           for (const h of SECURITY_HEADERS_TO_CAPTURE) capturedHeaders[h] = resp.headers.get(h)
           return {
             requested_url: parsed.toString(),
+            normalized_url: parsed.toString(),
             final_url: currentUrl,
             canonical_origin: canonicalOrigin,
             hostname,
             port,
             scheme,
             resolved_ip: resolvedIp,
+            dns_resolution_set: dnsResolutionSet,
             disposition: 'REDIRECT_BLOCKED',
             not_tested_reason: `CROSS_ORIGIN_REDIRECT_BLOCKED (${nextParsed.hostname})`,
             http_status: status,
@@ -686,12 +708,14 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
 
       return {
         requested_url: parsed.toString(),
+        normalized_url: parsed.toString(),
         final_url: currentUrl,
         canonical_origin: `${finalScheme}://${finalParsed.hostname.toLowerCase()}:${finalPort}`,
         hostname: finalParsed.hostname.toLowerCase(),
         port: finalPort,
         scheme: finalScheme,
         resolved_ip: resolvedIp,
+        dns_resolution_set: dnsResolutionSet,
         disposition: 'ENDPOINT_ASSESSED',
         not_tested_reason: null,
         http_status: status,
@@ -708,12 +732,14 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
       const errMsg = err instanceof Error ? err.message : 'HTTP request failed'
       return {
         requested_url: parsed.toString(),
+        normalized_url: parsed.toString(),
         final_url: currentUrl,
         canonical_origin: canonicalOrigin,
         hostname,
         port,
         scheme,
         resolved_ip: resolvedIp,
+        dns_resolution_set: dnsResolutionSet,
         disposition: 'NOT_TESTED',
         not_tested_reason: errMsg.toLowerCase().includes('abort') ? `HTTP_TIMEOUT_${timeoutMs}MS` : `HTTP_ERROR: ${errMsg.slice(0, 80)}`,
         http_status: null,
@@ -730,12 +756,14 @@ async function probeTargetHttp(rawUrl: string, timeoutMs = 5500): Promise<HttpPr
 
   return {
     requested_url: parsed.toString(),
+    normalized_url: parsed.toString(),
     final_url: currentUrl,
     canonical_origin: canonicalOrigin,
     hostname,
     port,
     scheme,
     resolved_ip: resolvedIp,
+    dns_resolution_set: dnsResolutionSet,
     disposition: 'NOT_TESTED',
     not_tested_reason: 'MAX_REDIRECTS_EXCEEDED',
     http_status: null,
@@ -831,6 +859,9 @@ function buildScoredFinding(params: {
   full_evaluated_header_value?: string
   parsed_semantic_directives?: Record<string, string>
   cvss_classification?: string
+  chain_trusted?: boolean | null
+  hostname_verified?: boolean | null
+  weak_cipher_handshake_transcripts?: unknown[]
 }) {
   // Deterministic FIRST.org CVSS v3.1 calculation — ZERO hardcoded scores! (P0-05 / TP-AT-005)
   const calc = calculateCvss31BaseScore(params.cvss_vector)
@@ -998,6 +1029,10 @@ export async function POST(request: Request): Promise<Response> {
       }
       const openPorts = Array.from(observedPortSet.values()).sort((a, b) => a.port - b.port)
 
+      const dnsResolutionSetForAsset = Array.from(
+        new Set(hostProbes.flatMap(p => (Array.isArray(p.dns_resolution_set) ? p.dns_resolution_set : p.resolved_ip ? [p.resolved_ip] : [])))
+      )
+
       assets.push({
         id: assetSeq - 1,
         asset_key: assetKey,
@@ -1005,6 +1040,8 @@ export async function POST(request: Request): Promise<Response> {
         target_url: representative.final_url,
         canonical_origin: representative.canonical_origin,
         ip_address: representative.resolved_ip,
+        dns_resolution_set: dnsResolutionSetForAsset,
+        tls_peer_ip: tlsInfo?.destination_ip || null,
         open_ports: openPorts,
         reachability_state: reachableProbes.length > 0 ? 'ORIGIN_REACHABLE' : 'NOT_TESTED_UNREACHABLE',
         tls_summary: tlsInfo,
@@ -1015,6 +1052,7 @@ export async function POST(request: Request): Promise<Response> {
       // Record EVERY submitted endpoint with its own SHA-256 artifact & execution disposition (P0-12 / TP-AT-008)
       let representativeArtifactId = ''
       let representativeArtifactSha = ''
+      const seenFinalDestinationsOnAsset = new Set<string>()
 
       for (const pr of hostProbes) {
         const epArtId = `ART-${scanId}-${String(artifactSeq++).padStart(4, '0')}`
@@ -1026,9 +1064,11 @@ export async function POST(request: Request): Promise<Response> {
           asset_key: assetKey,
           hostname: host,
           original_url: pr.requested_url,
+          normalized_url: pr.normalized_url || pr.requested_url,
           final_url: pr.final_url,
           canonical_origin: pr.canonical_origin,
           resolved_ip: pr.resolved_ip,
+          dns_resolution_set: pr.dns_resolution_set || (pr.resolved_ip ? [pr.resolved_ip] : []),
           disposition: pr.disposition,
           http_status: pr.http_status,
           response_time_ms: pr.response_time_ms,
@@ -1135,16 +1175,26 @@ export async function POST(request: Request): Promise<Response> {
           } catch {
             epPath = '/'
           }
+          const isSameOriginAlias = seenFinalDestinationsOnAsset.has(pr.final_url)
+          seenFinalDestinationsOnAsset.add(pr.final_url)
           endpointControlObservations.push({
             organization: String(body?.client_name || 'Expedite Consults Ltd'),
             asset_key: assetKey,
             hostname: host,
             canonical_origin: pr.canonical_origin,
+            submitted_url: pr.requested_url,
+            normalized_url: pr.normalized_url || pr.requested_url,
+            redirect_chain: pr.redirect_chain,
+            final_destination_url: pr.final_url,
+            dns_resolution_set: pr.dns_resolution_set || (pr.resolved_ip ? [pr.resolved_ip] : []),
+            http_probe_destination_ip: pr.resolved_ip,
+            is_same_origin_redirect_alias: isSameOriginAlias,
             endpoint_url: pr.final_url,
             endpoint_path: epPath,
             http_status: pr.http_status,
             artifact_id: epArtId,
             artifact_sha256: epSha,
+            scope_boundary_note: 'OBSERVED_ENDPOINT_ONLY_NOT_ORIGIN_WIDE_PROOF',
             controls: {
               hsts: epHstsState,
               csp: epCspState,
@@ -1157,7 +1207,11 @@ export async function POST(request: Request): Promise<Response> {
 
         targetDispositions.push({
           requested_url: pr.requested_url,
+          normalized_url: pr.normalized_url || pr.requested_url,
           final_url: pr.final_url,
+          redirect_chain: pr.redirect_chain,
+          dns_resolution_set: pr.dns_resolution_set || (pr.resolved_ip ? [pr.resolved_ip] : []),
+          http_probe_destination_ip: pr.resolved_ip,
           asset_key: assetKey,
           hostname: host,
           target_type: targetCls.target_type,
@@ -1177,7 +1231,11 @@ export async function POST(request: Request): Promise<Response> {
           asset_key: assetKey,
           hostname: host,
           original_url: pr.requested_url,
+          normalized_url: pr.normalized_url || pr.requested_url,
           final_url: pr.final_url,
+          redirect_chain: pr.redirect_chain,
+          dns_resolution_set: pr.dns_resolution_set || (pr.resolved_ip ? [pr.resolved_ip] : []),
+          http_probe_destination_ip: pr.resolved_ip,
           target_type: targetCls.target_type,
           recommended_workflow: targetCls.recommended_workflow,
           xtrike_repo_ref: targetCls.xtrike_repo_ref,
@@ -1223,16 +1281,20 @@ export async function POST(request: Request): Promise<Response> {
 
       const hostEpObs = endpointControlObservations.filter(e => e.asset_key === assetKey)
       if (hostEpObs.length >= 2) {
-        const sigs = new Set(hostEpObs.map(e => JSON.stringify(e.controls)))
+        const uniqueFinals = new Set(hostEpObs.map(e => String(e.final_destination_url || e.endpoint_url)))
+        const uniqueEpList = hostEpObs.filter(e => !e.is_same_origin_redirect_alias)
+        const sigs = new Set(uniqueEpList.map(e => JSON.stringify(e.controls)))
         originEndpointDrift.push({
           asset_key: assetKey,
           hostname: host,
-          endpoints_evaluated: hostEpObs.length,
+          submitted_urls_evaluated: hostEpObs.length,
+          unique_final_destinations_evaluated: uniqueFinals.size,
+          endpoints_evaluated: uniqueFinals.size,
           drift_detected: sigs.size > 1,
           summary:
             sigs.size > 1
-              ? `CONFIRMED_DRIFT: ${hostEpObs.length} endpoints on ${host} exhibit differing header postures (${hostEpObs.map(e => `${e.endpoint_path}:gaps=${e.control_gap_count}`).join(', ')}).`
-              : `CONSISTENT: All ${hostEpObs.length} assessed endpoints on ${host} share identical control states.`
+              ? `CONFIRMED_DRIFT: ${uniqueFinals.size} unique destination(s) (${hostEpObs.length} submitted) on ${host} exhibit differing header postures (${uniqueEpList.map(e => `${e.endpoint_path}:gaps=${e.control_gap_count}`).join(', ')}). Applies strictly to evaluated endpoints; untested paths on ${host} are not assumed identical.`
+              : `CONSISTENT: ${uniqueFinals.size} unique destination(s) (${hostEpObs.length} submitted) on ${host} share identical observed control states. Applies only to evaluated endpoints; does not assert posture on untested paths.`
         })
       }
 
@@ -1701,7 +1763,10 @@ export async function POST(request: Request): Promise<Response> {
           asset_key: assetKey,
           hostname: host,
           port: representative.port,
+          dns_resolution_set: dnsResolutionSetForAsset,
+          http_probe_destination_ip: representative.resolved_ip,
           destination_ip: tlsInfo.destination_ip,
+          tls_peer_ip: tlsInfo.destination_ip,
           negotiated_protocol: tlsInfo.protocol,
           negotiated_cipher: tlsInfo.cipher,
           chain_trusted: tlsInfo.chain_trusted,
@@ -1733,6 +1798,19 @@ export async function POST(request: Request): Promise<Response> {
         const weakKey = tlsInfo.certificate_security?.key_strength_adequate === false
 
         if (acceptsLegacyTls || expiredCert || chainOrHostFailed || weakCiphersAccepted || weakKey) {
+          const tlsCwe = selectCanonicalTlsCwe({
+            acceptsLegacyTls,
+            weakCiphersAccepted,
+            expiredCert,
+            weakKey,
+            chainOrHostFailed
+          })
+          const acceptedCipherTranscripts = tlsInfo.cipher_audit?.accepted_handshake_transcripts || []
+          const acceptedCipherEvidenceStr =
+            acceptedCipherTranscripts.length > 0
+              ? ` | DedicatedWeakCipherHandshakes: ${acceptedCipherTranscripts.map(t => `${t.raw_handshake_evidence} [SHA256=${t.artifact_sha256}]`).join(' ;; ')}`
+              : ''
+
           controlMatrix.push({
             asset_key: assetKey,
             hostname: host,
@@ -1766,8 +1844,8 @@ export async function POST(request: Request): Promise<Response> {
               priority: 'P2-MEDIUM',
               risk_priority: 62,
               cvss_vector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N',
-              cvss_assumption_note: 'Verified directly via raw TCP TLS ClientHello wire probes, cipher suite probing, CA chain validation, and X.509 certificate inspection.',
-              cwe_id: 'CWE-295',
+              cvss_assumption_note: `Configuration risk verified directly via targeted TLS handshake, cipher suite probing (4 weak groups; not exhaustive enumeration), CA chain validation, and X.509 inspection (${tlsCwe.cwe_id}: ${tlsCwe.cwe_name}).`,
+              cwe_id: tlsCwe.cwe_id,
               owasp_category: 'A02:2021 - Cryptographic Failures',
               proof_state: 'CONTROL_GAP_CONFIRMED',
               proof_substate: acceptsLegacyTls
@@ -1779,9 +1857,12 @@ export async function POST(request: Request): Promise<Response> {
                 : weakKey
                 ? 'TLS_WEAK_PUBLIC_KEY'
                 : 'TLS_CHAIN_UNTRUSTED',
-              description: `Raw-wire TLS audit of ${host}:${representative.port} (${tlsInfo.destination_ip || host}): protocol=${tlsInfo.protocol}, cipher=${tlsInfo.cipher}, chain_trusted=${tlsInfo.chain_trusted}, hostname_verified=${tlsInfo.hostname_verified}, TLS1.0=${tlsInfo.tls10_downgrade_probe} (${tlsInfo.tls10_wire_record?.server_record_type || 'N/A'}), TLS1.1=${tlsInfo.tls11_downgrade_probe} (${tlsInfo.tls11_wire_record?.server_record_type || 'N/A'}), weak_ciphers_accepted=${(tlsInfo.cipher_audit?.weak_ciphers_accepted || []).join(',') || 'NONE'}.`,
+              chain_trusted: tlsInfo.chain_trusted,
+              hostname_verified: tlsInfo.hostname_verified,
+              weak_cipher_handshake_transcripts: acceptedCipherTranscripts,
+              description: `Raw-wire TLS audit of ${host}:${representative.port} (PeerIP=${tlsInfo.destination_ip || host}): protocol=${tlsInfo.protocol}, cipher=${tlsInfo.cipher}, chain_trusted=${tlsInfo.chain_trusted}, hostname_verified=${tlsInfo.hostname_verified}, TLS1.0=${tlsInfo.tls10_downgrade_probe} (${tlsInfo.tls10_wire_record?.server_record_type || 'N/A'}), TLS1.1=${tlsInfo.tls11_downgrade_probe} (${tlsInfo.tls11_wire_record?.server_record_type || 'N/A'}), weak_ciphers_accepted=${(tlsInfo.cipher_audit?.weak_ciphers_accepted || []).join(',') || 'NONE'}. Taxonomy: ${tlsCwe.cwe_id} (${tlsCwe.rationale})`,
               remediation: `Disable TLSv1.0/TLSv1.1 and weak ciphers (3DES/RC4/NULL/STATIC-RSA-SHA1), enforce TLSv1.2+ AEAD ciphers, and deploy a >=2048-bit RSA or >=256-bit ECDSA CA-trusted certificate matching ${host}.`,
-              captured_evidence_transcript: `TLS=${tlsInfo.protocol} | Cipher=${tlsInfo.cipher} | DestIP=${tlsInfo.destination_ip || 'N/A'} | ChainTrusted=${tlsInfo.chain_trusted} | HostVerified=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} [Rec=0x${tlsInfo.tls10_wire_record?.parsed_tls_record_hex || 'TCP_CLOSE'}${tlsInfo.tls10_wire_record?.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls10_wire_record.trailing_wire_bytes_ascii}"` : ''}] | TLS1.1=${tlsInfo.tls11_downgrade_probe} [Rec=0x${tlsInfo.tls11_wire_record?.parsed_tls_record_hex || 'TCP_CLOSE'}${tlsInfo.tls11_wire_record?.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls11_wire_record.trailing_wire_bytes_ascii}"` : ''}] | Key=${tlsInfo.certificate_security?.public_key_algorithm || 'N/A'}-${tlsInfo.certificate_security?.public_key_bits || '?'} | ValidTo=${tlsInfo.valid_to}`,
+              captured_evidence_transcript: `TLS=${tlsInfo.protocol} | Cipher=${tlsInfo.cipher} | TLSPeerIP=${tlsInfo.destination_ip || 'N/A'} | ChainTrusted=${tlsInfo.chain_trusted} | HostVerified=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} [Rec=0x${tlsInfo.tls10_wire_record?.parsed_tls_record_hex || 'TCP_CLOSE'}${tlsInfo.tls10_wire_record?.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls10_wire_record.trailing_wire_bytes_ascii}"` : ''}] | TLS1.1=${tlsInfo.tls11_wire_record?.parsed_tls_record_hex ? `${tlsInfo.tls11_downgrade_probe} [Rec=0x${tlsInfo.tls11_wire_record.parsed_tls_record_hex}${tlsInfo.tls11_wire_record.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls11_wire_record.trailing_wire_bytes_ascii}"` : ''}]` : tlsInfo.tls11_downgrade_probe} | Key=${tlsInfo.certificate_security?.public_key_algorithm || 'N/A'}-${tlsInfo.certificate_security?.public_key_bits || '?'} | ValidTo=${tlsInfo.valid_to}${acceptedCipherEvidenceStr}`,
               captured_headers: hdrs,
               evidence_artifact_id: representativeArtifactId,
               evidence_sha256: representativeArtifactSha
@@ -1798,7 +1879,7 @@ export async function POST(request: Request): Promise<Response> {
             hostname: host,
             control: 'TLS Configuration, Cipher & Chain Posture',
             classification: 'TLS_CONFIGURATION_PARTIALLY_VERIFIED',
-            observed_value: `${tlsInfo.protocol} (${tlsInfo.cipher}) | TLS1.2=${tlsInfo.protocol_support_matrix.tlsv1_2 ? 'YES' : 'NO'} | TLS1.3=${tlsInfo.protocol_support_matrix.tlsv1_3 ? 'YES' : 'NO'} | WeakCiphers=REJECTED | Key=${keyLabel} | Chain=TRUSTED | Host=MATCH | TLS1.0=${t10Tag} | TLS1.1=${t11Tag} | OCSP=${tlsInfo.ocsp_crl_ct_status.ocsp_stapling} | SCT=${tlsInfo.ocsp_crl_ct_status.sct_embedded_ct_present ? 'EMBEDDED' : 'ABSENT'} | mTLS=${tlsInfo.mtls_status} | Valid ${tlsInfo.days_remaining}d (Live External OCSP/CRL Fetch NOT_ASSESSED)`,
+            observed_value: `${tlsInfo.protocol} (${tlsInfo.cipher}) | TLS1.2=${tlsInfo.protocol_support_matrix.tlsv1_2 ? 'YES' : 'NO'} | TLS1.3=${tlsInfo.protocol_support_matrix.tlsv1_3 ? 'YES' : 'NO'} | WeakCiphers=TESTED_4_GROUPS_REJECTED (Not Exhaustive) | Key=${keyLabel} | Chain=TRUSTED | Host=MATCH | TLS1.0=${t10Tag} | TLS1.1=${t11Tag} | OCSP=${tlsInfo.ocsp_crl_ct_status.ocsp_stapling} | SCT=${tlsInfo.ocsp_crl_ct_status.sct_embedded_ct_present ? 'EMBEDDED' : 'ABSENT'} | mTLS=${tlsInfo.mtls_status} | Valid ${tlsInfo.days_remaining}d (Live External OCSP/CRL Fetch NOT_ASSESSED)`,
             artifact_id: representativeArtifactId,
             artifact_sha256: representativeArtifactSha
           })
@@ -1968,7 +2049,7 @@ export async function POST(request: Request): Promise<Response> {
           started_at: tlsStartedIso,
           completed_at: tlsCompletedIso,
           executed_scope: `${tlsByHost.size} origin(s) verified via X.509 chain trust, hostname match, and raw TCP TLSv1.0/1.1 ClientHello wire probes`,
-          coverage_impact: 'Verified handshake, chain trust, hostname, and remote server TLSv1.0/1.1 alert responses; OCSP/CRL, CT, full cipher enumeration & mTLS NOT_ASSESSED.'
+          coverage_impact: 'Verified TLS 1.0-1.3 matrix, 4 targeted weak-cipher groups (NOT exhaustive enumeration), chain trust, hostname, OCSP stapling, embedded SCT & mTLS demand; live OCSP responder/CRL fetch NOT_ASSESSED.'
         }
       }
       return {

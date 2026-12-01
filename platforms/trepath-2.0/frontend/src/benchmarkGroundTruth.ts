@@ -69,6 +69,15 @@ export const BENCHMARK_GROUND_TRUTH = {
       expected_engine: 'ENG-ZAP',
       endpoint: 'http://127.0.0.1:8080/search',
       severity: 'medium'
+    },
+    {
+      gt_id: 'GT-TP-007',
+      title: 'Static SAST Detection of Unparameterized SQL Query String Interpolation in Benchmark Source Code',
+      cwe_id: 'CWE-89',
+      category: 'SOURCE_CODE_SAST_SCA',
+      expected_engine: 'ENG-XTRIKE-SAST',
+      endpoint: '/vercel/sandbox/lab_app.py',
+      severity: 'high'
     }
   ],
   expected_true_negatives: [
@@ -110,6 +119,14 @@ export const BENCHMARK_GROUND_TRUTH = {
       expected_engine: 'ENG-OPENVAS',
       category: 'DEBUG_EXPOSURE',
       endpoint: 'http://127.0.0.1:8081/debug/config',
+      expected_result: 'NO_DEFECT_CONFIRMED'
+    },
+    {
+      gt_id: 'GT-TN-006',
+      title: 'HardenedAppHandler Uses Parameterized SQLite Bindings (No SAST Injection Defect)',
+      expected_engine: 'ENG-XTRIKE-SAST',
+      category: 'SOURCE_CODE_SAST_SCA',
+      endpoint: '/vercel/sandbox/lab_app.py#HardenedAppHandler',
       expected_result: 'NO_DEFECT_CONFIRMED'
     }
   ],

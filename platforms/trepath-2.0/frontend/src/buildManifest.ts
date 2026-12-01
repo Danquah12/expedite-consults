@@ -1,21 +1,21 @@
 /**
- * TrePath 2.24.0 (TP224.0) — Authoritative Unified Build & Release Manifest.
+ * TrePath 2.25.0 (TP225.0) — Authoritative Unified Build & Release Manifest.
  * Single source of truth consumed by HTML title, React UI, Serverless API,
  * Active Cloud Workers, Acceptance/Regression Suites, and PDF Report Builder (Gate VERSION-022).
  */
 export const TREPATH_BUILD_MANIFEST = {
   platform_name: 'TrePath',
-  platform_version: '2.24.0',
-  release_id: 'TP224.0',
-  release_codename: 'Execution Assurance & Full-Stack Evidence Integrity',
-  release_title: 'TrePath 2.24.0 (TP224.0) - Execution Assurance & Full-Stack Evidence Integrity',
-  running_header_brand: 'TREPATH 2.24.0 (TP224.0) | UNIFIED SECURITY ASSURANCE',
+  platform_version: '2.25.0',
+  release_id: 'TP225.0',
+  release_codename: 'Operational Scanner Validation & Evidence Integrity',
+  release_title: 'TrePath 2.25.0 (TP225.0) - Operational Scanner Validation & Evidence Integrity',
+  running_header_brand: 'TREPATH 2.25.0 (TP225.0) | UNIFIED SECURITY ASSURANCE',
   developer: 'Expedite Consults Ltd',
-  build_identifier: 'TP224.0-BUILD-20261130-EXECUTION-ASSURANCE',
-  risk_policy_version: 'TrePath-RiskPolicy-2.24.0',
-  report_schema_version: '2.24.0',
-  evidence_bundle_schema: 'TrePath-EvidenceBundle-v2.24.0',
-  xtrike_evidence_compatibility: 'XTRIKE-EvidenceSchema-v2.24',
+  build_identifier: 'TP225.0-BUILD-20261130-OPERATIONAL-VALIDATION',
+  risk_policy_version: 'TrePath-RiskPolicy-2.25.0',
+  report_schema_version: '2.25.0',
+  evidence_bundle_schema: 'TrePath-EvidenceBundle-v2.25.0',
+  xtrike_evidence_compatibility: 'XTRIKE-EvidenceSchema-v2.25',
   trust_anchor_key_id: 'TP-ORG-ED25519-2026-01',
   trust_anchor_public_url: 'https://trepath-2-0.vercel.app/.well-known/trepath-pubkey.pem',
   organization: 'Expedite Consults Ltd'

@@ -742,6 +742,7 @@ export default function App() {
       tlsHandshakeTranscripts: realTlsTranscripts,
       endpointControlObservations: realEpCtrlObs,
       originEndpointDrift: realEpDrift,
+      xtrikeWorkflowLifecycle: data.xtrike_workflow_lifecycle || null,
       rawScannerProcessLogs: realProcLogs,
       benchmarkAccuracy: realBenchAcc,
       targetCompositionSummary: realTargetComp,
@@ -974,7 +975,8 @@ export default function App() {
       cryptographicEvidence,
       authorizationRecord,
       authorizationStatus,
-      diagnosticEvents: assessmentDiagnostics
+      diagnosticEvents: assessmentDiagnostics,
+      xtrikeWorkflowLifecycle: (selectedScan as any)?.xtrike_workflow_lifecycle || null
     })
     setLastGateReport(gateReport)
     triggerBlobDownload(blob, `trepath-assessment-report-scan-${scanId}.pdf`, 'application/pdf')
@@ -1494,7 +1496,7 @@ export default function App() {
                   🛡️ EVIDENCE-BACKED • {TREPATH_BUILD_MANIFEST.platform_name.toUpperCase()} {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id})
                 </span>
                 <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#94a3b8' }}>
-                  25-Gate Fail-Closed Integrity • Real Ed25519 Signing
+                  30-Gate / 6-Group Fail-Closed Integrity • Real Ed25519 Signing
                 </span>
               </div>
 
@@ -1559,7 +1561,7 @@ export default function App() {
                     <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>VERIFIED</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>4. Detached Ed25519 Bundle Export &amp; 25-Gate Fail-Closed PDF Render</span>
+                    <span>4. Detached Ed25519 Bundle Export &amp; 30-Gate / 6-Group Fail-Closed PDF Render</span>
                     <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>ACTIVE</span>
                   </div>
                 </div>
@@ -2087,7 +2089,7 @@ export default function App() {
           <main>
             <header>
               <div>
-                <span className="eyebrow">TREPATH {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · DURABLE LIFECYCLE · 25-GATE FAIL-CLOSED ENGINE · EVIDENCECORE ED25519</span>
+                <span className="eyebrow">TREPATH {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · DURABLE LIFECYCLE · 30-GATE / 6-GROUP ENGINE · EVIDENCECORE ED25519</span>
                 <h1>TrePath {TREPATH_BUILD_MANIFEST.platform_version} Evidence-Backed Security Assurance Platform</h1>
                 <p>Durable Assessments API (`/api/assessments`) · Cloud Non-Intrusive &amp; Firecracker Active Infrastructure · RiskEngine {TREPATH_BUILD_MANIFEST.platform_version} · EvidenceCore {TREPATH_BUILD_MANIFEST.platform_version}</p>
               </div>
@@ -2582,7 +2584,7 @@ export default function App() {
                         onClick={() => setTab('report')}
                         style={{ background: '#0c2744', color: '#38bdf8', border: '1px solid #0284c7', fontWeight: 700, padding: '12px 18px', borderRadius: '7px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                       >
-                        <Printer size={16} /> Report, 25-Gate Audit &amp; PDF
+                        <Printer size={16} /> Report, 30-Gate / 6-Group Audit &amp; PDF
                       </button>
                       {cryptographicEvidence && canonicalManifestJson && (
                         <button
@@ -3192,7 +3194,7 @@ export default function App() {
                       TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) — {isLimitedMode ? 'Limited Non-Intrusive Report' : 'Security Assurance Report'} ({assets[0]?.hostname || 'No Scan Loaded'}{assets.length > 1 ? ` +${assets.length - 1} Origins` : ''})
                     </h2>
                     <p style={{ marginTop: '4px' }}>
-                      Scan #{selectedScan?.id || 0} · Lifecycle: <code style={{ color: '#38bdf8' }}>{assessmentLifecycleStatus || (hasCompletedValidScan ? 'COMPLETED_VERIFIED' : 'NOT_LOADED')}</code> · Mode: <code style={{ color: '#facc15' }}>{selectedScan?.profile || 'none'}</code> · Assets: <code style={{ color: '#34d399' }}>{assets.length}</code> · Ports: <code style={{ color: '#38bdf8' }}>{ec.open_tcp_ports_count}</code> · 25-Gate Disposition: <code style={{ color: lastGateReport?.failed ? '#f87171' : '#34d399' }}>{lastGateReport ? `${lastGateReport.disposition} (PASS=${lastGateReport.passed}, LIMITED=${lastGateReport.limited_pass}, PENDING=${lastGateReport.pending}, FAIL=${lastGateReport.failed})` : 'Run or load a scan to evaluate'}</code>
+                      Scan #{selectedScan?.id || 0} · Lifecycle: <code style={{ color: '#38bdf8' }}>{assessmentLifecycleStatus || (hasCompletedValidScan ? 'COMPLETED_VERIFIED' : 'NOT_LOADED')}</code> · Mode: <code style={{ color: '#facc15' }}>{selectedScan?.profile || 'none'}</code> · Assets: <code style={{ color: '#34d399' }}>{assets.length}</code> · Ports: <code style={{ color: '#38bdf8' }}>{ec.open_tcp_ports_count}</code> · {lastGateReport?.total_gates || 30}-Gate / 6-Group Disposition: <code style={{ color: lastGateReport?.failed ? '#f87171' : '#34d399' }}>{lastGateReport ? `${lastGateReport.disposition} (PASS=${lastGateReport.passed}, LIMITED=${lastGateReport.limited_pass}, PENDING=${lastGateReport.pending}, FAIL=${lastGateReport.failed})` : 'Run or load a scan to evaluate'}</code>
                     </p>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -3735,7 +3737,7 @@ export default function App() {
         )}
 
         <footer>
-          TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · Sensor Health Gate · 25-Gate Fail-Closed Integrity Engine &amp; EvidenceCore Ed25519 Vault
+          TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · Sensor Health Gate · 30-Gate / 6-Group Fail-Closed Integrity Engine &amp; EvidenceCore Ed25519 Vault
         </footer>
       </main>
     </div>

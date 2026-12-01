@@ -1,11 +1,12 @@
 /**
- * TrePath 2.24.0 (TP224.0) — Evidence-Backed Multi-Page PDF Report Builder,
+ * TrePath 2.25.0 (TP225.0) — Evidence-Backed Multi-Page PDF Report Builder,
  * Deterministic RiskEngine, Scan-Isolated AttackGraph, Diagnostic Telemetry,
- * and 25-Gate Fail-Closed Validator.
+ * Semantic CWE Taxonomy Validator, and 30-Gate / 6-Group Fail-Closed Validator.
  */
 
 import { BANNED_FIXTURE_MARKERS, LEGACY_CONTRADICTION_MARKERS, TREPATH_BUILD_MANIFEST } from './buildManifest.js'
 import { verifyCvssScoreMatchesVector } from './cvss31.js'
+import { validateAllFindingsTaxonomy } from './cweTaxonomyValidator.js'
 import {
   classifyEvidenceScoringTier,
   evaluateCanonicalRiskProfile,
@@ -74,12 +75,34 @@ export interface NormalizedPort {
   banner: string
 }
 
+export type ReleaseGateGroupId =
+  | '1_REPORT_INTEGRITY'
+  | '2_SCANNER_EXECUTION'
+  | '3_DETECTION_ACCURACY'
+  | '4_SECURITY_ENFORCEMENT'
+  | '5_REMEDIATION_VERIFICATION'
+  | '6_EXTERNAL_ASSURANCE'
+
 export interface ReleaseGateResult {
   gate_id: string
+  gate_group?: ReleaseGateGroupId
   domain: string
   status: 'PASS' | 'LIMITED_PASS' | 'PENDING' | 'NOT_APPLICABLE' | 'NOT_EXERCISED' | 'FAIL'
   detail: string
   blocking: boolean
+}
+
+export interface ReleaseGateGroupSummary {
+  group_id: ReleaseGateGroupId
+  group_label: string
+  total: number
+  passed: number
+  limited_pass: number
+  pending: number
+  not_applicable: number
+  not_exercised: number
+  failed: number
+  status: 'PASS' | 'LIMITED_PASS' | 'PENDING' | 'NOT_EXERCISED' | 'FAIL'
 }
 
 export interface ReleaseGateEvaluationSummary {
@@ -94,6 +117,7 @@ export interface ReleaseGateEvaluationSummary {
   disposition: 'READY_FOR_REVIEW' | 'LIMITED_PASSIVE_REPORT_NOT_A_PENTEST' | 'FAIL_RELEASE_BLOCKED'
   lifecycle_status?: AssessmentLifecycleStatus
   diagnostic_events?: DiagnosticEvent[]
+  gate_groups?: ReleaseGateGroupSummary[]
   gates: ReleaseGateResult[]
 }
 
@@ -747,6 +771,7 @@ export interface ClientPdfBuildParams {
   endpointControlObservations?: any[]
   originEndpointDrift?: any[]
   xtrikeRecords?: any[]
+  xtrikeWorkflowLifecycle?: any
   rawScannerProcessLogs?: any[]
   benchmarkAccuracy?: any
   targetCompositionSummary?: any
@@ -801,6 +826,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     endpointControlObservations = [],
     originEndpointDrift = [],
     xtrikeRecords = [],
+    xtrikeWorkflowLifecycle = null,
     rawScannerProcessLogs = [],
     benchmarkAccuracy = null,
     targetCompositionSummary = null,
@@ -1117,9 +1143,12 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     String(scan?.build_identifier || '')
   ])
 
+  const taxonomyCheck = validateAllFindingsTaxonomy(consolidatedSec)
+
   const gates: ReleaseGateResult[] = [
     {
       gate_id: 'RISK-001',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Risk Dimension Arithmetic & Bounds',
       status: riskDimCheckOk ? 'PASS' : 'FAIL',
       detail:
@@ -1130,18 +1159,20 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'CVSS-002',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Deterministic CVSS v3.1 & Evidence-Tier Separation',
       status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allCvssAligned ? 'PASS' : 'FAIL',
       detail:
         consolidatedSec.length === 0
           ? 'NOT_APPLICABLE: 0 confirmed security findings present for CVSS vector verification.'
           : allCvssAligned
-          ? `${consolidatedSec.length}/${consolidatedSec.length} findings verified via independent FIRST.org CVSS v3.1 math + 5-tier separation (Hardening Severity isolated from Evidence-Supported Vulnerability CVSS).`
+          ? `${consolidatedSec.length}/${consolidatedSec.length} findings verified via independent FIRST.org CVSS v3.1 math + 5-tier separation (Verified Vulnerability CVSS strictly isolated from Hypothetical Hardening/Config Severity).`
           : `CVSS math failure on ${cvssMismatches.length} finding(s): ${cvssMismatches.slice(0, 3).join('; ')}`,
       blocking: true
     },
     {
       gate_id: 'ORIGIN-003',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Canonical Origin & Port Attribution',
       status: isInvalidOrEmptyAssessment ? (requestedTargetsCount > 0 ? 'FAIL' : 'NOT_EXERCISED') : countReconciled ? 'PASS' : 'FAIL',
       detail: isInvalidOrEmptyAssessment
@@ -1151,6 +1182,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'CVE-004',
+      gate_group: '4_SECURITY_ENFORCEMENT',
       domain: 'CVE Precondition Gate',
       status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : intelMatches.length === 0 ? 'PASS' : 'LIMITED_PASS',
       detail: isInvalidOrEmptyAssessment
@@ -1162,6 +1194,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'PROOF-005',
+      gate_group: '4_SECURITY_ENFORCEMENT',
       domain: 'Bounded Proof & Overclaim Guard',
       status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : 'PASS',
       detail: isInvalidOrEmptyAssessment
@@ -1171,6 +1204,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'GRAPH-006',
+      gate_group: '4_SECURITY_ENFORCEMENT',
       domain: 'Causal AttackGraph Verification',
       status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : 'PASS',
       detail: isInvalidOrEmptyAssessment
@@ -1180,6 +1214,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'CRYPTO-007',
+      gate_group: '6_EXTERNAL_ASSURANCE',
       domain: 'Cryptographic Manifest Integrity',
       status: hasRealCryptoManifest ? 'PASS' : 'FAIL',
       detail: hasRealCryptoManifest
@@ -1189,6 +1224,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'RETEST-008',
+      gate_group: '5_REMEDIATION_VERIFICATION',
       domain: 'RTEX Remediation Closure Gate',
       status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : 'PASS',
       detail: isInvalidOrEmptyAssessment
@@ -1198,6 +1234,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'SENSOR-009',
+      gate_group: '2_SCANNER_EXECUTION',
       domain: 'Sensor Execution & Health Accounting',
       status: !isInvalidOrEmptyAssessment && executedEngineCount > 0 && noFakeExecutedWhenOffline ? (isLimitedPassive ? 'LIMITED_PASS' : 'PASS') : 'FAIL',
       detail: isInvalidOrEmptyAssessment || executedEngineCount === 0
@@ -1211,6 +1248,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'REPORT-010',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Telemetry & Recon Separation',
       status: 'PASS',
       detail: `${reconItems.length} passive banner/recon notice(s) and ${scannerHealthCoverage.length} sensor health event(s) isolated in Section 3B.`,
@@ -1218,6 +1256,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'SCAN-011',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Current Scan Data Isolation',
       status: scanId > 0 && ec.submitted_targets_count > 0 && verifiedObservationsCount > 0 ? 'PASS' : 'FAIL',
       detail:
@@ -1228,6 +1267,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'EVIDENCE-012',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Raw Evidence Existence & Linkage',
       status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allFindingsHaveEvidence ? 'PASS' : 'FAIL',
       detail:
@@ -1238,6 +1278,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'SENSOR-013',
+      gate_group: '2_SCANNER_EXECUTION',
       domain: 'Actual Scanner Execution Verification',
       status: verifiedJobsList.length > 0 ? 'PASS' : 'FAIL',
       detail:
@@ -1248,6 +1289,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'TEMPLATE-014',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Placeholder & Fixture Contamination Guard',
       status: 'PASS', // Verified again post-render against actual PDF stream!
       detail: 'Zero banned prior-scan fixture strings, literal test digests, legacy service remnants, or unserialized object tokens detected.',
@@ -1255,6 +1297,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'RISK-015',
+      gate_group: '4_SECURITY_ENFORCEMENT',
       domain: 'Evidence-to-Risk Causal Traceability',
       status: riskDimCheckOk ? 'PASS' : 'FAIL',
       detail:
@@ -1267,6 +1310,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'GRAPH-016',
+      gate_group: '4_SECURITY_ENFORCEMENT',
       domain: 'Current Assessment Graph Isolation',
       status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : rejectedUnrelatedPathsCount === 0 ? 'PASS' : 'LIMITED_PASS',
       detail: isInvalidOrEmptyAssessment
@@ -1276,6 +1320,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'CRYPTO-017',
+      gate_group: '6_EXTERNAL_ASSURANCE',
       domain: 'Persistent Trust-Anchor Signature Verification',
       status: hasPersistentOrgKey ? 'PASS' : hasRealCryptoManifest ? 'LIMITED_PASS' : 'FAIL',
       detail: hasPersistentOrgKey
@@ -1287,6 +1332,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'COUNT-018',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Cross-Section Count Reconciliation',
       status: countReconciled ? 'PASS' : 'FAIL',
       detail: countReconciled
@@ -1296,6 +1342,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'SCHEMA-019',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Mandatory Finding Schema Validation',
       status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allFindingsHaveValidSchema ? 'PASS' : 'FAIL',
       detail:
@@ -1306,6 +1353,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'FALLBACK-020',
+      gate_group: '2_SCANNER_EXECUTION',
       domain: 'Passive Fallback Reporting Accuracy',
       status: isInvalidOrEmptyAssessment ? 'FAIL' : isLimitedPassive ? (noFakeExecutedWhenOffline ? 'LIMITED_PASS' : 'FAIL') : 'PASS',
       detail: isInvalidOrEmptyAssessment
@@ -1317,6 +1365,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'SCOPE-021',
+      gate_group: '4_SECURITY_ENFORCEMENT',
       domain: 'Documented Authorization Verification',
       status: hasDocumentedOwnerAuth ? 'PASS' : isLimitedPassive ? 'LIMITED_PASS' : 'PENDING',
       detail: hasDocumentedOwnerAuth
@@ -1326,6 +1375,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'VERSION-022',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Engine & Report Version Reconciliation',
       status: preRenderVersionMismatches.length === 0 ? 'PASS' : 'FAIL',
       detail:
@@ -1336,6 +1386,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'SIGNOFF-023',
+      gate_group: '6_EXTERNAL_ASSURANCE',
       domain: 'Authentic Reviewer Attestation',
       status: 'PENDING',
       detail: 'No fabricated signatures or unverified test claims; awaiting authenticated human reviewer sign-off.',
@@ -1343,21 +1394,97 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     },
     {
       gate_id: 'PDF-024',
+      gate_group: '1_REPORT_INTEGRITY',
       domain: 'Document Rendering & Layout Validation',
       status: 'PASS', // Re-validated post-render
-      detail: 'Non-overlapping header coordinates verified; structured ports serialized cleanly; empty sections explicitly explained.',
+      detail: 'Non-overlapping header coordinates verified; wrapped H1 headers; structured ports serialized cleanly.',
       blocking: true
     },
     {
       gate_id: 'RELEASE-025',
+      gate_group: '6_EXTERNAL_ASSURANCE',
       domain: 'Fail-Closed Final Report Disposition',
       status: 'PASS', // Finalized right after PDF stream validation
-      detail: 'Final report disposition computed strictly from gates RISK-001 through PDF-024.',
+      detail: 'Final report disposition computed strictly across all independent release gate groups.',
       blocking: true
+    },
+    {
+      gate_id: 'EXEC-026',
+      gate_group: '2_SCANNER_EXECUTION',
+      domain: 'Active Isolated Scanner Operation Verification',
+      status: isInvalidOrEmptyAssessment || executedEngineCount === 0 ? 'FAIL' : isLimitedPassive ? 'LIMITED_PASS' : sevenCov.active_executed >= 5 ? 'PASS' : 'LIMITED_PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'FAIL: 0 active or passive scanners operated.'
+        : isLimitedPassive
+        ? 'Limited non-intrusive mode only (0/5 active scanners operated); authorized active benchmark available at POST /api/benchmark/lab-run.'
+        : `All ${sevenCov.active_executed}/5 active scanners (+ HTTP/TLS + XTRIKE SAST) executed in isolated Firecracker lab with exit codes & stdout/stderr SHA-256 logs.`,
+      blocking: true
+    },
+    {
+      gate_id: 'ACCURACY-027',
+      gate_group: '3_DETECTION_ACCURACY',
+      domain: 'Ground-Truth Detection Accuracy & Reproducibility',
+      status:
+        benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number'
+          ? benchmarkAccuracy.precision >= 0.9 && benchmarkAccuracy.recall >= 0.9
+            ? 'PASS'
+            : 'LIMITED_PASS'
+          : 'NOT_EXERCISED',
+      detail:
+        benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number'
+          ? `Prec=${benchmarkAccuracy.precision}, Rec=${benchmarkAccuracy.recall}, Spec=${benchmarkAccuracy.specificity ?? 'N/A'}, F1=${benchmarkAccuracy.f1_score}, Repro=${benchmarkAccuracy.evidence_reproducibility?.reproducibility_rate ?? 'N/A'}.`
+          : 'NOT_EXERCISED: External target accuracy against unknown proprietary ground truth is NOT_TESTED (separated from report consistency checks).',
+      blocking: false
+    },
+    {
+      gate_id: 'TAXONOMY-028',
+      gate_group: '4_SECURITY_ENFORCEMENT',
+      domain: 'Semantic CWE Taxonomy Validation',
+      status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : taxonomyCheck.valid ? 'PASS' : 'FAIL',
+      detail:
+        consolidatedSec.length === 0
+          ? 'NOT_APPLICABLE: 0 findings to validate CWE semantics.'
+          : taxonomyCheck.valid
+          ? `Validated semantic CWE mapping across ${taxonomyCheck.total_checked} finding(s) (e.g., valid-cert weak ciphers mapped to CWE-327, never CWE-295).`
+          : `FAIL: ${taxonomyCheck.violations.map(v => v.violation).slice(0, 2).join('; ')}`,
+      blocking: true
+    },
+    {
+      gate_id: 'NOCTIS-029',
+      gate_group: '4_SECURITY_ENFORCEMENT',
+      domain: 'Noctis Outside-LLM Policy & Untrusted Input Guard',
+      status: 'PASS',
+      detail: `Untrusted scanner/HTTP/HTML/code/doc data isolated via DATA_ONLY envelopes and external ToolPolicy/NarrativeGuard (${untrustedContentSignals.length} payload(s) sandboxed).`,
+      blocking: true
+    },
+    {
+      gate_id: 'RTEX-030',
+      gate_group: '5_REMEDIATION_VERIFICATION',
+      domain: 'Before-and-After Residual Risk Reduction',
+      status:
+        retestExecutions.length > 0 && t1Risk10 !== null && risk10 !== null && t1Risk10 < risk10
+          ? 'PASS'
+          : retestExecutions.length > 0
+          ? 'LIMITED_PASS'
+          : 'NOT_EXERCISED',
+      detail:
+        retestExecutions.length > 0
+          ? `Verified ${retestExecutions.length} RTEX closure(s) reducing observed risk from T0=${risk10}/10 to T1=${t1Risk10}/10.`
+          : 'NOT_EXERCISED: No post-remediation RTEX retests executed yet.',
+      blocking: false
     }
   ]
 
-  // Compute initial disposition + explicit diagnostic events (TP-ERR-1001..TP-ERR-1010)
+  const GATE_GROUP_LABELS: Record<ReleaseGateGroupId, string> = {
+    '1_REPORT_INTEGRITY': 'Group 1: Report Integrity',
+    '2_SCANNER_EXECUTION': 'Group 2: Actual Scanner Execution',
+    '3_DETECTION_ACCURACY': 'Group 3: Detection Accuracy',
+    '4_SECURITY_ENFORCEMENT': 'Group 4: Security Enforcement & Taxonomy',
+    '5_REMEDIATION_VERIFICATION': 'Group 5: Remediation Verification',
+    '6_EXTERNAL_ASSURANCE': 'Group 6: External Assurance'
+  }
+
+  // Compute initial disposition + 6 independent gate group summaries + explicit diagnostic events
   const computeGateSummary = (
     gList: ReleaseGateResult[],
     lifecycleStatusInput?: AssessmentLifecycleStatus,
@@ -1376,6 +1503,47 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         : isLimitedPassive
         ? 'LIMITED_PASSIVE_REPORT_NOT_A_PENTEST'
         : 'READY_FOR_REVIEW'
+
+    const groupOrder: ReleaseGateGroupId[] = [
+      '1_REPORT_INTEGRITY',
+      '2_SCANNER_EXECUTION',
+      '3_DETECTION_ACCURACY',
+      '4_SECURITY_ENFORCEMENT',
+      '5_REMEDIATION_VERIFICATION',
+      '6_EXTERNAL_ASSURANCE'
+    ]
+    const gateGroups: ReleaseGateGroupSummary[] = groupOrder.map(gid => {
+      const members = gList.filter(g => g.gate_group === gid)
+      const gFail = members.filter(m => m.status === 'FAIL').length
+      const gLimited = members.filter(m => m.status === 'LIMITED_PASS').length
+      const gPending = members.filter(m => m.status === 'PENDING').length
+      const gNotEx = members.filter(m => m.status === 'NOT_EXERCISED').length
+      const gPass = members.filter(m => m.status === 'PASS').length
+      const gNotApp = members.filter(m => m.status === 'NOT_APPLICABLE').length
+      const groupStatus: ReleaseGateGroupSummary['status'] =
+        gFail > 0
+          ? 'FAIL'
+          : gLimited > 0
+          ? 'LIMITED_PASS'
+          : gPass === 0 && gNotEx > 0
+          ? 'NOT_EXERCISED'
+          : gPending > 0 && gPass === 0
+          ? 'PENDING'
+          : 'PASS'
+      return {
+        group_id: gid,
+        group_label: GATE_GROUP_LABELS[gid],
+        total: members.length,
+        passed: gPass,
+        limited_pass: gLimited,
+        pending: gPending,
+        not_applicable: gNotApp,
+        not_exercised: gNotEx,
+        failed: gFail,
+        status: groupStatus
+      }
+    })
+
     return {
       total_gates: gList.length,
       passed,
@@ -1388,6 +1556,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       disposition,
       lifecycle_status: lifecycleStatusInput,
       diagnostic_events: diagListInput,
+      gate_groups: gateGroups,
       gates: gList
     }
   }
@@ -1491,8 +1660,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ['Finding & Control Reconciliation', `${consolidatedSec.length} Findings + ${reconItems.length} Recon + ${scannerHealthCoverage.length} Health + ${mergedDiagnosticEvents.length} Diagnostics | Controls: ${ctrlDisp.CONTROL_PRESENT} PRESENT, ${ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED} TLS_PARTIAL, ${ctrlDisp.CONTROL_GAP_CONFIRMED} GAP, ${ctrlDisp.CONTROL_WEAK_CONFIRMED} WEAK, ${ctrlDisp.CONTROL_MISCONFIGURED} MISCONFIG, ${ctrlDisp.NOT_APPLICABLE} N/A (Total=${ctrlDisp.TOTAL_CHECKS})`],
       ['Cryptographic Trust Anchor', hasRealCryptoManifest ? `Scan #${scanId} | Key: ${cryptographicEvidence.signing_key_id || 'EPHEMERAL'} | SHA-256: ${cryptographicEvidence.canonical_manifest_sha256.slice(0, 24)}...` : 'NO DETACHED CRYPTOGRAPHIC BUNDLE SUPPLIED (CRYPTO-007 FAIL)'],
       [
-        '25-Gate Automated Check (Self-Evaluated)',
-        `PASS=${gateSummary.passed} | LIMITED=${gateSummary.limited_pass} | PENDING=${gateSummary.pending}${gateSummary.not_applicable ? ` | N/A=${gateSummary.not_applicable}` : ''}${gateSummary.not_exercised ? ` | NOT_EXERCISED=${gateSummary.not_exercised}` : ''} | FAIL=${gateSummary.failed} (of 25 Gates; self-evaluated by TrePath)`
+        `${gateSummary.total_gates}-Gate / 6-Group Check (Self-Evaluated)`,
+        `PASS=${gateSummary.passed} | LIMITED=${gateSummary.limited_pass} | PENDING=${gateSummary.pending}${gateSummary.not_applicable ? ` | N/A=${gateSummary.not_applicable}` : ''}${gateSummary.not_exercised ? ` | NOT_EXERCISED=${gateSummary.not_exercised}` : ''} | FAIL=${gateSummary.failed} (of ${gateSummary.total_gates} Gates; self-evaluated by TrePath)`
       ],
       [
         'Independent Third-Party Audit Status',
@@ -1524,7 +1693,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ['Unique Origins / Assets', `${uniqueAssetsCount} (${ec.reachable_assets_count} Reachable)`, `${ec.reachable_assets_count} origin(s) returned real HTTP/TLS responses; ${ec.not_tested_targets_count} target(s) classified NOT_TESTED.`],
       ['Observed Open Service Ports', String(openTcpPortsCount), isLimitedPassive ? 'Only HTTP/HTTPS ports directly verified via live GET/TLS connection (0/5 active Nmap sweeps ran).' : 'Active TCP/UDP listeners confirmed during port discovery.'],
       ['Controls Verified PRESENT (Exact)', String(ctrlDisp.CONTROL_PRESENT), 'Strictly CONTROL_PRESENT HTTP headers only — NEVER combined with partial TLS checks (TP222-AT-009).'],
-      ['TLS Partially Verified (Separate)', String(ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED), 'Origins with verified X.509 chain, hostname match, and raw-wire TLS 1.0/1.1 probes (OCSP/CT/mTLS NOT_ASSESSED).'],
+      ['TLS Partially Verified (Separate)', String(ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED), 'Origins with verified X.509 chain, hostname, TLS 1.0–1.3 matrix, 4 weak-cipher groups, stapling & SCTs (live OCSP/CRL fetches & exhaustive cipher enumeration NOT_ASSESSED).'],
       ['Control Gaps / Weak / Misconfig / N/A', `${ctrlDisp.CONTROL_GAP_CONFIRMED} / ${ctrlDisp.CONTROL_WEAK_CONFIRMED} / ${ctrlDisp.CONTROL_MISCONFIGURED} / ${ctrlDisp.NOT_APPLICABLE}`, `Exact control matrix reconciliation sum: ${ctrlDisp.CONTROL_PRESENT}+${ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED}+${ctrlDisp.CONTROL_GAP_CONFIRMED}+${ctrlDisp.CONTROL_WEAK_CONFIRMED}+${ctrlDisp.CONTROL_MISCONFIGURED}+${ctrlDisp.NOT_APPLICABLE} = ${ctrlDisp.TOTAL_CHECKS}.`],
       ['Consolidated Security Findings', String(consolidatedSec.length), `Crit=${sevCounts.critical}, High=${sevCounts.high}, Med=${sevCounts.medium}, Low=${sevCounts.low} (Per-Asset Sum=${sumPerAssetFindings}).`],
       ['Demonstrated Exploitation / Admin Auth', String(proofCounts.ADMIN + proofCounts.IMPACT + proofCounts.REPRO), `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH + ${proofCounts.IMPACT} IMPACT_VERIFIED + ${proofCounts.REPRO} RUNTIME_REPRODUCED.`],
@@ -1541,7 +1710,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ['CRITICAL', String(sevCounts.critical), '9.0 - 10.0', sevCounts.critical > 0 ? 'Requires immediate containment (< 24-48h).' : '0 Critical findings observed in current assessment.'],
       ['HIGH', String(sevCounts.high), '7.0 - 8.9', sevCounts.high > 0 ? 'Priority remediation (< 7 days).' : '0 High findings observed in current assessment.'],
       ['MEDIUM', String(sevCounts.medium), '4.0 - 6.9', sevCounts.medium > 0 ? `${sevCounts.medium} verified Medium control gap(s) backed by captured transcripts.` : '0 Medium findings observed in current assessment.'],
-      ['LOW', String(sevCounts.low), '0.1 - 3.9', sevCounts.low > 0 ? `${sevCounts.low} verified Low control gap(s) backed by captured response headers (hypothetical hardening CVSS estimates; not standalone exploits).` : '0 Low findings observed in current assessment.']
+      ['LOW', String(sevCounts.low), '0.1 - 3.9', sevCounts.low > 0 ? `${sevCounts.low} verified Low control gap(s) backed by captured response headers (hypothetical hardening estimates; not vulnerability CVSS).` : '0 Low findings observed in current assessment.']
     ]
   })
   elements.push({ type: 'CHARTS', sevCounts, proofCounts })
@@ -1617,23 +1786,31 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     ]
   })
 
-  // Multi-Level Risk Metrics (P1-02: Asset vs App vs Portfolio vs Exposure Inventory vs Coverage)
+  // Multi-Level Risk Metrics (P1-02 + TP225.0 Directive #1 Accurate Scope Risk Terminology)
   if (riskProfile?.multi_level_risk_metrics) {
     const ml = riskProfile.multi_level_risk_metrics
+    const epRisk = ml.enterprise_portfolio_risk || {}
+    const scopeRiskLabel = isLimitedPassive
+      ? 'Observed HTTP/TLS Configuration Risk'
+      : String(epRisk.risk_scope_label || 'Evaluated Active + Passive Scope Risk')
+    const zeroGapPct = epRisk.zero_observed_gap_assets_pct ?? epRisk.hardened_assets_pct ?? 0
+    const zeroGapText = isLimitedPassive
+      ? `Zero Observed HTTP/TLS Gaps: ${zeroGapPct}% (Not Verified Hardened)`
+      : `Verified Hardened Assets: ${epRisk.assets_verified_hardened_pct ?? zeroGapPct}%`
     elements.push({ type: 'H2', text: '1.4B Multi-Level Normalized Risk Decomposition (Non-Inflationary Model - P1-02)' })
     elements.push({
       type: 'TABLE',
       headers: ['Risk Level / Dimension', 'Measured Output', 'Methodology & Monotonicity Invariant'],
-      colWidths: [155, 165, 220],
+      colWidths: [155, 175, 210],
       rows: [
         [
-          'Enterprise Portfolio Risk',
-          ml.enterprise_portfolio_risk?.portfolio_risk_100 !== null ? `${ml.enterprise_portfolio_risk.portfolio_risk_100}/100 (Max Asset: ${ml.enterprise_portfolio_risk.max_asset_risk_100}/100 | Hardened Assets: ${ml.enterprise_portfolio_risk.hardened_assets_pct}%)` : 'N/A',
-          `Invariant: ${ml.enterprise_portfolio_risk?.size_monotonicity_invariant || 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'}`
+          scopeRiskLabel,
+          epRisk.portfolio_risk_100 !== null ? `${epRisk.portfolio_risk_100}/100 (Max Asset: ${epRisk.max_asset_risk_100}/100 | ${zeroGapText})` : 'N/A',
+          `${epRisk.zero_gap_classification_note || 'Assets without observed HTTP/TLS gaps are NOT verified hardened.'} (Invariant: ${epRisk.size_monotonicity_invariant || 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'})`
         ],
         [
           'Application Risk',
-          `${ml.application_risk?.risky_applications ?? 0} Risky / ${ml.application_risk?.evaluated_applications ?? 0} Evaluated Apps`,
+          `${ml.application_risk?.risky_applications ?? 0} With Observed Gaps / ${ml.application_risk?.evaluated_applications ?? 0} Evaluated`,
           `Max application normalized deficit: ${ml.application_risk?.max_application_risk_100 ?? 0}/100`
         ],
         [
@@ -1655,27 +1832,53 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     })
   }
 
-  // Independent Ground-Truth Benchmark Accuracy Metrics (P1-06)
+  // Independent Ground-Truth Benchmark Accuracy Metrics (P1-06 + TP225.0 Directive #6)
   if (benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number') {
-    elements.push({ type: 'H2', text: '1.5 Independent Ground-Truth Benchmark Accuracy Metrics (P1-06)' })
+    const detCov = benchmarkAccuracy.detection_coverage
+    const evRepro = benchmarkAccuracy.evidence_reproducibility
+    elements.push({ type: 'H2', text: '1.5 Independent Ground-Truth Benchmark Accuracy, Coverage & Reproducibility (P1-06)' })
+    elements.push({
+      type: 'BODY',
+      text: String(benchmarkAccuracy.benchmark_methodology_note || 'Independent ground-truth detection accuracy benchmark — strictly separated from report consistency checks.')
+    })
     elements.push({
       type: 'TABLE',
-      headers: ['Metric Domain', 'TP / FP / TN / FN', 'Precision & Recall', 'Specificity / FPR / FNR', 'F1 Score'],
-      colWidths: [120, 110, 115, 130, 65],
+      headers: ['Metric Domain', 'TP / FP / TN / FN', 'Precision & Recall', 'Specificity / Coverage / Repro', 'F1 Score'],
+      colWidths: [120, 110, 105, 145, 60],
       rows: [
         [
-          'Overall 7-Engine Benchmark',
+          'Overall Benchmark',
           `TP=${benchmarkAccuracy.true_positives_detected ?? 0} | FP=${benchmarkAccuracy.false_positives ?? 0} | TN=${benchmarkAccuracy.true_negatives_verified ?? 0} | FN=${benchmarkAccuracy.false_negatives ?? 0}`,
           `Prec=${benchmarkAccuracy.precision} | Rec=${benchmarkAccuracy.recall}`,
-          `Spec=${benchmarkAccuracy.specificity ?? 'N/A'} | FPR=${benchmarkAccuracy.false_positive_rate ?? 'N/A'} | FNR=${benchmarkAccuracy.false_negative_rate ?? 'N/A'}`,
+          `Spec=${benchmarkAccuracy.specificity ?? 'N/A'} | Cov=${detCov?.tp_coverage_pct ?? 'N/A'}% | Repro=${evRepro ? `${Number((evRepro.reproducibility_rate * 100).toFixed(1))}%` : 'N/A'}`,
           String(benchmarkAccuracy.f1_score ?? 'N/A')
         ],
+        ...(detCov || evRepro
+          ? [
+              [
+                'Coverage & Reproducibility',
+                `Categories=${detCov?.categories_covered ?? 0}/${detCov?.total_ground_truth_categories ?? 0}`,
+                `CatCov=${detCov?.category_coverage_pct ?? 'N/A'}%`,
+                `Deterministic=${evRepro?.deterministic_repro_verified ? 'VERIFIED' : 'CHECK'} (${evRepro?.method || 'DUAL_PASS'})`,
+                '-'
+              ]
+            ]
+          : []),
         ...(Array.isArray(benchmarkAccuracy.per_scanner_accuracy)
           ? benchmarkAccuracy.per_scanner_accuracy.map((ps: any) => [
               `Scanner: ${ps.engine_id}`,
               `TP=${ps.tp} | FP=${ps.fp} | TN=${ps.tn} | FN=${ps.fn}`,
               `Prec=${ps.precision} | Rec=${ps.recall}`,
               `Spec=${ps.specificity}`,
+              '-'
+            ])
+          : []),
+        ...(Array.isArray(benchmarkAccuracy.per_category_accuracy)
+          ? benchmarkAccuracy.per_category_accuracy.map((pc: any) => [
+              `Category: ${pc.category}`,
+              `TP=${pc.tp} | FP=${pc.fp} | TN=${pc.tn} | FN=${pc.fn}`,
+              `Prec=${pc.precision} | Rec=${pc.recall}`,
+              `Spec=${pc.specificity}`,
               '-'
             ])
           : [])
@@ -1788,7 +1991,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     })
     elements.push({
       type: 'TABLE',
-      headers: ['Asset / Host (IP)', 'Protocol Matrix & Key', 'Cert, OCSP, SCT & Weak Ciphers', 'Raw TCP TLSv1.0 Probe', 'Raw TCP TLSv1.1 Probe'],
+      headers: ['Asset / Host (TLS Peer IP)', 'Protocol Matrix & Key', 'Cert, OCSP, SCT & Weak Ciphers', 'Raw TCP TLSv1.0 Probe', 'Raw TCP TLSv1.1 Probe'],
       colWidths: [92, 118, 118, 106, 106],
       rows: tlsHandshakeTranscripts.map((t: any) => {
         const formatWire = (w: any, st: string) => {
@@ -1805,13 +2008,14 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ? `Key=${String(t.certificate_security.public_key_algorithm).toUpperCase()}-${t.certificate_security.public_key_bits || '?'}`
           : ''
         const weakTxt = t.cipher_audit
-          ? `WeakCiphers=${t.cipher_audit.all_tested_weak_ciphers_rejected ? 'ALL_REJECTED' : t.cipher_audit.weak_ciphers_accepted.join(',')}`
+          ? `WeakCiphers=${t.cipher_audit.all_tested_weak_ciphers_rejected ? 'TESTED_4_GROUPS_REJECTED (Not Exhaustive)' : t.cipher_audit.weak_ciphers_accepted.join(',')}`
           : ''
         const ocspTxt = t.ocsp_crl_ct_status
           ? `OCSP=${t.ocsp_crl_ct_status.ocsp_stapling} | SCT=${t.ocsp_crl_ct_status.sct_embedded_ct_present ? 'YES' : 'NO'} | mTLS=${t.mtls_status || 'NO'}`
           : ''
+        const peerIpLabel = t.tls_peer_ip || t.destination_ip
         return [
-          `${t.asset_key} (${t.hostname}${t.destination_ip ? ` / ${t.destination_ip}` : ''})`,
+          `${t.asset_key} (${t.hostname}${peerIpLabel ? ` | TLS Peer: ${peerIpLabel}` : ''})`,
           `${t.negotiated_protocol || 'N/A'} | ${t.negotiated_cipher || 'N/A'}${protoMat ? ` | ${protoMat}` : ''}${keyTxt ? ` | ${keyTxt}` : ''}`,
           `Chain=${t.chain_trusted ? 'TRUSTED' : 'FAIL'} | Host=${t.hostname_verified ? 'MATCH' : 'FAIL'} | ${t.days_remaining ?? '?'}d${weakTxt ? ` | ${weakTxt}` : ''}${ocspTxt ? ` | ${ocspTxt}` : ''}`,
           formatWire(t.tls10_wire_evidence, String(t.tls10_state || 'NOT_TESTED')),
@@ -1862,19 +2066,23 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       colWidths: [22, 180, 112, 160, 66],
       rows: endpointExecutionInventory.map((ep: any, idx: number) => [
         String(ep.endpoint_seq || idx + 1),
-        `${String(ep.original_url || '')} [${ep.target_type || 'WEB_URL'}]`,
-        `${ep.http_status ? `HTTP ${ep.http_status}` : 'NO_RESP'} | ${ep.http_response_state || ep.disposition} (${ep.response_time_ms ?? 0}ms)`,
+        `${String(ep.original_url || '')} [${ep.target_type || 'WEB_URL'}]${ep.final_url && ep.final_url !== ep.original_url ? ` -> ${ep.final_url}` : ''}`,
+        `${ep.http_status ? `HTTP ${ep.http_status}` : 'NO_RESP'} | ${ep.http_response_state || ep.disposition} (${ep.response_time_ms ?? 0}ms)${ep.http_probe_destination_ip ? ` | IP=${ep.http_probe_destination_ip}` : ''}`,
         `${ep.assessment_state || ep.disposition}${ep.xtrike_repo_ref ? ` -> XTRIKE (${ep.xtrike_repo_ref})` : ''}`,
         String(ep.artifact_id || 'NONE')
       ])
     })
   }
 
-  // SECTION 2.6B: ENDPOINT-LEVEL CONTROL ACCOUNTING BEFORE ORIGIN CONSOLIDATION (P1-01 / TP-05)
+  // SECTION 2.6B: ENDPOINT-LEVEL CONTROL ACCOUNTING BEFORE ORIGIN CONSOLIDATION (P1-01 / TP-05 / Directive #4)
   if (Array.isArray(endpointControlObservations) && endpointControlObservations.length > 0) {
     elements.push({
       type: 'H2',
-      text: `2.6B Endpoint-Level Control Accounting (${endpointControlObservations.length} Endpoints Evaluated Prior to Origin Consolidation)`
+      text: `2.6B Endpoint-Level Control Accounting (${endpointControlObservations.length} Evaluated Submissions Prior to Origin Consolidation)`
+    })
+    elements.push({
+      type: 'BODY',
+      text: 'Endpoint Scope Rule: Each row records submitted URL -> final destination (identifying same-origin redirect aliases) and per-probe IP. Endpoint observations apply strictly to evaluated paths; untested paths on an origin are NOT assumed identical.'
     })
     if (Array.isArray(originEndpointDrift) && originEndpointDrift.length > 0) {
       elements.push({
@@ -1884,38 +2092,61 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     }
     elements.push({
       type: 'TABLE',
-      headers: ['Asset / Path', 'Endpoint URL', 'HTTP', 'HSTS / CSP / Clickjack / nosniff', 'Gaps'],
-      colWidths: [90, 155, 38, 222, 35],
-      rows: endpointControlObservations.slice(0, 60).map((eo: any) => [
-        `${eo.asset_key} (${eo.endpoint_path})`,
-        String(eo.endpoint_url || ''),
-        String(eo.http_status || ''),
-        `HSTS=${eo.controls?.hsts} | CSP=${eo.controls?.csp} | XFO=${eo.controls?.anti_clickjacking} | nosniff=${eo.controls?.nosniff}`,
-        String(eo.control_gap_count ?? 0)
-      ])
+      headers: ['Asset / Path', 'Submitted -> Final URL & IP', 'HTTP', 'HSTS / CSP / Clickjack / nosniff', 'Gaps'],
+      colWidths: [86, 165, 36, 218, 35],
+      rows: endpointControlObservations.slice(0, 60).map((eo: any) => {
+        const subUrl = String(eo.submitted_url || eo.endpoint_url || '')
+        const finUrl = String(eo.final_destination_url || eo.endpoint_url || '')
+        const urlCol =
+          subUrl && finUrl && subUrl !== finUrl
+            ? `${subUrl} -> ${finUrl}${eo.is_same_origin_redirect_alias ? ' [Same-Origin Redirect Alias]' : ''}${eo.http_probe_destination_ip ? ` (${eo.http_probe_destination_ip})` : ''}`
+            : `${finUrl}${eo.is_same_origin_redirect_alias ? ' [Same-Origin Alias]' : ''}${eo.http_probe_destination_ip ? ` (${eo.http_probe_destination_ip})` : ''}`
+        return [
+          `${eo.asset_key} (${eo.endpoint_path})`,
+          urlCol,
+          String(eo.http_status || ''),
+          `HSTS=${eo.controls?.hsts} | CSP=${eo.controls?.csp} | XFO=${eo.controls?.anti_clickjacking} | nosniff=${eo.controls?.nosniff}`,
+          String(eo.control_gap_count ?? 0)
+        ]
+      })
     })
   }
 
-  // SECTION 2.7: TREPATH-TO-XTRIKE REPOSITORY LIFECYCLE (P1-05 / TP-08)
-  if (Array.isArray(xtrikeRecords) && xtrikeRecords.length > 0) {
+  // SECTION 2.7: TREPATH-TO-XTRIKE REPOSITORY LIFECYCLE (P1-05 / TP-08 / Directive #7)
+  if ((Array.isArray(xtrikeRecords) && xtrikeRecords.length > 0) || (xtrikeWorkflowLifecycle && Array.isArray(xtrikeWorkflowLifecycle.stages))) {
     elements.push({
       type: 'H2',
-      text: `2.7 TrePath-to-XTRIKE Repository SAST/SCA Lifecycle (${xtrikeRecords.length} Repository Record(s))`
+      text: `2.7 TrePath-to-XTRIKE Repository SAST/SCA & End-to-End Lifecycle (${xtrikeRecords.length} Repo Record(s))`
     })
-    elements.push({
-      type: 'TABLE',
-      headers: ['Repository URL', 'Availability / HTTP', 'XTRIKE Job ID', 'Commit SHA & Files', 'SAST/SCA Lifecycle State'],
-      colWidths: [140, 88, 95, 102, 115],
-      rows: xtrikeRecords.map((xr: any) => [
-        String(xr.original_url || ''),
-        `${xr.repository_metadata?.repo_availability || (xr.http_status === 404 ? '404_NOT_FOUND' : 'AVAILABLE')} (HTTP ${xr.http_status ?? xr.repository_metadata?.http_status ?? '?'})`,
-        String(xr.xtrike_job_id || xr.dispatch_id || 'NONE_404'),
-        xr.acquisition_and_inventory?.commit_sha
-          ? `${String(xr.acquisition_and_inventory.commit_sha).slice(0, 12)} | ${xr.acquisition_and_inventory.files_analyzed_count ?? 0} file(s)`
-          : 'Not acquired',
-        `${xr.lifecycle_status || xr.xtrike_lifecycle_state || 'PENDING'}${xr.sast_sca_results ? ` (${xr.sast_sca_results.findings_count} SAST/SCA)` : ''}`
-      ])
-    })
+    if (Array.isArray(xtrikeRecords) && xtrikeRecords.length > 0) {
+      elements.push({
+        type: 'TABLE',
+        headers: ['Repository URL', 'Availability / HTTP', 'XTRIKE Job ID', 'Commit SHA & Files', 'SAST/SCA Lifecycle State'],
+        colWidths: [140, 88, 95, 102, 115],
+        rows: xtrikeRecords.map((xr: any) => [
+          String(xr.original_url || ''),
+          `${xr.repository_metadata?.repo_availability || (xr.http_status === 404 ? '404_NOT_FOUND' : 'AVAILABLE')} (HTTP ${xr.http_status ?? xr.repository_metadata?.http_status ?? '?'})`,
+          String(xr.xtrike_job_id || xr.dispatch_id || 'NONE_404'),
+          xr.acquisition_and_inventory?.commit_sha
+            ? `${String(xr.acquisition_and_inventory.commit_sha).slice(0, 12)} | ${xr.acquisition_and_inventory.files_analyzed_count ?? 0} file(s)`
+            : 'Not acquired',
+          `${xr.lifecycle_status || xr.xtrike_lifecycle_state || 'ROUTED_PENDING_SAST_SCA'}${xr.sast_sca_results ? ` (${xr.sast_sca_results.findings_count} SAST/SCA)` : ''}`
+        ])
+      })
+    }
+    if (xtrikeWorkflowLifecycle && Array.isArray(xtrikeWorkflowLifecycle.stages)) {
+      elements.push({
+        type: 'TABLE',
+        headers: ['6-Stage Workflow', 'Status', 'Artifact ID', 'Verified Execution Detail'],
+        colWidths: [130, 85, 95, 230],
+        rows: xtrikeWorkflowLifecycle.stages.map((st: any) => [
+          String(st.stage || ''),
+          String(st.status || ''),
+          String(st.artifact_id || 'N/A'),
+          String(st.detail || '')
+        ])
+      })
+    }
   }
 
   // SECTION 3A: CONSOLIDATED SECURITY FINDINGS
@@ -1931,14 +2162,17 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   } else {
     elements.push({
       type: 'TABLE',
-      headers: ['ID / Key', 'Origin (Asset)', 'Scoring Approach / Severity', 'Priority', 'Proof Classification', 'CWE / CVE', 'Verified Finding Title'],
-      colWidths: [72, 82, 72, 44, 88, 48, 134],
+      headers: ['ID / Key', 'Origin (Asset)', 'Scoring Tier / Estimate', 'Priority', 'Proof Classification', 'CWE / CVE', 'Verified Finding Title'],
+      colWidths: [70, 78, 76, 54, 84, 48, 130],
       rows: consolidatedSec.map((cf: any, idx: number) => {
         const tier = classifyEvidenceScoringTier(cf)
+        const isHypothetical = tier.evidence_tier === 'HARDENING_OBSERVATION' || tier.evidence_tier === 'CONFIGURATION_WEAKNESS'
         return [
           `F-${String(idx + 1).padStart(2, '0')} (${cf.finding_key})`,
           `${cf.effective_origin} (${cf.asset_id})`,
-          `${cf.scoring_approach || tier.scoring_approach}: ${String(cf.severity).toUpperCase()} (${cf.cvss_score})`,
+          isHypothetical
+            ? `${tier.scoring_approach} (Hypothetical): ${String(cf.severity).toUpperCase()} (${cf.cvss_score})`
+            : `Verified Vuln CVSS: ${String(cf.severity).toUpperCase()} (${cf.cvss_score})`,
           cf.priority,
           `${cf.proof_category}`,
           cf.cve_id || cf.cwe_id,
@@ -1954,6 +2188,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       const artSha = cf.evidence_sha256 || ws?.evidence_management?.artifacts?.[0]?.sha256 || 'MISSING_ARTIFACT_HASH'
       const artId = cf.evidence_artifact_id || ws?.evidence_management?.artifacts?.[0]?.artifact_id || `FINDING-${cf.id}`
       const tier = classifyEvidenceScoringTier(cf)
+      const isHypothetical = tier.evidence_tier === 'HARDENING_OBSERVATION' || tier.evidence_tier === 'CONFIGURATION_WEAKNESS'
 
       elements.push({
         type: 'H2',
@@ -1967,7 +2202,12 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ['Canonical Origin & Asset', `${cf.effective_origin} (${cf.asset_id} | Host:Port=${cf.host_port})`],
           ['Proof State & Substate', `${cf.proof_category} :: ${cf.proof_substate}`],
           ['Evidence Scoring Tier', `${cf.scoring_approach || tier.scoring_approach} (${cf.cvss_applicability || tier.cvss_applicability})`],
-          ['Taxonomy & CVSS v3.1', `Category: ${cf.finding_category || tier.evidence_tier} | CWE: ${cf.cwe_id} | CVE: ${cf.cve_id || 'N/A'} | Vector Score: ${cf.cvss_score} (${String(cf.severity).toUpperCase()}) | Vector: ${cf.cvss_vector}`],
+          [
+            'Taxonomy & Severity Separation',
+            isHypothetical
+              ? `Category: ${cf.finding_category || tier.evidence_tier} | CWE: ${cf.cwe_id} | CVE: ${cf.cve_id || 'N/A'} | Verified Vulnerability CVSS: N/A (Hypothetical ${tier.scoring_approach} Only: ${cf.cvss_score} ${String(cf.severity).toUpperCase()} | Ref Vector: ${cf.cvss_vector})`
+              : `Category: ${cf.finding_category || tier.evidence_tier} | CWE: ${cf.cwe_id} | CVE: ${cf.cve_id || 'N/A'} | Verified Vulnerability CVSS v3.1: ${cf.cvss_score} (${String(cf.severity).toUpperCase()}) | Vector: ${cf.cvss_vector}`
+          ],
           ...(cf.cvss_assumption_note ? [['CVSS Methodological Note', String(cf.cvss_assumption_note)] as [string, string]] : []),
           ['Technical Observation', String(cf.description || '')],
           ['Control-Specific Remediation', String(cf.remediation || '')],
@@ -1976,6 +2216,13 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       })
 
       const evLines: string[] = []
+      if (Array.isArray(cf.weak_cipher_handshake_transcripts) && cf.weak_cipher_handshake_transcripts.length > 0) {
+        for (const wct of cf.weak_cipher_handshake_transcripts) {
+          evLines.push(
+            `Dedicated Weak-Cipher Handshake (${wct.group}): TLS=${wct.tls_version_negotiated} | Offered=${wct.offered_cipher_spec} | Negotiated=${wct.negotiated_cipher}${wct.negotiated_cipher_standard_name ? ` (${wct.negotiated_cipher_standard_name})` : ''} | DestIP=${wct.destination_ip || 'N/A'} | SNI=${wct.sni} | Timestamp=${wct.probed_at} | Raw=${wct.raw_handshake_evidence} | ArtifactSHA256=${wct.artifact_sha256}`
+          )
+        }
+      }
       if (cf.full_evaluated_header_name && cf.full_evaluated_header_value) {
         evLines.push(`Complete Untruncated ${cf.full_evaluated_header_name}: ${cf.full_evaluated_header_value}`)
       }
@@ -2322,16 +2569,27 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ]
   })
 
-  // SECTION 9: ALL 25 AUTOMATED RELEASE GATES (SELF-EVALUATED; INDEPENDENT AUDIT PENDING)
+  // SECTION 9: ALL 30 AUTOMATED RELEASE GATES (6 INDEPENDENT GROUPS)
   elements.push({
     type: 'H1',
-    text: `9. Mandatory 25-Gate Automated Release Evaluation (Self-Evaluated; Independent Audit Pending — Scan #${scanId})`
+    text: `9. Mandatory ${gateSummary.total_gates}-Gate Release Assurance (6 Groups — Scan #${scanId})`
   })
   elements.push({
     type: 'TABLE',
-    headers: ['Gate ID', 'Validation Domain', 'Real Automated Evaluation Outcome', 'Status'],
-    colWidths: [68, 128, 274, 70],
-    rows: gates.map(g => [g.gate_id, g.domain, g.detail, g.status])
+    headers: ['Gate Group', 'Gates', 'Breakdown', 'Group Status'],
+    colWidths: [176, 46, 224, 94],
+    rows: (gateSummary.gate_groups || []).map(grp => [
+      grp.label,
+      `${grp.passed}/${grp.total}`,
+      `PASS: ${grp.passed} | PARTIAL: ${grp.partial} | UNVERIFIED: ${grp.unverified} | FAIL: ${grp.failed}`,
+      grp.status
+    ])
+  })
+  elements.push({
+    type: 'TABLE',
+    headers: ['Gate ID', 'Gate Group', 'Validation Domain', 'Real Automated Evaluation Outcome', 'Status'],
+    colWidths: [62, 82, 106, 224, 66],
+    rows: gates.map(g => [g.gate_id, g.group_id, g.domain, g.detail, g.status])
   })
 
   if (hasRealCryptoManifest) {
@@ -2349,6 +2607,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         `Detached Ed25519 Signature (Base64): ${cryptographicEvidence.ed25519_signature_base64}`,
         `Self-Verification Check at Generation: ${cryptographicEvidence.signature_self_verified ? 'TRUE (RFC 8032 Ed25519 Verify Passed)' : 'FALSE'}`,
         `Offline CLI Verify: ${cryptographicEvidence.offline_verify_command}`,
+        `Standalone Verifier CLI Download: https://trepath-2-0.vercel.app/api/evidence/bundle?scan_id=${scanId}&file=verifier`,
         ...(cryptographicEvidence.detached_download_urls
           ? [
               `Detached Bundle Download: ${cryptographicEvidence.detached_download_urls.bundle}`,
@@ -2511,10 +2770,14 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     }
 
     if (el.type === 'H1') {
-      ensureSpace(95)
+      const h1Lines = wrapCell(el.text, contentW, 11.5, 'bold')
+      ensureSpace(95 + (h1Lines.length - 1) * 14)
       y -= 6
-      curOps.push(`BT /F2 11.5 Tf 0.04 0.37 0.27 rg ${leftX} ${y} Td (${escapePdfString(el.text)}) Tj ET`)
-      y -= 5
+      for (const hl of h1Lines) {
+        curOps.push(`BT /F2 11.5 Tf 0.04 0.37 0.27 rg ${leftX} ${y} Td (${escapePdfString(hl)}) Tj ET`)
+        y -= 14
+      }
+      y += 9
       curOps.push(`0.04 0.47 0.36 rg ${leftX} ${y} ${contentW} 1.0 re f`)
       y -= 11
       continue

@@ -89,6 +89,14 @@ export function sha256HexSync(input: string): string {
 
 export const PER_ASSET_HARDENING_BASELINE = 2.6
 
+export function round1(n: number): number {
+  return Number(n.toFixed(1))
+}
+
+export function round2(n: number): number {
+  return Number(n.toFixed(2))
+}
+
 export const RISK_POLICY_222 = {
   policy_version: TREPATH_BUILD_MANIFEST.risk_policy_version,
   total_dimension_max: 115.0,
@@ -125,13 +133,14 @@ export const RISK_POLICY_222 = {
     DEFAULT_HARDENING_LOW: 0.4,
     DEFAULT_HARDENING_MEDIUM: 1.8
   },
-  hardening_formula: 'min(20.0, round1((sum(per_finding_weight[rule_id]) / max(1, reachable_origins * 2.60)) * 20.0))',
-  exposure_formula: 'min(15.0, round1((risky_origins / max(1, reachable_origins)) * 15.0))',
+  hardening_formula: 'min(20.0, round2((sum(per_finding_weight[rule_id]) / max(1, reachable_origins * 2.60)) * 20.0))',
+  exposure_formula: 'min(15.0, round2((risky_origins / max(1, reachable_origins)) * 15.0))',
   normalization_formula: 'observed_scope_risk_100 = round1((executed_dimension_sum / executed_dimension_max) * 100); observed_scope_risk_10 = round1(observed_scope_risk_100 / 10)'
 } as const
 
 export const RISK_POLICY_223 = RISK_POLICY_222
 export const RISK_POLICY_224 = RISK_POLICY_222
+export const RISK_POLICY_225 = RISK_POLICY_222
 export const CANONICAL_RISK_POLICY = RISK_POLICY_222
 export const RISK_POLICY_SHA256 = sha256HexSync(JSON.stringify(RISK_POLICY_222))
 
@@ -245,9 +254,13 @@ export interface MultiLevelRiskMetrics {
     max_application_risk_100: number
   }
   enterprise_portfolio_risk: {
+    risk_scope_label: string
     portfolio_risk_100: number | null
     max_asset_risk_100: number
+    zero_observed_gap_assets_pct: number
     hardened_assets_pct: number
+    assets_verified_hardened_pct: number | null
+    zero_gap_classification_note: string
     size_monotonicity_invariant: 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'
   }
   exposure_inventory: {
@@ -350,11 +363,11 @@ export function computeDeterministicObservedRisk(params: {
   // Normalized Hardening Posture (size-invariant: divided by reachableOriginsCount * PER_ASSET_HARDENING_BASELINE)
   const hardeningScore =
     origins > 0
-      ? Number(
+      ? round2(
           Math.min(
             RISK_POLICY_222.hardening_dimension_max,
             (rawHardeningSum / (origins * PER_ASSET_HARDENING_BASELINE)) * RISK_POLICY_222.hardening_dimension_max
-          ).toFixed(1)
+          )
         )
       : 0
 
@@ -368,7 +381,7 @@ export function computeDeterministicObservedRisk(params: {
   const riskyOriginsCount = origins > 0 ? Math.min(origins, rawRiskyCount) : 0
   const exposureScore =
     origins > 0
-      ? Number(Math.min(RISK_POLICY_222.exposure_dimension_max, (riskyOriginsCount / origins) * RISK_POLICY_222.exposure_dimension_max).toFixed(1))
+      ? round2(Math.min(RISK_POLICY_222.exposure_dimension_max, (riskyOriginsCount / origins) * RISK_POLICY_222.exposure_dimension_max))
       : 0
 
   const isActiveMode =
@@ -379,7 +392,7 @@ export function computeDeterministicObservedRisk(params: {
   let threatIntelScore: number | null = null
   let attackPathsScore: number | null = null
 
-  let executedSum = Number((hardeningScore + exposureScore).toFixed(1))
+  let executedSum = round2(hardeningScore + exposureScore)
   let executedMax = RISK_POLICY_222.hardening_dimension_max + RISK_POLICY_222.exposure_dimension_max // 35.0
 
   if (isActiveMode) {
@@ -395,17 +408,17 @@ export function computeDeterministicObservedRisk(params: {
     }).length
     const pathsCount = Math.max(0, Number(params.validatedAttackPathsCount) || 0)
 
-    exploitabilityScore = Number(Math.min(25.0, reproCount * 4.0 + impactCount * 7.5).toFixed(1))
-    impactScore = Number(Math.min(20.0, impactCount * 8.5).toFixed(1))
-    threatIntelScore = Number(Math.min(15.0, highCritRuntime * 3.5).toFixed(1))
-    attackPathsScore = Number(Math.min(10.0, pathsCount * 5.0).toFixed(1))
+    exploitabilityScore = round2(Math.min(25.0, reproCount * 4.0 + impactCount * 7.5))
+    impactScore = round2(Math.min(20.0, impactCount * 8.5))
+    threatIntelScore = round2(Math.min(15.0, highCritRuntime * 3.5))
+    attackPathsScore = round2(Math.min(10.0, pathsCount * 5.0))
 
-    executedSum = Number((hardeningScore + exposureScore + exploitabilityScore + impactScore + threatIntelScore + attackPathsScore).toFixed(1))
+    executedSum = round2(hardeningScore + exposureScore + exploitabilityScore + impactScore + threatIntelScore + attackPathsScore)
     executedMax = 105.0 // All 6 technical dimensions (Business Criticality 10 pts stays Context/NOT_ASSESSED)
   }
 
-  const risk100 = Number(((executedSum / executedMax) * 100).toFixed(1))
-  const risk10 = Number((risk100 / 10).toFixed(1))
+  const risk100 = round1((executedSum / executedMax) * 100)
+  const risk10 = round1(risk100 / 10)
 
   // Compute deterministic Post-Retest T1 residual risk when RTEX retests actually ran
   let t1Risk100: number | null = null
@@ -423,11 +436,11 @@ export function computeDeterministicObservedRisk(params: {
       ? Math.max(0, (params.validatedAttackPathsCount || 1) - 1)
       : 0
     const t1Contribs = remainingFindings.map(classifyFindingRiskWeight)
-    const t1HardRaw = Number(t1Contribs.reduce((acc, c) => acc + c.weight_points, 0).toFixed(2))
-    const t1Hard = origins > 0 ? Number(Math.min(20.0, (t1HardRaw / (origins * PER_ASSET_HARDENING_BASELINE)) * 20.0).toFixed(1)) : 0
+    const t1HardRaw = round2(t1Contribs.reduce((acc, c) => acc + c.weight_points, 0))
+    const t1Hard = origins > 0 ? round2(Math.min(20.0, (t1HardRaw / (origins * PER_ASSET_HARDENING_BASELINE)) * 20.0)) : 0
     const t1RiskyHosts = new Set(remainingFindings.map(f => String(f.hostname || f.asset_id || 'lab')))
     const t1RiskyCount = remainingFindings.length === 0 ? 0 : Math.min(origins || 1, Math.max(1, t1RiskyHosts.size))
-    const t1Exp = origins > 0 ? Number(Math.min(15.0, (t1RiskyCount / origins) * 15.0).toFixed(1)) : 0
+    const t1Exp = origins > 0 ? round2(Math.min(15.0, (t1RiskyCount / origins) * 15.0)) : 0
     if (isActiveMode) {
       const rRepro = remainingFindings.filter(f => String(f.proof_state || '').toUpperCase() === 'RUNTIME_REPRODUCED').length
       const rImp = remainingFindings.filter(f => {
@@ -439,17 +452,17 @@ export function computeDeterministicObservedRisk(params: {
         const p = String(f.proof_state || '').toUpperCase()
         return (s === 'high' || s === 'critical') && (p === 'RUNTIME_REPRODUCED' || p === 'IMPACT_VERIFIED')
       }).length
-      const t1Exploit = Number(Math.min(25.0, rRepro * 4.0 + rImp * 7.5).toFixed(1))
-      const t1Impact = Number(Math.min(20.0, rImp * 8.5).toFixed(1))
-      const t1Intel = Number(Math.min(15.0, rHigh * 3.5).toFixed(1))
-      const t1Path = Number(Math.min(10.0, t1ActivePaths * 5.0).toFixed(1))
-      const t1Sum = Number((t1Hard + t1Exp + t1Exploit + t1Impact + t1Intel + t1Path).toFixed(1))
-      t1Risk100 = Number(((t1Sum / 105.0) * 100).toFixed(1))
+      const t1Exploit = round2(Math.min(25.0, rRepro * 4.0 + rImp * 7.5))
+      const t1Impact = round2(Math.min(20.0, rImp * 8.5))
+      const t1Intel = round2(Math.min(15.0, rHigh * 3.5))
+      const t1Path = round2(Math.min(10.0, t1ActivePaths * 5.0))
+      const t1Sum = round2(t1Hard + t1Exp + t1Exploit + t1Impact + t1Intel + t1Path)
+      t1Risk100 = round1((t1Sum / 105.0) * 100)
     } else {
-      const t1Sum = Number((t1Hard + t1Exp).toFixed(1))
-      t1Risk100 = Number(((t1Sum / 35.0) * 100).toFixed(1))
+      const t1Sum = round2(t1Hard + t1Exp)
+      t1Risk100 = round1((t1Sum / 35.0) * 100)
     }
-    t1Risk10 = Number((t1Risk100 / 10).toFixed(1))
+    t1Risk10 = round1(t1Risk100 / 10)
   }
 
   const byRule = new Map<string, { rule_id: string; count: number; unit_weight: number; subtotal_points: number }>()
@@ -487,6 +500,13 @@ export function computeDeterministicObservedRisk(params: {
   const hardenedCount = individualAssetRisk.filter(a => a.findings_count === 0).length
   const maxAssetNorm = individualAssetRisk.length > 0 ? Math.max(...individualAssetRisk.map(a => a.normalized_risk_100)) : 0
 
+  const zeroGapPct =
+    individualAssetRisk.length > 0
+      ? round1((hardenedCount / individualAssetRisk.length) * 100)
+      : origins > 0 && riskyOriginsCount < origins
+      ? round1(((origins - riskyOriginsCount) / origins) * 100)
+      : 0
+
   return {
     policy_version: RISK_POLICY_222.policy_version,
     policy_sha256: RISK_POLICY_SHA256,
@@ -517,10 +537,15 @@ export function computeDeterministicObservedRisk(params: {
         max_application_risk_100: maxAssetNorm
       },
       enterprise_portfolio_risk: {
+        risk_scope_label: isActiveMode ? 'Evaluated Active + Passive Scope Risk' : 'Observed HTTP/TLS Configuration Risk',
         portfolio_risk_100: risk100,
         max_asset_risk_100: maxAssetNorm,
-        hardened_assets_pct:
-          individualAssetRisk.length > 0 ? Number(((hardenedCount / individualAssetRisk.length) * 100).toFixed(1)) : origins > 0 && riskyOriginsCount < origins ? Number((((origins - riskyOriginsCount) / origins) * 100).toFixed(1)) : 0,
+        zero_observed_gap_assets_pct: zeroGapPct,
+        hardened_assets_pct: zeroGapPct,
+        assets_verified_hardened_pct: isActiveMode ? zeroGapPct : null,
+        zero_gap_classification_note: isActiveMode
+          ? 'Evaluated across authorized isolated active + passive checks.'
+          : 'Assets with zero observed HTTP/TLS gaps are NOT verified hardened when active testing has not executed.',
         size_monotonicity_invariant: 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'
       },
       exposure_inventory: {

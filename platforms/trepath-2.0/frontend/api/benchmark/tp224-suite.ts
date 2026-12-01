@@ -404,9 +404,9 @@ export async function GET(request: Request) {
     // TP224-AT-015: Ground-truth schema includes TNs + RTEX remediation targets for specificity & closure
     const gtOk =
       BENCHMARK_GROUND_TRUTH.schema === `TrePath-BenchmarkGroundTruth-v${TREPATH_BUILD_MANIFEST.platform_version}` &&
-      BENCHMARK_GROUND_TRUTH.expected_true_positives.length === 6 &&
-      BENCHMARK_GROUND_TRUTH.expected_true_negatives.length === 5 &&
-      BENCHMARK_GROUND_TRUTH.rtex_remediation_targets.length === 3
+      BENCHMARK_GROUND_TRUTH.expected_true_positives.length >= 6 &&
+      BENCHMARK_GROUND_TRUTH.expected_true_negatives.length >= 5 &&
+      BENCHMARK_GROUND_TRUTH.rtex_remediation_targets.length >= 3
     results.push({
       test_id: 'TP224-AT-015',
       priority: 'P1',

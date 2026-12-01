@@ -470,11 +470,32 @@ export async function probeModernTlsVersion(
   })
 }
 
+export interface WeakCipherHandshakeTranscript {
+  group: string
+  offered_cipher_spec: string
+  accepted: boolean
+  handshake_outcome: 'ACCEPTED_WEAK_CIPHER' | 'REJECTED_BY_SERVER'
+  tls_version_negotiated: string | null
+  negotiated_cipher: string | null
+  negotiated_cipher_standard_name: string | null
+  destination_ip: string | null
+  destination_port: number
+  sni: string
+  probed_at: string
+  result: string
+  raw_handshake_evidence: string
+  artifact_sha256: string
+}
+
 export interface WeakCipherProbeSummary {
   weak_ciphers_tested: string[]
   weak_ciphers_accepted: string[]
   all_tested_weak_ciphers_rejected: boolean
-  per_group_results: Array<{ group: string; accepted: boolean; negotiated_cipher: string | null; result: string }>
+  cipher_enumeration_scope: 'TARGETED_WEAK_CIPHER_GROUPS_ONLY_NOT_EXHAUSTIVE'
+  tested_groups_count: number
+  is_complete_cipher_enumeration: false
+  per_group_results: WeakCipherHandshakeTranscript[]
+  accepted_handshake_transcripts: WeakCipherHandshakeTranscript[]
 }
 
 const WEAK_CIPHER_GROUPS: Array<{ group: string; ciphers: string }> = [
@@ -490,15 +511,25 @@ function probeCipherGroup(
   group: string,
   ciphers: string,
   timeoutMs = 1800
-): Promise<{ group: string; accepted: boolean; negotiated_cipher: string | null; result: string }> {
+): Promise<WeakCipherHandshakeTranscript> {
+  const probedAt = new Date().toISOString()
+  const sni = net.isIP(hostname) ? hostname : hostname
   return new Promise(resolve => {
     let settled = false
-    const finish = (r: { group: string; accepted: boolean; negotiated_cipher: string | null; result: string }) => {
+    const finish = (r: WeakCipherHandshakeTranscript) => {
       if (!settled) {
         settled = true
         resolve(r)
       }
     }
+    const finalizeTranscript = (partial: Omit<WeakCipherHandshakeTranscript, 'artifact_sha256'>): WeakCipherHandshakeTranscript => ({
+      ...partial,
+      artifact_sha256: crypto
+        .createHash('sha256')
+        .update(JSON.stringify({ ...partial, probed_at: partial.probed_at }), 'utf8')
+        .digest('hex')
+    })
+
     try {
       const sock = tls.connect(
         {
@@ -511,33 +542,113 @@ function probeCipherGroup(
           rejectUnauthorized: false
         },
         () => {
-          const name = sock.getCipher()?.name || 'UNKNOWN'
+          const cipherInfo = sock.getCipher()
+          const name = cipherInfo?.name || 'UNKNOWN'
+          const standardName = (cipherInfo as any)?.standardName || null
+          const negotiatedProto = sock.getProtocol() || 'TLSv1.2'
+          const destIp = sock.remoteAddress || null
+          const peerCert = sock.getPeerCertificate(false)
+          const fp256 = peerCert?.fingerprint256 || 'N/A'
           sock.destroy()
-          finish({ group, accepted: true, negotiated_cipher: name, result: `ACCEPTED (${name})` })
+          const rawEvidence = `Dedicated Weak-Cipher TLS Handshake: SNI=${sni} | Dest=${destIp || hostname}:${port} | OfferedGroup=${group} (${ciphers}) | NegotiatedVersion=${negotiatedProto} | NegotiatedCipher=${name}${standardName ? ` (${standardName})` : ''} | PeerCertSHA256=${fp256} | Timestamp=${probedAt}`
+          finish(
+            finalizeTranscript({
+              group,
+              offered_cipher_spec: ciphers,
+              accepted: true,
+              handshake_outcome: 'ACCEPTED_WEAK_CIPHER',
+              tls_version_negotiated: negotiatedProto,
+              negotiated_cipher: name,
+              negotiated_cipher_standard_name: standardName,
+              destination_ip: destIp,
+              destination_port: port,
+              sni,
+              probed_at: probedAt,
+              result: `ACCEPTED (${negotiatedProto} / ${name})`,
+              raw_handshake_evidence: rawEvidence
+            })
+          )
         }
       )
       sock.setTimeout(timeoutMs, () => {
+        const destIp = sock.remoteAddress || null
         sock.destroy()
-        finish({ group, accepted: false, negotiated_cipher: null, result: 'TIMEOUT_REJECTED' })
+        finish(
+          finalizeTranscript({
+            group,
+            offered_cipher_spec: ciphers,
+            accepted: false,
+            handshake_outcome: 'REJECTED_BY_SERVER',
+            tls_version_negotiated: null,
+            negotiated_cipher: null,
+            negotiated_cipher_standard_name: null,
+            destination_ip: destIp,
+            destination_port: port,
+            sni,
+            probed_at: probedAt,
+            result: 'TIMEOUT_REJECTED',
+            raw_handshake_evidence: `Weak-Cipher Probe Rejected/Timed Out: SNI=${sni} | Dest=${destIp || hostname}:${port} | Offered=${ciphers} | Outcome=TIMEOUT_REJECTED | Timestamp=${probedAt}`
+          })
+        )
       })
       sock.on('error', err => {
+        const destIp = sock.remoteAddress || null
         sock.destroy()
-        finish({ group, accepted: false, negotiated_cipher: null, result: `REJECTED (${err.message.slice(0, 60)})` })
+        const errShort = err.message.slice(0, 80)
+        finish(
+          finalizeTranscript({
+            group,
+            offered_cipher_spec: ciphers,
+            accepted: false,
+            handshake_outcome: 'REJECTED_BY_SERVER',
+            tls_version_negotiated: null,
+            negotiated_cipher: null,
+            negotiated_cipher_standard_name: null,
+            destination_ip: destIp,
+            destination_port: port,
+            sni,
+            probed_at: probedAt,
+            result: `REJECTED (${errShort.slice(0, 60)})`,
+            raw_handshake_evidence: `Weak-Cipher Probe Rejected: SNI=${sni} | Dest=${destIp || hostname}:${port} | Offered=${ciphers} | Outcome=REJECTED (${errShort}) | Timestamp=${probedAt}`
+          })
+        )
       })
     } catch (err: unknown) {
-      finish({ group, accepted: false, negotiated_cipher: null, result: `CLIENT_REJECTED (${err instanceof Error ? err.message.slice(0, 50) : 'unsupported'})` })
+      const msg = err instanceof Error ? err.message.slice(0, 60) : 'unsupported'
+      finish(
+        finalizeTranscript({
+          group,
+          offered_cipher_spec: ciphers,
+          accepted: false,
+          handshake_outcome: 'REJECTED_BY_SERVER',
+          tls_version_negotiated: null,
+          negotiated_cipher: null,
+          negotiated_cipher_standard_name: null,
+          destination_ip: null,
+          destination_port: port,
+          sni,
+          probed_at: probedAt,
+          result: `CLIENT_REJECTED (${msg})`,
+          raw_handshake_evidence: `Client TLS Stack Rejected Weak Offered Spec: SNI=${sni} | Offered=${ciphers} | Outcome=${msg} | Timestamp=${probedAt}`
+        })
+      )
     }
   })
 }
 
 export async function probeWeakTlsCiphers(hostname: string, port: number, timeoutMs = 1800): Promise<WeakCipherProbeSummary> {
   const perGroup = await Promise.all(WEAK_CIPHER_GROUPS.map(g => probeCipherGroup(hostname, port, g.group, g.ciphers, timeoutMs)))
-  const accepted = perGroup.filter(r => r.accepted).map(r => `${r.group}:${r.negotiated_cipher || 'yes'}`)
+  const acceptedTranscripts = perGroup.filter(r => r.accepted)
+  const accepted = acceptedTranscripts.map(r => `${r.group}:${r.negotiated_cipher || 'yes'}`)
   return {
     weak_ciphers_tested: WEAK_CIPHER_GROUPS.map(g => g.group),
     weak_ciphers_accepted: accepted,
     all_tested_weak_ciphers_rejected: accepted.length === 0,
-    per_group_results: perGroup
+    cipher_enumeration_scope: 'TARGETED_WEAK_CIPHER_GROUPS_ONLY_NOT_EXHAUSTIVE',
+    tested_groups_count: WEAK_CIPHER_GROUPS.length,
+    is_complete_cipher_enumeration: false,
+    per_group_results: perGroup,
+    accepted_handshake_transcripts: acceptedTranscripts
   }
 }
 

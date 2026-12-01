@@ -27,10 +27,43 @@ export async function GET(request: Request) {
       {
         schema: `TrePath-DetachedBundleDirectory-v${TREPATH_BUILD_MANIFEST.platform_version}`,
         available_scan_ids: scanIds,
-        usage: 'GET /api/evidence/bundle?scan_id=<id>&file=bundle|pubkey|sig|metadata'
+        usage: 'GET /api/evidence/bundle?scan_id=<id>&file=bundle|pubkey|sig|metadata|verifier'
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     )
+  }
+
+  if (fileKind === 'verifier') {
+    const verifierScript = `#!/usr/bin/env node
+// TrePath ${TREPATH_BUILD_MANIFEST.platform_version} Standalone Detached Ed25519 Evidence Verifier
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+const get = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
+const bundlePath = get('--bundle'), pubPath = get('--pubkey'), sigPath = get('--sig');
+if (!bundlePath || !pubPath || !sigPath) { console.error('Usage: node trepath-verify-evidence.mjs --bundle <json> --pubkey <pem> --sig <sig> [--test-tamper]'); process.exit(2); }
+const bytes = Buffer.from(fs.readFileSync(bundlePath, 'utf8'), 'utf8');
+const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+const pub = crypto.createPublicKey(fs.readFileSync(pubPath, 'utf8').trim());
+const sig = Buffer.from(fs.readFileSync(sigPath, 'utf8').trim(), 'base64');
+const signature_verified = crypto.verify(null, bytes, pub, sig);
+const out = { valid: signature_verified, bytes: bytes.length, sha256, signature_verified };
+if (args.includes('--test-tamper')) {
+  const tampered = Buffer.from(bytes);
+  tampered[Math.min(10, tampered.length - 1)] ^= 0x01;
+  out.tamper_rejection_verified = !crypto.verify(null, tampered, pub, sig);
+}
+console.log(JSON.stringify(out, null, 2));
+process.exit(out.valid ? 0 : 1);
+`
+    return new Response(verifierScript, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="trepath-verify-evidence.mjs"',
+        'Cache-Control': 'no-store'
+      }
+    })
   }
 
   const basePrefix = `trepath-bundles/scan-${scanId}`
