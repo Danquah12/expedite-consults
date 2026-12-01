@@ -2,7 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { VibeLoopImageStudio } from './VibeLoopImageStudio';
+import dynamic from 'next/dynamic';
+
+const VibeLoopImageStudio = dynamic(
+  () => import('./VibeLoopImageStudio').then((m) => m.VibeLoopImageStudio),
+  { ssr: false }
+);
 
 export type VlViewMode =
   | 'for_you'
@@ -52,10 +57,13 @@ const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
   {
     id: 'bb-dji-mic2',
     title: 'DJI Mic 2 (2 TX + 1 RX + Charging Case) All-in-One Wireless Microphone',
-    brand: 'DJI',
+    brand: 'Ingram Micro',
     sku: 'SKU: 6570643',
-    retailer: 'Best Buy',
-    retailerColor: '#0046BE',
+    retailer: 'Ingram Micro · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'IngramMicro',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Podcast Audio',
     priceUsd: 279.0,
     origUsd: 349.0,
@@ -63,18 +71,21 @@ const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 13950,
     rating: '4.9 ★',
     reviewsCount: '1,420 verified reviews',
-    badge: 'BEST BUY · SAVE $70',
+    badge: 'Bazaar Priority #8 · SAVE $70',
     imageUrl: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.bestbuy.com/site/searchpage.jsp?st=DJI+Mic+2+Wireless+Microphone',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: '32-bit Float Internal Recording · Intelligent Noise Cancelling · 250m Range',
   },
   {
     id: 'wmt-osmo-se',
     title: 'DJI Osmo Mobile SE 3-Axis Smartphone Gimbal Stabilizer with ActiveTrack 6.0',
-    brand: 'DJI',
+    brand: 'TD SYNNEX',
     sku: 'Item #1492837104',
-    retailer: 'Walmart',
-    retailerColor: '#0071DC',
+    retailer: 'TD SYNNEX · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'TDSYNNEX',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Cameras & Optics',
     priceUsd: 69.0,
     origUsd: 109.0,
@@ -82,18 +93,21 @@ const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 3450,
     rating: '4.8 ★',
     reviewsCount: '2,315 verified reviews',
-    badge: 'WALMART ROLLBACK · 37% OFF',
+    badge: 'Bazaar Connected · 37% OFF',
     imageUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.walmart.com/search?q=DJI+Osmo+Mobile+SE+Gimbal',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: 'Magnetic Quick-Release · 3-Axis Brushless Motors · 8-Hour Battery Runtime',
   },
   {
     id: 'bb-elgato-keylight',
     title: 'Elgato Key Light Air Professional 1400-Lumen Wi-Fi Studio LED Panel',
-    brand: 'Elgato',
+    brand: 'D&H Distributing',
     sku: 'SKU: 6398004',
-    retailer: 'Best Buy',
-    retailerColor: '#0046BE',
+    retailer: 'D&H Distributing · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'DHDistributing',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Creator Gear',
     priceUsd: 99.99,
     origUsd: 129.99,
@@ -101,18 +115,21 @@ const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 4990,
     rating: '4.8 ★',
     reviewsCount: '1,890 verified reviews',
-    badge: 'BEST BUY DEAL · 23% OFF',
+    badge: 'Bazaar Connected · 23% OFF',
     imageUrl: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.bestbuy.com/site/searchpage.jsp?st=Elgato+Key+Light+Air',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: '80 Premium OSRAM LEDs · 2900–7000K Color Temp · App & Stream Deck Control',
   },
   {
     id: 'amz-camlink-4k',
     title: 'Elgato Cam Link 4K — External HDMI Capture Card for DSLR & Live Broadcast',
-    brand: 'Elgato',
+    brand: 'Petra Industries',
     sku: 'Model: 10GAM9901',
-    retailer: 'Amazon',
-    retailerColor: '#FF9900',
+    retailer: 'Petra Industries · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'PetraIndustries',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Live Broadcast',
     priceUsd: 94.99,
     origUsd: 129.99,
@@ -120,18 +137,21 @@ const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 4750,
     rating: '4.8 ★',
     reviewsCount: '14,620 verified reviews',
-    badge: 'AMAZON CHOICE · 27% OFF',
+    badge: 'Bazaar Priority #7 · 27% OFF',
     imageUrl: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.amazon.com/s?k=Elgato+Cam+Link+4K',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: '4K30 / 1080p60 Uncompressed HDMI to USB 3.0 · Ultra-Low Latency Live TV',
   },
   {
     id: 'wmt-shure-mv7',
     title: 'Shure MV7+ Podcast Dynamic USB-C & XLR Microphone with Voice Isolation',
-    brand: 'Shure',
+    brand: 'Wholesale2B',
     sku: 'Model: MV7+-K',
-    retailer: 'Walmart',
-    retailerColor: '#0071DC',
+    retailer: 'Wholesale2B · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'Wholesale2B',
+    companyCategory: 'General Wholesale & Dropshipping',
     category: 'Podcast Audio',
     priceUsd: 249.0,
     origUsd: 279.0,
@@ -139,18 +159,21 @@ const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 12450,
     rating: '4.9 ★',
     reviewsCount: '3,110 verified reviews',
-    badge: 'WALMART PRO AUDIO',
+    badge: 'Bazaar Priority #1 · PRO AUDIO',
     imageUrl: 'https://images.unsplash.com/photo-1589903308904-1010c2294adc?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.walmart.com/search?q=Shure+MV7+Podcast+Microphone',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: 'Hybrid USB-C & XLR Outputs · Auto Level Mode · Real-Time Denoiser DSP',
   },
   {
     id: 'bh-sony-zv1f',
     title: 'Sony ZV-1F Vlog Camera for Content Creators and Live Streamers (Black)',
-    brand: 'Sony',
-    sku: 'B&H #SOZV1FB',
-    retailer: 'B&H Photo',
-    retailerColor: '#C5281C',
+    brand: 'Doba',
+    sku: 'BZR #SOZV1FB',
+    retailer: 'Doba · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'Doba',
+    companyCategory: 'General Wholesale & Dropshipping',
     category: 'Cameras & Optics',
     priceUsd: 398.0,
     origUsd: 499.99,
@@ -158,9 +181,9 @@ const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 19900,
     rating: '4.8 ★',
     reviewsCount: '980 verified reviews',
-    badge: 'B&H PHOTO · SAVE $102',
+    badge: 'Bazaar Priority #3 · SAVE $102',
     imageUrl: 'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.bhphotovideo.com/c/search?q=Sony%20ZV-1F%20Vlog%20Camera',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: '20mm Ultra-Wide f/2 Lens · 4K UHD Video · Directional 3-Capsule Mic',
   },
 ];
@@ -169,10 +192,13 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
   {
     id: 'bb-sony-xm5',
     title: 'Sony WH-1000XM5 Wireless Active Noise-Canceling Studio Headphones',
-    brand: 'Sony',
+    brand: 'ASI Corporation',
     sku: 'SKU: 6505727',
-    retailer: 'Best Buy',
-    retailerColor: '#0046BE',
+    retailer: 'ASI Corporation · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'ASICorp',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Podcast Audio',
     priceUsd: 329.99,
     origUsd: 399.99,
@@ -180,18 +206,21 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 16500,
     rating: '4.9 ★',
     reviewsCount: '5,840 verified reviews',
-    badge: 'Best Buy Top Rated',
+    badge: 'Bazaar Top Rated',
     imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.bestbuy.com/site/searchpage.jsp?st=Sony+WH-1000XM5',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: '8 Microphones + Auto NC Optimizer · 30-Hour Battery · Multipoint Bluetooth',
   },
   {
     id: 'sw-rodecaster-duo',
     title: 'RØDE RØDECaster Duo Integrated Audio Production Studio & Mixer',
-    brand: 'RØDE',
+    brand: 'TeleDynamics',
     sku: 'Item #RODECasterDuo',
-    retailer: 'Sweetwater',
-    retailerColor: '#D9381E',
+    retailer: 'TeleDynamics · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'TeleDynamics',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Podcast Audio',
     priceUsd: 449.0,
     origUsd: 499.0,
@@ -199,18 +228,21 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 22450,
     rating: '5.0 ★',
     reviewsCount: '610 verified reviews',
-    badge: 'Sweetwater Studio Standard',
+    badge: 'Bazaar Studio Standard',
     imageUrl: 'https://images.unsplash.com/photo-1598653222000-6b7b7a552625?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.sweetwater.com/store/search?s=RODECaster+Duo',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: 'Revolution Preamps · APHEX Audio Processing · Built-in Wireless Receiver',
   },
   {
     id: 'bh-atem-mini',
     title: 'Blackmagic Design ATEM Mini Pro HDMI Live Stream Multi-Cam Switcher',
-    brand: 'Blackmagic Design',
-    sku: 'B&H #BLATEMMINPRO',
-    retailer: 'B&H Photo',
-    retailerColor: '#C5281C',
+    brand: 'MA Labs',
+    sku: 'BZR #BLATEMMINPRO',
+    retailer: 'MA Labs · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'MALabs',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Live Broadcast',
     priceUsd: 265.0,
     origUsd: 295.0,
@@ -218,18 +250,21 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 13250,
     rating: '4.9 ★',
     reviewsCount: '1,270 verified reviews',
-    badge: 'B&H Live TV Choice',
+    badge: 'Bazaar Live TV Choice',
     imageUrl: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.bhphotovideo.com/c/search?q=ATEM%20Mini%20Pro',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: '4-Channel HDMI Live Switching · Direct USB-C Recording · Hardware Streaming',
   },
   {
     id: 'baz-creator-bundle',
     title: 'Bazaar Flagship Creator Desk & 4K Dual-Monitor Studio Bundle',
-    brand: 'Bazaar Official',
+    brand: 'Inventory Source',
     sku: 'BAZ-STUDIO-01',
-    retailer: 'Bazaar',
+    retailer: 'Inventory Source · Bazaar Connected',
     retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'InventorySource',
+    companyCategory: 'General Wholesale & Dropshipping',
     category: 'Creator Gear',
     priceUsd: 189.0,
     origUsd: 299.0,
@@ -237,7 +272,7 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 9450,
     rating: '4.9 ★',
     reviewsCount: '740 verified reviews',
-    badge: 'Bazaar Official Storefront',
+    badge: 'Bazaar Priority #4',
     imageUrl: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=640&q=80',
     productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: 'Direct Fulfillment on Bazaar Storefront · Free Express Delivery',
@@ -245,10 +280,13 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
   {
     id: 'wmt-logitech-brio',
     title: 'Logitech Brio 4K Ultra HD Pro Webcam with HDR & RightLight 3',
-    brand: 'Logitech',
+    brand: 'Satechi',
     sku: 'Model: 960-001105',
-    retailer: 'Walmart',
-    retailerColor: '#0071DC',
+    retailer: 'Satechi · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'Satechi',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Live Broadcast',
     priceUsd: 134.99,
     origUsd: 199.99,
@@ -256,18 +294,21 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 6750,
     rating: '4.8 ★',
     reviewsCount: '4,920 verified reviews',
-    badge: 'Walmart Best Seller',
+    badge: 'Bazaar Best Seller',
     imageUrl: 'https://images.unsplash.com/photo-1587826080692-f439cd0b70da?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.walmart.com/search?q=Logitech+Brio+4K+Webcam',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: '4K Ultra HD @ 30fps / 1080p @ 60fps · 5x HD Zoom · Dual Omni Mics',
   },
   {
     id: 'amz-elgato-prompter',
     title: 'Elgato Prompter — All-in-One Teleprompter with Built-in 9" Display',
-    brand: 'Elgato',
+    brand: 'Keychron',
     sku: 'Model: 10WAD9901',
-    retailer: 'Amazon',
-    retailerColor: '#FF9900',
+    retailer: 'Keychron · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company',
+    companyId: 'Keychron',
+    companyCategory: 'Electronics & Computer Equipment',
     category: 'Creator Gear',
     priceUsd: 249.99,
     origUsd: 279.99,
@@ -275,9 +316,9 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
     coinsPrice: 12500,
     rating: '4.8 ★',
     reviewsCount: '1,150 verified reviews',
-    badge: 'Amazon Creator Pick',
+    badge: 'Bazaar Creator Pick',
     imageUrl: 'https://images.unsplash.com/photo-1535016120720-40c646be5580?auto=format&fit=crop&w=640&q=80',
-    productUrl: 'https://www.amazon.com/s?k=Elgato+Prompter',
+    productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: 'Built-in 9" 1024x600 Screen · DSLR/Webcam Compatible · Camera Hub Script Sync',
   },
 ];
@@ -2231,6 +2272,8 @@ export function VibeLoopCenterHubView({
 }) {
   // Market state
   const [marketSearch, setMarketSearch] = useState('');
+  const [marketSearchOpen, setMarketSearchOpen] = useState(false);
+  const [marketSearchHighlightIdx, setMarketSearchHighlightIdx] = useState(0);
   const [marketCategory, setMarketCategory] = useState('All');
   const [retailerFilter, setRetailerFilter] = useState<string>('All Sources');
   const [marketSubView, setMarketSubView] = useState<'store' | 'bazaar_live' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
@@ -2368,9 +2411,8 @@ export function VibeLoopCenterHubView({
   >({});
   const [invoiceModalOrder, setInvoiceModalOrder] = useState<any | null>(null);
 
-  // Load 55 Bazaar Connected Companies + Seller Listings from /api/v1/market
+  // Load 80 Bazaar Connected Companies + Seller Listings immediately so instant search works from anywhere
   useEffect(() => {
-    if (view !== 'market') return;
     fetch('/api/v1/market', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -2381,7 +2423,29 @@ export function VibeLoopCenterHubView({
         }
       })
       .catch(() => {});
-  }, [view]);
+  }, []);
+
+  // Listen for global top-header product/company search triggers (`vl:market-quick-search`)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onQuickSearch = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail || {};
+      if (typeof detail.query === 'string') {
+        setMarketSearch(detail.query);
+        setMarketSubView('store');
+      }
+      if (detail.companyId) {
+        setSelectedCompanyId(detail.companyId);
+        setMarketSubView('store');
+      }
+      if (detail.productId) {
+        setMarketSearch(detail.productTitle || detail.query || '');
+        setMarketSubView('store');
+      }
+    };
+    window.addEventListener('vl:market-quick-search', onQuickSearch);
+    return () => window.removeEventListener('vl:market-quick-search', onQuickSearch);
+  }, []);
   const [cartItems, setCartItems] = useState<
     Array<{
       id: string;
@@ -2830,6 +2894,36 @@ export function VibeLoopCenterHubView({
       onNotify(`♻️ Pre-filled "Sell Similar" template from ${item.brand} — adjust your price & publish!`);
     };
 
+    const computeProductSearchScore = (item: RealRetailProduct, rawQuery: string): number => {
+      const q = rawQuery.trim().toLowerCase();
+      if (!q) return 1;
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const titleL = item.title.toLowerCase();
+      const brandL = item.brand.toLowerCase();
+      const retailerL = item.retailer.toLowerCase();
+      const catL = `${item.category} ${item.companyCategory || ''}`.toLowerCase();
+      const skuL = item.sku.toLowerCase();
+      const hay = `${titleL} ${brandL} ${retailerL} ${catL} ${skuL} ${item.specs.toLowerCase()}`;
+      const hayWords = hay.split(/[^a-z0-9]+/).filter(Boolean);
+
+      let totalScore = 0;
+      for (const tok of tokens) {
+        if (titleL.startsWith(tok) || brandL.startsWith(tok) || skuL.startsWith(tok)) {
+          totalScore += 35;
+        } else if (hayWords.some((w) => w.startsWith(tok))) {
+          totalScore += 25;
+        } else if (titleL.includes(tok) || brandL.includes(tok)) {
+          totalScore += 18;
+        } else if (hay.includes(tok)) {
+          totalScore += 10;
+        } else {
+          return 0;
+        }
+      }
+      if (titleL.includes(q)) totalScore += 20;
+      return totalScore;
+    };
+
     const matchFilter = (item: RealRetailProduct) => {
       if (marketSubView === 'watchlist' && !watchlistIds.includes(item.id)) return false;
       if (marketCategory !== 'All' && item.category !== marketCategory) return false;
@@ -2838,39 +2932,34 @@ export function VibeLoopCenterHubView({
           return false;
         }
       }
-      if (retailerFilter !== 'All Sources' && retailerFilter !== 'All Retailers') {
-        if (retailerFilter === 'Bazaar 80 Companies' || retailerFilter === 'Bazaar 55 Companies') {
-          if (item.sourceType !== 'bazaar_company') return false;
-        } else if (retailerFilter === 'Community Sellers') {
-          if (item.sourceType !== 'seller') return false;
-        } else if (item.retailer !== retailerFilter) {
+      if (retailerFilter !== 'All Sources' && retailerFilter !== 'All Retailers' && retailerFilter !== 'Bazaar 80 Companies' && retailerFilter !== 'Bazaar 55 Companies') {
+        if (item.retailer !== retailerFilter && item.brand !== retailerFilter) {
           return false;
         }
       }
       const effPrice = getEffectivePriceForCondition(item);
       if (maxPriceFilter < 2500 && effPrice > maxPriceFilter) return false;
       if (minRatingFilter > 0 && getNumericRating(item.rating) < minRatingFilter) return false;
-      if (
-        marketSearch.trim() &&
-        !`${item.title} ${item.brand} ${item.retailer} ${item.specs} ${item.companyCategory || ''}`
-          .toLowerCase()
-          .includes(marketSearch.trim().toLowerCase())
-      ) {
+      if (marketSearch.trim() && computeProductSearchScore(item, marketSearch) <= 0) {
         return false;
       }
       return true;
     };
 
     const combinedPool: RealRetailProduct[] = [
-      ...sellerListings.map((s) => ({ ...s, sourceType: 'seller' as const })),
-      ...REAL_FLASH_DEAL_PRODUCTS.map((r) => ({ ...r, sourceType: 'retail' as const })),
-      ...REAL_PREMIUM_STUDIO_PRODUCTS.map((r) => ({ ...r, sourceType: 'retail' as const })),
+      ...sellerListings.map((s) => ({ ...s, sourceType: 'bazaar_company' as const })),
+      ...REAL_FLASH_DEAL_PRODUCTS.map((r) => ({ ...r, sourceType: 'bazaar_company' as const })),
+      ...REAL_PREMIUM_STUDIO_PRODUCTS.map((r) => ({ ...r, sourceType: 'bazaar_company' as const })),
       ...bazaarCompanyProducts.map((b) => ({ ...b, sourceType: 'bazaar_company' as const })),
     ];
     const allCatalogProducts = combinedPool
       .filter(matchFilter)
       .slice()
       .sort((a, b) => {
+        if (marketSearch.trim()) {
+          const scoreDiff = computeProductSearchScore(b, marketSearch) - computeProductSearchScore(a, marketSearch);
+          if (scoreDiff !== 0) return scoreDiff;
+        }
         if (marketSort === 'price_asc') {
           return getEffectivePriceForCondition(a) - getEffectivePriceForCondition(b);
         }
@@ -2888,6 +2977,42 @@ export function VibeLoopCenterHubView({
         }
         return 0;
       });
+
+    // eBay / Amazon Live Predictive Typeahead Suggestions (Products + Bazaar Companies + Keyword Completions)
+    const predictiveMarketMatches = (() => {
+      const q = marketSearch.trim();
+      const scoredProducts = (q
+        ? combinedPool
+            .map((p) => ({ item: p, score: computeProductSearchScore(p, q) }))
+            .filter((x) => x.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .map((x) => x.item)
+        : combinedPool.slice(0, 6)
+      ).slice(0, 6);
+
+      const qLow = q.toLowerCase();
+      const matchingCompanies = q
+        ? bazaarCompanies
+            .filter((c) => {
+              const hay = `${c.name} ${c.catName} ${c.products}`.toLowerCase();
+              return qLow.split(/\s+/).every((tok) => hay.includes(tok));
+            })
+            .slice(0, 4)
+        : bazaarCompanies.slice(0, 4);
+
+      const popularKeywords = [
+        'DJI Mic 2 Wireless',
+        'Sony ZV-1F 4K Camera',
+        'Shure MV7+ Podcast Mic',
+        'Elgato Key Light Air',
+        'RØDECaster Duo Mixer',
+        'ATEM Mini Pro Switcher',
+        'Polaroid Camera',
+        '4K Capture Card',
+      ].filter((kw) => !q || kw.toLowerCase().includes(qLow)).slice(0, 5);
+
+      return { scoredProducts, matchingCompanies, popularKeywords };
+    })();
 
     const handlePublishSellerListing = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -3624,7 +3749,7 @@ export function VibeLoopCenterHubView({
             </div>
           </div>
 
-          {/* Row 2: Search Bar on Left, Action Buttons & Bazaar Buyer Link on Right */}
+          {/* Row 2: Amazon / eBay Predictive Search Bar with Category Selector & Live Typeahead Dropdown */}
           <div
             style={{
               display: 'flex',
@@ -3636,25 +3761,320 @@ export function VibeLoopCenterHubView({
               borderTop: '1px solid #232A3E',
             }}
           >
-            <input
-              type="search"
-              value={marketSearch}
-              onChange={(e) => {
-                setMarketSearch(e.target.value);
-                if (marketSubView !== 'store') setMarketSubView('store');
-              }}
-              placeholder="Search 55 companies, cameras, mics..."
-              style={{
-                flex: '1 1 280px',
-                maxWidth: 460,
-                padding: '9px 15px',
-                borderRadius: 11,
-                border: '1px solid #2E364F',
-                background: '#101420',
-                color: '#F8FAFC',
-                fontSize: 13,
-              }}
-            />
+            <div style={{ position: 'relative', flex: '1 1 360px', maxWidth: 640 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  borderRadius: 11,
+                  border: marketSearchOpen ? '1.5px solid #10B981' : '1px solid #2E364F',
+                  background: '#101420',
+                  overflow: 'hidden',
+                }}
+              >
+                <select
+                  aria-label="Search department category"
+                  value={marketCategory}
+                  onChange={(e) => {
+                    setMarketCategory(e.target.value);
+                    if (marketSubView !== 'store') setMarketSubView('store');
+                  }}
+                  style={{
+                    padding: '9px 10px',
+                    border: 'none',
+                    borderRight: '1px solid #232A3E',
+                    background: '#161B29',
+                    color: '#CBD5E1',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    maxWidth: 140,
+                  }}
+                >
+                  {['All', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast', 'Apparel & Merch', 'Home & Studio'].map((c) => (
+                    <option key={c} value={c}>
+                      {c === 'All' ? 'All Depts' : c}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="search"
+                  data-vl-market-search-input="true"
+                  value={marketSearch}
+                  onFocus={() => setMarketSearchOpen(true)}
+                  onBlur={() => setTimeout(() => setMarketSearchOpen(false), 180)}
+                  onChange={(e) => {
+                    setMarketSearch(e.target.value);
+                    setMarketSearchOpen(true);
+                    setMarketSearchHighlightIdx(0);
+                    if (marketSubView !== 'store') setMarketSubView('store');
+                  }}
+                  onKeyDown={(e) => {
+                    const prods = predictiveMarketMatches.scoredProducts;
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setMarketSearchOpen(true);
+                      setMarketSearchHighlightIdx((i) => (prods.length ? (i + 1) % prods.length : 0));
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setMarketSearchOpen(true);
+                      setMarketSearchHighlightIdx((i) => (prods.length ? (i - 1 + prods.length) % prods.length : 0));
+                    } else if (e.key === 'Enter' && marketSearchOpen && prods[marketSearchHighlightIdx]) {
+                      const sel = prods[marketSearchHighlightIdx];
+                      setPdpProduct(sel);
+                      setPdpQty(1);
+                      setPdpTab('overview');
+                      setPdpMediaIdx(0);
+                      setMarketSearchOpen(false);
+                    } else if (e.key === 'Escape') {
+                      setMarketSearchOpen(false);
+                    }
+                  }}
+                  placeholder={`Type first letters (e.g. "dji", "son", "mic", "key", "ing") across ${bazaarCompanies.length || 80} Bazaar companies & ${combinedPool.length} items…`}
+                  style={{
+                    flex: 1,
+                    padding: '9px 14px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#F8FAFC',
+                    fontSize: 13,
+                    outline: 'none',
+                  }}
+                />
+                {marketSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMarketSearch('');
+                      setSelectedCompanyId('ALL');
+                    }}
+                    title="Clear search"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#94A3B8',
+                      padding: '0 10px',
+                      cursor: 'pointer',
+                      fontSize: 13,
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMarketSearchOpen(false);
+                    if (marketSubView !== 'store') setMarketSubView('store');
+                  }}
+                  style={{
+                    padding: '9px 14px',
+                    border: 'none',
+                    background: '#10B981',
+                    color: '#041E13',
+                    fontSize: 12.5,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🔍 Search
+                </button>
+              </div>
+
+              {/* Amazon / eBay Instant Predictive Autocomplete Panel */}
+              {marketSearchOpen && (
+                <div
+                  data-vl-market-autocomplete="true"
+                  onMouseDown={(e) => e.preventDefault()}
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 6px)',
+                    left: 0,
+                    right: 0,
+                    zIndex: 350,
+                    borderRadius: 16,
+                    background: '#131826',
+                    border: '1px solid #2E364F',
+                    boxShadow: '0 24px 64px rgba(0, 0, 0, 0.78)',
+                    padding: 14,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    maxHeight: 480,
+                    overflowY: 'auto',
+                  }}
+                >
+                  {/* 1. Quick Keyword Completions */}
+                  {predictiveMarketMatches.popularKeywords.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: 10.5, fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
+                        ⚡ Instant Keyword Suggestions
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {predictiveMarketMatches.popularKeywords.map((kw) => (
+                          <button
+                            key={kw}
+                            type="button"
+                            onClick={() => {
+                              setMarketSearch(kw);
+                              setMarketSubView('store');
+                              setMarketSearchOpen(false);
+                            }}
+                            style={{
+                              padding: '5px 10px',
+                              borderRadius: 999,
+                              border: '1px solid #2A324B',
+                              background: '#1A2033',
+                              color: '#E2E8F0',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            🔍 {kw}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2. Matching Products (Thumbnails + Price + Category + 1-Click Open or Buy) */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <span style={{ fontSize: 10.5, fontWeight: 800, color: '#34D399', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                        🛍️ Matching Products ({allCatalogProducts.length} found)
+                      </span>
+                      <span style={{ fontSize: 10.5, color: '#64748B', fontWeight: 700 }}>
+                        ↑↓ Navigate · Enter to Open Product
+                      </span>
+                    </div>
+                    {predictiveMarketMatches.scoredProducts.length === 0 ? (
+                      <div style={{ padding: '10px 12px', borderRadius: 10, background: '#181E2E', color: '#94A3B8', fontSize: 12 }}>
+                        No exact product matches for &ldquo;{marketSearch}&rdquo; — try fewer letters or switch department to All Depts.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {predictiveMarketMatches.scoredProducts.map((prod, idx) => {
+                          const highlighted = idx === marketSearchHighlightIdx;
+                          return (
+                            <div
+                              key={prod.id}
+                              onMouseEnter={() => setMarketSearchHighlightIdx(idx)}
+                              onClick={() => {
+                                setPdpProduct(prod);
+                                setPdpQty(1);
+                                setPdpTab('overview');
+                                setPdpMediaIdx(0);
+                                setMarketSearchOpen(false);
+                              }}
+                              style={{
+                                padding: '8px 10px',
+                                borderRadius: 11,
+                                background: highlighted ? 'rgba(16, 185, 129, 0.14)' : '#181E2E',
+                                border: highlighted ? '1px solid #10B981' : '1px solid #232A3E',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 10,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                                <img
+                                  src={prod.imageUrl}
+                                  alt={prod.title}
+                                  style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+                                />
+                                <div style={{ minWidth: 0 }}>
+                                  <div
+                                    style={{
+                                      fontSize: 12.5,
+                                      fontWeight: 800,
+                                      color: '#F8FAFC',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {prod.title}
+                                  </div>
+                                  <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>
+                                    <span style={{ color: '#38BDF8', fontWeight: 700 }}>{prod.brand}</span> · in{' '}
+                                    <span style={{ color: '#CBD5E1' }}>{prod.category}</span> ·{' '}
+                                    <span style={{ color: '#FACC15', fontWeight: 700 }}>{prod.rating}</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                                <span style={{ fontSize: 13.5, fontWeight: 900, color: '#34D399' }}>
+                                  ${prod.priceUsd.toFixed(2)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    addItemToCart(prod, 1);
+                                    setMarketSearchOpen(false);
+                                  }}
+                                  style={{
+                                    padding: '5px 9px',
+                                    borderRadius: 7,
+                                    border: 'none',
+                                    background: '#F8FAFC',
+                                    color: '#0F172A',
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  + Cart
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. Matching Bazaar Connected Companies */}
+                  {predictiveMarketMatches.matchingCompanies.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: 10.5, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
+                        🏢 Matching Bazaar Connected Companies
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {predictiveMarketMatches.matchingCompanies.map((comp) => (
+                          <button
+                            key={comp.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCompanyId(comp.id);
+                              setMarketSearch('');
+                              setMarketSubView('store');
+                              setMarketSearchOpen(false);
+                              onNotify(`🏢 Filtering catalog by ${comp.name} (${comp.catName})`);
+                            }}
+                            style={{
+                              padding: '6px 11px',
+                              borderRadius: 9,
+                              border: '1px solid rgba(56, 189, 248, 0.4)',
+                              background: 'rgba(56, 189, 248, 0.1)',
+                              color: '#7DD3FC',
+                              fontSize: 11.5,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            🏢 {comp.name} ({comp.catName}) →
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <button
@@ -3771,7 +4191,7 @@ export function VibeLoopCenterHubView({
                 type="button"
                 onClick={() => {
                   jumpToMarketView('store');
-                  setRetailerFilter('Community Sellers');
+                  setRetailerFilter('Bazaar 80 Companies');
                 }}
                 style={{
                   padding: '12px 18px',
@@ -3784,7 +4204,7 @@ export function VibeLoopCenterHubView({
                   cursor: 'pointer',
                 }}
               >
-                View Seller Listings ({sellerListings.length})
+                View Bazaar &amp; Company Listings ({combinedPool.length})
               </button>
             </div>
           </div>
@@ -3810,17 +4230,17 @@ export function VibeLoopCenterHubView({
                   ? `♥ YOUR EBAY / AMAZON WATCHLIST · PRICE-DROP & AUCTION ALERTS ACTIVE (${watchlistIds.length} SAVED)`
                   : marketSubView === 'auctions'
                   ? `🔨 LIVE EBAY-STYLE AUCTIONS & BEST OFFERS · ENDS IN ${hrs}H ${mins}M ${secs}S`
-                  : `ALL STUDIO MARKET · CONNECTED LIVE TO ${bazaarCompanies.length || 80} BAZAAR COMPANIES + RETAIL STORES + COMMUNITY SELLERS`}
+                  : `ALL STUDIO MARKET · CONNECTED LIVE TO ${bazaarCompanies.length || 80} BAZAAR COMPANIES`}
               </div>
               <h2 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: '#F8FAFC', letterSpacing: -0.4 }}>
                 {marketSubView === 'watchlist'
                   ? 'Watched Studio Gear, Saved Deals & Active Bid Alerts'
                   : marketSubView === 'auctions'
                   ? 'Live Studio Auctions, Max Auto-Bid & Instant Best-Offer Negotiation'
-                  : `Curated Studio Gear, ${bazaarCompanies.length || 80} Bazaar Suppliers & Seller Listings`}
+                  : `Curated Studio Gear & ${bazaarCompanies.length || 80} Bazaar Connected Companies`}
               </h2>
               <p style={{ margin: '10px 0 0', fontSize: 14.5, color: '#94A3B8', maxWidth: 740, lineHeight: 1.6 }}>
-                Browse and buy products from <strong>{bazaarCompanies.length || 80} Bazaar Connected Companies</strong>, major retail stores (Best Buy, Walmart, Amazon, B&amp;H Photo, Sweetwater), and community sellers—now with <strong>Live Auctions (`Place Bid`)</strong>, <strong>Instant Best Offer (`Make Offer`)</strong>, <strong>Condition Tiers (`New`, `Open Box`, `Refurb`)</strong>, and <strong>Side-by-Side Comparison (`⇄ Compare`)</strong>.
+                Browse and buy products directly across our <strong>{bazaarCompanies.length || 80} Bazaar Connected Companies</strong>—now with <strong>Live Auctions (`Place Bid`)</strong>, <strong>Instant Best Offer (`Make Offer`)</strong>, <strong>Condition Tiers (`New`, `Open Box`, `Refurb`)</strong>, and <strong>Side-by-Side Comparison (`⇄ Compare`)</strong>.
               </p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
@@ -3847,7 +4267,7 @@ export function VibeLoopCenterHubView({
                   cursor: 'pointer',
                 }}
               >
-                <option value="ALL">All {bazaarCompanies.length || 80} Bazaar Connected Companies + Retail + Sellers</option>
+                <option value="ALL">All {bazaarCompanies.length || 80} Bazaar Connected Companies ({combinedPool.length} Items)</option>
                 {bazaarCompanies.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.catName})
@@ -3900,13 +4320,6 @@ export function VibeLoopCenterHubView({
               {[
                 'All Sources',
                 'Bazaar 80 Companies',
-                'Community Sellers',
-                'Best Buy',
-                'Walmart',
-                'Amazon',
-                'B&H Photo',
-                'Sweetwater',
-                'Bazaar',
               ].map((store) => {
                 const active = retailerFilter === store;
                 return (
@@ -4365,7 +4778,14 @@ export function VibeLoopCenterHubView({
                 gap: 16,
               }}
             >
-              {bazaarCompanies.map((comp) => (
+              {bazaarCompanies.map((comp) => {
+                const compItems = combinedPool.filter(
+                  (it) =>
+                    it.companyId === comp.id ||
+                    it.brand === comp.name ||
+                    it.retailer.toLowerCase().includes(comp.name.toLowerCase())
+                );
+                return (
                 <div
                   key={comp.id}
                   data-vl-bazaar-company-card={comp.id}
@@ -4395,13 +4815,62 @@ export function VibeLoopCenterHubView({
                           fontWeight: 800,
                         }}
                       >
-                        {comp.priority ? `Priority #${comp.priority}` : 'Connected'}
+                        {comp.priority ? `Priority #${comp.priority}` : 'Connected'} · {compItems.length} {compItems.length === 1 ? 'Item' : 'Items'}
                       </span>
                     </div>
                     <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>{comp.name}</div>
                     <div style={{ fontSize: 12.5, color: '#94A3B8', marginTop: 4, lineHeight: 1.45 }}>
                       {comp.products}
                     </div>
+                    {compItems.length > 0 && (
+                      <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {compItems.slice(0, 3).map((prod) => (
+                          <div
+                            key={prod.id}
+                            onClick={() => {
+                              setPdpProduct(prod);
+                              setPdpQty(1);
+                              setPdpTab('overview');
+                              setPdpMediaIdx(0);
+                            }}
+                            style={{
+                              padding: '7px 10px',
+                              borderRadius: 9,
+                              background: '#161B29',
+                              border: '1px solid #242C42',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                              <img
+                                src={prod.imageUrl}
+                                alt={prod.title}
+                                style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
+                              />
+                              <span
+                                style={{
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                  color: '#E2E8F0',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {prod.title}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: 11.5, fontWeight: 900, color: '#34D399', flexShrink: 0 }}>
+                              ${prod.priceUsd.toFixed(0)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid #232A3E' }}>
                     <span style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>
@@ -4413,7 +4882,7 @@ export function VibeLoopCenterHubView({
                         setSelectedCompanyId(comp.id);
                         setRetailerFilter('All Sources');
                         jumpToMarketView('store');
-                        onNotify(`🛍️ Showing ${comp.name} products in All Studio Gear!`);
+                        onNotify(`🛍️ Showing ${comp.name} (${compItems.length} items) in All Studio Gear!`);
                       }}
                       style={{
                         padding: '7px 13px',
@@ -4426,11 +4895,12 @@ export function VibeLoopCenterHubView({
                         cursor: 'pointer',
                       }}
                     >
-                      Shop Products →
+                      Shop {compItems.length} {compItems.length === 1 ? 'Item' : 'Items'} →
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : marketSubView === 'coupons' ? (

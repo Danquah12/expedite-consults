@@ -55,11 +55,14 @@ export async function GET(req: NextRequest) {
     allItems = allItems.filter((it) => it.id === onlyVideoId);
   }
 
-  // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item
+  // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)
   try {
     const videoIds = allItems.map((it) => it.id);
     if (videoIds.length > 0) {
-      const mongoComments = await mongoListFeedCommentsForVideos(videoIds);
+      const mongoComments = await Promise.race([
+        mongoListFeedCommentsForVideos(videoIds),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 950)),
+      ]);
       if (Array.isArray(mongoComments) && mongoComments.length > 0) {
         const byVid = new Map<string, any[]>();
         for (const mc of mongoComments) {

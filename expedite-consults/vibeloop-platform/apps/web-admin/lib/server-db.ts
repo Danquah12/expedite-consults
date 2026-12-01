@@ -1469,7 +1469,35 @@ function getCloudDbVersionPrefix(): string {
  * Falls back to Vercel Blob / local files when DATABASE_URL is not configured.
  * ========================================================================================== */
 let _sql: NeonQueryFunction<false, false> | null | undefined;
+let _neonCircuitDownUntil = 0;
+
+function isNeonHealthy(): boolean {
+  return Date.now() >= _neonCircuitDownUntil;
+}
+
+function markNeonUnhealthy(cooldownMs = 90_000) {
+  _neonCircuitDownUntil = Date.now() + cooldownMs;
+  _schemaReady = null;
+}
+
+function withFastTimeout<T>(promise: Promise<T>, ms = 1400): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('DB_FAST_TIMEOUT')), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      }
+    );
+  });
+}
+
 function getSql(): NeonQueryFunction<false, false> | null {
+  if (!isNeonHealthy()) return null;
   if (_sql !== undefined) return _sql;
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   _sql = url ? neon(url) : null;
@@ -1480,55 +1508,51 @@ function ensureSchema(): Promise<void> {
   const sql = getSql();
   if (!sql) return Promise.resolve();
   if (!_schemaReady) {
-    _schemaReady = (async () => {
-      await sql`CREATE TABLE IF NOT EXISTS app_state (
-        id int PRIMARY KEY, data jsonb NOT NULL, version bigint NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE TABLE IF NOT EXISTS registry_users (
-        email text PRIMARY KEY, username_key text NOT NULL UNIQUE, data jsonb NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE TABLE IF NOT EXISTS registry_journal (
-        id bigserial PRIMARY KEY, event text NOT NULL, email text NOT NULL, data jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE TABLE IF NOT EXISTS video_drafts (
-        id text PRIMARY KEY, creator_id text NOT NULL, data jsonb NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_video_drafts_creator ON video_drafts (creator_id, updated_at DESC)`;
-      await sql`CREATE TABLE IF NOT EXISTS playlists (
-        id text PRIMARY KEY, creator_id text NOT NULL, data jsonb NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_playlists_creator ON playlists (creator_id, updated_at DESC)`;
-      await sql`CREATE TABLE IF NOT EXISTS podcast_episodes (
-        id text PRIMARY KEY, creator_id text NOT NULL, category text NOT NULL DEFAULT 'Tech & AI', data jsonb NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_podcast_episodes_updated ON podcast_episodes (updated_at DESC)`;
-      await sql`CREATE TABLE IF NOT EXISTS email_invites (
-        id text PRIMARY KEY, code text NOT NULL UNIQUE, sender_id text, recipient_email text, data jsonb NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_email_invites_sender ON email_invites (sender_id, created_at DESC)`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_email_invites_code ON email_invites (code)`;
-      await sql`CREATE TABLE IF NOT EXISTS email_settings (
-        owner_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE TABLE IF NOT EXISTS auth_sessions (
-        sid text PRIMARY KEY, user_id text NOT NULL, email text NOT NULL DEFAULT '', username text NOT NULL DEFAULT '',
-        ip_hash text, ua_hash text, created_at timestamptz NOT NULL DEFAULT now(),
-        expires_at timestamptz NOT NULL, revoked_at timestamptz)`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id, created_at DESC)`;
-      await sql`CREATE TABLE IF NOT EXISTS live_room_closures (
-        room_id text PRIMARY KEY, closed_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE TABLE IF NOT EXISTS education_decks (
-        id text PRIMARY KEY, room_id text, owner_id text, data jsonb NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_education_decks_room ON education_decks (room_id, updated_at DESC)`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_education_decks_owner ON education_decks (owner_id, updated_at DESC)`;
-      await sql`CREATE TABLE IF NOT EXISTS education_materials (
-        id text PRIMARY KEY, room_id text NOT NULL, owner_id text, data jsonb NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE INDEX IF NOT EXISTS idx_education_materials_room ON education_materials (room_id, created_at DESC)`;
-      await sql`CREATE TABLE IF NOT EXISTS live_room_presentations (
-        room_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
-      await sql`CREATE TABLE IF NOT EXISTS live_rooms_meta (
-        room_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
-    })().catch((e) => {
-      _schemaReady = null;
+    _schemaReady = withFastTimeout(
+      (async () => {
+        await Promise.all([
+          sql`CREATE TABLE IF NOT EXISTS app_state (
+            id int PRIMARY KEY, data jsonb NOT NULL, version bigint NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS registry_users (
+            email text PRIMARY KEY, username_key text NOT NULL UNIQUE, data jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS registry_journal (
+            id bigserial PRIMARY KEY, event text NOT NULL, email text NOT NULL, data jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS video_drafts (
+            id text PRIMARY KEY, creator_id text NOT NULL, data jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS playlists (
+            id text PRIMARY KEY, creator_id text NOT NULL, data jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS podcast_episodes (
+            id text PRIMARY KEY, creator_id text NOT NULL, category text NOT NULL DEFAULT 'Tech & AI', data jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS email_invites (
+            id text PRIMARY KEY, code text NOT NULL UNIQUE, sender_id text, recipient_email text, data jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS email_settings (
+            owner_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS auth_sessions (
+            sid text PRIMARY KEY, user_id text NOT NULL, email text NOT NULL DEFAULT '', username text NOT NULL DEFAULT '',
+            ip_hash text, ua_hash text, created_at timestamptz NOT NULL DEFAULT now(),
+            expires_at timestamptz NOT NULL, revoked_at timestamptz)`,
+          sql`CREATE TABLE IF NOT EXISTS live_room_closures (
+            room_id text PRIMARY KEY, closed_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS education_decks (
+            id text PRIMARY KEY, room_id text, owner_id text, data jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS education_materials (
+            id text PRIMARY KEY, room_id text NOT NULL, owner_id text, data jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS live_room_presentations (
+            room_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
+          sql`CREATE TABLE IF NOT EXISTS live_rooms_meta (
+            room_id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
+        ]);
+      })(),
+      1400
+    ).catch((e) => {
+      markNeonUnhealthy();
       throw e;
     });
   }
@@ -1617,19 +1641,24 @@ export function readDb(): DevDatabase {
   return normalizeLoadedDb(parsed);
 }
 
-export async function readDbAsync(): Promise<DevDatabase> {
+let _memDbCache: { db: DevDatabase; at: number } | null = null;
+let _memDbInFlight: Promise<DevDatabase> | null = null;
+const MEM_DB_TTL_MS = 4500;
+
+async function readDbAsyncUncached(): Promise<DevDatabase> {
   const sql = getSql();
   if (sql) {
     try {
-      const db = await readDbPg(sql);
+      const db = await withFastTimeout(readDbPg(sql), 1500);
       const mMeta: DbMeta = (db as any).__meta || {};
       mongoSaveAppState(db, mMeta.version || 1).catch(() => {});
       return db;
     } catch {
+      markNeonUnhealthy();
       // Fallback to MongoDB Atlas app_state mirror or Vercel Blob when Neon compute is sleeping/transient
     }
   }
-  const mongoState = await mongoGetAppState();
+  const mongoState = await withFastTimeout(mongoGetAppState(), 1400).catch(() => null);
   if (mongoState && mongoState.data) {
     const parsed = normalizeLoadedDb(mongoState.data as DevDatabase);
     setDbMeta(parsed, { seen: new Set(), baseKeys: snapshotKeys(parsed), version: mongoState.version });
@@ -1645,14 +1674,17 @@ export async function readDbAsync(): Promise<DevDatabase> {
     // The blob CDN ignores query strings and caches overwritten URLs, so every save is written
     // to a brand-new pathname. list() is strongly consistent, so the newest version always wins.
     const basePath = getCloudDbBlobPath();
-    const { blobs } = await listBlobs({ prefix: basePath.replace(/\.json$/, ''), limit: 200 });
+    const { blobs } = await withFastTimeout(
+      listBlobs({ prefix: basePath.replace(/\.json$/, ''), limit: 200 }),
+      1600
+    );
     const versions = blobs
       .filter((b) => b.pathname.startsWith(`${getCloudDbVersionPrefix()}`))
       .sort((a, b) => (a.pathname < b.pathname ? 1 : -1));
     const legacy = blobs.find((b) => b.pathname === basePath);
     const entry = versions[0] || legacy;
     if (entry) {
-      const res = await fetch(entry.url, { cache: 'no-store' });
+      const res = await withFastTimeout(fetch(entry.url, { cache: 'no-store' }), 1600);
       if (res.ok) {
         const parsed = normalizeLoadedDb((await res.json()) as DevDatabase);
         // Remember which version we read + the rows it contained (used to merge on save)
@@ -1669,7 +1701,7 @@ export async function readDbAsync(): Promise<DevDatabase> {
     }
     if (blobs.length === 0) {
       const initial = readDb();
-      await writeDbAsync(initial);
+      writeDbAsync(initial).catch(() => {});
       return initial;
     }
   } catch {
@@ -1678,6 +1710,26 @@ export async function readDbAsync(): Promise<DevDatabase> {
   const fallbackDb = readDb();
   mongoSaveAppState(fallbackDb, 1).catch(() => {});
   return fallbackDb;
+}
+
+export async function readDbAsync(): Promise<DevDatabase> {
+  if (_memDbCache && Date.now() - _memDbCache.at < MEM_DB_TTL_MS) {
+    return _memDbCache.db;
+  }
+  if (_memDbInFlight) {
+    return _memDbInFlight;
+  }
+  _memDbInFlight = readDbAsyncUncached()
+    .then((db) => {
+      _memDbCache = { db, at: Date.now() };
+      _memDbInFlight = null;
+      return db;
+    })
+    .catch((err) => {
+      _memDbInFlight = null;
+      throw err;
+    });
+  return _memDbInFlight;
 }
 
 export function pushNotification(
@@ -1705,20 +1757,23 @@ export function pushNotification(
 }
 
 export function writeDb(db: DevDatabase): void {
+  _memDbCache = { db, at: Date.now() };
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
   writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
 }
 
 export async function writeDbAsync(db: DevDatabase): Promise<void> {
+  _memDbCache = { db, at: Date.now() };
   writeDb(db);
   const meta0: DbMeta = (db as any).__meta || { seen: new Set<string>(), baseKeys: {} };
   await mongoSaveAppState(db, (meta0.version || 1) + 1).catch(() => {});
   const pg = getSql();
   if (pg) {
     try {
-      await writeDbPg(pg, db);
+      await withFastTimeout(writeDbPg(pg, db), 1800);
       return;
     } catch {
+      markNeonUnhealthy();
       // Neon transient error: already persisted to MongoDB Atlas app_state & fall through to Vercel Blob backup
     }
   }
@@ -3013,7 +3068,10 @@ export async function verifyActiveSessionAsync(
   if (sql && claims.sid.startsWith('sess_')) {
     try {
       await ensureSchema();
-      const rows = (await sql`SELECT user_id, revoked_at, expires_at FROM auth_sessions WHERE sid = ${claims.sid} LIMIT 1`) as any[];
+      const rows = (await withFastTimeout(
+        sql`SELECT user_id, revoked_at, expires_at FROM auth_sessions WHERE sid = ${claims.sid} LIMIT 1`,
+        900
+      )) as any[];
       if (rows.length > 0) {
         const row = rows[0];
         if (row.revoked_at) {
@@ -3024,7 +3082,9 @@ export async function verifyActiveSessionAsync(
           return null;
         }
       }
-    } catch {}
+    } catch {
+      markNeonUnhealthy();
+    }
   }
   return claims;
 }
@@ -3094,7 +3154,7 @@ export async function getLiveRoomClosedAt(roomId: string): Promise<string | null
 export async function listClosedLiveRoomIds(): Promise<Set<string>> {
   const out = new Set<string>(localClosedRooms.keys());
   try {
-    const mongoIds = await mongoListClosedRoomIds();
+    const mongoIds = await withFastTimeout(mongoListClosedRoomIds(), 900);
     if (mongoIds) {
       mongoIds.forEach((id) => out.add(id));
     }
@@ -3103,11 +3163,16 @@ export async function listClosedLiveRoomIds(): Promise<Set<string>> {
   if (sql) {
     try {
       await ensureSchema();
-      const rows = (await sql`SELECT room_id FROM live_room_closures ORDER BY closed_at DESC LIMIT 200`) as any[];
+      const rows = (await withFastTimeout(
+        sql`SELECT room_id FROM live_room_closures ORDER BY closed_at DESC LIMIT 200`,
+        900
+      )) as any[];
       for (const r of rows) {
         if (r?.room_id) out.add(String(r.room_id));
       }
-    } catch {}
+    } catch {
+      markNeonUnhealthy();
+    }
   }
   return out;
 }

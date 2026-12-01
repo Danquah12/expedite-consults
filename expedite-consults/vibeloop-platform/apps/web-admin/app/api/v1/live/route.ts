@@ -339,8 +339,14 @@ export async function GET(req: NextRequest) {
 
   if (!roomId) {
     pruneStale(store);
+    const [mongoRooms, closedIds] = await Promise.all([
+      Promise.race([
+        mongoListLiveRooms(24),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 900)),
+      ]).catch(() => null),
+      listClosedLiveRoomIds().catch(() => new Set<string>()),
+    ]);
     try {
-      const mongoRooms = await mongoListLiveRooms(24);
       if (Array.isArray(mongoRooms)) {
         for (const mr of mongoRooms) {
           if (mr?.id && !store.rooms.has(mr.id)) {
@@ -368,7 +374,6 @@ export async function GET(req: NextRequest) {
     } catch {}
 
     pruneStale(store);
-    const closedIds = await listClosedLiveRoomIds();
     const all = Array.from(store.rooms.values())
       .filter((r) => !r.isPrivate)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

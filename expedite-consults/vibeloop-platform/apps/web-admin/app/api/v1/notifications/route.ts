@@ -50,7 +50,8 @@ export async function GET(req: NextRequest) {
           : `@${nora.username} mentioned you in #microlearning creators`,
       });
     }
-    await writeDbAsync(db);
+    // Persist starter notifications asynchronously so initial GET never blocks
+    writeDbAsync(db).catch(() => {});
   }
 
   const list = (db.notifications || [])

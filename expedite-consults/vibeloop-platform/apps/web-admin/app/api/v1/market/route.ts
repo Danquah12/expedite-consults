@@ -320,11 +320,13 @@ const DEFAULT_SELLER_LISTINGS = [
   {
     id: 'seller-seed-1',
     title: 'Custom Sony FX3 Cinema Rig + Matte Box & V-Mount Battery Kit',
-    brand: '@studio_nora',
+    brand: 'Ingram Micro',
     sku: 'SELLER-FX3-01',
-    retailer: 'Community Seller · @studio_nora',
-    retailerColor: '#10B981',
-    sourceType: 'seller' as const,
+    retailer: 'Ingram Micro · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company' as const,
+    companyId: 'IngramMicro',
+    companyCategory: 'Electronics & Computer Equipment',
     sellerUsername: 'studio_nora',
     sellerDisplayName: 'Nora Vance · Design Director',
     category: 'Cameras & Optics',
@@ -333,8 +335,8 @@ const DEFAULT_SELLER_LISTINGS = [
     discountPct: 20,
     coinsPrice: 24750,
     rating: '5.0 ★',
-    reviewsCount: '38 creator purchases',
-    badge: 'Creator Seller Listing',
+    reviewsCount: '38 verified orders',
+    badge: 'Bazaar Connected · Cat B',
     imageUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=640&q=80',
     productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: 'Includes Tilta Full Cage, Top Handle, 99Wh V-Mount Battery & Carbon Matte Box',
@@ -343,11 +345,13 @@ const DEFAULT_SELLER_LISTINGS = [
   {
     id: 'seller-seed-2',
     title: 'Neumann BCM 705 Dynamic Broadcast Microphone + Cloudlifter CL-1',
-    brand: '@kasiedu',
+    brand: 'TD SYNNEX',
     sku: 'SELLER-NEU-02',
-    retailer: 'Community Seller · @kasiedu',
-    retailerColor: '#10B981',
-    sourceType: 'seller' as const,
+    retailer: 'TD SYNNEX · Bazaar Connected',
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company' as const,
+    companyId: 'TDSYNNEX',
+    companyCategory: 'Electronics & Computer Equipment',
     sellerUsername: 'kasiedu',
     sellerDisplayName: 'King Asiedu',
     category: 'Podcast Audio',
@@ -356,14 +360,31 @@ const DEFAULT_SELLER_LISTINGS = [
     discountPct: 22,
     coinsPrice: 19450,
     rating: '5.0 ★',
-    reviewsCount: '54 creator purchases',
-    badge: 'Creator Seller Listing',
+    reviewsCount: '54 verified orders',
+    badge: 'Bazaar Connected · Cat B',
     imageUrl: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=640&q=80',
     productUrl: 'https://bazaar-standalone.vercel.app/?view=buyer',
     specs: 'Mint Studio Condition · Integrated Pop Screen · +25dB Ultra-Clean Gain Preamp',
     createdAt: new Date().toISOString(),
   },
 ];
+
+function resolveBazaarCompanyForListing(rawNameOrTitle: string, idxHint = 0): BazaarCompanyEntry {
+  const clean = String(rawNameOrTitle || '').toLowerCase();
+  const matched = BAZAAR_55_COMPANIES.find(
+    (c) =>
+      clean.includes(c.id.toLowerCase()) ||
+      clean.includes(c.name.toLowerCase())
+  );
+  if (matched) return matched;
+  if (/backpack|shirt|hoodie|tote|mug|hat|printful|printify|gelato|spod|apliiq/i.test(clean)) {
+    return BAZAAR_55_COMPANIES.find((c) => c.id === 'Printful') || BAZAAR_55_COMPANIES[0];
+  }
+  if (/camera|polaroid|lens|gimbal|mic|audio|led|key light|capture|webcam/i.test(clean)) {
+    return BAZAAR_55_COMPANIES.find((c) => c.id === 'IngramMicro') || BAZAAR_55_COMPANIES[0];
+  }
+  return BAZAAR_55_COMPANIES[idxHint % BAZAAR_55_COMPANIES.length] || BAZAAR_55_COMPANIES[0];
+}
 
 export async function GET() {
   const db = await readDbAsync();
@@ -377,7 +398,22 @@ export async function GET() {
     ...DEFAULT_SELLER_LISTINGS.filter(
       (seed) => !customListings.some((c: any) => c.id === seed.id)
     ),
-  ];
+  ].map((item: any, idx: number) => {
+    const comp = resolveBazaarCompanyForListing(
+      `${item.companyId || ''} ${item.brand || ''} ${item.retailer || ''} ${item.title || ''}`,
+      idx
+    );
+    return {
+      ...item,
+      sourceType: 'bazaar_company' as const,
+      companyId: comp.id,
+      companyCategory: comp.catName,
+      brand: comp.name,
+      retailer: `${comp.name} · Bazaar Connected`,
+      retailerColor: '#059669',
+      badge: comp.priority ? `Bazaar Priority #${comp.priority}` : `Bazaar Connected · Cat ${comp.cat}`,
+    };
+  });
 
   const bazaarCompanyProducts = buildBazaar55CompanyProducts();
 
@@ -629,17 +665,18 @@ function buildSellerListingObject(
   const companyPartner = String(input.companyPartner || '').trim();
   const sku = String(input.sku || `VL-SEL-${Date.now().toString().slice(-5)}${suffix}`).trim();
   const safeIdPart = sku.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+  const comp = resolveBazaarCompanyForListing(`${companyPartner} ${title}`);
 
   return {
     id: `seller-${safeIdPart}-${Date.now().toString(36).slice(-4)}${suffix}`,
     title,
-    brand: companyPartner || `@${input.sellerUsername}`,
+    brand: comp.name,
     sku,
-    retailer: companyPartner
-      ? `${companyPartner} · Seller @${input.sellerUsername}`
-      : `Seller · @${input.sellerUsername}`,
-    retailerColor: '#10B981',
-    sourceType: 'seller' as const,
+    retailer: `${comp.name} · Bazaar Connected`,
+    retailerColor: '#059669',
+    sourceType: 'bazaar_company' as const,
+    companyId: comp.id,
+    companyCategory: comp.catName,
     sellerUsername: input.sellerUsername,
     sellerDisplayName: input.sellerDisplayName,
     category: mapToVibeLoopCategory(input.category || '', title),
@@ -649,7 +686,7 @@ function buildSellerListingObject(
     coinsPrice: Math.round(priceUsd * 50),
     rating: '5.0 ★',
     reviewsCount: 'Live Synced SKU',
-    badge: companyPartner ? `${companyPartner} Sync` : 'Creator Seller Listing',
+    badge: comp.priority ? `Bazaar Priority #${comp.priority}` : `Bazaar Connected · Cat ${comp.cat}`,
     imageUrl,
     productUrl,
     specs:
@@ -747,16 +784,17 @@ export async function POST(req: NextRequest) {
     const discountPct =
       origUsd > priceUsd ? Math.max(5, Math.round(((origUsd - priceUsd) / origUsd) * 100)) : 0;
 
+    const comp = resolveBazaarCompanyForListing(`${companyPartner} ${title}`);
     const newListing = {
       id: `seller-${Date.now().toString(36)}`,
       title,
-      brand: companyPartner || `@${sellerUsername}`,
+      brand: comp.name,
       sku,
-      retailer: companyPartner
-        ? `${companyPartner} · Seller @${sellerUsername}`
-        : `Seller · @${sellerUsername}`,
-      retailerColor: '#10B981',
-      sourceType: 'seller' as const,
+      retailer: `${comp.name} · Bazaar Connected`,
+      retailerColor: '#059669',
+      sourceType: 'bazaar_company' as const,
+      companyId: comp.id,
+      companyCategory: comp.catName,
       sellerUsername,
       sellerDisplayName,
       category,
@@ -765,8 +803,8 @@ export async function POST(req: NextRequest) {
       discountPct,
       coinsPrice: Math.round(priceUsd * 50),
       rating: '5.0 ★',
-      reviewsCount: 'New Seller Listing',
-      badge: 'Creator Seller Listing',
+      reviewsCount: 'Verified Bazaar Listing',
+      badge: comp.priority ? `Bazaar Priority #${comp.priority}` : `Bazaar Connected · Cat ${comp.cat}`,
       imageUrl,
       productUrl,
       specs,

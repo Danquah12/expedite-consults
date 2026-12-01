@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   buildCommentThreads,
   buildSocialShareTargets,
@@ -34,7 +35,6 @@ import {
   type VideoEffectsConfig,
   type VideoTextOverlay,
 } from '@/lib/video-effects';
-import CreateFlowModal from './components/CreateFlowModal';
 import VideoEffectsLayer from './components/VideoEffectsLayer';
 import {
   NativeMp4ShareSlot,
@@ -43,11 +43,10 @@ import {
 } from './components/NativeMp4ShareSlot';
 import {
   launchDesktopSocialVideoFlow,
-  SocialVideoPublisherModal,
   type SocialPlatformId,
   type SocialVideoShareContext,
 } from './components/SocialVideoPublisherModal';
-import { EmailInviteModal, type EmailInvitePreset } from './components/EmailInviteStudio';
+import type { EmailInvitePreset } from './components/EmailInviteStudio';
 import { drawOfficialVibeLoopCornerWatermark } from '@/lib/vibeloop-branded-share';
 import {
   VibeLoopBottomPlayerBar,
@@ -57,7 +56,17 @@ import {
   type VlFlyoutBlade,
   type VlViewMode,
 } from './components/VibeLoopWorkspace';
-import VibeLoopSuitePage from './suite/page';
+
+const CreateFlowModal = dynamic(() => import('./components/CreateFlowModal'), { ssr: false });
+const SocialVideoPublisherModal = dynamic(
+  () => import('./components/SocialVideoPublisherModal').then((m) => m.SocialVideoPublisherModal),
+  { ssr: false }
+);
+const EmailInviteModal = dynamic(
+  () => import('./components/EmailInviteStudio').then((m) => m.EmailInviteModal),
+  { ssr: false }
+);
+const VibeLoopSuitePage = dynamic(() => import('./suite/page'), { ssr: false });
 
 function formatBroadcastClock(rawSec: number): string {
   const s = Math.max(0, Math.floor(Number(rawSec) || 0));
@@ -89,6 +98,9 @@ export default function VibeLoopWebFeedPage() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [mode, setMode] = useState<'for_you' | 'following'>('for_you');
   const [search, setSearch] = useState('');
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [globalMarketItems, setGlobalMarketItems] = useState<any[]>([]);
+  const [globalMarketCompanies, setGlobalMarketCompanies] = useState<any[]>([]);
   const [videos, setVideos] = useState<any[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const deepLinkAppliedRef = useRef<string | null>(null);
@@ -367,6 +379,23 @@ export default function VibeLoopWebFeedPage() {
       setGuestClientId(cid);
       const savedName = localStorage.getItem('vl_guest_comment_name') || '';
       if (savedName) setGuestCommentName(savedName);
+
+      // Instant zero-wait bootstrap from last known session & feed cache
+      const cachedSessRaw = localStorage.getItem('vl_cached_session_v1');
+      if (cachedSessRaw) {
+        const parsedSess = JSON.parse(cachedSessRaw);
+        if (parsedSess && typeof parsedSess.authenticated === 'boolean') {
+          setSession(parsedSess);
+          setSessionLoaded(true);
+        }
+      }
+      const cachedFeedRaw = localStorage.getItem('vl_cached_feed_v1');
+      if (cachedFeedRaw) {
+        const parsedFeed = JSON.parse(cachedFeedRaw);
+        if (Array.isArray(parsedFeed) && parsedFeed.length > 0) {
+          setVideos((prev) => (prev.length === 0 ? parsedFeed : prev));
+        }
+      }
     } catch {}
   }, []);
 
@@ -387,10 +416,23 @@ export default function VibeLoopWebFeedPage() {
         })
         .catch(() => {});
     };
-    checkLive();
-    const t = setInterval(checkLive, 6000);
+    const initTimer = setTimeout(checkLive, 1800);
+    const t = setInterval(checkLive, 15000);
+    const mktTimer = setTimeout(() => {
+      fetch('/api/v1/market', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (alive && d?.ok) {
+            setGlobalMarketCompanies(d.companies || []);
+            setGlobalMarketItems([...(d.sellerListings || []), ...(d.bazaarCompanyProducts || [])]);
+          }
+        })
+        .catch(() => {});
+    }, 650);
     return () => {
       alive = false;
+      clearTimeout(initTimer);
+      clearTimeout(mktTimer);
       clearInterval(t);
     };
   }, []);
@@ -423,19 +465,49 @@ export default function VibeLoopWebFeedPage() {
     try {
       cid = localStorage.getItem('vl_guest_client_id') || 'guest';
     } catch {}
-    const [authRes, notifRes, feedRes] = await Promise.all([
-      fetch('/api/v1/auth', { cache: 'no-store' }).then((r) => r.json()),
-      fetch('/api/v1/notifications', { cache: 'no-store' }).then((r) => r.json()),
-      fetch(
-        `/api/v1/feed?mode=${mode}&q=${encodeURIComponent(search)}&clientId=${encodeURIComponent(cid)}`,
-        { cache: 'no-store' }
-      ).then((r) => r.json()),
-    ]);
-    setSession(authRes);
-    setSessionLoaded(true);
-    setUnreadCount(notifRes.unreadCount || 0);
+
+    // 1. Auth resolves independently and unblocks UI immediately
+    const authPromise = fetch('/api/v1/auth', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((authRes) => {
+        if (authRes && typeof authRes.authenticated === 'boolean') {
+          setSession(authRes);
+          setSessionLoaded(true);
+          try {
+            localStorage.setItem('vl_cached_session_v1', JSON.stringify(authRes));
+          } catch {}
+        }
+        return authRes;
+      })
+      .catch(() => {
+        setSessionLoaded(true);
+        return null;
+      });
+
+    // 2. Notifications resolve independently in background
+    fetch('/api/v1/notifications', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((notifRes) => {
+        if (notifRes) setUnreadCount(notifRes.unreadCount || 0);
+      })
+      .catch(() => {});
+
+    // 3. Feed resolves independently and updates video stage as soon as ready
+    const feedRes = await fetch(
+      `/api/v1/feed?mode=${mode}&q=${encodeURIComponent(search)}&clientId=${encodeURIComponent(cid)}`,
+      { cache: 'no-store' }
+    )
+      .then((r) => r.json())
+      .catch(() => ({ items: [] }));
+
+    await authPromise;
     const loadedVideos = feedRes.items || [];
     setVideos(loadedVideos);
+    if (mode === 'for_you' && !search && loadedVideos.length > 0) {
+      try {
+        localStorage.setItem('vl_cached_feed_v1', JSON.stringify(loadedVideos.slice(0, 18)));
+      } catch {}
+    }
 
     // Keep the currently playing video pinned when posting comments, liking, or sharing!
     if (pinnedId && loadedVideos.length > 0) {
@@ -4577,29 +4649,49 @@ export default function VibeLoopWebFeedPage() {
           </Link>
         </div>
 
-        {/* Search Input */}
-        <div className="vl-search" style={{ flex: 1, maxWidth: 380, position: 'relative' }}>
+        {/* Amazon / eBay Predictive Cross-Platform Search Input (Products, Bazaar Companies, Creators & Videos) */}
+        <div className="vl-search" style={{ flex: 1, maxWidth: 460, position: 'relative' }}>
           <input
             value={search}
+            onFocus={() => setGlobalSearchOpen(true)}
+            onBlur={() => setTimeout(() => setGlobalSearchOpen(false), 180)}
             onChange={(e) => {
+              const val = e.target.value;
               setActiveIndex(0);
-              setSearch(e.target.value);
+              setSearch(val);
+              setGlobalSearchOpen(true);
+              if (vlView === 'market' && typeof window !== 'undefined') {
+                window.dispatchEvent(
+                  new CustomEvent('vl:market-quick-search', { detail: { query: val } })
+                );
+              }
             }}
-            placeholder="Search creators, topics, or #hashtags..."
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setGlobalSearchOpen(false);
+            }}
+            placeholder='Type first letters (e.g. "dji", "son", "mic", "@maya") for products, companies & videos…'
             style={{
               width: '100%',
               padding: '9px 34px 9px 16px',
               borderRadius: 999,
-              border: '1px solid #34394C',
+              border: globalSearchOpen ? '1.5px solid #10B981' : '1px solid #34394C',
               background: '#1C2030',
               color: '#FAFAFA',
               fontSize: 13,
               boxSizing: 'border-box',
+              outline: 'none',
             }}
           />
           {search && (
             <button
-              onClick={() => setSearch('')}
+              onClick={() => {
+                setSearch('');
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('vl:market-quick-search', { detail: { query: '' } })
+                  );
+                }
+              }}
               style={{
                 position: 'absolute',
                 right: 10,
@@ -4615,6 +4707,248 @@ export default function VibeLoopWebFeedPage() {
               ✕
             </button>
           )}
+
+          {globalSearchOpen && (() => {
+            const q = search.trim().toLowerCase();
+            const tokens = q.split(/\s+/).filter(Boolean);
+            const matchTokens = (haystack: string) => {
+              if (!tokens.length) return true;
+              const low = haystack.toLowerCase();
+              return tokens.every((t) => low.includes(t));
+            };
+
+            const matchedProducts = (q
+              ? globalMarketItems.filter((p) =>
+                  matchTokens(`${p.title || ''} ${p.brand || ''} ${p.category || ''} ${p.sku || ''} ${p.specs || ''}`)
+                )
+              : globalMarketItems.slice(0, 4)
+            ).slice(0, 5);
+
+            const matchedCompanies = (q
+              ? globalMarketCompanies.filter((c) =>
+                  matchTokens(`${c.name || ''} ${c.catName || ''} ${c.products || ''}`)
+                )
+              : globalMarketCompanies.slice(0, 3)
+            ).slice(0, 4);
+
+            const matchedVideos = (q
+              ? videos.filter((v) =>
+                  matchTokens(`${v.creatorUsername || ''} ${v.creatorDisplayName || ''} ${v.caption || ''}`)
+                )
+              : videos.slice(0, 3)
+            ).slice(0, 4);
+
+            return (
+              <div
+                onMouseDown={(e) => e.preventDefault()}
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 8px)',
+                  left: 0,
+                  right: 0,
+                  minWidth: 420,
+                  zIndex: 999,
+                  borderRadius: 16,
+                  background: '#131826',
+                  border: '1px solid #34394C',
+                  boxShadow: '0 24px 64px rgba(0, 0, 0, 0.82)',
+                  padding: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  maxHeight: 480,
+                  overflowY: 'auto',
+                }}
+              >
+                {/* 1. Market Products Match */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: '#34D399', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      🛍️ VL Market Products &amp; Studio Gear
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVlView('market');
+                        setGlobalSearchOpen(false);
+                        setTimeout(() => {
+                          window.dispatchEvent(
+                            new CustomEvent('vl:market-quick-search', { detail: { query: search } })
+                          );
+                        }, 40);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#38BDF8',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Search All in VL Market →
+                    </button>
+                  </div>
+                  {matchedProducts.length === 0 ? (
+                    <div style={{ fontSize: 11.5, color: '#94A3B8', padding: '4px 0' }}>
+                      No product matches for &ldquo;{search}&rdquo;
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {matchedProducts.map((prod) => (
+                        <div
+                          key={prod.id}
+                          onClick={() => {
+                            setVlView('market');
+                            setGlobalSearchOpen(false);
+                            setTimeout(() => {
+                              window.dispatchEvent(
+                                new CustomEvent('vl:market-quick-search', {
+                                  detail: {
+                                    query: prod.title,
+                                    productId: prod.id,
+                                    productTitle: prod.title,
+                                  },
+                                })
+                              );
+                            }, 50);
+                          }}
+                          style={{
+                            padding: '7px 10px',
+                            borderRadius: 10,
+                            background: '#1A2033',
+                            border: '1px solid #262E45',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                            <img
+                              src={prod.imageUrl}
+                              alt={prod.title}
+                              style={{ width: 32, height: 32, borderRadius: 7, objectFit: 'cover', flexShrink: 0 }}
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  color: '#F8FAFC',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {prod.title}
+                              </div>
+                              <div style={{ fontSize: 10.5, color: '#94A3B8' }}>
+                                {prod.brand} · {prod.category}
+                              </div>
+                            </div>
+                          </div>
+                          <span style={{ fontSize: 12.5, fontWeight: 900, color: '#34D399', flexShrink: 0 }}>
+                            ${Number(prod.priceUsd || 0).toFixed(0)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Bazaar Connected Companies */}
+                {matchedCompanies.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 10.5, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
+                      🏢 Bazaar Connected Companies
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {matchedCompanies.map((comp) => (
+                        <button
+                          key={comp.id}
+                          type="button"
+                          onClick={() => {
+                            setVlView('market');
+                            setGlobalSearchOpen(false);
+                            setTimeout(() => {
+                              window.dispatchEvent(
+                                new CustomEvent('vl:market-quick-search', {
+                                  detail: { query: '', companyId: comp.id },
+                                })
+                              );
+                            }, 50);
+                          }}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            background: 'rgba(56, 189, 248, 0.12)',
+                            color: '#7DD3FC',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          🏢 {comp.name} →
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Matching Creator Broadcasts & Videos */}
+                {matchedVideos.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 10.5, fontWeight: 800, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
+                      🎬 Matching Creator Broadcasts &amp; Clips
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {matchedVideos.map((vid) => (
+                        <div
+                          key={vid.id}
+                          onClick={() => {
+                            const idx = videos.findIndex((x) => x.id === vid.id);
+                            if (idx >= 0) setActiveIndex(idx);
+                            setVlView('for_you');
+                            setGlobalSearchOpen(false);
+                          }}
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: 9,
+                            background: '#1A2033',
+                            border: '1px solid #262E45',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              color: '#E2E8F0',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            @{vid.creatorUsername} · {vid.caption}
+                          </span>
+                          <span style={{ fontSize: 10.5, fontWeight: 800, color: '#A78BFA', flexShrink: 0 }}>
+                            ▶ Play
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Consumer Right Actions */}
@@ -4788,6 +5122,9 @@ export default function VibeLoopWebFeedPage() {
                 data-vl-header-logout="true"
                 title="Log out and return to VibeLoop Suite"
                 onClick={async () => {
+                  try {
+                    localStorage.removeItem('vl_cached_session_v1');
+                  } catch {}
                   await fetch('/api/v1/auth', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -7829,23 +8166,25 @@ export default function VibeLoopWebFeedPage() {
       {/* ================================================================= */}
       {/* CREATOR VIDEO UPLOAD & CAMERA STUDIO MODAL                        */}
       {/* ================================================================= */}
-      <CreateFlowModal
-        open={showStudio}
-        initialDraftId={studioDraftId}
-        replyToComment={studioReplyComment}
-        onClose={closeStudioModal}
-        onPublished={async (bMode) => {
-          await loadAll(false);
-          setActiveIndex(0);
-          notify(
-            bMode === 'tv_broadcast'
-              ? '📺 TV Broadcast published live in Widescreen 16:9!'
-              : 'Video published live to the feed!'
-          );
-        }}
-        onAuditionTrack={auditionSoundTrack}
-        notify={notify}
-      />
+      {showStudio && (
+        <CreateFlowModal
+          open={showStudio}
+          initialDraftId={studioDraftId}
+          replyToComment={studioReplyComment}
+          onClose={closeStudioModal}
+          onPublished={async (bMode) => {
+            await loadAll(false);
+            setActiveIndex(0);
+            notify(
+              bMode === 'tv_broadcast'
+                ? '📺 TV Broadcast published live in Widescreen 16:9!'
+                : 'Video published live to the feed!'
+            );
+          }}
+          onAuditionTrack={auditionSoundTrack}
+          notify={notify}
+        />
+      )}
 
       {/* ================================================================= */}
       {/* STEP 4A: ⚙ DISPLAY & PLAYBACK SETTINGS SHEET (VIEWER PLAYER ONLY) */}
@@ -10518,18 +10857,22 @@ export default function VibeLoopWebFeedPage() {
         );
       })()}
 
-      <SocialVideoPublisherModal
-        context={socialPublisherCtx}
-        onClose={() => setSocialPublisherCtx(null)}
-        onNotify={notify}
-      />
+      {socialPublisherCtx && (
+        <SocialVideoPublisherModal
+          context={socialPublisherCtx}
+          onClose={() => setSocialPublisherCtx(null)}
+          onNotify={notify}
+        />
+      )}
 
-      <EmailInviteModal
-        open={Boolean(emailInvitePreset)}
-        preset={emailInvitePreset}
-        onClose={() => setEmailInvitePreset(null)}
-        onNotify={notify}
-      />
+      {Boolean(emailInvitePreset) && (
+        <EmailInviteModal
+          open={Boolean(emailInvitePreset)}
+          preset={emailInvitePreset}
+          onClose={() => setEmailInvitePreset(null)}
+          onNotify={notify}
+        />
+      )}
 
       {/* Report Modal */}
       {showReport && current && (

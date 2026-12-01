@@ -129,6 +129,14 @@ export default function AuthPortalPage() {
       }
       try {
         sessionStorage.setItem('vl_entered_realm', '1');
+        localStorage.setItem(
+          'vl_cached_session_v1',
+          JSON.stringify({
+            authenticated: true,
+            user: data.user || null,
+            profile: data.profile || null,
+          })
+        );
       } catch {}
       window.location.href = data.user?.role === 'admin' ? '/admin' : nextDestination || '/';
       return;
@@ -160,6 +168,14 @@ export default function AuthPortalPage() {
       if (data.authenticated) {
         try {
           sessionStorage.setItem('vl_entered_realm', '1');
+          localStorage.setItem(
+            'vl_cached_session_v1',
+            JSON.stringify({
+              authenticated: true,
+              user: data.user || null,
+              profile: data.profile || null,
+            })
+          );
         } catch {}
         window.location.href = nextDestination && nextDestination !== '/' ? nextDestination : '/';
         return;

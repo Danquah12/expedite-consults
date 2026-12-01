@@ -281,6 +281,14 @@ export default function VibeLoopSuitePage() {
       }
       try {
         sessionStorage.setItem('vl_entered_realm', '1');
+        localStorage.setItem(
+          'vl_cached_session_v1',
+          JSON.stringify({
+            authenticated: true,
+            user: out.user || null,
+            profile: out.profile || null,
+          })
+        );
       } catch {}
       setShowAuthModal(false);
       notify('✅ Signed in! Entering the VibeLoop Realm…');
