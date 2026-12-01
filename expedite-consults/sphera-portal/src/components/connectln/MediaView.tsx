@@ -471,7 +471,7 @@ export function MediaView({
         {[
           { id: 'all', label: '🌐 All Enclave Media', targetId: '' },
           { id: 'cyber', label: '🛡️ Cybersecurity (SOC, Red Team, Cloud, OT)', targetId: 'vid_cyber_soc_redteam_dfir' },
-          { id: 'ignored', label: '🛠️ Professions LinkedIn Ignored (500kV Lineman, Elevator, CDL)', targetId: 'vid_ignored_lineman_elevator_cdl' },
+          { id: 'ignored', label: '🛠️ Essential & Skilled Trades (500kV Lineman, Elevator, CDL)', targetId: 'vid_ignored_lineman_elevator_cdl' },
           { id: 'veterans', label: '🎖️ Veterans & DoD SkillBridge (MOS 17C, 88M, 12P, VetFran)', targetId: 'vid_veterans_skillbridge_sdvosb' },
           { id: 'clinical', label: '🏥 Clinical Pharmacy, Doctors & ICU Nursing', targetId: 'vid_pharmacy_stewardship' },
         ].map((pill) => (

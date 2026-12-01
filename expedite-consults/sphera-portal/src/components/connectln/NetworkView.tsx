@@ -119,7 +119,7 @@ interface NetworkViewProps {
 
 export function getEnclaveCapabilityFilters(enclaveId?: string) {
   const sharedCrossPills = [
-    { id: 'Professions LinkedIn Ignored', label: 'Professions LinkedIn Ignored (CDL, Lineman, Elevator, EVS)', icon: '🛠️' },
+    { id: 'Essential & Skilled Trades', label: 'Essential & Skilled Trades (CDL, Lineman, Elevator, EVS)', icon: '🛠️' },
     { id: 'Veterans & DoD SkillBridge', label: 'Veterans, SkillBridge & SDVOSB', icon: '🎖️' },
     { id: 'Cloud Security', label: 'Cybersecurity, SOC & Red Team', icon: '🛡️' },
   ]
@@ -160,7 +160,7 @@ export function getEnclaveCapabilityFilters(enclaveId?: string) {
   }
   return [
     { id: 'All', label: 'All Capabilities', icon: '🌐' },
-    { id: 'Professions LinkedIn Ignored', label: 'Professions LinkedIn Ignored (CDL, Lineman, Elevator, EVS)', icon: '🛠️' },
+    { id: 'Essential & Skilled Trades', label: 'Essential & Skilled Trades (CDL, Lineman, Elevator, EVS)', icon: '🛠️' },
     { id: 'Veterans & DoD SkillBridge', label: 'Veterans, SkillBridge & SDVOSB', icon: '🎖️' },
     { id: 'Cloud Security', label: 'Cloud Security & Zero Trust', icon: '🛡️' },
     { id: 'Penetration Testing', label: 'Penetration Testing & Red Team', icon: '🎯' },
@@ -1107,6 +1107,7 @@ export function NetworkView({
     if (joined.includes(targetLower)) return true
 
     const aliasMap: Record<string, string[]> = {
+      'Essential & Skilled Trades': ['cdl', 'lineman', 'elevator', 'evs', 'welder', 'plumber', 'carpenter', 'electrician', 'mechanic', 'technician', 'handyman', 'hvac', 'mason', 'barber', 'trades'],
       'Professions LinkedIn Ignored': ['cdl', 'lineman', 'elevator', 'evs', 'welder', 'plumber', 'carpenter', 'electrician', 'mechanic', 'technician', 'handyman', 'hvac', 'mason', 'barber', 'trades'],
       'Veterans & DoD SkillBridge': ['veteran', 'skillbridge', 'sdvosb', 'dod', 'military', 'clearance', 'usmc', 'navy', 'army', 'air force'],
       'Cloud Security': ['cloud', 'security', 'zero trust', 'soc', 'red team', 'cyber', 'cissp', 'siem', 'rmf', 'cmmc'],

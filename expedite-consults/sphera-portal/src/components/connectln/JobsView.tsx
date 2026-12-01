@@ -80,7 +80,7 @@ function getEnclaveJobCategories(enclaveId?: string) {
       return [
         { id: 'All', label: 'All Live Openings', icon: '🌐' },
         { id: 'Cybersecurity', label: 'Cybersecurity (SOC, Pentest, Cloud, GRC, OT & CISO)', icon: '🛡️' },
-        { id: 'Professions LinkedIn Ignored', label: 'Professions LinkedIn Ignored (CDL, Lineman, Elevator, Arborist, EVS)', icon: '🛠️' },
+        { id: 'Professions LinkedIn Ignored', label: 'Essential & Skilled Trades (CDL, Lineman, Elevator, Arborist, EVS)', icon: '🛠️' },
         { id: 'Veterans & Military Transition', label: 'Veterans, DoD SkillBridge & SDVOSB', icon: '🎖️' },
         { id: 'Multi-Unit Franchise Ownership', label: 'Franchise Networks & VetFran Owners', icon: '🏪' },
         { id: 'Herbal, Botanical & Integrative Medicine', label: 'Herbal & Botanical Medicine (RH-AHG/ND)', icon: '🌿' },

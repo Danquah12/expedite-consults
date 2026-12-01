@@ -2316,9 +2316,9 @@ export const suggestedConnections: SuggestedConnection[] = [
     coverImage: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80',
     mutualConnections: 47,
     mutualName: 'Diego Alvarez, NABCEP',
-    capabilities: ['Professions LinkedIn Ignored', '500kV High-Voltage Lineman', 'IEEE 516 Live-Line Hot-Stick', 'Substation Transformer Banking'],
+    capabilities: ['Essential & Skilled Trades', '500kV High-Voltage Lineman', 'IEEE 516 Live-Line Hot-Stick', 'Substation Transformer Banking'],
     verifiedBadges: ['✓ IBEW Journeyman Lineman', '✓ OSHA 1910.269 Certified'],
-    circle: 'Professions LinkedIn Ignored — Essential Masters Guild',
+    circle: 'Essential & Skilled Trades — Essential Masters Guild',
     matchScore: 99,
     isConnected: false,
     isPending: false
@@ -2331,9 +2331,9 @@ export const suggestedConnections: SuggestedConnection[] = [
     coverImage: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=600&auto=format&fit=crop&q=80',
     mutualConnections: 41,
     mutualName: 'David Miller',
-    capabilities: ['Professions LinkedIn Ignored', 'NEIEP / IUEC Elevator Mechanic', 'ASME A17.1 Cat 1/5 Safety Tests', 'High-Rise Gearless Hoists'],
+    capabilities: ['Essential & Skilled Trades', 'NEIEP / IUEC Elevator Mechanic', 'ASME A17.1 Cat 1/5 Safety Tests', 'High-Rise Gearless Hoists'],
     verifiedBadges: ['✓ IUEC / NEIEP Mechanic', '✓ QEI Elevator Inspector'],
-    circle: 'Professions LinkedIn Ignored — Essential Masters Guild',
+    circle: 'Essential & Skilled Trades — Essential Masters Guild',
     matchScore: 99,
     isConnected: false,
     isPending: false
@@ -2346,9 +2346,9 @@ export const suggestedConnections: SuggestedConnection[] = [
     coverImage: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=600&auto=format&fit=crop&q=80',
     mutualConnections: 39,
     mutualName: 'Marcus Miller, ASE Master',
-    capabilities: ['Professions LinkedIn Ignored', 'CDL Class A Heavy-Haul & HazMat', '75-Ton Rotator Tow Recovery', 'DOT Superload Bridge Permits'],
+    capabilities: ['Essential & Skilled Trades', 'CDL Class A Heavy-Haul & HazMat', '75-Ton Rotator Tow Recovery', 'DOT Superload Bridge Permits'],
     verifiedBadges: ['✓ CDL Class A (H/N/T/X)', '✓ WreckMaster Level 8/9'],
-    circle: 'Professions LinkedIn Ignored — Essential Masters Guild',
+    circle: 'Essential & Skilled Trades — Essential Masters Guild',
     matchScore: 99,
     isConnected: false,
     isPending: false
@@ -2361,9 +2361,9 @@ export const suggestedConnections: SuggestedConnection[] = [
     coverImage: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600&auto=format&fit=crop&q=80',
     mutualConnections: 33,
     mutualName: 'Cole Hawkins',
-    capabilities: ['Professions LinkedIn Ignored', 'ISA Certified Crane Arborist', 'USCG Commercial Fishing Captain', 'SPRAT/IRATA Rope Access'],
+    capabilities: ['Essential & Skilled Trades', 'ISA Certified Crane Arborist', 'USCG Commercial Fishing Captain', 'SPRAT/IRATA Rope Access'],
     verifiedBadges: ['✓ ISA Certified Arborist', '✓ USCG 200-Ton Master'],
-    circle: 'Professions LinkedIn Ignored — Essential Masters Guild',
+    circle: 'Essential & Skilled Trades — Essential Masters Guild',
     matchScore: 98,
     isConnected: false,
     isPending: false
@@ -2376,9 +2376,9 @@ export const suggestedConnections: SuggestedConnection[] = [
     coverImage: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=600&auto=format&fit=crop&q=80',
     mutualConnections: 44,
     mutualName: 'Evelyn Boateng, RN',
-    capabilities: ['Professions LinkedIn Ignored', 'Hospital EVS & OR Terminal Clean', 'UV-C Spore Bio-Decontamination', 'ATP RLU Infection Control'],
+    capabilities: ['Essential & Skilled Trades', 'Hospital EVS & OR Terminal Clean', 'UV-C Spore Bio-Decontamination', 'ATP RLU Infection Control'],
     verifiedBadges: ['✓ AHE CHEST & CSCT', '✓ OSHA Bloodborne Lead'],
-    circle: 'Professions LinkedIn Ignored — Essential Masters Guild',
+    circle: 'Essential & Skilled Trades — Essential Masters Guild',
     matchScore: 98,
     isConnected: false,
     isPending: false
@@ -2678,7 +2678,7 @@ export const initialConnectedMembers: ConnectedMember[] = [
     avatar: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=200&auto=format&fit=crop&q=80',
     coverImage: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80',
     connectedSince: 'Connected 1 week ago',
-    capabilities: ['Professions LinkedIn Ignored', '500kV High-Voltage Lineman', 'Storm Restoration & Substations'],
+    capabilities: ['Essential & Skilled Trades', '500kV High-Voltage Lineman', 'Storm Restoration & Substations'],
     verifiedBadges: ['✓ IBEW Journeyman', '✓ OSHA 1910.269'],
     mutualCount: 47,
     isOnline: true,
@@ -2693,7 +2693,7 @@ export const initialConnectedMembers: ConnectedMember[] = [
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80',
     coverImage: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=600&auto=format&fit=crop&q=80',
     connectedSince: 'Connected 1 week ago',
-    capabilities: ['Professions LinkedIn Ignored', 'NEIEP Elevator Constructor', 'ASME A17.1 Cat 1/5 Safety'],
+    capabilities: ['Essential & Skilled Trades', 'NEIEP Elevator Constructor', 'ASME A17.1 Cat 1/5 Safety'],
     verifiedBadges: ['✓ IUEC Mechanic', '✓ QEI Certified'],
     mutualCount: 41,
     isOnline: true,
@@ -2708,7 +2708,7 @@ export const initialConnectedMembers: ConnectedMember[] = [
     avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&auto=format&fit=crop&q=80',
     coverImage: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=600&auto=format&fit=crop&q=80',
     connectedSince: 'Connected 5 days ago',
-    capabilities: ['Professions LinkedIn Ignored', 'CDL Class A Heavy-Haul & HazMat', '75-Ton Rotator Recovery'],
+    capabilities: ['Essential & Skilled Trades', 'CDL Class A Heavy-Haul & HazMat', '75-Ton Rotator Recovery'],
     verifiedBadges: ['✓ CDL Class A (H/N/T/X)', '✓ 2.4M Safe Miles'],
     mutualCount: 39,
     isOnline: true,
@@ -2916,7 +2916,7 @@ export const followedTopicsData: FollowedTopicItem[] = [
   { id: 'topic_5', name: 'AppSec, DevSecOps & Platform Engineering', hashtag: '#DevSecOps', followersCount: '15 verified specialists', category: 'Cloud Infrastructure', capability: 'DevSecOps', isFollowing: true },
   { id: 'topic_6', name: 'SOC SIEM & DFIR Threat Hunting', hashtag: '#SOCThreatHunting', followersCount: '16 verified specialists', category: 'SOC & Incident Response', capability: 'SOC SIEM & Sigma Threat Hunting', isFollowing: true },
   { id: 'topic_7', name: 'OT / ICS / SCADA Critical Infrastructure', hashtag: '#OTSecurity', followersCount: '9 verified specialists', category: 'Industrial & Critical Infrastructure', capability: 'SCADA / OT Security', isFollowing: true },
-  { id: 'topic_8', name: 'Professions LinkedIn Ignored (CDL, Lineman, Elevator, EVS)', hashtag: '#EssentialTrades', followersCount: '28 verified specialists', category: 'Skilled & Essential Trades', capability: 'Professions LinkedIn Ignored', isFollowing: true },
+  { id: 'topic_8', name: 'Essential & Skilled Trades (CDL, Lineman, Elevator, EVS)', hashtag: '#EssentialTrades', followersCount: '28 verified specialists', category: 'Skilled & Essential Trades', capability: 'Essential & Skilled Trades', isFollowing: true },
   { id: 'topic_9', name: 'Veterans, DoD SkillBridge & SDVOSB', hashtag: '#SkillBridgeVeterans', followersCount: '3 verified specialists', category: 'Military Transition & Federal Contracting', capability: 'Veterans & DoD SkillBridge', isFollowing: true }
 ]
 
@@ -3464,7 +3464,7 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         logo: 'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=100&auto=format&fit=crop&q=80',
         industry: 'Heavy Equipment & Crane Rigging',
         followersCount: '11 verified ConnectLn specialists',
-        capabilities: ['Heavy Equipment', 'OSHA 30', 'Professions LinkedIn Ignored'],
+        capabilities: ['Heavy Equipment', 'OSHA 30', 'Essential & Skilled Trades'],
         jobOpeningsCount: 7,
         isFollowing: true
       },
@@ -3486,7 +3486,7 @@ export function getEnclaveCompanies(enclaveId?: string): CompanyNetworkItem[] {
         logo: 'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?w=100&auto=format&fit=crop&q=80',
         industry: 'Essential & Skilled Trades',
         followersCount: '28 verified ConnectLn specialists',
-        capabilities: ['Professions LinkedIn Ignored', 'Veterans & DoD SkillBridge', 'OSHA 30'],
+        capabilities: ['Essential & Skilled Trades', 'Veterans & DoD SkillBridge', 'OSHA 30'],
         jobOpeningsCount: 14,
         isFollowing: true
       }
@@ -3570,7 +3570,7 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'Enforcing Job-Site Safety Standards, 1926 Subpart M & Worker Health',
         logo: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=100&auto=format&fit=crop&q=80',
         type: 'Federal Agency',
-        capabilities: ['OSHA 30', 'Commercial Buildouts', 'Timber Framing', 'Professions LinkedIn Ignored'],
+        capabilities: ['OSHA 30', 'Commercial Buildouts', 'Timber Framing', 'Essential & Skilled Trades'],
         membersCount: '20 verified ConnectLn specialists',
         isFollowing: true
       },
@@ -3600,7 +3600,7 @@ export function getEnclaveOrganizations(enclaveId?: string): OrganizationNetwork
         tagline: 'National Accreditation for Mobile/Tower Crane Operators, Riggers & Heavy Equipment',
         logo: 'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=100&auto=format&fit=crop&q=80',
         type: 'Credentialing & Standards Body',
-        capabilities: ['Heavy Equipment', 'OSHA 30', 'Professions LinkedIn Ignored'],
+        capabilities: ['Heavy Equipment', 'OSHA 30', 'Essential & Skilled Trades'],
         membersCount: '11 verified ConnectLn specialists',
         isFollowing: true
       },
@@ -3748,7 +3748,7 @@ export function getEnclaveCircles(enclaveId?: string): ProfessionalCircleItem[] 
         name: 'Essential Skilled Trades, Veterans & Cyber-Infrastructure Mesh',
         icon: '🛠️',
         description: 'CDL fleet drivers, high-voltage linemen, elevator mechanics, SkillBridge veterans, and critical-infrastructure SOC defenders.',
-        primaryCapability: 'Professions LinkedIn Ignored',
+        primaryCapability: 'Essential & Skilled Trades',
         membersCount: '28 verified specialists',
         recentActivity: 'Active 15m ago · 31 field dispatch & ticket updates',
         isJoined: true
@@ -3888,11 +3888,11 @@ export function getEnclaveTopics(enclaveId?: string): FollowedTopicItem[] {
       },
       {
         id: 'top_tc_7',
-        name: 'Professions LinkedIn Ignored (CDL, Lineman, Elevator, EVS)',
+        name: 'Essential & Skilled Trades (CDL, Lineman, Elevator, EVS)',
         hashtag: '#EssentialTrades',
         followersCount: '28 verified specialists',
         category: 'Skilled & Essential Field Trades',
-        capability: 'Professions LinkedIn Ignored',
+        capability: 'Essential & Skilled Trades',
         isFollowing: true
       },
       {
