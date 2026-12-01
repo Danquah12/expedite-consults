@@ -80,7 +80,7 @@ export function ProcurementRFPView({
           {/* 4 Financial Metric Tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 space-y-1">
-              <span className="text-zinc-400 text-[10px] font-mono uppercase">Annual ConnectIn Spend</span>
+              <span className="text-zinc-400 text-[10px] font-mono uppercase">Annual ConnectLn Spend</span>
               <p className="text-xl font-black text-emerald-600 dark:text-emerald-400">{procurement.annualSpend}</p>
               <span className="text-[10px] text-zinc-400">All Enterprise Licenses</span>
             </div>

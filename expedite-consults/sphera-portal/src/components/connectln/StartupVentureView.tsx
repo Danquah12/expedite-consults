@@ -60,7 +60,7 @@ export function StartupVentureView({ currentUser }: StartupVentureViewProps) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-semibold text-[#0A66C2] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 w-fit">
-              <Rocket className="h-3.5 w-3.5 text-[#0A66C2]" /> ConnectIn Startups &amp; Ventures
+              <Rocket className="h-3.5 w-3.5 text-[#0A66C2]" /> ConnectLn Startups &amp; Ventures
             </span>
             <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
               High-Growth Ventures &amp; Direct Founder Connect

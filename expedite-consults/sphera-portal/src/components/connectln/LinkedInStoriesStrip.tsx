@@ -112,11 +112,11 @@ const INITIAL_LINKEDIN_STORIES: LinkedInStoryItem[] = [
   {
     id: 'story_ignored_lineman_elevator_cdl',
     authorName: 'Essential Masters Guild (IBEW · IUEC · CDL Class A)',
-    authorHeadline: 'Professions LinkedIn Ignored · 500kV Linemen, Elevator Mechanics & Heavy-Haul Drivers',
+    authorHeadline: 'Essential & Skilled Trades · 500kV Linemen, Elevator Mechanics & Heavy-Haul Drivers',
     authorAvatar: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=400&auto=format&fit=crop&q=80',
     badgeText: 'ESSENTIAL MASTERS',
     cardStyle: 'field_action',
-    title: 'Professions LinkedIn Ignored: 500kV Storm Linemen, High-Rise Elevator Constructors & 19-Axle CDL Heavy-Haul',
+    title: 'Essential & Skilled Trades: 500kV Storm Linemen, High-Rise Elevator Constructors & 19-Axle CDL Heavy-Haul',
     subtitle: 'Verified Field Proof-of-Work · $115K–$245K Essential Careers',
     imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1000&auto=format&fit=crop&q=80',
     youtubeId: 'zu6p3_df20A',
@@ -439,7 +439,7 @@ export function LinkedInStoriesStrip({
           { id: 'my_profession', label: `🎯 ${profLabel} Reels` },
           { id: 'all', label: '🌐 All Live Reels' },
           { id: 'cyber', label: '🛡️ Cybersecurity & Red Team' },
-          { id: 'ignored', label: '🛠️ Professions LinkedIn Ignored' },
+          { id: 'ignored', label: '🛠️ Essential & Skilled Trades' },
           { id: 'veterans', label: '🎖️ Veterans & SkillBridge' },
           { id: 'clinical_trades', label: '🏥 Clinical, Legal & Trades' },
         ].map((pill) => (
@@ -758,7 +758,7 @@ export function LinkedInStoriesStrip({
 
             <form onSubmit={handleCreateStory} className="space-y-3">
               <div className="space-y-1">
-                <label className="font-bold text-zinc-700 dark:text-zinc-300">LinkedIn Visual Format</label>
+                <label className="font-bold text-zinc-700 dark:text-zinc-300">ConnectLn Visual Format</label>
                 <select
                   value={newStoryStyle}
                   onChange={(e) => setNewStoryStyle(e.target.value as any)}

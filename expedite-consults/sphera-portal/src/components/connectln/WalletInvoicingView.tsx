@@ -42,7 +42,7 @@ export function WalletInvoicingView({
     e.preventDefault()
     if (!invoiceClient || !invoiceAmount) return
 
-    setInvoiceSuccessMsg(`✓ Invoice for ${invoiceAmount} sent to ${invoiceClient}! Funds will be held in ConnectIn Institutional Escrow upon client acceptance.`)
+    setInvoiceSuccessMsg(`✓ Invoice for ${invoiceAmount} sent to ${invoiceClient}! Funds will be held in ConnectLn Institutional Escrow upon client acceptance.`)
     setIsCreatingInvoice(false)
     setInvoiceClient("")
     setInvoiceAmount("")
@@ -56,7 +56,7 @@ export function WalletInvoicingView({
         <div className="space-y-1">
           <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5 w-fit">
             <CreditCard className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            ConnectIn Payments &amp; Invoicing
+            ConnectLn Payments &amp; Invoicing
           </span>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
             Professional Payments, Invoicing &amp; Payouts

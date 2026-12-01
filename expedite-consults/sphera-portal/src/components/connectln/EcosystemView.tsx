@@ -114,7 +114,7 @@ export function EcosystemView({
             <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-semibold text-[#0A66C2] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5">
                 <Grid3X3 className="h-3.5 w-3.5 text-[#0A66C2]" />
-                ConnectIn Platform Ecosystem &amp; Developer Hub
+                ConnectLn Platform Ecosystem &amp; Developer Hub
               </span>
               <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                 137 Apps &middot; Verified Partner Integrations
@@ -208,7 +208,7 @@ export function EcosystemView({
           <div className="space-y-3">
             <h4 className="font-bold text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
               <Download className="h-5 w-5 text-indigo-600" />
-              <span>Official ConnectIn Client SDKs</span>
+              <span>Official ConnectLn Client SDKs</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -534,7 +534,7 @@ export function EcosystemView({
                 Ecosystem Application Marketplace &amp; App Hub
               </h3>
               <p className="text-xs sm:text-sm text-teal-100 max-w-xl">
-                Install one-click extensions, automated compliance bots, and real-time intelligence feeds into your ConnectIn workspace.
+                Install one-click extensions, automated compliance bots, and real-time intelligence feeds into your ConnectLn workspace.
               </p>
             </div>
 

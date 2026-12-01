@@ -1868,7 +1868,7 @@ export function LearningView({
                 ? "Prepare for ABOS Orthopedic Surgery, AACN CCRN, and ENA TNCC credentials with timed clinical practice simulations."
                 : user.professionEnclave === 'automotive_mechanics'
                 ? "Prepare for ASE Master Automobile Technician (A1–A8), L1 Advanced Engine, and L3 EV credentials with domain practice questions."
-                : "Prepare for CISSP, AWS Certified Security, and OSCP with timed practice simulations, domain weighting breakdowns, and official certification add-ons to your ConnectIn profile."}
+                : "Prepare for CISSP, AWS Certified Security, and OSCP with timed practice simulations, domain weighting breakdowns, and official certification add-ons to your ConnectLn profile."}
             </p>
           </div>
 
@@ -2124,7 +2124,7 @@ export function LearningView({
                 Spatial Academies, 9:16 Vertical Reels Studio &amp; MITRE Sandbox
               </h2>
               <p className="text-xs text-zinc-300 max-w-2xl">
-                Browse 22 progressive spatial academies, vertical 9:16 HD Reels Studio with 1-click MP4 export, MITRE ATT&amp;CK terminal sandboxes, and Dr. Kwesi Asiedu&apos;s Doctoral White Paper directly inside ConnectIn.
+                Browse 22 progressive spatial academies, vertical 9:16 HD Reels Studio with 1-click MP4 export, MITRE ATT&amp;CK terminal sandboxes, and Dr. Kwesi Asiedu&apos;s Doctoral White Paper directly inside ConnectLn.
               </p>
             </div>
 

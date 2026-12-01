@@ -74,7 +74,7 @@ export function LabsView({
         <div className="space-y-1">
           <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-semibold text-[#0A66C2] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 w-fit">
             <Cpu className="h-3.5 w-3.5 text-[#0A66C2]" />
-            ConnectIn Interactive Hands-on Labs &amp; Sandboxes
+            ConnectLn Interactive Hands-on Labs &amp; Sandboxes
           </span>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
             Interactive Practice Labs &amp; Sandboxes

@@ -55,7 +55,7 @@ export function ProfessionalIDModal({
             </span>
             <div>
               <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                <span>ConnectIn Verified Member ID</span>
+                <span>ConnectLn Verified Member ID</span>
                 <ShieldCheck className="h-4 w-4 text-[#0A66C2]" />
               </h3>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Shareable Digital Professional Card</p>

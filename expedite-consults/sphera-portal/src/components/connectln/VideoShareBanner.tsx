@@ -122,7 +122,7 @@ export function VideoShareBanner({
     }
   }, [])
 
-  const resolvedAuthor = authorName || userName || "ConnectIn Member"
+  const resolvedAuthor = authorName || userName || "ConnectLn Member"
   const candidateAvatar = avatarUrl || userAvatar
   const resolvedAvatar =
     candidateAvatar && !isDefaultPlaceholderAvatar(candidateAvatar) && !isForeignPersonaAvatar(candidateAvatar, { name: resolvedAuthor })

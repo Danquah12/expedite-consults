@@ -8,7 +8,7 @@ import { ConnectLnNavbar } from "@/components/connectln/ConnectLnNavbar"
 import { ConnectLn360LeftRail } from "@/components/connectln/ConnectLn360LeftRail"
 import { MeetingReminders } from "@/components/connectln/MeetingReminders"
 import { ConnectLnIncomingCallBanner } from "@/components/connectln/ConnectLnIncomingCallBanner"
-import { ConnectLnPhoneVerificationGate } from "@/components/connectln/ConnectLnPhoneVerificationGate"
+const ConnectLnPhoneVerificationGate = dynamic(() => import("@/components/connectln/ConnectLnPhoneVerificationGate").then((m) => m.ConnectLnPhoneVerificationGate), { ssr: false })
 import {
   ConnectLnWhatsAppCallModal,
   getMyLinkedConnectLnPhone,
@@ -26,7 +26,7 @@ const tabLoadingFallback = (label: string) => () => (
   </div>
 )
 
-import { ConnectLn360UniverseAppView } from "@/components/connectln/ConnectLn360UniverseAppView"
+const ConnectLn360UniverseAppView = dynamic(() => import("@/components/connectln/ConnectLn360UniverseAppView").then((m) => m.ConnectLn360UniverseAppView), { ssr: false, loading: tabLoadingFallback("ConnectLn 360 Universe") })
 const ConnectLnSovereignSuiteHub = dynamic(() => import("@/components/connectln/ConnectLnSovereignSuiteHub").then((m) => m.ConnectLnSovereignSuiteHub), { ssr: false })
 const ConnectLnPortalRequestSection = dynamic(() => import("@/components/connectln/ConnectLnPortalRequestSection").then((m) => m.ConnectLnPortalRequestSection), { ssr: false })
 const ConnectLnStagedVideoModal = dynamic(() => import("@/components/connectln/ConnectLnStagedVideoModal").then((m) => m.ConnectLnStagedVideoModal), { ssr: false })
@@ -76,7 +76,6 @@ const AdminIAMConsoleView = dynamic(() => import("@/components/connectln/AdminIA
 const ConnectInAuthModal = dynamic(() => import("@/components/connectln/ConnectInAuthModal").then((m) => m.ConnectInAuthModal), { ssr: false })
 const ConnectInAnalyticsModal = dynamic(() => import("@/components/connectln/ConnectInAnalyticsModal").then((m) => m.ConnectInAnalyticsModal), { ssr: false })
 import { ConnectInVideoWheel } from "@/components/connectln/ConnectInVideoWheel"
-import { SkilledTradesLearnByDoingSection } from "@/components/connectln/SkilledTradesLearnByDoingSection"
 const ConnectInVideoGuideModal = dynamic(() => import("@/components/connectln/ConnectInVideoGuideModal").then((m) => m.ConnectInVideoGuideModal), { ssr: false })
 const VeteransAndFranchiseNetworksView = dynamic(() => import("@/components/connectln/VeteransAndFranchiseNetworksView").then((m) => m.VeteransAndFranchiseNetworksView), { ssr: false, loading: tabLoadingFallback("Veterans & Franchise Network") })
 const WorkAndBusinessHubView = dynamic(() => import("@/components/connectln/WorkAndBusinessHubView").then((m) => m.WorkAndBusinessHubView), { ssr: false, loading: tabLoadingFallback("Work & Business Hub") })
@@ -148,7 +147,6 @@ import {
 } from "@/lib/connectin-profession-feed"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
 import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
-import { LiveHarvestedMediaShowcase } from "@/components/connectln/LiveHarvestedMediaShowcase"
 import {
   loadStoredHarvestedItems,
   saveStoredHarvestedItems,
@@ -1904,12 +1902,12 @@ export default function ConnectLnPage() {
                 id: uniqueId,
                 name: u.name,
                 email: u.email || "",
-                headline: u.headline || `${u.profession || "Specialist"} · ConnectIn Verified Network`,
+                headline: u.headline || `${u.profession || "Specialist"} · ConnectLn Verified Network`,
                 avatar: cleanAvatar,
                 mutualConnections: 14,
                 capabilities: userSkills.slice(0, 4).map(String),
                 verifiedBadges: [enclaveBadge, "✓ 2FA Active"],
-                circle: enclave ? `${enclave.icon} ${enclave.name}` : "ConnectIn Verified Network",
+                circle: enclave ? `${enclave.icon} ${enclave.name}` : "ConnectLn Verified Network",
                 matchScore: 96,
                 isConnected: false,
                 isPending: false
@@ -1993,7 +1991,7 @@ export default function ConnectLnPage() {
         memberInput.role ||
         matchedSuggested?.headline ||
         matchedDir?.headline ||
-        "Verified Specialist · ConnectIn Network"
+        "Verified Specialist · ConnectLn Network"
       )
 
       const rawCapabilities: string[] = (
@@ -2044,7 +2042,7 @@ export default function ConnectLnPage() {
           endorsers:
             typeof item === "object" && Array.isArray(item?.endorsers)
               ? item.endorsers
-              : ["Verified Peer Network", "ConnectIn Guild"]
+              : ["Verified Peer Network", "ConnectLn Guild"]
         }
       })
 
@@ -2054,7 +2052,7 @@ export default function ConnectLnPage() {
         matchedDir?.organization ||
         (rawHeadline.includes("@") ? rawHeadline.split("@")[1]?.split("·")[0]?.trim() : "") ||
         enclaveDef?.name ||
-        "ConnectIn Verified Enterprise"
+        "ConnectLn Verified Enterprise"
 
       const resolvedLocation =
         memberInput.location ||
@@ -2091,7 +2089,7 @@ export default function ConnectLnPage() {
         connectionsCount: memberInput.connectionsCount || matchedDir?.connectionsCount || baseDetected.connectionsCount || 640,
         about:
           memberInput.about ||
-          `${targetName} is a verified ${cleanProfessionTitle} operating in the ${enclaveDef?.name || baseDetected.professionCategory || "ConnectIn"} community on ConnectIn. "${rawHeadline}". Specializing in ${resolvedSkills.map((s) => s.name).slice(0, 4).join(", ")}.`,
+          `${targetName} is a verified ${cleanProfessionTitle} operating in the ${enclaveDef?.name || baseDetected.professionCategory || "ConnectLn"} community on ConnectLn. "${rawHeadline}". Specializing in ${resolvedSkills.map((s) => s.name).slice(0, 4).join(", ")}.`,
         skills: resolvedSkills,
         experience:
           Array.isArray(memberInput.experience) && memberInput.experience.length > 0
@@ -2130,7 +2128,7 @@ export default function ConnectLnPage() {
         })
       }
     } catch (err) {
-      console.error("[ConnectIn] Failed to inspect member workspace:", err)
+      console.error("[ConnectLn] Failed to inspect member workspace:", err)
     }
   }
 
@@ -2681,7 +2679,7 @@ export default function ConnectLnPage() {
             id: inspectedMember.id || `member_${normInput}`,
             name: inspectedMember.name,
             email: inspectedMember.email || "",
-            headline: inspectedMember.headline || "Verified Professional · ConnectIn Member",
+            headline: inspectedMember.headline || "Verified Professional · ConnectLn Member",
             avatar:
               inspectedMember.avatar ||
               `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(inspectedMember.name || "M")}&backgroundColor=0a66c2`,
@@ -2790,7 +2788,7 @@ export default function ConnectLnPage() {
     const newCert = {
       id: 'cert_' + Date.now(),
       title: certTitle,
-      issuer: 'ConnectIn Learning',
+      issuer: 'ConnectLn Learning',
       issuerLogo: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=100&auto=format&fit=crop&q=80',
       issueDate: `Issued ${new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`,
       credentialId: 'CIN-LEARN-' + Math.floor(100000 + Math.random() * 900000),
@@ -3938,43 +3936,8 @@ export default function ConnectLnPage() {
                 </div>
               )}
 
-              {/* Reconciled 3-Tab Video Partition Banner (Zero Duplicate Videos Across Home, Learn, and Media) */}
-              <div
-                id="home-skilled-trades-learn-by-doing"
-                data-testid="home-reconciled-video-directory-card"
-                className="scroll-mt-20 rounded-2xl border border-indigo-200 dark:border-indigo-900/50 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/80 dark:from-indigo-950/30 dark:via-zinc-900 dark:to-sky-950/30 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs"
-              >
-                <div className="space-y-0.5">
-                  <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
-                    🔄 Reconciled 3-Tab Video Architecture — 0 Shared Videos Across Tabs
-                  </p>
-                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <strong>Home</strong> hosts your Profession Spotlight &amp; Wheel videos · <strong>Learn</strong> hosts all 26 Step-by-Step Trade Lessons &amp; Accredited Courses · <strong>Media</strong> hosts 24h Broadcasts, Live Streams &amp; Podcasts.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('learning')
-                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }}
-                    className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-3.5 py-1.5 text-xs font-bold shadow-xs cursor-pointer"
-                  >
-                    🎓 Open Learn Tab Courses →
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('media')
-                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }}
-                    className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 text-zinc-800 dark:text-zinc-200 px-3.5 py-1.5 text-xs font-bold cursor-pointer"
-                  >
-                    📺 Open Media Broadcasts →
-                  </button>
-                </div>
-              </div>
+              {/* Scroll anchor for Trade Lessons quick jump */}
+              <div id="home-skilled-trades-learn-by-doing" className="scroll-mt-20" />
 
               {/* 4-Card Rounded LinkedIn Professional Stories, Framed Posters & Live Video Strip */}
               <LinkedInStoriesStrip

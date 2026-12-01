@@ -886,8 +886,8 @@ export function ProfileView({
       pic: profileSharePic,
       subtitle: user.headline || "",
     })
-    const headlineSnippet = user.headline || "ConnectIn Professional"
-    const shareText = `👋 Connect with ${user.name} on ConnectIn!\n\n🏛️ ${headlineSnippet}\n📍 ${user.location}\n\nView full verified portfolio & career experience:\n${profileUrl}`
+    const headlineSnippet = user.headline || "ConnectLn Professional"
+    const shareText = `👋 Connect with ${user.name} on ConnectLn!\n\n🏛️ ${headlineSnippet}\n📍 ${user.location}\n\nView full verified portfolio & career experience:\n${profileUrl}`
     return { origin, profileUrl, headlineSnippet, shareText }
   }
 
@@ -910,7 +910,7 @@ export function ProfileView({
 
   const handleShareToTwitter = () => {
     const { profileUrl, headlineSnippet } = getProfileSharePayload()
-    const text = `Connect with ${user.name} on ConnectIn (${headlineSnippet}):`
+    const text = `Connect with ${user.name} on ConnectLn (${headlineSnippet}):`
     const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(profileUrl)}`
     window.open(twitterUrl, "_blank", "width=600,height=500")
   }
@@ -935,7 +935,7 @@ export function ProfileView({
 
   const handleShareToEmail = () => {
     const { profileUrl, shareText } = getProfileSharePayload()
-    const subject = `Connect with ${user.name} on ConnectIn`
+    const subject = `Connect with ${user.name} on ConnectLn`
     window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareText)}`, "_blank")
   }
 
@@ -1286,7 +1286,7 @@ export function ProfileView({
         ...user,
         skills: [
           ...existingSkills,
-          { name: trimmed, endorsements: 0, endorsers: [`${enclaveInfo?.name || 'ConnectIn'} Master Board`] }
+          { name: trimmed, endorsements: 0, endorsers: [`${enclaveInfo?.name || 'ConnectLn'} Master Board`] }
         ]
       }
       persistWorkspaceUserProfile(updatedUser)
@@ -1809,7 +1809,7 @@ export function ProfileView({
             <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded-full px-3.5 py-1 text-xs sm:text-sm font-bold border flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/60 text-[#0A66C2] dark:text-sky-300 border-blue-200 dark:border-blue-800">
                 <span>{enclaveInfo?.icon || '🛡️'}</span>
-                <span>{enclaveInfo?.name || 'ConnectIn Professional Workspace'}</span>
+                <span>{enclaveInfo?.name || 'ConnectLn Professional Workspace'}</span>
               </span>
               <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                 ✓ Verified Professional
@@ -2939,7 +2939,7 @@ export function ProfileView({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="rounded-full bg-sky-500/20 px-3 py-0.5 text-xs font-bold text-sky-300 border border-sky-400/30 flex items-center gap-1.5 w-fit">
                       <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                      ConnectIn Intelligence Radar · {tfLabel}
+                      ConnectLn Intelligence Radar · {tfLabel}
                     </span>
                     <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 border border-emerald-400/30">
                       {enclaveInfo?.icon || '🛡️'} {enclaveInfo?.name || 'Verified Enclave'}
@@ -3935,7 +3935,7 @@ export function ProfileView({
                 category: (enclaveInfo?.shortName || 'Trades') as any,
                 endorsementsCount: baseEndorsements,
                 isVerified: true,
-                verifiedBy: `${enclaveInfo?.name || 'ConnectIn'} Master Board`,
+                verifiedBy: `${enclaveInfo?.name || 'ConnectLn'} Master Board`,
                 proficiencyLevel: 'Expert (Top 1%)' as const
               }
             })
@@ -3971,7 +3971,7 @@ export function ProfileView({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="rounded-full bg-blue-100 dark:bg-indigo-950/70 px-3 py-1 text-xs font-extrabold text-zinc-950 dark:text-indigo-200 border border-blue-300 dark:border-indigo-700 flex items-center gap-1.5 w-fit">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#0A66C2] dark:text-sky-400" />
-                    ConnectIn Verified Skill Passport · {enclaveInfo?.shortName || 'Trades'}
+                    ConnectLn Verified Skill Passport · {enclaveInfo?.shortName || 'Trades'}
                   </span>
                   <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-3 py-1 text-xs font-extrabold text-emerald-950 dark:text-emerald-200 border border-emerald-400 dark:border-emerald-700 flex items-center gap-1.5 w-fit">
                     <Briefcase className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
@@ -6383,7 +6383,7 @@ export function ProfileView({
                 <Check className="h-6 w-6" />
               </div>
               <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">Profile Updated Successfully!</h3>
-              <p className="text-xs text-zinc-500">Your updated identity and details have been synchronized across ConnectIn.</p>
+              <p className="text-xs text-zinc-500">Your updated identity and details have been synchronized across ConnectLn.</p>
             </div>
           ) : (
             <form onSubmit={handleSaveProfile} className="space-y-4 pt-2 text-xs">
@@ -7070,7 +7070,7 @@ export function ProfileView({
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-xs text-zinc-900 dark:text-zinc-100 truncate">{user.name}</p>
                 <p className="text-[11px] text-zinc-500 truncate">{user.headline}</p>
-                <p className="text-[10px] text-emerald-600 font-semibold mt-0.5">Verified ConnectIn Member</p>
+                <p className="text-[10px] text-emerald-600 font-semibold mt-0.5">Verified ConnectLn Member</p>
               </div>
             </div>
 

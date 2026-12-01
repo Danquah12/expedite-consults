@@ -480,7 +480,7 @@ export function LeftSidebarProfile({
       { id: 'careerorbit', label: '🪐 CareerOrbit Skill Passport', badge: 'Live Orbit', url: 'https://careerorbit-standalone.vercel.app' },
       { id: 'vibetok_dev', label: '🎥 Noctis Dev Masterclasses', badge: 'Live Hub', url: 'https://vibetok-learning-hub.vercel.app' },
       { id: 'labs', label: '🧪 Proof of Work Sandbox', badge: 'Sub-4ms' },
-      { id: 'code', label: '🧑‍💻 ConnectIn Code Repos', badge: '3 Repos' },
+      { id: 'code', label: '🧑‍💻 ConnectLn Code Repos', badge: '3 Repos' },
       { id: 'guilds', label: '⚡ Systems Architects Guild', badge: 'Active' },
       { id: 'wallet', label: '💳 Dev Pay & Invoicing', badge: '$9,430' },
       { id: 'accountsecurity', label: '🔐 Security & Passkeys', badge: 'FIDO2' }

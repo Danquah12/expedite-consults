@@ -87,7 +87,7 @@ export function ConnectInVideoGuideModal({
               </div>
               <div>
                 <DialogTitle className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                  <span>ConnectIn Masterclass & User Video Guide</span>
+                  <span>ConnectLn Masterclass & User Video Guide</span>
                   <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-300/40">
                     Interactive Tour
                   </span>
@@ -163,7 +163,7 @@ export function ConnectInVideoGuideModal({
                 <span>Hands-On Learning</span>
               </p>
               <p className="text-[10px] text-amber-800 dark:text-amber-300/80 leading-relaxed">
-                Click any chapter's action button below to instantly trigger that real feature in your ConnectIn workspace.
+                Click any chapter's action button below to instantly trigger that real feature in your ConnectLn workspace.
               </p>
             </div>
           </div>

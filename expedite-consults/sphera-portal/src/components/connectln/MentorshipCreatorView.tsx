@@ -165,7 +165,7 @@ export function MentorshipCreatorView({
               </p>
 
               <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-                <span className="text-[11px] text-zinc-400">Payment guaranteed via ConnectIn Institutional Escrow</span>
+                <span className="text-[11px] text-zinc-400">Payment guaranteed via ConnectLn Institutional Escrow</span>
                 <button
                   onClick={() => onNavigateTab('messaging')}
                   className="rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-5 py-2 text-xs font-bold shadow-md hover:from-purple-500 hover:to-indigo-500"

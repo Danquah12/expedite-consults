@@ -292,6 +292,8 @@ export interface OutboundInvitation {
   status: 'pending' | 'accepted' | 'withdrawn'
   type?: 'person' | 'email' | 'sms'
   recipient?: string
+  email?: string
+  phone?: string
 }
 
 export interface CompanyNetworkItem {

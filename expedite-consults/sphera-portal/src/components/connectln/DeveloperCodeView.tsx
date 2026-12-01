@@ -44,7 +44,7 @@ export function DeveloperCodeView({
         <div className="space-y-1">
           <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-semibold text-[#0A66C2] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 w-fit">
             <Code className="h-3.5 w-3.5 text-[#0A66C2]" />
-            ConnectIn Code &amp; Repositories
+            ConnectLn Code &amp; Repositories
           </span>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
             Developer Projects &amp; Open Source Repositories

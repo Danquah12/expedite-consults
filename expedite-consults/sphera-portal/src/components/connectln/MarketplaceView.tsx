@@ -822,7 +822,7 @@ export function MarketplaceView({
             <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded-full bg-blue-50 dark:bg-blue-950/50 px-3 py-0.5 text-xs font-semibold text-[#0A66C2] dark:text-sky-300 border border-blue-200/60 dark:border-blue-800/60 flex items-center gap-1.5">
                 <Store className="h-3.5 w-3.5" />
-                ConnectIn Solutions &amp; Tools Marketplace
+                ConnectLn Solutions &amp; Tools Marketplace
               </span>
               <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
                 Verified Tools, Products &amp; Services
@@ -2386,7 +2386,7 @@ export function MarketplaceView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-300">
-                  🎯 ConnectIn Enterprise &amp; Clinical Solutions Blueprint Hub
+                  🎯 ConnectLn Enterprise &amp; Clinical Solutions Blueprint Hub
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-zinc-100 mt-1">
                   Select Your Business or Clinical Objective
@@ -3418,7 +3418,7 @@ export function MarketplaceView({
         <div className="flex items-center justify-between">
           <div className="space-y-1">
             <span className="text-[10px] font-bold text-sky-400 uppercase tracking-wider font-mono">
-              ⚡ ConnectIn Contextual Commercial Engine
+              ⚡ ConnectLn Contextual Commercial Engine
             </span>
             <h3 className="text-lg font-black text-white">
               The Connected Product Lifecycle Flywheel
@@ -3719,7 +3719,7 @@ export function MarketplaceView({
 
               {activeProductTab === 'support' && (
                 <div className="rounded-xl bg-blue-50 p-4 dark:bg-blue-950/40 space-y-2 text-xs">
-                  <h5 className="font-bold text-blue-950 dark:text-blue-200">ConnectIn Direct B2B Vendor Support</h5>
+                  <h5 className="font-bold text-blue-950 dark:text-blue-200">ConnectLn Direct B2B Vendor Support</h5>
                   <p className="text-zinc-600 dark:text-zinc-300">
                     Have a technical question about GovCloud support, FedRAMP authorization, or custom API limits? Message the vendor directly.
                   </p>
@@ -4297,7 +4297,7 @@ export function MarketplaceView({
                     type="submit"
                     className="w-full rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 py-2.5 font-bold text-white shadow-md hover:from-purple-500 hover:to-indigo-500"
                   >
-                    Publish to ConnectIn Marketplace 🚀
+                    Publish to ConnectLn Marketplace 🚀
                   </button>
                 </div>
               </>

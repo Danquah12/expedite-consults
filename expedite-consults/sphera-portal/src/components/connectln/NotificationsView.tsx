@@ -1901,7 +1901,7 @@ export function NotificationsView({
               Notifications &amp; Activity
             </span>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 mt-1.5">
-              ConnectIn Alerts &amp; Operations Center
+              ConnectLn Alerts &amp; Operations Center
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-xl">
               Real-time security advisories, Noctis autonomous invariant alerts, job opportunities, and professional updates.

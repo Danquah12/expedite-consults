@@ -98,8 +98,8 @@ export function UniversalSearchModal({
   ].map(m => ({
     id: m.id,
     name: m.name || "Verified Member",
-    role: m.headline || "ConnectIn Professional",
-    org: m.mutualClearance || "Verified ConnectIn Network",
+    role: m.headline || "ConnectLn Professional",
+    org: m.mutualClearance || "Verified ConnectLn Network",
     rating: 4.95,
     verified: true,
     avatar: m.avatar || "https://api.dicebear.com/7.x/initials/svg?seed=Member&backgroundColor=0a66c2",
@@ -123,7 +123,7 @@ export function UniversalSearchModal({
     { id: "pulserooms", label: "Pulse Audio Rooms", desc: "Live interactive audio stages, townhalls, and expert panels", icon: "🎙️", url: undefined, isExternal: false, badge: "AUDIO" },
     { id: "marketplace", label: "Enterprise Marketplace & Bazaar", desc: "Hardware, SaaS licenses, consulting templates, and enterprise gear", icon: "🛍️", url: undefined, isExternal: false, badge: "COMMERCE" },
     { id: "learning", label: "Learning Academy & Certifications", desc: "Accredited courses, certifications, and hands-on skill tracks", icon: "🎓", url: undefined, isExternal: false, badge: "CEU/CPE" },
-    { id: "media", label: "ConnectIn Media & Broadcasts", desc: "Keynotes, technical briefings, and industry documentaries", icon: "📺", url: undefined, isExternal: false, badge: "VIDEO" },
+    { id: "media", label: "ConnectLn Media & Broadcasts", desc: "Keynotes, technical briefings, and industry documentaries", icon: "📺", url: undefined, isExternal: false, badge: "VIDEO" },
     { id: "wallet", label: "Wallet, Escrow & Invoicing", desc: "Manage milestone escrow, payouts, invoices, and treasury", icon: "💳", url: undefined, isExternal: false, badge: "FINANCE" },
     { id: "company", label: "Companies & Organizations", desc: "Explore verified enterprise organizations and defense contractors", icon: "🏢", url: undefined, isExternal: false, badge: "DIRECTORY" },
     { id: "guilds", label: "Professional Guilds & Working Groups", desc: "Join specialized domain guilds and standards committees", icon: "🛡️", url: undefined, isExternal: false, badge: "GUILD" },
@@ -168,7 +168,7 @@ export function UniversalSearchModal({
   ].map(p => ({
     name: String(p.name || "Enterprise Solution"),
     icon: p.icon || '🧰',
-    tagline: String(p.tagline || p.overview || (p as any).description || "Verified ConnectIn Marketplace solution"),
+    tagline: String(p.tagline || p.overview || (p as any).description || "Verified ConnectLn Marketplace solution"),
     price: typeof p.pricing === 'object' && p.pricing !== null
       ? String(p.pricing.displayPrice || "$0")
       : String(p.pricing || "$0"),
@@ -178,7 +178,7 @@ export function UniversalSearchModal({
   )
 
   const ALL_SERVICES = [
-    { name: `${currentUser?.profession || 'Professional'} Verified Advisory Sprint`, vendor: "ConnectIn Verified Network", startingPrice: "$8,500 / Project", desc: "Expert assessment, compliance audit, and operational readiness." },
+    { name: `${currentUser?.profession || 'Professional'} Verified Advisory Sprint`, vendor: "ConnectLn Verified Network", startingPrice: "$8,500 / Project", desc: "Expert assessment, compliance audit, and operational readiness." },
     { name: "Full-Scope Safety & Process Audit", vendor: "Ecosystem Quality Group", startingPrice: "$12,000 / Engagement", desc: "Rigorous standards inspection and field certification." }
   ]
 
@@ -199,7 +199,7 @@ export function UniversalSearchModal({
     title: String(a.title || "Technical Briefing"),
     date: String(a.publishedAt || (a as any).publishedTime || "Recent"),
     format: String(a.category || "Research"),
-    author: String(a.author?.name || a.author?.source || (a as any).source || "ConnectIn Intelligence")
+    author: String(a.author?.name || a.author?.source || (a as any).source || "ConnectLn Intelligence")
   }))
 
   // Sync initial query when opened or changed
@@ -220,14 +220,14 @@ export function UniversalSearchModal({
           id: acc.id || `vault_${idx}_${acc.email}`,
           name: String(acc.name || acc.email.split("@")[0]),
           email: String(acc.email || ""),
-          role: String(acc.headline || `${acc.organization || "Verified Member"} · ConnectIn`),
-          org: String(acc.organization || "ConnectIn Member"),
+          role: String(acc.headline || `${acc.organization || "Verified Member"} · ConnectLn`),
+          org: String(acc.organization || "ConnectLn Member"),
           rating: 4.95,
           verified: true,
           avatar: acc.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(acc.name || acc.email)}&backgroundColor=0a66c2`,
           skills: [
             acc.organization || "Verified Member",
-            acc.verificationLevel || "ConnectIn Network"
+            acc.verificationLevel || "ConnectLn Network"
           ]
         }))
 
@@ -238,16 +238,16 @@ export function UniversalSearchModal({
           if (data.success && Array.isArray(data.users)) {
             apiPeople = data.users.map((u: any) => ({
               id: u.id,
-              name: String(u.name || "ConnectIn Member"),
+              name: String(u.name || "ConnectLn Member"),
               email: String(u.email || ""),
-              role: String(u.headline || "ConnectIn Member"),
-              org: u.role ? `ConnectIn ${String(u.role).charAt(0).toUpperCase() + String(u.role).slice(1)}` : "ConnectIn Member",
+              role: String(u.headline || "ConnectLn Member"),
+              org: u.role ? `ConnectLn ${String(u.role).charAt(0).toUpperCase() + String(u.role).slice(1)}` : "ConnectLn Member",
               rating: 4.9,
               verified: true,
               avatar: u.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(u.name || "Member")}&backgroundColor=0a66c2`,
               skills: Array.isArray(u.capabilities) && u.capabilities.length > 0
                 ? u.capabilities
-                : ["Verified Member", u.profession || "ConnectIn Network"].filter(Boolean)
+                : ["Verified Member", u.profession || "ConnectLn Network"].filter(Boolean)
             }))
           }
         }
@@ -402,7 +402,7 @@ export function UniversalSearchModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-5xl max-h-[88vh] flex flex-col p-0 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xl">
-        <DialogTitle className="sr-only">ConnectIn Universal Omnisearch Directory</DialogTitle>
+        <DialogTitle className="sr-only">ConnectLn Universal Omnisearch Directory</DialogTitle>
 
         {/* Header Search Input */}
         <div className="bg-white dark:bg-zinc-900 p-4 sm:p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0 text-zinc-900 dark:text-zinc-100 space-y-3.5">
@@ -410,7 +410,7 @@ export function UniversalSearchModal({
             <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-semibold text-[#0A66C2] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5">
                 <Globe className="h-3.5 w-3.5 text-[#0A66C2]" />
-                ConnectIn Universal Omnisearch Directory
+                ConnectLn Universal Omnisearch Directory
               </span>
               <span className="text-xs text-zinc-500 dark:text-zinc-400">
                 {isLoadingUsers ? "Indexing members..." : `${totalResultsCount} members, modules, skills, jobs & assets indexed`}

@@ -135,7 +135,7 @@ export function ProfessionalMissionsView({
             <span>The 10-Step Professional Journey Lifecycle</span>
           </h3>
           <p className="text-xs text-zinc-500">
-            From initial skills acquisition to publishing high-margin commercial software on ConnectIn Marketplace.
+            From initial skills acquisition to publishing high-margin commercial software on ConnectLn Marketplace.
           </p>
         </div>
 

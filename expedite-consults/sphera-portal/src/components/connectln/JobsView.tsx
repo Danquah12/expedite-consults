@@ -3604,7 +3604,7 @@ export function JobsView({
                       }}
                       className="w-full sm:w-auto justify-center min-h-[40px] rounded-full bg-sky-50 border border-sky-200 px-4 py-2 text-xs font-bold text-[#0A66C2] hover:bg-sky-100 flex items-center cursor-pointer"
                     >
-                      Easy Apply on ConnectIn
+                      Easy Apply on ConnectLn
                     </button>
 
                     {selectedJob.applyUrl && (

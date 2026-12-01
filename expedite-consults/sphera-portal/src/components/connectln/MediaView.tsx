@@ -299,9 +299,9 @@ export function MediaView({
     { id: 'following', label: '👥 Following' },
     { id: 'clips', label: '⚡ Clips (Shorts)' },
     { id: 'live', label: '🔴 Live & Webinars' },
-    { id: 'podcasts', label: '🎙️ ConnectIn Podcasts' },
+    { id: 'podcasts', label: '🎙️ ConnectLn Podcasts' },
     { id: 'learning', label: '🎓 Learning Video' },
-    { id: 'studio', label: '📊 ConnectIn Studio ($92.4K Rev)' }
+    { id: 'studio', label: '📊 ConnectLn Studio ($92.4K Rev)' }
   ]
 
   const handleSkipAudio = (delta: number) => {
@@ -349,7 +349,7 @@ export function MediaView({
     if (matchedSegment) {
       setCurrentPlaybackSeconds(matchedSegment.seconds)
       setIsPlaying(true)
-      setAiSearchFeedback(`ConnectIn AI matched your query! Jumping to ${matchedSegment.timestamp} — "${matchedSegment.text}"`)
+      setAiSearchFeedback(`ConnectLn AI matched your query! Jumping to ${matchedSegment.timestamp} — "${matchedSegment.text}"`)
     }
   }
 
@@ -368,7 +368,7 @@ export function MediaView({
           <div className="space-y-1">
             <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-semibold text-[#0A66C2] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 w-fit">
               <Tv className="h-3.5 w-3.5 text-[#0A66C2]" />
-              ConnectIn Media &amp; Video Platform
+              ConnectLn Media &amp; Video Platform
             </span>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
               Professional Video, Live Streams &amp; Studio
@@ -393,7 +393,7 @@ export function MediaView({
               className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white font-semibold px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-colors"
             >
               <BarChart3 className="h-3.5 w-3.5" />
-              <span>ConnectIn Studio</span>
+              <span>ConnectLn Studio</span>
             </button>
           </div>
         </div>
@@ -419,35 +419,6 @@ export function MediaView({
               {tab.label}
             </button>
           ))}
-        </div>
-      </div>
-
-      {/* 3-Tab Video Reconciliation Banner (Zero Overlap Between Home, Learn, and Media) */}
-      <div
-        data-testid="media-three-tab-video-reconciliation-banner"
-        className="rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/70 dark:bg-indigo-950/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-      >
-        <div className="flex items-center gap-2 font-bold text-indigo-950 dark:text-indigo-200">
-          <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-          <span>
-            🔄 Reconciled 3-Tab Video Catalog (0 Shared Videos): <strong>Media</strong> shows 24h Broadcasts, Keynotes, Live Streams &amp; Podcasts · <strong>Learn</strong> shows Step-by-Step Trade Lessons &amp; Courses · <strong>Home</strong> shows Daily Social &amp; Profession Spotlights.
-          </span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigateTab('home')}
-            className="px-2.5 py-1 rounded-full bg-white dark:bg-zinc-900 border border-indigo-300 dark:border-indigo-800 text-[11px] font-bold text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
-          >
-            🏠 Home Videos →
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('learning')}
-            className="px-2.5 py-1 rounded-full bg-white dark:bg-zinc-900 border border-indigo-300 dark:border-indigo-800 text-[11px] font-bold text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
-          >
-            🎓 Learn Courses →
-          </button>
         </div>
       </div>
 
@@ -760,7 +731,7 @@ export function MediaView({
                             className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#0066FF] to-[#0A66C2] hover:from-blue-700 hover:to-blue-800 text-white font-black text-xs shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
                           >
                             <Share2 className="h-4 w-4" />
-                            <span>{sharedToFeedNotice ? '✓ Shared to Your ConnectIn Feed with Profile Picture!' : 'Post Video Card with Profile Picture to My ConnectIn Feed'}</span>
+                            <span>{sharedToFeedNotice ? '✓ Shared to Your ConnectLn Feed with Profile Picture!' : 'Post Video Card with Profile Picture to My ConnectLn Feed'}</span>
                           </button>
                         )}
                       </div>
@@ -779,7 +750,7 @@ export function MediaView({
                       </div>
 
                       <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800 text-emerald-400 font-mono text-[11px] leading-relaxed min-h-[120px] max-h-[220px] overflow-y-auto space-y-1">
-                        <p className="text-zinc-400"># Welcome to ConnectIn Interactive Sandbox. Execute commands live alongside the video:</p>
+                        <p className="text-zinc-400"># Welcome to ConnectLn Interactive Sandbox. Execute commands live alongside the video:</p>
                         {terminalLogs.map((log, i) => (
                           <p key={i}>{log}</p>
                         ))}
@@ -814,7 +785,7 @@ export function MediaView({
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-purple-950 dark:text-purple-300 flex items-center gap-1.5 text-xs">
                         <Sparkles className="h-4 w-4 text-purple-600 animate-pulse" />
-                        ConnectIn AI Video Intelligence &amp; Segment Finder
+                        ConnectLn AI Video Intelligence &amp; Segment Finder
                       </span>
                       <span className="text-[10px] text-zinc-500 font-mono">Real-Time Searchable Transcript</span>
                     </div>
@@ -1495,7 +1466,7 @@ export function MediaView({
               <div className="space-y-1">
                 <span className="rounded-full bg-emerald-500/20 px-3 py-0.5 text-xs font-bold text-emerald-300 border border-emerald-400/40 flex items-center gap-1.5 w-fit">
                   <BarChart3 className="h-3.5 w-3.5 text-amber-300" />
-                  ConnectIn Studio · Measurable B2B Revenue Attribution
+                  ConnectLn Studio · Measurable B2B Revenue Attribution
                 </span>
                 <h2 className="text-2xl font-black text-white">
                   Creator &amp; Enterprise Video Operations

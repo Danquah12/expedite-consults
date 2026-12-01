@@ -287,7 +287,7 @@ export function ConnectLnNavbar({
           id: acc.id || `vault_${idx}_${acc.email}`,
           name: acc.name || acc.email.split("@")[0],
           email: acc.email || "",
-          headline: acc.headline || `${acc.organization || "Verified Member"} · ConnectIn`,
+          headline: acc.headline || `${acc.organization || "Verified Member"} · ConnectLn`,
           avatar: acc.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(acc.name || acc.email)}&backgroundColor=0a66c2`,
           capabilities: [
             acc.organization || "Professional",
@@ -314,9 +314,9 @@ export function ConnectLnNavbar({
         if (data?.users && Array.isArray(data.users)) {
           const apiUsers = data.users.map((u: any) => ({
             id: u.id || `api_${u.email || u.name}`,
-            name: u.name || "ConnectIn Member",
+            name: u.name || "ConnectLn Member",
             email: u.email || "",
-            headline: u.headline || `${u.profession || "Professional"} · ${u.company || "ConnectIn"}`,
+            headline: u.headline || `${u.profession || "Professional"} · ${u.company || "ConnectLn"}`,
             avatar: u.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(u.name || "Member")}&backgroundColor=0a66c2`,
             capabilities: Array.isArray(u.capabilities) && u.capabilities.length > 0
               ? u.capabilities
@@ -342,7 +342,7 @@ export function ConnectLnNavbar({
     {
       id: "usr_rhoda_1",
       name: "Rhoda Mensah",
-      headline: "Senior Cyber Compliance & Risk Analyst · ConnectIn Member",
+      headline: "Senior Cyber Compliance & Risk Analyst · ConnectLn Member",
       avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80",
       capabilities: ["FedRAMP Compliance", "NIST SP 800-53", "Zero Trust"],
       role: "Compliance Lead"
@@ -350,7 +350,7 @@ export function ConnectLnNavbar({
     {
       id: "usr_rhoda_2",
       name: "Rhoda",
-      headline: "Cybersecurity & Technology Professional · ConnectIn Member",
+      headline: "Cybersecurity & Technology Professional · ConnectLn Member",
       avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Rhoda&backgroundColor=0a66c2",
       capabilities: ["Cloud Security", "Enterprise IAM"],
       role: "Member"
@@ -366,7 +366,7 @@ export function ConnectLnNavbar({
     {
       id: "usr_hayes",
       name: "Commander Robert Hayes",
-      headline: "Platform IAM & Super Administrator · ConnectIn Master Control",
+      headline: "Platform IAM & Super Administrator · ConnectLn Master Control",
       avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80",
       capabilities: ["SOC 2 Type II", "RBAC / ABAC", "FedRAMP High"],
       role: "Super Admin"
@@ -443,7 +443,7 @@ export function ConnectLnNavbar({
     { id: "pulserooms", label: "Pulse Audio Rooms", icon: "🎙️", badge: "Live Audio", desc: "Live interactive audio stages, townhalls, and expert panels", url: undefined },
     { id: "marketplace", label: "Enterprise Marketplace & Bazaar", icon: "🛍️", badge: "Commerce", desc: "Hardware, SaaS licenses, consulting templates, and enterprise gear", url: undefined },
     { id: "learning", label: "Learning Academy & Certifications", icon: "🎓", badge: "CEU/CPE", desc: "Accredited courses, certifications, and hands-on skill tracks", url: undefined },
-    { id: "media", label: "ConnectIn Media & Broadcasts", icon: "📺", badge: "Video", desc: "Keynotes, technical briefings, and industry documentaries", url: undefined },
+    { id: "media", label: "ConnectLn Media & Broadcasts", icon: "📺", badge: "Video", desc: "Keynotes, technical briefings, and industry documentaries", url: undefined },
     { id: "wallet", label: "Wallet, Escrow & Invoicing", icon: "💳", badge: "Finance", desc: "Manage milestone escrow, payouts, invoices, and treasury", url: undefined },
     { id: "company", label: "Companies & Organizations", icon: "🏢", badge: "Directory", desc: "Explore verified enterprise organizations and defense contractors", url: undefined },
     { id: "guilds", label: "Professional Guilds & Working Groups", icon: "🛡️", badge: "Community", desc: "Join specialized domain guilds and standards committees", url: undefined },

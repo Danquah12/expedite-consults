@@ -106,7 +106,7 @@ function getInitialAIMessage(currentUser: UserProfile): ChatMessage {
     return {
       id: 'msg_welcome',
       sender: 'assistant',
-      text: `Hello ${firstName}! I am **ConnectIn AI**, your trade intelligence copilot. I can search architectural woodworking & heavy timber jobs, compare industrial machinery (Festool, Mafell, SawStop), verify OSHA/ANSI compliance, or match master craftsmen and sub-contractors.`,
+      text: `Hello ${firstName}! I am **ConnectLn AI**, your trade intelligence copilot. I can search architectural woodworking & heavy timber jobs, compare industrial machinery (Festool, Mafell, SawStop), verify OSHA/ANSI compliance, or match master craftsmen and sub-contractors.`,
       suggestedCards: [
         {
           title: "🔨 Find Master Carpenter & Timber Framing Jobs >$95K",
@@ -144,7 +144,7 @@ function getInitialAIMessage(currentUser: UserProfile): ChatMessage {
     return {
       id: 'msg_welcome',
       sender: 'assistant',
-      text: `Hello ${firstName}! I am **ConnectIn AI**, your clinical and healthcare intelligence assistant. I can search acute care and surgical positions, compare FDA-cleared diagnostic equipment, analyze clinical certifications (BLS/ACLS/BC/BE), or connect with top medical specialists.`,
+      text: `Hello ${firstName}! I am **ConnectLn AI**, your clinical and healthcare intelligence assistant. I can search acute care and surgical positions, compare FDA-cleared diagnostic equipment, analyze clinical certifications (BLS/ACLS/BC/BE), or connect with top medical specialists.`,
       suggestedCards: [
         {
           title: "🩺 Find Acute Care & Specialist Roles >$140K",
@@ -182,7 +182,7 @@ function getInitialAIMessage(currentUser: UserProfile): ChatMessage {
     return {
       id: 'msg_welcome',
       sender: 'assistant',
-      text: `Hello ${firstName}! I am **ConnectIn AI**, your master diagnostic and automotive engineering assistant. I can match master technician openings, compare high-voltage EV diagnostic rigs (Snap-on, Autel, Bosch), check NHTSA/OEM technical service bulletins, or connect with ASE master mechanics.`,
+      text: `Hello ${firstName}! I am **ConnectLn AI**, your master diagnostic and automotive engineering assistant. I can match master technician openings, compare high-voltage EV diagnostic rigs (Snap-on, Autel, Bosch), check NHTSA/OEM technical service bulletins, or connect with ASE master mechanics.`,
       suggestedCards: [
         {
           title: "⚡ Find Master EV Diagnostic Tech Roles >$110K",
@@ -220,7 +220,7 @@ function getInitialAIMessage(currentUser: UserProfile): ChatMessage {
   return {
     id: 'msg_welcome',
     sender: 'assistant',
-    text: `Hello ${firstName}! I am **ConnectIn AI**, your platform-wide intelligence assistant. I monitor **Active Zero-Day CVEs & CISA KEV advisories**, search across jobs, compare enterprise software, match verified experts, and know every tab from Home to Pulse.`,
+    text: `Hello ${firstName}! I am **ConnectLn AI**, your platform-wide intelligence assistant. I monitor **Active Zero-Day CVEs & CISA KEV advisories**, search across jobs, compare enterprise software, match verified experts, and know every tab from Home to Pulse.`,
     suggestedCards: [
       {
         title: "🚨 Inspect Live Zero-Day CVE Threat Stream (NVD + Exploit-DB + Metasploit)",
@@ -537,7 +537,7 @@ export function ConnectInAIAssistant({
         reply = {
           id: `ai_${Date.now()}`,
           sender: 'assistant',
-          text: `📄 **ConnectIn Executive & Technical Resume Optimization Strategy:**\n\n1. **Quantified Impact First:** Lead every bullet with measurable outcomes (e.g., *"Reduced MTTR by 64% across 40+ production nodes"* or *"Delivered $4.2M commercial timber build 3 weeks ahead of schedule"*).\n2. **Verified Licenses & Tool Matrix:** Explicitly list your active credentials (OSHA 30, ASE Master, CISSP, FAA A&P, State License) and exact equipment/software stack so ATS parsers rank you in the top 5%.\n3. **Federal & Enterprise KSAs:** Mirror the exact keywords from the requisition's required qualifications.\n4. **1-Click Tailoring:** Use the **Noctis Career Studio (Live)** tab right here or inside the **Jobs → Resume Prep App** tab to auto-tailor your resume to any job description!`,
+          text: `📄 **ConnectLn Executive & Technical Resume Optimization Strategy:**\n\n1. **Quantified Impact First:** Lead every bullet with measurable outcomes (e.g., *"Reduced MTTR by 64% across 40+ production nodes"* or *"Delivered $4.2M commercial timber build 3 weeks ahead of schedule"*).\n2. **Verified Licenses & Tool Matrix:** Explicitly list your active credentials (OSHA 30, ASE Master, CISSP, FAA A&P, State License) and exact equipment/software stack so ATS parsers rank you in the top 5%.\n3. **Federal & Enterprise KSAs:** Mirror the exact keywords from the requisition's required qualifications.\n4. **1-Click Tailoring:** Use the **Noctis Career Studio (Live)** tab right here or inside the **Jobs → Resume Prep App** tab to auto-tailor your resume to any job description!`,
           suggestedCards: [
             {
               title: "Open Embedded Resume Prep App",
@@ -597,10 +597,10 @@ export function ConnectInAIAssistant({
         reply = {
           id: `ai_${Date.now()}`,
           sender: 'assistant',
-          text: `💻 **Python Automation Script — Parse Nessus \`.nessus\` XML for Critical/High Findings:**\n\n\`\`\`python\nimport xml.etree.ElementTree as ET\nimport csv\n\ndef export_high_findings(nessus_file: str, out_csv: str):\n    tree = ET.parse(nessus_file)\n    root = tree.getroot()\n    with open(out_csv, 'w', newline='', encoding='utf-8') as f:\n        writer = csv.writer(f)\n        writer.writerow(['Host', 'PluginID', 'Severity', 'PluginName', 'CVE'])\n        for host in root.findall('.//ReportHost'):\n            host_name = host.attrib.get('name', 'unknown')\n            for item in host.findall('ReportItem'):\n                sev = int(item.attrib.get('severity', '0'))\n                if sev >= 3:  # 3 = High, 4 = Critical\n                    cve = item.findtext('cve', 'N/A')\n                    writer.writerow([\n                        host_name,\n                        item.attrib.get('pluginID'),\n                        'Critical' if sev == 4 else 'High',\n                        item.attrib.get('pluginName'),\n                        cve\n                    ])\n\`\`\`\n\nYou can run or customize this directly in the **ConnectIn Code & Repositories** workspace.`,
+          text: `💻 **Python Automation Script — Parse Nessus \`.nessus\` XML for Critical/High Findings:**\n\n\`\`\`python\nimport xml.etree.ElementTree as ET\nimport csv\n\ndef export_high_findings(nessus_file: str, out_csv: str):\n    tree = ET.parse(nessus_file)\n    root = tree.getroot()\n    with open(out_csv, 'w', newline='', encoding='utf-8') as f:\n        writer = csv.writer(f)\n        writer.writerow(['Host', 'PluginID', 'Severity', 'PluginName', 'CVE'])\n        for host in root.findall('.//ReportHost'):\n            host_name = host.attrib.get('name', 'unknown')\n            for item in host.findall('ReportItem'):\n                sev = int(item.attrib.get('severity', '0'))\n                if sev >= 3:  # 3 = High, 4 = Critical\n                    cve = item.findtext('cve', 'N/A')\n                    writer.writerow([\n                        host_name,\n                        item.attrib.get('pluginID'),\n                        'Critical' if sev == 4 else 'High',\n                        item.attrib.get('pluginName'),\n                        cve\n                    ])\n\`\`\`\n\nYou can run or customize this directly in the **ConnectLn Code & Repositories** workspace.`,
           suggestedCards: [
             {
-              title: "Open ConnectIn Code Workspace",
+              title: "Open ConnectLn Code Workspace",
               category: "Developer Hub",
               actionText: "Open Code",
               targetTab: "code",
@@ -669,7 +669,7 @@ export function ConnectInAIAssistant({
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `🔍 **ConnectIn AI Trade Skill Gap Analysis:**
+            text: `🔍 **ConnectLn AI Trade Skill Gap Analysis:**
 Target Specialization: **Master Heavy Timber Project Lead & Architectural Joiner ($115K Base)**
 
 Your Current Match Rate: **91%**
@@ -722,7 +722,7 @@ Your Current Match Rate: **91%**
             sender: 'assistant',
             text: `🤝 **Trade Guild & Master Craftsmen Networking Recommendations:**
 
-ConnectIn AI analyzed active craftspeople and project managers in your trade guild:
+ConnectLn AI analyzed active craftspeople and project managers in your trade guild:
 
 1. **Frank Kowalski** (Master Timber Framer & Guild Inspector) — Mass timber structural engineering specialist.
 2. **Sarah Lin** (Architectural Woodwork Institute Certified Lead) — Commercial millwork superintendent.
@@ -741,7 +741,7 @@ ConnectIn AI analyzed active craftspeople and project managers in your trade gui
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `I processed your trade inquiry for "${promptText}". ConnectIn AI has indexed relevant woodworking machinery, OSHA/ANSI safety codes, and trade apprenticeships across our ecosystem.`,
+            text: `I processed your trade inquiry for "${promptText}". ConnectLn AI has indexed relevant woodworking machinery, OSHA/ANSI safety codes, and trade apprenticeships across our ecosystem.`,
             suggestedCards: [
               {
                 title: "Explore Trade Tools & Machinery",
@@ -821,7 +821,7 @@ ConnectIn AI analyzed active craftspeople and project managers in your trade gui
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `🔍 **ConnectIn AI Clinical Credential Analysis:**
+            text: `🔍 **ConnectLn AI Clinical Credential Analysis:**
 Target Role: **Lead Trauma Nurse Specialist / Advanced Practitioner ($145K Base)**
 
 Your Current Match Rate: **94%**
@@ -874,7 +874,7 @@ Your Current Match Rate: **94%**
             sender: 'assistant',
             text: `🤝 **High-Value Clinical Networking Recommendations:**
 
-ConnectIn AI matched your specialty with board-certified physicians and clinical department leads:
+ConnectLn AI matched your specialty with board-certified physicians and clinical department leads:
 
 1. **Dr. Angela Vance, MD** (Chief of Orthopedic Surgery) — Surgical innovations and minimally invasive robotics.
 2. **Elena Rostova, RN, CCRN** (Lead Trauma Nurse Coordinator) — Level 1 trauma resuscitation protocols.
@@ -893,7 +893,7 @@ ConnectIn AI matched your specialty with board-certified physicians and clinical
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `I processed your clinical inquiry for "${promptText}". ConnectIn AI has indexed relevant FDA-cleared diagnostic equipment, CME certification tracks, and hospital networks.`,
+            text: `I processed your clinical inquiry for "${promptText}". ConnectLn AI has indexed relevant FDA-cleared diagnostic equipment, CME certification tracks, and hospital networks.`,
             suggestedCards: [
               {
                 title: "Explore Medical Devices & Diagnostic Kits",
@@ -973,7 +973,7 @@ ConnectIn AI matched your specialty with board-certified physicians and clinical
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `🔍 **ConnectIn AI Automotive Certification Gap Analysis:**
+            text: `🔍 **ConnectLn AI Automotive Certification Gap Analysis:**
 Target Specialization: **Master EV Diagnostic Specialist & Shop Lead ($120K Base)**
 
 Your Current Match Rate: **92%**
@@ -1026,7 +1026,7 @@ Your Current Match Rate: **92%**
             sender: 'assistant',
             text: `🤝 **High-Value Automotive Diagnostics Networking Recommendations:**
 
-ConnectIn AI matched your diagnostic masteries with ASE World Class Technicians and shop owners:
+ConnectLn AI matched your diagnostic masteries with ASE World Class Technicians and shop owners:
 
 1. **Marcus Miller, ASE L1/L3** (Master Diagnostic Technician) — High-voltage EV powertrain and CAN-FD diagnostics.
 2. **Dave Ramirez** (Master Transmission & Drivetrain Specialist) — Dual-clutch and hybrid planetary gear systems.
@@ -1045,7 +1045,7 @@ ConnectIn AI matched your diagnostic masteries with ASE World Class Technicians 
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `I processed your automotive diagnostic inquiry for "${promptText}". ConnectIn AI has indexed relevant OEM technical service bulletins, diagnostic rigs, and ASE recertification modules.`,
+            text: `I processed your automotive diagnostic inquiry for "${promptText}". ConnectLn AI has indexed relevant OEM technical service bulletins, diagnostic rigs, and ASE recertification modules.`,
             suggestedCards: [
               {
                 title: "Explore Diagnostic Scanners & Oscilloscopes",
@@ -1101,7 +1101,7 @@ ConnectIn AI matched your diagnostic masteries with ASE World Class Technicians 
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `⚡ **Action Executed by ConnectIn Agent:**
+            text: `⚡ **Action Executed by ConnectLn Agent:**
 
 I have pre-populated your **Verified Professional Identity**, **TS/SCI Clearance Attestation**, and **Terraform Multi-Account Portfolio Dossier** for:
 1. **Lead Cloud Security Architect** @ Northrop Grumman ($225K TC)
@@ -1147,7 +1147,7 @@ Would you like to finalize and dispatch with 1 click?`,
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `🔍 **ConnectIn AI Skill Gap Analysis:**
+            text: `🔍 **ConnectLn AI Skill Gap Analysis:**
 Target Role: **Lead Cloud Security Architect ($235K Base Requisition)**
 
 Your Current Match Rate: **84%**
@@ -1211,7 +1211,7 @@ Would you like to enroll in the **DoD cATO Masterclass** or launch the **eBPF Sa
             sender: 'assistant',
             text: `🤝 **High-Value Professional Networking Recommendations:**
 
-ConnectIn AI analyzed the graph for mutual clearance levels, shared publications, and complementary skillsets:
+ConnectLn AI analyzed the graph for mutual clearance levels, shared publications, and complementary skillsets:
 
 1. **Dr. Sarah Jenkins** (Senior Fellow, Former Federal CISO) — Mutual interest in FedRAMP cATO & OSCAL standards.
 2. **Marcus Vance** (VP of Security Architecture @ Defense Contractor) — Actively hiring 3 Principal Cloud Architects.
@@ -1256,9 +1256,9 @@ ConnectIn AI analyzed the graph for mutual clearance levels, shared publications
           reply = {
             id: `ai_${Date.now()}`,
             sender: 'assistant',
-            text: `🎯 **ConnectIn AI Solutions & Product Matcher:**
+            text: `🎯 **ConnectLn AI Solutions & Product Matcher:**
 
-To solve your business problem, ConnectIn recommends combining **Software + Services + Experts + Learning**:
+To solve your business problem, ConnectLn recommends combining **Software + Services + Experts + Learning**:
 
 • **Software:** **AXIOM AI-Powered Cyber Suite** ($499/mo) — Autonomous pentest & eBPF blast-radius mapping.
 • **Services:** **Expedite Strike cATO Readiness SOW** — 18-day fixed-scope compliance package.
@@ -1348,7 +1348,7 @@ To solve your business problem, ConnectIn recommends combining **Software + Serv
               ? `📘 **${platformAnswer.title}**\n\n${platformAnswer.answer}`
               : kbTopic
               ? `📘 **${kbTopic.title}**\n\n${kbTopic.answer()}`
-              : `I processed your request for "${promptText}". ConnectIn AI has indexed relevant verified experts, technical courses, and enterprise solutions across our ${PROFESSION_ENCLAVES.length}-enclave ecosystem.\n\nTip: ask me anything about ConnectLn — for example *"Explain all tabs from Home to Pulse"*, *"How do Calls or Pulse work?"*, or *"How do I get verified?"*`,
+              : `I processed your request for "${promptText}". ConnectLn AI has indexed relevant verified experts, technical courses, and enterprise solutions across our ${PROFESSION_ENCLAVES.length}-enclave ecosystem.\n\nTip: ask me anything about ConnectLn — for example *"Explain all tabs from Home to Pulse"*, *"How do Calls or Pulse work?"*, or *"How do I get verified?"*`,
             suggestedCards: [
               {
                 title: "Explore Solutions Hub",
@@ -1472,7 +1472,7 @@ To solve your business problem, ConnectIn recommends combining **Software + Serv
               )}
             >
               <Bot className="h-3.5 w-3.5" />
-              ConnectIn Copilot
+              ConnectLn Copilot
             </button>
             <button
               onClick={() => setMode('vibe')}
@@ -1763,7 +1763,7 @@ To solve your business problem, ConnectIn recommends combining **Software + Serv
               {isTyping && (
                 <div className="flex items-center gap-2 text-zinc-500 text-xs italic">
                   <Sparkles className="h-3.5 w-3.5 animate-spin text-[#0A66C2]" />
-                  <span>ConnectIn AI is synthesizing platform recommendations...</span>
+                  <span>ConnectLn AI is synthesizing platform recommendations...</span>
                 </div>
               )}
             </div>

@@ -1552,7 +1552,7 @@ export function ConnectInVideoWheel({
                   type="button"
                   onClick={() => {
                     onShareVideoToFeed(videoToShare)
-                    setShareFeedback("✓ Shared to your ConnectIn Feed with your Profile Picture + Video Banner!")
+                    setShareFeedback("✓ Shared to your ConnectLn Feed with your Profile Picture + Video Banner!")
                     setTimeout(() => {
                       setShareFeedback(null)
                       setIsShareModalOpen(false)
@@ -1562,7 +1562,7 @@ export function ConnectInVideoWheel({
                   className="w-full py-3 px-4 rounded-2xl hover:opacity-95 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-opacity cursor-pointer"
                 >
                   <Send className="h-4 w-4" />
-                  <span style={{ color: '#FFFFFF' }}>Post Video Card to My ConnectIn Feed Now</span>
+                  <span style={{ color: '#FFFFFF' }}>Post Video Card to My ConnectLn Feed Now</span>
                 </button>
               )}
 

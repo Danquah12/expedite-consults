@@ -3749,7 +3749,7 @@ export function MessagingView({
         const senderAvatar =
             currentUser?.avatar ||
             'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
-        const senderRole = currentUser?.headline || 'Verified ConnectIn Professional';
+        const senderRole = currentUser?.headline || 'Verified ConnectLn Professional';
         const nowIso = new Date().toISOString();
         const nowStr = formatMessageSentDateTime(nowIso);
 
@@ -4426,7 +4426,7 @@ export function MessagingView({
             rawAvatar && !String(rawAvatar).startsWith('data:')
                 ? rawAvatar
                 : '/brand/kwesi-avatar.png';
-        const senderRole = currentUser?.headline || 'Verified ConnectIn Professional';
+        const senderRole = currentUser?.headline || 'Verified ConnectLn Professional';
         const text = `↪ Shared by ${senderName} (originally from ${originalSender}):\n"${msg.text}"`;
         recordLocalBilateralDirectMessage({
             senderName,
@@ -4786,7 +4786,7 @@ export function MessagingView({
             rawAvatar && !String(rawAvatar).startsWith('data:')
                 ? rawAvatar
                 : '/brand/kwesi-avatar.png';
-        const senderRole = currentUser?.headline || 'Verified ConnectIn Professional';
+        const senderRole = currentUser?.headline || 'Verified ConnectLn Professional';
         const updatedConvo = recordLocalBilateralDirectMessage({
             senderName,
             senderEmail,

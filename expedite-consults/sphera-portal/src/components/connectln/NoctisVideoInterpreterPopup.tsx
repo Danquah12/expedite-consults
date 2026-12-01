@@ -1082,47 +1082,73 @@ function stripTimestampTagForSpeech(line: string): string {
     .trim()
 }
 
+function parseLeadingTimestampSeconds(text: string): number {
+  const m = String(text || "").match(/^\s*[\[(](\d{1,2}):(\d{2})(?::(\d{2}))?[\])]/)
+  if (!m) return -1
+  if (m[3] !== undefined) {
+    return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])
+  }
+  return Number(m[1]) * 60 + Number(m[2])
+}
+
+function buildTimedInterpreterSentences(steps: string[]): {
+  sentences: string[]
+  startSecs: number[]
+} {
+  const sentences: string[] = []
+  const startSecs: number[] = []
+
+  for (const rawStep of steps || []) {
+    const baseSec = parseLeadingTimestampSeconds(rawStep)
+    const block = stripTimestampTagForSpeech(rawStep)
+    if (!block) continue
+
+    const blockParts: string[] = []
+    if (block.length <= 185) {
+      blockParts.push(block)
+    } else {
+      const parts = block
+        .split(/(?<=[.!?。！？؛])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 2)
+
+      for (const part of parts) {
+        if (part.length <= 185) {
+          blockParts.push(part)
+        } else {
+          const subParts = part
+            .split(/(?<=[,;،؛:])\s+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+          let buffer = ""
+          for (const sub of subParts) {
+            if ((buffer + " " + sub).trim().length <= 185) {
+              buffer = (buffer + " " + sub).trim()
+            } else {
+              if (buffer) blockParts.push(buffer)
+              buffer = sub
+            }
+          }
+          if (buffer) blockParts.push(buffer)
+        }
+      }
+    }
+
+    blockParts.forEach((part, subIdx) => {
+      sentences.push(part)
+      startSecs.push(baseSec >= 0 ? baseSec + subIdx * 4 : -1)
+    })
+  }
+
+  return { sentences, startSecs }
+}
+
 function buildContinuousInterpreterSentences(
   _title: string,
   _overview: string,
   steps: string[]
 ): string[] {
-  const rawBlocks = (steps || []).map(stripTimestampTagForSpeech).filter(Boolean)
-  const sentences: string[] = []
-
-  for (const block of rawBlocks) {
-    if (block.length <= 185) {
-      sentences.push(block)
-      continue
-    }
-    const parts = block
-      .split(/(?<=[.!?。！？؛])\s+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 2)
-
-    for (const part of parts) {
-      if (part.length <= 185) {
-        sentences.push(part)
-      } else {
-        const subParts = part
-          .split(/(?<=[,;،؛:])\s+/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-        let buffer = ""
-        for (const sub of subParts) {
-          if ((buffer + " " + sub).trim().length <= 185) {
-            buffer = (buffer + " " + sub).trim()
-          } else {
-            if (buffer) sentences.push(buffer)
-            buffer = sub
-          }
-        }
-        if (buffer) sentences.push(buffer)
-      }
-    }
-  }
-
-  return sentences
+  return buildTimedInterpreterSentences(steps).sentences
 }
 
 // Cache translated verbatim video scripts by `${targetLang}::${youtubeId || title}` so scrolling or switching back has 0ms delay
@@ -1570,13 +1596,18 @@ export function NoctisVideoInterpreterPopup({
 
   const takeawaysKey = useMemo(() => (takeaways || []).join("||"), [takeaways])
 
-  // Build crisp verbatim spoken sentences (NEVER includes video title or meta-overview!)
-  const interpreterSentences = useMemo(
-    () => buildContinuousInterpreterSentences(translatedTitle, translatedOverview, translatedSteps),
-    [translatedTitle, translatedOverview, translatedSteps]
+  // Build crisp verbatim spoken sentences + parallel startSec timestamps (NEVER includes video title or meta-overview!)
+  const timedInterpreterSentences = useMemo(
+    () => buildTimedInterpreterSentences(translatedSteps),
+    [translatedSteps]
   )
+  const interpreterSentences = timedInterpreterSentences.sentences
   const sentencesRef = useRef<string[]>(interpreterSentences)
   sentencesRef.current = interpreterSentences
+  const sentenceStartSecsRef = useRef<number[]>(timedInterpreterSentences.startSecs)
+  sentenceStartSecsRef.current = timedInterpreterSentences.startSecs
+  const lastObservedVideoTimeRef = useRef<number>(currentTime)
+  const lastScrubSyncAtRef = useRef<number>(0)
 
   const stopAudioOutput = useCallback(
     (forceStopShared = false) => {
@@ -1838,6 +1869,55 @@ export function NoctisVideoInterpreterPopup({
     },
     [stopAudioOutput, setPageVideoElementsDucking]
   )
+
+  // Sync verbatim spoken narration immediately when the user drags the timeline scrubber or clicks -10s / +10s
+  useEffect(() => {
+    const prevTime = lastObservedVideoTimeRef.current
+    lastObservedVideoTimeRef.current = currentTime
+
+    if (!isSpeakingRef.current) return
+    const list = sentencesRef.current
+    if (!list || list.length <= 1) return
+
+    const delta = Math.abs(currentTime - prevTime)
+    const jumpedToStart = currentTime <= 1.5 && prevTime >= 4
+    // Normal playback ticks advance ~1s; >= 4s delta indicates an intentional seek / scrub / ±10s skip
+    if (delta < 4 && !jumpedToStart) return
+
+    const now = Date.now()
+    if (now - lastScrubSyncAtRef.current < 350) return
+
+    let matchedIdx = 0
+    if (jumpedToStart) {
+      matchedIdx = 0
+    } else {
+      const startSecs = sentenceStartSecsRef.current
+      const hasRealTimestamps =
+        Array.isArray(startSecs) &&
+        startSecs.length === list.length &&
+        startSecs.some((s) => typeof s === "number" && s >= 0)
+
+      if (hasRealTimestamps) {
+        for (let i = 0; i < startSecs.length; i++) {
+          const sec = startSecs[i]
+          if (sec >= 0 && sec <= currentTime + 1.2) {
+            matchedIdx = i
+          }
+        }
+      } else {
+        const safeDur = Math.max(30, duration || 180)
+        matchedIdx = Math.min(
+          list.length - 1,
+          Math.max(0, Math.floor((Math.max(0, currentTime) / safeDur) * list.length))
+        )
+      }
+    }
+
+    if (matchedIdx !== activeSentenceIdxRef.current) {
+      lastScrubSyncAtRef.current = now
+      speakSentenceAtIndex(matchedIdx)
+    }
+  }, [currentTime, duration, isSpeaking, speakSentenceAtIndex])
 
   // Track the most recently playing video instance so global language switcher always targets it
   useEffect(() => {

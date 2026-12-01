@@ -42,7 +42,7 @@ export function TrustCenterView({ onNavigateTab }: TrustCenterViewProps) {
               Platform Security &amp; Data Safeguards
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-xl">
-              Learn how ConnectIn protects member identity, enforces enterprise compliance standards, and safeguards professional privacy.
+              Learn how ConnectLn protects member identity, enforces enterprise compliance standards, and safeguards professional privacy.
             </p>
           </div>
 

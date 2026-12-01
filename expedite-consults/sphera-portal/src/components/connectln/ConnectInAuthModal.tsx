@@ -171,14 +171,14 @@ export const DEMO_AUTH_PERSONAS: AuthPersona[] = [
     id: 'persona_creator',
     name: 'Sarah Chen (Host & Creator)',
     email: 'sarah.chen@defense-studio.tv',
-    title: 'Executive Producer @ ConnectIn TV',
+    title: 'Executive Producer @ ConnectLn TV',
     role: 'creator',
     avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80',
     defaultTab: 'media',
     defaultWorkspace: 'creator',
     badge: '🎬 Creator Studio',
     badgeColor: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
-    redirectDescription: 'ConnectIn Studio · Video & Podcasts'
+    redirectDescription: 'ConnectLn Studio · Video & Podcasts'
   },
   {
     id: 'persona_seller',

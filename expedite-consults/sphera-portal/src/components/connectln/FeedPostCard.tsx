@@ -417,7 +417,7 @@ export function FeedPostCard({
 
   const handleShareTwitter = () => {
     const { postUrl, snippet } = getPostShareData()
-    const text = `Post by ${resolvedAuthorName} on ConnectIn: "${snippet}..."`
+    const text = `Post by ${resolvedAuthorName} on ConnectLn: "${snippet}..."`
     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(postUrl)}`, "_blank")
     trackUserActivity({
       actionType: 'POST_SHARED',

@@ -262,7 +262,7 @@ const MILITARY_TRANSLATION_PRESETS: MilitaryTranslationPreset[] = [
     id: "ignored_essential_trades_88m_12p",
     code: "MOS 88M / 12P / 12Q / Navy Seabee CE / USCG BM",
     branch: "U.S. Army / Navy Seabees / Marines / Coast Guard",
-    militaryTitle: "Heavy Transport (CDL), Prime Power Lineman, High-Rise Rigging & Maritime Specialist (Professions LinkedIn Ignored)",
+    militaryTitle: "Heavy Transport (CDL), Prime Power Lineman, High-Rise Rigging & Maritime Specialist (Essential & Skilled Trades)",
     summary: "Operated heavy tactical tractor-trailers (HET/LHS), high-voltage prime power substations, vertical rigging, and offshore maritime vessels under extreme weather and operational conditions.",
     militarySkills: [
       "Military Heavy Tractor-Trailer & Lowboy Superload Operations (FMCSA CDL Waiver Eligible)",

@@ -95,7 +95,7 @@ export function ProductLaunchLeaderboard({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-semibold text-[#0A66C2] dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 w-fit">
-              <Flame className="h-3.5 w-3.5 text-[#0A66C2]" /> ConnectIn Launchpad (Community Showcase)
+              <Flame className="h-3.5 w-3.5 text-[#0A66C2]" /> ConnectLn Launchpad (Community Showcase)
             </span>
             <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
               Member Product Launches &amp; Project Showcases
@@ -232,7 +232,7 @@ export function ProductLaunchLeaderboard({
         <DialogContent className="max-w-lg p-0 overflow-hidden sm:rounded-xl">
           <DialogHeader className="border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
             <DialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-              Launch Your Project on ConnectIn
+              Launch Your Project on ConnectLn
             </DialogTitle>
           </DialogHeader>
 

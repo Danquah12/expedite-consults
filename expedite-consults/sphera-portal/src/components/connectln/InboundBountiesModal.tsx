@@ -78,7 +78,7 @@ export function InboundBountiesModal({
 
         {payoutClaimed && (
           <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300 text-center animate-in zoom-in-95">
-            ✓ Invitation Accepted! $250.00 transferred directly to your ConnectIn Wallet.
+            ✓ Invitation Accepted! $250.00 transferred directly to your ConnectLn Wallet.
           </div>
         )}
 

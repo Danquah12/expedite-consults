@@ -167,7 +167,7 @@ export function BentoPortfolioView({ user }: BentoPortfolioViewProps) {
             VeritasLens: Kernel Observability Engine
           </h4>
           <p className="text-xs text-zinc-500">
-            Built on eBPF and Cilium. #1 on ConnectIn Launchpad with 342 upvotes.
+            Built on eBPF and Cilium. #1 on ConnectLn Launchpad with 342 upvotes.
           </p>
           <div className="pt-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700 dark:bg-orange-950 dark:text-orange-300">

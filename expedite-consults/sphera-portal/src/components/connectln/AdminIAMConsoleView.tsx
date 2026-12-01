@@ -338,13 +338,13 @@ export function AdminIAMConsoleView({
       name: cleanName,
       email: cleanEmail,
       avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(cleanName + "-" + cleanEmail)}&backgroundColor=0a66c2`,
-      headline: newUserHeadline || `${newUserRole.charAt(0).toUpperCase() + newUserRole.slice(1)} Professional · ConnectIn Member`,
+      headline: newUserHeadline || `${newUserRole.charAt(0).toUpperCase() + newUserRole.slice(1)} Professional · ConnectLn Member`,
       roles: [roleUpper],
       enforcementStatus: 'Active',
       verificationLevel: 'Email Verified',
       mfaStatus: 'Email 2FA ✓',
       riskLevel: 'Low',
-      organization: newUserOrg || 'ConnectIn Member',
+      organization: newUserOrg || 'ConnectLn Member',
       location: 'United States · Verified',
       connectionsCount: 0,
       lastLogin: 'Active Now',
@@ -2279,7 +2279,7 @@ export function AdminIAMConsoleView({
                 {/* AI Assistant */}
                 <div className="py-3 flex items-center justify-between">
                   <div>
-                    <h5 className="font-bold text-zinc-900 dark:text-zinc-100">ConnectIn AI Global Assistant</h5>
+                    <h5 className="font-bold text-zinc-900 dark:text-zinc-100">ConnectLn AI Global Assistant</h5>
                     <p className="text-zinc-500">Enable multi-agent natural language graph navigator.</p>
                   </div>
                   <button
@@ -3022,7 +3022,7 @@ export function AdminIAMConsoleView({
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-100">Provision / Invite New Member</h3>
-                  <p className="text-xs text-zinc-500">Register new identity directly into ConnectIn Zero-Trust directory</p>
+                  <p className="text-xs text-zinc-500">Register new identity directly into ConnectLn Zero-Trust directory</p>
                 </div>
               </div>
               <button
