@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { 
   Shield, Activity, Network, FileCheck2, RefreshCw, 
   Play, Server, Terminal, Eye, Database, Globe, AlertTriangle, CheckCircle2, Clock, Cpu, GitBranch,
   Printer, Download, FileText, Upload
 } from 'lucide-react'
-import FindingWorkspace from './FindingWorkspace'
+const FindingWorkspace = lazy(() => import('./FindingWorkspace'))
 import ExpediteCheckObservabilityHub from './ExpediteCheckObservabilityHub'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest'
 import {
@@ -189,6 +189,7 @@ type AttackPathItem = {
   composite_risk_score: number
   proof_state: string
   narrative: string
+  steps_json?: Array<{ step: number; phase: string; finding_key: string; summary: string }>
 }
 
 type RemediationItem = {
@@ -1144,7 +1145,7 @@ export default function App() {
     scopeTargetCount: number,
     localSensorUrl: string
   ) {
-    const cloudWorkersOnline = Boolean(liveWorkerStatus?.isolated_active_worker_fleet?.overall_status === 'ONLINE_CLOUD_PROVISIONED')
+    const cloudWorkersOnline = String(liveWorkerStatus?.isolated_active_worker_fleet?.overall_status || '').startsWith('ONLINE')
     const evList: ScanEventItem[] = [
       {
         id: 0,
@@ -2116,15 +2117,17 @@ export default function App() {
             <div className={`dot ${health || liveWorkerStatus ? 'ok' : 'bad'}`}></div>
             <div>
               <b>
-                {liveWorkerStatus?.isolated_active_worker_fleet?.overall_status === 'ONLINE_CLOUD_PROVISIONED'
-                  ? `TrePath Cloud Workers Online (${liveWorkerStatus.isolated_active_worker_fleet.persistent_daemon_workers_online} Daemon + Firecracker Pool)`
+                {String(liveWorkerStatus?.isolated_active_worker_fleet?.overall_status || '').startsWith('ONLINE')
+                  ? `TrePath Cloud Workers Online (${liveWorkerStatus.isolated_active_worker_fleet.persistent_daemon_workers_online}/${liveWorkerStatus.isolated_active_worker_fleet.current_deployment_workers ?? 1} Daemon + Firecracker Pool)`
+                  : String(liveWorkerStatus?.isolated_active_worker_fleet?.overall_status || '').startsWith('DEGRADED')
+                  ? `TrePath Cloud Workers DEGRADED (${(liveWorkerStatus.active_engine_health || []).filter((e: any) => e.status !== 'HEALTHY').map((e: any) => e.engine_id).join(', ')} not passing self-test)`
                   : health
                   ? 'TrePath Cloud Non-Intrusive Control Plane Ready'
                   : 'API Unavailable'}
               </b>
               <small style={{ display: 'block' }}>
-                {liveWorkerStatus?.isolated_active_worker_fleet?.overall_status === 'ONLINE_CLOUD_PROVISIONED'
-                  ? `Cloud Daemon: ONLINE_AUTHENTICATED · Snapshot: ${liveWorkerStatus.isolated_active_worker_fleet.firecracker_microvm_pool?.snapshot_id || 'Configured'} · Active engines require signed owner auth`
+                {String(liveWorkerStatus?.isolated_active_worker_fleet?.overall_status || '').startsWith('ONLINE')
+                  ? `Cloud Daemon: ONLINE_AUTHENTICATED · Self-test ${liveWorkerStatus.isolated_active_worker_fleet.latest_selftest?.passed ?? '?'}/${liveWorkerStatus.isolated_active_worker_fleet.latest_selftest?.total ?? '?'} · Snapshot: ${liveWorkerStatus.isolated_active_worker_fleet.firecracker_microvm_pool?.snapshot_id || 'Configured'} · Active engines require signed owner auth`
                   : health
                   ? `${health.service} v${health.version} · Durable Blob & Assessments Lifecycle Active`
                   : error}
@@ -3711,7 +3714,9 @@ export default function App() {
 
             <section className="panel" style={{ margin: 0 }}>
               {selectedFinding ? (
-                <FindingWorkspace findingId={selectedFinding.id} api={api} token={token} />
+                <Suspense fallback={<div style={{ color: '#64748b' }}>Loading finding workspace…</div>}>
+                  <FindingWorkspace findingId={selectedFinding.id} api={api} token={token} />
+                </Suspense>
               ) : (
                 <div style={{ color: '#64748b' }}>Select a finding on the left to open the Evidence-Driven Finding Investigation Workspace.</div>
               )}

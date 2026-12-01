@@ -216,7 +216,7 @@ export async function probeLegacyTlsRawWire(
       })
     })
 
-    socket.on('data', chunk => {
+    socket.on('data', (chunk: Buffer) => {
       chunks.push(chunk)
       const buf = Buffer.concat(chunks)
       const parsed = parseTlsInboundBuffer(buf)
@@ -474,7 +474,7 @@ export interface WeakCipherHandshakeTranscript {
   group: string
   offered_cipher_spec: string
   accepted: boolean
-  handshake_outcome: 'ACCEPTED_WEAK_CIPHER' | 'REJECTED_BY_SERVER'
+  handshake_outcome: 'ACCEPTED_WEAK_CIPHER' | 'REJECTED_BY_SERVER' | 'NOT_TESTED_CLIENT_UNSUPPORTED'
   tls_version_negotiated: string | null
   negotiated_cipher: string | null
   negotiated_cipher_standard_name: string | null
@@ -491,6 +491,7 @@ export interface WeakCipherProbeSummary {
   weak_ciphers_tested: string[]
   weak_ciphers_accepted: string[]
   all_tested_weak_ciphers_rejected: boolean
+  groups_not_tested_client_unsupported: string[]
   cipher_enumeration_scope: 'TARGETED_WEAK_CIPHER_GROUPS_ONLY_NOT_EXHAUSTIVE'
   tested_groups_count: number
   is_complete_cipher_enumeration: false
@@ -595,12 +596,14 @@ function probeCipherGroup(
         const destIp = sock.remoteAddress || null
         sock.destroy()
         const errShort = err.message.slice(0, 80)
+        // Local OpenSSL refused to offer the spec (no bytes reached the server) — NOT a server rejection
+        const clientSide = /no cipher match|no ciphers available|unsupported|unknown cipher/i.test(err.message)
         finish(
           finalizeTranscript({
             group,
             offered_cipher_spec: ciphers,
             accepted: false,
-            handshake_outcome: 'REJECTED_BY_SERVER',
+            handshake_outcome: clientSide ? 'NOT_TESTED_CLIENT_UNSUPPORTED' : 'REJECTED_BY_SERVER',
             tls_version_negotiated: null,
             negotiated_cipher: null,
             negotiated_cipher_standard_name: null,
@@ -608,8 +611,10 @@ function probeCipherGroup(
             destination_port: port,
             sni,
             probed_at: probedAt,
-            result: `REJECTED (${errShort.slice(0, 60)})`,
-            raw_handshake_evidence: `Weak-Cipher Probe Rejected: SNI=${sni} | Dest=${destIp || hostname}:${port} | Offered=${ciphers} | Outcome=REJECTED (${errShort}) | Timestamp=${probedAt}`
+            result: clientSide ? `NOT_TESTED_CLIENT_UNSUPPORTED (${errShort.slice(0, 60)})` : `REJECTED (${errShort.slice(0, 60)})`,
+            raw_handshake_evidence: clientSide
+              ? `Weak-Cipher Probe NOT SENT — local TLS stack cannot offer this spec (see raw-wire cipher_enumeration for server-side result): SNI=${sni} | Offered=${ciphers} | LocalError=${errShort} | Timestamp=${probedAt}`
+              : `Weak-Cipher Probe Rejected: SNI=${sni} | Dest=${destIp || hostname}:${port} | Offered=${ciphers} | Outcome=REJECTED (${errShort}) | Timestamp=${probedAt}`
           })
         )
       })
@@ -620,7 +625,7 @@ function probeCipherGroup(
           group,
           offered_cipher_spec: ciphers,
           accepted: false,
-          handshake_outcome: 'REJECTED_BY_SERVER',
+          handshake_outcome: 'NOT_TESTED_CLIENT_UNSUPPORTED',
           tls_version_negotiated: null,
           negotiated_cipher: null,
           negotiated_cipher_standard_name: null,
@@ -628,8 +633,8 @@ function probeCipherGroup(
           destination_port: port,
           sni,
           probed_at: probedAt,
-          result: `CLIENT_REJECTED (${msg})`,
-          raw_handshake_evidence: `Client TLS Stack Rejected Weak Offered Spec: SNI=${sni} | Offered=${ciphers} | Outcome=${msg} | Timestamp=${probedAt}`
+          result: `NOT_TESTED_CLIENT_UNSUPPORTED (${msg})`,
+          raw_handshake_evidence: `Weak-Cipher Probe NOT SENT — local TLS stack rejected offered spec: SNI=${sni} | Offered=${ciphers} | LocalError=${msg} | Timestamp=${probedAt}`
         })
       )
     }
@@ -640,10 +645,12 @@ export async function probeWeakTlsCiphers(hostname: string, port: number, timeou
   const perGroup = await Promise.all(WEAK_CIPHER_GROUPS.map(g => probeCipherGroup(hostname, port, g.group, g.ciphers, timeoutMs)))
   const acceptedTranscripts = perGroup.filter(r => r.accepted)
   const accepted = acceptedTranscripts.map(r => `${r.group}:${r.negotiated_cipher || 'yes'}`)
+  const notTested = perGroup.filter(r => r.handshake_outcome === 'NOT_TESTED_CLIENT_UNSUPPORTED').map(r => r.group)
   return {
-    weak_ciphers_tested: WEAK_CIPHER_GROUPS.map(g => g.group),
+    weak_ciphers_tested: WEAK_CIPHER_GROUPS.map(g => g.group).filter(g => !notTested.includes(g)),
     weak_ciphers_accepted: accepted,
     all_tested_weak_ciphers_rejected: accepted.length === 0,
+    groups_not_tested_client_unsupported: notTested,
     cipher_enumeration_scope: 'TARGETED_WEAK_CIPHER_GROUPS_ONLY_NOT_EXHAUSTIVE',
     tested_groups_count: WEAK_CIPHER_GROUPS.length,
     is_complete_cipher_enumeration: false,

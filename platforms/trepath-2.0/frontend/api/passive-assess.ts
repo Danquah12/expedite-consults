@@ -22,6 +22,7 @@ import { saveCompletedAssessmentRecord } from '../src/assessmentStore.js'
 import { TREPATH_BUILD_MANIFEST } from '../src/buildManifest.js'
 import { isBlobConfigured, readPrivateJson, writePrivateJson, writePrivateText } from '../src/blobStore.js'
 import { selectCanonicalTlsCwe } from '../src/cweTaxonomyValidator.js'
+import { enumerateTlsCipherSuites, type TlsCipherEnumerationResult } from '../src/tlsCipherEnumerator.js'
 
 export const maxDuration = 60
 
@@ -148,6 +149,7 @@ interface DeepTlsProbeResult {
     tlsv1_3: boolean | null
   }
   cipher_audit: WeakCipherProbeSummary | null
+  cipher_enumeration: TlsCipherEnumerationResult | null
   certificate_security: X509CertificateSecuritySummary | null
   ocsp_crl_ct_status: {
     ocsp_stapling: string
@@ -330,22 +332,25 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
   let tls12Probe: { supported: boolean; negotiated_cipher: string | null; error: string | null } | null = null
   let tls13Probe: { supported: boolean; negotiated_cipher: string | null; error: string | null } | null = null
   let cipherAudit: WeakCipherProbeSummary | null = null
+  let cipherEnum: TlsCipherEnumerationResult | null = null
   let certSecurity: X509CertificateSecuritySummary | null = null
 
   if (defaultProbe.probed) {
-    ;[tls10Wire, tls11Wire, tls12Probe, tls13Probe, cipherAudit] = await Promise.all([
+    ;[tls10Wire, tls11Wire, tls12Probe, tls13Probe, cipherAudit, cipherEnum] = await Promise.all([
       probeLegacyTlsRawWire(host, port, 'TLSv1.0', 2200),
       probeLegacyTlsRawWire(host, port, 'TLSv1.1', 2200),
       probeModernTlsVersion(host, port, 'TLSv1.2', 2000),
       probeModernTlsVersion(host, port, 'TLSv1.3', 2000),
-      probeWeakTlsCiphers(host, port, 1800)
+      probeWeakTlsCiphers(host, port, 1800),
+      enumerateTlsCipherSuites(host, port, { timeoutMs: 3000, budgetMs: 14000 }).catch(() => null)
     ])
+    const enumWeak = cipherEnum ? [...cipherEnum.insecure_accepted, ...cipherEnum.no_forward_secrecy_accepted] : []
     certSecurity = inspectX509CertificateSecurity(
       defaultProbe.raw_der,
       defaultProbe.ocsp_stapled,
       defaultProbe.days_remaining,
       tls10Wire?.state === 'HANDSHAKE_SUCCEEDED',
-      cipherAudit?.weak_ciphers_accepted || []
+      Array.from(new Set([...(cipherAudit?.weak_ciphers_accepted || []), ...enumWeak]))
     )
   }
 
@@ -374,6 +379,7 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
       tlsv1_3: tls13Probe ? tls13Probe.supported : null
     },
     cipher_audit: cipherAudit,
+    cipher_enumeration: cipherEnum,
     certificate_security: certSecurity,
     ocsp_crl_ct_status: {
       ocsp_stapling: certSecurity?.ocsp_stapling_status || 'NOT_TESTED',
@@ -862,6 +868,7 @@ function buildScoredFinding(params: {
   chain_trusted?: boolean | null
   hostname_verified?: boolean | null
   weak_cipher_handshake_transcripts?: unknown[]
+  cipher_enumeration_summary?: Record<string, unknown> | null
 }) {
   // Deterministic FIRST.org CVSS v3.1 calculation — ZERO hardcoded scores! (P0-05 / TP-AT-005)
   const calc = calculateCvss31BaseScore(params.cvss_vector)
@@ -893,7 +900,7 @@ export async function POST(request: Request): Promise<Response> {
   const startedAtIso = new Date().toISOString()
   const startedMs = Date.now()
   try {
-    const body = await request.json()
+    const body: any = await request.json()
     const rawTargets: string[] = Array.isArray(body?.targets)
       ? body.targets.map((t: unknown) => String(t || '').trim()).filter(Boolean)
       : []
@@ -1777,6 +1784,7 @@ export async function POST(request: Request): Promise<Response> {
           days_remaining: tlsInfo.days_remaining,
           protocol_support_matrix: tlsInfo.protocol_support_matrix,
           cipher_audit: tlsInfo.cipher_audit,
+          cipher_enumeration: tlsInfo.cipher_enumeration,
           certificate_security: tlsInfo.certificate_security,
           ocsp_crl_ct_status: tlsInfo.ocsp_crl_ct_status,
           mtls_status: tlsInfo.mtls_status,
@@ -1794,7 +1802,17 @@ export async function POST(request: Request): Promise<Response> {
           tlsInfo.tls11_downgrade_probe === 'HANDSHAKE_SUCCEEDED'
         const expiredCert = typeof tlsInfo.days_remaining === 'number' && tlsInfo.days_remaining < 0
         const chainOrHostFailed = tlsInfo.chain_trusted === false || tlsInfo.hostname_verified === false
-        const weakCiphersAccepted = (tlsInfo.cipher_audit?.weak_ciphers_accepted || []).length > 0
+        const enumRes = tlsInfo.cipher_enumeration
+        const enumWeakSuites = enumRes ? [...enumRes.insecure_accepted, ...enumRes.no_forward_secrecy_accepted] : []
+        const weakCipherLabels = Array.from(new Set([...(tlsInfo.cipher_audit?.weak_ciphers_accepted || []), ...enumWeakSuites]))
+        const weakCiphersAccepted = weakCipherLabels.length > 0
+        const weakCipherTitle =
+          weakCipherLabels.length > 3 ? `${weakCipherLabels.slice(0, 3).join(', ')} +${weakCipherLabels.length - 3} more` : weakCipherLabels.join(', ')
+        const enumScopeNote = enumRes
+          ? enumRes.is_complete_cipher_enumeration
+            ? `complete raw-wire enumeration of ${enumRes.catalog_size.tlsv1_2 + enumRes.catalog_size.tlsv1_3} catalog suites (${enumRes.accepted.length} accepted; ${enumRes.insecure_accepted.length} insecure; ${enumRes.no_forward_secrecy_accepted.length} without forward secrecy)`
+            : `partial raw-wire enumeration (${enumRes.incomplete_reason})`
+          : 'raw-wire enumeration unavailable'
         const weakKey = tlsInfo.certificate_security?.key_strength_adequate === false
 
         if (acceptsLegacyTls || expiredCert || chainOrHostFailed || weakCiphersAccepted || weakKey) {
@@ -1816,7 +1834,7 @@ export async function POST(request: Request): Promise<Response> {
             hostname: host,
             control: 'TLS Configuration, Cipher & Chain Posture',
             classification: 'CONTROL_GAP_CONFIRMED',
-            observed_value: `Proto=${tlsInfo.protocol} | ChainTrusted=${tlsInfo.chain_trusted} | HostMatch=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} | TLS1.1=${tlsInfo.tls11_downgrade_probe} | WeakCiphers=${(tlsInfo.cipher_audit?.weak_ciphers_accepted || []).join(',') || 'NONE'} | KeyBits=${tlsInfo.certificate_security?.public_key_bits || '?'}`,
+            observed_value: `Proto=${tlsInfo.protocol} | ChainTrusted=${tlsInfo.chain_trusted} | HostMatch=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} | TLS1.1=${tlsInfo.tls11_downgrade_probe} | WeakCiphers=${weakCipherLabels.join(',') || 'NONE'} | CipherEnum=${enumRes ? (enumRes.is_complete_cipher_enumeration ? 'COMPLETE' : 'PARTIAL') : 'N/A'} | KeyBits=${tlsInfo.certificate_security?.public_key_bits || '?'}`,
             artifact_id: representativeArtifactId,
             artifact_sha256: representativeArtifactSha
           })
@@ -1834,7 +1852,7 @@ export async function POST(request: Request): Promise<Response> {
               title: acceptsLegacyTls
                 ? `Deprecated TLS Protocol Accepted (${tlsInfo.tls10_downgrade_probe === 'HANDSHAKE_SUCCEEDED' ? 'TLSv1.0' : 'TLSv1.1'}) on ${host}`
                 : weakCiphersAccepted
-                ? `Weak TLS Ciphers Accepted (${tlsInfo.cipher_audit?.weak_ciphers_accepted.join(', ')}) on ${host}`
+                ? `Weak TLS Ciphers Accepted (${weakCipherTitle}) on ${host}`
                 : expiredCert
                 ? `Expired X.509 TLS Certificate on ${host}`
                 : weakKey
@@ -1844,7 +1862,7 @@ export async function POST(request: Request): Promise<Response> {
               priority: 'P2-MEDIUM',
               risk_priority: 62,
               cvss_vector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N',
-              cvss_assumption_note: `Configuration risk verified directly via targeted TLS handshake, cipher suite probing (4 weak groups; not exhaustive enumeration), CA chain validation, and X.509 inspection (${tlsCwe.cwe_id}: ${tlsCwe.cwe_name}).`,
+              cvss_assumption_note: `Configuration risk verified directly via targeted TLS handshake, cipher suite testing (${enumScopeNote}), CA chain validation, and X.509 inspection (${tlsCwe.cwe_id}: ${tlsCwe.cwe_name}).`,
               cwe_id: tlsCwe.cwe_id,
               owasp_category: 'A02:2021 - Cryptographic Failures',
               proof_state: 'CONTROL_GAP_CONFIRMED',
@@ -1860,7 +1878,17 @@ export async function POST(request: Request): Promise<Response> {
               chain_trusted: tlsInfo.chain_trusted,
               hostname_verified: tlsInfo.hostname_verified,
               weak_cipher_handshake_transcripts: acceptedCipherTranscripts,
-              description: `Raw-wire TLS audit of ${host}:${representative.port} (PeerIP=${tlsInfo.destination_ip || host}): protocol=${tlsInfo.protocol}, cipher=${tlsInfo.cipher}, chain_trusted=${tlsInfo.chain_trusted}, hostname_verified=${tlsInfo.hostname_verified}, TLS1.0=${tlsInfo.tls10_downgrade_probe} (${tlsInfo.tls10_wire_record?.server_record_type || 'N/A'}), TLS1.1=${tlsInfo.tls11_downgrade_probe} (${tlsInfo.tls11_wire_record?.server_record_type || 'N/A'}), weak_ciphers_accepted=${(tlsInfo.cipher_audit?.weak_ciphers_accepted || []).join(',') || 'NONE'}. Taxonomy: ${tlsCwe.cwe_id} (${tlsCwe.rationale})`,
+              cipher_enumeration_summary: enumRes
+                ? {
+                    is_complete_cipher_enumeration: enumRes.is_complete_cipher_enumeration,
+                    enumeration_scope: enumRes.enumeration_scope,
+                    insecure_accepted: enumRes.insecure_accepted,
+                    no_forward_secrecy_accepted: enumRes.no_forward_secrecy_accepted,
+                    accepted_count: enumRes.accepted.length,
+                    artifact_sha256: enumRes.artifact_sha256
+                  }
+                : null,
+              description: `Raw-wire TLS audit of ${host}:${representative.port} (PeerIP=${tlsInfo.destination_ip || host}): protocol=${tlsInfo.protocol}, cipher=${tlsInfo.cipher}, chain_trusted=${tlsInfo.chain_trusted}, hostname_verified=${tlsInfo.hostname_verified}, TLS1.0=${tlsInfo.tls10_downgrade_probe} (${tlsInfo.tls10_wire_record?.server_record_type || 'N/A'}), TLS1.1=${tlsInfo.tls11_downgrade_probe} (${tlsInfo.tls11_wire_record?.server_record_type || 'N/A'}), weak_ciphers_accepted=${weakCipherLabels.join(',') || 'NONE'}; cipher_enumeration=${enumScopeNote}. Taxonomy: ${tlsCwe.cwe_id} (${tlsCwe.rationale})`,
               remediation: `Disable TLSv1.0/TLSv1.1 and weak ciphers (3DES/RC4/NULL/STATIC-RSA-SHA1), enforce TLSv1.2+ AEAD ciphers, and deploy a >=2048-bit RSA or >=256-bit ECDSA CA-trusted certificate matching ${host}.`,
               captured_evidence_transcript: `TLS=${tlsInfo.protocol} | Cipher=${tlsInfo.cipher} | TLSPeerIP=${tlsInfo.destination_ip || 'N/A'} | ChainTrusted=${tlsInfo.chain_trusted} | HostVerified=${tlsInfo.hostname_verified} | TLS1.0=${tlsInfo.tls10_downgrade_probe} [Rec=0x${tlsInfo.tls10_wire_record?.parsed_tls_record_hex || 'TCP_CLOSE'}${tlsInfo.tls10_wire_record?.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls10_wire_record.trailing_wire_bytes_ascii}"` : ''}] | TLS1.1=${tlsInfo.tls11_wire_record?.parsed_tls_record_hex ? `${tlsInfo.tls11_downgrade_probe} [Rec=0x${tlsInfo.tls11_wire_record.parsed_tls_record_hex}${tlsInfo.tls11_wire_record.trailing_wire_bytes_hex ? `; Trailing="${tlsInfo.tls11_wire_record.trailing_wire_bytes_ascii}"` : ''}]` : tlsInfo.tls11_downgrade_probe} | Key=${tlsInfo.certificate_security?.public_key_algorithm || 'N/A'}-${tlsInfo.certificate_security?.public_key_bits || '?'} | ValidTo=${tlsInfo.valid_to}${acceptedCipherEvidenceStr}`,
               captured_headers: hdrs,

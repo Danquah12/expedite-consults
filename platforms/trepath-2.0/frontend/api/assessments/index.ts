@@ -28,7 +28,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const origin = new URL(request.url).origin
-    const body = await request.json().catch(() => null)
+    const body: any = await request.json().catch(() => null)
     if (!body || typeof body !== 'object') {
       return Response.json(
         { error: 'Invalid JSON request body', diagnostic_code: 'TP-ERR-1003', gate: 'AT-001' },

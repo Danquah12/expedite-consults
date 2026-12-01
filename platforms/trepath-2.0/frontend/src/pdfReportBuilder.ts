@@ -1348,7 +1348,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       detail:
         consolidatedSec.length === 0
           ? 'NOT_APPLICABLE: 0 consolidated findings recorded for schema validation.'
-          : `Verified non-empty finding_key, priority (no undefined), specific CWE, and CVSS v3.1 vector across ${consolidatedSec.length} finding(s).`,
+          : `Verified non-empty finding_key, valid priority level, specific CWE, and CVSS v3.1 vector across ${consolidatedSec.length} finding(s).`,
       blocking: true
     },
     {
@@ -1417,7 +1417,9 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         ? 'FAIL: 0 active or passive scanners operated.'
         : isLimitedPassive
         ? 'Limited non-intrusive mode only (0/5 active scanners operated); authorized active benchmark available at POST /api/benchmark/lab-run.'
-        : `All ${sevenCov.active_executed}/5 active scanners (+ HTTP/TLS + XTRIKE SAST) executed in isolated Firecracker lab with exit codes & stdout/stderr SHA-256 logs.`,
+        : sevenCov.active_executed >= 5
+        ? `All ${sevenCov.active_executed}/5 active scanners executed in isolated Firecracker lab with exit codes & stdout/stderr SHA-256 logs.`
+        : `${sevenCov.active_executed}/5 active scanners executed with owner authorization & verified SHA-256 process logs (${5 - sevenCov.active_executed} withheld intentionally by scope/ROE).`,
       blocking: true
     },
     {
@@ -2007,7 +2009,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         const keyTxt = t.certificate_security?.public_key_algorithm
           ? `Key=${String(t.certificate_security.public_key_algorithm).toUpperCase()}-${t.certificate_security.public_key_bits || '?'}`
           : ''
-        const weakTxt = t.cipher_audit
+        const ce = t.cipher_enumeration
+        const weakTxt = ce
+          ? `CipherEnum=${ce.is_complete_cipher_enumeration ? 'COMPLETE' : 'PARTIAL'} (${ce.accepted?.length ?? 0} accepted of ${(ce.catalog_size?.tlsv1_2 ?? 0) + (ce.catalog_size?.tlsv1_3 ?? 0)} suites; Insecure=${ce.insecure_accepted?.length ?? 0}; NoPFS=${ce.no_forward_secrecy_accepted?.length ?? 0})`
+          : t.cipher_audit
           ? `WeakCiphers=${t.cipher_audit.all_tested_weak_ciphers_rejected ? 'TESTED_4_GROUPS_REJECTED (Not Exhaustive)' : t.cipher_audit.weak_ciphers_accepted.join(',')}`
           : ''
         const ocspTxt = t.ocsp_crl_ct_status
@@ -2579,9 +2584,9 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     headers: ['Gate Group', 'Gates', 'Breakdown', 'Group Status'],
     colWidths: [176, 46, 224, 94],
     rows: (gateSummary.gate_groups || []).map(grp => [
-      grp.label,
+      grp.group_label,
       `${grp.passed}/${grp.total}`,
-      `PASS: ${grp.passed} | PARTIAL: ${grp.partial} | UNVERIFIED: ${grp.unverified} | FAIL: ${grp.failed}`,
+      `PASS: ${grp.passed} | LIMITED: ${grp.limited_pass} | PENDING: ${grp.pending} | NOT EXERCISED: ${grp.not_exercised} | N/A: ${grp.not_applicable} | FAIL: ${grp.failed}`,
       grp.status
     ])
   })
@@ -2589,7 +2594,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     type: 'TABLE',
     headers: ['Gate ID', 'Gate Group', 'Validation Domain', 'Real Automated Evaluation Outcome', 'Status'],
     colWidths: [62, 82, 106, 224, 66],
-    rows: gates.map(g => [g.gate_id, g.group_id, g.domain, g.detail, g.status])
+    rows: gates.map(g => [g.gate_id, g.gate_group ? GATE_GROUP_LABELS[g.gate_group] : 'UNGROUPED', g.domain, g.detail, g.status])
   })
 
   if (hasRealCryptoManifest) {

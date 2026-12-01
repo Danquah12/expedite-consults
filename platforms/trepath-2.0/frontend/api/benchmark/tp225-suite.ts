@@ -161,6 +161,21 @@ export async function GET(request: Request) {
         typeof t?.raw_handshake_evidence === 'string' &&
         typeof t?.artifact_sha256 === 'string'
     )
+    // Raw-wire complete enumeration (independent of local OpenSSL)
+    const enumTx = (liveAssessment.tls_handshake_transcripts || []).find((t: any) => t?.cipher_enumeration)
+    const ce = enumTx?.cipher_enumeration || {}
+    const enumOk =
+      ce.method === 'RAW_CLIENTHELLO_SERVER_PREFERENCE_ELIMINATION' &&
+      typeof ce.is_complete_cipher_enumeration === 'boolean' &&
+      Array.isArray(ce.accepted) &&
+      Array.isArray(ce.steps) &&
+      ce.steps.length > 0 &&
+      typeof ce.artifact_sha256 === 'string' &&
+      ce.artifact_sha256.length === 64
+    // Client-side refusals must never be labelled as server rejections
+    const noFalseServerRejection = weakProbeList.every(
+      (p: any) => !(p?.handshake_outcome === 'REJECTED_BY_SERVER' && /no cipher match/i.test(String(p?.result || '')))
+    )
     const dir2Pass = Boolean(
       tlsTx &&
         wcp.is_complete_cipher_enumeration === false &&
@@ -168,15 +183,16 @@ export async function GET(request: Request) {
         weakProbeList.length === 4 &&
         allProbesHaveTranscriptMeta &&
         acceptedTranscriptValid &&
-        ((normalizedPdfText.includes('TESTED_4_GROUPS') && normalizedPdfText.includes('Not Exhaustive')) ||
-          normalizedPdfText.includes('Dedicated Weak-Cipher Handshake'))
+        enumOk &&
+        noFalseServerRejection &&
+        normalizedPdfText.includes('CipherEnum=')
     )
     results.push({
       test_id: 'TP225-AT-002',
       directive: 'Directive 2',
-      requirement: 'Record weak-cipher handshake transcript metadata + SHA-256 & distinguish 4-group probe from full enumeration',
+      requirement: 'Weak-cipher handshake transcripts + complete raw-wire cipher enumeration; client refusals never labelled server rejections',
       status: dir2Pass ? 'PASS' : 'FAIL',
-      evidence: `probes=${weakProbeList.length}; completeEnum=${wcp.is_complete_cipher_enumeration}; acceptedCount=${acceptedTranscripts.length}; metaOk=${allProbesHaveTranscriptMeta}`
+      evidence: `probes=${weakProbeList.length}; acceptedTranscripts=${acceptedTranscripts.length}; rawEnum=${enumOk} (complete=${ce.is_complete_cipher_enumeration}, accepted=${ce.accepted?.length}, conns=${ce.connections_made}); noFalseServerRejection=${noFalseServerRejection}`
     })
 
     // TP225-AT-003: Directive 3 — Semantic CWE validation & score separation

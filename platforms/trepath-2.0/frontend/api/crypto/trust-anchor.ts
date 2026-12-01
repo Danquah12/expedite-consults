@@ -51,7 +51,7 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
+    const body: any = await request.json()
     const manifestJson = String(body?.canonical_manifest_json || '')
     const sigB64 = String(body?.ed25519_signature_base64 || '').trim()
     const suppliedPubPem = String(body?.ed25519_public_key_pem || '').trim()

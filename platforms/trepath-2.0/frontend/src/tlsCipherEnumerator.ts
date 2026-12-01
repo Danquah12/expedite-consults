@@ -1,0 +1,362 @@
+import net from 'node:net'
+import crypto from 'node:crypto'
+
+/**
+ * TrePath 2.25.x — Raw-Wire TLS Cipher Suite Enumerator.
+ *
+ * Builds ClientHello messages byte-by-byte (independent of the local OpenSSL build, which no
+ * longer supports RC4 / 3DES / NULL / EXPORT) and enumerates the server's accepted cipher suites
+ * using the server-preference elimination method:
+ *   1. Offer every catalog suite for the protocol version.
+ *   2. Parse the ServerHello and record the suite the server selected.
+ *   3. Remove it and re-offer the remainder.
+ *   4. Stop when the server answers with a TLS alert (no remaining acceptable suite).
+ * This yields the complete accepted list (within the catalog) in server preference order.
+ * Only ClientHello/ServerHello are exchanged; no key exchange is completed and no data is sent.
+ */
+
+export type CipherStrengthClass = 'INSECURE' | 'NO_FORWARD_SECRECY' | 'LEGACY_CBC' | 'SECURE'
+
+export interface CipherSuiteSpec {
+  code: number
+  name: string
+  strength: CipherStrengthClass
+}
+
+const S = (code: number, name: string, strength: CipherStrengthClass): CipherSuiteSpec => ({ code, name, strength })
+
+export const TLS12_CIPHER_CATALOG: CipherSuiteSpec[] = [
+  // INSECURE — NULL, EXPORT, anonymous, RC4, DES, 3DES, IDEA (64-bit block / broken primitives)
+  S(0x0001, 'TLS_RSA_WITH_NULL_MD5', 'INSECURE'),
+  S(0x0002, 'TLS_RSA_WITH_NULL_SHA', 'INSECURE'),
+  S(0x003b, 'TLS_RSA_WITH_NULL_SHA256', 'INSECURE'),
+  S(0xc006, 'TLS_ECDHE_ECDSA_WITH_NULL_SHA', 'INSECURE'),
+  S(0xc010, 'TLS_ECDHE_RSA_WITH_NULL_SHA', 'INSECURE'),
+  S(0x0003, 'TLS_RSA_EXPORT_WITH_RC4_40_MD5', 'INSECURE'),
+  S(0x0008, 'TLS_RSA_EXPORT_WITH_DES40_CBC_SHA', 'INSECURE'),
+  S(0x0014, 'TLS_DHE_RSA_EXPORT_WITH_DES40_CBC_SHA', 'INSECURE'),
+  S(0x0018, 'TLS_DH_anon_WITH_RC4_128_MD5', 'INSECURE'),
+  S(0x0034, 'TLS_DH_anon_WITH_AES_128_CBC_SHA', 'INSECURE'),
+  S(0x00a6, 'TLS_DH_anon_WITH_AES_128_GCM_SHA256', 'INSECURE'),
+  S(0xc018, 'TLS_ECDH_anon_WITH_AES_128_CBC_SHA', 'INSECURE'),
+  S(0x0004, 'TLS_RSA_WITH_RC4_128_MD5', 'INSECURE'),
+  S(0x0005, 'TLS_RSA_WITH_RC4_128_SHA', 'INSECURE'),
+  S(0xc007, 'TLS_ECDHE_ECDSA_WITH_RC4_128_SHA', 'INSECURE'),
+  S(0xc011, 'TLS_ECDHE_RSA_WITH_RC4_128_SHA', 'INSECURE'),
+  S(0x0009, 'TLS_RSA_WITH_DES_CBC_SHA', 'INSECURE'),
+  S(0x0015, 'TLS_DHE_RSA_WITH_DES_CBC_SHA', 'INSECURE'),
+  S(0x000a, 'TLS_RSA_WITH_3DES_EDE_CBC_SHA', 'INSECURE'),
+  S(0x0016, 'TLS_DHE_RSA_WITH_3DES_EDE_CBC_SHA', 'INSECURE'),
+  S(0xc008, 'TLS_ECDHE_ECDSA_WITH_3DES_EDE_CBC_SHA', 'INSECURE'),
+  S(0xc012, 'TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA', 'INSECURE'),
+  S(0x0007, 'TLS_RSA_WITH_IDEA_CBC_SHA', 'INSECURE'),
+  // NO_FORWARD_SECRECY — static RSA key exchange
+  S(0x002f, 'TLS_RSA_WITH_AES_128_CBC_SHA', 'NO_FORWARD_SECRECY'),
+  S(0x0035, 'TLS_RSA_WITH_AES_256_CBC_SHA', 'NO_FORWARD_SECRECY'),
+  S(0x003c, 'TLS_RSA_WITH_AES_128_CBC_SHA256', 'NO_FORWARD_SECRECY'),
+  S(0x003d, 'TLS_RSA_WITH_AES_256_CBC_SHA256', 'NO_FORWARD_SECRECY'),
+  S(0x009c, 'TLS_RSA_WITH_AES_128_GCM_SHA256', 'NO_FORWARD_SECRECY'),
+  S(0x009d, 'TLS_RSA_WITH_AES_256_GCM_SHA384', 'NO_FORWARD_SECRECY'),
+  S(0x0041, 'TLS_RSA_WITH_CAMELLIA_128_CBC_SHA', 'NO_FORWARD_SECRECY'),
+  S(0x0084, 'TLS_RSA_WITH_CAMELLIA_256_CBC_SHA', 'NO_FORWARD_SECRECY'),
+  S(0x0096, 'TLS_RSA_WITH_SEED_CBC_SHA', 'NO_FORWARD_SECRECY'),
+  // LEGACY_CBC — forward secret but CBC mode (padding-oracle class history)
+  S(0x0033, 'TLS_DHE_RSA_WITH_AES_128_CBC_SHA', 'LEGACY_CBC'),
+  S(0x0039, 'TLS_DHE_RSA_WITH_AES_256_CBC_SHA', 'LEGACY_CBC'),
+  S(0x0067, 'TLS_DHE_RSA_WITH_AES_128_CBC_SHA256', 'LEGACY_CBC'),
+  S(0x006b, 'TLS_DHE_RSA_WITH_AES_256_CBC_SHA256', 'LEGACY_CBC'),
+  S(0xc009, 'TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA', 'LEGACY_CBC'),
+  S(0xc00a, 'TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA', 'LEGACY_CBC'),
+  S(0xc013, 'TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA', 'LEGACY_CBC'),
+  S(0xc014, 'TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA', 'LEGACY_CBC'),
+  S(0xc023, 'TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256', 'LEGACY_CBC'),
+  S(0xc024, 'TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384', 'LEGACY_CBC'),
+  S(0xc027, 'TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256', 'LEGACY_CBC'),
+  S(0xc028, 'TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384', 'LEGACY_CBC'),
+  // SECURE — forward secret AEAD
+  S(0x009e, 'TLS_DHE_RSA_WITH_AES_128_GCM_SHA256', 'SECURE'),
+  S(0x009f, 'TLS_DHE_RSA_WITH_AES_256_GCM_SHA384', 'SECURE'),
+  S(0xccaa, 'TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256', 'SECURE'),
+  S(0xc02b, 'TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256', 'SECURE'),
+  S(0xc02c, 'TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384', 'SECURE'),
+  S(0xc02f, 'TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256', 'SECURE'),
+  S(0xc030, 'TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384', 'SECURE'),
+  S(0xcca8, 'TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256', 'SECURE'),
+  S(0xcca9, 'TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256', 'SECURE')
+]
+
+export const TLS13_CIPHER_CATALOG: CipherSuiteSpec[] = [
+  S(0x1301, 'TLS_AES_128_GCM_SHA256', 'SECURE'),
+  S(0x1302, 'TLS_AES_256_GCM_SHA384', 'SECURE'),
+  S(0x1303, 'TLS_CHACHA20_POLY1305_SHA256', 'SECURE'),
+  S(0x1304, 'TLS_AES_128_CCM_SHA256', 'SECURE'),
+  S(0x1305, 'TLS_AES_128_CCM_8_SHA256', 'LEGACY_CBC')
+]
+
+const ALL_BY_CODE = new Map<number, CipherSuiteSpec>([...TLS12_CIPHER_CATALOG, ...TLS13_CIPHER_CATALOG].map(c => [c.code, c]))
+
+function u16(n: number): Buffer {
+  const b = Buffer.alloc(2)
+  b.writeUInt16BE(n, 0)
+  return b
+}
+
+function ext(type: number, body: Buffer): Buffer {
+  return Buffer.concat([u16(type), u16(body.length), body])
+}
+
+function buildEnumClientHello(hostname: string, suites: number[], tls13: boolean): Buffer {
+  const parts: Buffer[] = []
+  if (hostname && !net.isIP(hostname)) {
+    const h = Buffer.from(hostname, 'ascii')
+    const entry = Buffer.concat([Buffer.from([0x00]), u16(h.length), h])
+    parts.push(ext(0x0000, Buffer.concat([u16(entry.length), entry])))
+  }
+  // NOTE: ffdhe2048 (0x0100) is deliberately omitted — legacy OpenSSL 1.0.x servers hang on it.
+  const groups = [0x001d, 0x0017, 0x0018, 0x0019]
+  parts.push(ext(0x000a, Buffer.concat([u16(groups.length * 2), ...groups.map(u16)])))
+  parts.push(ext(0x000b, Buffer.from([0x01, 0x00])))
+  const sigs = [0x0403, 0x0503, 0x0603, 0x0804, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601, 0x0203, 0x0201]
+  parts.push(ext(0x000d, Buffer.concat([u16(sigs.length * 2), ...sigs.map(u16)])))
+  parts.push(ext(0xff01, Buffer.from([0x00])))
+  if (tls13) {
+    parts.push(ext(0x002b, Buffer.from([0x02, 0x03, 0x04])))
+    parts.push(ext(0x002d, Buffer.from([0x01, 0x01])))
+    const { publicKey } = crypto.generateKeyPairSync('x25519')
+    const raw = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32)
+    const share = Buffer.concat([u16(0x001d), u16(raw.length), raw])
+    parts.push(ext(0x0033, Buffer.concat([u16(share.length), share])))
+  }
+  const sessionId = crypto.randomBytes(32)
+  const fixedLen = 2 + 32 + 1 + sessionId.length + 2 + suites.length * 2 + 2 + 2
+  // RFC 7685 padding: legacy servers/middleboxes hang on ClientHello bodies of 256–511 bytes
+  let extBuf = Buffer.concat(parts)
+  const bodyLen = fixedLen + extBuf.length
+  if (bodyLen >= 0xfc && bodyLen < 0x200) {
+    const padLen = Math.max(1, 0x200 - bodyLen - 4)
+    extBuf = Buffer.concat([extBuf, ext(0x0015, Buffer.alloc(padLen))])
+  }
+  const exts = extBuf
+  const body = Buffer.concat([
+    Buffer.from([0x03, 0x03]),
+    crypto.randomBytes(32),
+    Buffer.from([sessionId.length]),
+    sessionId,
+    u16(suites.length * 2),
+    ...suites.map(u16),
+    Buffer.from([0x01, 0x00]),
+    u16(exts.length),
+    exts
+  ])
+  const hs = Buffer.concat([Buffer.from([0x01, (body.length >> 16) & 0xff, (body.length >> 8) & 0xff, body.length & 0xff]), body])
+  return Buffer.concat([Buffer.from([0x16, 0x03, 0x01]), u16(hs.length), hs])
+}
+
+type HelloOutcome =
+  | { kind: 'SELECTED'; code: number; server_version_hex: string; server_hello_hex: string }
+  | { kind: 'ALERT'; alert_code: number | null; raw_hex: string }
+  | { kind: 'ERROR'; detail: string }
+
+function sendHello(host: string, port: number, hello: Buffer, timeoutMs: number): Promise<HelloOutcome & { dest_ip: string | null }> {
+  return new Promise(resolve => {
+    let done = false
+    let destIp: string | null = null
+    const chunks: Buffer[] = []
+    const sock = net.createConnection({ host, port })
+    const finish = (r: HelloOutcome) => {
+      if (done) return
+      done = true
+      try {
+        sock.destroy()
+      } catch {
+        /* ignore */
+      }
+      resolve({ ...r, dest_ip: destIp })
+    }
+    sock.setTimeout(timeoutMs)
+    sock.on('connect', () => {
+      destIp = sock.remoteAddress || null
+      sock.write(hello)
+    })
+    sock.on('data', (chunk: Buffer) => {
+      chunks.push(chunk)
+      const buf = Buffer.concat(chunks)
+      if (buf.length >= 7 && buf[0] === 0x15) {
+        return finish({ kind: 'ALERT', alert_code: buf[6], raw_hex: buf.subarray(0, 7).toString('hex') })
+      }
+      if (buf.length >= 9 && buf[0] === 0x16 && buf[5] === 0x02) {
+        // record(5) + hs type(1) + len(3) + version(2) + random(32) + sid_len(1)
+        if (buf.length < 44) return
+        const sidLen = buf[43]
+        const cipherOff = 44 + sidLen
+        if (buf.length < cipherOff + 2) return
+        return finish({
+          kind: 'SELECTED',
+          code: buf.readUInt16BE(cipherOff),
+          server_version_hex: buf.subarray(9, 11).toString('hex'),
+          server_hello_hex: buf.subarray(0, Math.min(buf.length, cipherOff + 2)).toString('hex')
+        })
+      }
+      if (buf.length >= 5 && buf[0] !== 0x16 && buf[0] !== 0x15) {
+        finish({ kind: 'ERROR', detail: `NON_TLS_RESPONSE 0x${buf.subarray(0, 8).toString('hex')}` })
+      }
+    })
+    sock.on('timeout', () => finish({ kind: 'ERROR', detail: 'TIMEOUT' }))
+    sock.on('error', err => finish({ kind: 'ERROR', detail: err.message.slice(0, 80) }))
+    sock.on('close', () => finish({ kind: 'ALERT', alert_code: null, raw_hex: 'CONNECTION_CLOSED_WITHOUT_SERVER_HELLO' }))
+  })
+}
+
+export interface CipherEnumerationStep {
+  protocol: 'TLSv1.2' | 'TLSv1.3'
+  offered_count: number
+  outcome: 'SERVER_SELECTED' | 'SERVER_ALERT_NO_REMAINING_SUITE' | 'ERROR'
+  selected_code_hex: string | null
+  selected_name: string | null
+  evidence_hex: string
+  probed_at: string
+}
+
+export interface AcceptedCipherSuite {
+  protocol: 'TLSv1.2' | 'TLSv1.3'
+  code_hex: string
+  name: string
+  strength: CipherStrengthClass
+  server_preference_rank: number
+}
+
+export interface TlsCipherEnumerationResult {
+  method: 'RAW_CLIENTHELLO_SERVER_PREFERENCE_ELIMINATION'
+  is_complete_cipher_enumeration: boolean
+  enumeration_scope: string
+  catalog_size: { tlsv1_2: number; tlsv1_3: number }
+  completed: { tlsv1_2: boolean; tlsv1_3: boolean }
+  incomplete_reason: string | null
+  destination_ip: string | null
+  sni: string
+  connections_made: number
+  accepted: AcceptedCipherSuite[]
+  insecure_accepted: string[]
+  no_forward_secrecy_accepted: string[]
+  legacy_cbc_accepted: string[]
+  steps: CipherEnumerationStep[]
+  started_at: string
+  completed_at: string
+  artifact_sha256: string
+}
+
+async function enumerateProtocol(
+  host: string,
+  port: number,
+  protocol: 'TLSv1.2' | 'TLSv1.3',
+  catalog: CipherSuiteSpec[],
+  deadlineMs: number,
+  timeoutMs: number,
+  out: { steps: CipherEnumerationStep[]; accepted: AcceptedCipherSuite[]; destIp: string | null; conns: number }
+): Promise<{ complete: boolean; reason: string | null }> {
+  let remaining = catalog.map(c => c.code)
+  let rank = 1
+  while (remaining.length > 0) {
+    if (Date.now() > deadlineMs) return { complete: false, reason: `${protocol}_TIME_BUDGET_EXHAUSTED` }
+    const probedAt = new Date().toISOString()
+    const hello = () => buildEnumClientHello(host, remaining, protocol === 'TLSv1.3')
+    let res = await sendHello(host, port, hello(), timeoutMs)
+    out.conns++
+    // Slow legacy servers can take several seconds to answer — retry once with a longer timeout
+    if (res.kind === 'ERROR' && res.detail === 'TIMEOUT' && Date.now() + timeoutMs * 2 < deadlineMs) {
+      res = await sendHello(host, port, hello(), timeoutMs * 2)
+      out.conns++
+    }
+    if (res.dest_ip) out.destIp = res.dest_ip
+    if (res.kind === 'SELECTED') {
+      const spec = ALL_BY_CODE.get(res.code)
+      const codeHex = `0x${res.code.toString(16).padStart(4, '0')}`
+      out.steps.push({
+        protocol,
+        offered_count: remaining.length,
+        outcome: 'SERVER_SELECTED',
+        selected_code_hex: codeHex,
+        selected_name: spec?.name || 'UNKNOWN_SUITE',
+        evidence_hex: res.server_hello_hex.slice(0, 200),
+        probed_at: probedAt
+      })
+      if (!remaining.includes(res.code)) {
+        // Server selected a suite we never offered — protocol violation; stop to avoid looping.
+        return { complete: false, reason: `${protocol}_SERVER_SELECTED_UNOFFERED_SUITE_${codeHex}` }
+      }
+      out.accepted.push({
+        protocol,
+        code_hex: codeHex,
+        name: spec?.name || 'UNKNOWN_SUITE',
+        strength: spec?.strength || 'LEGACY_CBC',
+        server_preference_rank: rank++
+      })
+      remaining = remaining.filter(c => c !== res.code)
+      continue
+    }
+    if (res.kind === 'ALERT') {
+      out.steps.push({
+        protocol,
+        offered_count: remaining.length,
+        outcome: 'SERVER_ALERT_NO_REMAINING_SUITE',
+        selected_code_hex: null,
+        selected_name: null,
+        evidence_hex: res.raw_hex,
+        probed_at: probedAt
+      })
+      return { complete: true, reason: null }
+    }
+    out.steps.push({
+      protocol,
+      offered_count: remaining.length,
+      outcome: 'ERROR',
+      selected_code_hex: null,
+      selected_name: null,
+      evidence_hex: res.detail,
+      probed_at: probedAt
+    })
+    return { complete: false, reason: `${protocol}_${res.detail}` }
+  }
+  return { complete: true, reason: null }
+}
+
+export async function enumerateTlsCipherSuites(
+  host: string,
+  port: number,
+  opts: { timeoutMs?: number; budgetMs?: number } = {}
+): Promise<TlsCipherEnumerationResult> {
+  const startedAt = new Date().toISOString()
+  const timeoutMs = opts.timeoutMs ?? 3500
+  const deadline = Date.now() + (opts.budgetMs ?? 20000)
+  const out = { steps: [] as CipherEnumerationStep[], accepted: [] as AcceptedCipherSuite[], destIp: null as string | null, conns: 0 }
+
+  const r12 = await enumerateProtocol(host, port, 'TLSv1.2', TLS12_CIPHER_CATALOG, deadline, timeoutMs, out)
+  const r13 = await enumerateProtocol(host, port, 'TLSv1.3', TLS13_CIPHER_CATALOG, deadline, timeoutMs, out)
+  const complete = r12.complete && r13.complete
+  const pick = (cls: CipherStrengthClass) => out.accepted.filter(a => a.strength === cls).map(a => `${a.protocol}:${a.name}`)
+
+  const core = {
+    method: 'RAW_CLIENTHELLO_SERVER_PREFERENCE_ELIMINATION' as const,
+    is_complete_cipher_enumeration: complete,
+    enumeration_scope: complete
+      ? `COMPLETE within TrePath catalog (${TLS12_CIPHER_CATALOG.length} TLS 1.2 + ${TLS13_CIPHER_CATALOG.length} TLS 1.3 IANA suites). Suites outside the catalog were not offered.`
+      : `INCOMPLETE — ${[r12.reason, r13.reason].filter(Boolean).join('; ')}`,
+    catalog_size: { tlsv1_2: TLS12_CIPHER_CATALOG.length, tlsv1_3: TLS13_CIPHER_CATALOG.length },
+    completed: { tlsv1_2: r12.complete, tlsv1_3: r13.complete },
+    incomplete_reason: complete ? null : [r12.reason, r13.reason].filter(Boolean).join('; '),
+    destination_ip: out.destIp,
+    sni: host,
+    connections_made: out.conns,
+    accepted: out.accepted,
+    insecure_accepted: pick('INSECURE'),
+    no_forward_secrecy_accepted: pick('NO_FORWARD_SECRECY'),
+    legacy_cbc_accepted: pick('LEGACY_CBC'),
+    steps: out.steps,
+    started_at: startedAt,
+    completed_at: new Date().toISOString()
+  }
+  return {
+    ...core,
+    artifact_sha256: crypto.createHash('sha256').update(JSON.stringify(core), 'utf8').digest('hex')
+  }
+}

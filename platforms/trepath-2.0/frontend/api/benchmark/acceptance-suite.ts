@@ -33,7 +33,9 @@ export async function GET(request: Request) {
     const workerStatusResp = await fetch(`${origin}/api/workers/status`)
     const workerStatus: any = await workerStatusResp.json()
     const daemonsOnline = Number(workerStatus?.isolated_active_worker_fleet?.persistent_daemon_workers_online || 0)
-    const snapshotReady = workerStatus?.isolated_active_worker_fleet?.firecracker_microvm_pool?.status === 'ONLINE_READY_PREBAKED_SNAPSHOT'
+    const poolStatus = String(workerStatus?.isolated_active_worker_fleet?.firecracker_microvm_pool?.status || '')
+    // Configured snapshot that has not FAILED its scheduled verification
+    const snapshotReady = poolStatus === 'ONLINE_VERIFIED_BY_SCHEDULED_CHECK' || poolStatus === 'CONFIGURED_NOT_YET_VERIFIED'
     const snapshotId = workerStatus?.isolated_active_worker_fleet?.firecracker_microvm_pool?.snapshot_id || null
 
     results.push({
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
           ...extra
         })
       })
-      return { status: r.status, body: await r.json() }
+      return { status: r.status, body: (await r.json()) as any }
     }
 
     const [hardenedRun, weakCspRun, unsafeCspRun, dupHdrRun, untrustedRun, unauthActiveResp, unauthLabResp] = await Promise.all([

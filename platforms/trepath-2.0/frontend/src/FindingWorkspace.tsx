@@ -3,7 +3,17 @@ import {
   Shield, FileCheck2, CheckCircle2, AlertTriangle, Download,
   Terminal, Activity, Lock, History, Scale, Wrench, ExternalLink, RefreshCw
 } from 'lucide-react'
-import realScanSnapshot from './realScanSnapshot.json'
+
+// Loaded on demand only (3.5 MB offline fallback snapshot) so it never bloats the initial bundle
+let snapshotCache: any = null
+async function loadSnapshotWorkspace(findingId: number): Promise<any | null> {
+  try {
+    if (!snapshotCache) snapshotCache = (await import('./realScanSnapshot.json')).default
+    return snapshotCache?.workspaces?.[String(findingId)] || null
+  } catch {
+    return null
+  }
+}
 
 type WorkspaceProps = {
   findingId: number
@@ -25,7 +35,6 @@ export default function FindingWorkspace({ findingId, api, token }: WorkspacePro
     if (!findingId) return
     setLoading(true)
     setVerifyBanner('')
-    const snapWs = (realScanSnapshot as any)?.workspaces?.[String(findingId)]
     try {
       if (token && token !== 'cloud-snapshot-token') {
         const r = await fetch(`${api}/findings/${findingId}/workspace`, {
@@ -37,8 +46,10 @@ export default function FindingWorkspace({ findingId, api, token }: WorkspacePro
           return
         }
       }
+      const snapWs = await loadSnapshotWorkspace(findingId)
       if (snapWs) setWs(snapWs)
     } catch {
+      const snapWs = await loadSnapshotWorkspace(findingId)
       if (snapWs) setWs(snapWs)
     } finally {
       setLoading(false)

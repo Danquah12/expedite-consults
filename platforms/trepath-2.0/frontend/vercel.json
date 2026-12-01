@@ -10,8 +10,18 @@
       },
       "resources": {
         "requests": {
-          "memory": "2Gi"
+          "memory": "4Gi"
         }
+      },
+      "livenessProbe": {
+        "httpGet": {
+          "port": 8787,
+          "path": "/healthz"
+        },
+        "initialDelaySeconds": 180,
+        "periodSeconds": 30,
+        "timeoutSeconds": 5,
+        "failureThreshold": 3
       },
       "terminationGracePeriodSeconds": 30
     }
@@ -19,6 +29,9 @@
   "functions": {
     "api/passive-assess.ts": {
       "maxDuration": 60
+    },
+    "api/active-assess.ts": {
+      "maxDuration": 300
     },
     "api/assessments/index.ts": {
       "maxDuration": 90
@@ -40,6 +53,23 @@
     },
     "api/benchmark/lab-run.ts": {
       "maxDuration": 300
+    },
+    "api/benchmark/juice-shop-run.ts": {
+      "maxDuration": 300
+    },
+    "api/schedules/scanner-health.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "scanner-health": {
+      "schedule": "*/15 * * * *",
+      "function": "api/schedules/scanner-health"
     }
   }
 }

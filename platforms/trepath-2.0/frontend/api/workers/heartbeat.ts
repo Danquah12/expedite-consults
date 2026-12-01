@@ -10,6 +10,7 @@ interface WorkerRegistrationRecord {
   status: string
   uptime_seconds: number
   capabilities: Record<string, string>
+  platform_version?: string
   first_registered_at: string
   last_heartbeat_at: string
   heartbeat_count: number
@@ -81,12 +82,18 @@ export async function POST(request: Request) {
     status: String(body.status || 'ONLINE_READY'),
     uptime_seconds: Number(body.uptime_seconds || 0),
     capabilities: typeof body.capabilities === 'object' && body.capabilities ? body.capabilities : {},
+    platform_version: String(body.platform_version || 'unknown'),
     first_registered_at: prev?.first_registered_at || nowIso,
     last_heartbeat_at: nowIso,
     heartbeat_count: (prev?.heartbeat_count || 0) + 1
   }
 
   state.workers[workerId] = record
+  // Prune records from previous deployments that have not checked in for 24 hours
+  const pruneCutoff = Date.now() - 24 * 3600 * 1000
+  for (const [wid, w] of Object.entries(state.workers)) {
+    if (wid !== workerId && Date.parse(w.last_heartbeat_at || '') < pruneCutoff) delete state.workers[wid]
+  }
   state.recent_heartbeats = [
     {
       worker_id: workerId,
