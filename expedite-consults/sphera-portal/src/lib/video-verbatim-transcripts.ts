@@ -314,33 +314,31 @@ export function getVerbatimSpokenSegmentsForVideo(
     )
   }
 
-  // Convert any third-person description phrases into direct first-person spoken dialogue
-  const firstPersonIntro = (description || "")
-    .replace(/^Learners explore how /i, "In this session, we're going to look at how ")
-    .replace(/^Learners explore /i, "Today we're going to walk through ")
-    .replace(/^A practical walkthrough of /i, "Let's walk step by step through ")
-    .replace(/^A clear introduction to /i, "Welcome! Today I'm walking you through ")
-    .replace(/^An accessible guide to /i, "Let's go right to the bench and cover ")
-    .replace(/^A practical demonstration of /i, "Watch closely as I demonstrate ")
-    .replace(/^A foundational /i, "Today we are covering ")
-    .replace(/^This lesson covers /i, "In this session, we're covering ")
-    .replace(/\bThe instructor demonstrates\b/gi, "I'll show you")
+  // Strip any meta-commentary prefixes when building fallback dialogue for non-YouTube native clips without captions
+  const cleanedDirectText = (description || "")
+    .replace(/ConnectLn Studio Curated Briefing:?\s*/gi, "")
+    .replace(/^Learners explore how /i, "Here is how ")
+    .replace(/^Learners explore /i, "We examine ")
+    .replace(/^A practical walkthrough of /i, "")
+    .replace(/^A clear introduction to /i, "")
+    .replace(/^An accessible guide to /i, "")
+    .replace(/^A practical demonstration of /i, "")
+    .replace(/^This lesson covers /i, "")
+    .replace(/\bThe instructor demonstrates\b/gi, "Here we show")
     .replace(/\blearners\b/gi, "you")
-
-  const cleanTopic = (title || "this technique")
-    .replace(/\s*\([^)]*\)\s*/g, "")
     .trim()
 
-  const s1 = takeaways[0] || "setting up our tools and reference surfaces"
-  const s2 = takeaways[1] || "executing the primary technique cleanly"
-  const s3 = takeaways[2] || "checking our tolerances and alignment"
-  const s4 = takeaways[3] || "completing the final safety and quality check"
-
-  return [
-    `[00:00] Welcome back to the shop. Today we are working hands-on with ${cleanTopic}. ${firstPersonIntro}`,
-    `[00:12] First, let's focus on ${s1}. Make sure your workpiece is secured firmly and your reference edges are clean before you make your first mark or adjustment.`,
-    `[00:25] Next, watch how I handle ${s2}. Keep steady, controlled pressure and let the tool do the work without forcing it.`,
-    `[00:38] Now let's verify ${s3}. Check every joint and measurement right now while we can still fine-tune the fit.`,
-    `[00:50] Finally, we finish with ${s4} so the completed work meets full professional field standards.`,
-  ]
+  const directSegments: string[] = []
+  if (cleanedDirectText) {
+    directSegments.push(`[00:00] ${cleanedDirectText}`)
+  } else if (title) {
+    directSegments.push(`[00:00] ${title}`)
+  }
+  const usableTakeaways = (takeaways || []).filter((t) => t && t.trim().length > 2)
+  usableTakeaways.forEach((tk, idx) => {
+    const sec = (idx + 1) * 12
+    const ts = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`
+    directSegments.push(`[${ts}] ${tk.trim()}`)
+  })
+  return directSegments.length > 0 ? directSegments : [`[00:00] ${title || "Live spoken audio"}`]
 }

@@ -360,6 +360,8 @@ export function ConnectLnStudioPlayer({
   const onPlaybackTimeChangeRef = useRef(onPlaybackTimeChange)
   onPlaybackTimeChangeRef.current = onPlaybackTimeChange
   const lastReportedSecRef = useRef<number>(-1)
+  const lastYtTelemetryAtRef = useRef<number>(0)
+  const restartReinforceTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
 
   const [isPlaying, setIsPlaying] = useState<boolean>(effectiveAutoPlay)
   const [isStoppedByOther, setIsStoppedByOther] = useState<boolean>(false)
@@ -913,6 +915,7 @@ export function ConnectLnStudioPlayer({
           }
 
           if (typeof data.info.currentTime === "number") {
+            lastYtTelemetryAtRef.current = Date.now()
             setCurrentTime(data.info.currentTime)
           }
           if (typeof data.info.duration === "number" && data.info.duration > 0) {
@@ -1000,11 +1003,14 @@ export function ConnectLnStudioPlayer({
     }
   }, [activeYoutubeId, activeDirectVideoUrl, effectiveProvider, effectiveAutoPlay, effectivePlayerId, initialMuted, sendYtCommand, shouldMuteForTranslation])
 
-  // Gentle timer tick for non-YouTube external iframes so docked Noctis Interpreter tracks progress
+  // Smooth fallback timer tick so playback clock & Noctis Interpreter always track progress (including when YouTube postMessage telemetry lags)
   useEffect(() => {
-    if (!isPlaying || isStoppedByOther || effectiveProvider === "youtube" || isHtml5Direct) return
+    if (!isPlaying || isStoppedByOther || isHtml5Direct) return
     const timer = setInterval(() => {
-      setCurrentTime((prev) => (prev + 1 >= duration ? 0 : prev + 1))
+      if (effectiveProvider === "youtube" && Date.now() - lastYtTelemetryAtRef.current < 1800) {
+        return
+      }
+      setCurrentTime((prev) => (prev + 1 >= duration ? duration : prev + 1))
     }, 1000)
     return () => clearInterval(timer)
   }, [isPlaying, isStoppedByOther, effectiveProvider, isHtml5Direct, duration])
@@ -1775,6 +1781,66 @@ export function ConnectLnStudioPlayer({
           currentTime={currentTime}
           duration={duration}
           isPlaying={isPlaying}
+          onRestartVideoFromBeginning={(shouldMuteOriginal) => {
+            restartReinforceTimersRef.current.forEach((t) => clearTimeout(t))
+            restartReinforceTimersRef.current = []
+            notifyExclusiveVideoPlay(effectivePlayerId)
+            setIsStoppedByOther(false)
+            setShowMoreVideosOverlay(false)
+            dismissedPauseOverlayRef.current = false
+            setPlaybackPhase("playing")
+            setCurrentTime(0)
+            lastYtTelemetryAtRef.current = 0
+
+            const muteOriginal =
+              typeof shouldMuteOriginal === "boolean"
+                ? shouldMuteOriginal
+                : shouldMuteForTranslation()
+
+            isVoiceDuckingRef.current = muteOriginal
+            isInterpretingNeededRef.current = muteOriginal
+            setIsMutedState(initialMuted || muteOriginal)
+
+            const applyRestart = () => {
+              if (isHtml5Direct && html5VideoRef.current) {
+                try {
+                  html5VideoRef.current.muted = initialMuted || muteOriginal
+                  html5VideoRef.current.volume = initialMuted || muteOriginal ? 0 : 1
+                  html5VideoRef.current.currentTime = 0
+                  html5VideoRef.current.play().catch(() => {})
+                } catch {}
+              } else if (effectiveProvider === "youtube") {
+                if (initialMuted || muteOriginal) {
+                  sendYtCommand("setVolume", [0])
+                  sendYtCommand("mute")
+                } else {
+                  sendYtCommand("unMute")
+                  sendYtCommand("setVolume", [100])
+                }
+                sendYtCommand("seekTo", [0, true])
+                sendYtCommand("playVideo")
+              } else if (effectiveProvider === "vimeo") {
+                const extWin = externalIframeRef.current?.contentWindow
+                if (extWin) {
+                  try {
+                    extWin.postMessage(JSON.stringify({ method: "setMuted", value: initialMuted || muteOriginal }), "*")
+                    extWin.postMessage(JSON.stringify({ method: "setVolume", value: initialMuted || muteOriginal ? 0 : 1 }), "*")
+                    extWin.postMessage(JSON.stringify({ method: "setCurrentTime", value: 0 }), "*")
+                    extWin.postMessage(JSON.stringify({ method: "play" }), "*")
+                  } catch {}
+                }
+              }
+            }
+
+            applyRestart()
+            // Reinforce seekTo(0) once after 260ms so YouTube iframe reliably starts cleanly at 0:00
+            const t1 = setTimeout(() => {
+              setCurrentTime(0)
+              applyRestart()
+            }, 260)
+            restartReinforceTimersRef.current.push(t1)
+            setIsPlaying(true)
+          }}
           onRequestPlayVideo={() => {
             notifyExclusiveVideoPlay(effectivePlayerId)
             setIsStoppedByOther(false)

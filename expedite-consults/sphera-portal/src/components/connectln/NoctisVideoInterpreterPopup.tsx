@@ -114,6 +114,8 @@ export interface NoctisVideoInterpreterProps {
   isPlaying?: boolean
   onMuteOriginalVideo?: (duckAudio: boolean) => void
   onRequestPlayVideo?: () => void
+  /** Restarts the video cleanly from 0:00 when the user changes interpretation language */
+  onRestartVideoFromBeginning?: (shouldMuteOriginal?: boolean) => void
   /** When true, docks the Noctis Audio & Live Subtitle strip cleanly below the video canvas so the video screen is 100% unclouded */
   dockedBelow?: boolean
 }
@@ -1126,8 +1128,50 @@ function buildContinuousInterpreterSentences(
 // Cache translated verbatim video scripts by `${targetLang}::${youtubeId || title}` so scrolling or switching back has 0ms delay
 const TRANSLATED_VIDEO_SCRIPT_CACHE = new Map<
   string,
-  { title: string; overview: string; steps: string[]; isFullyTranslated: boolean }
+  {
+    title: string
+    overview: string
+    steps: string[]
+    isFullyTranslated: boolean
+    isRealVerbatim?: boolean
+    transcriptSource?: string
+  }
 >()
+
+interface VerbatimTranscriptApiResponse {
+  ok: boolean
+  youtubeId?: string
+  source?: string
+  sourceLang?: string
+  targetLang?: string
+  isRealVerbatim?: boolean
+  sourceSegments?: Array<{ timestamp: string; startSec: number; text: string }>
+  translatedSegments?: Array<{ timestamp: string; startSec: number; text: string }>
+}
+
+async function fetchRealVerbatimVideoTranscript(
+  youtubeId: string,
+  sourceLang: string,
+  targetLang: string
+): Promise<VerbatimTranscriptApiResponse | null> {
+  if (!youtubeId || !/^[a-zA-Z0-9_-]{11}$/.test(youtubeId)) return null
+  try {
+    const url = `/api/connectin/video-transcript?youtubeId=${encodeURIComponent(
+      youtubeId
+    )}&sourceLang=${encodeURIComponent(sourceLang || "en")}&targetLang=${encodeURIComponent(
+      targetLang || "en"
+    )}`
+    const res = await fetch(url, { cache: "force-cache" })
+    if (!res.ok) return null
+    const data = (await res.json().catch(() => null)) as VerbatimTranscriptApiResponse | null
+    if (!data?.ok || !Array.isArray(data.translatedSegments) || data.translatedSegments.length === 0) {
+      return null
+    }
+    return data
+  } catch {
+    return null
+  }
+}
 
 function cleanSourceTextForTranslation(raw: string): string {
   return (raw || "")
@@ -1149,7 +1193,7 @@ function getInitialVideoScript(
   _speaker: string,
   description: string,
   takeaways: string[]
-): { title: string; overview: string; steps: string[]; isFullyTranslated: boolean } {
+): { title: string; overview: string; steps: string[]; isFullyTranslated: boolean; isRealVerbatim?: boolean } {
   const cleanTitle = cleanSourceTextForTranslation(title)
   const cacheKey = `${targetLang}::${youtubeId || cleanTitle}`
   const cached = TRANSLATED_VIDEO_SCRIPT_CACHE.get(cacheKey)
@@ -1158,16 +1202,11 @@ function getInitialVideoScript(
   const baseTakeaways =
     takeaways && takeaways.length > 0
       ? takeaways.map(cleanSourceTextForTranslation)
-      : [
-          "Speed Square Layout",
-          "Marking 90° Perpendicular Lines",
-          "Marking 45° Miter Angles",
-          "Checking Corner Squareness",
-        ]
+      : []
   const cleanDesc =
     description && description.trim().length > 5
       ? cleanSourceTextForTranslation(description)
-      : "Learners explore how a speed square helps mark angles and check whether corners are square. This is a useful starting lesson before moving into cutting and assembly."
+      : cleanTitle
 
   const verbatimEnglishSteps = getVerbatimSpokenSegmentsForVideo(
     youtubeId,
@@ -1176,13 +1215,16 @@ function getInitialVideoScript(
     baseTakeaways
   )
 
+  const hasYoutubeToFetch = Boolean(youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId))
+
   if (targetLang === "en") {
     const isPureEnglishSource = (sourceLang || "en").toLowerCase() === "en"
     return {
       title: cleanTitle,
       overview: cleanDesc,
       steps: verbatimEnglishSteps,
-      isFullyTranslated: isPureEnglishSource,
+      isFullyTranslated: isPureEnglishSource && !hasYoutubeToFetch,
+      isRealVerbatim: false,
     }
   }
 
@@ -1195,6 +1237,7 @@ function getInitialVideoScript(
     overview: instantDesc,
     steps: verbatimEnglishSteps,
     isFullyTranslated: false,
+    isRealVerbatim: false,
   }
 }
 
@@ -1295,6 +1338,7 @@ export function NoctisVideoInterpreterPopup({
   isPlaying = false,
   onMuteOriginalVideo,
   onRequestPlayVideo,
+  onRestartVideoFromBeginning,
   dockedBelow = false,
 }: NoctisVideoInterpreterProps) {
   const { language, setLanguage, languages } = useLanguage()
@@ -1360,6 +1404,7 @@ export function NoctisVideoInterpreterPopup({
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [activeSentenceIdx, setActiveSentenceIdx] = useState(0)
   const [isLoadingTranslation, setIsLoadingTranslation] = useState(!initialScript.isFullyTranslated)
+  const [isRealVerbatimTranscript, setIsRealVerbatimTranscript] = useState(Boolean(initialScript.isRealVerbatim))
   const [translatedTitle, setTranslatedTitle] = useState(initialScript.title)
   const [translatedOverview, setTranslatedOverview] = useState(initialScript.overview)
   const [translatedSteps, setTranslatedSteps] = useState<string[]>(initialScript.steps)
@@ -1387,6 +1432,9 @@ export function NoctisVideoInterpreterPopup({
   onMuteOriginalVideoRef.current = onMuteOriginalVideo
   const onRequestPlayVideoRef = useRef(onRequestPlayVideo)
   onRequestPlayVideoRef.current = onRequestPlayVideo
+  const onRestartVideoFromBeginningRef = useRef(onRestartVideoFromBeginning)
+  onRestartVideoFromBeginningRef.current = onRestartVideoFromBeginning
+  const needsRestartOnTranscriptReadyRef = useRef(false)
   const spokenLangAndTitleRef = useRef<string>("")
   const readyScriptKeyRef = useRef<string>(
     initialScript.isFullyTranslated ? `${audioLang}::${scriptIdKey}` : ""
@@ -1798,16 +1846,22 @@ export function NoctisVideoInterpreterPopup({
     }
   }, [isPlaying])
 
-  // Helper to switch the spoken target language for this video (and across Noctis) and IMMEDIATELY play it
-  // synchronously inside the user's click/change event so browser autoplay NEVER blocks it!
+  // Helper to switch the spoken target language for this video (and across Noctis).
+  // ALWAYS restarts the video from 0:00 and begins verbatim word-for-word interpretation from the beginning!
   const selectSpokenAudioLanguage = useCallback(
     (targetCode: LanguageCode, alsoSyncPlatformLanguage = false) => {
       userManuallyPausedDubRef.current = false
+      // Unlock shared HTMLAudioElement synchronously inside this click/change gesture so async transcript fetch can play audio immediately!
+      primeSharedAudioOnUserGesture()
       if (typeof window !== "undefined") {
         ;(window as any).__noctisPreferredAudioLang = targetCode
       }
 
+      setActiveSentenceIdx(0)
+      activeSentenceIdxRef.current = 0
+
       if (targetCode === sourceLangRef.current) {
+        needsRestartOnTranscriptReadyRef.current = false
         setForceSpeakEvenIfSameLang(false)
         forceSpeakRef.current = false
         setAudioLang(targetCode)
@@ -1817,6 +1871,12 @@ export function NoctisVideoInterpreterPopup({
           setLanguage(targetCode)
         }
         stopContinuousInterpretation(true)
+        // Restart video from 0:00 in its original unmuted audio when switching back to source language
+        if (onRestartVideoFromBeginningRef.current) {
+          onRestartVideoFromBeginningRef.current(false)
+        } else if (!isPlayingRef.current && onRequestPlayVideoRef.current) {
+          onRequestPlayVideoRef.current()
+        }
         return
       }
 
@@ -1832,15 +1892,28 @@ export function NoctisVideoInterpreterPopup({
         prevGlobalLangRef.current = targetCode
         setLanguage(targetCode)
       }
-      if (!isPlayingRef.current && onRequestPlayVideoRef.current) {
+
+      // Immediately mute original video & restart playback cleanly from 0:00
+      broadcastNoctisVoiceDuck(true)
+      if (onMuteOriginalVideoRef.current) {
+        onMuteOriginalVideoRef.current(true)
+      }
+      setPageVideoElementsDucking(true)
+      if (onRestartVideoFromBeginningRef.current) {
+        onRestartVideoFromBeginningRef.current(true)
+      } else if (!isPlayingRef.current && onRequestPlayVideoRef.current) {
         onRequestPlayVideoRef.current()
       }
 
-      // Synchronously populate `sentencesRef.current` and invoke `startContinuousInterpretation(0)`
-      // right inside the click/change gesture so `audio.play()` is called with 0ms async delay!
+      // If the real verbatim translated transcript is ALREADY cached, start speaking from 0:00 immediately!
+      // Otherwise wait for `/api/connectin/video-transcript` so we NEVER speak fake meta-commentary!
       const cacheKey = `${targetCode}::${scriptIdKey}`
       const cached = TRANSLATED_VIDEO_SCRIPT_CACHE.get(cacheKey)
-      if (cached && cached.isFullyTranslated) {
+      const hasYoutubeToFetch = Boolean(youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId))
+
+      if (cached && cached.isFullyTranslated && (cached.isRealVerbatim || !hasYoutubeToFetch)) {
+        needsRestartOnTranscriptReadyRef.current = false
+        setIsRealVerbatimTranscript(Boolean(cached.isRealVerbatim))
         setTranslatedTitle(cached.title)
         setTranslatedOverview(cached.overview)
         setTranslatedSteps(cached.steps)
@@ -1850,37 +1923,23 @@ export function NoctisVideoInterpreterPopup({
           cached.steps
         )
         readyScriptKeyRef.current = cacheKey
-      } else {
-        const currentTakeaways = takeawaysRef.current
-        const baseTakeaways =
-          currentTakeaways && currentTakeaways.length > 0
-            ? currentTakeaways.map(cleanSourceTextForTranslation)
-            : ["Speed Square Layout", "Marking 90° Perpendicular Lines"]
-        const cleanDesc =
-          description && description.trim().length > 5
-            ? cleanSourceTextForTranslation(description)
-            : cleanTitle
-        const verbatimEnglishSteps = getVerbatimSpokenSegmentsForVideo(
-          youtubeId,
-          cleanTitle,
-          cleanDesc,
-          baseTakeaways
-        )
-        sentencesRef.current = buildContinuousInterpreterSentences(
-          cleanTitle,
-          cleanDesc,
-          verbatimEnglishSteps
-        )
+        setIsLoadingTranslation(false)
+        spokenLangAndTitleRef.current = cacheKey
+        startContinuousInterpretation(0)
+        return
       }
-      spokenLangAndTitleRef.current = cacheKey
-      startContinuousInterpretation(0)
+
+      // Wait for real verbatim transcript fetch in `runInterpretation`, then sync-restart video at 0:00 and voice sentence 0
+      needsRestartOnTranscriptReadyRef.current = true
+      spokenLangAndTitleRef.current = ""
+      readyScriptKeyRef.current = ""
+      setIsLoadingTranslation(true)
     },
     [
-      cleanTitle,
-      description,
       language,
       scriptIdKey,
       setLanguage,
+      setPageVideoElementsDucking,
       startContinuousInterpretation,
       stopAudioOutput,
       stopContinuousInterpretation,
@@ -1911,15 +1970,7 @@ export function NoctisVideoInterpreterPopup({
         (!win.__activePlayingNoctisInstanceId && (isPlayingRef.current || isPopupOpenRef.current))
 
       if (isPrimaryActive && (isPlayingRef.current || isPopupOpenRef.current)) {
-        if (newLang !== sourceLangRef.current) {
-          selectSpokenAudioLanguageRef.current(newLang, false)
-        } else {
-          setForceSpeakEvenIfSameLang(false)
-          forceSpeakRef.current = false
-          setAudioLang(newLang)
-          audioLangRef.current = newLang
-          stopContinuousInterpretationRef.current(true)
-        }
+        selectSpokenAudioLanguageRef.current(newLang, false)
       } else {
         if (isSpeakingRef.current) {
           isSpeakingRef.current = false
@@ -2015,14 +2066,15 @@ export function NoctisVideoInterpreterPopup({
     return () => window.removeEventListener(NOCTIS_LANGUAGE_COMMAND_EVENT, handleGlobalNoctisCommand)
   }, [])
 
-  // Translate the instructor's word-for-word first-person verbatim spoken transcript into `audioLang`
-  // and ONLY start speaking once `sentencesRef.current` holds the verbatim spoken lines in `audioLang`!
+  // Fetch and translate the REAL verbatim word-for-word spoken transcript from the video itself into `audioLang`
+  // (NEVER commenting on the video — strictly interpreting what is actually being said from 0:00!)
   useEffect(() => {
     let cancelled = false
 
     async function runInterpretation() {
       const targetLang = audioLang
       const cacheKey = `${targetLang}::${scriptIdKey}`
+      const hasYoutubeToFetch = Boolean(youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId))
 
       // Stop any ongoing speech from a previous language immediately so languages never mix
       if (isSpeakingRef.current && spokenLangAndTitleRef.current !== cacheKey) {
@@ -2030,7 +2082,8 @@ export function NoctisVideoInterpreterPopup({
       }
 
       const cached = TRANSLATED_VIDEO_SCRIPT_CACHE.get(cacheKey)
-      if (cached && cached.isFullyTranslated) {
+      if (cached && cached.isFullyTranslated && (cached.isRealVerbatim || !hasYoutubeToFetch)) {
+        setIsRealVerbatimTranscript(Boolean(cached.isRealVerbatim))
         setTranslatedTitle(cached.title)
         setTranslatedOverview(cached.overview)
         setTranslatedSteps(cached.steps)
@@ -2047,27 +2100,85 @@ export function NoctisVideoInterpreterPopup({
           !userManuallyPausedDubRef.current &&
           (!isSpeakingRef.current || spokenLangAndTitleRef.current !== cacheKey)
         ) {
+          if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
+            needsRestartOnTranscriptReadyRef.current = false
+            onRestartVideoFromBeginningRef.current(true)
+          }
           spokenLangAndTitleRef.current = cacheKey
           startContinuousInterpretation(0)
         }
         return
       }
 
-      const baseTakeaways =
-        takeaways && takeaways.length > 0
-          ? takeaways.map(cleanSourceTextForTranslation)
-          : [
-              "Speed Square Layout",
-              "Marking 90° Perpendicular Lines",
-              "Marking 45° Miter Angles",
-              "Checking Corner Squareness",
-            ]
       const cleanDesc =
         description && description.trim().length > 5
           ? cleanSourceTextForTranslation(description)
-          : "Learners explore how a speed square helps mark angles and check whether corners are square. This is a useful starting lesson before moving into cutting and assembly."
+          : cleanTitle
 
-      // Get the exact word-for-word, first-person verbatim spoken transcript lines for this video (`[00:00] ...`, `[00:10] ...`)
+      // PRIORITY 1: Fetch REAL verbatim spoken words directly from the YouTube video captions / Gemini verbatim transcription
+      if (hasYoutubeToFetch && youtubeId) {
+        setIsLoadingTranslation(true)
+        try {
+          const apiRes = await fetchRealVerbatimVideoTranscript(
+            youtubeId,
+            sourceLangRef.current,
+            targetLang
+          )
+          if (!cancelled && apiRes?.ok && Array.isArray(apiRes.translatedSegments) && apiRes.translatedSegments.length > 0) {
+            const finalSteps = apiRes.translatedSegments.map((seg) =>
+              seg.timestamp ? `[${seg.timestamp}] ${seg.text}` : seg.text
+            )
+            const dict = targetLang !== "en" ? NATIVE_VIDEO_PHRASES[targetLang] || {} : {}
+            const finalTitle = dict[cleanTitle] || cleanTitle
+            const finalOverview = dict[cleanDesc] || cleanDesc
+
+            TRANSLATED_VIDEO_SCRIPT_CACHE.set(cacheKey, {
+              title: finalTitle,
+              overview: finalOverview,
+              steps: finalSteps,
+              isFullyTranslated: true,
+              isRealVerbatim: true,
+              transcriptSource: apiRes.source || "youtube_captions",
+            })
+            setIsRealVerbatimTranscript(true)
+            setTranslatedTitle(finalTitle)
+            setTranslatedOverview(finalOverview)
+            setTranslatedSteps(finalSteps)
+            sentencesRef.current = buildContinuousInterpreterSentences(
+              finalTitle,
+              finalOverview,
+              finalSteps
+            )
+            readyScriptKeyRef.current = cacheKey
+            setIsLoadingTranslation(false)
+
+            if (
+              audioLangRef.current === targetLang &&
+              (targetLang !== sourceLangRef.current || forceSpeakRef.current) &&
+              (isPlayingRef.current || isPopupOpenRef.current) &&
+              !userManuallyPausedDubRef.current
+            ) {
+              // Sync-restart video cleanly to 0:00 at the exact moment verbatim interpretation begins!
+              if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
+                needsRestartOnTranscriptReadyRef.current = false
+                onRestartVideoFromBeginningRef.current(true)
+              }
+              spokenLangAndTitleRef.current = cacheKey
+              startContinuousInterpretation(0)
+            }
+            return
+          }
+        } catch {
+          // Fall through to curated verbatim fallback below
+        }
+      }
+
+      // PRIORITY 2 (Non-YouTube or captionless fallback): Curated verbatim transcript lines (zero commentary)
+      const baseTakeaways =
+        takeaways && takeaways.length > 0
+          ? takeaways.map(cleanSourceTextForTranslation)
+          : []
+
       const verbatimEnglishSteps = getVerbatimSpokenSegmentsForVideo(
         youtubeId,
         cleanTitle,
@@ -2075,9 +2186,7 @@ export function NoctisVideoInterpreterPopup({
         baseTakeaways
       )
 
-      // Case 1: Target audio language is English ("en")
       if (targetLang === "en") {
-        // If source video is non-English (e.g. French, Spanish, Vietnamese, Polish, Chinese), ensure title & overview are also translated to English while speaking the English verbatim transcript
         if (sourceLangRef.current !== "en") {
           setIsLoadingTranslation(true)
           try {
@@ -2091,7 +2200,9 @@ export function NoctisVideoInterpreterPopup({
                 overview: enDesc,
                 steps: verbatimEnglishSteps,
                 isFullyTranslated: true,
+                isRealVerbatim: false,
               })
+              setIsRealVerbatimTranscript(false)
               setTranslatedTitle(enTitle)
               setTranslatedOverview(enDesc)
               setTranslatedSteps(verbatimEnglishSteps)
@@ -2104,9 +2215,12 @@ export function NoctisVideoInterpreterPopup({
               setIsLoadingTranslation(false)
               if (
                 (isPlayingRef.current || isPopupOpenRef.current) &&
-                !userManuallyPausedDubRef.current &&
-                (!isSpeakingRef.current || spokenLangAndTitleRef.current !== cacheKey)
+                !userManuallyPausedDubRef.current
               ) {
+                if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
+                  needsRestartOnTranscriptReadyRef.current = false
+                  onRestartVideoFromBeginningRef.current(true)
+                }
                 spokenLangAndTitleRef.current = cacheKey
                 startContinuousInterpretation(0)
               }
@@ -2122,7 +2236,9 @@ export function NoctisVideoInterpreterPopup({
           overview: cleanDesc,
           steps: verbatimEnglishSteps,
           isFullyTranslated: true,
+          isRealVerbatim: false,
         })
+        setIsRealVerbatimTranscript(false)
         setTranslatedTitle(cleanTitle)
         setTranslatedOverview(cleanDesc)
         setTranslatedSteps(verbatimEnglishSteps)
@@ -2136,8 +2252,7 @@ export function NoctisVideoInterpreterPopup({
         if (
           forceSpeakRef.current &&
           (isPlayingRef.current || isPopupOpenRef.current) &&
-          !userManuallyPausedDubRef.current &&
-          (!isSpeakingRef.current || spokenLangAndTitleRef.current !== cacheKey)
+          !userManuallyPausedDubRef.current
         ) {
           spokenLangAndTitleRef.current = cacheKey
           startContinuousInterpretation(0)
@@ -2145,8 +2260,6 @@ export function NoctisVideoInterpreterPopup({
         return
       }
 
-      // Case 2: Target audio language is any of the 45 non-English languages (Spanish, Polish, French, Chinese, Vietnamese, Twi, etc.)
-      // Translate the exact word-for-word first-person verbatim transcript lines directly into `targetLang`!
       setIsLoadingTranslation(true)
       try {
         const timestamps = verbatimEnglishSteps.map((line) => {
@@ -2173,7 +2286,9 @@ export function NoctisVideoInterpreterPopup({
             overview: finalOverview,
             steps: finalSteps,
             isFullyTranslated: true,
+            isRealVerbatim: false,
           })
+          setIsRealVerbatimTranscript(false)
           setTranslatedTitle(finalTitle)
           setTranslatedOverview(finalOverview)
           setTranslatedSteps(finalSteps)
@@ -2185,16 +2300,16 @@ export function NoctisVideoInterpreterPopup({
           readyScriptKeyRef.current = cacheKey
           setIsLoadingTranslation(false)
 
-          // Start speaking the translated verbatim speech in `audioLang` ONLY if not already started synchronously by user gesture!
-          const alreadyStartedThisSession =
-            isSpeakingRef.current && spokenLangAndTitleRef.current === cacheKey
           if (
             audioLangRef.current === targetLang &&
             (targetLang !== sourceLangRef.current || forceSpeakRef.current) &&
             (isPlayingRef.current || isPopupOpenRef.current) &&
-            !userManuallyPausedDubRef.current &&
-            !alreadyStartedThisSession
+            !userManuallyPausedDubRef.current
           ) {
+            if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
+              needsRestartOnTranscriptReadyRef.current = false
+              onRestartVideoFromBeginningRef.current(true)
+            }
             spokenLangAndTitleRef.current = cacheKey
             startContinuousInterpretation(0)
           }
