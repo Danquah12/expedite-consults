@@ -323,6 +323,11 @@ const REAL_PREMIUM_STUDIO_PRODUCTS: RealRetailProduct[] = [
   },
 ];
 
+export const CURATED_MARKET_STUDIO_PRODUCTS: RealRetailProduct[] = [
+  ...REAL_FLASH_DEAL_PRODUCTS,
+  ...REAL_PREMIUM_STUDIO_PRODUCTS,
+];
+
 export interface EpisodicSeriesItem {
   id: string;
   title: string;
@@ -788,7 +793,7 @@ export function VibeLoopAppLauncher({
     {
       id: 'market',
       title: 'VL Market',
-      sub: '55 Bazaar Companies & Gear',
+      sub: '80 Bazaar Companies & Gear',
       color: '#21C9B7',
       icon: '🛍️',
       onClick: () => {
@@ -2696,7 +2701,7 @@ export function VibeLoopCenterHubView({
     {
       id: 'VL-BZR-8841',
       title: 'DJI Mic 2 (2 TX + 1 RX + Charging Case) Wireless Microphone',
-      retailer: 'Best Buy',
+      retailer: 'Ingram Micro · Bazaar Connected',
       status: 'Delivered via VL Express Courier',
       date: 'Today',
       totalUsd: 279.0,
@@ -2708,7 +2713,7 @@ export function VibeLoopCenterHubView({
           title: 'DJI Mic 2 (2 TX + 1 RX + Charging Case) All-in-One Wireless Microphone',
           priceUsd: 279.0,
           qty: 1,
-          retailer: 'Best Buy',
+          retailer: 'Ingram Micro · Bazaar Connected',
           imageUrl: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=640&q=80',
         },
       ],
@@ -4522,7 +4527,7 @@ export function VibeLoopCenterHubView({
                     cursor: 'pointer',
                   }}
                 >
-                  ⚡ View Walmart &amp; Best Buy Deals
+                  ⚡ View Bazaar 80 Companies Gear
                 </button>
                 <a
                   href="https://bazaar-standalone.vercel.app/?view=buyer"
@@ -4978,7 +4983,7 @@ export function VibeLoopCenterHubView({
                 {
                   code: 'COINS2X',
                   title: 'Double Creator Coin Cashback',
-                  desc: 'Earn 2× VibeLoop Coins on every verified purchase from the 55 Bazaar Companies.',
+                  desc: 'Earn 2× VibeLoop Coins on every verified purchase from the 80 Bazaar Companies.',
                   tag: '2X REWARDS',
                   accent: '#A78BFA',
                 },
@@ -6180,7 +6185,7 @@ export function VibeLoopCenterHubView({
                     <div style={{ fontSize: 44, marginBottom: 10 }}>🛒</div>
                     <div style={{ fontSize: 15, fontWeight: 800, color: '#FAFAFA' }}>Your cart is empty</div>
                     <div style={{ fontSize: 12.5, marginTop: 4 }}>
-                      Add verified gear from Best Buy, Walmart, Amazon, B&amp;H Photo, Sweetwater, or Bazaar to check out right here.
+                      Add verified gear from our 80 Bazaar Connected Companies to check out right here.
                     </div>
                   </div>
                 ) : (
@@ -10357,7 +10362,7 @@ export function VibeLoopCenterHubView({
       roomSlug: 'executive-briefing',
       hostUsername: 'kasiedu',
       hostDisplayName: 'Kwesi Asiedu · Expedite Consults',
-      title: 'Executive Press Briefing: Scaling Creator Commerce Across 55 Bazaar Companies 📊🌐',
+      title: 'Executive Press Briefing: Scaling Creator Commerce Across 80 Bazaar Companies 📊🌐',
       badge: 'BUSINESS BRIEFING',
       viewersCount: 2890,
       videoUrl: 'https://assets.mixkit.co/videos/41576/41576-720.mp4',

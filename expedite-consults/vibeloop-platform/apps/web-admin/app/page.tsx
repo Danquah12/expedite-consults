@@ -49,6 +49,7 @@ import {
 import type { EmailInvitePreset } from './components/EmailInviteStudio';
 import { drawOfficialVibeLoopCornerWatermark } from '@/lib/vibeloop-branded-share';
 import {
+  CURATED_MARKET_STUDIO_PRODUCTS,
   VibeLoopBottomPlayerBar,
   VibeLoopCenterHubView,
   VibeLoopLeftRailAndBlades,
@@ -99,7 +100,7 @@ export default function VibeLoopWebFeedPage() {
   const [mode, setMode] = useState<'for_you' | 'following'>('for_you');
   const [search, setSearch] = useState('');
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
-  const [globalMarketItems, setGlobalMarketItems] = useState<any[]>([]);
+  const [globalMarketItems, setGlobalMarketItems] = useState<any[]>(CURATED_MARKET_STUDIO_PRODUCTS);
   const [globalMarketCompanies, setGlobalMarketCompanies] = useState<any[]>([]);
   const [videos, setVideos] = useState<any[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -424,7 +425,11 @@ export default function VibeLoopWebFeedPage() {
         .then((d) => {
           if (alive && d?.ok) {
             setGlobalMarketCompanies(d.companies || []);
-            setGlobalMarketItems([...(d.sellerListings || []), ...(d.bazaarCompanyProducts || [])]);
+            setGlobalMarketItems([
+              ...(d.sellerListings || []),
+              ...CURATED_MARKET_STUDIO_PRODUCTS,
+              ...(d.bazaarCompanyProducts || []),
+            ]);
           }
         })
         .catch(() => {});
