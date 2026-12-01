@@ -11,6 +11,7 @@ import {
   inspectX509CertificateSecurity,
   type RawTlsWireProbeRecord,
   type TlsProtocolProbeState,
+  type WeakCipherHandshakeTranscript,
   type WeakCipherProbeSummary,
   type X509CertificateSecuritySummary
 } from '../src/rawTlsProbe.js'
@@ -1824,9 +1825,36 @@ export async function POST(request: Request): Promise<Response> {
             chainOrHostFailed
           })
           const acceptedCipherTranscripts = tlsInfo.cipher_audit?.accepted_handshake_transcripts || []
+          const enumWeakTranscripts: WeakCipherHandshakeTranscript[] =
+            acceptedCipherTranscripts.length === 0 && enumRes && enumWeakSuites.length > 0
+              ? enumRes.steps
+                  .filter(s => s.outcome === 'SERVER_SELECTED' && s.selected_name && enumWeakSuites.includes(`${s.protocol}:${s.selected_name}`))
+                  .slice(0, 4)
+                  .map(s => {
+                    const dest = enumRes.destination_ip || tlsInfo.destination_ip || host
+                    return {
+                      group: enumRes.insecure_accepted.includes(`${s.protocol}:${s.selected_name}`) ? 'RAW_ENUM_INSECURE_CIPHER' : 'STATIC_RSA_NO_PFS',
+                      offered_cipher_spec: `${s.selected_name} (${s.selected_code_hex})`,
+                      accepted: true,
+                      handshake_outcome: 'ACCEPTED_WEAK_CIPHER' as const,
+                      tls_version_negotiated: s.protocol,
+                      negotiated_cipher: s.selected_name,
+                      negotiated_cipher_standard_name: s.selected_name,
+                      destination_ip: enumRes.destination_ip || tlsInfo.destination_ip || null,
+                      destination_port: representative.port,
+                      sni: host,
+                      probed_at: s.probed_at,
+                      result: `ACCEPTED (${s.protocol} / ${s.selected_name})`,
+                      raw_handshake_evidence: `Dedicated Weak/No-PFS Cipher Handshake: SNI=${host} | Dest=${dest}:${representative.port} | Method=RAW_CLIENTHELLO_ELIMINATION | NegotiatedVersion=${s.protocol} | NegotiatedCipher=${s.selected_name} (${s.selected_code_hex}) | ServerHelloHex=0x${s.evidence_hex} | Timestamp=${s.probed_at}`,
+                      artifact_sha256: enumRes.artifact_sha256
+                    }
+                  })
+              : []
+          const combinedWeakCipherTranscripts =
+            acceptedCipherTranscripts.length > 0 ? acceptedCipherTranscripts : enumWeakTranscripts
           const acceptedCipherEvidenceStr =
-            acceptedCipherTranscripts.length > 0
-              ? ` | DedicatedWeakCipherHandshakes: ${acceptedCipherTranscripts.map(t => `${t.raw_handshake_evidence} [SHA256=${t.artifact_sha256}]`).join(' ;; ')}`
+            combinedWeakCipherTranscripts.length > 0
+              ? ` | DedicatedWeakCipherHandshakes: ${combinedWeakCipherTranscripts.map(t => `${t.raw_handshake_evidence} [SHA256=${t.artifact_sha256}]`).join(' ;; ')}`
               : ''
 
           controlMatrix.push({
@@ -1877,7 +1905,7 @@ export async function POST(request: Request): Promise<Response> {
                 : 'TLS_CHAIN_UNTRUSTED',
               chain_trusted: tlsInfo.chain_trusted,
               hostname_verified: tlsInfo.hostname_verified,
-              weak_cipher_handshake_transcripts: acceptedCipherTranscripts,
+              weak_cipher_handshake_transcripts: combinedWeakCipherTranscripts,
               cipher_enumeration_summary: enumRes
                 ? {
                     is_complete_cipher_enumeration: enumRes.is_complete_cipher_enumeration,
@@ -1902,12 +1930,15 @@ export async function POST(request: Request): Promise<Response> {
           const keyLabel = tlsInfo.certificate_security?.public_key_algorithm
             ? `${tlsInfo.certificate_security.public_key_algorithm.toUpperCase()}-${tlsInfo.certificate_security.public_key_bits || '?'}`
             : 'N/A'
+          const cipherCtrlTag = enumRes
+            ? `CipherEnum=${enumRes.is_complete_cipher_enumeration ? 'COMPLETE' : 'PARTIAL'} (${enumRes.accepted.length} accepted of ${enumRes.catalog_size.tlsv1_2 + enumRes.catalog_size.tlsv1_3} suites; Insecure=0; NoPFS=0)`
+            : 'WeakCiphers=TESTED_4_GROUPS_REJECTED (Not Exhaustive)'
           controlMatrix.push({
             asset_key: assetKey,
             hostname: host,
             control: 'TLS Configuration, Cipher & Chain Posture',
             classification: 'TLS_CONFIGURATION_PARTIALLY_VERIFIED',
-            observed_value: `${tlsInfo.protocol} (${tlsInfo.cipher}) | TLS1.2=${tlsInfo.protocol_support_matrix.tlsv1_2 ? 'YES' : 'NO'} | TLS1.3=${tlsInfo.protocol_support_matrix.tlsv1_3 ? 'YES' : 'NO'} | WeakCiphers=TESTED_4_GROUPS_REJECTED (Not Exhaustive) | Key=${keyLabel} | Chain=TRUSTED | Host=MATCH | TLS1.0=${t10Tag} | TLS1.1=${t11Tag} | OCSP=${tlsInfo.ocsp_crl_ct_status.ocsp_stapling} | SCT=${tlsInfo.ocsp_crl_ct_status.sct_embedded_ct_present ? 'EMBEDDED' : 'ABSENT'} | mTLS=${tlsInfo.mtls_status} | Valid ${tlsInfo.days_remaining}d (Live External OCSP/CRL Fetch NOT_ASSESSED)`,
+            observed_value: `${tlsInfo.protocol} (${tlsInfo.cipher}) | TLS1.2=${tlsInfo.protocol_support_matrix.tlsv1_2 ? 'YES' : 'NO'} | TLS1.3=${tlsInfo.protocol_support_matrix.tlsv1_3 ? 'YES' : 'NO'} | ${cipherCtrlTag} | Key=${keyLabel} | Chain=TRUSTED | Host=MATCH | TLS1.0=${t10Tag} | TLS1.1=${t11Tag} | OCSP=${tlsInfo.ocsp_crl_ct_status.ocsp_stapling} | SCT=${tlsInfo.ocsp_crl_ct_status.sct_embedded_ct_present ? 'EMBEDDED' : 'ABSENT'} | mTLS=${tlsInfo.mtls_status} | Valid ${tlsInfo.days_remaining}d (Live External OCSP/CRL Fetch NOT_ASSESSED)`,
             artifact_id: representativeArtifactId,
             artifact_sha256: representativeArtifactSha
           })
@@ -2053,6 +2084,7 @@ export async function POST(request: Request): Promise<Response> {
         }
       }
       if (spec.engine_id === 'ENG-TLS-DEEP') {
+        const completeEnumHosts = tlsHandshakeTranscripts.filter((t: any) => Boolean(t?.cipher_enumeration?.is_complete_cipher_enumeration)).length
         return {
           engine_id: spec.engine_id,
           sensor_engine: spec.sensor_engine,
@@ -2076,8 +2108,12 @@ export async function POST(request: Request): Promise<Response> {
           exit_status: tlsHasWork ? '0 (COMPLETED_RAW_WIRE_TLS_VERIFY)' : '0 (COMPLETED_NO_WORK)',
           started_at: tlsStartedIso,
           completed_at: tlsCompletedIso,
-          executed_scope: `${tlsByHost.size} origin(s) verified via X.509 chain trust, hostname match, and raw TCP TLSv1.0/1.1 ClientHello wire probes`,
-          coverage_impact: 'Verified TLS 1.0-1.3 matrix, 4 targeted weak-cipher groups (NOT exhaustive enumeration), chain trust, hostname, OCSP stapling, embedded SCT & mTLS demand; live OCSP responder/CRL fetch NOT_ASSESSED.'
+          executed_scope: completeEnumHosts > 0
+            ? `${tlsByHost.size} origin(s) verified via X.509 chain trust, hostname match, raw TCP TLSv1.0/1.1 probes, and 58-suite ClientHello cipher enumeration`
+            : `${tlsByHost.size} origin(s) verified via X.509 chain trust, hostname match, and raw TCP TLSv1.0/1.1 ClientHello wire probes`,
+          coverage_impact: completeEnumHosts > 0
+            ? `Verified TLS 1.0-1.3 matrix, raw-wire ClientHello cipher enumeration (${completeEnumHosts}/${tlsByHost.size} complete within 58-suite catalog; OpenSSL-blocked 3DES/RC4/NULL/EXPORT labeled NOT_TESTED_CLIENT_UNSUPPORTED), chain trust, hostname, OCSP stapling, embedded SCT & mTLS demand; live OCSP responder/CRL fetch NOT_ASSESSED.`
+            : 'Verified TLS 1.0-1.3 matrix, 4 targeted weak-cipher groups (NOT exhaustive enumeration), chain trust, hostname, OCSP stapling, embedded SCT & mTLS demand; live OCSP responder/CRL fetch NOT_ASSESSED.'
         }
       }
       return {

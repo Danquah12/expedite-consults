@@ -903,12 +903,12 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   const untestedDims = riskDimensions.filter((d: any) => d.score === null || d.score === undefined)
   const rawTechSum: number | null =
     !isInvalidOrEmptyAssessment && executedDims.length > 0
-      ? Math.round(executedDims.reduce((acc: number, d: any) => acc + Number(d.score || 0), 0) * 10) / 10
+      ? Math.round(executedDims.reduce((acc: number, d: any) => acc + Number(d.score || 0), 0) * 100) / 100
       : null
   const maxTechSum: number | null =
     !isInvalidOrEmptyAssessment && executedDims.length > 0
       ? Number(riskProfile?.observed_scope_risk_max_sum) ||
-        Math.round(executedDims.reduce((acc: number, d: any) => acc + Number(d.max_score || 0), 0) * 10) / 10
+        Math.round(executedDims.reduce((acc: number, d: any) => acc + Number(d.max_score || 0), 0) * 100) / 100
       : null
   const risk100: number | null =
     rawTechSum !== null && maxTechSum !== null && maxTechSum > 0
@@ -1695,7 +1695,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ['Unique Origins / Assets', `${uniqueAssetsCount} (${ec.reachable_assets_count} Reachable)`, `${ec.reachable_assets_count} origin(s) returned real HTTP/TLS responses; ${ec.not_tested_targets_count} target(s) classified NOT_TESTED.`],
       ['Observed Open Service Ports', String(openTcpPortsCount), isLimitedPassive ? 'Only HTTP/HTTPS ports directly verified via live GET/TLS connection (0/5 active Nmap sweeps ran).' : 'Active TCP/UDP listeners confirmed during port discovery.'],
       ['Controls Verified PRESENT (Exact)', String(ctrlDisp.CONTROL_PRESENT), 'Strictly CONTROL_PRESENT HTTP headers only — NEVER combined with partial TLS checks (TP222-AT-009).'],
-      ['TLS Partially Verified (Separate)', String(ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED), 'Origins with verified X.509 chain, hostname, TLS 1.0–1.3 matrix, 4 weak-cipher groups, stapling & SCTs (live OCSP/CRL fetches & exhaustive cipher enumeration NOT_ASSESSED).'],
+      ['TLS Partially Verified (Separate)', String(ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED), tlsHandshakeTranscripts.some((t: any) => t?.cipher_enumeration) ? 'Origins with verified X.509 chain, hostname, TLS 1.0–1.3 matrix, raw-wire ClientHello cipher enumeration, stapling & SCTs (live OCSP/CRL fetches NOT_ASSESSED).' : 'Origins with verified X.509 chain, hostname, TLS 1.0–1.3 matrix, 4 weak-cipher groups, stapling & SCTs (live OCSP/CRL fetches & exhaustive cipher enumeration NOT_ASSESSED).'],
       ['Control Gaps / Weak / Misconfig / N/A', `${ctrlDisp.CONTROL_GAP_CONFIRMED} / ${ctrlDisp.CONTROL_WEAK_CONFIRMED} / ${ctrlDisp.CONTROL_MISCONFIGURED} / ${ctrlDisp.NOT_APPLICABLE}`, `Exact control matrix reconciliation sum: ${ctrlDisp.CONTROL_PRESENT}+${ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED}+${ctrlDisp.CONTROL_GAP_CONFIRMED}+${ctrlDisp.CONTROL_WEAK_CONFIRMED}+${ctrlDisp.CONTROL_MISCONFIGURED}+${ctrlDisp.NOT_APPLICABLE} = ${ctrlDisp.TOTAL_CHECKS}.`],
       ['Consolidated Security Findings', String(consolidatedSec.length), `Crit=${sevCounts.critical}, High=${sevCounts.high}, Med=${sevCounts.medium}, Low=${sevCounts.low} (Per-Asset Sum=${sumPerAssetFindings}).`],
       ['Demonstrated Exploitation / Admin Auth', String(proofCounts.ADMIN + proofCounts.IMPACT + proofCounts.REPRO), `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH + ${proofCounts.IMPACT} IMPACT_VERIFIED + ${proofCounts.REPRO} RUNTIME_REPRODUCED.`],

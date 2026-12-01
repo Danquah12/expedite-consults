@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 const FindingWorkspace = lazy(() => import('./FindingWorkspace'))
 import ExpediteCheckObservabilityHub from './ExpediteCheckObservabilityHub'
+import { ActiveScannerOperationsPanel } from './ActiveScannerOperationsPanel'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest'
 import {
   generateVerifiedClientPdfReport,
@@ -1154,7 +1155,7 @@ export default function App() {
         stage: 'SCOPE',
         engine: 'SCOPE_ENFORCER',
         message: cloudWorkersOnline
-          ? 'Authorization Gate: Running Limited Non-Intrusive HTTP/TLS Cloud Assessment via POST /api/assessments (active workers standby pending signed owner authorization).'
+          ? 'Authorization Gate: Running Non-Intrusive HTTP & Raw-Wire TLS Assessment (~10-20s) via POST /api/assessments. Active engines (Nmap/Nuclei/ZAP/EVE/OpenVAS) are withheld on third-party targets without signed owner auth — use Firecracker Labs, OWASP Juice Shop, or Signed Active Scan panel below to run all active scanners.'
           : `Sensor Health Gate: Routing to persistent Cloud Non-Intrusive Assessment API (POST /api/assessments; active local tunnel ${localSensorUrl || 'not configured'} inactive).`,
         level: 'info'
       },
@@ -2495,7 +2496,7 @@ export default function App() {
                     onClick={handleCreateEngagementAndScan}
                     style={{ background: '#10b981', color: '#032014', border: 'none', fontWeight: 600, padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '8px', borderRadius: '7px', cursor: scanning ? 'not-allowed' : 'pointer' }}
                   >
-                    <Play size={16} /> {scanning ? `Scanning in Progress (${scanProgress}%)...` : 'Execute TrePath 2.0 Assessment'}
+                    <Play size={16} /> {scanning ? `Scanning in Progress (${scanProgress}%)...` : 'Execute Non-Intrusive HTTP/TLS Scan (~15s)'}
                   </button>
                   <button
                     type="button"
@@ -2753,6 +2754,22 @@ export default function App() {
                 )}
               </div>
             </section>
+
+            <ActiveScannerOperationsPanel
+              busy={scanning}
+              benchmarkAuthRef={benchmarkAuthRef}
+              onChangeBenchmarkAuthRef={setBenchmarkAuthRef}
+              onRunFirecrackerBenchmark={handleRunIsolatedBenchmark}
+              runningBenchmark={runningBenchmark}
+              onHydrateAssessment={(data, bannerMsg) => {
+                hydrateCompletedAssessmentPayload(data)
+                loadPersistedAssessments()
+                setScanProgress(100)
+                setScanStage('COMPLETE')
+                setScanMessage(bannerMsg)
+              }}
+              onErrorNotice={msg => setExportBlockedNotice(msg)}
+            />
 
             <section className="panel">
               <div className="panelhead">
