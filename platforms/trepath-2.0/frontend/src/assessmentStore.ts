@@ -448,9 +448,9 @@ export async function loadPersistentAssessmentById(scanId: number): Promise<Pers
         completed_at: bundle.generated_at || meta?.created_at || ''
       },
       build_manifest: {
-        platform_version: bundle.platform_version || '2.22.0',
-        release_id: bundle.release_id || 'TP222.0',
-        build_identifier: bundle.build_identifier || ''
+        platform_version: bundle.platform_version || TREPATH_BUILD_MANIFEST.platform_version,
+        release_id: bundle.release_id || TREPATH_BUILD_MANIFEST.release_id,
+        build_identifier: bundle.build_identifier || TREPATH_BUILD_MANIFEST.build_identifier
       },
       authorization_status: bundle.authorization_status,
       sensor_health_events: bundle.sensor_health_events || [],

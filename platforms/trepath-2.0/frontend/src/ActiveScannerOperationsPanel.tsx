@@ -48,6 +48,12 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
   const [runningActiveScan, setRunningActiveScan] = useState<boolean>(false)
   const [authLedger, setAuthLedger] = useState<any[]>([])
   const [opStatusMsg, setOpStatusMsg] = useState<string>('')
+  const [panelErrorMsg, setPanelErrorMsg] = useState<string>('')
+
+  function reportPanelError(msg: string) {
+    setPanelErrorMsg(msg)
+    onErrorNotice(msg)
+  }
 
   async function refreshScannerHealth() {
     setHealthLoading(true)
@@ -81,7 +87,7 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
   async function handleRunJuiceShop() {
     if (busy || runningBenchmark || runningJuiceShop || runningActiveScan) return
     setRunningJuiceShop(true)
-    onErrorNotice('')
+    reportPanelError('')
     setOpStatusMsg('Booting isolated deny-all Firecracker VM with OWASP Juice Shop v20.5.0 + Nmap, Nuclei, httpx, OWASP ZAP & OpenVAS (~2–3 min)...')
     try {
       const resp = await fetch('/api/benchmark/juice-shop-run', {
@@ -92,7 +98,7 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
       const data = await resp.json().catch(() => ({}))
       if (!resp.ok) {
         const msg = data?.detail || data?.error || `Juice Shop active run failed (HTTP ${resp.status}).`
-        onErrorNotice(msg)
+        reportPanelError(msg)
         setOpStatusMsg(msg)
         return
       }
@@ -104,7 +110,7 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
       onHydrateAssessment(data, msg)
     } catch (e: any) {
       const msg = `Juice Shop request error: ${e?.message || 'network failure'}`
-      onErrorNotice(msg)
+      reportPanelError(msg)
       setOpStatusMsg(msg)
     } finally {
       setRunningJuiceShop(false)
@@ -113,17 +119,17 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
 
   async function handleMintAuthorization() {
     if (!operatorSecret.trim()) {
-      onErrorNotice('Enter X-TrePath-Operator-Secret to mint a signed TrePath-OwnerAuth-v1 token, or paste an existing signed token directly.')
+      reportPanelError('Enter X-TrePath-Operator-Secret to mint a signed TrePath-OwnerAuth-v1 token, or paste an existing signed token directly.')
       return
     }
     const origins = allowedOriginsText.split(/[\n,]+/).map(s => s.trim()).filter(Boolean)
     const prefixes = allowedPrefixesText.split(/[\n,]+/).map(s => s.trim()).filter(Boolean)
     if (origins.length === 0 || !signedBy.trim()) {
-      onErrorNotice('Allowed origins and Signed By fields are required.')
+      reportPanelError('Allowed origins and Signed By fields are required.')
       return
     }
     setMintingToken(true)
-    onErrorNotice('')
+    reportPanelError('')
     try {
       const resp = await fetch('/api/authorizations', {
         method: 'POST',
@@ -141,14 +147,14 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
       })
       const data = await resp.json().catch(() => ({}))
       if (!resp.ok) {
-        onErrorNotice(data?.detail || data?.error || `Authorization mint failed (HTTP ${resp.status}).`)
+        reportPanelError(data?.detail || data?.error || `Authorization mint failed (HTTP ${resp.status}).`)
         return
       }
       setAuthToken(String(data.authorization_token || ''))
       setOpStatusMsg(`Minted signed ${data.alg || 'ed25519'} token ${data.payload?.document_ref || ''} valid until ${data.payload?.expires_at || '24h'}.`)
       refreshScannerHealth()
     } catch (e: any) {
-      onErrorNotice(`Mint authorization error: ${e?.message || 'network failure'}`)
+      reportPanelError(`Mint authorization error: ${e?.message || 'network failure'}`)
     } finally {
       setMintingToken(false)
     }
@@ -157,16 +163,16 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
   async function handleRunSignedActiveScan() {
     if (busy || runningBenchmark || runningJuiceShop || runningActiveScan) return
     if (!authToken.trim()) {
-      onErrorNotice('A signed TrePath-OwnerAuth-v1 authorization token is required before executing active scanners on external targets.')
+      reportPanelError('A signed TrePath-OwnerAuth-v1 authorization token is required before executing active scanners on external targets.')
       return
     }
     const targets = activeTargetsText.split(/[\n,]+/).map(s => s.trim()).filter(Boolean)
     if (targets.length === 0) {
-      onErrorNotice('Enter at least one authorized HTTP/HTTPS target URL.')
+      reportPanelError('Enter at least one authorized HTTP/HTTPS target URL.')
       return
     }
     setRunningActiveScan(true)
-    onErrorNotice('')
+    reportPanelError('')
     setOpStatusMsg(`Executing signed active scan (Nmap + Nuclei + OWASP ZAP + OpenVAS NASL + Semantic HTTP + Raw-Wire TLS) in pinned Firecracker VM (~30–45s)...`)
     try {
       const resp = await fetch('/api/active-assess', {
@@ -182,7 +188,7 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
       const data = await resp.json().catch(() => ({}))
       if (!resp.ok) {
         const msg = data?.detail || data?.reason || data?.error || `Signed active scan blocked (HTTP ${resp.status}).`
-        onErrorNotice(msg)
+        reportPanelError(msg)
         setOpStatusMsg(msg)
         return
       }
@@ -192,7 +198,7 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
       onHydrateAssessment(data, msg)
     } catch (e: any) {
       const msg = `Signed active scan error: ${e?.message || 'network failure'}`
-      onErrorNotice(msg)
+      reportPanelError(msg)
       setOpStatusMsg(msg)
     } finally {
       setRunningActiveScan(false)
@@ -448,6 +454,12 @@ export const ActiveScannerOperationsPanel: React.FC<ActiveScannerOperationsPanel
           </div>
         </div>
       </div>
+
+      {panelErrorMsg && (
+        <div role="alert" style={{ marginTop: '10px', padding: '9px 12px', background: '#3b0a0a', border: '1px solid #ef4444', borderRadius: '6px', fontSize: '12px', color: '#fecaca', fontFamily: 'monospace' }}>
+          {panelErrorMsg}
+        </div>
+      )}
 
       {opStatusMsg && (
         <div style={{ marginTop: '10px', padding: '9px 12px', background: '#061529', border: '1px solid #0284c7', borderRadius: '6px', fontSize: '12px', color: '#bae6fd', fontFamily: 'monospace' }}>

@@ -37,7 +37,7 @@ function loadPersistentOrgSigningKey() {
 
 const LAB_APP_PY = `
 import json, os, sqlite3, ssl, threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 db = sqlite3.connect(":memory:", check_same_thread=False)
@@ -154,11 +154,11 @@ class HardenedAppHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
 threads = [
-    threading.Thread(target=lambda: HTTPServer(("127.0.0.1", 8080), BenchmarkAppHandler).serve_forever(), daemon=True),
-    threading.Thread(target=lambda: HTTPServer(("127.0.0.1", 8081), HardenedAppHandler).serve_forever(), daemon=True),
+    threading.Thread(target=lambda: ThreadingHTTPServer(("127.0.0.1", 8080), BenchmarkAppHandler).serve_forever(), daemon=True),
+    threading.Thread(target=lambda: ThreadingHTTPServer(("127.0.0.1", 8081), HardenedAppHandler).serve_forever(), daemon=True),
 ]
 if os.path.exists("/tmp/lab.crt") and os.path.exists("/tmp/lab.key"):
-    https_srv = HTTPServer(("127.0.0.1", 8443), HardenedAppHandler)
+    https_srv = ThreadingHTTPServer(("127.0.0.1", 8443), HardenedAppHandler)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.load_cert_chain(certfile="/tmp/lab.crt", keyfile="/tmp/lab.key")
@@ -467,8 +467,14 @@ export async function POST(request: Request) {
       return { exitCode: res.exitCode, stdout, stderr, started_at: started, completed_at: completed }
     }
 
-    // 0. REAL XTRIKE SAST/SCA Pre-Deployment Source Inspection on Authorized Lab App
-    const xtrikeRun = await runTimed('python3', ['/vercel/sandbox/xtrike_sast_sca.py'])
+    // 0. Run XTRIKE SAST/SCA Pre-Deployment Inspection & generate ephemeral loopback TLS cert in parallel
+    const [xtrikeRun] = await Promise.all([
+      runTimed('python3', ['/vercel/sandbox/xtrike_sast_sca.py']),
+      runTimed('bash', [
+        '-c',
+        'openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/lab.key -out /tmp/lab.crt -days 7 -subj "/CN=127.0.0.1" 2>/dev/null || true'
+      ])
+    ])
     let xtrikeParsed: any = { sast_findings: [], hardened_handler_tn_verified: false }
     try {
       xtrikeParsed = JSON.parse(xtrikeRun.stdout.trim())
@@ -476,13 +482,7 @@ export async function POST(request: Request) {
       /* ignore */
     }
 
-    // Generate ephemeral self-signed TLS cert inside isolated microVM (deny-all egress!)
-    await runTimed('bash', [
-      '-c',
-      'openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/lab.key -out /tmp/lab.crt -days 7 -subj "/CN=127.0.0.1" 2>/dev/null || true'
-    ])
-
-    // Start isolated loopback benchmark server (127.0.0.1:8080, 127.0.0.1:8081, 127.0.0.1:8443)
+    // Start multi-threaded isolated loopback benchmark server (127.0.0.1:8080, 127.0.0.1:8081, 127.0.0.1:8443)
     await sandbox.runCommand({
       cmd: 'python3',
       args: ['/vercel/sandbox/lab_app.py'],
@@ -495,50 +495,63 @@ export async function POST(request: Request) {
       await new Promise(r => setTimeout(r, 400))
     }
 
-    // 1. REAL Cloud Semantic HTTP Benchmark Probe
-    const httpRun = await runTimed('python3', ['/vercel/sandbox/http_semantic_probe.py'])
-    // 2. REAL Local Loopback TLS Configuration Probe (8443)
-    const tlsRun = await runTimed('python3', ['/vercel/sandbox/tls_audit_probe.py'])
+    // Execute all 7 scanners concurrently in isolated deny-all sandbox (with -disable-update-check to eliminate PDCP DNS hangs)
+    const emptyTimed = { exitCode: 1, stdout: '', stderr: '', started_at: new Date().toISOString(), completed_at: new Date().toISOString() }
+    const [
+      httpRun,
+      tlsRun,
+      nmapVer,
+      nmapRun,
+      nucleiVer,
+      nucleiRun,
+      nucleiHardenedRun,
+      zapRun,
+      openvasBundle,
+      eveRun
+    ] = await Promise.all([
+      runTimed('python3', ['/vercel/sandbox/http_semantic_probe.py']),
+      runTimed('python3', ['/vercel/sandbox/tls_audit_probe.py']),
+      runTimed('bash', ['-c', 'nmap --version | head -n 2']),
+      runTimed('nmap', ['-n', '-Pn', '-sT', '-sV', '-p', '8080,8081,8443', '--script', 'http-title,http-headers', '127.0.0.1']),
+      runTimed('bash', ['-c', 'PDCP_DISABLE_UPDATE_CHECK=true nuclei -version -no-color -disable-update-check 2>&1 | grep -i version | tail -n 1']),
+      runTimed('bash', [
+        '-c',
+        'export PDCP_DISABLE_UPDATE_CHECK=true; (echo "http://127.0.0.1:8080" | httpx -silent -status-code -title -disable-update-check -no-color || curl -sf -I http://127.0.0.1:8080 | head -n 1); ' +
+          'nuclei -u http://127.0.0.1:8080 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-color -no-interactsh -disable-update-check'
+      ]),
+      runTimed('bash', [
+        '-c',
+        'PDCP_DISABLE_UPDATE_CHECK=true nuclei -u http://127.0.0.1:8081 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-color -no-interactsh -disable-update-check || true'
+      ]),
+      runTimed(
+        'bash',
+        [
+          '-c',
+          '/opt/zap/zap.sh -cmd -port 8099 -quickurl http://127.0.0.1:8080/search?q=trepath_probe -quickout /tmp/zap-report.xml -config start.checkForUpdates=false -config network.connection.timeoutInSecs=10 2>&1 | tail -n 30; echo "===ZAP_REPORT==="; cat /tmp/zap-report.xml 2>/dev/null || echo ""'
+        ],
+        true
+      ),
+      (async () => {
+        await runTimed('bash', ['-c', 'mkdir -p /var/run/redis-openvas /run/redis-openvas /etc/openvas && rm -f /var/run/redis-openvas/redis-server.sock /run/redis-openvas/redis.sock && printf "db_address = /var/run/redis-openvas/redis-server.sock\\nnasl_no_signature_check = yes\\n" > /etc/openvas/openvas.conf && redis-server --unixsocket /var/run/redis-openvas/redis-server.sock --unixsocketperm 777 --port 0 --databases 512 --daemonize yes && for i in 1 2 3 4 5 6 7 8 9 10; do redis-cli -s /var/run/redis-openvas/redis-server.sock ping 2>/dev/null | grep -q PONG && break; sleep 0.2; done && ln -sf /var/run/redis-openvas/redis-server.sock /run/redis-openvas/redis.sock || true'], true)
+        const [ver, run1, run2] = await Promise.all([
+          runTimed('bash', ['-c', 'openvas-nasl --version 2>&1 | head -n 2']),
+          runTimed('openvas-nasl', ['-X', '-t', '127.0.0.1', '/vercel/sandbox/debug_nvt.nasl'], true),
+          runTimed('openvas-nasl', ['-X', '-t', '127.0.0.1', '/vercel/sandbox/debug_nvt_hardened.nasl'], true)
+        ])
+        return { ver, run1, run2 }
+      })().catch(() => ({ ver: emptyTimed, run1: emptyTimed, run2: emptyTimed })),
+      runTimed('python3', ['/vercel/sandbox/eve_verifier.py'])
+    ])
+    const openvasVer = openvasBundle.ver
+    const openvasRun = openvasBundle.run1
+    const openvasHardenedRun = openvasBundle.run2
+
     let tlsParsed: any = { probed: false }
     try {
       tlsParsed = JSON.parse(tlsRun.stdout.trim())
     } catch {
       /* ignore */
     }
-
-    // 3. REAL Nmap 7.98 + NSE
-    const nmapVer = await runTimed('bash', ['-c', 'nmap --version | head -n 2'])
-    const nmapRun = await runTimed('nmap', ['-sT', '-sV', '-p', '8080,8081,8443', '--script', 'http-title,http-headers', '127.0.0.1'])
-
-    // 4. REAL ProjectDiscovery httpx + Nuclei v3.11.1 (BOTH 8080 vulnerable + 8081 hardened GT-TN-004!)
-    const nucleiVer = await runTimed('bash', ['-c', 'nuclei -version 2>&1 | head -n 2'])
-    const nucleiRun = await runTimed('bash', [
-      '-c',
-      'echo "http://127.0.0.1:8080" | httpx -silent -status-code -title && nuclei -u http://127.0.0.1:8080 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-interactsh'
-    ])
-    const nucleiHardenedRun = await runTimed('bash', [
-      '-c',
-      'nuclei -u http://127.0.0.1:8081 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-interactsh || true'
-    ])
-
-    // 5. REAL OWASP ZAP v2.17.0 Headless Quick Scan (proxy port 8099)
-    const zapRun = await runTimed(
-      'bash',
-      [
-        '-c',
-        '/opt/zap/zap.sh -cmd -port 8099 -quickurl http://127.0.0.1:8080/search?q=trepath_probe -quickout /tmp/zap-report.xml -config start.checkForUpdates=false -config network.connection.timeoutInSecs=10 2>&1 | tail -n 30; echo "===ZAP_REPORT==="; cat /tmp/zap-report.xml 2>/dev/null || echo ""'
-      ],
-      true
-    )
-
-    // 6. REAL Greenbone OpenVAS openvas-nasl 23.38.1 (BOTH 8080 vulnerable + 8081 hardened GT-TN-005!)
-    await runTimed('bash', ['-c', 'mkdir -p /var/run/redis-openvas /run/redis-openvas /etc/openvas && rm -f /var/run/redis-openvas/redis-server.sock /run/redis-openvas/redis.sock && printf "db_address = /var/run/redis-openvas/redis-server.sock\\nnasl_no_signature_check = yes\\n" > /etc/openvas/openvas.conf && redis-server --unixsocket /var/run/redis-openvas/redis-server.sock --unixsocketperm 777 --port 0 --databases 512 --daemonize yes && for i in 1 2 3 4 5 6 7 8 9 10; do redis-cli -s /var/run/redis-openvas/redis-server.sock ping 2>/dev/null | grep -q PONG && break; sleep 0.2; done && ln -sf /var/run/redis-openvas/redis-server.sock /run/redis-openvas/redis.sock || true'], true)
-    const openvasVer = await runTimed('bash', ['-c', 'openvas-nasl --version 2>&1 | head -n 2'])
-    const openvasRun = await runTimed('openvas-nasl', ['-X', '-t', '127.0.0.1', '/vercel/sandbox/debug_nvt.nasl'], true)
-    const openvasHardenedRun = await runTimed('openvas-nasl', ['-X', '-t', '127.0.0.1', '/vercel/sandbox/debug_nvt_hardened.nasl'], true)
-
-    // 7. REAL TrePath EVE + PEVE Bounded Control Verification (Pass 1)
-    const eveRun = await runTimed('python3', ['/vercel/sandbox/eve_verifier.py'])
     let eveParsed: any = { true_positives: [], true_negatives_verified: [], raw_transcripts: {} }
     try {
       eveParsed = JSON.parse(eveRun.stdout.trim())
@@ -547,10 +560,12 @@ export async function POST(request: Request) {
     }
 
     // Reproducibility Verification Pass 2 inside isolated Firecracker VM prior to RTEX remediation
-    const eveRunPass2 = await runTimed('python3', ['/vercel/sandbox/eve_verifier.py'])
-    const nucleiRunPass2 = await runTimed('bash', [
-      '-c',
-      'nuclei -u http://127.0.0.1:8080 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-interactsh || true'
+    const [eveRunPass2, nucleiRunPass2] = await Promise.all([
+      runTimed('python3', ['/vercel/sandbox/eve_verifier.py']),
+      runTimed('bash', [
+        '-c',
+        'PDCP_DISABLE_UPDATE_CHECK=true nuclei -u http://127.0.0.1:8080 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-color -no-interactsh -disable-update-check || true'
+      ])
     ])
     let evePass2Parsed: any = { true_positives: [], true_negatives_verified: [] }
     try {
@@ -678,11 +693,13 @@ export async function POST(request: Request) {
 
     // 8. REAL BEFORE-AND-AFTER RTEX REMEDIATION VERIFICATION (P1-10)
     await runTimed('bash', ['-c', 'touch /tmp/rtex_patch_applied'])
-    const rtexNucleiAfter = await runTimed('bash', [
-      '-c',
-      'nuclei -u http://127.0.0.1:8080 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-interactsh || true'
+    const [rtexNucleiAfter, rtexEveAfter] = await Promise.all([
+      runTimed('bash', [
+        '-c',
+        'PDCP_DISABLE_UPDATE_CHECK=true nuclei -u http://127.0.0.1:8080 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-color -no-interactsh -disable-update-check || true'
+      ]),
+      runTimed('python3', ['/vercel/sandbox/eve_verifier.py'])
     ])
-    const rtexEveAfter = await runTimed('python3', ['/vercel/sandbox/eve_verifier.py'])
     let rtexEveParsed: any = { true_positives: [], raw_transcripts: {} }
     try {
       rtexEveParsed = JSON.parse(rtexEveAfter.stdout.trim())

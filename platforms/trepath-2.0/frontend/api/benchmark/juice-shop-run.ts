@@ -175,7 +175,7 @@ export async function POST(request: Request) {
       'bash',
       [
         '-c',
-        'echo "http://127.0.0.1:3000" | httpx -silent -status-code -title -tech-detect; echo "===NUCLEI==="; ' +
+        'export PDCP_DISABLE_UPDATE_CHECK=true; (echo "http://127.0.0.1:3000" | httpx -silent -status-code -title -tech-detect -disable-update-check -no-color || true); echo "===NUCLEI==="; ' +
           'nuclei -u http://127.0.0.1:3000 -t /opt/nuclei-templates/http/exposures/ -t /opt/nuclei-templates/http/misconfiguration/http-missing-security-headers.yaml -t /opt/nuclei-templates/http/technologies/ ' +
           '-rl 150 -c 50 -timeout 3 -jsonl -silent -no-interactsh -disable-update-check || true'
       ],

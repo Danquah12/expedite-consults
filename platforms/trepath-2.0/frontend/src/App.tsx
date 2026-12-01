@@ -302,7 +302,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('trepath_token'))
   const [api, setApi] = useState(resolveInitialApiBase)
 
-  // TrePath 2.6 Two-Factor Authentication (2FA) states
+  // TrePath Two-Factor Authentication (2FA) states
   const [mfaVerified, setMfaVerified] = useState<boolean>(() => sessionStorage.getItem('trepath_2fa_verified') === 'true')
   const [mfaStep, setMfaStep] = useState<'credentials' | 'totp'>('credentials')
   const [loginEmail, setLoginEmail] = useState<string>('admin@trepath.org')
@@ -1530,9 +1530,9 @@ export default function App() {
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>3. Mandatory Release Gates</div>
                   <div style={{ fontSize: '18px', fontWeight: 800, color: '#a5b4fc', fontFamily: 'monospace', marginTop: '4px' }}>
-                    25 Fail-Closed Gates
+                    30 Fail-Closed Gates
                   </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>RISK-001..RELEASE-025 + PDF stream check</div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>RISK-001..PDF-030 (6 groups) + PDF stream check</div>
                 </div>
 
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
@@ -1679,7 +1679,7 @@ export default function App() {
             {mfaStep === 'credentials' ? (
               <form onSubmit={handleTwoFactorStep1Credentials} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.5 }}>
-                  Sign in with your authorized TrePath 2.6 operator credentials to initiate the <b>RFC 6238 Time-Based One-Time Password (TOTP)</b> second-factor challenge.
+                  Sign in with your authorized {TREPATH_BUILD_MANIFEST.platform_name} {TREPATH_BUILD_MANIFEST.platform_version} operator credentials to initiate the <b>RFC 6238 Time-Based One-Time Password (TOTP)</b> second-factor challenge.
                 </div>
 
                 <div>
@@ -1841,7 +1841,7 @@ export default function App() {
                         cursor: 'pointer'
                       }}
                     >
-                      {mfaLoading ? 'Verifying 2FA Token...' : 'Verify 2FA & Unlock TrePath 2.6 →'}
+                      {mfaLoading ? 'Verifying 2FA Token...' : `Verify 2FA & Unlock ${TREPATH_BUILD_MANIFEST.platform_name} ${TREPATH_BUILD_MANIFEST.platform_version} →`}
                     </button>
                     <button
                       type="button"
@@ -2852,7 +2852,7 @@ export default function App() {
                           <span style={{ fontSize: '10px', color: ep.sensitivity === 'high' ? '#f87171' : '#34d399' }}>{ep.surface_type}</span>
                         </div>
                         <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '3px', fontFamily: 'monospace' }}>
-                          Sig: {ep.canonical_signature} {ep.parameters.length > 0 ? `| Params: [${ep.parameters.join(', ')}]` : ''}
+                          Sig: {ep.canonical_signature || ep.endpoint_key} {Array.isArray(ep.parameters) && ep.parameters.length > 0 ? `| Params: [${ep.parameters.join(', ')}]` : ''}
                         </div>
                       </div>
                     ))}
@@ -2879,10 +2879,10 @@ export default function App() {
                       <div key={`intel-${im.id}`} style={{ fontSize: '11.5px', padding: '8px', background: '#170d26', borderRadius: '6px', border: '1px solid #4c1d95' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ fontWeight: 700, color: '#e879f9', fontFamily: 'monospace' }}>
-                            {im.cve_id || im.cwe_id} · CVSS {im.cvss_score} · EPSS {(im.epss_score * 100).toFixed(1)}%
+                            {im.cve_id || im.cwe_id} · CVSS {im.cvss_score ?? 'N/A'} · EPSS {((im.epss_score ?? 0) * 100).toFixed(1)}%
                           </span>
                           <span style={{ fontSize: '10px', color: im.in_cisa_kev ? '#f87171' : '#34d399', fontWeight: 700 }}>
-                            {im.in_cisa_kev ? 'CISA KEV ACTIVE EXPLOIT' : im.exploit_maturity.toUpperCase()}
+                            {im.in_cisa_kev ? 'CISA KEV ACTIVE EXPLOIT' : (im.exploit_maturity || 'observed').toUpperCase()}
                           </span>
                         </div>
                         <div style={{ fontSize: '10.5px', color: '#cbd5e1', marginTop: '3px' }}>
@@ -2972,7 +2972,7 @@ export default function App() {
   proof_state: ex.proof_state,
   started_at: ex.started_at,
   completed_at: ex.completed_at,
-  evidence_ids: ex.evidence_ids.slice(0, 5),
+  evidence_ids: Array.isArray(ex.evidence_ids) ? ex.evidence_ids.slice(0, 5) : [],
   limitations: ex.limitations
 }, null, 2)}
                   </pre>
@@ -3071,7 +3071,7 @@ export default function App() {
                           <span style={{ fontSize: '11px', color: '#facc15', fontFamily: 'monospace' }}>Score: {ap.composite_risk_score}</span>
                         </div>
                         <div style={{ fontSize: '11px', color: '#e2e8f0', marginTop: '4px' }}>{ap.narrative}</div>
-                        {ap.steps_json && ap.steps_json.length > 0 && (
+                        {Array.isArray(ap.steps_json) && ap.steps_json.length > 0 && (
                           <div style={{ display: 'grid', gap: '4px', marginTop: '8px' }}>
                             {ap.steps_json.map((st: any) => (
                               <div key={st.step} style={{ fontSize: '10.5px', fontFamily: 'monospace', padding: '4px 8px', background: '#0c0609', borderRadius: '4px', border: '1px solid #4c0519', color: '#cbd5e1' }}>
@@ -3732,7 +3732,13 @@ export default function App() {
             <section className="panel" style={{ margin: 0 }}>
               {selectedFinding ? (
                 <Suspense fallback={<div style={{ color: '#64748b' }}>Loading finding workspace…</div>}>
-                  <FindingWorkspace findingId={selectedFinding.id} api={api} token={token} />
+                  <FindingWorkspace
+                    findingId={selectedFinding.id}
+                    finding={selectedFinding}
+                    scanId={selectedScan?.id || 0}
+                    api={api}
+                    token={token}
+                  />
                 </Suspense>
               ) : (
                 <div style={{ color: '#64748b' }}>Select a finding on the left to open the Evidence-Driven Finding Investigation Workspace.</div>

@@ -259,7 +259,7 @@ close(soc);
         'bash',
         [
           '-c',
-          'httpx -l /vercel/sandbox/targets.txt -silent -status-code -title -no-color; echo "===NUCLEI==="; ' +
+          'export PDCP_DISABLE_UPDATE_CHECK=true; (httpx -l /vercel/sandbox/targets.txt -silent -status-code -title -no-color -disable-update-check || true); echo "===NUCLEI==="; ' +
             'if [ -d /opt/nuclei-templates/http ]; then timeout 45 nuclei -l /vercel/sandbox/targets.txt ' +
             '-t /opt/nuclei-templates/http/misconfiguration/http-missing-security-headers.yaml -t /opt/nuclei-templates/http/technologies/tech-detect.yaml ' +
             '-rl 30 -c 5 -timeout 5 -jsonl -silent -no-color -no-interactsh -disable-update-check; fi'
