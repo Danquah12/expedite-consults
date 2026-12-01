@@ -140,7 +140,12 @@ import {
   mapHandyman250IdToProfessionVideoKey,
   resolveProfessionForUser
 } from "@/lib/connectin-videos"
-import { buildProfessionTieredFeedPosts } from "@/lib/connectin-profession-feed"
+import {
+  buildProfessionTieredFeedPosts,
+  buildInfiniteCategoryRotationQueue,
+  buildInfiniteProfessionVideoBatch,
+  InfiniteCategoryCandidate
+} from "@/lib/connectin-profession-feed"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
 import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
 import { LiveHarvestedMediaShowcase } from "@/components/connectln/LiveHarvestedMediaShowcase"
@@ -590,6 +595,19 @@ export default function ConnectLnPage() {
   const [visibleMyPostsCount, setVisibleMyPostsCount] = useState(4)
   const [visibleStreamCount, setVisibleStreamCount] = useState(12)
   const feedLoadMoreRef = React.useRef<HTMLDivElement | null>(null)
+  const [infiniteCategoryBatches, setInfiniteCategoryBatches] = useState<
+    {
+      batchId: string
+      batchIndex: number
+      candidate: InfiniteCategoryCandidate
+      posts: Post[]
+    }[]
+  >([])
+  const infiniteRotationCursorRef = React.useRef<number>(0)
+  const infiniteBatchCounterRef = React.useRef<number>(0)
+  const infiniteSeenYoutubeIdsRef = React.useRef<Set<string>>(new Set())
+  const lastInfiniteAppendMsRef = React.useRef<number>(0)
+  const infiniteEndSentinelRef = React.useRef<HTMLDivElement | null>(null)
   const [showMobileCommunityDrawer, setShowMobileCommunityDrawer] = useState(false)
   const [showMobileSubFilters, setShowMobileSubFilters] = useState(true)
   const [hasHydrated, setHasHydrated] = useState(false)
@@ -3159,6 +3177,227 @@ export default function ConnectLnPage() {
     return () => observer.disconnect()
   }, [activeTab, remainingStreamPosts.length, visibleStreamCount])
 
+  const infiniteCategoryQueue = React.useMemo(
+    () => buildInfiniteCategoryRotationQueue(activeProfId),
+    [activeProfId]
+  )
+
+  const canAutoContinueCategories = Boolean(
+    activeTab === 'home' &&
+      !searchQuery.trim() &&
+      !selectedTagFilter &&
+      feedTypeFilter === 'all' &&
+      (activeFeedCategory === 'for_you' || activeFeedCategory === 'following')
+  )
+
+  useEffect(() => {
+    setInfiniteCategoryBatches([])
+    infiniteRotationCursorRef.current = 0
+    infiniteBatchCounterRef.current = 0
+    infiniteSeenYoutubeIdsRef.current = new Set()
+    lastInfiniteAppendMsRef.current = 0
+  }, [
+    activeProfId,
+    activeFeedCategory,
+    activeFeedSubCategory,
+    feedTypeFilter,
+    selectedTagFilter,
+    searchQuery,
+    selectedEnclaves
+  ])
+
+  const appendNextCategoryVideoBatch = React.useCallback(
+    (forceImmediate: boolean = false) => {
+      if (!infiniteCategoryQueue.length) return
+      const now = Date.now()
+      if (!forceImmediate && now - lastInfiniteAppendMsRef.current < 320) return
+      lastInfiniteAppendMsRef.current = now
+
+      const seen = infiniteSeenYoutubeIdsRef.current
+      if (seen.size === 0) {
+        for (const p of communityFeedPosts) {
+          if (p.media?.youtubeId) seen.add(p.media.youtubeId)
+        }
+        for (const p of myPublishedPosts) {
+          if (p.media?.youtubeId) seen.add(p.media.youtubeId)
+        }
+      }
+
+      const totalCategories = infiniteCategoryQueue.length
+      let chosenCandidate: InfiniteCategoryCandidate | null = null
+      let chosenPosts: Post[] = []
+      const batchNumber = infiniteBatchCounterRef.current + 1
+
+      let fallbackCandidate: InfiniteCategoryCandidate | null = null
+      let fallbackPosts: Post[] = []
+
+      for (let attempt = 0; attempt < Math.min(14, totalCategories); attempt++) {
+        const idx = (infiniteRotationCursorRef.current + attempt) % totalCategories
+        const candidate = infiniteCategoryQueue[idx]
+        const tempSeen = new Set(seen)
+        const { posts: batchPosts, unseenCount } = buildInfiniteProfessionVideoBatch({
+          candidate,
+          seenYoutubeIds: tempSeen,
+          batchIndex: batchNumber,
+          maxVideos: 4
+        })
+        if (!fallbackCandidate && batchPosts.length > 0) {
+          fallbackCandidate = candidate
+          fallbackPosts = batchPosts
+        }
+        if (unseenCount > 0 && batchPosts.length > 0) {
+          chosenCandidate = candidate
+          chosenPosts = batchPosts
+          infiniteRotationCursorRef.current = (idx + 1) % totalCategories
+          for (const p of batchPosts) {
+            if (p.media?.youtubeId) seen.add(p.media.youtubeId)
+          }
+          break
+        }
+      }
+
+      if (!chosenCandidate && fallbackCandidate && fallbackPosts.length > 0) {
+        chosenCandidate = fallbackCandidate
+        chosenPosts = fallbackPosts
+        infiniteRotationCursorRef.current = (infiniteRotationCursorRef.current + 1) % totalCategories
+      }
+
+      if (!chosenCandidate || chosenPosts.length === 0) return
+
+      infiniteBatchCounterRef.current = batchNumber
+      setInfiniteCategoryBatches((prev) => [
+        ...prev,
+        {
+          batchId: `inf_batch_${batchNumber}_${chosenCandidate!.profId}`,
+          batchIndex: batchNumber,
+          candidate: chosenCandidate!,
+          posts: chosenPosts
+        }
+      ])
+    },
+    [infiniteCategoryQueue, communityFeedPosts, myPublishedPosts]
+  )
+
+  useEffect(() => {
+    if (!canAutoContinueCategories) return
+    if (remainingStreamPosts.length > visibleStreamCount) return
+    const node = infiniteEndSentinelRef.current
+    if (!node) return
+
+    const checkProximityAndAppend = () => {
+      if (!infiniteEndSentinelRef.current) return
+      const rect = infiniteEndSentinelRef.current.getBoundingClientRect()
+      if (rect.top <= window.innerHeight + 750) {
+        appendNextCategoryVideoBatch(false)
+      }
+    }
+
+    let observer: IntersectionObserver | null = null
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            appendNextCategoryVideoBatch(false)
+          }
+        },
+        { rootMargin: '750px 0px' }
+      )
+      observer.observe(node)
+    }
+
+    window.addEventListener('scroll', checkProximityAndAppend, { passive: true })
+    // Check once on mount in case the user is already near the bottom of the feed
+    const initialTimer = window.setTimeout(checkProximityAndAppend, 120)
+
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('scroll', checkProximityAndAppend)
+      window.clearTimeout(initialTimer)
+    }
+  }, [
+    canAutoContinueCategories,
+    remainingStreamPosts.length,
+    visibleStreamCount,
+    infiniteCategoryBatches.length,
+    appendNextCategoryVideoBatch
+  ])
+
+  const handleInfiniteToggleReaction = (postId: string, reaction: ReactionType | null) => {
+    setInfiniteCategoryBatches((prev) =>
+      prev.map((batch) => ({
+        ...batch,
+        posts: batch.posts.map((post) => {
+          if (post.id !== postId) return post
+          const currentReaction = post.userReaction
+          const nextReaction = currentReaction === reaction ? null : reaction
+          const nextBreakdown = { ...post.stats.reactionsBreakdown }
+          let nextLikes = post.stats.likesCount
+          if (currentReaction && nextBreakdown[currentReaction] > 0) {
+            nextBreakdown[currentReaction] = Math.max(0, nextBreakdown[currentReaction] - 1)
+            nextLikes = Math.max(0, nextLikes - 1)
+          }
+          if (nextReaction) {
+            nextBreakdown[nextReaction] = (nextBreakdown[nextReaction] || 0) + 1
+            nextLikes += 1
+          }
+          return {
+            ...post,
+            userReaction: nextReaction,
+            stats: {
+              ...post.stats,
+              likesCount: nextLikes,
+              reactionsBreakdown: nextBreakdown
+            }
+          }
+        })
+      }))
+    )
+  }
+
+  const handleInfiniteToggleSave = (postId: string) => {
+    setInfiniteCategoryBatches((prev) =>
+      prev.map((batch) => ({
+        ...batch,
+        posts: batch.posts.map((post) =>
+          post.id === postId ? { ...post, isSaved: !post.isSaved } : post
+        )
+      }))
+    )
+  }
+
+  const handleInfiniteAddComment = (postId: string, commentText: string) => {
+    if (!commentText.trim()) return
+    const newComment: Post['comments'][number] = {
+      id: `c_inf_${Date.now()}`,
+      author: {
+        name: userData.name,
+        headline: userData.headline,
+        avatar: userData.avatar,
+        connectionDegree: 'You'
+      },
+      content: commentText.trim(),
+      timestamp: 'Just now',
+      createdAtMs: Date.now(),
+      likesCount: 0,
+      isLiked: false,
+      replies: []
+    }
+    setInfiniteCategoryBatches((prev) =>
+      prev.map((batch) => ({
+        ...batch,
+        posts: batch.posts.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                comments: [newComment, ...(post.comments || [])],
+                stats: { ...post.stats, commentsCount: post.stats.commentsCount + 1 }
+              }
+            : post
+        )
+      }))
+    )
+  }
+
   if (!hasHydrated || isAuthenticated !== true) {
     return (
       <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[var(--bg-core,#f3f2f0)] text-[var(--text-pure,#18181b)] antialiased">
@@ -4188,7 +4427,102 @@ export default function ConnectLnPage() {
                   </div>
                 )}
 
-                {filteredPosts.length === 0 && (
+                {/* Endless Auto-Selected Category Video Stream Across All 20 Trade Folders & All Platform Roles */}
+                {canAutoContinueCategories &&
+                  remainingStreamPosts.length <= visibleStreamCount &&
+                  infiniteCategoryBatches.map((batch) => (
+                    <div
+                      key={batch.batchId}
+                      data-testid={`infinite-category-batch-${batch.batchIndex}`}
+                      className="space-y-3 pt-2"
+                    >
+                      <div className="rounded-xl border border-[#0A66C2]/30 bg-gradient-to-r from-[#0A66C2]/10 via-sky-50 to-amber-50/80 dark:from-sky-950/50 dark:via-zinc-900 dark:to-amber-950/30 px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0A66C2] text-white text-sm shrink-0 shadow-2xs">
+                            {batch.candidate.folderIcon}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0A66C2] dark:text-sky-300 truncate">
+                              ♾️ Auto-Selected Next Category · {batch.candidate.folderLabel}
+                            </p>
+                            <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-100 truncate">
+                              {batch.candidate.profTitle}{" "}
+                              <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                                ({batch.posts.length} videos · {batch.candidate.enclaveName})
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleSwitchActiveProfession(batch.candidate.profId)
+                              if (typeof window !== "undefined") {
+                                window.scrollTo({ top: 0, behavior: "smooth" })
+                              }
+                            }}
+                            className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-3 py-1 text-[11px] font-bold shadow-2xs transition-colors cursor-pointer"
+                          >
+                            Switch Feed Here
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => appendNextCategoryVideoBatch(true)}
+                            className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer"
+                          >
+                            Next Category ↻
+                          </button>
+                        </div>
+                      </div>
+
+                      {batch.posts.map((post) => (
+                        <FeedPostCard
+                          key={post.id}
+                          post={post}
+                          currentUser={userData}
+                          onToggleReaction={handleInfiniteToggleReaction}
+                          onAddComment={handleInfiniteAddComment}
+                          onLikeComment={handleLikeComment}
+                          onToggleSave={handleInfiniteToggleSave}
+                          onVotePoll={handleVotePoll}
+                          onSelectMember={handleInspectMember}
+                          onDeletePost={handleDeletePost}
+                          onRepost={handleRepostPost}
+                        />
+                      ))}
+                    </div>
+                  ))}
+
+                {/* Persistent Infinite Scroll Sentinel — Automatically Selects Next Category Across 20 Trade Folders & All Platform Roles */}
+                {canAutoContinueCategories && remainingStreamPosts.length <= visibleStreamCount && (
+                  <div
+                    ref={infiniteEndSentinelRef}
+                    data-testid="home-infinite-category-sentinel"
+                    className="rounded-xl border border-dashed border-[#0A66C2]/40 bg-white/90 dark:bg-zinc-900/90 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-bold text-zinc-900 dark:text-zinc-100">
+                          ♾️ Endless Profession Stream Active — Auto-Selecting Next Category
+                        </p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          Rotating automatically across all 20 Trade Folders &amp; {ALL_PROFESSIONS.length} platform roles so videos never run out.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => appendNextCategoryVideoBatch(true)}
+                      className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-4 py-1.5 text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                    >
+                      Load Next Category Videos ↓
+                    </button>
+                  </div>
+                )}
+
+                {filteredPosts.length === 0 && !canAutoContinueCategories && (
                   <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900">
                     <p className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">
                       {t("no_posts_found", "No posts found in this filter.")}

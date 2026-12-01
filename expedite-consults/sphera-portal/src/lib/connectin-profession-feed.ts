@@ -1,5 +1,6 @@
 import { Post, UserProfile } from './connectln-data'
-import { ALL_PROFESSIONS, PROFESSION_ENCLAVES } from './connectin-professions'
+import { ALL_PROFESSIONS, PROFESSION_ENCLAVES, findProfessionById } from './connectin-professions'
+import { HANDYMAN_250_FOLDERS, HANDYMAN_250_PROFESSIONS } from './connectin-handyman-250-professions'
 import {
   getProfessionScopedVideoTalks,
   getStrictProfessionVideosForUser,
@@ -708,4 +709,260 @@ export function buildProfessionTieredFeedPosts(user?: UserProfile | null): Post[
 
   // ~99% playable profession videos on the Home feed, keeping only 1 quick reference guide card at the end
   return [postVideo1, postVideo2, ...expandedProfessionVideoPosts, postPhotoGuide]
+}
+
+export interface InfiniteCategoryCandidate {
+  profId: string
+  profTitle: string
+  folderLabel: string
+  folderIcon: string
+  enclaveId: string
+  enclaveName: string
+}
+
+/**
+ * Builds an interleaved, endlessly rotatable category queue covering all 20 Trade Folders (250 roles)
+ * AND all other platform professions (Healthcare, Tech/Cyber, Law, Finance, Energy, Aviation, etc.)
+ * so scrolling past the end of any profession feed seamlessly continues into fresh categories forever.
+ */
+export function buildInfiniteCategoryRotationQueue(
+  excludeProfId?: string
+): InfiniteCategoryCandidate[] {
+  const handymanIds = new Set(HANDYMAN_250_PROFESSIONS.map(h => h.id))
+  const seenIds = new Set<string>()
+  const excludedNorm = String(excludeProfId || '').trim().toLowerCase()
+
+  // 1. Interleave roles round-robin across all 20 Trade Folders so consecutive batches showcase distinct folders
+  const maxFolderDepth = HANDYMAN_250_FOLDERS.reduce(
+    (max, f) => Math.max(max, f.roles.length),
+    0
+  )
+  const tradeRoundRobin: InfiniteCategoryCandidate[] = []
+  for (let depth = 0; depth < maxFolderDepth; depth++) {
+    for (const folder of HANDYMAN_250_FOLDERS) {
+      const role = folder.roles[depth]
+      if (!role || seenIds.has(role.id)) continue
+      seenIds.add(role.id)
+      const profDef = findProfessionById(role.id)
+      const enc =
+        PROFESSION_ENCLAVES.find(e => e.id === (profDef?.enclaveId || 'trades_construction')) ||
+        PROFESSION_ENCLAVES[0]
+      tradeRoundRobin.push({
+        profId: role.id,
+        profTitle: role.title,
+        folderLabel: `Folder ${folder.folderNumber}: ${folder.folderName}`,
+        folderIcon: folder.icon || '📂',
+        enclaveId: enc.id,
+        enclaveName: enc.shortName
+      })
+    }
+  }
+
+  // 2. Collect all non-Handyman250 platform professions grouped round-robin across enclaves
+  const otherByEnclave = new Map<string, InfiniteCategoryCandidate[]>()
+  for (const prof of ALL_PROFESSIONS) {
+    if (!prof || handymanIds.has(prof.id) || seenIds.has(prof.id)) continue
+    seenIds.add(prof.id)
+    const enc =
+      PROFESSION_ENCLAVES.find(e => e.id === prof.enclaveId) || PROFESSION_ENCLAVES[0]
+    const list = otherByEnclave.get(enc.id) || []
+    list.push({
+      profId: prof.id,
+      profTitle: prof.title,
+      folderLabel: `Platform Role · ${enc.shortName}`,
+      folderIcon: enc.icon || '🌐',
+      enclaveId: enc.id,
+      enclaveName: enc.shortName
+    })
+    otherByEnclave.set(enc.id, list)
+  }
+
+  const otherRoundRobin: InfiniteCategoryCandidate[] = []
+  const enclaveLists = Array.from(otherByEnclave.values())
+  const maxOtherDepth = enclaveLists.reduce((m, l) => Math.max(m, l.length), 0)
+  for (let depth = 0; depth < maxOtherDepth; depth++) {
+    for (const list of enclaveLists) {
+      if (list[depth]) otherRoundRobin.push(list[depth])
+    }
+  }
+
+  // 3. Interleave 20-Trade-Folder roles and All-Platform-Roles (2 trade + 1 platform role cadence)
+  const combined: InfiniteCategoryCandidate[] = []
+  let tIdx = 0
+  let oIdx = 0
+  while (tIdx < tradeRoundRobin.length || oIdx < otherRoundRobin.length) {
+    if (tIdx < tradeRoundRobin.length) combined.push(tradeRoundRobin[tIdx++])
+    if (tIdx < tradeRoundRobin.length) combined.push(tradeRoundRobin[tIdx++])
+    if (oIdx < otherRoundRobin.length) combined.push(otherRoundRobin[oIdx++])
+  }
+
+  // Move the currently active profession to the very back so we immediately introduce a new category first
+  if (!excludedNorm) return combined
+  const activeMatches = combined.filter(c => c.profId.toLowerCase() === excludedNorm)
+  const rest = combined.filter(c => c.profId.toLowerCase() !== excludedNorm)
+  return [...rest, ...activeMatches]
+}
+
+/**
+ * Generates a fresh batch of playable video Posts for an auto-selected profession category
+ * when the user reaches the bottom of the Home feed, preferring unseen YouTube IDs first
+ * and seamlessly cycling if all unique videos have been viewed so the stream never ends.
+ */
+export function buildInfiniteProfessionVideoBatch(params: {
+  candidate: InfiniteCategoryCandidate
+  seenYoutubeIds: Set<string>
+  batchIndex: number
+  maxVideos?: number
+}): { posts: Post[]; unseenCount: number } {
+  const { candidate, seenYoutubeIds, batchIndex, maxVideos = 4 } = params
+  const resolvedProf = findProfessionById(candidate.profId) || ALL_PROFESSIONS[0]
+  const enclave =
+    PROFESSION_ENCLAVES.find(e => e.id === (candidate.enclaveId || resolvedProf.enclaveId)) ||
+    PROFESSION_ENCLAVES[0]
+
+  const strictVideos = getStrictProfessionVideosForUser({
+    professionId: resolvedProf.id,
+    profession: candidate.profTitle || resolvedProf.title,
+    professionEnclave: enclave.id
+  })
+
+  const scopedTalks = getProfessionScopedVideoTalks({
+    professionId: resolvedProf.id,
+    profession: candidate.profTitle || resolvedProf.title,
+    professionEnclave: enclave.id
+  })
+
+  const mappedPackKey = mapHandyman250IdToProfessionVideoKey(resolvedProf.id)
+  const pack =
+    PROFESSION_SPECIFIC_PACKS[resolvedProf.id] ||
+    (mappedPackKey ? PROFESSION_SPECIFIC_PACKS[mappedPackKey] : undefined) ||
+    ENCLAVE_VISUAL_PACKS[enclave.id] ||
+    DEFAULT_VISUAL_PACK
+
+  const peer1 = pack.peerAuthors[0]
+  const peer2 = pack.peerAuthors[1] || pack.peerAuthors[0]
+  const cleanShortTitle = (candidate.profTitle || resolvedProf.title).split('(')[0].split('-')[0].trim()
+  const skills = resolvedProf.typicalSkills || ['Field Execution', 'Safety Standards', 'Quality Control']
+  const baseHashtags = [
+    '#' + cleanShortTitle.replace(/[^a-zA-Z0-9]/g, ''),
+    ...skills.slice(0, 2).map(s => '#' + s.replace(/[^a-zA-Z0-9]/g, '')),
+    ...(enclave.feedTags || []).slice(0, 1)
+  ]
+
+  type NormalizedVid = {
+    youtubeId: string
+    title: string
+    summary: string
+    duration: string
+    serialPlate?: string
+    speaker?: string
+    speakerTitle?: string
+    thumbnailUrl?: string
+    takeaways: string[]
+    tags?: string[]
+  }
+
+  const allPool: NormalizedVid[] = []
+  const localSeen = new Set<string>()
+  for (const v of strictVideos) {
+    if (!v?.youtubeId || localSeen.has(v.youtubeId)) continue
+    localSeen.add(v.youtubeId)
+    allPool.push({
+      youtubeId: v.youtubeId,
+      title: v.title,
+      summary: v.summary,
+      duration: v.duration || '5:10',
+      serialPlate: v.serialPlate,
+      takeaways: v.takeaways || [],
+      tags: baseHashtags
+    })
+  }
+  for (const t of scopedTalks) {
+    if (!t?.youtubeId || localSeen.has(t.youtubeId)) continue
+    localSeen.add(t.youtubeId)
+    allPool.push({
+      youtubeId: t.youtubeId,
+      title: t.title,
+      summary: t.summary,
+      duration: t.duration || '5:05',
+      serialPlate: t.serialPlate,
+      speaker: t.speaker,
+      speakerTitle: t.speakerTitle,
+      thumbnailUrl: t.thumbnailUrl,
+      takeaways: t.takeaways || [],
+      tags: t.tags
+    })
+  }
+
+  const unseen = allPool.filter(v => !seenYoutubeIds.has(v.youtubeId))
+  const chosen =
+    unseen.length >= maxVideos
+      ? unseen.slice(0, maxVideos)
+      : [
+          ...unseen,
+          ...allPool.filter(v => seenYoutubeIds.has(v.youtubeId)).slice(0, Math.max(0, maxVideos - unseen.length))
+        ]
+
+  const posts: Post[] = chosen.map((vid, idx) => {
+    seenYoutubeIds.add(vid.youtubeId)
+    const peerAuthor = idx % 2 === 0 ? peer1 : peer2
+    return {
+      id: `post_infinite_${batchIndex}_${candidate.profId}_${idx}_${vid.youtubeId}`,
+      professionId: candidate.profId,
+      professionEnclave: enclave.id,
+      targetProfessions: [candidate.profId],
+      isProfessionTiered: true,
+      author: {
+        id: `inf_author_${candidate.profId}_${idx}`,
+        name: vid.speaker || peerAuthor.name,
+        headline: `${cleanShortTitle} · ${vid.speakerTitle || peerAuthor.rolePrefix}`,
+        avatar: peerAuthor.avatar,
+        connectionDegree: idx === 0 ? '1st' : '2nd',
+        isFollowing: idx === 0,
+        followersText: peerAuthor.followersText
+      },
+      timestamp: `${Math.max(1, (batchIndex * 2 + idx + 1) % 23)}h · ♾️ ${candidate.folderLabel} · 🌐`,
+      visibility: 'Public',
+      feedCategory: 'for_you',
+      feedSubCategory: enclave.shortName,
+      content: `🎥 ${cleanShortTitle} — "${vid.title}"\n\n${vid.summary}${
+        vid.takeaways?.length
+          ? `\n\nKey highlights:\n• ${vid.takeaways.slice(0, 3).join('\n• ')}`
+          : ''
+      }`,
+      hashtags: vid.tags?.length ? vid.tags.slice(0, 4) : baseHashtags,
+      media: {
+        type: 'video',
+        url: `https://www.youtube.com/watch?v=${vid.youtubeId}`,
+        youtubeId: vid.youtubeId,
+        thumbnailUrl: vid.thumbnailUrl || `https://i.ytimg.com/vi/${vid.youtubeId}/hqdefault.jpg`,
+        aspectRatio: '16/9',
+        title: vid.title,
+        domain: `${candidate.folderLabel.toUpperCase()} · ${cleanShortTitle.toUpperCase()}`,
+        duration: vid.duration,
+        serialPlate: vid.serialPlate,
+        brandName: 'ConnectLn',
+        description: vid.summary,
+        takeaways: vid.takeaways
+      },
+      stats: {
+        likesCount: 165 + ((batchIndex * 29 + idx * 19) % 290),
+        commentsCount: 18 + ((batchIndex * 7 + idx * 5) % 42),
+        repostsCount: 22 + ((batchIndex * 11 + idx * 7) % 58),
+        reactionsBreakdown: {
+          like: 110 + ((batchIndex * 17 + idx * 13) % 160),
+          celebrate: 28,
+          support: 14,
+          love: 16,
+          insightful: 19,
+          funny: 0
+        }
+      },
+      userReaction: null,
+      isSaved: false,
+      comments: []
+    }
+  })
+
+  return { posts, unseenCount: unseen.length }
 }
