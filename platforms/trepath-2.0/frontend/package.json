@@ -10,10 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@typescript-eslint/typescript-estree": "^8.74.0",
     "@vercel/blob": "^2.9.0",
     "@vercel/sandbox": "3.9.1",
     "@vercel/schedules": "^0.0.3",
     "@vitejs/plugin-react": "latest",
+    "acorn": "^8.19.0",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",

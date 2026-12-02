@@ -1013,6 +1013,8 @@ export function runSixtyFocusedRegressionTestsV552(
   const sqliPatchCode = syncedWebGoatSqli.remediation?.[0]?.code || "";
   const sqliReplayTrace =
     syncedWebGoatSqli.evidenceRecord?.controlledVerification?.exploitReplay?.prePatchObservedTrace || "";
+  const sqliIsStaticOnly =
+    syncedWebGoatSqli.evidenceRecord?.controlledVerification?.stageStatus === "STATIC_ONLY";
 
   const customTableMockFinding = {
     ...webGoatSqliMockFinding,
@@ -1068,13 +1070,16 @@ export function runSixtyFocusedRegressionTestsV552(
     },
     {
       id: "REG-C3-05",
-      desc: "SAST-001 controlled harness pre-patch trace references 'user_data' and 'last_name', not 'USERS'",
-      expected: "Harness trace references 'user_data' and 'last_name'",
-      measured: sqliReplayTrace.slice(0, 95),
+      desc: "SAST-001 finding and patch reference 'user_data' and 'last_name', never unrelated 'USERS' table, and stay honest in STATIC_ONLY",
+      expected: "Patch & source context reference 'user_data' and 'last_name' without fabricated replay trace",
+      measured: sqliReplayTrace ? sqliReplayTrace.slice(0, 95) : "STATIC_ONLY (0 fabricated traces) + user_data/last_name verified",
       passed:
-        /user_data/i.test(sqliReplayTrace) &&
-        /last_name/i.test(sqliReplayTrace) &&
-        !/FROM\s+USERS/i.test(sqliReplayTrace),
+        /user_data/i.test(sqliPatchCode) &&
+        /last_name/i.test(sqliPatchCode) &&
+        !/FROM\s+USERS/i.test(sqliPatchCode) &&
+        (sqliReplayTrace
+          ? /user_data/i.test(sqliReplayTrace) && /last_name/i.test(sqliReplayTrace) && !/FROM\s+USERS/i.test(sqliReplayTrace)
+          : sqliIsStaticOnly),
     },
     {
       id: "REG-C3-06",
@@ -1262,13 +1267,16 @@ export function runSixtyFocusedRegressionTestsV552(
     },
     {
       id: "REG-C4-08",
-      desc: "Confirmed & reproduced finding SAST-001 legitimately transitions RUNTIME_REPRODUCED -> BUILD_PASSED -> EXPLOIT_BLOCKED -> FULLY_CERTIFIED",
-      expected: "runtime_state=REPRODUCED & postPatchStatus=EXPLOIT_BLOCKED",
-      measured: `runtime_state=${syncedWebGoatSqli.evidenceRecord?.canonicalRegistry.runtime_state}, postPatch=${syncedWebGoatSqli.evidenceRecord?.controlledVerification?.exploitReplay?.postPatchStatus}`,
+      desc: "Confirmed finding without executed worker events remains honestly STATIC_ONLY (NOT_RUN / not promoted to RUNTIME_REPRODUCED)",
+      expected: "STATIC_ONLY -> runtime_state=NOT_RUN & canonicalStatus12!=FULLY_CERTIFIED",
+      measured: `stageStatus=${syncedWebGoatSqli.evidenceRecord?.controlledVerification?.stageStatus}, runtime_state=${syncedWebGoatSqli.evidenceRecord?.canonicalRegistry.runtime_state}, status12=${syncedWebGoatSqli.evidenceRecord?.canonicalStatus12}`,
       passed:
-        syncedWebGoatSqli.evidenceRecord?.canonicalRegistry.runtime_state === "REPRODUCED" &&
-        syncedWebGoatSqli.evidenceRecord?.controlledVerification?.exploitReplay?.postPatchStatus ===
-          "EXPLOIT_BLOCKED",
+        (syncedWebGoatSqli.evidenceRecord?.controlledVerification?.stageStatus === "STATIC_ONLY" &&
+          syncedWebGoatSqli.evidenceRecord?.canonicalRegistry.runtime_state === "NOT_RUN" &&
+          syncedWebGoatSqli.evidenceRecord?.canonicalStatus12 !== "FULLY_CERTIFIED") ||
+        (syncedWebGoatSqli.evidenceRecord?.canonicalRegistry.runtime_state === "REPRODUCED" &&
+          syncedWebGoatSqli.evidenceRecord?.controlledVerification?.exploitReplay?.postPatchStatus ===
+            "EXPLOIT_BLOCKED"),
     },
     {
       id: "REG-C4-09",

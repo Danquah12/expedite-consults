@@ -26,13 +26,13 @@ export function familyFromPath(path: string): SyntaxFamily {
 
 /** Strong, language-exclusive tokens. A token that belongs to a different family is a mismatch. */
 const EXCLUSIVE: { family: SyntaxFamily; label: string; re: RegExp }[] = [
-  { family: "java", label: "Java API", re: /\b(?:ObjectInputStream|ObjectInputFilter|ByteArrayInputStream|DocumentBuilderFactory|SAXParserFactory|PreparedStatement|java\.(?:io|util|sql|security|nio)\.|javax\.|Cipher\.getInstance|ZipEntry|Files\.(?:copy|readAllBytes|write)|Base64\.get(?:Url)?(?:De|En)coder|@GetMapping|@PostMapping|@RequestMapping|@PathVariable|@RequestParam|@RestController|HttpServletRequest|System\.getenv)\b/ },
+  { family: "java", label: "Java/Kotlin syntax/API", re: /\b(?:ObjectInputStream|ObjectInputFilter|ByteArrayInputStream|DocumentBuilderFactory|SAXParserFactory|PreparedStatement|createStatement|executeQuery|java\.(?:io|util|sql|security|nio)\.|javax\.|Cipher\.getInstance|ZipEntry|Files\.(?:copy|readAllBytes|write)|Base64\.get(?:Url)?(?:De|En)coder|@GetMapping|@PostMapping|@RequestMapping|@PathVariable|@RequestParam|@RestController|HttpServletRequest|System\.getenv|(?:public|private|protected)\s+(?:class|interface|enum)\s+\w+|import\s+java\.|throws\s+[A-Z]\w*)\b|(?:^|\n)\s*fun\s+[A-Za-z_]\w*\s*\(/m },
   { family: "csharp", label: "C# syntax/API", re: /\b(?:using\s+System|namespace\s+[\w.]+\s*[;{]|SqlCommand|SqlConnection|Process\.Start|BinaryFormatter|\[Http(?:Get|Post|Put|Delete)\]|\[FromQuery\]|\[FromBody\]|IActionResult|ControllerBase|Request\.(?:Query|Form)\[|Marshal\.|XmlReader\.Create|File\.(?:ReadAllText|WriteAllText)|var\s+\w+\s*=\s*new\s+\w+)/ },
   { family: "python", label: "Python syntax/API", re: /(?:^|\n)\s*(?:def\s+\w+\s*\(|import\s+\w+\s*$|from\s+\w+\s+import\b)|\bpickle\.loads?\b|\bsubprocess\.\w+\(|\bos\.system\(|request\.args\b|\bself\.\w+\b/m },
   { family: "javascript", label: "JavaScript syntax/API", re: /\b(?:const|let)\s+\w+\s*=|=>\s*[{(]|\brequire\(|\bmodule\.exports\b|\bconsole\.log\(|\bprocess\.env\b|\breq\.(?:query|body|params)\b|\bres\.(?:send|json)\(|\btypeof\s+\w+\s*!==\s*["']string["']/ },
   { family: "php", label: "PHP syntax/API", re: /(?:<\?php|\$[A-Za-z_]\w*\s*=|\$_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES|SESSION)\b|\b(?:mysqli_query|mysqli_prepare|mysqli_real_escape_string|shell_exec|escapeshellarg|escapeshellcmd|htmlspecialchars|htmlentities|unserialize|PDO|bind_param|bindValue|proc_open|password_hash|random_bytes)\b)/ },
-  { family: "go", label: "Go syntax/API", re: /\b(?:package\s+\w+|func\s+(?:\([^)]+\)\s*)?\w+\s*\(|fmt\.Sprintf|http\.Request|exec\.Command|filepath\.Clean)\b/ },
-  { family: "ruby", label: "Ruby syntax/API", re: /\b(?:params\[:|ActiveRecord|Kernel\.system|Marshal\.load)\b/ },
+  { family: "go", label: "Go syntax/API", re: /(?:^|\n)\s*package\s+[a-z][a-z0-9_]*\s*(?:\/\/.*)?$|\bfunc\s+(?:\([^)]+\)\s*)?\w+\s*\(|\b(?:fmt\.Sprintf|http\.Request|exec\.Command|filepath\.Clean)\b/m },
+  { family: "ruby", label: "Ruby syntax/API", re: /\b(?:params\[:|ActiveRecord|Kernel\.system|Marshal\.load|ArgumentError)\b|\.(?:match\?|to_s)\b/ },
 ];
 
 /** Returns the set of families whose exclusive syntax appears in the text. */

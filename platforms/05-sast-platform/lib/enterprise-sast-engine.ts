@@ -20,11 +20,17 @@ import {
 } from "@/lib/interprocedural-engine";
 import { assessSsrfControls, assessCryptoContext } from "@/lib/context-checks";
 import { validateSourceProvenance, remediationLanguageIssue } from "@/lib/source-provenance";
+import { sha256HexSync } from "@/lib/sha256";
+import { classifyCodeRole, evaluateNosecPerSink } from "@/lib/code-role-classifier";
 import {
   calculateCvss31BaseScore,
   cvss31QualitativeSeverity,
   normalizeFindingCvssAndProof,
 } from "@/lib/cvss31";
+import type {
+  ScanExecutionLedger,
+  ScanAstStatistics,
+} from "@/lib/scan-execution-ledger";
 
 export type EnterpriseRuleSpec = {
   id: string;
@@ -84,8 +90,8 @@ export const ENTERPRISE_SAST_RULES: EnterpriseRuleSpec[] = [
     ibmRuleId: "IBM-APPSCAN-SQLI-TAINT-001",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:SELECT\s+[^+]+?\s+FROM\s+[^+]+?(?:\+\s*[A-Za-z_$(]|\$\{|f["']|%s|\.format\()|executeQuery\s*\(\s*["']?(?:SELECT|INSERT|UPDATE|DELETE)|cursor\.execute\s*\(\s*(?:f["']|["'].*\+|["'].*%)|db\.query\s*\(\s*`SELECT.*\$\{|mysqli_query\s*\(.*\$_(?:GET|POST|REQUEST)|sequelize\.query\s*\(\s*`|new\s+SqlCommand\s*\(\s*(?:\$["']|["'].*\+)|ExecuteSqlRaw(?:Async)?\s*\(\s*(?:\$["']|["'].*\+))/i,
-    sourceHints: /(?:getParameter|req\.query|req\.body|req\.params|request\.args|request\.form|\$_GET|\$_POST|r\.URL\.Query|@RequestParam|@PathVariable|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form)/i,
+    sinkPattern: /(?:SELECT\s+[^+]+?\s+FROM\s+[^+]+?(?:\+\s*[A-Za-z_$(]|\$\{|%s["']\s*%|%s\}|\.format\()|f["']\s*(?:SELECT|INSERT|UPDATE|DELETE|WITH)\b[^"'\r\n]*\{[^}]+\}|fmt\.Sprintf\s*\(\s*"\s*(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*%[sv]|executeQuery\s*\(\s*["']?(?:SELECT|INSERT|UPDATE|DELETE)|[A-Za-z_][A-Za-z0-9_]*\.execute(?:many)?\s*\(\s*(?:f["']|["'].*\+|["'][^"']*["']\s*%)|db\.query\s*\(\s*`SELECT.*\$\{|mysqli_query\s*\(.*\$_(?:GET|POST|REQUEST)|sequelize\.query\s*\(\s*`|new\s+SqlCommand\s*\(\s*(?:\$["']|["'].*\+)|ExecuteSqlRaw(?:Async)?\s*\(\s*(?:\$["']|["'].*\+))/i,
+    sourceHints: /(?:getParameter|req\.query|req\.body|req\.params|request\.args|request\.form|\$_GET|\$_POST|r\.URL\.Query|FormValue|@RequestParam|@PathVariable|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form|getUserInput)/i,
     sanitizerPattern: /(?:PreparedStatement|setString\s*\(|setInt\s*\(|parameterized|\?\s*,|%\([a-zA-Z0-9_]+\)s|%s["']\s*,\s*\(|int\s*\(\s*request\.|Integer\.parseInt|if\s+False\s*:|sql\.Named|bindParam|Parameters\.Add|SqlParameter|ExecuteSqlInterpolated)/i,
     defaultSource: "HTTP Request Parameter / Query Input",
     defaultSink: "SQL Query Execution Sink",
@@ -143,8 +149,8 @@ export const ENTERPRISE_SAST_RULES: EnterpriseRuleSpec[] = [
     ibmRuleId: "IBM-APPSCAN-CMDI-TAINT-002",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:os\.system\s*\(|subprocess\.(?:Popen|call|run|check_output)\s*\([^)]*shell\s*=\s*True|child_process\.(?:exec|execSync)\s*\(|Runtime\.getRuntime\(\)\.exec\s*\(|ProcessBuilder\s*\(|Process\.Start\s*\(|new\s+ProcessStartInfo\s*\(|shell_exec\s*\(|passthru\s*\(|system\s*\(\s*\$)/i,
-    sourceHints: /(?:getParameter|req\.query|req\.body|request\.args|request\.json|\$_GET|\$_POST|sys\.argv|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form|string\s+diagArg)/i,
+    sinkPattern: /(?:os\.system\s*\(|subprocess\.(?:Popen|call|run|check_output)\s*\([^)]*shell\s*=\s*True|child_process\.(?:exec|execSync)\s*\(|(?:^|[^A-Za-z0-9_.]|\b[A-Za-z_][A-Za-z0-9_]*\.)exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\r\n]*["']\s*\+|\b(?:cmd|command|shellCmd|req|request)\b)|Runtime\.getRuntime\(\)\.exec\s*\(|ProcessBuilder\s*\(|Process\.Start\s*\(|new\s+ProcessStartInfo\s*\(|exec\.Command(?:Context)?\s*\(\s*(?:ctx\s*,\s*)?["'](?:sh|bash|\/bin\/sh|\/bin\/bash|cmd|cmd\.exe|powershell)["']|shell_exec\s*\(|passthru\s*\(|system\s*\(\s*\$)/i,
+    sourceHints: /(?:getParameter|req\.query|req\.body|request\.args|request\.json|\$_GET|\$_POST|r\.URL\.Query|FormValue|getUserInput|sys\.argv|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form|string\s+diagArg)/i,
     sanitizerPattern: /(?:shlex\.quote|shell\s*=\s*False|execFile\s*\(|escapeshellarg|ArgumentList\.Add)/i,
     defaultSource: "User-Controlled Request Argument",
     defaultSink: "OS Shell Interpreter Execution Sink",
@@ -291,9 +297,9 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-DESER-004",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Structural",
-    sinkPattern: /(?:\.readObject\s*\(|pickle\.loads?\s*\(|yaml\.load\s*\([^,)]*\)|yaml\.unsafe_load\s*\(|unserialize\s*\(\s*\$|(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|bf|formatter|binaryFormatter)\.Deserialize\s*\(|new\s+BinaryFormatter\s*\(\s*\)\.Deserialize\s*\(|JsonConvert\.DeserializeObject.*TypeNameHandling\.(?:All|Auto|Objects))/i,
-    sourceHints: /(?:Cookie|getInputStream|req\.body|request\.data|Request\.Body|bodyStream|\[FromBody\]|base64|bais|token)/i,
-    sanitizerPattern: /(?:yaml\.safe_load|ObjectInputFilter|ValidatingObjectInputStream|TypeNameHandling\.None|JsonSerializer\.Deserialize)/i,
+    sinkPattern: /(?:\.readObject\s*\(|pickle\.loads?\s*\(|yaml\.load\s*\([^,)]*\)|yaml\.unsafe_load\s*\(|gob\.NewDecoder\s*\(|yaml\.Unmarshal\s*\([^)]*(?:r\.|req|body|payload|data)\b|unserialize\s*\(\s*\$|(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|bf|formatter|binaryFormatter)\.Deserialize\s*\(|new\s+BinaryFormatter\s*\(\s*\)\.Deserialize\s*\(|JsonConvert\.DeserializeObject.*TypeNameHandling\.(?:All|Auto|Objects))/i,
+    sourceHints: /(?:Cookie|getInputStream|req\.body|request\.data|Request\.Body|r\.Body|bodyStream|\[FromBody\]|base64|bais|token|payload)/i,
+    sanitizerPattern: /(?:yaml\.safe_load|ObjectInputFilter|ValidatingObjectInputStream|TypeNameHandling\.None|JsonSerializer\.Deserialize|DisallowUnknownFields)/i,
     defaultSource: "Serialized HTTP Body / Cookie Stream",
     defaultSink: "Native Object Deserializer (.readObject / BinaryFormatter.Deserialize / pickle / yaml.load)",
     privilegeGain: "Demonstrated (Harness): Unrestricted object-graph instantiation from untrusted stream. Hypothesized (Production): Denial of service or Remote Code Execution if compatible gadget assemblies/libraries are loaded in the runtime.",
@@ -347,9 +353,9 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-XSS-005",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\s*\(|v-html\s*=|res\.send\s*\(\s*(?:`[^`]*\$\{|["'][^"']*<\w+.*["']\s*\+)|response\.getWriter\(\)\.(?:println|print|write)\s*\([^)]*(?:\+|param|reportParam|request\.getParameter)|echo\s+\$_(?:GET|POST|REQUEST)|\$html\s*\.=\s*['"]<pre>Hello\s*(?:'\s*\.\s*\$_GET|\{\$name\})|render_template_string\s*\()/i,
-    sourceHints: /(?:req\.query|req\.body|location\.search|window\.location|\$_GET|\$_POST|request\.args|request\.getParameter|reportParam|param)/i,
-    sanitizerPattern: /(?:Encode\.forHtml|HtmlUtils\.htmlEscape|StringEscapeUtils\.escapeHtml4|DOMPurify\.sanitize|escapeHtml|html\.escape|htmlentities|htmlspecialchars)/i,
+    sinkPattern: /(?:dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\s*\(|v-html\s*=|res\.send\s*\(\s*(?:`[^`]*\$\{|["'][^"']*<\w+.*["']\s*\+)|response\.getWriter\(\)\.(?:println|print|write)\s*\([^)]*(?:\+|param|reportParam|request\.getParameter)|template\.(?:HTML|JS|URL)\s*\(|fmt\.Fprintf\s*\(\s*w\s*,[^)]*(?:r\.(?:URL|Form)|[A-Za-z_]\w*)|echo\s+\$_(?:GET|POST|REQUEST)|\$html\s*\.=\s*['"]<pre>Hello\s*(?:'\s*\.\s*\$_GET|\{\$name\})|render_template_string\s*\()/i,
+    sourceHints: /(?:req\.query|req\.body|location\.search|window\.location|\$_GET|\$_POST|request\.args|request\.getParameter|r\.URL\.Query|FormValue|reportParam|param)/i,
+    sanitizerPattern: /(?:Encode\.forHtml|HtmlUtils\.htmlEscape|StringEscapeUtils\.escapeHtml4|DOMPurify\.sanitize|escapeHtml|html\.escape|htmlentities|htmlspecialchars|template\.HTMLEscapeString|html\.EscapeString)/i,
     defaultSource: "Untrusted HTTP Request Parameter",
     defaultSink: "HTTP Response / HTML Rendering Sink",
     privilegeGain: "Client-side script execution in victim browser context if response Content-Type is HTML-interpreted",
@@ -402,9 +408,9 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-PATHTRAV-006",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:fs\.(?:readFile|readFileSync|createReadStream|unlinkSync)\s*\(\s*(?:path\.(?:join|resolve)\s*\([^)]*req\.|req\.)|send_file\s*\(\s*(?:os\.path\.join\s*\([^)]*request\.|request\.)|Files\.(?:readAllBytes|readString|newInputStream)\s*\(|new\s+File\s*\([^)]*(?:request\.getParameter|fullName|reportParam)|http\.ServeFile\s*\([^)]*r\.URL\.Query|include\s*\(\s*\$_(?:GET|POST))/i,
-    sourceHints: /(?:req\.query|req\.params|request\.args|getParameter|r\.URL\.Query|\$_GET|fullName|reportParam)/i,
-    sanitizerPattern: /(?:toRealPath\(\)|startsWith\s*\(\s*baseDir|os\.path\.commonpath|filepath\.Rel|secure_filename)/i,
+    sinkPattern: /(?:fs\.(?:readFile|readFileSync|createReadStream|unlinkSync)\s*\(\s*(?:path\.(?:join|resolve)\s*\([^)]*req\.|[^)\r\n]*\+\s*[^)\r\n]*|`[^`]*\$\{|req\.)|send_file\s*\(\s*(?:os\.path\.join\s*\([^)]*request\.|request\.)|Files\.(?:readAllBytes|readString|newInputStream)\s*\(|new\s+File\s*\([^)]*(?:request\.getParameter|fullName|reportParam)|(?:os\.(?:ReadFile|Open|OpenFile|WriteFile|Remove|RemoveAll|Rename|Create)|ioutil\.ReadFile)\s*\(\s*(?:"[^"]*"\s*\+\s*[A-Za-z_]\w*|[A-Za-z_]\w*\s*\+\s*"[^"]*"|filepath\.Join\([^)]*[A-Za-z_]\w*\)|[A-Za-z_]\w*\s*(?:,|\)))|filepath\.Join\s*\([^)]*(?:r\.URL|req\.|file\b|filename|name\b|hdr\.Name|f\.Name|entry\.Name|targetName|userPath)\b|http\.ServeFile\s*\([^)]*r\.URL\.Query|include\s*\(\s*\$_(?:GET|POST))/i,
+    sourceHints: /(?:req\.query|req\.params|request\.args|getParameter|r\.URL\.Query|FormValue|\.Name\b|\$_GET|fullName|reportParam|file\b|filename\b)/i,
+    sanitizerPattern: /(?:toRealPath\(\)|startsWith\s*\(\s*(?:baseDir|rootDir|base\s*\+\s*path\.sep|root\s*\+\s*path\.sep)|strings\.HasPrefix\s*\([^)]*(?:base|root|dest|targetDir)|os\.path\.commonpath|filepath\.Rel|secure_filename)/i,
     defaultSource: "Filename / Path Request Parameter",
     defaultSink: "Filesystem Path / Read Sink",
     privilegeGain: "Unauthorized file read/write outside intended base directory if path reaches an active file I/O sink",
@@ -458,9 +464,9 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-SSRF-007",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:fetch\s*\(\s*(?:req\.|params\.|query\.|userUrl|webhookUrl|targetUrl)|axios\.(?:get|post|request)\s*\(\s*(?:req\.|userUrl|webhookUrl|target)|requests\.(?:get|post)\s*\(\s*(?:req|user|url|target)|http\.Get\s*\(\s*(?:req|target|url)|curl_exec\s*\()/i,
-    sourceHints: /(?:req\.body|req\.query|request\.args|request\.json|webhookUrl|callbackUrl|url)/i,
-    sanitizerPattern: /(?:ALLOWED_HOSTS|isPrivateIp|ipaddr\.parse|allowlist|is_allowed_url)/i,
+    sinkPattern: /(?:fetch\s*\(\s*(?:req\.|params\.|query\.|userUrl|webhookUrl|targetUrl)|axios\.(?:get|post|request)\s*\(\s*(?:req\.|userUrl|webhookUrl|target)|requests\.(?:get|post)\s*\(\s*(?:req|user|url|target)|http\.(?:Get|Post|Head|NewRequest(?:WithContext)?)\s*\(\s*(?:(?:ctx\s*,\s*)?["'][A-Z]+["']\s*,\s*)?(?!["'])[A-Za-z_][A-Za-z0-9_.]*|curl_exec\s*\()/i,
+    sourceHints: /(?:req\.body|req\.query|request\.args|request\.json|r\.URL\.Query|FormValue|webhookUrl|callbackUrl|url\w*|endpoint)/i,
+    sanitizerPattern: /(?:ALLOWED_HOSTS|isPrivateIp|ipaddr\.parse|allowlist|is_allowed_url|net\.ParseIP|IsLoopback|IsPrivate|CheckRedirect)/i,
     defaultSource: "User-Supplied Webhook / Callback URL",
     defaultSink: "Outbound HTTP Client (fetch / axios / requests / HttpClient)",
     privilegeGain: "Outbound requests to internal RFC-1918 services or link-local endpoints if egress network permits",
@@ -575,7 +581,7 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     fortifyAnalyzer: "Configuration",
     sinkPattern: /(?:(?:api[_-]?key|secret[_-]?key|password|passwd|jwt[_-]?secret|private[_-]?key|aws_secret_access_key|client_secret|stripe_secret|db_pass)\s*[:=]\s*["'][A-Za-z0-9_\-./+=!@#$%^&*]{8,}["']|["'][^"']*(?:Server|Data\s+Source|Host|Database|Uid|User\s+ID)\s*=[^"']*(?:Password|Pwd)\s*=\s*[A-Za-z0-9_\-./+=!@#$%^&*]{8,}[^"']*["']|AKIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{16,}|ghp_[0-9a-zA-Z]{20,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----)/i,
     sourceHints: /(?:api[_-]?key|secret[_-]?key|password|passwd|jwt[_-]?secret|private[_-]?key|aws_secret_access_key|client_secret|stripe_secret|db_pass|ConnectionString|SqlConnection|AKIA[0-9A-Z]{16}|sk_live_|ghp_)/i,
-    sanitizerPattern: /(?:process\.env\.|os\.environ|System\.getenv|Vault|SecretsManager|GetConnectionString)/i,
+    sanitizerPattern: /(?:process\.env\.|os\.environ|os\.Getenv|System\.getenv|Vault|SecretsManager|GetConnectionString)/i,
     defaultSource: "Source Code Literal Constant",
     defaultSink: "Authentication / Signing Key Constant",
     privilegeGain: "Requires manual validation: if credential is a live production secret, enables unauthorized authentication or token signing",
@@ -629,7 +635,7 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-CRYPTO-328",
     fortifyKingdom: "Security Features",
     fortifyAnalyzer: "Semantic",
-    sinkPattern: /(?:hashlib\.(?:md5|sha1)\s*\(|MessageDigest\.getInstance\s*\(\s*["'](?:MD5|SHA-1|SHA1)["']|crypto\.createHash\s*\(\s*["'](?:md5|sha1)["']|\bmd5\s*\(\s*\$)/i,
+    sinkPattern: /(?:hashlib\.(?:md5|sha1)\s*\(|MessageDigest\.getInstance\s*\(\s*["'](?:MD5|SHA-1|SHA1)["']|crypto\.createHash\s*\(\s*["'](?:md5|sha1)["']|\bmd5\s*\(\s*\$|\b(?:md5|sha1)\.(?:New|Sum)\s*\()/i,
     sourceHints: /(?:password|token|hash|digest|secret|credential)/i,
     sanitizerPattern: /(?:SHA-256|SHA-512|bcrypt|argon2|pbkdf2|BCryptPasswordEncoder|Argon2PasswordEncoder|PBKDF2WithHmacSHA256)/i,
     defaultSource: "Credential / Plaintext Input",
@@ -845,9 +851,9 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-PRNG-012",
     fortifyKingdom: "Security Features",
     fortifyAnalyzer: "Semantic",
-    sinkPattern: /(?:Math\.random\s*\(\)|new\s+Random\s*\(\)|random\.randint\s*\(|random\.choice\s*\(|mt_rand\s*\(|rand\s*\(\))/i,
+    sinkPattern: /(?:Math\.random\s*\(\)|new\s+Random\s*\(\)|random\.randint\s*\(|random\.choice\s*\(|mt_rand\s*\(|rand\.(?:Int(?:31|63)?n?|Float\d+|Read|Uint\d+|Perm|Seed)\s*\(|rand\s*\(\))/i,
     sourceHints: /(?:token|secret|otp|password|session|key|nonce|salt|reset)/i,
-    sanitizerPattern: /(?:crypto\.randomBytes|crypto\.randomUUID|SecureRandom|secrets\.token)/i,
+    sanitizerPattern: /(?:crypto\.randomBytes|crypto\.randomUUID|crypto\/rand|SecureRandom|secrets\.token)/i,
     defaultSource: "Non-Cryptographic PRNG Seed State (java.util.Random / Math.random)",
     defaultSink: "Token / OTP / Session Identifier Generation",
     privilegeGain: "Predictable reset tokens or OTP values if used in a security-sensitive authentication workflow",
@@ -879,8 +885,212 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
       },
     ],
     validationSteps: [
-      "Replace PRNG call with OS CSPRNG (`java.security.SecureRandom`, `crypto.randomBytes`, `secrets.token_urlsafe`) and verify OTP expiry, rate limiting, and single-use invalidation.",
+      "Replace PRNG call with OS CSPRNG (`java.security.SecureRandom`, `crypto/rand`, `crypto.randomBytes`, `secrets.token_urlsafe`) and verify OTP expiry, rate limiting, and single-use invalidation.",
     ],
+  },
+  {
+    id: "RULE-ARGI-088",
+    cwe: "CWE-88",
+    cweName: "Improper Neutralization of Argument Delimiters in a Command ('Argument Injection')",
+    title: "Command Argument Injection via Unvalidated Flag / Option Passing (Missing '--' Terminator)",
+    severity: "High",
+    cvss: 8.1,
+    epss: 0.221,
+    mitre: "T1059",
+    owasp: "A03:2021",
+    owaspCategory: "Injection",
+    validatorPriority: 2,
+    validatorName: "ArgumentInjectionValidator",
+    checkmarxQuery: "XTRIKE-XQL/High_Risk/Argument_Injection",
+    ibmRuleId: "IBM-APPSCAN-ARGI-088",
+    fortifyKingdom: "Input Validation and Representation",
+    fortifyAnalyzer: "Dataflow",
+    sinkPattern: /exec\.Command(?:Context)?\s*\(\s*(?:ctx\s*,\s*)?["'](?:git|curl|tar|rsync|find|ssh|scp|grep)["']\s*,(?![^)]*["']--["'])/i,
+    sourceHints: /(?:r\.URL\.Query|FormValue|req\.|request\.|url|repo|target|arg|flag)/i,
+    sanitizerPattern: /(?:HasPrefix\([^)]*["']-["']|["']--["']|allowlist)/i,
+    defaultSource: "User-Supplied Subprocess Argument",
+    defaultSink: "Direct Binary Invocation Without Option Delimiter ('--')",
+    privilegeGain: "Flag injection (e.g., git --upload-pack=..., tar --checkpoint-action=exec=...) achieving arbitrary execution despite shell=false",
+    executiveSummary:
+      "XTRIKE AST & XTRIKE DeepFlow identified direct subprocess execution invoking flag-sensitive binaries (git/tar/curl/rsync/ssh) with unvalidated arguments lacking a leading-hyphen rejection and '--' end-of-options delimiter.",
+    businessImpact: "Permits option/flag injection escalating to arbitrary file overwrite or helper command execution.",
+    rootCause: "Passing untrusted positional arguments to flag-interpreting tools without rejecting leading '-' or inserting '--'.",
+    compliance: [
+      { framework: "OWASP Top 10", reference: "A03:2021", description: "Injection (CWE-88)" },
+      { framework: "NIST 800-53", reference: "SI-10", description: "Information Input Validation" },
+    ],
+    remediation: [
+      {
+        platform: "Go",
+        explanation: "Reject arguments starting with '-', validate against a strict allowlist, and insert '--' prior to untrusted positional arguments.",
+        code: `// ❌ VULNERABLE (Missing '--' option delimiter & '-' prefix guard)\n// cmd := exec.Command("git", "clone", targetRepo)\n\n// ✅ FIXED (Reject leading '-' + '--' end-of-options separator + allowlist)\nif strings.HasPrefix(targetRepo, "-") || !regexp.MustCompile(\`^https://[A-Za-z0-9./_-]{1,128}$\`).MatchString(targetRepo) {\n    return\n}\ncmd := exec.Command("/usr/bin/git", "clone", "--", targetRepo)`,
+      },
+    ],
+    validationSteps: ["Pass '--upload-pack=id' and verify rejection before subprocess invocation."],
+  },
+  {
+    id: "RULE-TLS-295",
+    cwe: "CWE-295",
+    cweName: "Improper Certificate Validation",
+    title: "Disabled X.509 Certificate Verification (InsecureSkipVerify / rejectUnauthorized:false / verify=False)",
+    severity: "High",
+    cvss: 7.4,
+    epss: 0.145,
+    mitre: "T1557",
+    owasp: "A07:2021",
+    owaspCategory: "Identification and Authentication Failures",
+    validatorPriority: 2,
+    validatorName: "TlsCertificateValidator",
+    checkmarxQuery: "XTRIKE-XQL/High_Risk/Improper_Certificate_Validation",
+    ibmRuleId: "IBM-TLS-TRUST-295",
+    fortifyKingdom: "Security Features",
+    fortifyAnalyzer: "Configuration",
+    sinkPattern: /(?:InsecureSkipVerify\s*:\s*true|rejectUnauthorized\s*:\s*false|verify\s*=\s*False\b|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0)/i,
+    sourceHints: /(?:tls\.Config|http\.Transport|https\.Agent|requests\.|NODE_TLS)/i,
+    sanitizerPattern: /(?:InsecureSkipVerify\s*:\s*false|MinVersion\s*:\s*tls\.VersionTLS1[23])/i,
+    defaultSource: "TLS Client Transport Configuration",
+    defaultSink: "tls.Config{InsecureSkipVerify: true} / Certificate Chain Bypass",
+    privilegeGain: "Adversary-in-the-Middle (AITM) interception of TLS sessions using rogue or self-signed certificates",
+    executiveSummary:
+      "Static configuration analysis detected explicit X.509 certificate verification bypass (InsecureSkipVerify: true), disabling peer identity validation.",
+    businessImpact: "Allows network-adjacent attackers to intercept/modify encrypted traffic and harvest credentials.",
+    rootCause: "Disabling TLS certificate verification on outbound client transports.",
+    compliance: [
+      { framework: "PCI DSS", reference: "Req 4.2.1", description: "Strong TLS certificate verification" },
+      { framework: "NIST 800-53", reference: "SC-8 / IA-3", description: "Transmission Confidentiality and Integrity" },
+      { framework: "OWASP Top 10", reference: "A02:2021", description: "Cryptographic Failures (ASVS V9.1)" },
+    ],
+    remediation: [
+      {
+        platform: "Go",
+        explanation: "Remove InsecureSkipVerify: true (set false explicitly), enforce MinVersion: tls.VersionTLS12+, and supply a trusted RootCAs pool.",
+        code: `// ❌ VULNERABLE (Disables all X.509 certificate validation)\n// cfg := &tls.Config{InsecureSkipVerify: true}\n\n// ✅ FIXED (Enforce TLS 1.2+ and strict certificate & hostname verification)\ncfg := &tls.Config{\n    InsecureSkipVerify: false,\n    MinVersion:         tls.VersionTLS12,\n    RootCAs:            systemCertPool,\n}`,
+      },
+    ],
+    validationSteps: ["Confirm outbound TLS handshakes reject self-signed and SAN-mismatched certificates."],
+  },
+  {
+    id: "RULE-RACE-362",
+    cwe: "CWE-362",
+    cweName: "Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')",
+    title: "Unsynchronized Shared State Mutation Across Concurrent Goroutines / Threads",
+    severity: "Medium",
+    cvss: 6.4,
+    epss: 0.048,
+    mitre: "T1499",
+    owasp: "A04:2021",
+    owaspCategory: "Insecure Design",
+    validatorPriority: 4,
+    validatorName: "ConcurrencyLockValidator",
+    checkmarxQuery: "XTRIKE-XQL/Medium_Threat/Concurrent_Shared_Map_Race",
+    ibmRuleId: "IBM-APPSCAN-RACE-362",
+    fortifyKingdom: "Time and State",
+    fortifyAnalyzer: "Control Flow",
+    sinkPattern: /\bgo\s+func\s*\([^)]*\)\s*\{[^}]*(?:\w+\[[^\]]+\]\s*=|shared\w*\s*(?:\+\+|--|[+\-]=))/i,
+    sourceHints: /(?:go\s+func|map\[|sync\.)/i,
+    sanitizerPattern: /(?:sync\.(?:Mutex|RWMutex|Map)|\.Lock\(\)|atomic\.)/i,
+    defaultSource: "Concurrent Goroutine Execution Block",
+    defaultSink: "Unsynchronized Shared Map / Counter Write",
+    privilegeGain: "Fatal runtime concurrent-map-write panic (DoS) or TOCTOU state corruption under parallel load",
+    executiveSummary:
+      "Control-flow analysis detected shared mutable map/variable updates spawned inside a concurrent goroutine without Mutex, RWMutex, sync.Map, or atomic synchronization.",
+    businessImpact: "Concurrent requests can trigger Go fatal map write crashes or race-condition state corruption.",
+    rootCause: "Mutating unsynchronized shared memory across concurrent goroutines.",
+    compliance: [
+      { framework: "NIST 800-53", reference: "SC-5", description: "Denial-of-Service & Concurrency Safety" },
+      { framework: "OWASP Top 10", reference: "A04:2021", description: "Insecure Design" },
+    ],
+    remediation: [
+      {
+        platform: "Go",
+        explanation: "Protect shared map/state writes using sync.RWMutex, sync.Map, or serialized channel ownership.",
+        code: `// ❌ VULNERABLE (Concurrent map write without synchronization -> fatal panic)\n// go func() { cache[key] = val }()\n\n// ✅ FIXED (Mutex-guarded state update in goroutine)\ngo func() {\n    cacheMu.Lock()\n    defer cacheMu.Unlock()\n    cache[key] = val\n}()`,
+      },
+    ],
+    validationSteps: ["Execute `go test -race ./...` to verify zero concurrent data races."],
+  },
+  {
+    id: "RULE-AUTH-287",
+    cwe: "CWE-287",
+    cweName: "Improper Authentication",
+    title: "Authentication Bypass or Unverified JWT Signature Validation",
+    severity: "Critical",
+    cvss: 9.1,
+    epss: 0.34,
+    mitre: "T1078",
+    owasp: "A07:2021",
+    owaspCategory: "Identification and Authentication Failures",
+    validatorPriority: 2,
+    validatorName: "AuthBypassValidator",
+    checkmarxQuery: "XTRIKE-XQL/High_Risk/Improper_Authentication",
+    ibmRuleId: "IBM-APPSCAN-AUTH-287",
+    fortifyKingdom: "Security Features",
+    fortifyAnalyzer: "Semantic",
+    sinkPattern: /(?:jwt\.decode\s*\([^)]*(?:["']?verify_signature["']?\s*[:=]\s*False|verify\s*:\s*false|complete\s*:\s*true)|algorithms\s*[:=]\s*\[\s*["']none["']\s*\]|requireSigned\s*:\s*false|allowInsecureAuth\s*=\s*true)/i,
+    sourceHints: /(?:jwt|token|Authorization|req\.headers|request\.headers|bearer|auth)/i,
+    sanitizerPattern: /(?:["']?verify_signature["']?\s*[:=]\s*True|algorithms\s*[:=]\s*\[\s*["'](?:HS256|RS256|ES256)["'])/i,
+    defaultSource: "Bearer Authentication Token / HTTP Header",
+    defaultSink: "Disabled Signature / None-Algorithm Token Decoder",
+    privilegeGain: "Forged authentication tokens allow full account impersonation without valid cryptographic signature",
+    executiveSummary: "Authentication handler parses JWT or session tokens with signature verification disabled or 'none' algorithm accepted.",
+    businessImpact: "Complete authentication bypass allowing privilege escalation and unauthorized account access.",
+    rootCause: "Disabling signature validation (`verify_signature=False` / `algorithms=['none']`) lets attackers forge arbitrary identity claims.",
+    compliance: [
+      { framework: "NIST 800-53", reference: "IA-2", description: "Identification and Authentication" },
+      { framework: "OWASP Top 10", reference: "A07:2021", description: "Identification and Authentication Failures" },
+    ],
+    remediation: [
+      {
+        platform: "Node.js",
+        explanation: "Use `jwt.verify()` with an explicit strong algorithm allowlist (`RS256`/`HS256`), rejecting `none`.",
+        code: `const claims = jwt.verify(token, publicKey, { algorithms: ["RS256"] });`,
+      },
+      {
+        platform: "Python",
+        explanation: "Use `jwt.decode(token, key, algorithms=['HS256'])` without disabling signature verification.",
+        code: `claims = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])`,
+      },
+    ],
+    validationSteps: ["Confirm unsigned or `alg=none` JWT tokens return HTTP 401."],
+  },
+  {
+    id: "RULE-AUTHZ-862",
+    cwe: "CWE-862",
+    cweName: "Missing Authorization (IDOR / Unchecked Resource Mutation)",
+    title: "Direct Object / Record Operation Without Ownership or Role Authorization",
+    severity: "High",
+    cvss: 8.1,
+    epss: 0.21,
+    mitre: "T1548",
+    owasp: "A01:2021",
+    owaspCategory: "Broken Access Control",
+    validatorPriority: 3,
+    validatorName: "OwnershipAuthorizationValidator",
+    checkmarxQuery: "XTRIKE-XQL/High_Risk/Missing_Authorization_IDOR",
+    ibmRuleId: "IBM-APPSCAN-AUTHZ-862",
+    fortifyKingdom: "Security Features",
+    fortifyAnalyzer: "Control Flow",
+    sinkPattern: /(?:Repository\.(?:deleteById|findByIdAndDelete|destroyById)\s*\(\s*(?:req|request)\.(?:params|query|body)\.|(?:Invoice|Account|User|Order)Model\.(?:destroy|deleteOne|findByIdAndUpdate)\s*\(\s*\{\s*_?id\s*:\s*(?:req|request)\.(?:params|query|body)\.(?:id|userId|accountId)\s*\}\s*\))/i,
+    sourceHints: /(?:req\.params|req\.query|request\.args|@PathVariable)/i,
+    sanitizerPattern: /(?:@PreAuthorize|req\.user\.id|currentUser\.id|ownerId\s*===|checkOwnership|authorizeResource|tenantId)/i,
+    defaultSource: "Caller-Supplied Object Identifier Parameter",
+    defaultSink: "Unscoped Direct Record Mutation / Deletion",
+    privilegeGain: "Insecure Direct Object Reference (IDOR) enabling cross-tenant data modification or deletion",
+    executiveSummary: "Sensitive record mutation or deletion executes directly on a user-supplied resource ID without verifying owner or tenant authorization.",
+    businessImpact: "Any authenticated or unauthenticated caller can enumerate and alter/delete another tenant's records.",
+    rootCause: "Object lookup predicates bind only the caller-supplied record ID without checking `ownerId === currentUser.id` or RBAC policy.",
+    compliance: [
+      { framework: "NIST 800-53", reference: "AC-3", description: "Access Enforcement" },
+      { framework: "OWASP Top 10", reference: "A01:2021", description: "Broken Access Control" },
+    ],
+    remediation: [
+      {
+        platform: "Node.js",
+        explanation: "Scope queries by `ownerId: req.user.id` and enforce RBAC/ownership check prior to mutation.",
+        code: `await InvoiceModel.deleteOne({ _id: req.params.id, ownerId: req.user.id });`,
+      },
+    ],
+    validationSteps: ["Verify requests referencing another tenant's resource ID fail closed with HTTP 403."],
   },
 ];
 
@@ -1378,10 +1588,34 @@ export type LiveScanTelemetry = {
   logs: string[];
   findings: SASTFinding[];
   validationFindings: CanonicalValidationFinding[];
+  executionLedger?: ScanExecutionLedger;
+  executionCategory?: string;
+  completionStatus?: string;
+  completionGatePassed?: boolean;
+  completionGateFailures?: string[];
+  multiEngineCorrelation?: {
+    rawEngineHits: number;
+    deduplicatedTotal: number;
+    corroboratedMultiEngineCount: number;
+    classificationCounts: Record<string, number>;
+    enginesExecuted: Array<{
+      engine: string;
+      status: string;
+      findingsCount: number;
+      durationMs: number;
+      version?: string;
+    }>;
+  };
+  suppressionsSummary?: {
+    totalSuppressed: number;
+    items: Array<{ file: string; line: number; cwe: string; decision: string; reason: string }>;
+  };
+  capabilityMatrixVersion?: string;
 };
 
 export function detectLanguageFromPath(filePath: string, fallback: string): string {
   const lower = filePath.toLowerCase();
+  const base = lower.split("/").pop() || lower;
   if (lower.endsWith(".kt") || lower.endsWith(".kts")) return "Kotlin";
   if (lower.endsWith(".swift")) return "Swift";
   if (lower.endsWith(".java")) return "Java";
@@ -1392,6 +1626,9 @@ export function detectLanguageFromPath(filePath: string, fallback: string): stri
   if (lower.endsWith(".php")) return "PHP";
   if (lower.endsWith(".cs")) return "C#";
   if (lower.endsWith(".rb")) return "Ruby";
+  if (lower.endsWith(".rs")) return "Rust";
+  if (lower.endsWith(".c") || lower.endsWith(".cpp") || lower.endsWith(".cc") || lower.endsWith(".h") || lower.endsWith(".hpp")) return "C/C++";
+  if (lower.endsWith(".tf") || lower.endsWith(".hcl") || base.startsWith("dockerfile") || lower.endsWith(".yml") || lower.endsWith(".yaml")) return "IaC/Config";
   return fallback;
 }
 
@@ -1799,7 +2036,22 @@ export function getLanguageMatchedRemediation(
       {
         platform: "Go",
         explanation: `Enforce strict allowlist validation and parameterized execution for ${cwe || "this weakness"} in Go.`,
-        code: `// ✅ FIXED (Go Defensive Guard + Allowlist Policy)\nif !regexp.MustCompile(\`^[A-Za-z0-9_.-]{1,128}$\` ).MatchString(rawInput) {\n    http.Error(w, "Rejected input violating allowlist policy", http.StatusBadRequest)\n    return\n}`,
+        code:
+          cwe === "CWE-89"
+            ? `// ✅ FIXED (Go database/sql Parameterized Query Binding):\nrows, err := db.QueryContext(r.Context(), "SELECT id FROM items WHERE id = $1", rawInput)`
+            : `// ✅ FIXED (Go Defensive Guard + Allowlist Policy)\nif !regexp.MustCompile(\`^[A-Za-z0-9_.-]{1,128}$\` ).MatchString(rawInput) {\n    http.Error(w, "Rejected input violating allowlist policy", http.StatusBadRequest)\n    return\n}`,
+      },
+    ];
+  }
+  if (target === "ruby") {
+    return [
+      {
+        platform: "Ruby",
+        explanation: `Enforce parameterized ActiveRecord/ORM binding and strict allowlist validation for ${cwe || "this weakness"} in Ruby.`,
+        code:
+          cwe === "CWE-89"
+            ? `# ✅ FIXED (Ruby ActiveRecord Parameterized Placeholder Query):\nrecords = ActiveRecord::Base.connection_pool.with_connection { Item.where("name = ?", params[:name].to_s) }`
+            : `# ✅ FIXED (Ruby Defensive Guard + Strict Allowlist Validation):\nraw_input = params[:input].to_s\nraise ArgumentError, "Rejected input violating ${cwe || "security"} allowlist policy" unless raw_input.match?(/\\A[A-Za-z0-9_.-]{1,128}\\z/)`,
       },
     ];
   }
@@ -1992,7 +2244,13 @@ export function evaluatePrngSecurityContext(params: {
   suppressionReason: string;
 } {
   const { lineText, surroundingText, filePath, fnName } = params;
-  const combinedLineAndFn = `${fnName} ${lineText}`;
+  const normalizedWords = `${fnName} ${lineText}`
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/_/g, " ");
+  const normalizedSurrounding = surroundingText
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/_/g, " ");
+  const combinedLineAndFn = `${fnName} ${lineText} ${normalizedWords}`;
   const isDataCreatorOrSeedFile = /(?:datacreator|seed|seeder|mock|sample-data|fixture|faker|demo-data)/i.test(filePath);
 
   // Explicit non-security commerce / sample / UI data generation on the line or in surrounding property assignments
@@ -2004,7 +2262,7 @@ export function evaluatePrngSecurityContext(params: {
   // Security-sensitive token / OTP / session / credential / cryptographic nonce context
   const hasLineLevelSecuritySink =
     /\b(?:token|otp|totp|secret|password|passwd|passcode|reset|session|sessionid|csrf|xsrf|nonce|salt|key|apikey|api_key|jwt|bearer|auth|cookie|rememberme|challenge|verification|verify|pin|coupon|voucher|captcha|2fa|mfa|signature|hmac|recovery|invite|benchmarktest)\b/i.test(
-      combinedLineAndFn
+      `${combinedLineAndFn} ${normalizedSurrounding}`
     );
 
   const hasWindowLevelSecuritySink =
@@ -2279,7 +2537,8 @@ export function classifyCodeScopeAndTestClient(params: {
     /Benchmark(?:DotNet)?Test\d+\.(?:java|cs|py|ts|js|php)$/i.test(normalizedPath);
   const isTestPath =
     !isIntentionalBenchmarkVulnTarget &&
-    (/(?:^|\/)(?:test|tests|__tests__|spec|specs|it|integration-test|e2e)\//i.test(normalizedPath) ||
+    (/(?:^|\/)(?:test|tests|__tests__|spec|specs|it|integration-test|e2e|testdata)\//i.test(normalizedPath) ||
+      /_test\.go$/i.test(normalizedPath) ||
       /(?:Test|Tests|IT|IntegrationTest|Spec|Specs)\.(?:java|ts|tsx|js|jsx|py|cs|php|go|rb|kt)$/i.test(
         normalizedPath
       ));
@@ -2643,6 +2902,41 @@ export function deriveFindingAuditMetadata(params: {
     };
   }
 
+  if (cwe === "CWE-328" || cwe === "CWE-327" || cwe === "CWE-330" || cwe === "CWE-338") {
+    const snippetScope = `${lineText}\n${surroundingText}`;
+    const cryptoCtx = assessCryptoContext(snippetScope, filePath);
+    const isHashCwe =
+      cwe === "CWE-328" ||
+      (/\b(?:md5|sha-?1)\b/i.test(snippetScope) && !/\bECB\b|Cipher\.getInstance|DES|RC4/i.test(snippetScope));
+    const isPasswordHash = /\b(?:password|passwd|credential|auth|hash_password)\b/i.test(snippetScope);
+    const vec =
+      cryptoCtx.riskContext === "LOW"
+        ? "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N"
+        : rawMeta.vector;
+    const sc = calculateCvss31BaseScore(vec);
+    const sev = cvss31QualitativeSeverity(sc);
+    const mitreVal = isHashCwe
+      ? isPasswordHash
+        ? "T1110.002 / T1600 (Offline Password Digest Cracking & Weak Encryption)"
+        : "T1600 (Weaken Encryption / Legacy Hash Primitive)"
+      : "T1600 (Weaken Encryption / Deterministic Cipher Mode)";
+    return {
+      proofState: "DETECTED_STATIC",
+      valStatus: "inconclusive",
+      gtCat: cryptoCtx.riskContext === "LOW" ? "safely_mitigated" : "environment_dependent",
+      auditDisposition: isHashCwe
+        ? `Static Weak Hash Primitive (${cwe} · Context=${cryptoCtx.riskContext}) — Migrate passwords to Argon2id/bcrypt or digests to SHA-256`
+        : `Static Weak Cipher/PRNG Primitive (${cwe} · Context=${cryptoCtx.riskContext}) — Migrate to AEAD / OS CSPRNG`,
+      cvssVector: vec,
+      cvssRationale: `Base ${sc.toFixed(1)} ${sev} (FIRST.org CVSS v3.1 Verified from ${vec}): ${cryptoCtx.summary}`,
+      isBenchmarkFixture,
+      deploymentContextNote,
+      overrideCvss: sc,
+      overrideSeverity: sev,
+      overrideMitre: mitreVal,
+    };
+  }
+
   return {
     proofState: "DATAFLOW_CONFIRMED",
     valStatus: "confirmed",
@@ -2671,6 +2965,14 @@ export function scanFilesWithEnterpriseEngines(params: {
   validationFindings: CanonicalValidationFinding[];
   logs: string[];
   linesScanned: number;
+  telemetryMetrics: {
+    astAndRuleMs: number;
+    interprocMs: number;
+    correlationMs: number;
+    rulesEvaluatedCount: number;
+    endpointsDiscovered: number;
+    astStats: ScanAstStatistics;
+  };
 } {
   const {
     files,
@@ -2680,6 +2982,7 @@ export function scanFilesWithEnterpriseEngines(params: {
     initialLogs = [],
   } = params;
 
+  const astStartPerf = performance.now();
   const logs: string[] = [
     ...initialLogs,
     `[DISPATCH]  Single-Pass Token-Indexed Dispatcher online (${SAST_400_PLUGINS.length} OWASP/NIST/CWE/Cert/Cloud plugins active)...`,
@@ -2688,22 +2991,52 @@ export function scanFilesWithEnterpriseEngines(params: {
   const validationFindings: CanonicalValidationFinding[] = [];
   // AT-12: Track canonical findings by file + function + CWE to deduplicate multi-line sink clusters
   const seenFunctionCwe = new Map<string, SASTFinding>();
+  const languagePluginCache = new Map<string, typeof COMPILED_400_PLUGINS>();
   let linesScanned = 0;
+  let endpointsDiscovered = 0;
+  let rulesEvaluatedCount = 0;
   let findingCounter = 1;
+
+  const ENDPOINT_DEF_RE =
+    /(?:@(?:GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|RequestMapping|app\.route|router\.(?:get|post|put|delete)|Http(?:Get|Post|Put|Delete))\b|\b(?:app|router|mux|r)\.(?:get|post|put|delete|HandleFunc|Handle)\s*\(|\bRoute::(?:get|post|put|delete)\s*\()/;
 
   for (const fileObj of files) {
     const rawLines = fileObj.content.split(/\r?\n/);
     linesScanned += rawLines.length;
     const fileLang = fileObj.language || detectLanguageFromPath(fileObj.path, primaryLanguage);
+    let languagePlugins = languagePluginCache.get(fileLang);
+    if (!languagePlugins) {
+      languagePlugins = COMPILED_400_PLUGINS.filter((item) =>
+        pluginSupportsLanguage(item.def.languages, fileLang)
+      );
+      languagePluginCache.set(fileLang, languagePlugins);
+    }
 
-    // Full-file source & sanitizer context (XTRIKE DeepFlow & XTRIKE StructSCA Dataflow)
+    // Full-file SHA-256 + granular code role classification (P0-06 & P0-08)
     const fullText = fileObj.content;
+    const fileSha256 = (fileObj as { fileSha256?: string }).fileSha256 || sha256HexSync(fullText);
+    const fileRoleInfo = classifyCodeRole({
+      filePath: fileObj.path,
+      repoUrl,
+      content: fullText,
+    });
     const fileHasUntrustedSource = ENTERPRISE_SAST_RULES.some((r) => r.sourceHints.test(fullText));
 
     for (let idx = 0; idx < rawLines.length; idx++) {
       const lineText = rawLines[idx];
       const trimmed = lineText.trim();
       if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("#") || trimmed.startsWith("/*") || trimmed.startsWith("*")) {
+        continue;
+      }
+      if (ENDPOINT_DEF_RE.test(trimmed)) {
+        endpointsDiscovered++;
+      }
+
+      // v6.3 (P1-01): suppress only analysistest `// want` expectation comments; per-sink `#nosec` rationale is evaluated below.
+      if (fileLang === "Go" && /\/\/\s*want\s+`/.test(lineText)) {
+        logs.push(
+          `[ANALYSISTEST-WANT] Go line at ${fileObj.path}:${idx + 1} carries an analysistest 'want' expectation marker; excluded.`
+        );
         continue;
       }
 
@@ -2751,22 +3084,58 @@ export function scanFilesWithEnterpriseEngines(params: {
       let matchedOnLine = false;
 
       // Pass 1: Check 400-Plugin Token-Indexed Catalog for language-matched specific signature match
+      rulesEvaluatedCount += languagePlugins.length + ENTERPRISE_SAST_RULES.length;
       let matchedPlugin: SASTPluginDefinition | undefined;
-      for (const item of COMPILED_400_PLUGINS) {
-        if (!pluginSupportsLanguage(item.def.languages, fileLang)) continue;
+      for (const item of languagePlugins) {
         const hasFastToken =
           item.def.fastTokens.length === 0 ||
           item.def.fastTokens.some((tok) => lowerLine.includes(tok));
         if (!hasFastToken) continue;
         if (item.regex.test(lineText)) {
-          matchedPlugin = item.def;
+          // v6.3 (XTR-620-F08): digest primitives (MD5/SHA-1) are weak-hash findings (CWE-328), never cipher-mode (CWE-327) findings
+          matchedPlugin =
+            item.def.cwe === "CWE-327" && /MD5|SHA1|SHA-1|MD5-SHA1/i.test(`${item.def.code} ${item.def.name}`) && !/CIPHER|DES|ECB|RC4|AES/i.test(item.def.code)
+              ? { ...item.def, cwe: "CWE-328", cweName: "Use of a Broken or Risky Cryptographic Hash Function (MD5 / SHA-1)" }
+              : item.def;
           break;
         }
       }
 
+      // Defer bare Go import string lines ("crypto/md5", "crypto/sha1", "math/rand") to their actual call sites when present,
+      // so per-call-site `#nosec` annotations suppress accurately without false positives on the import line.
+      if (
+        fileLang === "Go" &&
+        /^\s*(?:import\s+)?(?:[A-Za-z_]\w*\s+)?["'](?:crypto\/(?:md5|sha1|des|rc4)|math\/rand)["']\s*$/.test(lineText) &&
+        /\b(?:md5|sha1|des|rc4|rand)\.[A-Za-z_]\w*\s*\(/.test(fileObj.content)
+      ) {
+        continue;
+      }
+
       // Pass 2: Match against Core Enterprise Rules (or synthesize from matchedPlugin)
       for (const rule of ENTERPRISE_SAST_RULES) {
-        if (!rule.sinkPattern.test(lineText)) continue;
+        const ruleProbe =
+          rule.id === "RULE-RACE-362" && /\bgo\s+func\s*\(/.test(lineText)
+            ? rawLines.slice(idx, idx + 6).join(" ")
+            : lineText;
+        if (!rule.sinkPattern.test(ruleProbe)) continue;
+
+        const nosecEval =
+          fileLang === "Go"
+            ? evaluateNosecPerSink({
+                lineText,
+                previousLineText: idx > 0 ? rawLines[idx - 1] : "",
+                cwe: rule.cwe,
+                hasUntrustedSource: fileHasUntrustedSource,
+              })
+            : undefined;
+        if (nosecEval?.shouldSuppress) {
+          logs.push(
+            `[NOSEC-SUPPRESSED] Go ${rule.cwe} at ${fileObj.path}:${idx + 1} (${nosecEval.verdictLabel}: ${nosecEval.rationale})`
+          );
+          matchedOnLine = true;
+          break;
+        }
+
         matchedOnLine = true;
 
         const lineNumber = idx + 1;
@@ -2882,14 +3251,24 @@ export function scanFilesWithEnterpriseEngines(params: {
           }
         }
 
-        // If the matched line constructs a query string and a subsequent line executes it (e.g. line 10 query -> line 12 statement.executeQuery(query)), resolve the execution sink line
+        // Multi-line SQL/Path sink propagation resolution (Go QueryContext / os.Open / Java PreparedStatement)
         let sinkLineText = trimmed;
         let effectiveSinkLineNumber = lineNumber;
         let propagationLineText = `// Taint propagation inside ${fnName} (${fileObj.path}:${lineNumber})`;
-        if (rule.cwe === "CWE-89" && !/(?:executeQuery|execute\s*\(|executeUpdate|db\.query|cursor\.execute|mysqli_query|sequelize\.query)/i.test(trimmed)) {
+        if (rule.cwe === "CWE-89" && !/(?:executeQuery|execute\s*\(|executeUpdate|db\.query|db\.Exec|QueryContext|ExecContext|cursor\.execute|mysqli_query|sequelize\.query)/i.test(trimmed)) {
           for (let eIdx = idx + 1; eIdx <= Math.min(rawLines.length - 1, idx + 4); eIdx++) {
             const candidateSink = rawLines[eIdx].trim();
-            if (/(?:executeQuery|execute\s*\(|executeUpdate|prepareStatement|db\.query|cursor\.execute|mysqli_query)/i.test(candidateSink)) {
+            if (/(?:executeQuery|execute\s*\(|executeUpdate|prepareStatement|db\.(?:query|QueryRow|QueryContext|Exec|ExecContext)|cursor\.execute|mysqli_query)/i.test(candidateSink)) {
+              propagationLineText = trimmed;
+              sinkLineText = candidateSink;
+              effectiveSinkLineNumber = eIdx + 1;
+              break;
+            }
+          }
+        } else if (rule.cwe === "CWE-22" && fileLang === "Go" && /filepath\.Join\s*\(/.test(trimmed) && !/(?:os\.|ioutil\.|http\.ServeFile)/.test(trimmed)) {
+          for (let eIdx = idx + 1; eIdx <= Math.min(rawLines.length - 1, idx + 5); eIdx++) {
+            const candidateSink = rawLines[eIdx].trim();
+            if (/(?:os\.(?:ReadFile|Open|OpenFile|WriteFile|Create|Remove)|ioutil\.ReadFile)\s*\(/i.test(candidateSink)) {
               propagationLineText = trimmed;
               sinkLineText = candidateSink;
               effectiveSinkLineNumber = eIdx + 1;
@@ -2960,7 +3339,7 @@ export function scanFilesWithEnterpriseEngines(params: {
         const effectiveEpss = auditMeta.overrideEpss ?? sameCwePlugin?.epss ?? rule.epss;
         const isWindowsCmdShell =
           rule.cwe === "CWE-78" &&
-          (fileLang === "C#" || /\bcmd(?:\.exe)?\b/i.test(`${sinkLineText} ${surroundingLines.join(" ")}`));
+          (fileLang === "C#" || /\bcmd\.exe\b|["']cmd["']\s*,\s*["']\/c|\bcmd\s+\/c\b/i.test(`${sinkLineText} ${surroundingLines.join(" ")}`));
         const isPowerShellSink =
           rule.cwe === "CWE-78" && /\b(?:powershell|pwsh)(?:\.exe)?\b/i.test(`${sinkLineText} ${surroundingLines.join(" ")}`);
         const effectiveMitre =
@@ -3045,6 +3424,24 @@ export function scanFilesWithEnterpriseEngines(params: {
           proofState: auditMeta.proofState,
           auditDisposition: auditMeta.auditDisposition,
           isBenchmarkFixture: auditMeta.isBenchmarkFixture,
+          codeRole: fileRoleInfo.role,
+          fileSha256,
+          ...(nosecEval?.hasNosec
+            ? {
+                nosecAssessment: {
+                  annotated: true,
+                  annotations: [
+                    {
+                      line: lineNumber,
+                      text: trimmed,
+                      cweOrRule: nosecEval.ruleIds.join(", ") || rule.cwe,
+                      rationale: nosecEval.rationale,
+                      kept: !nosecEval.shouldSuppress,
+                    },
+                  ],
+                },
+              }
+            : {}),
           deploymentContextNote: auditMeta.deploymentContextNote,
           advisoryApplicability: "FIRST_PARTY_CODE_WEAKNESS_NO_CVE",
           codeSnippet: surroundingLines.join("\n"),
@@ -3336,6 +3733,21 @@ export function scanFilesWithEnterpriseEngines(params: {
 
       // Pass 3: If no core rule matched on this line, but one of our 400 Specialized Plugins matched
       if (!matchedOnLine && matchedPlugin) {
+        const pluginNosecEval =
+          fileLang === "Go"
+            ? evaluateNosecPerSink({
+                lineText,
+                previousLineText: idx > 0 ? rawLines[idx - 1] : "",
+                cwe: matchedPlugin.cwe,
+                hasUntrustedSource: fileHasUntrustedSource,
+              })
+            : undefined;
+        if (pluginNosecEval?.shouldSuppress) {
+          logs.push(
+            `[NOSEC-SUPPRESSED] Go plugin ${matchedPlugin.pluginId} (${matchedPlugin.cwe}) at ${fileObj.path}:${idx + 1} (${pluginNosecEval.verdictLabel}: ${pluginNosecEval.rationale})`
+          );
+          continue;
+        }
         const lineNumber = idx + 1;
         const fnName = extractSurroundingFunction(rawLines, idx);
         const windowStart = Math.max(0, idx - 5);
@@ -3513,7 +3925,7 @@ export function scanFilesWithEnterpriseEngines(params: {
           cvssVector: auditMeta.cvssVector,
           cvssRationale: auditMeta.cvssRationale,
           epss: matchedPlugin.epss,
-          mitre: matchedPlugin.mitreAttack,
+          mitre: auditMeta.overrideMitre || matchedPlugin.mitreAttack.replace(/T1190\.001/g, "T1190"),
           owasp: matchedPlugin.owasp.split(" ")[0] || matchedPlugin.owasp,
           owaspCategory: matchedPlugin.category,
           file: fileObj.path,
@@ -3525,6 +3937,24 @@ export function scanFilesWithEnterpriseEngines(params: {
           proofState: auditMeta.proofState,
           auditDisposition: auditMeta.auditDisposition,
           isBenchmarkFixture: auditMeta.isBenchmarkFixture,
+          codeRole: fileRoleInfo.role,
+          fileSha256,
+          ...(pluginNosecEval?.hasNosec
+            ? {
+                nosecAssessment: {
+                  annotated: true,
+                  annotations: [
+                    {
+                      line: lineNumber,
+                      text: trimmed,
+                      cweOrRule: pluginNosecEval.ruleIds.join(", ") || matchedPlugin.cwe,
+                      rationale: pluginNosecEval.rationale,
+                      kept: !pluginNosecEval.shouldSuppress,
+                    },
+                  ],
+                },
+              }
+            : {}),
           deploymentContextNote: auditMeta.deploymentContextNote,
           advisoryApplicability: "FIRST_PARTY_CODE_WEAKNESS_NO_CVE",
           codeSnippet: surroundingLines.join("\n"),
@@ -3694,9 +4124,14 @@ export function scanFilesWithEnterpriseEngines(params: {
     }
   }
 
+  const astAndRuleMs = Math.max(1, Math.round(performance.now() - astStartPerf));
+
   // Inter-procedural taint + path-feasibility pass over the whole file set, then attach the result
   // (or the honest absence of one) to each engine-supported finding.
+  const interStartPerf = performance.now();
   const interResult = analyzeInterprocedural(files.map((f) => ({ path: f.path, content: f.content })));
+  const interprocMs = Math.max(1, Math.round(performance.now() - interStartPerf));
+  const corrStartPerf = performance.now();
   const fileContent = new Map(files.map((f) => [f.path, f.content]));
   for (const f of findings) {
     if (ENGINE_SUPPORTED_CWES.has(f.cwe)) {
@@ -3787,7 +4222,22 @@ export function scanFilesWithEnterpriseEngines(params: {
     }
   });
 
-  return { findings: normalizedFindings, validationFindings, logs, linesScanned };
+  const correlationMs = Math.max(1, Math.round(performance.now() - corrStartPerf));
+
+  return {
+    findings: normalizedFindings,
+    validationFindings,
+    logs,
+    linesScanned,
+    telemetryMetrics: {
+      astAndRuleMs,
+      interprocMs,
+      correlationMs,
+      rulesEvaluatedCount,
+      endpointsDiscovered,
+      astStats: interResult.stats,
+    },
+  };
 }
 
 

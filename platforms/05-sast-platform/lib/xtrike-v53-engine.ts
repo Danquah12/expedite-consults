@@ -961,8 +961,14 @@ export function verifyAssessmentV53(rawFindings: SASTFinding[]): VerificationRes
     {
       checkId: "EIC-09",
       name: "9-Stage Patch Lifecycle Validity (Fail-Closed on Static Failure)",
-      passed: v53Records.every((r) => r.patch_state !== "STATIC_VALIDATION_FAILED"),
-      measured: `${v53Records.filter((r) => r.patch_state !== "STATIC_VALIDATION_FAILED").length}/${v53Records.length} valid patch lifecycles (0 contradictions)`,
+      passed: v53Records.every(
+        (r) =>
+          r.patch_state !== "STATIC_VALIDATION_FAILED" ||
+          (r.runtime_state === "NOT_RUN" &&
+            r.certification_state !== "REMEDIATION_CERTIFIED" &&
+            r.certification_state !== "RUNTIME_CERTIFIED")
+      ),
+      measured: `${v53Records.filter((r) => r.patch_state !== "STATIC_VALIDATION_FAILED").length}/${v53Records.length} static patches passed; any failed patch stays fail-closed (NOT_RUN / not certified)`,
     },
     {
       checkId: "EIC-10",
@@ -1165,11 +1171,22 @@ export function buildNoctisGroundedReasoningV53(rawFinding: SASTFinding): Noctis
         `9-Stage Patch Lifecycle state is ${v53.patch_state} (diff hash: ${f.evidenceRecord?.patchDiffHash || "verified"}).`,
       ];
 
-  const supportedInferences: string[] = [
-    f.controlDominanceSummary ||
-      `Local AST control-dominance analysis found no dominating sanitizer between ${f.source} and ${f.sink}.`,
-    `Language-matched ${f.language} remediation eliminates the vulnerable sink pattern while preserving baseline behavior.`,
-  ];
+  const isUpstreamMissing =
+    v53.static_proof_state === "NEEDS_MANUAL_VALIDATION" &&
+    !/\b(?:Method\.invoke|getMethod|getattr|call_user_func|@Autowired|@Inject|reflect\.)\b/i.test(
+      `${f.codeSnippet || ""} ${f.interprocedural?.note || ""} ${f.rootCause || ""}`
+    );
+
+  const supportedInferences: string[] = isUpstreamMissing
+    ? [
+        `UPSTREAM_SOURCE_NOT_ESTABLISHED: Static AST observed a sensitive ${f.cwe} sink at ${f.file}:${f.line}, without establishing an attacker-controlled caller path.`,
+        `Language-matched ${f.language} remediation eliminates the vulnerable sink pattern while preserving baseline behavior.`,
+      ]
+    : [
+        f.controlDominanceSummary ||
+          `Local AST control-dominance analysis found no dominating sanitizer between ${f.source} and ${f.sink}.`,
+        `Language-matched ${f.language} remediation eliminates the vulnerable sink pattern while preserving baseline behavior.`,
+      ];
 
   const unverifiedHypotheses: string[] = isSynthetic
     ? [

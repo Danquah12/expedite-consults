@@ -35,6 +35,11 @@ export type AttachedSourceFile = {
   content: string;
 };
 
+type ScanDepthSelection =
+  | "RAPID_SECURITY_SCAN"
+  | "COMPREHENSIVE_SAST"
+  | "DEEP_SECURITY_ASSESSMENT";
+
 type Props = {
   onStart: (params: {
     repoUrl: string;
@@ -43,6 +48,7 @@ type Props = {
     language: string;
     engines: string[];
     attachedFiles: AttachedSourceFile[];
+    executionCategory: ScanDepthSelection;
   }) => void;
 };
 
@@ -96,9 +102,8 @@ export default function RepoInput({ onStart }: Props) {
   const [repoCategory, setRepoCategory] = useState<BenchmarkRepoCategory>("All");
   const [repoSearch, setRepoSearch] = useState("");
   const [scanMode, setScanMode] = useState<"repo_and_adapter" | "attached_code">("repo_and_adapter");
-  const [attachedFiles, setAttachedFiles] = useState<AttachedSourceFile[]>(() => [
-    ...BENCHMARK_32_REPOS[0].seedFiles,
-  ]);
+  const [executionCategory, setExecutionCategory] = useState<ScanDepthSelection>("COMPREHENSIVE_SAST");
+  const [attachedFiles, setAttachedFiles] = useState<AttachedSourceFile[]>([]);
   const [activeFileIdx, setActiveFileIdx] = useState(0);
   const [showPluginCatalog, setShowPluginCatalog] = useState(false);
   const [pluginSearch, setPluginSearch] = useState("");
@@ -108,10 +113,12 @@ export default function RepoInput({ onStart }: Props) {
   const handleLanguageSelect = (lang: string) => {
     clearActiveScanSession();
     setLanguage(lang);
-    const starter = LANGUAGE_STARTER_CODEBASES[lang];
-    if (starter && starter.length > 0) {
-      setAttachedFiles(starter.map((f) => ({ ...f })));
-      setActiveFileIdx(0);
+    if (scanMode === "attached_code") {
+      const starter = LANGUAGE_STARTER_CODEBASES[lang];
+      if (starter && starter.length > 0) {
+        setAttachedFiles(starter.map((f) => ({ ...f })));
+        setActiveFileIdx(0);
+      }
     }
   };
 
@@ -122,14 +129,8 @@ export default function RepoInput({ onStart }: Props) {
     setBranch(repo.defaultBranch);
     setCommitSha(repo.defaultCommitSha);
     setScanMode("repo_and_adapter");
-    const repoFiles =
-      repo.seedFiles && repo.seedFiles.length > 0
-        ? repo.seedFiles.map((f) => ({ ...f }))
-        : (LANGUAGE_STARTER_CODEBASES[repo.language] || []).map((f) => ({
-            ...f,
-            path: `${repo.ownerRepo}/${f.path}`,
-          }));
-    setAttachedFiles(repoFiles);
+    // Requirement 2 (Zero Benchmark Contamination): never inject synthetic seed files in repository mode.
+    setAttachedFiles([]);
     setActiveFileIdx(0);
   };
 
@@ -141,6 +142,7 @@ export default function RepoInput({ onStart }: Props) {
     setBranch(repo.defaultBranch);
     setCommitSha(repo.defaultCommitSha);
     setScanMode("repo_and_adapter");
+    setAttachedFiles([]);
     onStart({
       repoUrl: repo.url,
       branch: repo.defaultBranch,
@@ -148,6 +150,7 @@ export default function RepoInput({ onStart }: Props) {
       language: repo.language,
       engines: selectedEngines,
       attachedFiles: [],
+      executionCategory,
     });
   };
 
@@ -155,6 +158,7 @@ export default function RepoInput({ onStart }: Props) {
     clearActiveScanSession();
     setRepoUrl(nextUrl);
     setScanMode("repo_and_adapter");
+    setAttachedFiles([]);
     const matched = BENCHMARK_32_REPOS.find(
       (r) => r.url.toLowerCase() === nextUrl.trim().toLowerCase()
     );
@@ -162,8 +166,6 @@ export default function RepoInput({ onStart }: Props) {
       setLanguage(matched.language);
       setBranch(matched.defaultBranch);
       setCommitSha(matched.defaultCommitSha);
-      setAttachedFiles(matched.seedFiles.map((f) => ({ ...f })));
-      setActiveFileIdx(0);
     }
   };
 
@@ -224,6 +226,7 @@ export default function RepoInput({ onStart }: Props) {
       language,
       engines: selectedEngines,
       attachedFiles: scanMode === "attached_code" ? attachedFiles : [],
+      executionCategory,
     });
   };
 
@@ -1036,6 +1039,82 @@ export default function RepoInput({ onStart }: Props) {
             </div>
           </div>
 
+          {/* 3-Mode Execution Depth Selector */}
+          <div
+            style={{
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 12,
+              padding: 14,
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: "var(--foreground)" }}>
+                Assessment Depth Mode
+              </span>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  padding: "2px 8px",
+                  borderRadius: 99,
+                  background: "rgba(45, 106, 79, 0.12)",
+                  color: "#2d6a4f",
+                }}
+              >
+                Live Git Acquisition · Zero Seed Fallback
+              </span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
+              {(
+                [
+                  {
+                    id: "RAPID_SECURITY_SCAN" as const,
+                    title: "Mode 1 — Rapid Security Assessment (~15s–2m · Labeled PARTIAL)",
+                    desc: "Prioritized source sampling, headers/TLS check, quick secret & manifest triage.",
+                  },
+                  {
+                    id: "COMPREHENSIVE_SAST" as const,
+                    title: "Mode 2 — Comprehensive Security Assessment (~5–60m+ · Full Repo)",
+                    desc: "100% eligible source acquisition (0 truncation/file caps), TypeScript Compiler AST, interprocedural taint, full OSV/Syft/Grype/Trivy SCA.",
+                  },
+                  {
+                    id: "DEEP_SECURITY_ASSESSMENT" as const,
+                    title: "Mode 3 — Deep Security Assurance (~30m+ · Firecracker Multi-Engine + Runtime)",
+                    desc: "Full SAST + isolated Firecracker MicroVM execution (Semgrep, Tree-sitter, Gitleaks, Checkov, Grype, Trivy) & runtime validation.",
+                  },
+                ]
+              ).map((m) => {
+                const selected = executionCategory === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setExecutionCategory(m.id)}
+                    style={{
+                      textAlign: "left",
+                      padding: "9px 11px",
+                      borderRadius: 9,
+                      cursor: "pointer",
+                      background: selected ? "#f4e5dc" : "var(--background)",
+                      border: `1.5px solid ${selected ? "#8b4528" : "var(--border)"}`,
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: selected ? "#8b4528" : "var(--foreground)" }}>
+                      {m.title}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.35 }}>
+                      {m.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <button
             type="submit"
             style={{
@@ -1057,8 +1136,12 @@ export default function RepoInput({ onStart }: Props) {
             <Play size={17} />
             <span>
               {scanMode === "attached_code"
-                ? `Scan Attached ${language} Codebase (${attachedFiles.length} File${attachedFiles.length === 1 ? "" : "s"}) with 400 Plugins`
-                : `Launch 400-Plugin Multi-Engine Scan (${language} AST)`}
+                ? `Scan Attached ${language} Codebase (${attachedFiles.length} File${attachedFiles.length === 1 ? "" : "s"}) [${executionCategory === "DEEP_SECURITY_ASSESSMENT" ? "Deep Assurance" : executionCategory === "RAPID_SECURITY_SCAN" ? "Rapid Sample" : "Comprehensive"}]`
+                : executionCategory === "DEEP_SECURITY_ASSESSMENT"
+                ? `Launch Mode 3 Deep Security Assurance (${language} + Firecracker)`
+                : executionCategory === "RAPID_SECURITY_SCAN"
+                ? `Launch Mode 1 Rapid Assessment (Partial · ${language})`
+                : `Launch Mode 2 Comprehensive SAST (${language} Full AST)`}
             </span>
             <ChevronRight size={17} />
           </button>

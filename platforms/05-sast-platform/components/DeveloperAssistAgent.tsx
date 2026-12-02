@@ -176,9 +176,10 @@ export function DeveloperAssistAgent() {
 
   return (
     <>
-      {/* Floating Action Button (Always accessible in bottom-right) */}
+      {/* Floating Action Button (Always accessible in bottom-right, hidden on print/PDF) */}
       <button
         type="button"
+        className="no-print print:hidden"
         onClick={() => setOpen((prev) => !prev)}
         style={{
           position: "fixed",
@@ -206,6 +207,7 @@ export function DeveloperAssistAgent() {
       {/* Backdrop when expanded into centered modal pop-up */}
       {open && expanded && (
         <div
+          className="no-print print:hidden"
           onClick={() => setExpanded(false)}
           style={{
             position: "fixed",
@@ -221,6 +223,7 @@ export function DeveloperAssistAgent() {
       {open && (
         <div
           role="dialog"
+          className="no-print print:hidden"
           aria-label="Ask Noctis SAST Pop-up"
           style={
             expanded

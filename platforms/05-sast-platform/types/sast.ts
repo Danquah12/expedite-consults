@@ -241,14 +241,38 @@ export type SASTFinding = {
     checks: { id: string; label: string; status: "PRESENT" | "ABSENT" | "UNKNOWN"; evidence: string }[];
   };
 
-  /** Stored execution records. A finding may only claim runtime/impact/remediation proof with one of these. */
+  /** Stored execution records. A finding may only claim runtime/impact/remediation proof with REAL worker records. */
   verificationRecords?: {
     kind: "RUNTIME_REPRODUCTION" | "IMPACT_VERIFICATION" | "PATCH_EXECUTION" | "REGRESSION_TEST";
     executedAt: string;
     environment: string;
     artifactSha256: string;
     result: "PASS" | "FAIL";
+    origin?: "REAL_WORKER_SUBPROCESS" | "REAL_WORKER_CONTAINER" | "NOT_EXECUTED";
+    jobId?: string;
+    workerId?: string;
+    workerImageDigest?: string;
+    executedCommand?: string;
+    toolchainVersion?: string;
+    startTimestamp?: string;
+    endTimestamp?: string;
+    durationMs?: number;
+    exitCode?: number | null;
+    stdout?: string;
+    stderr?: string;
+    scopeReference?: string;
   }[];
+  /** Measured worker events from isolated build/runtime/regression workers (P0-03). */
+  workerEvents?: import("@/lib/worker-contract").WorkerExecutionEvent[];
+  /** Explicit code role classification (P0-06) separating production from benchmark/test/example/generated/vendored. */
+  codeRole?: import("@/lib/worker-contract").CodeRole;
+  /** True SHA-256 hex digest of complete scanned file bytes at commit (P0-08). */
+  fileSha256?: string;
+  /** Per-sink inline suppression (#nosec / nosemgrep) evaluation (P1-01). */
+  nosecAssessment?: {
+    annotated: boolean;
+    annotations: { line: number; text: string; cweOrRule?: string; rationale: string; kept: boolean }[];
+  };
   dependencyEvidence?: {
     packageName: string;
     declaredVersionSpec: string;

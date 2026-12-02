@@ -2,7 +2,7 @@ import { TREPATH_BUILD_MANIFEST } from '../../src/buildManifest.js'
 import { readPrivateJson } from '../../src/blobStore.js'
 import { executeXtrikeRepoRouting } from '../../src/xtrikeRepoEngine.js'
 
-export const maxDuration = 60
+export const maxDuration = 300
 
 /**
  * TrePath — Complete TrePath-to-XTRIKE Repository Workflow & SAST/SCA Lifecycle Endpoint
@@ -46,7 +46,21 @@ export async function POST(request: Request) {
   }
 
   const executeSastSca = body?.execute_sast_sca !== false
-  const result = await executeXtrikeRepoRouting(rawUrls, { executeSastSca, persistJobs: true })
+  const deepMode = Boolean(body?.deep_mode)
+  const scanMode: 'rapid' | 'comprehensive' | 'deep' =
+    body?.scan_mode === 'rapid' || body?.rapid_mode === true
+      ? 'rapid'
+      : body?.scan_mode === 'deep' || deepMode
+      ? 'deep'
+      : 'comprehensive'
+  const result = await executeXtrikeRepoRouting(rawUrls, {
+    executeSastSca,
+    scan_mode: scanMode,
+    deep_mode: scanMode !== 'rapid',
+    persistJobs: true,
+    maxTargets: typeof body?.maxTargets === 'number' ? body.maxTargets : 40,
+    maxAnalyzed: typeof body?.maxAnalyzed === 'number' ? body.maxAnalyzed : 30
+  })
 
   return Response.json(
     {

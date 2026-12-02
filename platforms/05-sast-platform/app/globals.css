@@ -197,6 +197,7 @@
   header,
   footer,
   nav,
+  [role="dialog"],
   .no-print {
     display: none !important;
   }
@@ -215,6 +216,15 @@
     background: #ffffff !important;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  tr,
   .print-avoid-break {
     break-inside: avoid !important;
     page-break-inside: avoid !important;

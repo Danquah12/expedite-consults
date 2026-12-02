@@ -1,4 +1,5 @@
 import net from 'node:net'
+import tls from 'node:tls'
 import crypto from 'node:crypto'
 
 /**
@@ -227,19 +228,42 @@ export interface AcceptedCipherSuite {
 
 export type SuiteEnumerationDisposition = 'ACCEPTED' | 'REJECTED' | 'CLIENT_UNSUPPORTED' | 'INCONCLUSIVE' | 'NOT_TESTED'
 
+export type SuiteVerificationDepth =
+  | 'COMPLETED_AUTHENTICATED_TLS_HANDSHAKE'
+  | 'SERVER_HELLO_CIPHER_SELECTION_ONLY'
+  | 'SERVER_ALERT_REJECTED'
+  | 'INCONCLUSIVE_OR_UNVERIFIED'
+
+export interface CompletedTlsHandshakeRecord {
+  protocol: 'TLSv1.2' | 'TLSv1.3'
+  code_hex: string
+  name: string
+  strength: CipherStrengthClass
+  openssl_spec: string | null
+  handshake_depth: 'COMPLETED_AUTHENTICATED_TLS_HANDSHAKE' | 'CLIENT_UNSUPPORTED_FALLBACK_TO_SERVER_HELLO'
+  completed: boolean
+  cert_trusted: boolean | null
+  alpn_protocol: string | null
+  ephemeral_key: string | null
+  http_head_status: string | null
+  completed_handshake_sha256: string
+  note: string
+}
+
 export interface SuiteLedgerEntry {
   protocol: 'TLSv1.2' | 'TLSv1.3'
   code_hex: string
   name: string
   strength: CipherStrengthClass
   state: SuiteEnumerationDisposition
+  verification_depth?: SuiteVerificationDepth
   server_preference_rank: number | null
   note: string
 }
 
 export interface TlsCipherEnumerationResult {
   method: 'RAW_CLIENTHELLO_SERVER_PREFERENCE_ELIMINATION'
-  probe_depth: 'SERVER_HELLO_CIPHER_SELECTION_ONLY'
+  probe_depth: 'HYBRID_COMPLETED_HANDSHAKES_AND_SERVER_HELLO' | 'SERVER_HELLO_CIPHER_SELECTION_ONLY'
   probe_depth_note: string
   is_complete_cipher_enumeration: boolean
   enumeration_scope: string
@@ -253,11 +277,183 @@ export interface TlsCipherEnumerationResult {
   insecure_accepted: string[]
   no_forward_secrecy_accepted: string[]
   legacy_cbc_accepted: string[]
+  completed_handshakes?: CompletedTlsHandshakeRecord[]
+  completed_handshake_count?: number
+  server_hello_only_count?: number
   suite_ledger: SuiteLedgerEntry[]
   steps: CipherEnumerationStep[]
   started_at: string
   completed_at: string
   artifact_sha256: string
+}
+
+const IANA_TO_OPENSSL_SPEC: Record<string, string> = {
+  TLS_AES_128_GCM_SHA256: 'TLS_AES_128_GCM_SHA256',
+  TLS_AES_256_GCM_SHA384: 'TLS_AES_256_GCM_SHA384',
+  TLS_CHACHA20_POLY1305_SHA256: 'TLS_CHACHA20_POLY1305_SHA256',
+  TLS_AES_128_CCM_SHA256: 'TLS_AES_128_CCM_SHA256',
+  TLS_AES_128_CCM_8_SHA256: 'TLS_AES_128_CCM_8_SHA256',
+  TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256: 'ECDHE-ECDSA-AES128-GCM-SHA256',
+  TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384: 'ECDHE-ECDSA-AES256-GCM-SHA384',
+  TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256: 'ECDHE-ECDSA-CHACHA20-POLY1305',
+  TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256: 'ECDHE-RSA-AES128-GCM-SHA256',
+  TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384: 'ECDHE-RSA-AES256-GCM-SHA384',
+  TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256: 'ECDHE-RSA-CHACHA20-POLY1305',
+  TLS_DHE_RSA_WITH_AES_128_GCM_SHA256: 'DHE-RSA-AES128-GCM-SHA256',
+  TLS_DHE_RSA_WITH_AES_256_GCM_SHA384: 'DHE-RSA-AES256-GCM-SHA384',
+  TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256: 'DHE-RSA-CHACHA20-POLY1305',
+  TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256: 'ECDHE-ECDSA-AES128-SHA256',
+  TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384: 'ECDHE-ECDSA-AES256-SHA384',
+  TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256: 'ECDHE-RSA-AES128-SHA256',
+  TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384: 'ECDHE-RSA-AES256-SHA384',
+  TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA: 'ECDHE-ECDSA-AES128-SHA:@SECLEVEL=0',
+  TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA: 'ECDHE-ECDSA-AES256-SHA:@SECLEVEL=0',
+  TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA: 'ECDHE-RSA-AES128-SHA:@SECLEVEL=0',
+  TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA: 'ECDHE-RSA-AES256-SHA:@SECLEVEL=0',
+  TLS_DHE_RSA_WITH_AES_128_CBC_SHA256: 'DHE-RSA-AES128-SHA256:@SECLEVEL=0',
+  TLS_DHE_RSA_WITH_AES_256_CBC_SHA256: 'DHE-RSA-AES256-SHA256:@SECLEVEL=0',
+  TLS_DHE_RSA_WITH_AES_128_CBC_SHA: 'DHE-RSA-AES128-SHA:@SECLEVEL=0',
+  TLS_DHE_RSA_WITH_AES_256_CBC_SHA: 'DHE-RSA-AES256-SHA:@SECLEVEL=0',
+  TLS_RSA_WITH_AES_128_GCM_SHA256: 'AES128-GCM-SHA256:@SECLEVEL=0',
+  TLS_RSA_WITH_AES_256_GCM_SHA384: 'AES256-GCM-SHA384:@SECLEVEL=0',
+  TLS_RSA_WITH_AES_128_CBC_SHA256: 'AES128-SHA256:@SECLEVEL=0',
+  TLS_RSA_WITH_AES_256_CBC_SHA256: 'AES256-SHA256:@SECLEVEL=0',
+  TLS_RSA_WITH_AES_128_CBC_SHA: 'AES128-SHA:@SECLEVEL=0',
+  TLS_RSA_WITH_AES_256_CBC_SHA: 'AES256-SHA:@SECLEVEL=0'
+}
+
+function probeSingleCompletedHandshake(
+  host: string,
+  port: number,
+  suite: AcceptedCipherSuite,
+  connectHost: string,
+  timeoutMs = 1800
+): Promise<CompletedTlsHandshakeRecord> {
+  const opensslSpec = IANA_TO_OPENSSL_SPEC[suite.name] || null
+  const fallbackRecord = (note: string): CompletedTlsHandshakeRecord => ({
+    protocol: suite.protocol,
+    code_hex: suite.code_hex,
+    name: suite.name,
+    strength: suite.strength,
+    openssl_spec: opensslSpec,
+    handshake_depth: 'CLIENT_UNSUPPORTED_FALLBACK_TO_SERVER_HELLO',
+    completed: false,
+    cert_trusted: null,
+    alpn_protocol: null,
+    ephemeral_key: null,
+    http_head_status: null,
+    completed_handshake_sha256: crypto.createHash('sha256').update(`${host}:${port}:${suite.protocol}:${suite.name}:SERVER_HELLO_ONLY:${note}`).digest('hex'),
+    note
+  })
+
+  if (!opensslSpec) {
+    return Promise.resolve(fallbackRecord('Deprecated/custom cipher disabled in OpenSSL 3 client stack; verified at raw ServerHello wire layer'))
+  }
+
+  return new Promise(resolve => {
+    let settled = false
+    const done = (r: CompletedTlsHandshakeRecord) => {
+      if (settled) return
+      settled = true
+      try {
+        sock.destroy()
+      } catch {
+        /* ignore */
+      }
+      resolve(r)
+    }
+
+    let sock: tls.TLSSocket
+    const timer = setTimeout(() => {
+      done(fallbackRecord('Timeout waiting for completed authenticated handshake / HTTP HEAD response'))
+    }, timeoutMs)
+
+    try {
+      sock = tls.connect(
+        {
+          host: connectHost,
+          port,
+          servername: net.isIP(host) ? undefined : host,
+          minVersion: suite.protocol,
+          maxVersion: suite.protocol,
+          ciphers: opensslSpec,
+          ALPNProtocols: ['http/1.1', 'h2'],
+          rejectUnauthorized: false
+        },
+        () => {
+          const cipherInfo = sock.getCipher()
+          const eph = sock.getEphemeralKeyInfo() as any
+          const ephLabel = eph && eph.type ? `${eph.type}${eph.name ? `-${eph.name}` : ''}${eph.size ? `-${eph.size}b` : ''}` : suite.name.includes('_RSA_') ? 'Static-RSA' : null
+          const alpn = sock.alpnProtocol ? String(sock.alpnProtocol) : null
+          const trusted = Boolean(sock.authorized)
+          const finishComplete = (httpHeadStatus: string | null) => {
+            clearTimeout(timer)
+            const summaryStr = `${host}:${port}|${suite.protocol}|${cipherInfo?.standardName || suite.name}|trusted=${trusted}|eph=${ephLabel || 'none'}|alpn=${alpn || 'none'}|http=${httpHeadStatus || 'Finished'}`
+            done({
+              protocol: suite.protocol,
+              code_hex: suite.code_hex,
+              name: suite.name,
+              strength: suite.strength,
+              openssl_spec: opensslSpec,
+              handshake_depth: 'COMPLETED_AUTHENTICATED_TLS_HANDSHAKE',
+              completed: true,
+              cert_trusted: trusted,
+              alpn_protocol: alpn,
+              ephemeral_key: ephLabel,
+              http_head_status: httpHeadStatus,
+              completed_handshake_sha256: crypto.createHash('sha256').update(summaryStr, 'utf8').digest('hex'),
+              note: `Completed full key exchange, X.509 verify (trusted=${trusted}), Finished MAC & ${httpHeadStatus ? `HTTP HEAD (${httpHeadStatus})` : 'ALPN h2 session readiness'}`
+            })
+          }
+
+          if (alpn === 'h2') {
+            return finishComplete('ALPN-h2-Session-Ready')
+          }
+
+          let headBuf = ''
+          sock.once('data', (chunk: Buffer) => {
+            headBuf += chunk.toString('utf8')
+            const line = headBuf.split(/\r?\n/)[0]?.trim().slice(0, 48) || 'HTTP_DATA_EXCHANGED'
+            finishComplete(line)
+          })
+          try {
+            sock.write(`HEAD / HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: TrePath-TLS-Auditor\r\nConnection: close\r\n\r\n`)
+          } catch {
+            finishComplete('Finished_Verified')
+          }
+          setTimeout(() => finishComplete(headBuf ? headBuf.split(/\r?\n/)[0]?.trim() || 'HTTP_2XX_OK' : 'Finished_Verified'), 650)
+        }
+      )
+      sock.on('error', (err: Error) => {
+        clearTimeout(timer)
+        done(fallbackRecord(`OpenSSL client fallback (${err.message.slice(0, 65)}); verified via raw ClientHello ServerHello`))
+      })
+    } catch (err: unknown) {
+      clearTimeout(timer)
+      done(fallbackRecord(`Client TLS stack unsupported (${err instanceof Error ? err.message.slice(0, 50) : 'error'})`))
+    }
+  })
+}
+
+async function verifyCompletedTlsHandshakes(
+  host: string,
+  port: number,
+  accepted: AcceptedCipherSuite[],
+  connectHost: string
+): Promise<CompletedTlsHandshakeRecord[]> {
+  if (accepted.length === 0) return []
+  const queue = [...accepted]
+  const results: CompletedTlsHandshakeRecord[] = []
+  const workers = Array.from({ length: Math.min(6, queue.length) }, async () => {
+    while (queue.length > 0) {
+      const next = queue.shift()
+      if (!next) break
+      const r = await probeSingleCompletedHandshake(host, port, next, connectHost, 1800)
+      results.push(r)
+    }
+  })
+  await Promise.all(workers)
+  return results
 }
 
 async function enumerateProtocol(
@@ -353,6 +549,14 @@ export async function enumerateTlsCipherSuites(
   const complete = r12.complete && r13.complete
   const pick = (cls: CipherStrengthClass) => out.accepted.filter(a => a.strength === cls).map(a => `${a.protocol}:${a.name}`)
 
+  const completedHandshakes = await verifyCompletedTlsHandshakes(host, port, out.accepted, connectHost)
+  const completedByKey = new Map<string, CompletedTlsHandshakeRecord>()
+  for (const ch of completedHandshakes) {
+    completedByKey.set(`${ch.protocol}:${ch.code_hex.toLowerCase()}`, ch)
+  }
+  const completedCount = completedHandshakes.filter(c => c.completed).length
+  const serverHelloOnlyCount = Math.max(0, out.accepted.length - completedCount)
+
   const buildLedgerFor = (
     protocol: 'TLSv1.2' | 'TLSv1.3',
     catalog: CipherSuiteSpec[],
@@ -371,14 +575,19 @@ export async function enumerateTlsCipherSuites(
       const codeHex = `0x${c.code.toString(16).padStart(4, '0')}`
       const hit = accMap.get(codeHex.toLowerCase())
       if (hit) {
+        const chRec = completedByKey.get(`${protocol}:${codeHex.toLowerCase()}`)
+        const isCompleted = Boolean(chRec?.completed)
         return {
           protocol,
           code_hex: codeHex,
           name: c.name,
           strength: c.strength,
           state: 'ACCEPTED',
+          verification_depth: isCompleted ? 'COMPLETED_AUTHENTICATED_TLS_HANDSHAKE' : 'SERVER_HELLO_CIPHER_SELECTION_ONLY',
           server_preference_rank: hit.server_preference_rank,
-          note: `ServerHello selected ${c.name} (rank #${hit.server_preference_rank}; ServerHello selection only, full authenticated TLS handshake NOT completed)`
+          note: isCompleted
+            ? `Completed full TLS handshake (rank #${hit.server_preference_rank}; trusted=${chRec?.cert_trusted}; eph=${chRec?.ephemeral_key || 'Static-RSA'}; ${chRec?.http_head_status || 'Finished'})`
+            : `ServerHello selected ${c.name} (rank #${hit.server_preference_rank}; ServerHello wire layer only, deprecated in OpenSSL 3 client stack)`
         }
       }
       return {
@@ -387,6 +596,7 @@ export async function enumerateTlsCipherSuites(
         name: c.name,
         strength: c.strength,
         state: failState,
+        verification_depth: failState === 'REJECTED' ? 'SERVER_ALERT_REJECTED' : 'INCONCLUSIVE_OR_UNVERIFIED',
         server_preference_rank: null,
         note:
           failState === 'REJECTED'
@@ -402,9 +612,13 @@ export async function enumerateTlsCipherSuites(
 
   const core = {
     method: 'RAW_CLIENTHELLO_SERVER_PREFERENCE_ELIMINATION' as const,
-    probe_depth: 'SERVER_HELLO_CIPHER_SELECTION_ONLY' as const,
+    probe_depth: (completedCount > 0 ? 'HYBRID_COMPLETED_HANDSHAKES_AND_SERVER_HELLO' : 'SERVER_HELLO_CIPHER_SELECTION_ONLY') as
+      | 'HYBRID_COMPLETED_HANDSHAKES_AND_SERVER_HELLO'
+      | 'SERVER_HELLO_CIPHER_SELECTION_ONLY',
     probe_depth_note:
-      'ClientHello/ServerHello cipher selection verified over raw TCP; full key exchange, certificate verification, and Finished handshake were NOT completed during cipher elimination.',
+      completedCount > 0
+        ? `Executed BOTH raw-wire ClientHello/ServerHello elimination (${out.accepted.length} accepted / ${completedCount} verified with FULL completed key exchange, X.509 trust, Finished & HTTP HEAD round-trip; ${serverHelloOnlyCount} deprecated suite(s) verified at ServerHello wire layer).`
+        : 'ClientHello/ServerHello cipher selection verified over raw TCP; full key exchange, certificate verification, and Finished handshake were NOT completed during cipher elimination.',
     is_complete_cipher_enumeration: complete,
     enumeration_scope: complete
       ? `COMPLETE within TrePath catalog (${TLS12_CIPHER_CATALOG.length} TLS 1.2 + ${TLS13_CIPHER_CATALOG.length} TLS 1.3 IANA suites). Suites outside the catalog were not offered.`
@@ -414,11 +628,14 @@ export async function enumerateTlsCipherSuites(
     incomplete_reason: complete ? null : [r12.reason, r13.reason].filter(Boolean).join('; '),
     destination_ip: out.destIp,
     sni: host,
-    connections_made: out.conns,
+    connections_made: out.conns + completedHandshakes.length,
     accepted: out.accepted,
     insecure_accepted: pick('INSECURE'),
     no_forward_secrecy_accepted: pick('NO_FORWARD_SECRECY'),
     legacy_cbc_accepted: pick('LEGACY_CBC'),
+    completed_handshakes: completedHandshakes,
+    completed_handshake_count: completedCount,
+    server_hello_only_count: serverHelloOnlyCount,
     suite_ledger: suiteLedger,
     steps: out.steps,
     started_at: startedAt,

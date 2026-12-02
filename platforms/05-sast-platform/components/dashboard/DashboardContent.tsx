@@ -284,9 +284,51 @@ export default function DashboardContent() {
   }, []);
 
   const activeFindingsSource =
-    activeSession && !useBenchmarkDataset && activeSession.sastFindings.length > 0
+    activeSession && !useBenchmarkDataset
       ? activeSession.sastFindings
       : FINDINGS;
+
+  const activeLedger = !useBenchmarkDataset ? activeSession?.executionLedger : undefined;
+  const computedGates = activeSession && !useBenchmarkDataset
+    ? [
+        {
+          label: "New Vulnerabilities",
+          value: String(activeFindingsSource.filter((f) => f.severity === "Critical" || f.severity === "High").length),
+          limit: "0 Critical/High",
+          ok: activeFindingsSource.filter((f) => f.severity === "Critical" || f.severity === "High").length === 0,
+        },
+        {
+          label: "Source Acquisition Coverage",
+          value: activeLedger ? `${activeLedger.acquisitionCoveragePercent}% (${activeLedger.filesAcquired}/${activeLedger.totalEligibleFiles})` : "UNRECORDED",
+          limit: "100% Complete",
+          ok: Boolean(activeLedger && activeLedger.acquisitionCoveragePercent === 100 && !activeLedger.treeTruncated && activeLedger.filesTruncated === 0),
+        },
+        {
+          label: "Assessment Completion Gate",
+          value: activeLedger?.completionStatus || activeSession.completionStatus || "UNVERIFIED",
+          limit: "COMPLETED",
+          ok: Boolean(activeLedger?.completionGatePassed),
+        },
+        {
+          label: "Authorized DAST Execution",
+          value: activeLedger?.dastStatus || "NOT_RUN",
+          limit: "Explicit Auth",
+          ok: activeLedger?.dastStatus === "EXECUTED",
+        },
+        {
+          label: "Runtime Worker Validation",
+          value: activeLedger ? `${activeLedger.runtimeJobsExecuted} Job(s)` : "NOT_RUN",
+          limit: "Toolchain Dependent",
+          ok: Boolean(activeLedger && activeLedger.runtimeJobsExecuted > 0),
+        },
+        {
+          label: "Security Rating",
+          value: activeFindingsSource.some((f) => f.severity === "Critical") ? "E" : activeFindingsSource.some((f) => f.severity === "High") ? "C" : "A",
+          limit: "A Required",
+          ok: !activeFindingsSource.some((f) => f.severity === "Critical" || f.severity === "High"),
+        },
+      ]
+    : SENTINEL_GATES;
 
   let results = [...activeFindingsSource];
   if (filter !== "All") results = results.filter((f) => f.severity === filter);
@@ -490,7 +532,7 @@ export default function DashboardContent() {
               Session {activeSession.sessionId} &middot; Started:{" "}
               {(activeSession.startedAt || activeSession.scannedAt).replace("T", " ").slice(0, 19)} UTC &middot; Completed:{" "}
               {(activeSession.completedAt || activeSession.scannedAt).replace("T", " ").slice(0, 19)} UTC (
-              {activeSession.durationSeconds ?? 22.4}s)
+              {activeSession.durationSeconds ?? 0}s)
             </span>
           </div>
 
@@ -720,10 +762,85 @@ export default function DashboardContent() {
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <span style={{ fontSize: 26, fontWeight: 800, color: "var(--foreground)" }}>4 / 6</span>
+            <span style={{ fontSize: 26, fontWeight: 800, color: "var(--foreground)" }}>
+              {computedGates.filter((g) => g.ok).length} / {computedGates.length}
+            </span>
             <span style={{ fontSize: 12, color: "var(--muted)" }}>gates passed</span>
           </div>
-          <div style={{ fontSize: 11.5, color: "var(--critical)", marginTop: 6 }}>2 release blockers active</div>
+          <div
+            style={{
+              fontSize: 11.5,
+              color: computedGates.every((g) => g.ok) ? "var(--low)" : "var(--critical)",
+              marginTop: 6,
+            }}
+          >
+            {computedGates.filter((g) => !g.ok).length === 0
+              ? "All assessment gates passed"
+              : `${computedGates.filter((g) => !g.ok).length} gate alert(s) active`}
+          </div>
+        </div>
+      </div>
+
+      {/* Separated Governance Banner: Software Verification Health vs Security Assessment Coverage */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gap: 12,
+          marginBottom: 18,
+        }}
+      >
+        <div
+          style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            padding: "12px 16px",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: "var(--foreground)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+              Software Verification Health
+            </span>
+            <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: "rgba(70, 163, 110, 0.14)", color: "#2f6f4e" }}>
+              API_HEALTH_CHECK / REGRESSION_TEST
+            </span>
+          </div>
+          <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
+            Route availability and regression test suites are isolated from vulnerability assessment coverage. HTTP 200 or passing unit tests never imply full repository security clearance.
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: "var(--surface)",
+            border: `1px solid ${activeLedger ? (activeLedger.completionGatePassed ? "rgba(70, 163, 110, 0.4)" : "rgba(226, 133, 59, 0.45)") : "var(--border)"}`,
+            borderRadius: 12,
+            padding: "12px 16px",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: "var(--foreground)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+              Security Assessment Coverage
+            </span>
+            <span
+              style={{
+                fontSize: 10.5,
+                fontWeight: 800,
+                padding: "2px 7px",
+                borderRadius: 4,
+                background: activeLedger?.completionGatePassed ? "rgba(70, 163, 110, 0.14)" : "rgba(229, 72, 77, 0.14)",
+                color: activeLedger?.completionGatePassed ? "#2f6f4e" : "var(--critical)",
+              }}
+            >
+              {activeLedger ? `${activeLedger.executionCategory} · ${activeLedger.completionStatus}` : "STATIC REFERENCE DATASET"}
+            </span>
+          </div>
+          <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
+            {activeLedger
+              ? `Acquired ${activeLedger.filesAcquired}/${activeLedger.totalEligibleFiles} eligible source files (${activeLedger.acquisitionCoveragePercent}%), truncated=${activeLedger.filesTruncated}, skipped=${activeLedger.filesSkippedDueToCapOrBudget}, DAST=${activeLedger.dastStatus}, runtimeJobs=${activeLedger.runtimeJobsExecuted}.`
+              : "No active repository scan loaded; run a live COMPREHENSIVE_SAST or DEEP_SECURITY_ASSESSMENT scan to generate a verified execution ledger."}
+          </div>
         </div>
       </div>
 
@@ -854,7 +971,7 @@ export default function DashboardContent() {
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {SENTINEL_GATES.map((gate, i) => (
+                {computedGates.map((gate, i) => (
                   <div
                     key={i}
                     onClick={() => openDetail(gate.label)}
@@ -1106,7 +1223,7 @@ export default function DashboardContent() {
                 </span>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {SENTINEL_GATES.map((gate, i) => (
+                {computedGates.map((gate, i) => (
                   <div
                     key={i}
                     onClick={() => openDetail(gate.label)}

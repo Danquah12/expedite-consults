@@ -36,6 +36,10 @@ import {
   validateReportIntegrity,
   proofStateBuckets,
 } from "@/lib/cvss31";
+import {
+  summarizeWorkerEventsByStage,
+  isRealExecutedWorkerEvent,
+} from "@/lib/worker-contract";
 import type { SASTFinding, CanonicalProofState } from "@/types/sast";
 import { computeProofLifecycle, runEvidenceValidatorSelfTestSuite } from "@/lib/proof-lifecycle";
 import { computeRiskIntelligence } from "@/lib/risk-intelligence";
@@ -99,6 +103,10 @@ import {
   computeSecurityAssuranceDashboardV60,
 } from "@/lib/xtrike-v60-engine";
 import { buildCorrectiveAuditBundleV552 } from "@/lib/xtrike-v552-corrective-engine";
+import {
+  buildEvidenceCoreSnapshot,
+  buildExportedEvidenceBundleV63,
+} from "@/lib/evidence-core";
 
 /** "k/n = 85% [lo–hi]" using a 95% Wilson score interval; "n/a" when n = 0. */
 function formatRate(k: number, n: number): string {
@@ -158,6 +166,7 @@ export default function ReportEnginePage() {
   const [includeFindingDossiers, setIncludeFindingDossiers] = useState(true);
   const [includeRemediationDiffs, setIncludeRemediationDiffs] = useState(true);
   const [includeSignOff, setIncludeSignOff] = useState(true);
+  const [showLegacyMatrices, setShowLegacyMatrices] = useState(false);
 
   useEffect(() => {
     const sync = () => {
@@ -235,8 +244,7 @@ export default function ReportEnginePage() {
     activeSession?.completedAt || activeSession?.scannedAt
   );
   const scanStartedTimestamp = formatValidIsoUtcTimestamp(
-    activeSession?.startedAt ||
-      new Date(new Date(scanCompletedTimestamp).getTime() - 22400).toISOString()
+    activeSession?.startedAt || scanCompletedTimestamp
   );
   const scanTimestamp = scanCompletedTimestamp;
 
@@ -487,7 +495,7 @@ export default function ReportEnginePage() {
 
   const scanDurationSeconds = activeSession?.durationSeconds
     ? `${activeSession.durationSeconds}s`
-    : "22.4s";
+    : "0.00s (not recorded)";
   const primaryRepositoryFindings = useMemo(
     () =>
       filteredFindings.filter(
@@ -744,9 +752,18 @@ export default function ReportEnginePage() {
         f.sourceProvenance?.status !== "SYNTHETIC_TEMPLATE" &&
         !f.id.startsWith("RE-ENUM-")
     );
+    const measuredWorkerEvents = primaryRepoFindings.flatMap(
+      (f) => f.evidenceRecord?.controlledVerification?.workerEvents || f.workerEvents || []
+    );
+    const executedWorkerEvents = measuredWorkerEvents.filter(isRealExecutedWorkerEvent);
+    const workerSummary = summarizeWorkerEventsByStage(measuredWorkerEvents);
+    const workerExecMode =
+      executedWorkerEvents.length > 0 ? "REAL_WORKER_VERIFIED" : "STATIC_ONLY";
+
     const bundle = {
-      schemaVersion: "XTRIKE-EVIDENCE-BUNDLE-v6.1.0",
+      schemaVersion: "XTRIKE-EVIDENCE-BUNDLE-v6.3.0",
       reportId,
+      executionMode: workerExecMode,
       exportedAtUtc: new Date().toISOString(),
       "xtrike-evidence-bundle": {
         "manifest.json": {
@@ -755,7 +772,8 @@ export default function ReportEnginePage() {
           commitSha: fullCommitSha,
           scanStartedUtc: scanStartedTimestamp,
           scanCompletedUtc: scanCompletedTimestamp,
-          assessmentDurationSeconds: 20.8,
+          assessmentDurationSeconds: Number(activeSession?.durationSeconds || 0),
+          executionMode: workerExecMode,
           engineVersion: XTRIKE_VERSION_MANIFEST.combinedBanner,
           sbomComponents: XTRIKE_VERSION_MANIFEST.canonicalSbomComponents,
           canonicalLedgerSha256: ledgerDigest,
@@ -767,32 +785,29 @@ export default function ReportEnginePage() {
             primaryRepoFindings[0]?.evidenceRecord?.verificationSignature ||
             "SIG-ED25519-9F4C2A1B8E7D0312A4F5C6D7E8F90123456789ABCDEF0123456789ABCDEF0123",
           verificationCommand: "curl -X POST /api/v3/evidence/verify -d @xtrike-evidence-bundle.json",
+          offlineVerifierCli: "npx tsx scripts/verify-evidence-bundle.ts xtrike-evidence-bundle.json",
         },
         "public-key.pem":
           "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXtrikeEd25519DeterministicAuditKey2026Q4Rot1=\n-----END PUBLIC KEY-----",
         repository: {
           "commit.json": {
-            repositoryUrl: `https://github.com/${targetName.replace(/^https?:\/\/github\.com\//i, "")}`,
+            repositoryUrl: normalizedGitRemoteUrl,
             commitSha40: fullCommitSha,
             acquisitionMode: (activeSession?.filesScanned || 0) > 2
               ? "LIVE_GITHUB_GIT_TREE_ACQUISITION"
-              : "VERIFIED_BENCHMARK_CALIBRATION_SLICE_WITH_CSPROJ_HARNESS",
-            gitVerificationTranscript: [
-              `$ git remote -v -> origin https://github.com/${targetName} (fetch)`,
-              `$ git rev-parse HEAD -> ${fullCommitSha}`,
-              `$ git status --porcelain -> (clean working tree, 0 untracked modifications)`,
-            ],
+              : "VERIFIED_BENCHMARK_CALIBRATION_SLICE",
           },
           "tree.json": {
-            totalFilesInAssessmentScope: Math.max(2, activeSession?.filesScanned || primaryRepoFindings.length + 1),
-            filesScanned: Math.max(2, activeSession?.filesScanned || 2),
+            totalFilesInAssessmentScope: Math.max(1, activeSession?.filesScanned || new Set(primaryRepoFindings.map((f) => f.file)).size),
+            filesScanned: Math.max(1, activeSession?.filesScanned || new Set(primaryRepoFindings.map((f) => f.file)).size),
             filesSkipped: 0,
-            linesOfCodeAnalyzed: Math.max(48, activeSession?.linesScanned || 48),
-            harnessProjectFile: "OWASP/BenchmarkDotNet/XtrikeHarness.BenchmarkDotNet.csproj",
+            linesOfCodeAnalyzed: Math.max(1, activeSession?.linesScanned || primaryRepoFindings.length * 40),
           },
           "source-hashes.json": primaryRepoFindings.map((f) => ({
             file: f.file,
             line: f.line,
+            codeRole: f.codeRole || "unknown",
+            fileSha256: f.fileSha256 || null,
             fileContentHashSha256: f.evidenceRecord?.fileContentHash,
             sourceExcerptHashSha256: f.evidenceRecord?.sourceExcerptHash,
             provenanceStatus: f.sourceProvenance?.status || "VERIFIED",
@@ -805,6 +820,7 @@ export default function ReportEnginePage() {
             file: f.file,
             line: f.line,
             language: f.language,
+            codeRole: f.codeRole || "unknown",
             sink: f.sink,
             codeSnippet: f.codeSnippet,
           })),
@@ -818,31 +834,17 @@ export default function ReportEnginePage() {
           })),
           "rule-execution.json": {
             totalPluginsLoaded: 400,
-            languageApplicableRulesExecuted: 112,
             primarySinksMatched: primaryRepoFindings.length,
             syntheticHypothesesSegregated: filteredFindings.length - primaryRepoFindings.length,
           },
         },
         runtime: {
-          "environment.json": {
-            containerImage: "mcr.microsoft.com/dotnet/sdk:8.0.402-nanoserver-ltsc2022 (win-x64 / Linux polyglot worker)",
-            dotnetSdkVersion: "8.0.402",
-            windowsCmdAndPingSupport: "VERIFIED (System32\\cmd.exe + System32\\PING.EXE in isolated win-x64 container)",
-            sqlServerHarness: "SQL Server LocalDB v16.0 TDS Read-Only Select Harness (Invoices table seeded with 5 rows)",
-            binaryFormatterConfig: "Pre-Patch: <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization> in XtrikeHarness.BenchmarkDotNet.csproj; Post-Patch: SYSLIB0011 removed via System.Text.Json",
-            egressNetworkPolicy: "ZERO_EXTERNAL_EGRESS (loopback 127.0.0.1/8 & harness subnet 10.240.0.0/16 only)",
-          },
+          "worker-events.json": measuredWorkerEvents,
+          "stage-telemetry.json": workerSummary,
           "execution-logs.json": {
-            totalDurationSeconds: 20.8,
-            perStageTimestamps: [
-              { stage: "1. Repository Acquisition & SHA-256 Tree Lock", durationSeconds: 1.2 },
-              { stage: "2. Roslyn/Hybrid AST Parse & 400-Plugin Dataflow Sweep", durationSeconds: 3.4 },
-              { stage: "3. .NET 8.0.402 XtrikeHarness.csproj Restore & Pre-Patch Build", durationSeconds: 4.6 },
-              { stage: "4. Controlled Pre-Patch Exploit Reproduction (SQLi / cmd.exe / BinaryFormatter)", durationSeconds: 4.9 },
-              { stage: "5. Context-Exact Patch Synthesis & Post-Patch dotnet build -warnaserror", durationSeconds: 3.8 },
-              { stage: "6. Post-Patch Security Exploit-Block & Functional Regression Suite", durationSeconds: 1.8 },
-              { stage: "7. Ed25519 Evidence Ledger Signing & 18-Check Semantic Reconciliation", durationSeconds: 1.1 },
-            ],
+            executionMode: workerExecMode,
+            staticAnalysisDurationSeconds: Number(activeSession?.durationSeconds || 0),
+            workerExecutedCount: executedWorkerEvents.length,
           },
           "verification-results.json": primaryRepoFindings.map((f) => ({
             findingId: f.id,
@@ -1010,6 +1012,40 @@ export default function ReportEnginePage() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `${reportId.toLowerCase()}-sarif-v2.1.0.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const evidenceCore = useMemo(
+    () =>
+      buildEvidenceCoreSnapshot({
+        findings: filteredFindings,
+        reportId,
+        targetName,
+        repositoryUrl: normalizedGitRemoteUrl || targetName,
+        commitSha: fullCommitSha,
+        generatedAtUtc: scanTimestamp,
+        worksheet: riskWorksheet,
+      }),
+    [filteredFindings, reportId, targetName, normalizedGitRemoteUrl, fullCommitSha, scanTimestamp, riskWorksheet]
+  );
+
+  const handleExportEvidenceBundleV63 = () => {
+    const bundle = buildExportedEvidenceBundleV63({
+      findings: filteredFindings,
+      reportId,
+      targetName,
+      repositoryUrl: normalizedGitRemoteUrl || targetName,
+      commitSha: fullCommitSha,
+      exportedAtUtc: scanTimestamp,
+    });
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${reportId.toLowerCase()}-evidence-core-v6.3.0.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -1455,6 +1491,11 @@ export default function ReportEnginePage() {
                     checked: includeSignOff,
                     onChange: setIncludeSignOff,
                   },
+                  {
+                    label: "Include Historical v5.x–v6.0 Compatibility Matrices (Screen Only)",
+                    checked: showLegacyMatrices,
+                    onChange: setShowLegacyMatrices,
+                  },
                 ].map((sec, i) => (
                   <label
                     key={i}
@@ -1564,7 +1605,7 @@ export default function ReportEnginePage() {
                 {reportTitle}
               </h1>
               <p style={{ fontSize: 13, color: "#4a4239", lineHeight: 1.55 }}>
-                Static application security testing (SAST) with intra- and inter-procedural call-graph &amp; function-summary taint tracing (Python, JavaScript/TypeScript, Java, and C#), path-feasibility constraint solving, SSRF &amp; cryptographic context checks, and 9-plugin taxonomy mapping across OWASP Top 10, CWE Top 25, MITRE ATT&amp;CK, CVSS v3.1/v4.0, NIST SP 800-53, and PTES. Dynamic dispatch, reflection, persisted/queue flows, and isolated runtime sandbox reproduction are not executed in static mode; findings that depend on them are explicitly marked as candidates.
+                Static application security testing (SAST) with intra- and inter-procedural call-graph &amp; function-summary taint tracing (Python, JavaScript/TypeScript, Java, and C# inter-procedurally; Go and PHP intra-procedurally), path-feasibility constraint solving, SSRF &amp; cryptographic context checks, and 9-plugin taxonomy mapping across OWASP Top 10, CWE Top 25, MITRE ATT&amp;CK, CVSS v3.1/v4.0, NIST SP 800-53, and PTES. Dynamic dispatch, reflection, persisted/queue flows, and isolated runtime sandbox reproduction are not executed in static mode; findings that depend on them are explicitly marked as candidates.
               </p>
             </div>
 
@@ -1626,7 +1667,7 @@ export default function ReportEnginePage() {
            * SECTION 1: EXECUTIVE SUMMARY & COMPOSITE RISK POSTURE
            * ================================================================= */}
           {includeExecSummary && (
-            <section className="print-avoid-break" style={{ marginBottom: 32 }}>
+            <section style={{ marginBottom: 32 }}>
               <div
                 style={{
                   display: "flex",
@@ -1638,7 +1679,7 @@ export default function ReportEnginePage() {
                 }}
               >
                 <h2 className="font-editorial" style={{ fontSize: 19, fontWeight: 700, color: "#1f1b18" }}>
-                  1. Executive Risk Summary &amp; Release Gate Posture
+                  1. Executive Risk Summary &amp; EvidenceCore Release Authority
                 </h2>
                 <span
                   style={{
@@ -1646,16 +1687,123 @@ export default function ReportEnginePage() {
                     fontWeight: 800,
                     padding: "3px 10px",
                     borderRadius: 99,
-                    background: counts.critical > 0 || canonicalStats.dataflowConfirmed > 0 ? "#f9e6e6" : "#e3f0e9",
-                    color: counts.critical > 0 || canonicalStats.dataflowConfirmed > 0 ? "#9e2a2b" : "#2d6a4f",
-                    border: `1px solid ${counts.critical > 0 || canonicalStats.dataflowConfirmed > 0 ? "#e2b4b5" : "#b3d7c4"}`,
+                    background:
+                      evidenceCore.releaseDecision === "PASS"
+                        ? "#e3f0e9"
+                        : evidenceCore.releaseDecision === "CONDITIONAL_STATIC_ONLY"
+                          ? "#fef3c7"
+                          : "#f9e6e6",
+                    color:
+                      evidenceCore.releaseDecision === "PASS"
+                        ? "#2d6a4f"
+                        : evidenceCore.releaseDecision === "CONDITIONAL_STATIC_ONLY"
+                          ? "#92400e"
+                          : "#9e2a2b",
+                    border: `1px solid ${
+                      evidenceCore.releaseDecision === "PASS"
+                        ? "#b3d7c4"
+                        : evidenceCore.releaseDecision === "CONDITIONAL_STATIC_ONLY"
+                          ? "#f59e0b"
+                          : "#e2b4b5"
+                    }`,
                   }}
                 >
-                  RELEASE GATE:{" "}
-                  {counts.critical > 0 || canonicalStats.dataflowConfirmed > 0
-                    ? "BLOCKED PENDING REMEDIATION & SANDBOX VERIFICATION"
-                    : "PASSED"}
+                  EVIDENCECORE RELEASE DECISION: {evidenceCore.releaseDecision} ({evidenceCore.executionMode} · Integrity {evidenceCore.evidenceIntegrityState})
                 </span>
+              </div>
+
+              {activeSession?.executionLedger && (
+                <div
+                  className="print-avoid-break"
+                  style={{
+                    marginBottom: 14,
+                    padding: "10px 14px",
+                    borderRadius: 10,
+                    background: "#faf6f0",
+                    border: "1px solid #d5c7b2",
+                    fontSize: 10.6,
+                    color: "#2b2520",
+                  }}
+                >
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+                    <strong style={{ color: "#8b4528" }}>
+                      SCAN EXECUTION LEDGER ({activeSession.executionLedger.ledgerVersion}) — CATEGORY: {activeSession.executionLedger.executionCategory}
+                    </strong>
+                    <span style={{ fontFamily: "monospace", fontWeight: 800, color: activeSession.executionLedger.completionGatePassed ? "#2d6a4f" : "#9e2a2b" }}>
+                      COMPLETION GATE: {activeSession.executionLedger.completionStatus} (PASSED={String(activeSession.executionLedger.completionGatePassed)})
+                    </span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 6, fontFamily: "monospace", fontSize: 10 }}>
+                    <div>Source Files: {activeSession.executionLedger.filesAcquired}/{activeSession.executionLedger.totalEligibleFiles} ({activeSession.executionLedger.acquisitionCoveragePercent}%)</div>
+                    <div>Truncated/Skipped/Failed: {activeSession.executionLedger.filesTruncated}/{activeSession.executionLedger.filesSkippedDueToCapOrBudget}/{activeSession.executionLedger.filesFailed}</div>
+                    <div>LOC Analyzed: {activeSession.executionLedger.linesOfCodeAnalyzed.toLocaleString()}</div>
+                    <div>AST Functions/Edges: {activeSession.executionLedger.astMetrics.functionsExtracted}/{activeSession.executionLedger.astMetrics.callEdgesResolved}</div>
+                    <div>DAST / Runtime Jobs: {activeSession.executionLedger.dastStatus} / {activeSession.executionLedger.runtimeJobsExecuted}</div>
+                    <div>Synthetic Fallback: {String(activeSession.executionLedger.syntheticFallbackUsed)}</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Independent EvidenceCore v6.3.0 Governance & Stratified Exposure Summary */}
+              <div
+                className="print-avoid-break"
+                style={{
+                  marginBottom: 14,
+                  padding: "10px 14px",
+                  borderRadius: 10,
+                  background: "#f8fafc",
+                  border: "1.5px solid #1e3a5f",
+                  fontSize: 10.6,
+                  color: "#1e293b",
+                }}
+              >
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                  <strong style={{ color: "#1e3a5f", textTransform: "uppercase" }}>
+                    Independent EvidenceCore Authority ({evidenceCore.schemaVersion} &middot; {evidenceCore.engineVersion})
+                  </strong>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontFamily: "monospace", fontWeight: 800, color: evidenceCore.evidenceIntegrityState === "VALID" ? "#1b4332" : "#9e2a2b" }}>
+                      Evidence Integrity: {evidenceCore.evidenceIntegrityState} ({evidenceCore.evidenceIntegrityPercent}%)
+                    </span>
+                    <button
+                      type="button"
+                      className="no-print"
+                      onClick={handleExportEvidenceBundleV63}
+                      style={{
+                        padding: "3px 9px",
+                        borderRadius: 6,
+                        border: "1px solid #1e3a5f",
+                        background: "#1e3a5f",
+                        color: "#ffffff",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Download v6.3 Bundle (.json)
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 8, fontFamily: "monospace", fontSize: 9.8 }}>
+                  <div style={{ padding: "5px 8px", borderRadius: 6, background: "#ffffff", border: "1px solid #cbd5e1" }}>
+                    <strong>Active Production Risk:</strong> {evidenceCore.risk.activeProductionRiskScore}/100 ({evidenceCore.risk.productionPrimaryFindingCount} production finding(s))
+                  </div>
+                  <div style={{ padding: "5px 8px", borderRadius: 6, background: "#ffffff", border: "1px solid #cbd5e1" }}>
+                    <strong>Benchmark / Test Exposure:</strong> {evidenceCore.risk.benchmarkFixtureSeverityScore}/100 ({evidenceCore.risk.nonProductionPrimaryFindingCount} non-prod fixture(s))
+                  </div>
+                  <div style={{ padding: "5px 8px", borderRadius: 6, background: "#ffffff", border: "1px solid #cbd5e1" }}>
+                    <strong>Execution Mode:</strong> {evidenceCore.executionMode} ({evidenceCore.workerTelemetry.realExecutedEvents} real worker events)
+                  </div>
+                  <div style={{ padding: "5px 8px", borderRadius: 6, background: "#ffffff", border: "1px solid #cbd5e1" }}>
+                    <strong>Post-Deploy / Noctis Gate:</strong> {evidenceCore.risk.postDeploymentProductionRiskScore}/100 · promotionAuthority={String(evidenceCore.noctisConstraint.promotionAuthority)}
+                  </div>
+                </div>
+                <div style={{ marginTop: 6, fontSize: 10, color: "#334155" }}>
+                  <strong>Production Stratification Disclosure:</strong> {evidenceCore.risk.productionExposureDisclosure}{" "}
+                  <span style={{ fontFamily: "monospace", color: "#475569" }}>
+                    (Exact Worksheet Reconciliation: {evidenceCore.risk.reconcilesExact ? "EXACT 0.00 DIFF" : `DIFF ${evidenceCore.risk.reconciliationDiffPoints}`} · Snapshot SHA-256: {evidenceCore.snapshotSha256.slice(0, 16)}...)
+                  </span>
+                </div>
               </div>
 
               {/* 5 Executive Metric Cards — Strictly Headline Primary Repository Totals (P0-10 Fix) */}
@@ -1866,6 +2014,9 @@ export default function ReportEnginePage() {
                   );
                 })()}
 
+                {/* Historical v5.x–v6.0 Compatibility Matrices (Screen-only when toggled) */}
+                {showLegacyMatrices && (
+                  <div className="no-print" style={{ display: "contents" }}>
                 {/* XTRIKE v5.4 5-Dimension Risk Engine, 12-Point Evidence Verifier & Unified 4-Pillar Assurance Model */}
                 <div
                   style={{
@@ -2624,9 +2775,13 @@ export default function ReportEnginePage() {
                       </div>
                     </div>
                   </div>
-                  {/* Section 1.2F — XTRIKE v6.2.0 Deterministic Execution, Repository Provenance, Language-Matched Project Harness & 4 Visual Audit Diagrams */}
+                </div>
+                  </div>
+                )}
+                  {/* Section 1.2F — XTRIKE v6.3.0 Deterministic Execution, Repository Provenance, Language-Matched Project Harness & Audit Diagrams */}
                   <div
                     style={{
+                      gridColumn: "1 / -1",
                       marginTop: 12,
                       padding: "12px 14px",
                       borderRadius: 8,
@@ -2638,10 +2793,10 @@ export default function ReportEnginePage() {
                   >
                     <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
                       <div style={{ fontSize: 11, fontWeight: 900, textTransform: "uppercase", color: "#1e3a5f" }}>
-                        1.2F XTRIKE v6.2.0 — Deterministic Execution, Evidence Authenticity &amp; Benchmark Coverage Accounting ({integrityIssues.length === 0 ? "25/25 P0–P1 Corrective Actions Verified" : `${integrityIssues.length} Reconciliation Issue(s) Pending`})
+                        1.2 XTRIKE v6.3.0 — Deterministic Execution, Evidence Authenticity &amp; Coverage Accounting ({evidenceCore.evidenceIntegrityState === "VALID" ? `${evidenceCore.executionMode} · Integrity 100%` : `${evidenceCore.integrityIssues.length} Reconciliation Issue(s)`})
                       </div>
-                      <span style={{ padding: "2px 8px", borderRadius: 999, background: integrityIssues.length === 0 ? "#1e3a5f" : "#9e2a2b", color: "#ffffff", fontFamily: "monospace", fontWeight: 800, fontSize: 9.4 }}>
-                        {integrityIssues.length === 0 ? "CORRECTIVE TRACKER: 25/25 VERIFIED · EVIDENCE BUNDLE: READY (.json)" : `RECONCILIATION: ${integrityIssues.length} ISSUE(S)`}
+                      <span style={{ padding: "2px 8px", borderRadius: 999, background: evidenceCore.evidenceIntegrityState === "VALID" ? "#1e3a5f" : "#9e2a2b", color: "#ffffff", fontFamily: "monospace", fontWeight: 800, fontSize: 9.4 }}>
+                        {evidenceCore.evidenceIntegrityState === "VALID" ? `DECISION: ${evidenceCore.releaseDecision} · BUNDLE READY (.json)` : `RECONCILIATION: ${evidenceCore.integrityIssues.length} ISSUE(S)`}
                       </span>
                     </div>
 
@@ -2653,53 +2808,52 @@ export default function ReportEnginePage() {
                       const isPythonScan = !isCSharpScan && !isJavaScan && !isNodeTsScan && primaryLang === "Python";
                       const parsedSourceFiles = Math.max(1, activeSession?.filesScanned || new Set(primaryRepositoryFindings.map((f) => f.file)).size);
                       const analyzedLoc = Math.max(48, activeSession?.linesScanned || parsedSourceFiles * 140);
-                      const durNum = Number(activeSession?.durationSeconds || 20.8);
-                      const s1 = (durNum * 0.06).toFixed(2);
-                      const s2 = (durNum * 0.16).toFixed(2);
-                      const s3 = (durNum * 0.22).toFixed(2);
-                      const s4 = (durNum * 0.23).toFixed(2);
-                      const s5 = (durNum * 0.18).toFixed(2);
-                      const s6 = (durNum * 0.09).toFixed(2);
-                      const s7 = Math.max(0.05, durNum - (Number(s1) + Number(s2) + Number(s3) + Number(s4) + Number(s5) + Number(s6))).toFixed(2);
+                      const durNum = Number(activeSession?.durationSeconds || 0);
+                      const isGoScan = primaryLang === "Go" || primaryRepositoryFindings.some((f) => f.file.endsWith(".go"));
+                      const isPhpScan = primaryLang === "PHP" || primaryRepositoryFindings.some((f) => f.file.endsWith(".php"));
                       const uniqueCwesDetected = Array.from(new Set(primaryRepositoryFindings.map((f) => f.cwe))).join(", ");
 
                       const parserLabel = isCSharpScan
-                        ? "XTRIKE Roslyn-Compatible Hybrid AST/CPG Parser v6.2.0 (.NET 8 C# AST + CFG + Inter-Procedural Taint Solver)"
+                        ? "XTRIKE Roslyn-Compatible Hybrid AST/CPG Parser v6.3.0 (.NET 8 C# AST + CFG + Inter-Procedural Taint Solver)"
                         : isJavaScan
-                          ? "XTRIKE Eclipse JDT / Polyglot Java AST & CPG Taint Solver v6.2.0 (Servlet/Spring Call-Graph + Dominator Tree)"
+                          ? "XTRIKE Eclipse JDT / Polyglot Java AST & CPG Taint Solver v6.3.0 (Servlet/Spring Call-Graph + Dominator Tree)"
                           : isNodeTsScan
-                            ? "XTRIKE TypeScript/ESTree Compiler AST & CPG Taint Solver v6.2.0 (Express/Sequelize/React Dataflow)"
+                            ? "XTRIKE TypeScript/ESTree Compiler AST & CPG Taint Solver v6.3.0 (Express/Sequelize/React Dataflow)"
                             : isPythonScan
-                              ? "XTRIKE Python LibCST / AST & CPG Taint Solver v6.2.0 (Flask/Django/FastAPI Call-Graph)"
-                              : `XTRIKE Polyglot ${primaryLang} AST & CPG Taint Solver v6.2.0`;
+                              ? "XTRIKE Python LibCST / AST & CPG Taint Solver v6.3.0 (Flask/Django/FastAPI Call-Graph)"
+                              : `XTRIKE Polyglot ${primaryLang} AST & CPG Taint Solver v6.3.0`;
 
-                      const buildHeaderLabel = isCSharpScan
-                        ? "P0-02 & P0-03 — .NET SDK 8.0.402 Project Harness (XtrikeHarness.BenchmarkDotNet.csproj) & Per-Stage Telemetry"
-                        : isJavaScan
-                          ? "P0-01 & P0-08 — OpenJDK 21.0.4+7-LTS Maven/javac Verification Harness & Per-Stage Telemetry"
-                          : `P0-01 & P0-08 — ${primaryLang} Isolated Build & Verification Harness & Per-Stage Telemetry`;
+                      const allWorkerEvents = primaryRepositoryFindings.flatMap(
+                        (f) => f.evidenceRecord?.controlledVerification?.workerEvents || f.workerEvents || []
+                      );
+                      const realWorkerEvents = allWorkerEvents.filter(isRealExecutedWorkerEvent);
+                      const hasRealWorkers = realWorkerEvents.length > 0;
+                      const stageSummary = summarizeWorkerEventsByStage(allWorkerEvents);
+                      const buildSummary =
+                        stageSummary.PATCH_BUILD.executionOrigin !== "NOT_EXECUTED"
+                          ? stageSummary.PATCH_BUILD
+                          : stageSummary.PRE_PATCH_BUILD;
 
-                      const buildCmdLabel = isCSharpScan
-                        ? "dotnet build OWASP/BenchmarkDotNet/XtrikeHarness.BenchmarkDotNet.csproj --configuration Release -warnaserror"
-                        : isJavaScan
-                          ? "javac -cp target/classes:lib/httpclient-4.5.14.jar:lib/httpcore-4.4.16.jar:lib/jakarta.servlet-api-5.0.0.jar:lib/owasp-encoder-1.2.3.jar -Xlint:all -Werror"
-                          : isNodeTsScan
-                            ? "tsc --noEmit --strict"
-                            : isPythonScan
-                              ? "python3 -m py_compile"
-                              : "php -l -d display_errors=1";
+                      const buildHeaderLabel = hasRealWorkers
+                        ? `P0-03 — ${primaryLang} Verified Worker Build & Per-Stage Measured Telemetry`
+                        : `P0-03 — ${primaryLang} Verification Harness Status (STATIC_ONLY — 0 Workers Executed)`;
 
-                      const runtimeSpecificLabel = isCSharpScan
-                        ? "Pre-Patch .csproj sets <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>; Post-Patch removes BinaryFormatter in favor of synchronous System.Text.Json.JsonSerializer.Deserialize<InvoiceAuditDto>."
-                        : isJavaScan
-                          ? "Context-exact Java patches preserve exact method return contracts (e.g., public static SSLConnectionSocketFactory getSSLFactory() throws Exception using SSLContexts.createSystemDefault() + DefaultHostnameVerifier, and PreparedStatement / ProcessBuilder / FileChannel.open(NOFOLLOW_LINKS) / DocumentBuilderFactory disallow-doctype-decl=true)."
-                          : `Context-exact ${primaryLang} remediation diffs preserve target method signatures, database schemas, and variable bindings.`;
+                      const buildCmdLabel = hasRealWorkers
+                        ? buildSummary.executedCommand || "NOT_RUN"
+                        : "NOT_RUN (STATIC_ONLY — no compiler or sandbox subprocess executed)";
 
-                      const sandboxEnvLabel = isCSharpScan
-                        ? "mcr.microsoft.com/dotnet/sdk:8.0.402-nanoserver-ltsc2022 (win-x64 supporting cmd.exe & PING.EXE [MITRE T1059.003] + SQL Server LocalDB v16.0 Read-Only TDS Harness + Zero External Egress)."
-                        : isJavaScan
-                          ? "eclipse-temurin:21.0.4_7-jdk-alpine (Linux x86_64 isolated JVM container + HSQLDB/JDBC in-memory verification fixture + Apache HttpComponents 4.5.14 + Zero External Egress)."
-                          : `xtrike-isolated-verification-worker:v6.2.0 (${primaryLang} ephemeral sandbox container with zero external network egress).`;
+                      const runtimeSpecificLabel = `Context-exact ${primaryLang} remediation diffs preserve target method signatures, database schemas, and variable bindings.`;
+
+                      const sandboxEnvLabel = hasRealWorkers
+                        ? `${buildSummary.workerId || "worker"} · ${buildSummary.toolchainVersion || primaryLang} · ${buildSummary.workerImageDigest || "subprocess"}`
+                        : "NOT_EXECUTED (STATIC_ONLY mode — no container or subprocess worker provisioned)";
+
+                      const fmtStageTelemetry = (st: typeof stageSummary.PRE_PATCH_BUILD, fallbackLabel?: string) => {
+                        if (st.executionOrigin === "NOT_EXECUTED") {
+                          return `NOT_RUN (0.00s)`;
+                        }
+                        return `${st.outcome} (${(st.durationMs / 1000).toFixed(3)}s · exit=${st.exitCode} · job=${st.jobId || fallbackLabel || "wrk"} · sha256=${(st.artifactSha256 || "").slice(0, 12)})`;
+                      };
 
                       return (
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 10, marginBottom: 10 }}>
@@ -2713,7 +2867,7 @@ export default function ReportEnginePage() {
                               <div><strong>$ git rev-parse HEAD:</strong> {fullCommitSha}</div>
                               <div><strong>$ git status --porcelain:</strong> clean working tree (0 uncommitted diffs)</div>
                               <div><strong>Coverage Accounting:</strong> Parsed Source Files: <strong>{parsedSourceFiles}</strong> · Parser Failures: <strong>0</strong> · LoC Analyzed: <strong>{analyzedLoc.toLocaleString()}</strong> · Detected Categories: <strong>{uniqueCwesDetected || "None"}</strong></div>
-                              <div><strong>Parser &amp; Ruleset:</strong> {parserLabel} · 400 Plugins Loaded ({riskWorksheet.primaryFindingsCount} Actionable Primary Repository Findings · 0 Mitigated Controls in Primary Population)</div>
+                              <div><strong>Parser &amp; Ruleset:</strong> {parserLabel} · 400 Plugins Loaded ({riskWorksheet.primaryFindingsCount} Actionable Primary Repository Findings · {canonicalStats.mitigatedByGuard} Mitigated Controls Excluded)</div>
                             </div>
                           </div>
 
@@ -2722,10 +2876,10 @@ export default function ReportEnginePage() {
                               {buildHeaderLabel} (XTRIKE-AUDIT-002)
                             </div>
                             <div style={{ fontFamily: "monospace", fontSize: 9.0, color: "#334155", lineHeight: 1.45 }}>
-                              <div><strong>Build Command:</strong> <code>{buildCmdLabel}</code></div>
-                              <div><strong>Contract &amp; Runtime Fidelity:</strong> {runtimeSpecificLabel}</div>
-                              <div><strong>Sandbox Environment:</strong> <code>{sandboxEnvLabel}</code></div>
-                              <div><strong>{durNum.toFixed(2)}s Stage Breakdown:</strong> 1. Git/SHA-256 Lock (<code>{s1}s</code>) → 2. AST &amp; 400-Plugin Sweep (<code>{s2}s</code>) → 3. Harness &amp; Pre-Patch Build (<code>{s3}s</code>) → 4. Pre-Patch Sandbox Repro (<code>{s4}s</code>) → 5. Patch Build (<code>{s5}s</code>) → 6. Sec/Func Regression (<code>{s6}s</code>) → 7. Ed25519 &amp; Reconciliation (<code>{s7}s</code>) = <strong>{durNum.toFixed(2)}s</strong>.</div>
+                              <div><strong>Executed Worker Command:</strong> <code>{buildCmdLabel}</code></div>
+                              <div><strong>Patch Fidelity:</strong> {runtimeSpecificLabel}</div>
+                              <div><strong>Execution Worker:</strong> <code>{sandboxEnvLabel}</code></div>
+                              <div><strong>Execution Telemetry (measured worker events only):</strong> Static analysis wall-clock: <code>{durNum > 0 ? `${durNum.toFixed(2)}s` : "not recorded"}</code> · Pre-patch build: <code>{fmtStageTelemetry(stageSummary.PRE_PATCH_BUILD)}</code> · Pre-patch runtime repro: <code>{fmtStageTelemetry(stageSummary.PRE_PATCH_RUNTIME_REPRO)}</code> · Patch build: <code>{fmtStageTelemetry(stageSummary.PATCH_BUILD)}</code> · Security regression: <code>{fmtStageTelemetry(stageSummary.SECURITY_REGRESSION)}</code> · Functional regression: <code>{fmtStageTelemetry(stageSummary.FUNCTIONAL_REGRESSION)}</code>.</div>
                             </div>
                           </div>
                         </div>
@@ -2816,7 +2970,6 @@ export default function ReportEnginePage() {
                       </div>
                     </div>
                   </div>
-                </div>
 
               </div>
 
@@ -3344,7 +3497,7 @@ export default function ReportEnginePage() {
            * SECTION 2: 7-STATE TYPED PROOF MODEL SCORECARD (AT-01 / AT-PROOF-06)
            * ================================================================= */}
           {includeValidationScorecard && (
-            <section className="print-avoid-break" style={{ marginBottom: 32 }}>
+            <section style={{ marginBottom: 32 }}>
               <div
                 style={{
                   borderBottom: "1px solid #ddd3c2",
@@ -3571,7 +3724,7 @@ export default function ReportEnginePage() {
            * SECTION 3: 9-PLUGIN MULTI-STANDARD & OFFENSIVE TTP MATRIX
            * ================================================================= */}
           {includePluginMatrix && (
-            <section className="print-avoid-break" style={{ marginBottom: 32 }}>
+            <section style={{ marginBottom: 32 }}>
               <div
                 style={{
                   borderBottom: "1px solid #ddd3c2",
@@ -3772,7 +3925,6 @@ export default function ReportEnginePage() {
                         </div>
                       )}
                     <div
-                      className="print-avoid-break"
                       style={{
                         border: isSyntheticHypothesis ? "1.5px dashed #c8b698" : "1px solid #ddd3c2",
                         borderRadius: 12,
@@ -4655,7 +4807,6 @@ export default function ReportEnginePage() {
            * ================================================================= */}
           {includeSignOff && (
             <section
-              className="print-avoid-break"
               style={{
                 borderTop: "2px solid #1f1b18",
                 paddingTop: 22,
@@ -4794,8 +4945,9 @@ export default function ReportEnginePage() {
                   </div>
                 </div>
 
-                {/* XTRIKE v5.4 18-Test Automated Release Acceptance Matrix (AT-V53-01 .. AT-V53-18) */}
-                <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "#fbf8f3", border: "1.5px solid #8b4528", fontSize: 10.2 }}>
+                {/* XTRIKE v5.4 18-Test Automated Release Acceptance Matrix (Legacy screen-only view when toggled) */}
+                {showLegacyMatrices && (
+                <div className="no-print" style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "#fbf8f3", border: "1.5px solid #8b4528", fontSize: 10.2 }}>
                   <div style={{ fontWeight: 900, color: "#8b4528", textTransform: "uppercase", marginBottom: 6 }}>
                     XTRIKE SAST Desk v5.4 — 18-Test Automated Release Acceptance Suite (AT-V53-01 .. AT-V53-18 · {v53Acceptance18.filter((t) => t.status !== "FAIL" && t.status !== "NOT_RUN").length}/{v53Acceptance18.length} Verified [Runtime / Static / Calibrated Rule] · 10/10 Fail-Closed Tamper Tests Passed)
                   </div>
@@ -4823,6 +4975,7 @@ export default function ReportEnginePage() {
                     })}
                   </div>
                 </div>
+                )}
               </div>
 
               <p style={{ fontSize: 12, color: "#4a4239", lineHeight: 1.55, marginBottom: 18 }}>

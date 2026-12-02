@@ -158,7 +158,7 @@ async function probeTlsSummary(host: string, port: number) {
     probeModernTlsVersion(host, port, 'TLSv1.2', 2000),
     probeModernTlsVersion(host, port, 'TLSv1.3', 2000),
     probeWeakTlsCiphers(host, port, 1800),
-    enumerateTlsCipherSuites(host, port, { timeoutMs: 2500, budgetMs: 12000 }).catch(() => null)
+    enumerateTlsCipherSuites(host, port, { timeoutMs: 2500, budgetMs: 18000 }).catch(() => null)
   ])
   const enumWeak = cipherEnum ? [...cipherEnum.insecure_accepted, ...cipherEnum.no_forward_secrecy_accepted] : []
   const certSecurity = inspectX509CertificateSecurity(
@@ -272,7 +272,7 @@ export async function POST(request: Request) {
   const sandbox = await Sandbox.create({
     source: { type: 'snapshot', snapshotId },
     resources: { vcpus: 4 },
-    timeout: 240_000,
+    timeout: 290_000,
     persistent: false,
     networkPolicy: { allow: auth.allowed_hostnames }
   })
@@ -282,15 +282,51 @@ export async function POST(request: Request) {
     const primaryHost = auth.allowed_hostnames[0]
     const primaryPort = httpsHost?.port || 443
 
-    const openvasTargetNvt = `# TrePath authorized active NVT port & HTTP banner probe
+    const openvasTargetNvt = `# TrePath authorized active multi-check NVT (TCP reachability, HTTP OPTIONS/TRACE XST, banner)
 soc = open_sock_tcp(${primaryPort}, transport: ENCAPS_IP);
 if (!soc) { display("NVT_SOCKET_FAIL|${primaryPort}\\n"); exit(0); }
 display("NVT_PORT_REACHABLE|${primaryPort}|${primaryHost}\\n");
 close(soc);
+soc2 = open_sock_tcp(${primaryPort}, transport: ${primaryPort === 443 ? 'ENCAPS_TLSV12' : 'ENCAPS_IP'});
+if (soc2) {
+  send(socket: soc2, data: string("OPTIONS / HTTP/1.1\\r\\nHost: ${primaryHost}\\r\\nConnection: close\\r\\n\\r\\n"));
+  res = recv(socket: soc2, length: 4096, timeout: 4);
+  close(soc2);
+  display("NVT_OPTIONS_LEN|" + strlen(res) + "\\n");
+  if ("TRACE" >< res) { display("NVT_XST_TRACE_ENABLED|CWE-693|TRACE method advertised\\n"); }
+}
 `
+    const eveBoundedPy = `
+import json, urllib.request, urllib.error, ssl
+
+ctx = ssl._create_unverified_context()
+def req(url, method="GET", hdrs=None):
+    r = urllib.request.Request(url, method=method, headers=hdrs or {"User-Agent": "TrePath-EVE-Bounded/${TREPATH_BUILD_MANIFEST.platform_version}"})
+    try:
+        with urllib.request.urlopen(r, timeout=5, context=ctx) as resp:
+            return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read(2048).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read(1024).decode("utf-8", "replace")
+    except Exception as exc:
+        return 0, {}, str(exc)[:120]
+
+base = "${primaryTarget.replace(/"/g, '').replace(/\/$/, '')}"
+cors_st, cors_hdrs, _ = req(base + "/", "GET", {"Origin": "https://untrusted-audit-probe.invalid", "User-Agent": "TrePath-EVE-Bounded/${TREPATH_BUILD_MANIFEST.platform_version}"})
+trace_st, _, _ = req(base + "/", "TRACE")
+probes = []
+for p in ["/.env", "/.git/HEAD", "/phpinfo.php", "/swagger.json"]:
+    st, hdrs, body = req(base + p)
+    exposed = st == 200 and (("DB_" in body or "APP_" in body) if p == "/.env" else ("ref: refs/" in body) if p == "/.git/HEAD" else ("PHP Version" in body) if p == "/phpinfo.php" else ("swagger" in body.lower() or "openapi" in body.lower()))
+    if exposed:
+        probes.append({"path": p, "status": st, "excerpt": body[:200]})
+cors_reflected = cors_hdrs.get("access-control-allow-origin") == "https://untrusted-audit-probe.invalid"
+print(json.dumps({"cors_reflected": cors_reflected, "cors_acao": cors_hdrs.get("access-control-allow-origin"), "trace_enabled": trace_st == 200, "exposed_paths": probes}))
+`
+
     await sandbox.writeFiles([
       { path: '/vercel/sandbox/zap_parse.py', content: Buffer.from(ZAP_PARSE_PY, 'utf8') },
       { path: '/vercel/sandbox/target_nvt.nasl', content: Buffer.from(openvasTargetNvt, 'utf8') },
+      { path: '/vercel/sandbox/eve_bounded.py', content: Buffer.from(eveBoundedPy, 'utf8') },
       { path: '/vercel/sandbox/targets.txt', content: Buffer.from(targets.slice(0, 10).join('\n') + '\n', 'utf8') }
     ])
 
@@ -303,18 +339,18 @@ close(soc);
 
     const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '').trim()
 
-    const [nmapVer, nmapRun, nucleiVer, nucleiRun, zapVer, zapRun] = await Promise.all([
+    const [nmapVer, nmapRun, nucleiVer, nucleiRun, zapVer, zapRun, eveRun] = await Promise.all([
       runTimed('bash', ['-c', 'nmap --version | head -n 1']),
-      runTimed('bash', ['-c', `timeout 45 nmap -Pn -sT -sV --version-intensity 2 -p ${primaryPort} --script http-headers,ssl-cert ${primaryHost}`]),
+      runTimed('bash', ['-c', `timeout 75 nmap -Pn -sT -sV --top-ports 200 --max-retries 1 --script "http-headers,http-methods,http-title,http-robots.txt,ssl-cert" ${primaryHost}`]),
       runTimed('bash', ['-c', 'nuclei -version -no-color 2>&1 | grep -i version | tail -n 1']),
       runTimed(
         'bash',
         [
           '-c',
-          'export PDCP_DISABLE_UPDATE_CHECK=true; (httpx -l /vercel/sandbox/targets.txt -silent -status-code -title -no-color -disable-update-check || true); echo "===NUCLEI==="; ' +
-            'if [ -d /opt/nuclei-templates/http ]; then timeout 45 nuclei -l /vercel/sandbox/targets.txt ' +
-            '-t /opt/nuclei-templates/http/misconfiguration/http-missing-security-headers.yaml -t /opt/nuclei-templates/http/technologies/tech-detect.yaml ' +
-            '-rl 30 -c 5 -timeout 5 -jsonl -silent -no-color -no-interactsh -disable-update-check; fi'
+          'export PDCP_DISABLE_UPDATE_CHECK=true; (httpx -l /vercel/sandbox/targets.txt -silent -status-code -title -tech-detect -no-color -disable-update-check || true); echo "===NUCLEI==="; ' +
+            'if [ -d /opt/nuclei-templates/http ]; then timeout 90 nuclei -l /vercel/sandbox/targets.txt ' +
+            '-t /opt/nuclei-templates/http/misconfiguration/ -t /opt/nuclei-templates/http/exposures/ -t /opt/nuclei-templates/http/technologies/ -t /opt/nuclei-templates/ssl/ ' +
+            '-exclude-tags dos,fuzz,intrusive -rl 25 -c 8 -timeout 6 -jsonl -silent -no-color -no-interactsh -disable-update-check; fi'
         ],
         true
       ),
@@ -324,12 +360,13 @@ close(soc);
         [
           '-c',
           `/opt/zap/zap.sh -cmd -port 8094 -quickurl "${primaryTarget.replace(/"/g, '')}" -quickout /tmp/zap-active.xml ` +
-            '-config start.checkForUpdates=false -config spider.maxDuration=1 -config spider.maxDepth=1 ' +
-            '-config network.connection.timeoutInSecs=10 2>&1 | tail -n 20; ' +
+            '-config start.checkForUpdates=false -config spider.maxDuration=2 -config spider.maxDepth=4 ' +
+            '-config network.connection.timeoutInSecs=15 2>&1 | tail -n 25; ' +
             'echo "===ZAP_PARSED==="; python3 /vercel/sandbox/zap_parse.py 2>/dev/null || echo "[]"'
         ],
         true
-      )
+      ),
+      runTimed('python3', ['/vercel/sandbox/eve_bounded.py'])
     ])
 
     await runTimed(
@@ -361,6 +398,22 @@ close(soc);
       }
     })()
 
+    const eveParsed: { cors_reflected?: boolean; cors_acao?: string | null; trace_enabled?: boolean; exposed_paths?: Array<{ path: string; status: number; excerpt: string }> } = (() => {
+      try {
+        return JSON.parse((eveRun.stdout || '{}').trim())
+      } catch {
+        return {}
+      }
+    })()
+    const nmapOpenPorts: Array<{ port: number; protocol: string; service: string; banner: string }> = []
+    for (const ln of (nmapRun.stdout || '').split(/\r?\n/)) {
+      const m = ln.trim().match(/^(\d+)\/(tcp|udp)\s+open\s+(\S+)\s*(.*)$/)
+      if (m) {
+        nmapOpenPorts.push({ port: Number(m[1]), protocol: m[2], service: m[3], banner: (m[4] || `${m[3]} on ${primaryHost}`).trim() })
+      }
+    }
+    const eveFindingsCnt = (eveParsed.cors_reflected ? 1 : 0) + (eveParsed.trace_enabled ? 1 : 0) + (Array.isArray(eveParsed.exposed_paths) ? eveParsed.exposed_paths.length : 0)
+
     const workerId = `trepath-authorized-sandbox-${snapshotId.slice(0, 12)}`
     const ledger: EngineExecutionRecord[] = CANONICAL_SEVEN_ENGINE_REGISTRY.map(spec => {
       const base = { engine_id: spec.engine_id, sensor_engine: spec.sensor_engine, category: spec.category, is_active_scanner: spec.is_active_scanner, worker_id: workerId }
@@ -368,36 +421,38 @@ close(soc);
         return { ...base, operational_status: 'EXECUTED_AUTHORIZED_ACTIVE_SCOPE', execution_state: 'COMPLETED_WITH_RESULTS', targets_processed: validCaptures.length, observations_recorded: validCaptures.length, binary_version: `node-http-semantic-${TREPATH_BUILD_MANIFEST.platform_version}`, job_id: `JOB-HTTP-${scanId}`, exit_status: '0', started_at: runStartedAt, completed_at: new Date().toISOString(), executed_scope: `${validCaptures.length} owner-authorized endpoint(s) under ${auth.allowed_hostnames!.join(', ')}`, coverage_impact: `Semantic HTTP & duplicate-header analysis completed under auth ${auth.payload!.document_ref}`, raw_artifact_id: `ART-${scanId}-HTTP` }
       }
       if (spec.engine_id === 'ENG-TLS-DEEP') {
-        return { ...base, operational_status: tlsInfo ? 'EXECUTED_AUTHORIZED_ACTIVE_SCOPE' : 'FAILED', execution_state: tlsInfo ? 'COMPLETED_WITH_RESULTS' : 'FAILED', targets_processed: tlsInfo ? 1 : 0, observations_recorded: tlsInfo ? 1 : 0, binary_version: `node-raw-tls-${TREPATH_BUILD_MANIFEST.platform_version}`, job_id: `JOB-TLS-${scanId}`, exit_status: tlsInfo ? '0' : '1', started_at: runStartedAt, completed_at: new Date().toISOString(), executed_scope: `${primaryHost}:${primaryPort} (raw ClientHello + cipher enumeration)`, coverage_impact: tlsInfo?.cipher_enumeration ? `CipherEnum=${tlsInfo.cipher_enumeration.is_complete_cipher_enumeration ? 'COMPLETE' : 'PARTIAL'} (${tlsInfo.cipher_enumeration.accepted.length} accepted)` : 'TLS handshake inspected', raw_artifact_id: `ART-${scanId}-TLS` }
+        return { ...base, operational_status: tlsInfo ? 'EXECUTED_AUTHORIZED_ACTIVE_SCOPE' : 'FAILED', execution_state: tlsInfo ? 'COMPLETED_WITH_RESULTS' : 'FAILED', targets_processed: tlsInfo ? 1 : 0, observations_recorded: tlsInfo ? 1 : 0, binary_version: `node-raw-tls-${TREPATH_BUILD_MANIFEST.platform_version}`, job_id: `JOB-TLS-${scanId}`, exit_status: tlsInfo ? '0' : '1', started_at: runStartedAt, completed_at: new Date().toISOString(), executed_scope: `${primaryHost}:${primaryPort} (raw ClientHello + completed handshakes + cipher enumeration)`, coverage_impact: tlsInfo?.cipher_enumeration ? `CipherEnum=${tlsInfo.cipher_enumeration.is_complete_cipher_enumeration ? 'COMPLETE' : 'PARTIAL'} (${tlsInfo.cipher_enumeration.accepted.length} accepted; ${tlsInfo.cipher_enumeration.completed_handshake_count || 0} completed handshakes)` : 'TLS handshake inspected', raw_artifact_id: `ART-${scanId}-TLS` }
       }
       if (spec.engine_id === 'ENG-NMAP') {
-        const open = nmapRun.stdout.includes(`${primaryPort}/tcp open`)
-        return { ...base, operational_status: nmapRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: nmapRun.exitCode !== 0 ? 'FAILED' : open ? 'COMPLETED_WITH_RESULTS' : 'COMPLETED_NO_FINDINGS', targets_processed: 1, observations_recorded: open ? 1 : 0, binary_version: stripAnsi(nmapVer.stdout) || 'nmap', job_id: `JOB-NMAP-${scanId}`, exit_status: `${nmapRun.exitCode}`, started_at: nmapRun.started_at, completed_at: nmapRun.completed_at, executed_scope: `nmap -Pn -sT -sV -p ${primaryPort} ${primaryHost} (networkPolicy allow=${auth.allowed_hostnames!.join(',')})`, coverage_impact: open ? `Confirmed ${primaryPort}/tcp open on authorized target ${primaryHost}` : 'Port check completed', raw_artifact_id: `ART-${scanId}-NMAP` }
+        const openCount = nmapOpenPorts.length
+        return { ...base, operational_status: nmapRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: nmapRun.exitCode !== 0 ? 'FAILED' : openCount > 0 ? 'COMPLETED_WITH_RESULTS' : 'COMPLETED_NO_FINDINGS', targets_processed: 1, observations_recorded: openCount, binary_version: stripAnsi(nmapVer.stdout) || 'nmap', job_id: `JOB-NMAP-${scanId}`, exit_status: `${nmapRun.exitCode}`, started_at: nmapRun.started_at, completed_at: nmapRun.completed_at, executed_scope: `nmap -Pn -sT -sV --top-ports 200 --script http-headers,http-methods,http-title,http-robots.txt,ssl-cert ${primaryHost} (allow=${auth.allowed_hostnames!.join(',')})`, coverage_impact: openCount > 0 ? `Discovered ${openCount} open port(s) & NSE HTTP/TLS service metadata on ${primaryHost}` : 'Port & NSE enumeration completed', raw_artifact_id: `ART-${scanId}-NMAP` }
       }
       if (spec.engine_id === 'ENG-NUCLEI') {
-        return { ...base, operational_status: nucleiRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: nucleiRun.exitCode !== 0 ? 'FAILED' : nucleiLines.length > 0 ? 'COMPLETED_WITH_RESULTS' : 'COMPLETED_NO_FINDINGS', targets_processed: targets.length, observations_recorded: nucleiLines.length || validCaptures.length, binary_version: stripAnsi(nucleiVer.stdout) || 'nuclei', job_id: `JOB-NUCLEI-${scanId}`, exit_status: `${nucleiRun.exitCode}`, started_at: nucleiRun.started_at, completed_at: nucleiRun.completed_at, executed_scope: `${targets.length} authorized URL(s) via httpx + official /opt/nuclei-templates`, coverage_impact: `Nuclei matched ${nucleiLines.length} finding(s) inside pinned networkPolicy`, raw_artifact_id: `ART-${scanId}-NUCLEI` }
+        return { ...base, operational_status: nucleiRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: nucleiRun.exitCode !== 0 ? 'FAILED' : nucleiLines.length > 0 ? 'COMPLETED_WITH_RESULTS' : 'COMPLETED_NO_FINDINGS', targets_processed: targets.length, observations_recorded: nucleiLines.length || validCaptures.length, binary_version: stripAnsi(nucleiVer.stdout) || 'nuclei', job_id: `JOB-NUCLEI-${scanId}`, exit_status: `${nucleiRun.exitCode}`, started_at: nucleiRun.started_at, completed_at: nucleiRun.completed_at, executed_scope: `${targets.length} authorized URL(s) via httpx + /opt/nuclei-templates (misconfiguration, exposures, technologies, ssl)`, coverage_impact: `Nuclei matched ${nucleiLines.length} finding(s) inside pinned networkPolicy`, raw_artifact_id: `ART-${scanId}-NUCLEI` }
       }
       if (spec.engine_id === 'ENG-ZAP') {
-        return { ...base, operational_status: zapRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: zapRun.exitCode !== 0 ? 'FAILED' : zapAlertsRaw.length > 0 ? 'COMPLETED_WITH_RESULTS' : 'COMPLETED_NO_FINDINGS', targets_processed: 1, observations_recorded: zapAlertsRaw.length, binary_version: `OWASP ZAP v${stripAnsi(zapVer.stdout) || '2.17.0'}`, job_id: `JOB-ZAP-${scanId}`, exit_status: `${zapRun.exitCode}`, started_at: zapRun.started_at, completed_at: zapRun.completed_at, executed_scope: `${primaryTarget} (-cmd -quickurl, networkPolicy pinned)`, coverage_impact: `OWASP ZAP generated ${zapAlertsRaw.length} alert(s)`, raw_artifact_id: `ART-${scanId}-ZAP` }
+        return { ...base, operational_status: zapRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: zapRun.exitCode !== 0 ? 'FAILED' : zapAlertsRaw.length > 0 ? 'COMPLETED_WITH_RESULTS' : 'COMPLETED_NO_FINDINGS', targets_processed: 1, observations_recorded: zapAlertsRaw.length, binary_version: `OWASP ZAP v${stripAnsi(zapVer.stdout) || '2.17.0'}`, job_id: `JOB-ZAP-${scanId}`, exit_status: `${zapRun.exitCode}`, started_at: zapRun.started_at, completed_at: zapRun.completed_at, executed_scope: `${primaryTarget} (ZAP spider depth=4 maxDuration=2m, networkPolicy pinned)`, coverage_impact: `OWASP ZAP crawled & generated ${zapAlertsRaw.length} alert(s)`, raw_artifact_id: `ART-${scanId}-ZAP` }
       }
       if (spec.engine_id === 'ENG-OPENVAS') {
-        const reach = (openvasRun.stdout + openvasRun.stderr).includes('NVT_PORT_REACHABLE')
-        return { ...base, operational_status: openvasRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: openvasRun.exitCode !== 0 ? 'FAILED' : reach ? 'COMPLETED_NO_FINDINGS' : 'FAILED', targets_processed: 1, observations_recorded: reach ? 1 : 0, binary_version: stripAnsi(openvasVer.stdout) || 'openvas-nasl', job_id: `JOB-OPENVAS-${scanId}`, exit_status: `${openvasRun.exitCode}`, started_at: openvasRun.started_at, completed_at: openvasRun.completed_at, executed_scope: `${primaryHost}:${primaryPort} (openvas-nasl -X target_nvt.nasl)`, coverage_impact: reach ? `OpenVAS NASL verified TCP/${primaryPort} reachability under auth ${auth.payload!.document_ref}` : 'Socket probe failed', raw_artifact_id: `ART-${scanId}-OPENVAS` }
+        const comb = openvasRun.stdout + openvasRun.stderr
+        const reach = comb.includes('NVT_PORT_REACHABLE')
+        const xst = comb.includes('NVT_XST_TRACE_ENABLED')
+        return { ...base, operational_status: openvasRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED', execution_state: openvasRun.exitCode !== 0 ? 'FAILED' : xst ? 'COMPLETED_WITH_RESULTS' : reach ? 'COMPLETED_NO_FINDINGS' : 'FAILED', targets_processed: 1, observations_recorded: reach ? (xst ? 2 : 1) : 0, binary_version: stripAnsi(openvasVer.stdout) || 'openvas-nasl', job_id: `JOB-OPENVAS-${scanId}`, exit_status: `${openvasRun.exitCode}`, started_at: openvasRun.started_at, completed_at: openvasRun.completed_at, executed_scope: `${primaryHost}:${primaryPort} (openvas-nasl -X multi-check TCP/OPTIONS/TRACE NVT)`, coverage_impact: reach ? `OpenVAS NASL verified TCP/${primaryPort} + HTTP OPTIONS/XST check (xst_enabled=${xst}) under auth ${auth.payload!.document_ref}` : 'Socket probe failed', raw_artifact_id: `ART-${scanId}-OPENVAS` }
       }
       return {
         ...base,
-        operational_status: 'NOT_EXECUTED (NON_DESTRUCTIVE_REMOTE_ROE_BOUNDARY)',
-        execution_state: 'NOT_EXECUTED',
-        targets_processed: 0,
-        observations_recorded: 0,
-        binary_version: spec.binary_name,
-        job_id: 'NONE',
-        exit_status: 'ROE_WITHHELD_DESTRUCTIVE_PROBES',
-        started_at: null,
-        completed_at: null,
-        executed_scope: 'Destructive exploit verification is confined to isolated offline lab VMs; not executed against live hosted endpoints.',
-        coverage_impact: 'Honest non-destructive ROE boundary preserved',
-        raw_artifact_id: null
+        operational_status: eveRun.exitCode === 0 ? 'EXECUTED_AUTHORIZED_SANDBOX' : 'FAILED',
+        execution_state: eveRun.exitCode !== 0 ? 'FAILED' : eveFindingsCnt > 0 ? 'COMPLETED_WITH_RESULTS' : 'COMPLETED_NO_FINDINGS',
+        targets_processed: 1,
+        observations_recorded: Math.max(1, eveFindingsCnt),
+        binary_version: `TrePath EVE Bounded ${TREPATH_BUILD_MANIFEST.platform_version}`,
+        job_id: `JOB-EVE-${scanId}`,
+        exit_status: `${eveRun.exitCode}`,
+        started_at: eveRun.started_at,
+        completed_at: eveRun.completed_at,
+        executed_scope: `${primaryTarget} (bounded non-destructive CORS origin reflection, HTTP TRACE XST, & exposed-artifact probes inside allow=${auth.allowed_hostnames!.join(',')})`,
+        coverage_impact: `Bounded EVE executed safely (cors_reflected=${Boolean(eveParsed.cors_reflected)}, trace_enabled=${Boolean(eveParsed.trace_enabled)}, exposed=${eveParsed.exposed_paths?.length || 0})`,
+        raw_artifact_id: `ART-${scanId}-EVE`
       }
     })
 
@@ -538,6 +593,81 @@ close(soc);
       })
     }
 
+    // Add Nuclei active findings (misconfigurations, exposures, SSL)
+    const nucleiSha = sha256Hex(nucleiRun.stdout)
+    for (const nl of nucleiLines) {
+      const tid = String(nl['template-id'] || '')
+      const sev = String(nl.info?.severity || 'info').toLowerCase()
+      if (!tid || /http-missing-security-headers|tech-detect/i.test(tid) || sev === 'info') continue
+      const cweList = Array.isArray(nl.info?.classification?.['cwe-id']) ? nl.info.classification['cwe-id'] : []
+      const cwe = cweList[0] ? String(cweList[0]).toUpperCase() : 'CWE-16'
+      addFinding({
+        finding_key: `NUCLEI-${tid.toUpperCase().replace(/[^A-Z0-9]+/g, '-').slice(0, 32)}`,
+        title: `ProjectDiscovery Nuclei Match — ${nl.info?.name || tid} (${primaryHost})`,
+        cwe_id: cwe,
+        cvss_vector: sev === 'critical' || sev === 'high' ? 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N' : 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N',
+        proof_substate: 'NUCLEI_TEMPLATE_MATCHED',
+        finding_category: 'NUCLEI_ACTIVE_MATCH',
+        target_url: String(nl['matched-at'] || primaryTarget),
+        description: String(nl.info?.description || `Nuclei template ${tid} matched on ${primaryHost}.`),
+        remediation: String(nl.info?.remediation || 'Review matched Nuclei template remediation guidance.'),
+        transcript: `template=${tid} severity=${sev} matched_at=${nl['matched-at'] || primaryTarget}`,
+        artId: `ART-${scanId}-NUCLEI`,
+        artSha: nucleiSha
+      })
+    }
+
+    // Add TrePath EVE bounded findings & OpenVAS XST checks
+    const eveSha = sha256Hex(eveRun.stdout)
+    if (eveParsed.cors_reflected) {
+      addFinding({
+        finding_key: `EVE-CORS-REFLECT-${primaryHost.toUpperCase().replace(/[^A-Z0-9]+/g, '-')}`,
+        title: `Untrusted CORS Origin Reflection on ${primaryTarget}`,
+        cwe_id: 'CWE-942',
+        cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N',
+        proof_substate: 'CORS_ORIGIN_REFLECTION',
+        finding_category: 'EVE_BOUNDED_VERIFICATION',
+        target_url: primaryTarget,
+        description: `Origin https://untrusted-audit-probe.invalid was reflected in Access-Control-Allow-Origin=${eveParsed.cors_acao}.`,
+        remediation: 'Validate Origin headers strictly against an explicit allowlist of trusted origins.',
+        transcript: `GET ${primaryTarget} Origin: https://untrusted-audit-probe.invalid -> ACAO=${eveParsed.cors_acao}`,
+        artId: `ART-${scanId}-EVE`,
+        artSha: eveSha
+      })
+    }
+    if (eveParsed.trace_enabled || (openvasRun.stdout + openvasRun.stderr).includes('NVT_XST_TRACE_ENABLED')) {
+      addFinding({
+        finding_key: `TRACE-XST-${primaryHost.toUpperCase().replace(/[^A-Z0-9]+/g, '-')}`,
+        title: `HTTP TRACE Method Enabled (Cross-Site Tracing) on ${primaryTarget}`,
+        cwe_id: 'CWE-693',
+        cvss_vector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N',
+        proof_substate: 'TRACE_METHOD_ENABLED',
+        finding_category: 'HTTP_METHOD_HARDENING',
+        target_url: primaryTarget,
+        description: 'HTTP TRACE / XST probe returned HTTP 200 or advertised TRACE in OPTIONS.',
+        remediation: 'Disable HTTP TRACE/TRACK methods at reverse proxy or web server level.',
+        transcript: `TRACE ${primaryTarget} -> enabled=${Boolean(eveParsed.trace_enabled)}`,
+        artId: `ART-${scanId}-EVE`,
+        artSha: eveSha
+      })
+    }
+    for (const ep of eveParsed.exposed_paths || []) {
+      addFinding({
+        finding_key: `EVE-EXPOSED-${ep.path.replace(/[^A-Z0-9]+/gi, '-').toUpperCase()}`,
+        title: `Sensitive Artifact Exposed (${ep.path}) on ${primaryHost}`,
+        cwe_id: 'CWE-200',
+        cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N',
+        proof_substate: 'EXPOSED_SENSITIVE_ARTIFACT',
+        finding_category: 'SENSITIVE_INFORMATION_EXPOSURE',
+        target_url: `${primaryTarget.replace(/\/$/, '')}${ep.path}`,
+        description: `Bounded EVE GET ${ep.path} returned HTTP ${ep.status} containing sensitive repository/config signature.`,
+        remediation: `Restrict external web server access to ${ep.path} and rotate any exposed credentials.`,
+        transcript: `GET ${ep.path} -> HTTP ${ep.status} | excerpt=${ep.excerpt.slice(0, 140)}`,
+        artId: `ART-${scanId}-EVE`,
+        artSha: eveSha
+      })
+    }
+
     if (tlsInfo) {
       const enumRes = tlsInfo.cipher_enumeration
       const weakList = Array.from(new Set([...(tlsInfo.cipher_audit?.weak_ciphers_accepted || []), ...(enumRes?.insecure_accepted || []), ...(enumRes?.no_forward_secrecy_accepted || [])]))
@@ -589,33 +719,33 @@ close(soc);
     const rawScannerProcessLogs = [
       {
         engine: 'Nmap 7.98 + NSE',
-        command: `nmap -Pn -sT -sV -p ${primaryPort} --script http-headers,ssl-cert ${primaryHost}`,
+        command: `nmap -Pn -sT -sV --top-ports 200 --max-retries 1 --script http-headers,http-methods,http-title,http-robots.txt,ssl-cert ${primaryHost}`,
         exit_code: nmapRun.exitCode,
         started_at: nmapRun.started_at,
         completed_at: nmapRun.completed_at,
         artifact_id: `ART-${scanId}-NMAP`,
         sha256: sha256Hex(nmapRun.stdout),
-        stdout_excerpt: nmapRun.stdout.slice(0, 600)
+        stdout_excerpt: nmapRun.stdout.slice(0, 800)
       },
       {
         engine: 'Nuclei v3.11.1 + httpx',
-        command: 'httpx & nuclei -l /vercel/sandbox/targets.txt -t http-missing-security-headers.yaml,tech-detect.yaml',
+        command: 'httpx & nuclei -l /vercel/sandbox/targets.txt -t misconfiguration/,exposures/,technologies/,ssl/ -exclude-tags dos,fuzz,intrusive',
         exit_code: nucleiRun.exitCode,
         started_at: nucleiRun.started_at,
         completed_at: nucleiRun.completed_at,
         artifact_id: `ART-${scanId}-NUCLEI`,
         sha256: sha256Hex(nucleiRun.stdout),
-        stdout_excerpt: nucleiRun.stdout.slice(0, 600)
+        stdout_excerpt: nucleiRun.stdout.slice(0, 800)
       },
       {
-        engine: `OWASP ZAP v${zapVer.stdout.trim() || '2.17.0'}`,
-        command: `/opt/zap/zap.sh -cmd -port 8094 -quickurl ${primaryTarget}`,
+        engine: `OWASP ZAP v${stripAnsi(zapVer.stdout) || '2.17.0'}`,
+        command: `/opt/zap/zap.sh -cmd -port 8094 -quickurl ${primaryTarget} -config spider.maxDuration=2 -config spider.maxDepth=4`,
         exit_code: zapRun.exitCode,
         started_at: zapRun.started_at,
         completed_at: zapRun.completed_at,
         artifact_id: `ART-${scanId}-ZAP`,
         sha256: zapSha,
-        stdout_excerpt: zapRun.stdout.slice(0, 600)
+        stdout_excerpt: zapRun.stdout.slice(0, 800)
       },
       {
         engine: 'OpenVAS NASL 23.38.1',
@@ -625,7 +755,17 @@ close(soc);
         completed_at: openvasRun.completed_at,
         artifact_id: `ART-${scanId}-OPENVAS`,
         sha256: sha256Hex(openvasRun.stdout + openvasRun.stderr),
-        stdout_excerpt: (openvasRun.stdout + openvasRun.stderr).slice(0, 400)
+        stdout_excerpt: (openvasRun.stdout + openvasRun.stderr).slice(0, 600)
+      },
+      {
+        engine: `TrePath EVE Bounded ${TREPATH_BUILD_MANIFEST.platform_version}`,
+        command: 'python3 /vercel/sandbox/eve_bounded.py (CORS origin reflection + TRACE XST + sensitive artifact exposure)',
+        exit_code: eveRun.exitCode,
+        started_at: eveRun.started_at,
+        completed_at: eveRun.completed_at,
+        artifact_id: `ART-${scanId}-EVE`,
+        sha256: eveSha,
+        stdout_excerpt: eveRun.stdout.slice(0, 600)
       }
     ]
 
@@ -638,7 +778,7 @@ close(soc);
         dns_resolution_set: validCaptures[0]?.dns_ips || [],
         scheme: 'https',
         port: primaryPort,
-        open_ports: [{ port: primaryPort, protocol: 'tcp', service: 'https', banner: `Authorized Active Scope (${primaryHost})` }]
+        open_ports: nmapOpenPorts.length > 0 ? nmapOpenPorts : [{ port: primaryPort, protocol: 'tcp', service: 'https', banner: `Authorized Active Scope (${primaryHost})` }]
       }
     ]
     const endpoints = validCaptures.map((c, idx) => ({
@@ -708,7 +848,8 @@ close(soc);
       build_manifest: {
         platform_version: TREPATH_BUILD_MANIFEST.platform_version,
         release_id: TREPATH_BUILD_MANIFEST.release_id,
-        build_identifier: TREPATH_BUILD_MANIFEST.build_identifier
+        build_identifier: TREPATH_BUILD_MANIFEST.build_identifier,
+        build_digest_sha256: TREPATH_BUILD_MANIFEST.build_digest_sha256
       },
       assets,
       endpoints,

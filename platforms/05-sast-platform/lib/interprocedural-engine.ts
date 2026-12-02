@@ -11,7 +11,7 @@
  *    Flows that need those are reported as NOT_ESTABLISHED, never as confirmed.
  */
 
-export type EngineLanguage = "python" | "js" | "java" | "csharp";
+export type EngineLanguage = "python" | "js" | "java" | "csharp" | "go";
 
 export type StepKind = "source" | "propagation" | "call" | "return" | "sink";
 export interface TraceStep {
@@ -53,11 +53,23 @@ export interface PathFeasibility {
   reason: string;
 }
 
+export interface InterproceduralAstStats {
+  filesParsed: number;
+  filesUnsupported: number;
+  functionsExtracted: number;
+  callEdgesResolved: number;
+  statementsParsed: number;
+  interproceduralPathsEvaluated: number;
+  feasiblePaths: number;
+  guardedPaths: number;
+}
+
 export interface InterproceduralResult {
   functions: FunctionInfo[];
   callEdges: { from: string; to: string; line: number }[];
   flows: TaintFlow[];
   unsupportedFiles: string[];
+  stats: InterproceduralAstStats;
 }
 
 /* ------------------------------------------------------------------ */
@@ -68,6 +80,7 @@ export function engineLanguageForPath(path: string): EngineLanguage | null {
   const p = path.toLowerCase();
   if (p.endsWith(".py")) return "python";
   if (p.endsWith(".cs")) return "csharp";
+  if (p.endsWith(".go")) return "go";
   if (/\.(java|kt)$/.test(p)) return "java";
   if (/\.(js|jsx|ts|tsx|mjs|cjs)$/.test(p)) return "js";
   return null;
@@ -98,6 +111,13 @@ const SOURCE_PATTERNS: Record<EngineLanguage, RegExp[]> = {
     /\bConsole\.ReadLine\s*\(/,
     /\bEnvironment\.GetCommandLineArgs\b/,
   ],
+  go: [
+    /\b(?:r|req|request)\.(?:URL\.Query|FormValue|PostFormValue|Header\.Get|Cookie|PathValue)\b/,
+    /\b(?:io|ioutil)\.ReadAll\s*\(\s*(?:r|req|request)\.Body\b/,
+    /\b(?:c|ctx)\.(?:Query|Param|PostForm|DefaultQuery|GetHeader)\b/,
+    /\bos\.(?:Args|Getenv)\b/,
+    /\bgetUserInput\s*\(/,
+  ],
 };
 
 const JAVA_SOURCE_ANNOTATIONS = /@(?:RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute)\b/;
@@ -113,16 +133,16 @@ interface SinkDef {
 }
 
 const SINKS: SinkDef[] = [
-  { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|query|queryForObject|queryForList|queryForMap|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
-  { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder)$|(?:^|\.)Process\.Start$/, args: [0, 1] },
-  { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string)$|(?:^|\.)Response\.Write$/, args: [0, 1] },
-  { cwe: "CWE-502", name: "Native deserialization", callee: /(?:^|\.)(?:loads?|unserialize|readObject|unsafe_load|Unmarshal)$|(?:^|\.)(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|formatter|bf|binaryFormatter)\.Deserialize$/i },
+  { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|query|queryForObject|queryForList|queryForMap|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar|Query|QueryRow|QueryContext|QueryRowContext|Exec|ExecContext|Raw|Where)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
+  { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder)$|(?:^|\.)(?:Process\.Start|exec\.Command|exec\.CommandContext)$/, args: [0, 1, 2] },
+  { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string|Fprintf|Fprint|Fprintln)$|(?:^|\.)(?:Response\.Write|template\.HTML|template\.JS|template\.URL)$/, args: [0, 1, 2] },
+  { cwe: "CWE-502", name: "Native deserialization", callee: /(?:^|\.)(?:loads?|unserialize|readObject|unsafe_load|Unmarshal|Decode)$|(?:^|\.)(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|formatter|bf|binaryFormatter)\.Deserialize$/i },
   { cwe: "CWE-611", name: "XML external entity parsing", callee: /(?:^|\.)(?:parse|fromstring|XML)$|(?:^|\.)XmlReader\.Create$/ },
   { cwe: "CWE-90", name: "LDAP directory query", callee: /(?:^|\.)(?:search|search_s)$/, args: [0, 1, 2] },
   { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode)$/, args: [0, 1] },
-  { cwe: "CWE-918", name: "Outbound HTTP request", callee: /(?:^|\.)(?:get|post|put|delete|head|request|urlopen|fetch|openConnection|openStream|GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|DeleteAsync|DownloadString|DownloadStringAsync|DownloadData|DownloadFile)$|(?:^|\.)(?:WebRequest|HttpWebRequest)\.Create$/ },
-  { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect)$/, args: [0, 1] },
-  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|readAllBytes|readAllLines|FileInputStream|FileOutputStream|FileReader|FileWriter|File)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/ },
+  { cwe: "CWE-918", name: "Outbound HTTP request", callee: /(?:^|\.)(?:get|post|put|delete|head|request|urlopen|fetch|openConnection|openStream|GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|DeleteAsync|DownloadString|DownloadStringAsync|DownloadData|DownloadFile|Get|Post|Head|NewRequest|NewRequestWithContext|Do)$|(?:^|\.)(?:WebRequest|HttpWebRequest)\.Create$/, args: [0, 1] },
+  { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect)$/, args: [0, 1, 2] },
+  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|readAllBytes|readAllLines|FileInputStream|FileOutputStream|FileReader|FileWriter|File|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
   { cwe: "CWE-94", name: "Dynamic code evaluation", callee: /(?:^|\.)(?:eval|Function|compile)$|(?:^|\.)CSharpScript\.(?:EvaluateAsync|RunAsync)$/ },
 ];
 
@@ -133,14 +153,22 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-78:system": /(?:^|\.)os\.system$/,
   "CWE-78:popen": /(?:^|\.)os\.popen$/,
   "CWE-78:exec": /(?:^|\.)(?:child_process\.exec|cp\.exec|Runtime\.getRuntime\(\)\.exec|r\.exec|runtime\.exec|exec)$/,
+  "CWE-78:Command": /^exec\.Command(?:Context)?$/,
+  "CWE-78:CommandContext": /^exec\.CommandContext$/,
   "CWE-79:println": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|PrintWriter)\.println$/,
   "CWE-79:print": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|PrintWriter)\.print$/,
   "CWE-79:write": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|res|response|document)\.write$/,
   "CWE-79:printf": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\))\.printf$/,
   "CWE-79:format": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\))\.format$/,
   "CWE-79:send": /(?:^|\.)(?:res|response)\.send$/,
+  "CWE-79:Fprintf": /^fmt\.Fprintf$/,
+  "CWE-79:Fprint": /^fmt\.Fprint$/,
+  "CWE-79:Fprintln": /^fmt\.Fprintln$/,
+  "CWE-79:HTML": /^template\.HTML$/,
   "CWE-502:load": /(?:^|\.)(?:pickle|cPickle|marshal|yaml|dill|jsonpickle)\.load$/,
   "CWE-502:loads": /(?:^|\.)(?:pickle|cPickle|marshal|dill|jsonpickle)\.loads$/,
+  "CWE-502:Unmarshal": /(?:^|\.)yaml\.Unmarshal$/,
+  "CWE-502:Decode": /(?:^|\.)gob\.NewDecoder/,
   "CWE-611:parse": /(?:^|\.)(?:builder|db|docBuilder|documentBuilder|saxParser|parser|xmlReader|etree|DocumentBuilder|SAXParser)\.parse$/i,
   "CWE-90:search": /(?:^|\.)(?:ctx|dirContext|initialDirContext|ldap|conn|connection)\.search$/i,
   "CWE-643:evaluate": /(?:^|\.)(?:xpath|xp|expr|xPathExpression)\.evaluate$/i,
@@ -150,17 +178,40 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-918:delete": /(?:^|\.)(?:requests|httpx|axios|session|client)\.delete$/,
   "CWE-918:head": /(?:^|\.)(?:requests|httpx|axios|session|client)\.head$/,
   "CWE-918:request": /(?:^|\.)(?:requests|httpx|axios|urllib\.request|session|client)\.request$/,
+  "CWE-918:Get": /^http\.Get$/,
+  "CWE-918:Post": /^http\.Post$/,
+  "CWE-918:Head": /^http\.Head$/,
+  "CWE-918:NewRequest": /^http\.NewRequest$/,
+  "CWE-918:NewRequestWithContext": /^http\.NewRequestWithContext$/,
+  "CWE-918:Do": /(?:^|\.)(?:client|httpClient)\.Do$/i,
   "CWE-601:redirect": /(?:^|\.)(?:res|response|ctx)\.redirect$/,
+  "CWE-601:Redirect": /^http\.Redirect$/,
   "CWE-89:query": /(?:^|\.)(?:db|cursor|conn|connection|pool|client|sequelize|knex|statement|stmt|jdbcTemplate)\.query$/i,
+  "CWE-89:Query": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.Query$/i,
+  "CWE-89:QueryRow": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.QueryRow$/i,
+  "CWE-89:QueryContext": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.QueryContext$/i,
+  "CWE-89:Exec": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.Exec$/i,
+  "CWE-89:ExecContext": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.ExecContext$/i,
   "CWE-89:raw": /(?:^|\.)(?:objects|manager|db|knex)\.raw$/i,
+  "CWE-89:Raw": /(?:^|\.)(?:db|gorm|tx)\.Raw$/i,
+  "CWE-89:Where": /(?:^|\.)(?:db|gorm|tx)\.Where$/i,
   "CWE-22:open": /^(?:open|io\.open|fs\.open)$/,
+  "CWE-22:Open": /^os\.Open$/,
+  "CWE-22:OpenFile": /^os\.OpenFile$/,
+  "CWE-22:ReadFile": /^(?:os|ioutil)\.ReadFile$/,
+  "CWE-22:WriteFile": /^(?:os|ioutil)\.WriteFile$/,
+  "CWE-22:Create": /^os\.Create$/,
+  "CWE-22:Remove": /^os\.Remove(?:All)?$/,
+  "CWE-22:Rename": /^os\.Rename$/,
+  "CWE-22:ServeFile": /^http\.ServeFile$/,
+  "CWE-22:OpenReader": /^zip\.OpenReader$/,
   "CWE-22:File": /^(?:new)?File$/,
   "CWE-94:compile": /^compile$/,
   "CWE-94:Function": /^(?:new)?Function$/,
 };
 
 const SANITIZER_CALLEES =
-  /^(?:int|float|bool|len|str\.isdigit|shlex\.quote|shlex\.join|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*)$/;
+  /^(?:int|float|bool|len|str\.isdigit|shlex\.quote|shlex\.join|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP)$/;
 
 const GUARD_NAME = /(?:valid|allow|whitelist|safe|sanitiz|authoriz|permit|check|verify|is_private|isprivate|ipaddress|startswith|startsWith|resolve|owner|tenant)/i;
 
@@ -463,6 +514,16 @@ function parseParams(
         names.push(name);
         source.push(false);
       }
+    } else if (lang === "go") {
+      const hasType = /\s/.test(p);
+      const beforeType = hasType ? p.replace(/\s+[^,\s]+$/, "").trim() : p;
+      for (const ident of beforeType.split(",")) {
+        const clean = ident.trim();
+        if (/^[A-Za-z_]\w*$/.test(clean) && clean !== "_") {
+          names.push(clean);
+          source.push(false);
+        }
+      }
     } else {
       if (p.startsWith("{") || p.startsWith("[")) {
         for (const id of identifiersIn(p)) {
@@ -606,6 +667,17 @@ function extractBraceLang(file: string, lines: string[], lang: EngineLanguage): 
             body: [`return ${m[3].replace(/;\s*$/, "")}`],
           });
         }
+      }
+    } else if (lang === "go") {
+      const goFnRe = /^\s*func\s+(?:\([^)]+\)\s*)?([A-Za-z_]\w*)\s*\(([^)]*)\)[^{]*\{/;
+      const gm = line.match(goFnRe);
+      if (gm && !KEYWORDS.has(gm[1])) {
+        candidates.push({
+          name: gm[1],
+          params: gm[2],
+          col: line.indexOf("{", line.indexOf(gm[0]) + gm[0].length - 1),
+          openLineIdx: i,
+        });
       }
     } else {
       const methodSigRe =
@@ -984,9 +1056,30 @@ class FunctionAnalyzer {
       return;
     }
 
+    // Go short variable / multi-return assignment: `a, err := expr` or `query := expr`
+    if (this.fn.language === "go") {
+      const goMulti = text.match(/^([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:=\s*(.+)$/);
+      if (goMulti) {
+        const [, lhsList, rhs] = goMulti;
+        if (finalPass) this.checkSinks(rhs, line);
+        const t = this.exprTaint(rhs, line);
+        for (const rawName of lhsList.split(",")) {
+          const vName = rawName.trim();
+          if (!vName || vName === "_") continue;
+          if (t.size) {
+            const existing = this.vars.get(vName);
+            const merged = existing ? new Map(existing) : emptyTaint();
+            mergeTaint(merged, withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
+            this.vars.set(vName, merged);
+          }
+        }
+        return;
+      }
+    }
+
     // assignment (not ==, !=, <=, >=, =>)
     m = text.match(
-      /^(?:(?:const|let|var|final|val)\s+)?(?:[\w<>\[\],.?\s]+\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\]<>.|, ]+)?\s*(?:[+\-*/%|&]?=)(?!=)\s*(.+)$/
+      /^(?:(?:const|let|var|final|val)\s+)?(?:[\w<>\[\],.?\s]+\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\]<>.|, ]+)?\s*(?::=|[+\-*/%|&]?=)(?!=)\s*(.+)$/
     );
     if (m && !KEYWORDS.has(m[1])) {
       const [, lhs, rhs] = m;
@@ -1232,35 +1325,54 @@ export function analyzeInterprocedural(
 ): InterproceduralResult {
   const functions: FunctionInfo[] = [];
   const unsupportedFiles: string[] = [];
+  let filesParsed = 0;
   for (const f of files) {
     const lang = engineLanguageForPath(f.path);
     if (!lang) {
       unsupportedFiles.push(f.path);
       continue;
     }
+    filesParsed++;
     functions.push(...extractFunctions(f.path, f.content, lang));
   }
 
   const index = new Map<string, FunctionInfo[]>();
   for (const fn of functions) {
     if (fn.name.startsWith("<anonymous")) continue;
-    index.set(fn.name, [...(index.get(fn.name) || []), fn]);
+    let bucket = index.get(fn.name);
+    if (!bucket) {
+      bucket = [];
+      index.set(fn.name, bucket);
+    }
+    bucket.push(fn);
   }
 
-  // Call edges (name-resolved)
+  // Call edges (name-resolved) + reverse callers map for worklist fixpoint speed on 1k-5k+ file repos
   const callEdges: { from: string; to: string; line: number }[] = [];
+  const callersOf = new Map<string, Set<string>>();
+  let statementsParsed = 0;
   for (const fn of functions) {
     const stmts = logicalStatements(fn.body, fn.bodyStartLine, fn.language);
+    statementsParsed += stmts.length;
     for (const st of stmts) {
       for (const call of findAllCalls(st.text)) {
         const bare = call.callee.split(".").pop() || call.callee;
         const targets = index.get(bare);
-        if (targets && targets.length) callEdges.push({ from: fn.id, to: (targets.find((t) => t.file === fn.file) ?? targets[0]).id, line: st.line });
+        if (targets && targets.length) {
+          const targetId = (targets.find((t) => t.file === fn.file) ?? targets[0]).id;
+          callEdges.push({ from: fn.id, to: targetId, line: st.line });
+          let rev = callersOf.get(targetId);
+          if (!rev) {
+            rev = new Set<string>();
+            callersOf.set(targetId, rev);
+          }
+          rev.add(fn.id);
+        }
       }
     }
   }
 
-  // Summaries to fixpoint (bounded)
+  // Summaries to fixpoint (bounded worklist propagation)
   const summaries = new Map<string, Summary>();
   const empty = (fn: FunctionInfo): Summary => ({
     paramSinks: fn.params.map(() => []),
@@ -1276,9 +1388,11 @@ export function analyzeInterprocedural(
       [...s.returnLabels.keys()].sort(),
     ]);
 
-  for (let round = 0; round < 6; round++) {
-    let changed = false;
-    for (const fn of functions) {
+  const fnById = new Map(functions.map((f) => [f.id, f]));
+  let activeSet: FunctionInfo[] = functions;
+  for (let round = 0; round < 6 && activeSet.length > 0; round++) {
+    const nextDirtyIds = new Set<string>();
+    for (const fn of activeSet) {
       const analyzer = new FunctionAnalyzer(fn, index, summaries);
       const { hits, returnLabels } = analyzer.run();
       const next = empty(fn);
@@ -1292,14 +1406,20 @@ export function analyzeInterprocedural(
           }
         }
       }
-      if (signature(next) !== signature(summaries.get(fn.id)!)) changed = true;
+      if (signature(next) !== signature(summaries.get(fn.id)!)) {
+        const callers = callersOf.get(fn.id);
+        if (callers) for (const cId of callers) nextDirtyIds.add(cId);
+      }
       summaries.set(fn.id, next);
     }
-    if (!changed) break;
+    activeSet = [];
+    for (const id of nextDirtyIds) {
+      const caller = fnById.get(id);
+      if (caller) activeSet.push(caller);
+    }
   }
 
   // Collect source-originated flows
-  const fnById = new Map(functions.map((f) => [f.id, f]));
   const seen = new Set<string>();
   const flows: TaintFlow[] = [];
   for (const fn of functions) {
@@ -1336,7 +1456,22 @@ export function analyzeInterprocedural(
     }
   }
 
-  return { functions, callEdges, flows, unsupportedFiles };
+  return {
+    functions,
+    callEdges,
+    flows,
+    unsupportedFiles,
+    stats: {
+      filesParsed,
+      filesUnsupported: unsupportedFiles.length,
+      functionsExtracted: functions.length,
+      callEdgesResolved: callEdges.length,
+      statementsParsed,
+      interproceduralPathsEvaluated: flows.length + callEdges.length,
+      feasiblePaths: flows.filter((fl) => fl.pathFeasibility.status === "FEASIBLE").length,
+      guardedPaths: flows.filter((fl) => fl.pathFeasibility.status === "GUARDED" || fl.pathFeasibility.status === "INFEASIBLE").length,
+    },
+  };
 }
 
 /** Finds the engine flow that corresponds to a scanner finding (same file, CWE, nearby sink line). */

@@ -55,7 +55,7 @@ export interface PatchVerificationResult {
 
 const CWE_GUARD_PATTERNS: Record<string, RegExp[]> = {
   "CWE-89": [
-    /prepareStatement|PreparedStatement|SqlParameter|Parameters\.Add|cursor\.execute\s*\([^+%]+,\s*[\[(]|mysqli_prepare|mysqli_stmt_bind_param|bind_param|bindValue|bindParam|->prepare\s*\(|replacements|QueryTypes\.SELECT|:searchPattern|\$\d+|\?/i,
+    /prepareStatement|PreparedStatement|SqlParameter|Parameters\.Add|\b[A-Za-z_]\w*\.execute(?:many)?\s*\((?!\s*[fFrRbB]["'])\s*["'][^"']+["']\s*,\s*[\[(]|mysqli_prepare|mysqli_stmt_bind_param|bind_param|bindValue|bindParam|->prepare\s*\(|replacements|QueryTypes\.SELECT|:searchPattern|\$\d+|\?/i,
   ],
   "CWE-78": [
     /ProcessBuilder|execFile|subprocess\.run\s*\(\s*\[|shell\s*=\s*False|UseShellExecute\s*=\s*false|ArgumentList|proc_open\s*\(\s*\[|escapeshellarg|exec\.Command\s*\(\s*"[^"]+"\s*,/i,
@@ -70,16 +70,19 @@ const CWE_GUARD_PATTERNS: Record<string, RegExp[]> = {
     /allowedPages|array_key_exists|in_array|realpath|basename|str_starts_with/i,
   ],
   "CWE-327": [
-    /AES\/GCM\/NoPadding|AESGCM|AesGcm|createCipheriv\s*\(\s*['"]aes-256-gcm['"]|GCMParameterSpec|sodium_crypto_aead_aes256gcm_encrypt|aes-256-gcm|BCryptPasswordEncoder|Argon2PasswordEncoder|PBKDF2WithHmacSHA256|BCrypt|Argon2|SHA-256|SHA-384|SHA-512/i,
+    /sha256\.New|sha256\.Sum256|crypto\/sha256|bcrypt\.GenerateFromPassword|argon2\.IDKey|AES\/GCM\/NoPadding|AESGCM|AesGcm|createCipheriv\s*\(\s*['"]aes-256-gcm['"]|GCMParameterSpec|sodium_crypto_aead_aes256gcm_encrypt|aes-256-gcm|BCryptPasswordEncoder|Argon2PasswordEncoder|PBKDF2WithHmacSHA256|BCrypt|Argon2|SHA-256|SHA-384|SHA-512/i,
   ],
   "CWE-328": [
-    /PBKDF2WithHmacSHA256|Argon2|BCrypt|scrypt|Rfc2898DeriveBytes|hashlib\.pbkdf2_hmac|PasswordHasher|password_hash|PASSWORD_ARGON2ID|PASSWORD_BCRYPT/i,
+    /sha256\.New|sha256\.Sum256|bcrypt\.GenerateFromPassword|argon2\.IDKey|PBKDF2WithHmacSHA256|Argon2|BCrypt|scrypt|Rfc2898DeriveBytes|hashlib\.pbkdf2_hmac|PasswordHasher|password_hash|PASSWORD_ARGON2ID|PASSWORD_BCRYPT/i,
   ],
   "CWE-330": [
-    /SecureRandom|crypto\.randomBytes|secrets\.token|RandomNumberGenerator\.(?:Fill|GetBytes)|random_bytes|random_int/i,
+    /SecureRandom|crypto\.randomBytes|cryptorand\.Read|secrets\.token|RandomNumberGenerator\.(?:Fill|GetBytes)|random_bytes|random_int/i,
+  ],
+  "CWE-338": [
+    /SecureRandom|crypto\.randomBytes|cryptorand\.Read|secrets\.token|RandomNumberGenerator\.(?:Fill|GetBytes)|random_bytes|random_int/i,
   ],
   "CWE-502": [
-    /JSON\.parse|json\.loads|JsonSerializer\.Deserialize|ObjectInputFilter|SafeLoader|safe_load|model_validate|json_decode|allowed_classes|json\.Unmarshal/i,
+    /JSON\.parse|json\.loads|JsonSerializer\.Deserialize|ObjectInputFilter|SafeLoader|safe_load|model_validate|json_decode|allowed_classes|json\.Unmarshal|DisallowUnknownFields/i,
   ],
   "CWE-611": [
     /disallow-doctype-decl|DtdProcessing\.Prohibit|resolve_entities\s*=\s*False|FEATURE_SECURE_PROCESSING|defusedxml|noent\s*:\s*false|LIBXML_NONET/i,
@@ -94,7 +97,7 @@ const CWE_GUARD_PATTERNS: Record<string, RegExp[]> = {
     /setSecure\s*\(\s*true\s*\)|HttpOnly\s*=\s*true|Secure\s*=\s*true|SameSite|httponly/i,
   ],
   "CWE-918": [
-    /ALLOWLIST|ALLOWED_HOSTS|isPrivateOrLoopback|isLoopbackAddress|isSiteLocalAddress|redirect\s*:\s*['"]error['"]|Redirect\.NEVER|allow_redirects\s*=\s*False|maxRedirects\s*:\s*0|CURLOPT_FOLLOWLOCATION|FILTER_FLAG_NO_PRIV_RANGE/i,
+    /ALLOWLIST|ALLOWED_HOSTS|allowedHosts|isPrivateOrLoopback|isLoopbackAddress|isSiteLocalAddress|net\.LookupIP|IsLinkLocalUnicast|redirect\s*:\s*['"]error['"]|Redirect\.NEVER|CheckRedirect|ErrUseLastResponse|allow_redirects\s*=\s*False|maxRedirects\s*:\s*0|CURLOPT_FOLLOWLOCATION|FILTER_FLAG_NO_PRIV_RANGE/i,
   ],
   "CWE-297": [
     /DefaultHostnameVerifier|SSLContexts\.createSystemDefault|SSLConnectionSocketFactoryBuilder|TLS\.V_1_3|SSLPeerUnverifiedException|verify\s*\(\s*True|rejectUnauthorized\s*:\s*true|InsecureSkipVerify\s*:\s*false/i,
@@ -103,7 +106,10 @@ const CWE_GUARD_PATTERNS: Record<string, RegExp[]> = {
     /DefaultHostnameVerifier|SSLContexts\.createSystemDefault|TrustManagerFactory|verify\s*=\s*True|rejectUnauthorized\s*:\s*true|InsecureSkipVerify\s*:\s*false|NODE_EXTRA_CA_CERTS/i,
   ],
   "CWE-862": [
-    /findByIdAndTenantId|findByIdAndUserId|findByIdAndOwnerId|AccessDeniedException|UnauthorizedAccessException|tenant_id|user_id|@PreAuthorize|authorize/i,
+    /findByIdAndTenantId|findByIdAndUserId|findByIdAndOwnerId|AccessDeniedException|UnauthorizedAccessException|PrincipalFromContext|owner_id|tenant_id|user_id|@PreAuthorize|authorize/i,
+  ],
+  "CWE-88": [
+    /strings\.HasPrefix|ArgumentList|ProcessBuilder|"--"/i,
   ],
   "CWE-639": [
     /findByIdAndTenantId|findByIdAndUserId|findByIdAndOwnerId|AccessDeniedException|UnauthorizedAccessException|tenant_id|user_id|tenantId/i,
@@ -139,7 +145,7 @@ const CWE_GUARD_PATTERNS: Record<string, RegExp[]> = {
     /escapeRegExp|replace\s*\(|slice\s*\(|RE2/i,
   ],
   "CWE-798": [
-    /process\.env|os\.environ|os\.getenv|System\.getenv|getenv\s*\(|IConfiguration|_configuration|GetConnectionString|SecretManager|KeyVault|Configuration\[|GetEnvironmentVariable/i,
+    /process\.env|os\.environ|os\.getenv|os\.Getenv|System\.getenv|getenv\s*\(|IConfiguration|_configuration|GetConnectionString|SecretManager|KeyVault|Configuration\[|GetEnvironmentVariable/i,
   ],
   "CWE-1395": [
     /npm\s+install|package\.json|package-lock\.json|upgrade|patched|version|semver|PackageReference|dependency|dependencies|devDependencies|resolutions|overrides/i,

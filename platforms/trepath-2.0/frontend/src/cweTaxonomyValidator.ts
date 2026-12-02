@@ -1,5 +1,5 @@
 /**
- * TrePath 2.26.0 (TP226.0) — Semantic CWE Taxonomy Validator (Directive #3).
+ * TrePath 2.27.0 (TP227.0) — Semantic CWE Taxonomy Validator (Directive #3).
  *
  * Prevents inappropriate CWE mappings (for example, CWE-295 Improper Certificate
  * Validation when certificate chain & hostname validation succeeded and the actual

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import FINDINGS from "@/data/findings";
 import type { SASTFinding } from "@/types/sast";
+import { verifyExportedBundleOffline } from "@/lib/evidence-core";
 import {
   verifyAssessmentV53,
   computeV53FiveDimensionRisk,
@@ -28,7 +29,26 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { findings?: SASTFinding[] };
+    const rawBody = (await req.json()) as Record<string, unknown>;
+    if (
+      rawBody &&
+      typeof rawBody === "object" &&
+      (rawBody.schemaVersion === "XTRIKE-EXPORT-BUNDLE-v6.3.0" ||
+        Array.isArray(rawBody.records) ||
+        rawBody.evidenceCore)
+    ) {
+      const offlineResult = verifyExportedBundleOffline(rawBody);
+      return NextResponse.json(
+        {
+          specVersion: "XTRIKE-EVIDENCE-CORE-v6.3.0",
+          verifier: "XTRIKE-OFFLINE-BUNDLE-VERIFIER-v6.3.0",
+          ...offlineResult,
+        },
+        { status: offlineResult.valid ? 200 : 422 }
+      );
+    }
+
+    const body = rawBody as { findings?: SASTFinding[] };
     const targetFindings =
       Array.isArray(body?.findings) && body.findings.length > 0 ? body.findings : FINDINGS;
 

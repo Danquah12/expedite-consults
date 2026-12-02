@@ -348,7 +348,7 @@ async function inspectTlsDeep(host: string, port: number, timeoutMs = 2800): Pro
       probeModernTlsVersion(host, port, 'TLSv1.2', 2000, pinnedIp),
       probeModernTlsVersion(host, port, 'TLSv1.3', 2000, pinnedIp),
       probeWeakTlsCiphers(host, port, 1800, pinnedIp),
-      enumerateTlsCipherSuites(host, port, { timeoutMs: 3000, budgetMs: 14000, targetIp: pinnedIp }).catch(() => null)
+      enumerateTlsCipherSuites(host, port, { timeoutMs: 3000, budgetMs: 18000, targetIp: pinnedIp }).catch(() => null)
     ])
     const enumWeak = cipherEnum ? [...cipherEnum.insecure_accepted, ...cipherEnum.no_forward_secrecy_accepted] : []
     certSecurity = inspectX509CertificateSecurity(
@@ -2268,12 +2268,25 @@ export async function POST(request: Request): Promise<Response> {
       unified_coverage_pct: Number((((xtrikeCompletedCount > 0 ? sevenEngineCoverage.total_executed + 1 : sevenEngineCoverage.total_executed) / (xtrikeRoutedRepos.length > 0 ? 8 : 7)) * 100).toFixed(1))
     }
 
+    const totalCompletedHandshakes = tlsHandshakeTranscripts.reduce(
+      (acc: number, t: any) => acc + Number(t.cipher_enumeration?.completed_handshake_count || 0),
+      0
+    )
+    const totalServerHelloOnly = tlsHandshakeTranscripts.reduce(
+      (acc: number, t: any) => acc + Number(t.cipher_enumeration?.server_hello_only_count || 0),
+      0
+    )
     const tlsEnumerationLedgerSummary = {
       origins_evaluated: tlsHandshakeTranscripts.length,
       catalog_suites_per_origin: 58,
       total_origin_suite_pairs: tlsHandshakeTranscripts.length * 58,
-      probe_depth: 'SERVER_HELLO_CIPHER_SELECTION_ONLY',
-      probe_depth_note: 'Raw TCP ClientHello/ServerHello elimination verifies cipher suite selection and server TLS alert rejection cleanly without completing full authenticated handshakes.',
+      probe_depth: totalCompletedHandshakes > 0 ? 'HYBRID_COMPLETED_HANDSHAKES_AND_SERVER_HELLO' : 'SERVER_HELLO_CIPHER_SELECTION_ONLY',
+      completed_authenticated_handshakes: totalCompletedHandshakes,
+      server_hello_only_ciphers: totalServerHelloOnly,
+      probe_depth_note:
+        totalCompletedHandshakes > 0
+          ? `Executed BOTH raw-wire ClientHello/ServerHello elimination across 58 suites per origin AND ${totalCompletedHandshakes} FULL completed authenticated TLS handshakes (X.509 verify, ECDH/RSA key exchange, Finished MAC & HTTP HEAD exchange); ${totalServerHelloOnly} deprecated cipher(s) verified at raw ServerHello wire layer.`
+          : 'Raw TCP ClientHello/ServerHello elimination verifies cipher suite selection and server TLS alert rejection cleanly without completing full authenticated handshakes.',
       accepted_pairs: tlsHandshakeTranscripts.reduce((acc: number, t: any) => acc + (t.cipher_enumeration?.accepted?.length || 0), 0),
       rejected_pairs: tlsHandshakeTranscripts.reduce((acc: number, t: any) => acc + (Array.isArray(t.cipher_enumeration?.suite_ledger) ? t.cipher_enumeration.suite_ledger.filter((s: any) => s.state === 'REJECTED').length : 0), 0),
       inconclusive_or_not_tested_pairs: tlsHandshakeTranscripts.reduce((acc: number, t: any) => acc + (Array.isArray(t.cipher_enumeration?.suite_ledger) ? t.cipher_enumeration.suite_ledger.filter((s: any) => s.state === 'INCONCLUSIVE' || s.state === 'NOT_TESTED').length : 0), 0)

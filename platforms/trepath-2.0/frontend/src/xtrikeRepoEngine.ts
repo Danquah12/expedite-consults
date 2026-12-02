@@ -1,24 +1,29 @@
 import crypto from 'node:crypto'
 import zlib from 'node:zlib'
 import { Readable } from 'node:stream'
+import { parse as parseTsEstree } from '@typescript-eslint/typescript-estree'
 import { classifySubmittedTarget } from './targetClassifier.js'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
 import { writePrivateJson } from './blobStore.js'
 import { validateFindingCweSemantics } from './cweTaxonomyValidator.js'
 
 /**
- * TrePath 2.26.0 (TP226.0) — XTRIKE Deep GitHub Tarball Acquisition & Static SAST/SCA/IaC/Secret Engine.
+ * TrePath 2.27.0 (TP227.0) — XTRIKE Deep GitHub Tarball Acquisition, TypeScript Compiler AST & Multi-Mode SAST/SCA/IaC/Secret Engine.
  *
  * Uses immutable commit-pinned tarball streaming (codeload.github.com/tar.gz) + git-upload-pack HEAD SHA
  * discovery so repository analysis is immune to unauthenticated GitHub REST API rate limits, verifies
- * per-file SHA-256 hashes & exact 1-based line numbers, enforces explicit Section 5.2 execution states
- * (SOURCE_ACQUISITION_FAILED, MANIFEST_ONLY_ANALYZED, SAST_PARTIAL_COMPLETED, SAST_FULL_COMPLETED),
- * and produces complete Section 5.3 static/dependency evidence records cleanly separated from HTTP/TLS.
+ * per-file SHA-256 hashes & exact 1-based line numbers, supports 3 distinct assessment modes
+ * (rapid | comprehensive | deep), detects .gitmodules submodules & Git LFS pointers, partitions large
+ * files with syntax-aware chunking, NEVER treats README-only fetches as completed SAST, and produces
+ * complete Section 5.3 static/dependency evidence records cleanly separated from HTTP/TLS.
  */
+
+export type XtrikeScanMode = 'rapid' | 'comprehensive' | 'deep'
 
 export type XtrikeExecutionStateDetail =
   | 'REPOSITORY_DISCOVERED'
   | 'SOURCE_ACQUISITION_FAILED'
+  | 'README_ONLY_NOT_SAST'
   | 'SOURCE_PARTIALLY_ACQUIRED'
   | 'MANIFEST_ONLY_ANALYZED'
   | 'SAST_PARTIAL_COMPLETED'
@@ -89,6 +94,143 @@ export interface AnalyzeFileContext {
   commitSha?: string
   xtrikeJobId?: string
   fileSha256?: string
+  maxFindingsPerFile?: number
+}
+
+function partitionLargeTextSyntaxAware(content: string, maxChunkChars = 90000): Array<{ text: string; baseLineOffset: number }> {
+  if (content.length <= maxChunkChars) {
+    return [{ text: content, baseLineOffset: 0 }]
+  }
+  const chunks: Array<{ text: string; baseLineOffset: number }> = []
+  const lines = content.split(/\r?\n/)
+  let curLines: string[] = []
+  let curChars = 0
+  let startLineIdx = 0
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i]
+    curLines.push(ln)
+    curChars += ln.length + 1
+    if (curChars >= maxChunkChars && (/^\s*[}\]);]?\s*$/.test(ln) || curChars >= maxChunkChars + 15000)) {
+      chunks.push({ text: curLines.join('\n'), baseLineOffset: startLineIdx })
+      curLines = []
+      curChars = 0
+      startLineIdx = i + 1
+    }
+  }
+  if (curLines.length > 0) {
+    chunks.push({ text: curLines.join('\n'), baseLineOffset: startLineIdx })
+  }
+  return chunks
+}
+
+function isAstSafeLiteralFalse(expr: any): boolean {
+  if (!expr || typeof expr !== 'object') return false
+  return expr.type === 'Literal' && (expr.value === false || expr.value === 0)
+}
+
+function getCalleeName(callee: any): string {
+  if (!callee || typeof callee !== 'object') return ''
+  if (callee.type === 'Identifier') return String(callee.name || '')
+  if (callee.type === 'MemberExpression') {
+    const obj = getCalleeName(callee.object)
+    const prop = callee.property?.type === 'Identifier' ? String(callee.property.name || '') : ''
+    return obj && prop ? `${obj}.${prop}` : prop || obj
+  }
+  return ''
+}
+
+function analyzeJsTsCompilerAst(
+  filePath: string,
+  content: string,
+  add: (
+    rule_id: string,
+    category: SastScaFinding['category'],
+    severity: SastScaFinding['severity'],
+    cwe_id: string,
+    cwe_name: string,
+    lineNumber: number,
+    line: string,
+    trace: string,
+    remediation: string
+  ) => void
+): boolean {
+  const lp = filePath.toLowerCase()
+  if (!/\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(lp) || lp.endsWith('.d.ts')) return false
+  try {
+    const ast = parseTsEstree(content, {
+      loc: true,
+      range: false,
+      jsx: lp.endsWith('.jsx') || lp.endsWith('.tsx') || lp.endsWith('.js'),
+      errorOnUnknownASTType: false
+    })
+    const lines = content.split(/\r?\n/)
+
+    const visit = (node: any) => {
+      if (!node || typeof node !== 'object') return
+      if (node.type === 'IfStatement' && isAstSafeLiteralFalse(node.test)) {
+        if (node.alternate) visit(node.alternate)
+        return
+      }
+      if (node.type === 'CallExpression' || node.type === 'NewExpression') {
+        const exprTxt = getCalleeName(node.callee)
+        const ln = Number(node.loc?.start?.line || 1)
+        const srcLine = lines[ln - 1] || exprTxt
+        const args: any[] = Array.isArray(node.arguments) ? node.arguments : []
+        if (/^(eval|Function)$/i.test(exprTxt) || exprTxt.endsWith('.eval')) {
+          add(
+            'XTRIKE-AST-JS-001',
+            'SAST',
+            'HIGH',
+            'CWE-94',
+            'Improper Control of Generation of Code (AST Verified Call)',
+            ln,
+            srcLine,
+            `Compiler AST (typescript-estree) confirmed ${exprTxt}() invocation in ${filePath}:${ln}`,
+            'Remove dynamic eval/Function execution and replace with static allowlisted dispatch.'
+          )
+        } else if (/(\bexec\b|\bexecSync\b)/.test(exprTxt) && !/execFile/.test(exprTxt) && args.length > 0 && args[0]?.type !== 'Literal') {
+          add(
+            'XTRIKE-AST-JS-002',
+            'SAST',
+            'HIGH',
+            'CWE-78',
+            'OS Command Injection via Dynamic Shell Invocation',
+            ln,
+            srcLine,
+            `Compiler AST confirmed dynamic shell call ${exprTxt}(...) with non-literal argument in ${filePath}:${ln}`,
+            'Replace exec/execSync shell strings with execFile(bin, [args]) and validate arguments.'
+          )
+        } else if (/\.(query|execute)$/.test(exprTxt) && args.length > 0 && (args[0]?.type === 'BinaryExpression' || args[0]?.type === 'TemplateLiteral')) {
+          add(
+            'XTRIKE-AST-JS-003',
+            'SAST',
+            'HIGH',
+            'CWE-89',
+            'SQL Injection via AST Template/Concatenated Query',
+            ln,
+            srcLine,
+            `Compiler AST confirmed interpolated/concatenated SQL expression passed to ${exprTxt}() in ${filePath}:${ln}`,
+            'Use parameterized placeholders (? or $1) instead of string concatenation or template literals.'
+          )
+        }
+      }
+      for (const k of Object.keys(node)) {
+        if (k === 'parent' || k === 'loc' || k === 'range') continue
+        const v = (node as any)[k]
+        if (Array.isArray(v)) {
+          for (const item of v) {
+            if (item && typeof item.type === 'string') visit(item)
+          }
+        } else if (v && typeof v.type === 'string') {
+          visit(v)
+        }
+      }
+    }
+    visit(ast)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function analyzeFileContent(
@@ -97,11 +239,12 @@ export function analyzeFileContent(
   ctx: AnalyzeFileContext = {}
 ): SastScaFinding[] {
   const out: SastScaFinding[] = []
+  const maxFindingsHere = ctx.maxFindingsPerFile ?? 30
   const fileSha = ctx.fileSha256 || sha256(Buffer.from(content, 'utf8'))
   const repoUrl = ctx.repositoryUrl || 'unknown'
   const commitSha = ctx.commitSha || 'HEAD_UNRESOLVED'
   const jobId = ctx.xtrikeJobId || 'XTRIKE-STATIC'
-  const lines = content.split(/\r?\n/)
+  const seenKey = new Set<string>()
 
   const add = (
     rule_id: string,
@@ -115,15 +258,19 @@ export function analyzeFileContent(
     remediation: string,
     dep?: { name: string; version: string; advisory: string }
   ) => {
+    if (out.length >= maxFindingsHere) return
     const trimmed = line.trim().slice(0, 140)
     if (trimmed.length > 300) return
+    const key = `${cwe_id}:${lineNumber}:${trimmed.slice(0, 48)}`
+    if (seenKey.has(key)) return
+    seenKey.add(key)
     out.push({
       rule_id,
-      scanner_name: 'XTRIKE-SAST-SCA',
+      scanner_name: rule_id.startsWith('XTRIKE-AST-') ? 'XTRIKE-Compiler-AST' : 'XTRIKE-SAST-SCA',
       scanner_version: TREPATH_BUILD_MANIFEST.platform_version,
       category,
       severity,
-      confidence: dep || category === 'SECRET_SCAN' || /_GET|_POST|shell=True|innerHTML/i.test(trimmed) ? 'HIGH' : 'MEDIUM',
+      confidence: dep || category === 'SECRET_SCAN' || rule_id.startsWith('XTRIKE-AST-') || /_GET|_POST|shell=True|innerHTML/i.test(trimmed) ? 'HIGH' : 'MEDIUM',
       cwe_id,
       cwe_name,
       repository_url: repoUrl,
@@ -145,6 +292,17 @@ export function analyzeFileContent(
 
   const lowerPath = filePath.toLowerCase()
   const isDocOrTest = lowerPath.endsWith('.md') || lowerPath.endsWith('.txt')
+
+  const chunks = partitionLargeTextSyntaxAware(content, 90000)
+  for (const chunk of chunks) {
+    if (!isDocOrTest) {
+      analyzeJsTsCompilerAst(filePath, chunk.text, (r, cat, sev, cwe, cweName, ln, lnStr, tr, rem) =>
+        add(r, cat, sev, cwe, cweName, ln + chunk.baseLineOffset, lnStr, tr, rem)
+      )
+    }
+  }
+
+  const lines = content.split(/\r?\n/)
 
   if (!isDocOrTest) {
     for (let i = 0; i < lines.length; i++) {
@@ -249,7 +407,7 @@ export function analyzeFileContent(
           )
         }
       }
-      if (out.length >= 6) break
+      if (out.length >= maxFindingsHere) break
     }
   }
 
@@ -409,6 +567,16 @@ interface TarballAcquisitionResult {
   sourceFilesAnalyzedCount: number
   manifestFilesAnalyzedCount: number
   bytesAnalyzed: number
+  syntaxAwareChunkedFilesCount: number
+  submodulesDetected: string[]
+  lfsPointersDetected: string[]
+  excludedReasonsCounts: {
+    vendor_assets: number
+    docs: number
+    oversized_binary: number
+    submodules: number
+    lfs_pointers: number
+  }
   filesAnalyzed: string[]
   filesManifest: AnalyzedFileManifestEntry[]
   findings: SastScaFinding[]
@@ -425,13 +593,24 @@ async function acquireRepoSourceFromTarGz(
   repo: string,
   ref: string,
   ctxBase: { repositoryUrl: string; commitSha: string; xtrikeJobId: string },
-  opts: { timeoutMs?: number; maxCompressedBytes?: number; maxSourceFiles?: number; maxManifestFiles?: number } = {}
+  opts: {
+    timeoutMs?: number
+    maxCompressedBytes?: number
+    maxSourceFiles?: number
+    maxManifestFiles?: number
+    maxFindingsPerRepo?: number
+    maxFileBytes?: number
+    maxFindingsPerFile?: number
+  } = {}
 ): Promise<TarballAcquisitionResult> {
   const archiveUrl = `https://codeload.github.com/${owner}/${repo}/tar.gz/${encodeURIComponent(ref)}`
   const timeoutMs = opts.timeoutMs ?? 8000
   const maxCompressedBytes = opts.maxCompressedBytes ?? 9 * 1024 * 1024
   const maxSourceFiles = opts.maxSourceFiles ?? 80
   const maxManifestFiles = opts.maxManifestFiles ?? 15
+  const maxFindings = opts.maxFindingsPerRepo ?? 25
+  const maxFileBytes = opts.maxFileBytes ?? 256 * 1024
+  const maxFindingsPerFile = opts.maxFindingsPerFile ?? 30
 
   const emptyResult = (httpStatus: number): TarballAcquisitionResult => ({
     httpStatus,
@@ -443,6 +622,16 @@ async function acquireRepoSourceFromTarGz(
     sourceFilesAnalyzedCount: 0,
     manifestFilesAnalyzedCount: 0,
     bytesAnalyzed: 0,
+    syntaxAwareChunkedFilesCount: 0,
+    submodulesDetected: [],
+    lfsPointersDetected: [],
+    excludedReasonsCounts: {
+      vendor_assets: 0,
+      docs: 0,
+      oversized_binary: 0,
+      submodules: 0,
+      lfs_pointers: 0
+    },
     filesAnalyzed: [],
     filesManifest: [],
     findings: []
@@ -514,15 +703,38 @@ async function acquireRepoSourceFromTarGz(
         if (!relPath || relPath.endsWith('/')) continue
 
         result.totalFilesWalked++
-        if (seenPaths.has(relPath) || size === 0 || size > 128 * 1024) continue
+        if (relPath === '.gitmodules' || relPath.endsWith('/.gitmodules')) {
+          const gmText = payload.toString('utf8')
+          const smMatches = [...gmText.matchAll(/path\s*=\s*([^\r\n]+)/g)].map(mm => mm[1].trim()).filter(Boolean)
+          result.submodulesDetected.push(...smMatches)
+          result.excludedReasonsCounts.submodules += smMatches.length
+          continue
+        }
+        if (seenPaths.has(relPath) || size === 0) continue
+        if (size > maxFileBytes) {
+          result.excludedReasonsCounts.oversized_binary++
+          continue
+        }
 
         const isMan = isManifestPath(relPath)
         const isSrc = !isMan && isEligibleSourcePath(relPath)
-        if (!isMan && !isSrc) continue
+        if (!isMan && !isSrc) {
+          if (/(\.md|\.txt|\.rst|\.png|\.jpg|\.svg|\.pdf)$/i.test(relPath)) result.excludedReasonsCounts.docs++
+          else result.excludedReasonsCounts.vendor_assets++
+          continue
+        }
+
+        const previewHead = payload.subarray(0, Math.min(payload.length, 160)).toString('utf8')
+        if (previewHead.startsWith('version https://git-lfs.github.com/spec/v1')) {
+          result.lfsPointersDetected.push(relPath)
+          result.excludedReasonsCounts.lfs_pointers++
+          continue
+        }
+
         result.eligibleFilesDiscovered++
         if (isMan && result.manifestFilesAnalyzedCount >= maxManifestFiles) continue
         if (isSrc && result.sourceFilesAnalyzedCount >= maxSourceFiles) {
-          if (result.manifestFilesAnalyzedCount >= 4) {
+          if (result.manifestFilesAnalyzedCount >= 4 && opts.maxSourceFiles !== undefined && opts.maxSourceFiles <= 120) {
             stoppingEarly = true
             ctrl.abort()
             break
@@ -533,12 +745,16 @@ async function acquireRepoSourceFromTarGz(
         seenPaths.add(relPath)
         const fileSha = sha256(payload)
         const text = payload.toString('utf8')
+        if (text.length > 90000) {
+          result.syntaxAwareChunkedFilesCount++
+        }
         const lineCount = text.split(/\r?\n/).length
         const fFindings = analyzeFileContent(relPath, text, {
           repositoryUrl: ctxBase.repositoryUrl,
           commitSha: ctxBase.commitSha,
           xtrikeJobId: ctxBase.xtrikeJobId,
-          fileSha256: fileSha
+          fileSha256: fileSha,
+          maxFindingsPerFile
         })
 
         if (isMan) result.manifestFilesAnalyzedCount++
@@ -554,8 +770,8 @@ async function acquireRepoSourceFromTarGz(
           kind: isMan ? 'MANIFEST' : 'SOURCE',
           findings_count: fFindings.length
         })
-        if (result.findings.length < 25) {
-          result.findings.push(...fFindings.slice(0, 25 - result.findings.length))
+        if (result.findings.length < maxFindings) {
+          result.findings.push(...fFindings.slice(0, maxFindings - result.findings.length))
         }
 
         if (result.sourceFilesAnalyzedCount >= maxSourceFiles && result.manifestFilesAnalyzedCount >= 3) {
@@ -619,9 +835,27 @@ async function acquireRepoSourceFromTarGz(
 
 export async function executeXtrikeRepoRouting(
   rawUrls: string[],
-  options: { executeSastSca?: boolean; persistJobs?: boolean; maxTargets?: number; maxAnalyzed?: number } = {}
+  options: {
+    executeSastSca?: boolean
+    scan_mode?: XtrikeScanMode
+    deep_mode?: boolean
+    persistJobs?: boolean
+    maxTargets?: number
+    maxAnalyzed?: number
+  } = {}
 ) {
   const executeSastSca = options.executeSastSca !== false
+  const scanMode: XtrikeScanMode =
+    options.scan_mode === 'deep'
+      ? 'deep'
+      : options.scan_mode === 'comprehensive'
+      ? 'comprehensive'
+      : options.scan_mode === 'rapid'
+      ? 'rapid'
+      : options.deep_mode
+      ? 'deep'
+      : 'rapid'
+  const deepMode = scanMode !== 'rapid'
   const persistJobs = options.persistJobs !== false
   const maxTargets = options.maxTargets ?? 40
   const maxAnalyzed = options.maxAnalyzed ?? 30
@@ -756,8 +990,43 @@ export async function executeXtrikeRepoRouting(
     let sourceFilesCount = 0
     let manifestFilesCount = 0
     let bytesAnalyzed = 0
+    let syntaxAwareChunkedFilesCount = 0
+    let submodulesDetected: string[] = []
+    let lfsPointersDetected: string[] = []
+    let excludedReasonsCounts = { vendor_assets: 0, docs: 0, oversized_binary: 0, submodules: 0, lfs_pointers: 0 }
     let archiveComplete = false
-    let lifecycleStatus: 'SAST_SCA_COMPLETED' | 'ROUTED_PENDING_SAST_SCA' = 'ROUTED_PENDING_SAST_SCA'
+    let lifecycleStatus: 'SAST_SCA_COMPLETED' | 'ROUTED_PENDING_SAST_SCA' | 'SOURCE_ACQUISITION_FAILED' = 'ROUTED_PENDING_SAST_SCA'
+
+    const tarOpts =
+      scanMode === 'deep'
+        ? {
+            timeoutMs: 120000,
+            maxCompressedBytes: 180 * 1024 * 1024,
+            maxSourceFiles: 10000,
+            maxManifestFiles: 400,
+            maxFindingsPerRepo: 500,
+            maxFileBytes: 4 * 1024 * 1024,
+            maxFindingsPerFile: 50
+          }
+        : scanMode === 'comprehensive'
+        ? {
+            timeoutMs: 60000,
+            maxCompressedBytes: 120 * 1024 * 1024,
+            maxSourceFiles: 6000,
+            maxManifestFiles: 250,
+            maxFindingsPerRepo: 300,
+            maxFileBytes: 2 * 1024 * 1024,
+            maxFindingsPerFile: 40
+          }
+        : {
+            timeoutMs: 12000,
+            maxCompressedBytes: 12 * 1024 * 1024,
+            maxSourceFiles: 120,
+            maxManifestFiles: 25,
+            maxFindingsPerRepo: 50,
+            maxFileBytes: 256 * 1024,
+            maxFindingsPerFile: 15
+          }
 
     const shouldAnalyze = executeSastSca && activeAnalyzeCount < maxAnalyzed
     if (shouldAnalyze) {
@@ -772,7 +1041,7 @@ export async function executeXtrikeRepoRouting(
           commitSha: commitSha || refForFetch,
           xtrikeJobId
         },
-        { timeoutMs: 9000, maxCompressedBytes: 9 * 1024 * 1024, maxSourceFiles: 80, maxManifestFiles: 15 }
+        tarOpts
       )
 
       if (tarRes.filesAnalyzed.length > 0) {
@@ -785,11 +1054,15 @@ export async function executeXtrikeRepoRouting(
         sourceFilesCount = tarRes.sourceFilesAnalyzedCount
         manifestFilesCount = tarRes.manifestFilesAnalyzedCount
         bytesAnalyzed = tarRes.bytesAnalyzed
+        syntaxAwareChunkedFilesCount = tarRes.syntaxAwareChunkedFilesCount
+        submodulesDetected = tarRes.submodulesDetected
+        lfsPointersDetected = tarRes.lfsPointersDetected
+        excludedReasonsCounts = tarRes.excludedReasonsCounts
         archiveComplete = tarRes.archiveComplete
       } else {
-        // Fallback to raw.githubusercontent.com probe if codeload tarball is unreachable
+        // Fallback probe checks ONLY actual code/manifests — NEVER marks README-only repos as SAST_SCA_COMPLETED
         acquisitionMethod = 'RAW_GITHUB_FALLBACK'
-        const candidatePaths = ['README.md', 'package.json', 'requirements.txt', 'composer.json', 'pom.xml', 'Dockerfile', 'index.php']
+        const candidatePaths = ['package.json', 'requirements.txt', 'go.mod', 'composer.json', 'pom.xml', 'Dockerfile', 'index.php', 'app.js', 'server.js', 'app.py', 'README.md']
         const fetched = await Promise.all(
           candidatePaths.map(async fp => {
             const r = await fetchTextSafe(`https://raw.githubusercontent.com/${owner}/${repo}/${refForFetch}/${fp}`, { 'User-Agent': ghHeaders['User-Agent'] }, 4000)
@@ -799,12 +1072,18 @@ export async function executeXtrikeRepoRouting(
         for (const f of fetched) {
           if (f.status === 200 && f.text) {
             totalFilesWalked++
+            const lowerFp = f.fp.toLowerCase()
+            if (lowerFp.endsWith('.md')) {
+              excludedReasonsCounts.docs++
+              continue
+            }
             const fileSha = sha256(Buffer.from(f.text, 'utf8'))
             const ff = analyzeFileContent(f.fp, f.text, {
               repositoryUrl: rawUrl,
               commitSha: commitSha || refForFetch,
               xtrikeJobId,
-              fileSha256: fileSha
+              fileSha256: fileSha,
+              maxFindingsPerFile: tarOpts.maxFindingsPerFile
             })
             const isMan = isManifestPath(f.fp)
             if (isMan) manifestFilesCount++
@@ -823,16 +1102,23 @@ export async function executeXtrikeRepoRouting(
           }
         }
       }
-      lifecycleStatus = filesAnalyzed.length > 0 ? 'SAST_SCA_COMPLETED' : 'ROUTED_PENDING_SAST_SCA'
+      lifecycleStatus =
+        filesAnalyzed.length > 0 && (sourceFilesCount > 0 || manifestFilesCount > 0)
+          ? 'SAST_SCA_COMPLETED'
+          : 'SOURCE_ACQUISITION_FAILED'
     }
 
     const sastScaExecutionState: XtrikeExecutionStateDetail =
       filesAnalyzed.length === 0
         ? shouldAnalyze
-          ? 'SOURCE_ACQUISITION_FAILED'
+          ? excludedReasonsCounts.docs > 0 && totalFilesWalked > 0
+            ? 'README_ONLY_NOT_SAST'
+            : 'SOURCE_ACQUISITION_FAILED'
           : 'REPOSITORY_DISCOVERED'
         : sourceFilesCount === 0
         ? 'MANIFEST_ONLY_ANALYZED'
+        : scanMode === 'rapid'
+        ? 'SAST_PARTIAL_COMPLETED'
         : archiveComplete && (eligibleFilesDiscovered === 0 || filesAnalyzed.length >= eligibleFilesDiscovered)
         ? 'SAST_FULL_COMPLETED'
         : 'SAST_PARTIAL_COMPLETED'
@@ -885,24 +1171,36 @@ export async function executeXtrikeRepoRouting(
       },
       acquisition_and_inventory: {
         commit_sha: commitSha,
+        scan_mode: scanMode,
         acquisition_method: acquisitionMethod,
         archive_url: tarRes?.archiveUrl || null,
         archive_complete: archiveComplete,
         total_files_in_archive_walked: totalFilesWalked,
+        discovered_files_count: totalFilesWalked,
+        eligible_files_count: eligibleFilesDiscovered,
         files_analyzed_count: filesAnalyzed.length,
         source_files_analyzed_count: sourceFilesCount,
         manifest_files_analyzed_count: manifestFilesCount,
+        pending_files_count: Math.max(0, eligibleFilesDiscovered - filesAnalyzed.length),
+        excluded_reasons_counts: excludedReasonsCounts,
+        submodules_detected: submodulesDetected,
+        lfs_pointers_detected: lfsPointersDetected,
+        syntax_aware_chunked_files_count: syntaxAwareChunkedFilesCount,
         bytes_analyzed: bytesAnalyzed,
         files_analyzed: filesAnalyzed,
-        files_analyzed_manifest: filesManifest.slice(0, 25)
+        files_analyzed_manifest: filesManifest.slice(0, 40)
       },
       sast_sca_results: {
         findings_count: normalizedFindings.length,
         execution_scope: sastScaExecutionState,
+        scan_mode: scanMode,
+        is_partial_assessment: scanMode === 'rapid' || sastScaExecutionState === 'SAST_PARTIAL_COMPLETED',
         findings: normalizedFindings,
         coverage_evidence:
           filesAnalyzed.length > 0
-            ? `[${sastScaExecutionState}] Acquired ${filesAnalyzed.length} file(s) (${sourceFilesCount} source, ${manifestFilesCount} manifest; ${bytesAnalyzed} bytes) of ${totalFilesWalked} archive entry(ies) via ${acquisitionMethod} at commit ${(commitSha || defaultBranch).slice(0, 12)}.`
+            ? `[${sastScaExecutionState} · mode=${scanMode}] Acquired ${filesAnalyzed.length}/${eligibleFilesDiscovered || filesAnalyzed.length} eligible file(s) (${sourceFilesCount} source, ${manifestFilesCount} manifest; chunked=${syntaxAwareChunkedFilesCount}; ${bytesAnalyzed} bytes) across ${totalFilesWalked} archive entry(ies) via ${acquisitionMethod} at commit ${(commitSha || defaultBranch).slice(0, 12)}.`
+            : sastScaExecutionState === 'README_ONLY_NOT_SAST'
+            ? 'README/documentation files only discovered; refused SAST_SCA_COMPLETED classification (README_ONLY_NOT_SAST).'
             : 'Repository availability verified ONLY — source files not acquired.'
       },
       workflow_stages: workflowStages,
@@ -924,7 +1222,7 @@ export async function executeXtrikeRepoRouting(
   }
 
   const records: any[] = []
-  const CONCURRENCY = 8
+  const CONCURRENCY = deepMode ? 4 : 8
   for (let i = 0; i < cappedUrls.length; i += CONCURRENCY) {
     const chunk = cappedUrls.slice(i, i + CONCURRENCY)
     const chunkResults = await Promise.all(chunk.map(u => processRepoTarget(u)))

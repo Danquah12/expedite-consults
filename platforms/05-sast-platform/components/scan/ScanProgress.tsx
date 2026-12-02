@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Circle,
   GitCommit,
-  FastForward,
   Printer,
   ArrowRight,
   Database,
@@ -15,11 +14,33 @@ import {
   ShieldAlert,
   Layers,
   Clock,
+  Pause,
+  Play,
+  XCircle,
+  ShieldCheck,
 } from "lucide-react";
 import type { AttachedSourceFile } from "./RepoInput";
 import type { LiveScanTelemetry } from "@/lib/enterprise-sast-engine";
+import { getCapabilityMatrixSummary } from "@/lib/capability-matrix";
 import { clearActiveScanSession } from "@/lib/live-sast-scanner";
 import type { SASTFinding } from "@/types/sast";
+
+interface ClientJobProgress {
+  phase: string;
+  pct: number;
+  filesDiscovered: number;
+  filesEligible: number;
+  filesAcquired: number;
+  filesAnalyzed: number;
+  filesExcluded: number;
+  filesFailed: number;
+  filesPending: number;
+  cursorOffset: number;
+  batchLimit: number;
+  currentBatchNumber: number;
+  elapsedMs: number;
+  retries: number;
+}
 
 const ENGINE_DETAILS_MAP: Record<string, { color: string; label: string }> = {
   "XTRIKE XQL":          { color: "#8b4528", label: "Executing XQL AST queries, Best Fix Location (BFL) & PCI/NIST mapping..." },
@@ -75,7 +96,7 @@ const SEVEN_DEEP_PHASES = [
   },
 ];
 
-type ScanDepthMode = "deep_22s" | "exhaustive_35s" | "fast_8s";
+type ScanExecutionMode = "COMPREHENSIVE_SAST" | "DEEP_SECURITY_ASSESSMENT" | "RAPID_SECURITY_SCAN";
 
 type Props = {
   repo: string;
@@ -84,6 +105,7 @@ type Props = {
   language: string;
   engines: string[];
   attachedFiles?: AttachedSourceFile[];
+  initialMode?: ScanExecutionMode;
   onComplete: (telemetry?: LiveScanTelemetry) => void;
 };
 
@@ -94,6 +116,7 @@ export default function ScanProgress({
   language,
   engines,
   attachedFiles = [],
+  initialMode = "COMPREHENSIVE_SAST",
   onComplete,
 }: Props) {
   const activeEngines =
@@ -108,23 +131,32 @@ export default function ScanProgress({
           "XTRIKE DepGuard",
         ];
 
-  const [depthMode, setDepthMode] = useState<ScanDepthMode>("deep_22s");
-  const [overallPct, setOverallPct] = useState(2);
+  const [executionCategory, setExecutionCategory] = useState<ScanExecutionMode>(initialMode);
+  const [overallPct, setOverallPct] = useState(0);
   const [logs, setLogs] = useState<string[]>([
     `[RESET]     Cleared previous scan session state and findings buffer...`,
-    `[DISPATCH]  Initializing 7-Phase Deep Enumeration & Multi-DB Exploitability Engine (${language} AST · 400 Plugins)...`,
-    `[DB-SYNC]   Connected to GitHub Advisory (GHSA), SearchSploit/Exploit-DB, Google OSV.dev/KEV, and VulnDB/EPSS feeds...`,
+    `[DISPATCH]  Executing ${executionCategory} pipeline for ${repo} (${language} AST · Non-Truncated Acquirer)...`,
   ]);
   const [telemetryData, setTelemetryData] = useState<LiveScanTelemetry | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [filesScanned, setFilesScanned] = useState(0);
-  const [totalFiles, setTotalFiles] = useState(attachedFiles.length || 34);
+  const [totalFiles, setTotalFiles] = useState(attachedFiles.length);
   const [resolvedCommit, setResolvedCommit] = useState(commitSha.slice(0, 8));
   const [isCompleted, setIsCompleted] = useState(false);
   const [startedAtIso, setStartedAtIso] = useState<string>(() => new Date().toISOString());
   const [completedAtIso, setCompletedAtIso] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobProgress, setJobProgress] = useState<ClientJobProgress | null>(null);
+  const [persistenceMode, setPersistenceMode] = useState<string>("filesystem-tmp");
+  const [isPaused, setIsPaused] = useState(false);
 
+  const isPausedRef = useRef(false);
   const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
 
   const formatTimestampBadge = (iso?: string | null) => {
     if (!iso) return "In Progress…";
@@ -136,27 +168,132 @@ export default function ScanProgress({
     return `${localTime} (${utcIso})`;
   };
 
-  // Clear previous scan state and fetch the new deep multi-pass backend telemetry
+  // Execute real resumable checkpointed pipeline via /api/scan/jobs (ZERO fake % timers)
   useEffect(() => {
     let cancelled = false;
     const freshStartIso = new Date().toISOString();
     clearActiveScanSession();
     setTelemetryData(null);
-    setOverallPct(2);
+    setScanError(null);
+    setJobId(null);
+    setJobProgress(null);
+    setIsPaused(false);
+    setOverallPct(0);
     setFilesScanned(0);
+    setTotalFiles(attachedFiles.length);
     setIsCompleted(false);
     setStartedAtIso(freshStartIso);
     setCompletedAtIso(null);
     setElapsedSeconds(0);
     setLogs([
-      `[RESET]     Cleared previous scan session state and findings buffer at ${freshStartIso}...`,
-      `[DISPATCH]  Initializing 7-Phase Deep Enumeration & Multi-DB Exploitability Engine for ${repo} (${language} AST · 400 Plugins)...`,
-      `[DB-SYNC]   Connected to GitHub Advisory (GHSA), SearchSploit/Exploit-DB, Google OSV.dev/KEV, and VulnDB/EPSS feeds...`,
+      `[RESET]     Cleared previous scan session state at ${freshStartIso}...`,
+      `[QUEUE]     Enqueuing persistent ${executionCategory} job for ${repo} (${language})...`,
     ]);
 
-    async function fetchDeepScan() {
+    // Wall-clock stopwatch only — NEVER increments percentage synthetically
+    const stopwatch = setInterval(() => {
+      if (cancelled || isPausedRef.current) return;
+      setElapsedSeconds(Number(((Date.now() - Date.parse(freshStartIso)) / 1000).toFixed(1)));
+    }, 500);
+
+    const runCheckpointedSteps = async (activeJobId: string) => {
+      const batchLimit =
+        attachedFiles.length > 0 || executionCategory === "RAPID_SECURITY_SCAN" ? 0 : 220;
+
+      while (!cancelled) {
+        if (isPausedRef.current) {
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
+        }
+
+        const stepRes = await fetch("/api/scan/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "step",
+            jobId: activeJobId,
+            batchLimit,
+            includeResult: true,
+          }),
+        });
+        const stepPayload = await stepRes.json();
+        if (!stepRes.ok) {
+          throw new Error(stepPayload?.error || `HTTP ${stepRes.status}`);
+        }
+        if (cancelled) return;
+
+        if (stepPayload.progress) {
+          setJobProgress(stepPayload.progress);
+          setOverallPct(stepPayload.progress.pct ?? 0);
+          setFilesScanned(stepPayload.progress.filesAnalyzed ?? 0);
+          setTotalFiles(stepPayload.progress.filesEligible ?? 0);
+        }
+        if (stepPayload.persistenceMode) {
+          setPersistenceMode(stepPayload.persistenceMode);
+        }
+
+        const stepTelemetry = stepPayload.fullResult as LiveScanTelemetry | undefined;
+        if (stepTelemetry) {
+          const curDur =
+            typeof stepTelemetry.durationSeconds === "number"
+              ? stepTelemetry.durationSeconds
+              : Number(((Date.now() - Date.parse(freshStartIso)) / 1000).toFixed(2));
+          const enriched: LiveScanTelemetry = {
+            ...stepTelemetry,
+            startedAt: stepTelemetry.startedAt || freshStartIso,
+            completedAt: stepTelemetry.completedAt || new Date().toISOString(),
+            durationSeconds: curDur,
+            scannedAt: stepTelemetry.completedAt || new Date().toISOString(),
+          };
+          setTelemetryData(enriched);
+          setResolvedCommit((stepTelemetry.commitSha || commitSha).slice(0, 8));
+          setFilesScanned(stepTelemetry.executionLedger?.filesAnalyzed ?? stepTelemetry.filesScanned ?? 0);
+          setTotalFiles(stepTelemetry.executionLedger?.totalEligibleFiles ?? stepTelemetry.filesScanned ?? 0);
+          if (Array.isArray(stepTelemetry.logs)) {
+            setLogs(stepTelemetry.logs);
+          }
+        }
+
+        if (stepPayload.status === "PAUSED") {
+          setIsPaused(true);
+          continue;
+        }
+
+        const isDoneStatus =
+          stepPayload.status !== "QUEUED" && stepPayload.status !== "RUNNING";
+        if (isDoneStatus) {
+          clearInterval(stopwatch);
+          const doneIso = stepPayload.completedAtIso || new Date().toISOString();
+          setCompletedAtIso(doneIso);
+          if (stepTelemetry) {
+            const finalDur =
+              typeof stepTelemetry.durationSeconds === "number"
+                ? stepTelemetry.durationSeconds
+                : Number(((Date.now() - Date.parse(freshStartIso)) / 1000).toFixed(2));
+            setElapsedSeconds(finalDur);
+            try {
+              clearActiveScanSession();
+              const finalRecord = { ...stepTelemetry, startedAt: stepTelemetry.startedAt || freshStartIso, completedAt: doneIso, durationSeconds: finalDur, scannedAt: doneIso };
+              sessionStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(finalRecord));
+              localStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(finalRecord));
+              window.dispatchEvent(new Event("xtrike-scan-updated"));
+            } catch {
+              // ignore storage quota errors
+            }
+          }
+          setOverallPct(stepPayload.progress?.pct ?? 100);
+          setIsCompleted(true);
+          if (stepPayload.status === "FAILED") {
+            setScanError(stepPayload.error || "Assessment job failed.");
+          }
+          return;
+        }
+      }
+    };
+
+    async function startCheckpointedJob() {
       try {
-        const res = await fetch("/api/scan", {
+        const enqueueRes = await fetch("/api/scan/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -166,111 +303,77 @@ export default function ScanProgress({
             language,
             engines: activeEngines,
             attachedFiles,
+            executionCategory,
+            allowSyntheticSeedFallback: false,
+            includeSyntheticHypotheses: false,
+            runRuntimeValidation: executionCategory === "DEEP_SECURITY_ASSESSMENT",
             startedAt: freshStartIso,
           }),
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data: LiveScanTelemetry = await res.json();
-        if (cancelled) return;
-
-        const enrichedWithStart: LiveScanTelemetry = {
-          ...data,
-          startedAt: data.startedAt || freshStartIso,
-        };
-        setTelemetryData(enrichedWithStart);
-        setResolvedCommit((data.commitSha || commitSha).slice(0, 8));
-        setTotalFiles(data.filesScanned || 34);
-
-        try {
-          clearActiveScanSession();
-          sessionStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(enrichedWithStart));
-          localStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(enrichedWithStart));
-          window.dispatchEvent(new Event("xtrike-scan-updated"));
-        } catch {
-          // ignore storage quota errors
+        const queuedJob = await enqueueRes.json();
+        if (!enqueueRes.ok || !queuedJob?.jobId) {
+          throw new Error(queuedJob?.error || `HTTP ${enqueueRes.status}`);
         }
+        if (cancelled) return;
+        setJobId(queuedJob.jobId);
+        if (queuedJob.persistenceMode) setPersistenceMode(queuedJob.persistenceMode);
+        if (queuedJob.progress) setJobProgress(queuedJob.progress);
+        setLogs((prev) => [
+          ...prev,
+          `[JOB]       Assigned persistent jobId=${queuedJob.jobId} (storage=${queuedJob.persistenceMode || "filesystem-tmp"})`,
+        ]);
+        await runCheckpointedSteps(queuedJob.jobId);
       } catch (err: any) {
+        clearInterval(stopwatch);
         if (!cancelled) {
+          const msg = err?.message || "Backend scan request failed";
+          setScanError(msg);
+          setIsCompleted(true);
           setLogs((prev) => [
             ...prev,
-            `[WARN] Local deep enumeration fallback active (${err?.message || "ready"})`,
+            `[FAIL-CLOSED] Assessment aborted or incomplete: ${msg}. Synthetic fallback is disabled.`,
           ]);
         }
       }
     }
-    fetchDeepScan();
+
+    startCheckpointedJob();
     return () => {
       cancelled = true;
+      clearInterval(stopwatch);
     };
-  }, [repo, branch, commitSha, language, attachedFiles]);
+  }, [repo, branch, commitSha, language, attachedFiles, executionCategory]);
 
-  // Pace the 7-phase progress bar & log streaming according to depthMode
-  useEffect(() => {
-    if (isCompleted) return;
-
-    const durationMs =
-      depthMode === "exhaustive_35s" ? 34000 : depthMode === "deep_22s" ? 21000 : 8000;
-    const tickMs = 250;
-    const incrementPerTick = 100 / (durationMs / tickMs);
-
-    const iv = setInterval(() => {
-      setElapsedSeconds(
-        Number(((Date.now() - new Date(startedAtIso).getTime()) / 1000).toFixed(1))
-      );
-      setOverallPct((prev) => {
-        const next = Math.min(100, prev + incrementPerTick);
-        if (next >= 100) {
-          const doneIso = new Date().toISOString();
-          const durSec = Math.max(
-            0.1,
-            Number(((new Date(doneIso).getTime() - new Date(startedAtIso).getTime()) / 1000).toFixed(1))
-          );
-          setCompletedAtIso(doneIso);
-          setElapsedSeconds(durSec);
-          setIsCompleted(true);
-          clearInterval(iv);
-          setTelemetryData((curr) => {
-            if (!curr) return curr;
-            const updated: LiveScanTelemetry = {
-              ...curr,
-              startedAt: curr.startedAt || startedAtIso,
-              completedAt: doneIso,
-              durationSeconds: durSec,
-              scannedAt: doneIso,
-            };
-            try {
-              sessionStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(updated));
-              localStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(updated));
-              window.dispatchEvent(new Event("xtrike-scan-updated"));
-            } catch {
-              // ignore storage quota errors
-            }
-            return updated;
-          });
-        }
-        return next;
+  const handlePauseResume = async () => {
+    if (!jobId || isCompleted) return;
+    const action = isPaused ? "resume" : "pause";
+    setIsPaused(!isPaused);
+    try {
+      await fetch("/api/scan/jobs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, action }),
       });
-    }, tickMs);
+    } catch {
+      // ignore network jitter; state reconciles on next step
+    }
+  };
 
-    return () => clearInterval(iv);
-  }, [depthMode, isCompleted, startedAtIso]);
-
-  // Sync streamed logs and file counts with overallPct
-  useEffect(() => {
-    if (!telemetryData) return;
-    const allLogs = telemetryData.logs || [];
-    const targetLogCount = Math.max(
-      2,
-      Math.ceil((overallPct / 100) * allLogs.length)
-    );
-    setLogs(allLogs.slice(0, targetLogCount));
-    setFilesScanned(
-      Math.min(
-        totalFiles,
-        Math.max(1, Math.round((overallPct / 100) * totalFiles))
-      )
-    );
-  }, [overallPct, telemetryData, totalFiles]);
+  const handleCancelJob = async () => {
+    if (!jobId || isCompleted) return;
+    setIsPaused(false);
+    try {
+      await fetch("/api/scan/jobs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, action: "cancel" }),
+      });
+      setIsCompleted(true);
+      setScanError("Assessment cancelled by operator at checkpoint.");
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     if (logRef.current) {
@@ -278,44 +381,13 @@ export default function ScanProgress({
     }
   }, [logs]);
 
-  const handleCompleteImmediately = () => {
-    const doneIso = new Date().toISOString();
-    const durSec = Math.max(
-      0.1,
-      Number(((new Date(doneIso).getTime() - new Date(startedAtIso).getTime()) / 1000).toFixed(1))
-    );
-    setCompletedAtIso(doneIso);
-    setElapsedSeconds(durSec);
-    setOverallPct(100);
-    setIsCompleted(true);
-    if (telemetryData) {
-      const updated: LiveScanTelemetry = {
-        ...telemetryData,
-        startedAt: telemetryData.startedAt || startedAtIso,
-        completedAt: doneIso,
-        durationSeconds: durSec,
-        scannedAt: doneIso,
-      };
-      setTelemetryData(updated);
-      setLogs(telemetryData.logs || []);
-      setFilesScanned(telemetryData.filesScanned || totalFiles);
-      try {
-        sessionStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(updated));
-        localStorage.setItem("xtrike_live_sast_scan_v1", JSON.stringify(updated));
-        window.dispatchEvent(new Event("xtrike-scan-updated"));
-      } catch {
-        // ignore storage quota errors
-      }
-    }
-  };
-
+  const capabilityMatrix = getCapabilityMatrixSummary();
   const allFindings: SASTFinding[] = telemetryData?.findings || [];
   const visibleFindingsCount = isCompleted
     ? allFindings.length
-    : Math.min(
-        allFindings.length,
-        Math.max(1, Math.floor((overallPct / 100) * allFindings.length))
-      );
+    : allFindings.length > 0
+    ? allFindings.length
+    : 0;
   const visibleFindings = allFindings.slice(0, visibleFindingsCount);
 
   const pass1Count = visibleFindings.filter(
@@ -368,14 +440,36 @@ export default function ScanProgress({
                   borderRadius: 999,
                   fontSize: 11,
                   fontWeight: 800,
-                  background: isCompleted ? "rgba(70, 163, 110, 0.15)" : "#f4e5dc",
-                  color: isCompleted ? "#2d6a4f" : "#8b4528",
-                  border: `1px solid ${isCompleted ? "#46a36e" : "#8b4528"}`,
+                  background: scanError
+                    ? "rgba(229, 72, 77, 0.14)"
+                    : isCompleted
+                      ? telemetryData?.executionLedger?.completionGatePassed !== false
+                        ? "rgba(70, 163, 110, 0.15)"
+                        : "rgba(226, 133, 59, 0.16)"
+                      : "#f4e5dc",
+                  color: scanError
+                    ? "#9e2a2b"
+                    : isCompleted
+                      ? telemetryData?.executionLedger?.completionGatePassed !== false
+                        ? "#2d6a4f"
+                        : "#9a4a12"
+                      : "#8b4528",
+                  border: `1px solid ${
+                    scanError
+                      ? "#9e2a2b"
+                      : isCompleted
+                        ? telemetryData?.executionLedger?.completionGatePassed !== false
+                          ? "#46a36e"
+                          : "#e2853b"
+                        : "#8b4528"
+                  }`,
                 }}
               >
-                {isCompleted
-                  ? `✓ ALL 7 DEEP ENUMERATION & RE-PENETRATION PHASES COMPLETE (100%)`
-                  : `⟳ RUNNING PHASE ${activePhase.id}/7 (${Math.round(overallPct)}%)`}
+                {scanError
+                  ? `✗ FAILED (FAIL-CLOSED)`
+                  : isCompleted
+                    ? `${telemetryData?.executionLedger?.completionGatePassed !== false ? "✓" : "⚠"} ${telemetryData?.executionLedger?.completionStatus || "COMPLETED"} (${executionCategory})`
+                    : `⟳ EXECUTING ${executionCategory}`}
               </span>
               <span
                 style={{
@@ -412,75 +506,97 @@ export default function ScanProgress({
               </span>
             </div>
             <div style={{ fontSize: 15, fontWeight: 800, color: "#1f1b18" }}>
-              {isCompleted
-                ? `Enumerated ${allFindings.length} Total Findings (${pass1Count} Pass-1 Primary AST + ${reEnumCount} Pass-2/3 Re-Enumerated Chained Sinks)`
-                : `${activePhase.title} — ${activePhase.sub}`}
+              {scanError
+                ? `Assessment Failed: ${scanError}`
+                : isCompleted
+                  ? `Evaluated ${filesScanned} / ${totalFiles} Eligible Source Files · ${allFindings.length} Findings (${pass1Count} Primary Observed + ${reEnumCount} Synthetic)`
+                  : `Executing ${executionCategory} — Acquiring Complete Eligible Source Tree & AST Graph`}
             </div>
           </div>
 
-          {/* Scan Depth Selector & Skip/Proceed Buttons */}
+          {/* Execution Category Selector & Proceed Actions */}
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            {!isCompleted && (
-              <>
-                <div
+            <div
+              style={{
+                display: "inline-flex",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: 8,
+                padding: 2,
+                gap: 2,
+              }}
+            >
+              {[
+                { id: "COMPREHENSIVE_SAST" as const, label: "Mode 2: Comprehensive" },
+                { id: "DEEP_SECURITY_ASSESSMENT" as const, label: "Mode 3: Deep + Firecracker" },
+                { id: "RAPID_SECURITY_SCAN" as const, label: "Mode 1: Rapid (Partial)" },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setExecutionCategory(m.id)}
                   style={{
-                    display: "inline-flex",
-                    background: "var(--surface)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                    padding: 2,
-                    gap: 2,
+                    padding: "4px 9px",
+                    borderRadius: 6,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: executionCategory === m.id ? "#8b4528" : "transparent",
+                    color: executionCategory === m.id ? "#fbf8f3" : "var(--muted)",
+                    border: "none",
+                    cursor: "pointer",
                   }}
                 >
-                  {[
-                    { id: "deep_22s" as const, label: "Deep 7-Phase (22s)" },
-                    { id: "exhaustive_35s" as const, label: "Exhaustive (35s)" },
-                    { id: "fast_8s" as const, label: "Fast (8s)" },
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setDepthMode(m.id)}
-                      style={{
-                        padding: "4px 9px",
-                        borderRadius: 6,
-                        fontSize: 11,
-                        fontWeight: 700,
-                        background: depthMode === m.id ? "#8b4528" : "transparent",
-                        color: depthMode === m.id ? "#fbf8f3" : "var(--muted)",
-                        border: "none",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
+                  {m.label}
+                </button>
+              ))}
+            </div>
 
+            {!isCompleted && jobId && (
+              <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
                 <button
                   type="button"
-                  onClick={handleCompleteImmediately}
+                  onClick={handlePauseResume}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 5,
-                    padding: "6px 12px",
+                    padding: "6px 11px",
                     borderRadius: 8,
                     fontSize: 11.5,
-                    fontWeight: 800,
+                    fontWeight: 700,
                     background: "var(--surface)",
                     color: "#8b4528",
                     border: "1px solid #8b4528",
                     cursor: "pointer",
                   }}
                 >
-                  <FastForward size={13} />
-                  Complete Immediately
+                  {isPaused ? <Play size={13} /> : <Pause size={13} />}
+                  {isPaused ? "Resume" : "Pause"}
                 </button>
-              </>
+                <button
+                  type="button"
+                  onClick={handleCancelJob}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    padding: "6px 11px",
+                    borderRadius: 8,
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    background: "#f9e6e6",
+                    color: "#9e2a2b",
+                    border: "1px solid #d98282",
+                    cursor: "pointer",
+                  }}
+                >
+                  <XCircle size={13} />
+                  Cancel
+                </button>
+              </div>
             )}
 
-            {isCompleted && (
+            {isCompleted && !scanError && (
               <>
                 <Link
                   href="/reports"
@@ -519,7 +635,7 @@ export default function ScanProgress({
                     cursor: "pointer",
                   }}
                 >
-                  <span>Proceed to Stage 3 Proof &amp; Post-Exploitation Studio</span>
+                  <span>Proceed to Stage 3 Proof &amp; Validation Studio</span>
                   <ArrowRight size={14} />
                 </button>
               </>
@@ -616,7 +732,24 @@ export default function ScanProgress({
         </div>
       </div>
 
-      {/* 4 Telemetry Summary KPI Cards */}
+      {/* 4 Honest Execution Ledger Summary KPI Cards */}
+      {telemetryData?.executionLedger?.completionGateFailures &&
+        telemetryData.executionLedger.completionGateFailures.length > 0 && (
+          <div
+            style={{
+              background: "rgba(226, 133, 59, 0.12)",
+              border: "1px solid #e2853b",
+              borderRadius: 12,
+              padding: "12px 16px",
+              fontSize: 12,
+              color: "#7c3208",
+            }}
+          >
+            <strong>Completion Gate Alerts ({telemetryData.executionLedger.completionStatus}):</strong>{" "}
+            {telemetryData.executionLedger.completionGateFailures.join(" · ")}
+          </div>
+        )}
+
       <div
         style={{
           display: "grid",
@@ -633,16 +766,19 @@ export default function ScanProgress({
           }}
         >
           <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700 }}>
-            Files &amp; AST Modules Enumerated
+            Source Acquisition Coverage
           </div>
           <div style={{ fontSize: 24, fontWeight: 900, color: "#1f1b18", marginTop: 4 }}>
-            {filesScanned.toLocaleString()}{" "}
+            {(telemetryData?.executionLedger?.filesAcquired ?? filesScanned).toLocaleString()}{" "}
             <span style={{ fontSize: 13, color: "var(--muted)" }}>
-              / {totalFiles.toLocaleString()}
+              / {(telemetryData?.executionLedger?.totalEligibleFiles ?? totalFiles).toLocaleString()} (
+              {telemetryData?.executionLedger?.acquisitionCoveragePercent ?? (isCompleted ? 0 : 0)}%)
             </span>
           </div>
           <div style={{ fontSize: 11, color: "#8b4528", marginTop: 2 }}>
-            Pass 1 AST + Pass 2/3 Second-Order Call Graph
+            Truncated: {telemetryData?.executionLedger?.filesTruncated ?? 0} &middot; Skipped:{" "}
+            {telemetryData?.executionLedger?.filesSkippedDueToCapOrBudget ?? 0} &middot; Failed:{" "}
+            {telemetryData?.executionLedger?.filesFailed ?? 0}
           </div>
         </div>
 
@@ -655,13 +791,14 @@ export default function ScanProgress({
           }}
         >
           <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700 }}>
-            Total Findings Enumerated
+            Primary Observed Findings
           </div>
           <div style={{ fontSize: 24, fontWeight: 900, color: "#9e2a2b", marginTop: 4 }}>
-            {visibleFindingsCount}
+            {pass1Count}
           </div>
           <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-            {pass1Count} Primary Sinks + {reEnumCount} Re-Enumerated Chains
+            Synthetic Templates: {reEnumCount} &middot; OSV Packages:{" "}
+            {telemetryData?.osvPackagesChecked ?? 0}
           </div>
         </div>
 
@@ -674,13 +811,16 @@ export default function ScanProgress({
           }}
         >
           <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700 }}>
-            4-Database Threat Correlations
+            AST &amp; Interprocedural Telemetry
           </div>
           <div style={{ fontSize: 24, fontWeight: 900, color: "#8b4528", marginTop: 4 }}>
-            {visibleFindingsCount * 4}
+            {(telemetryData?.executionLedger?.linesOfCodeAnalyzed ?? telemetryData?.linesScanned ?? 0).toLocaleString()}{" "}
+            <span style={{ fontSize: 12, fontWeight: 700 }}>LOC</span>
           </div>
           <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-            GitHub GHSA &middot; SearchSploit &middot; Google OSV &middot; VulnDB
+            Functions: {telemetryData?.executionLedger?.astMetrics.functionsExtracted ?? 0} &middot; Edges:{" "}
+            {telemetryData?.executionLedger?.astMetrics.callEdgesResolved ?? 0} &middot; Rules:{" "}
+            {telemetryData?.executionLedger?.rulesExecuted ?? 0}
           </div>
         </div>
 
@@ -693,15 +833,110 @@ export default function ScanProgress({
           }}
         >
           <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700 }}>
-            Re-Penetration &amp; Post-Exploit Chains
+            Runtime &amp; DAST Assessment Gate
           </div>
-          <div style={{ fontSize: 24, fontWeight: 900, color: "#2d6a4f", marginTop: 4 }}>
-            {visibleFindingsCount} Verified
+          <div style={{ fontSize: 20, fontWeight: 900, color: telemetryData?.executionLedger?.completionGatePassed ? "#2d6a4f" : "#9a4a12", marginTop: 6 }}>
+            {telemetryData?.executionLedger?.completionStatus || (isCompleted ? "COMPLETED" : "RUNNING")}
           </div>
-          <div style={{ fontSize: 11, color: "#2d6a4f", marginTop: 2 }}>
-            Blast Radius, Lateral Pivot &amp; Exfil Modeled
+          <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
+            DAST: {telemetryData?.executionLedger?.dastStatus ?? "NOT_RUN"} &middot; Runtime Jobs:{" "}
+            {telemetryData?.executionLedger?.runtimeJobsExecuted ?? 0}
           </div>
         </div>
+      </div>
+
+      {/* Resumable Checkpoint Progress, Multi-Engine Correlation & Capability Matrix */}
+      <div
+        style={{
+          background: "var(--background)",
+          border: "1px solid var(--border)",
+          borderRadius: 12,
+          padding: "12px 16px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 800, color: "#1f1b18" }}>
+            <ShieldCheck size={15} color="#2d6a4f" />
+            <span>
+              Resumable Acquisition &amp; Multi-Engine Correlation
+              {jobId ? ` · Job ${jobId}` : ""} ({persistenceMode})
+            </span>
+          </div>
+          <span style={{ fontSize: 11, fontWeight: 700, color: "#8b4528" }}>
+            Capability Matrix {capabilityMatrix.version}: {capabilityMatrix.supportedCount} Supported ·{" "}
+            {capabilityMatrix.partiallySupportedCount} Partial · {capabilityMatrix.benchmarkVerifiedCount}/
+            {capabilityMatrix.totalCategories} Benchmark-Verified
+          </span>
+        </div>
+
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 11.5, color: "var(--muted)" }}>
+          <span>
+            <strong style={{ color: "#1f1b18" }}>Batch #{jobProgress?.currentBatchNumber ?? 1}:</strong>{" "}
+            {jobProgress?.phase ?? (isCompleted ? "COMPLETED" : "INITIALIZING")}
+          </span>
+          <span>
+            Discovered: <strong>{jobProgress?.filesDiscovered ?? telemetryData?.executionLedger?.totalFilesDiscovered ?? totalFiles}</strong>
+          </span>
+          <span>
+            Eligible: <strong>{jobProgress?.filesEligible ?? telemetryData?.executionLedger?.totalEligibleFiles ?? totalFiles}</strong>
+          </span>
+          <span>
+            Acquired: <strong>{jobProgress?.filesAcquired ?? telemetryData?.executionLedger?.filesAcquired ?? filesScanned}</strong>
+          </span>
+          <span>
+            Pending: <strong>{jobProgress?.filesPending ?? 0}</strong>
+          </span>
+          <span>
+            Excluded: <strong>{jobProgress?.filesExcluded ?? telemetryData?.executionLedger?.excludedFiles ?? 0}</strong>
+          </span>
+          {telemetryData?.multiEngineCorrelation && (
+            <span>
+              Raw Hits: <strong>{telemetryData.multiEngineCorrelation.rawEngineHits}</strong> &rarr; Deduplicated:{" "}
+              <strong>{telemetryData.multiEngineCorrelation.deduplicatedTotal}</strong> (Corroborated:{" "}
+              <strong>{telemetryData.multiEngineCorrelation.corroboratedMultiEngineCount}</strong>)
+            </span>
+          )}
+          {telemetryData?.suppressionsSummary && (
+            <span>
+              Context Suppressions: <strong>{telemetryData.suppressionsSummary.totalSuppressed}</strong>
+            </span>
+          )}
+        </div>
+
+        {telemetryData?.multiEngineCorrelation?.enginesExecuted &&
+          telemetryData.multiEngineCorrelation.enginesExecuted.length > 0 && (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {telemetryData.multiEngineCorrelation.enginesExecuted.map((eng, i) => (
+                <span
+                  key={`${eng.engine}-${i}`}
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    padding: "2px 8px",
+                    borderRadius: 6,
+                    border: "1px solid var(--border)",
+                    background:
+                      eng.status === "EXECUTED"
+                        ? "rgba(45, 106, 79, 0.1)"
+                        : eng.status === "TOOLCHAIN_UNAVAILABLE"
+                        ? "rgba(226, 133, 59, 0.12)"
+                        : "var(--surface)",
+                    color:
+                      eng.status === "EXECUTED"
+                        ? "#2d6a4f"
+                        : eng.status === "TOOLCHAIN_UNAVAILABLE"
+                        ? "#9a4a12"
+                        : "var(--muted)",
+                  }}
+                >
+                  {eng.engine}: {eng.status} ({eng.findingsCount})
+                </span>
+              ))}
+            </div>
+          )}
       </div>
 
       {/* Two-Column Engine Progress + Live 7-Phase Terminal Stream */}
@@ -713,16 +948,13 @@ export default function ScanProgress({
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {activeEngines.map((engineName, idx) => {
+          {activeEngines.map((engineName) => {
             const cfg = ENGINE_DETAILS_MAP[engineName] || {
               color: "#8b4528",
-              label: "Running deep static & re-enumeration analysis...",
+              label: "Running AST, interprocedural taint & correlation analysis...",
             };
-            const enginePct = Math.min(
-              100,
-              Math.round(overallPct * (1 + idx * 0.03))
-            );
-            const isEngineDone = enginePct >= 100 || isCompleted;
+            const enginePct = isCompleted ? 100 : Math.max(0, Math.min(99, Math.round(overallPct)));
+            const isEngineDone = isCompleted;
 
             return (
               <div

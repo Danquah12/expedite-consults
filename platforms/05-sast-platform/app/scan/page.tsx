@@ -20,6 +20,9 @@ export default function ScanPage() {
   const [language, setLanguage] = useState("Java");
   const [engines, setEngines] = useState<string[]>([]);
   const [attachedFiles, setAttachedFiles] = useState<AttachedSourceFile[]>([]);
+  const [executionCategory, setExecutionCategory] = useState<
+    "RAPID_SECURITY_SCAN" | "COMPREHENSIVE_SAST" | "DEEP_SECURITY_ASSESSMENT"
+  >("COMPREHENSIVE_SAST");
   const [telemetry, setTelemetry] = useState<LiveScanTelemetry | null>(null);
   const router = useRouter();
 
@@ -30,6 +33,7 @@ export default function ScanPage() {
     language: string;
     engines: string[];
     attachedFiles: AttachedSourceFile[];
+    executionCategory?: "RAPID_SECURITY_SCAN" | "COMPREHENSIVE_SAST" | "DEEP_SECURITY_ASSESSMENT";
   }) => {
     // 1. Immediately wipe all previous scan information from memory, sessionStorage, and localStorage
     clearActiveScanSession();
@@ -42,6 +46,7 @@ export default function ScanPage() {
     setLanguage(params.language);
     setEngines(params.engines);
     setAttachedFiles(params.attachedFiles);
+    setExecutionCategory(params.executionCategory || "COMPREHENSIVE_SAST");
     setScanRunKey((prev) => prev + 1);
     setStep("scanning");
   };
@@ -201,6 +206,7 @@ export default function ScanPage() {
               language={language}
               engines={engines}
               attachedFiles={attachedFiles}
+              initialMode={executionCategory}
               onComplete={handleScanComplete}
             />
           )}

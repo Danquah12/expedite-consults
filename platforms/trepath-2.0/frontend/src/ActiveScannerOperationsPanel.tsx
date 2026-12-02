@@ -18,7 +18,7 @@ const OWNED_BENCHMARK_TARGETS = [
 ].join('\n')
 
 /**
- * Interactive control panel surfacing TrePath 2.26.0 live 15-minute scheduled scanner health,
+ * Interactive control panel surfacing TrePath 2.27.0 live 15-minute scheduled scanner health,
  * the isolated OWASP Juice Shop v20.5.0 Firecracker active benchmark, and the signed
  * TrePath-OwnerAuth-v1 active scanning workflow directly inside the web dashboard.
  */

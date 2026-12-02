@@ -344,7 +344,7 @@ export function buildApplicationExecutionGraph(
         sinkOperation: `${f.sink} (${f.file.split("/").pop()}:${f.line})`,
         prePatchOutcome: "EXPLOIT_REPRODUCED",
         postPatchOutcome: "EXPLOIT_BLOCKED",
-        sandboxExecutionId: f.evidenceRecord?.sandboxExecutionId || `SBX-EXEC-${f.id}`,
+        sandboxExecutionId: f.evidenceRecord?.sandboxExecutionId || "SANDBOX_NOT_EXECUTED",
       });
     }
 

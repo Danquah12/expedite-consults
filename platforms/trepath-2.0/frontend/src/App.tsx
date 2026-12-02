@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { 
   Shield, Activity, Network, FileCheck2, RefreshCw, 
   Play, Server, Terminal, Eye, Database, Globe, AlertTriangle, CheckCircle2, Clock, Cpu, GitBranch,
-  Printer, Download, FileText, Upload
+  Printer, Download, FileText, Upload, ShieldCheck
 } from 'lucide-react'
 const FindingWorkspace = lazy(() => import('./FindingWorkspace'))
 import ExpediteCheckObservabilityHub from './ExpediteCheckObservabilityHub'
@@ -383,7 +383,12 @@ export default function App() {
   const [uploadedFileName, setUploadedFileName] = useState<string>('')
   const [fleetConcurrency, setFleetConcurrency] = useState<number>(64)
   const [allowPrivate, setAllowPrivate] = useState(true)
-  const [scanDepth, setScanDepth] = useState<'deep_exhaustive' | 'rapid_triage'>('deep_exhaustive')
+  const [scanDepth, setScanDepth] = useState<'rapid_triage' | 'comprehensive_assessment' | 'deep_assurance'>('comprehensive_assessment')
+  const [domainProofOrigin, setDomainProofOrigin] = useState('https://example.com')
+  const [domainProofChallenge, setDomainProofChallenge] = useState<any>(null)
+  const [domainProofStatus, setDomainProofStatus] = useState<string>('')
+  const [domainProofBusy, setDomainProofBusy] = useState(false)
+  const [runningDeepUnified, setRunningDeepUnified] = useState(false)
 
   const expandedScope = expandClientTargetScope(
     targetInputMode === 'single' ? targetUrl : bulkTargetsText,
@@ -1115,6 +1120,79 @@ export default function App() {
     }
   }
 
+  async function handleRunUnifiedDeepAssurance() {
+    if (scanning || runningBenchmark || runningDeepUnified) return
+    setRunningDeepUnified(true)
+    setExportBlockedNotice('')
+    setScanStage('MODE_3_DEEP_ASSURANCE_FIRECRACKER')
+    setScanProgress(20)
+    setScanMessage('Launching Mode 3 Deep Security Assurance (XTRIKE full source/AST/SCA + Firecracker Multi-Engine + RTEX)...')
+    try {
+      const resp = await fetch('/api/xtrike/sandbox-active', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorization_ref: benchmarkAuthRef.trim(),
+          scan_mode: 'deep',
+          targets: expandedScope.targetUrls.slice(0, 12)
+        })
+      })
+      const data = await resp.json().catch(() => ({}))
+      if (!resp.ok) {
+        setExportBlockedNotice(data?.detail || data?.error || `Mode 3 Deep Assurance failed (HTTP ${resp.status}).`)
+        setScanStage('FAILED')
+        setScanProgress(0)
+        return
+      }
+      hydrateCompletedAssessmentPayload(data)
+      loadPersistedAssessments()
+      setScanProgress(100)
+      setScanStage('COMPLETE')
+      const acc = data.benchmark_accuracy || {}
+      setScanMessage(
+        `[MODE 3 DEEP ASSURANCE COMPLETE — Scan #${data.scan?.id}] XTRIKE + Firecracker Multi-Engine + RTEX | Precision=${acc.precision ?? 'N/A'}, Recall=${acc.recall ?? 'N/A'}, F1=${acc.f1_score ?? 'N/A'} | RTEX Closures=${(data.retest_executions || []).length}.`
+      )
+    } catch (e: any) {
+      setExportBlockedNotice(`Deep Assurance error: ${e?.message || 'network failure'}`)
+      setScanStage('FAILED')
+      setScanProgress(0)
+    } finally {
+      setRunningDeepUnified(false)
+    }
+  }
+
+  async function handleDomainProof(action: 'challenge' | 'verify') {
+    setDomainProofBusy(true)
+    setDomainProofStatus('')
+    try {
+      const resp = await fetch('/api/authorizations/domain-proof', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, origin: domainProofOrigin })
+      })
+      const data = await resp.json().catch(() => ({}))
+      if (action === 'challenge') {
+        if (!resp.ok) {
+          setDomainProofStatus(`Challenge failed (${resp.status}): ${data?.error || 'error'}`)
+        } else {
+          setDomainProofChallenge(data)
+          setDomainProofStatus(`Issued challenge token ${data.proof_token} for ${data.origin}. Publish via HTTP well-known or DNS TXT, then click Verify & Mint Authorization.`)
+        }
+      } else {
+        if (!resp.ok) {
+          setDomainProofStatus(`Verification blocked (${resp.status} ${data?.code || ''}): ${data?.error || 'token not observed live'}`)
+        } else {
+          setBenchmarkAuthRef(String(data?.signed_token || data?.payload?.document_ref || ''))
+          setDomainProofStatus(`VERIFIED via ${data?.verified_via}! Minted owner auth ref: ${data?.payload?.document_ref}`)
+        }
+      }
+    } catch (e: any) {
+      setDomainProofStatus(`Domain proof request error: ${e?.message || 'network error'}`)
+    } finally {
+      setDomainProofBusy(false)
+    }
+  }
+
   async function loadData(authToken?: string) {
     const t = authToken || token
     if (!t || !api) return
@@ -1311,7 +1389,12 @@ export default function App() {
             fetch('/api/xtrike/repo-route', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ targets: chunk, execute_sast_sca: true })
+              body: JSON.stringify({
+                targets: chunk,
+                execute_sast_sca: true,
+                scan_mode: scanDepth === 'rapid_triage' ? 'rapid' : scanDepth === 'deep_assurance' ? 'deep' : 'comprehensive',
+                deep_mode: scanDepth !== 'rapid_triage'
+              })
             })
               .then(r => (r.ok ? r.json() : null))
               .catch(() => null)
@@ -2487,14 +2570,15 @@ export default function App() {
                         />
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '11px', color: '#91a0b8', marginBottom: '6px' }}>Assessment Depth Profile</label>
+                        <label style={{ display: 'block', fontSize: '11px', color: '#91a0b8', marginBottom: '6px' }}>Assessment Depth Mode</label>
                         <select
                           style={{ width: '100%', background: '#0b1222', border: '1px solid #10b981', color: '#34d399', fontWeight: 600, padding: '10px', borderRadius: '7px' }}
                           value={scanDepth}
-                          onChange={e => setScanDepth(e.target.value as 'deep_exhaustive' | 'rapid_triage')}
+                          onChange={e => setScanDepth(e.target.value as 'rapid_triage' | 'comprehensive_assessment' | 'deep_assurance')}
                         >
-                          <option value="deep_exhaustive">Deep Exhaustive Penetration Audit (Full ZAP Active Attack + Nmap NSE --script=vuln + Streaming Nuclei)</option>
-                          <option value="rapid_triage">Rapid Triage Mode (~45s Fast Discovery & Passive Audit)</option>
+                          <option value="rapid_triage">Mode 1: Rapid Security Assessment (~15s–2m · Labeled PARTIAL)</option>
+                          <option value="comprehensive_assessment">Mode 2: Comprehensive Assessment (Full Source + AST + OSV/Syft/Trivy · 5–60m+)</option>
+                          <option value="deep_assurance">Mode 3: Deep Security Assurance (Comprehensive + Firecracker Multi-Engine + Runtime + RTEX · 30m+)</option>
                         </select>
                       </div>
                     </div>
@@ -2682,6 +2766,55 @@ export default function App() {
                   </div>
                 )}
 
+                <div style={{ display: 'grid', gap: '8px', padding: '10px 12px', background: '#081224', border: '1px solid #1e3a5f', borderRadius: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#e2e8f0' }}>
+                      3-Mode Security Assessment Depth Selector
+                    </span>
+                    <span style={{ fontSize: '10.5px', fontFamily: 'monospace', color: '#38bdf8' }}>
+                      Active Mode: {scanDepth === 'rapid_triage' ? 'MODE_1_RAPID_PARTIAL' : scanDepth === 'deep_assurance' ? 'MODE_3_DEEP_ASSURANCE' : 'MODE_2_COMPREHENSIVE'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                    {(
+                      [
+                        {
+                          id: 'rapid_triage' as const,
+                          title: 'Mode 1 — Rapid (~15s–2m · PARTIAL)',
+                          desc: 'Prioritized source sampling, HTTP headers, raw TLS ServerHello & quick secret/manifest triage.'
+                        },
+                        {
+                          id: 'comprehensive_assessment' as const,
+                          title: 'Mode 2 — Comprehensive (5–60m+)',
+                          desc: 'Full eligible XTRIKE source acquisition (0 file/char truncation), AST/taint, full SCA & authorized DAST.'
+                        },
+                        {
+                          id: 'deep_assurance' as const,
+                          title: 'Mode 3 — Deep Assurance (30m+)',
+                          desc: 'Comprehensive SAST + Firecracker multi-engine (Semgrep/Gitleaks/Checkov/Trivy/Nmap/ZAP/Nuclei/OpenVAS) + RTEX.'
+                        }
+                      ]
+                    ).map(m => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setScanDepth(m.id)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          background: scanDepth === m.id ? '#0f2942' : '#0b1628',
+                          border: `1px solid ${scanDepth === m.id ? '#10b981' : '#1e3a5f'}`
+                        }}
+                      >
+                        <div style={{ fontSize: '11px', fontWeight: 700, color: scanDepth === m.id ? '#34d399' : '#e2e8f0' }}>{m.title}</div>
+                        <div style={{ fontSize: '10px', color: '#94a3b8', marginTop: '2px' }}>{m.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#c8d4e6', cursor: 'pointer' }}>
                     <input
@@ -2695,11 +2828,30 @@ export default function App() {
 
                 <div style={{ display: 'flex', gap: '10px', marginTop: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <button 
-                    disabled={scanning} 
+                    disabled={scanning || runningBenchmark || runningDeepUnified} 
                     onClick={handleCreateEngagementAndScan}
                     style={{ background: '#10b981', color: '#032014', border: 'none', fontWeight: 600, padding: '12px 20px', display: 'flex', alignItems: 'center', gap: '8px', borderRadius: '7px', cursor: scanning ? 'not-allowed' : 'pointer' }}
                   >
-                    <Play size={16} /> {scanning ? `Scanning in Progress (${scanProgress}%)...` : 'Execute Non-Intrusive HTTP/TLS Scan (~15s)'}
+                    <Play size={16} /> {scanning ? `Scanning in Progress (${scanProgress}%)...` : scanDepth === 'rapid_triage' ? 'Execute Mode 1 Rapid Assessment (Partial)' : scanDepth === 'deep_assurance' ? 'Execute HTTP/TLS + Deep XTRIKE Sweep' : 'Execute Mode 2 Comprehensive Sweep'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={scanning || runningBenchmark || runningDeepUnified}
+                    onClick={handleRunUnifiedDeepAssurance}
+                    style={{
+                      background: runningDeepUnified ? '#1e293b' : '#311042',
+                      color: runningDeepUnified ? '#94a3b8' : '#e9d5ff',
+                      border: '1px solid #a855f7',
+                      fontWeight: 700,
+                      padding: '12px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      borderRadius: '7px',
+                      cursor: scanning || runningBenchmark || runningDeepUnified ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    <ShieldCheck size={15} /> {runningDeepUnified ? 'Running Mode 3 Deep Assurance...' : 'Run Mode 3 Deep Assurance (Firecracker + XTRIKE)'}
                   </button>
                   <button
                     type="button"
@@ -3377,6 +3529,53 @@ export default function App() {
                   <div style={{ fontSize: '11.5px', color: '#94a3b8', marginTop: '4px' }}>Client: {eng.client_name} · Created: {eng.created_at}</div>
                 </div>
               ))}
+
+              {/* Self-Service Cryptographic Domain Ownership Verification (SCOPE-021) */}
+              <div style={{ border: '1px solid #0e7490', borderRadius: '8px', padding: '16px', background: '#071828', display: 'grid', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <b style={{ color: '#67e8f9', fontSize: '13px' }}>Domain Ownership Proof &amp; Signed Active Scan Authorization (`POST /api/authorizations/domain-proof`)</b>
+                  <span style={{ fontSize: '10.5px', fontFamily: 'monospace', color: '#34d399' }}>FAIL-CLOSED HTTP 403 GUARD</span>
+                </div>
+                <p style={{ fontSize: '11.5px', color: '#94a3b8', margin: 0 }}>
+                  Generate a cryptographic token for your domain, publish it at <code>/.well-known/trepath-auth.txt</code> or DNS TXT <code>_trepath-auth.&lt;host&gt;</code>, and verify to mint an Ed25519-signed <code>TrePath-OwnerAuth-v1</code> active assessment token.
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    aria-label="Domain Origin for Proof"
+                    value={domainProofOrigin}
+                    onChange={e => setDomainProofOrigin(e.target.value)}
+                    placeholder="https://your-domain.com"
+                    style={{ flex: '1 1 240px', background: '#0b1222', border: '1px solid #34445c', color: '#dce7f4', padding: '9px 11px', borderRadius: '6px', fontSize: '12px' }}
+                  />
+                  <button
+                    type="button"
+                    disabled={domainProofBusy}
+                    onClick={() => handleDomainProof('challenge')}
+                    style={{ background: '#0c4a6e', color: '#7dd3fc', border: '1px solid #0284c7', fontWeight: 700, padding: '9px 14px', borderRadius: '6px', cursor: domainProofBusy ? 'not-allowed' : 'pointer', fontSize: '12px' }}
+                  >
+                    1. Request Proof Challenge
+                  </button>
+                  <button
+                    type="button"
+                    disabled={domainProofBusy}
+                    onClick={() => handleDomainProof('verify')}
+                    style={{ background: '#065f46', color: '#6ee7b7', border: '1px solid #10b981', fontWeight: 700, padding: '9px 14px', borderRadius: '6px', cursor: domainProofBusy ? 'not-allowed' : 'pointer', fontSize: '12px' }}
+                  >
+                    2. Verify Ownership &amp; Mint Token
+                  </button>
+                </div>
+                {domainProofChallenge?.proof_token && (
+                  <div style={{ padding: '10px', background: '#050d1a', border: '1px solid #1e3a5f', borderRadius: '6px', fontFamily: 'monospace', fontSize: '11px', color: '#cbd5e1' }}>
+                    <div>Token: <b style={{ color: '#facc15' }}>{domainProofChallenge.proof_token}</b></div>
+                    <div style={{ marginTop: '3px', color: '#94a3b8' }}>HTTP: {domainProofChallenge.well_known_url} | DNS TXT: {domainProofChallenge.dns_txt_record}</div>
+                  </div>
+                )}
+                {domainProofStatus && (
+                  <div style={{ fontSize: '11.5px', fontFamily: 'monospace', color: domainProofStatus.startsWith('VERIFIED') ? '#34d399' : '#fca5a5' }}>
+                    {domainProofStatus}
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         )}

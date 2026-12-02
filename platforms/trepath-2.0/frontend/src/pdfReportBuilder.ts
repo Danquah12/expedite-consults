@@ -1,10 +1,11 @@
 /**
- * TrePath 2.26.0 (TP226.0) — Evidence-Backed Multi-Page PDF Report Builder,
+ * TrePath 2.27.0 (TP227.0) — Evidence-Backed Multi-Page PDF Report Builder,
  * Deterministic RiskEngine, Scan-Isolated AttackGraph, Diagnostic Telemetry,
  * Semantic CWE Taxonomy Validator, and 40-Gate / 6-Group Fail-Closed Validator.
  */
 
 import { BANNED_FIXTURE_MARKERS, LEGACY_CONTRADICTION_MARKERS, TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+import { getCapabilityMatrixSummary } from './capabilityMatrix.js'
 import { verifyCvssScoreMatchesVector } from './cvss31.js'
 import { validateAllFindingsTaxonomy } from './cweTaxonomyValidator.js'
 import {
@@ -1135,6 +1136,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     .map(s => s.job_id)
 
   const xtrikeRoutedReposOnly = (xtrikeRecords || []).filter((xr: any) => Boolean(xr?.routed_to_xtrike))
+  const xtrikeReadmeOnlyCount = xtrikeRoutedReposOnly.filter((xr: any) => xr?.sast_sca_execution_state === 'README_ONLY_NOT_SAST').length
+  const xtrikeCodeEligibleRepos = xtrikeRoutedReposOnly.filter((xr: any) => xr?.sast_sca_execution_state !== 'README_ONLY_NOT_SAST')
   const xtrikeCompletedReposOnly = xtrikeRoutedReposOnly.filter((xr: any) => xr?.lifecycle_status === 'SAST_SCA_COMPLETED')
   const xtrikeFullReposCount = xtrikeRoutedReposOnly.filter((xr: any) => xr?.sast_sca_execution_state === 'SAST_FULL_COMPLETED').length
   const xtrikePartialReposCount = xtrikeRoutedReposOnly.filter((xr: any) => xr?.sast_sca_execution_state === 'SAST_PARTIAL_COMPLETED').length
@@ -1540,7 +1543,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ? 'NOT_APPLICABLE'
           : anyXtrikeContradiction
           ? 'FAIL'
-          : xtrikeFullReposCount === xtrikeRoutedReposOnly.length
+          : xtrikeCodeEligibleRepos.length > 0 && xtrikeFullReposCount === xtrikeCodeEligibleRepos.length
           ? 'PASS'
           : 'LIMITED_PASS',
       detail:
@@ -1548,7 +1551,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ? 'NOT_APPLICABLE: 0 external repositories routed to XTRIKE tarball acquisition.'
           : anyXtrikeContradiction
           ? 'FAIL: Contradiction detected between SAST_SCA_COMPLETED and missing files/commit SHA.'
-          : `${xtrikeFilesAnalyzedTotal} source/manifest files acquired across ${xtrikeFilesWalkedTotal} archive entries (${xtrikeFullReposCount} SAST_FULL_COMPLETED, ${xtrikePartialReposCount} SAST_PARTIAL_COMPLETED, ${xtrikeManifestOnlyCount} MANIFEST_ONLY_ANALYZED; 0 "Not acquired" contradictions).`,
+          : `${xtrikeFilesAnalyzedTotal} source/manifest files acquired across ${xtrikeFilesWalkedTotal} archive entries (${xtrikeFullReposCount} SAST_FULL_COMPLETED, ${xtrikePartialReposCount} SAST_PARTIAL_COMPLETED, ${xtrikeManifestOnlyCount} MANIFEST_ONLY_ANALYZED, ${xtrikeReadmeOnlyCount} README_ONLY_NOT_SAST; 0 "Not acquired" contradictions).`,
       blocking: true
     },
     {
@@ -1558,13 +1561,13 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       status:
         xtrikeRoutedReposOnly.length === 0
           ? 'NOT_APPLICABLE'
-          : xtrikeCompletedReposOnly.length === xtrikeRoutedReposOnly.length && xtrikeFilesAnalyzedTotal > 0
+          : xtrikeCompletedReposOnly.length >= xtrikeCodeEligibleRepos.length && xtrikeFilesAnalyzedTotal > 0
           ? 'PASS'
           : 'FAIL',
       detail:
         xtrikeRoutedReposOnly.length === 0
           ? 'NOT_APPLICABLE: 0 external repositories scheduled for XTRIKE SAST/SCA execution.'
-          : `${xtrikeCompletedReposOnly.length}/${xtrikeRoutedReposOnly.length} routed repos executed XTRIKE SAST/SCA across ${xtrikeFilesAnalyzedTotal} SHA-256-verified source/manifest files.`,
+          : `${xtrikeCompletedReposOnly.length}/${xtrikeCodeEligibleRepos.length} code-eligible routed repos executed XTRIKE SAST/SCA (${xtrikeReadmeOnlyCount} doc/README-only excluded cleanly) across ${xtrikeFilesAnalyzedTotal} SHA-256-verified source/manifest files.`,
       blocking: true
     },
     {
@@ -2202,13 +2205,21 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       (acc: number, tr: any) => acc + (Array.isArray(tr?.cipher_enumeration?.suite_ledger) ? tr.cipher_enumeration.suite_ledger.length : 0),
       0
     )
+    const completedHandshakeCount = tlsHandshakeTranscripts.filter(
+      (tr: any) =>
+        tr?.completed_handshake_probe?.completed_handshake === true ||
+        tr?.handshake_phase === 'COMPLETED_AUTHENTICATED_HANDSHAKE' ||
+        (Array.isArray(tr?.cipher_enumeration?.suite_ledger) &&
+          tr.cipher_enumeration.suite_ledger.some((s: any) => s?.completed_handshake === true))
+    ).length
+    const serverHelloOnlyCount = Math.max(0, tlsHandshakeTranscripts.length - completedHandshakeCount)
     elements.push({
       type: 'H2',
       text: `2.4B Raw-Wire TLS Handshake, Wire Framing & Configuration Audit (${tlsHandshakeTranscripts.length} Origins — Gates TP-02/TP-03)`
     })
     elements.push({
       type: 'BODY',
-      text: `Probe Depth & Ledger Disclosure: Cipher elimination verifies ServerHello cipher selection cleanly up to SERVER_HELLO_CIPHER_SELECTION_ONLY without completing key exchange or HTTP application data transfer.${ledgerPairTotal > 0 ? ` Complete machine-readable suite_ledger covers ${ledgerPairTotal} origin-suite evaluations (${tlsHandshakeTranscripts.length} origins x 58 catalog suites: ACCEPTED / REJECTED / CLIENT_UNSUPPORTED / INCONCLUSIVE / NOT_TESTED) inside the signed JSON bundle.` : ''}`
+      text: `Probe Depth & Ledger Disclosure: Completed Authenticated Handshakes=${completedHandshakeCount} · ServerHello-Only Cipher Elimination Origins=${serverHelloOnlyCount}. Raw ClientHello probes verify ServerHello cipher selection up to SERVER_HELLO_CIPHER_SELECTION_ONLY unless full handshake probes are permitted.${ledgerPairTotal > 0 ? ` Complete machine-readable suite_ledger covers ${ledgerPairTotal} origin-suite evaluations (${tlsHandshakeTranscripts.length} origins x 58 catalog suites: ACCEPTED / REJECTED / CLIENT_UNSUPPORTED / INCONCLUSIVE / NOT_TESTED) inside the signed JSON bundle.` : ''}`
     })
     elements.push({
       type: 'TABLE',
@@ -2387,8 +2398,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       })
       elements.push({
         type: 'TABLE',
-        headers: ['Repository URL', 'Method & Execution State', 'Files (Src/Man/Walked)', 'Sample File SHA-256 Digest(s)', 'Findings'],
-        colWidths: [132, 114, 96, 138, 60],
+        headers: ['Repository URL', 'Method & Mode / State', 'Inventory (Src / Man / Eligible / Pending / Discovered)', 'Submodules / LFS / Sample SHA-256', 'Findings'],
+        colWidths: [118, 108, 124, 134, 56],
         rows: xtrikeRoutedReposOnly.map((xr: any) => {
           const acq = xr.acquisition_and_inventory || {}
           const man = Array.isArray(acq.files_analyzed_manifest) ? acq.files_analyzed_manifest : []
@@ -2399,11 +2410,13 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
                   .map((m: any) => `${String(m.file_path).split('/').pop()}:${String(m.sha256 || '').slice(0, 10)}`)
                   .join(' ; ')
               : 'NONE'
+          const subCnt = Array.isArray(acq.submodules_detected) ? acq.submodules_detected.length : 0
+          const lfsCnt = Array.isArray(acq.lfs_pointers_detected) ? acq.lfs_pointers_detected.length : 0
           return [
             String(xr.original_url || ''),
-            `${acq.acquisition_method || 'NONE'} | ${xr.sast_sca_execution_state || xr.lifecycle_status}`,
-            `${acq.source_files_analyzed_count ?? 0} src / ${acq.manifest_files_analyzed_count ?? 0} man / ${acq.total_files_in_archive_walked ?? 0} total (${acq.bytes_analyzed ?? 0}B)`,
-            sampleHashes,
+            `${acq.acquisition_method || 'NONE'} | mode=${acq.scan_mode || 'rapid'} | ${xr.sast_sca_execution_state || xr.lifecycle_status}`,
+            `${acq.source_files_analyzed_count ?? 0} src / ${acq.manifest_files_analyzed_count ?? 0} man / ${acq.eligible_files_count ?? acq.files_analyzed_count ?? 0} elig / ${acq.pending_files_count ?? 0} pend / ${acq.total_files_in_archive_walked ?? 0} disc (${acq.bytes_analyzed ?? 0}B)`,
+            `Submod=${subCnt} LFS=${lfsCnt} Chunk=${acq.syntax_aware_chunked_files_count ?? 0} | ${sampleHashes}`,
             String(xr.sast_sca_results?.findings_count ?? 0)
           ]
         })
@@ -2438,6 +2451,27 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         })
       }
     }
+  }
+
+  // SECTION 2.8: VERSIONED 13-CATEGORY DETECTION CAPABILITY MATRIX
+  {
+    const capSummary = getCapabilityMatrixSummary()
+    elements.push({
+      type: 'H2',
+      text: `2.8 Versioned Security Detection Capability Matrix (${capSummary.version} — ${capSummary.supported_count} Supported, ${capSummary.partially_supported_count} Partial, ${capSummary.benchmark_verified_count}/${capSummary.total_categories} Benchmark-Verified)`
+    })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Category', 'Support Level', 'Backed Engines', 'Benchmark Proof (TP/TN)', 'Honest Scope & Boundaries'],
+      colWidths: [88, 74, 128, 72, 178],
+      rows: capSummary.categories.map(c => [
+        `${c.category} (${c.cwes.slice(0, 4).join(', ')})`,
+        c.support_level,
+        c.engines.join(', '),
+        `${c.demonstrated_positive_cases} TP / ${c.demonstrated_negative_cases} TN${c.verified_by_benchmark ? ' (Verified)' : ' (Pending)'}`,
+        c.notes
+      ])
+    })
   }
 
   // SECTION 3A: CONSOLIDATED SECURITY FINDINGS

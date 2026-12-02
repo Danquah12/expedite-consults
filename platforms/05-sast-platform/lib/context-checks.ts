@@ -304,7 +304,9 @@ export function assessCryptoContext(code: string, filePath = ""): ContextAssessm
   const sensitive = has(/token|password|passwd|secret|session|otp|credential|api[_-]?key|ssn|card|pan\b|jwt|bearer|reset/i);
   const checksumUse = has(/checksum|etag|cache[_-]?key|fingerprint|dedup|content[_-]?hash|file[_-]?hash|integrity check/i);
   const testFile = /(?:test|spec|fixture|mock|example)/i.test(filePath);
-  const ecb = has(/\bECB\b|aes-\d+-ecb|modes\.ECB/i);
+  const ecb = has(/\bECB\b|aes-\d+-ecb|modes\.ECB|CipherMode\.ECB/i);
+  const isHashPrimitive = has(/\bMD5\b|md5\.|\bSHA-?1\b|sha1\.|hashlib\.(?:md5|sha1)|MessageDigest\.getInstance\s*\(\s*["'](?:MD5|SHA-?1)|createHash\s*\(\s*["'](?:md5|sha1)/i) && !ecb;
+  const isPrngPrimitive = has(/Math\.random|java\.util\.Random|random\.(?:random|randint)|rand\.(?:Intn?|Int63|Float)/i) && !ecb && !isHashPrimitive;
   const primitive = ecb
     ? "AES-ECB"
     : has(/\bMD5\b|md5/i)
@@ -313,36 +315,45 @@ export function assessCryptoContext(code: string, filePath = ""): ContextAssessm
         ? "SHA-1"
         : has(/\bDES\b|RC4/i)
           ? "DES/RC4"
-          : has(/Math\.random|java\.util\.Random|random\.(?:random|randint)/i)
+          : isPrngPrimitive
             ? "non-cryptographic PRNG"
             : "unspecified primitive";
 
   const hardcodedKey = has(/(?:key|secret)\s*[:=]\s*["'][A-Za-z0-9+/=_-]{8,}["']/i);
-  const keyFromEnvOrKms = has(/process\.env|os\.environ|getenv|KeyVault|KMS|SecretManager|vault/i);
+  const keyFromEnvOrKms = has(/process\.env|os\.environ|os\.Getenv|getenv|KeyVault|KMS|SecretManager|vault/i);
   const staticIv = has(/iv\s*[:=]\s*(?:b?["']|new byte\[\s*\d+\s*\]\s*[;)]|Buffer\.alloc)/i);
-  const randomIv = has(/randomBytes|os\.urandom|SecureRandom|secrets\.token_bytes|crypto\.getRandomValues/i);
+  const randomIv = has(/randomBytes|os\.urandom|SecureRandom|cryptorand|secrets\.token_bytes|crypto\.getRandomValues/i);
   const tagVerified = has(/getAuthTag|setAuthTag|\.verify\(|hmac\.compare_digest|timingSafeEqual|GCMParameterSpec|AESGCM|authentication tag/i);
+  const passwordWorkFactor = has(/argon2|bcrypt|scrypt|PBKDF2|GenerateFromPassword|pbkdf2/i);
   const rotation = has(/key[_-]?id|kid\b|key[_-]?version|rotate|rotation/i);
 
-  const checks: ContextCheck[] = [
-    check("primitive", `Primitive in use: ${primitive}`, primitive !== "unspecified primitive", "identified from the code excerpt"),
-    check("sensitive-data", "Output protects security-sensitive data (token, credential, session, key)", sensitive ? true : checksumUse ? false : null, sensitive ? "sensitive-data vocabulary near the primitive" : checksumUse ? "checksum/cache/etag vocabulary suggests non-security use" : "data classification not established by the excerpt"),
-    check("production-path", "Reachable from production code (not a test/fixture)", testFile ? false : null, testFile ? `file path ${filePath} looks like a test/fixture` : "execution environment not established statically"),
-    check("key-source", "Key material from env/KMS rather than a literal", hardcodedKey ? false : keyFromEnvOrKms ? true : null, hardcodedKey ? "literal key/secret assigned in source" : keyFromEnvOrKms ? "key read from environment/KMS/vault" : "key source not visible in excerpt"),
-    check("iv-nonce", "Fresh random IV/nonce per operation", staticIv ? false : randomIv ? true : null, staticIv ? "static/zero IV pattern" : randomIv ? "CSPRNG used for IV/nonce" : ecb ? "ECB mode has no IV at all" : "IV handling not visible"),
-    check("auth-tag", "Authentication tag / MAC verified before use", tagVerified ? true : ecb ? false : null, tagVerified ? "AEAD tag or MAC verification present" : ecb ? "ECB provides no integrity protection" : "not visible"),
-    check("key-rotation", "Key identifier / rotation support", rotation ? true : null, rotation ? "key id/version vocabulary present" : "not visible in excerpt"),
-  ];
+  const checks: ContextCheck[] = isHashPrimitive
+    ? [
+        check("primitive", `Hash primitive in use: ${primitive}`, true, "weak legacy digest (collision / lack of work factor)"),
+        check("sensitive-data", "Digest hashes passwords, tokens, or security signatures", sensitive ? true : checksumUse ? false : null, sensitive ? "credential/token vocabulary near hash call" : checksumUse ? "checksum/cache/etag vocabulary suggests non-security use" : "input purpose not established by excerpt"),
+        check("production-path", "Reachable from production code (not a test/fixture)", testFile ? false : null, testFile ? `file path ${filePath} is test/benchmark/fixture scope` : "runtime reachability not established statically"),
+        check("work-factor", "Adaptive work-factor / salted KDF applied (Argon2id / bcrypt / PBKDF2)", passwordWorkFactor ? true : sensitive ? false : null, passwordWorkFactor ? "adaptive password hashing detected" : sensitive ? "unstretched MD5/SHA-1 used near password/credential context" : "N/A unless hashing secrets"),
+      ]
+    : [
+        check("primitive", `Primitive in use: ${primitive}`, primitive !== "unspecified primitive", "identified from the code excerpt"),
+        check("sensitive-data", "Output protects security-sensitive data (token, credential, session, key)", sensitive ? true : checksumUse ? false : null, sensitive ? "sensitive-data vocabulary near the primitive" : checksumUse ? "checksum/cache/etag vocabulary suggests non-security use" : "data classification not established by the excerpt"),
+        check("production-path", "Reachable from production code (not a test/fixture)", testFile ? false : null, testFile ? `file path ${filePath} looks like a test/fixture` : "execution environment not established statically"),
+        check("key-source", "Key material from env/KMS rather than a literal", hardcodedKey ? false : keyFromEnvOrKms ? true : null, hardcodedKey ? "literal key/secret assigned in source" : keyFromEnvOrKms ? "key read from environment/KMS/vault" : "key source not visible in excerpt"),
+        check("iv-nonce", "Fresh random IV/nonce per operation", staticIv ? false : randomIv ? true : null, staticIv ? "static/zero IV pattern" : randomIv ? "CSPRNG used for IV/nonce" : ecb ? "ECB mode has no IV at all" : "IV handling not visible"),
+        check("auth-tag", "Authentication tag / MAC verified before use", tagVerified ? true : ecb ? false : null, tagVerified ? "AEAD tag or MAC verification present" : ecb ? "ECB provides no integrity protection" : "not visible"),
+        check("key-rotation", "Key identifier / rotation support", rotation ? true : null, rotation ? "key id/version vocabulary present" : "not visible in excerpt"),
+      ];
 
   let riskContext: ContextAssessmentResult["riskContext"] = "UNESTABLISHED";
   if (testFile || (checksumUse && !sensitive)) riskContext = "LOW";
-  else if (sensitive && (ecb || hardcodedKey || staticIv)) riskContext = "HIGH";
+  else if (sensitive && (ecb || isHashPrimitive || hardcodedKey || staticIv)) riskContext = "HIGH";
   else if (sensitive) riskContext = "MEDIUM";
 
   const notes: string[] = [];
   if (riskContext === "UNESTABLISHED") notes.push("whether the output protects security-sensitive data is not established");
   if (hardcodedKey) notes.push("hardcoded key material");
-  if (ecb) notes.push("ECB leaks plaintext block equality and gives no integrity");
+  if (isHashPrimitive) notes.push("legacy digest lacks collision resistance (and work factor for credentials)");
+  else if (ecb) notes.push("ECB leaks plaintext block equality and gives no integrity");
   return {
     kind: "CRYPTO",
     summary: `${primitive}: ${riskContext} context${notes.length ? " — " + notes.join("; ") : ""}.`,

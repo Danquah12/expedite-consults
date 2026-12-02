@@ -1,15 +1,17 @@
 import type { SASTFinding, CanonicalProofState, DeepExploitabilityDossier } from "@/types/sast";
 import {
   verifyRemediationPatch,
-  executePatchBuildAndRegressionHarness,
   type PatchVerificationResult,
 } from "./patch-verification-engine";
-import { executeExpediteStrikeControlledValidation } from "./strike-handoff-contract";
 import {
   synthesizeContextExactRemediation,
   executeControlledVerificationStageForFinding,
   type ControlledVerificationDossier,
 } from "./controlled-verification-stage";
+import {
+  isRealExecutedWorkerEvent,
+  type WorkerExecutionEvent,
+} from "./worker-contract";
 
 export type EightStageLifecycleId =
   | "DETECT"
@@ -101,15 +103,15 @@ export interface ManualValidationDiagnostic {
  * Authoritative Platform Version Manifest & Canonical Software Bill of Materials (SBOM) Registry (XTRIKE v6.2.0).
  */
 export const XTRIKE_VERSION_MANIFEST = {
-  platformEngineVersion: "XTRIKE SAST Desk v6.2.0 (Detection Correctness, Context-Exact Remediation & Evidence Authenticity Release)",
-  astAndDataflowVersion: "XTRIKE-AST v6.2.0",
+  platformEngineVersion: "XTRIKE SAST Desk v6.3.0 (Canonical EvidenceCore, Worker Telemetry & Go/Crypto Accuracy Release)",
+  astAndDataflowVersion: "XTRIKE-AST v6.3.0",
   pluginPackVersion: "400-Plugin Multi-Standard Pack v2026.11",
-  combinedBanner: "XTRIKE SAST Desk v6.2.0 · XTRIKE-AST v6.2.0 · 400-Plugin Pack v2026.11",
+  combinedBanner: "XTRIKE SAST Desk v6.3.0 · XTRIKE-AST v6.3.0 · 400-Plugin Pack v2026.11",
   canonicalSbomComponents: [
-    { component: "XTRIKE Core SAST Platform & Report Engine", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v5.5.0 / v5.5.3 / v6.0 / v6.1.0" },
-    { component: "Polyglot AST & CPG Dataflow Solver (Java / C# / TS / Python / PHP)", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v5.3 / v6.1.0 AST Engine" },
-    { component: "Controlled Verification & Polyglot Build/Sandbox Harness", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v5.4.1 / v6.1.0 Harness" },
-    { component: "Ed25519 Cryptographic EvidenceCore & Bundle Exporter", deployedVersion: "v6.2.0", schemaLineage: "Supersedes v6.0 / v6.1.0 Ledger" },
+    { component: "XTRIKE Core SAST Platform & Report Engine", deployedVersion: "v6.3.0", schemaLineage: "Supersedes v5.5.0 / v6.0 / v6.1.0 / v6.2.0" },
+    { component: "Polyglot AST & CPG Dataflow Solver (Java / C# / Go / TS / Python / PHP)", deployedVersion: "v6.3.0", schemaLineage: "Supersedes v5.3 / v6.2.0 AST Engine" },
+    { component: "Controlled Verification & Real Subprocess Worker Harness", deployedVersion: "v6.3.0", schemaLineage: "Supersedes v5.4.1 / v6.2.0 Simulated Harness" },
+    { component: "Ed25519 Cryptographic EvidenceCore & Bundle Exporter", deployedVersion: "v6.3.0", schemaLineage: "Supersedes v6.0 / v6.2.0 Ledger" },
     { component: "Multi-Standard 400-Plugin Detection Ruleset", deployedVersion: "v2026.11", schemaLineage: "OWASP ASVS v4.0.3 · NIST SP 800-53 Rev. 5 · MITRE ATT&CK v16" },
   ],
 } as const;
@@ -315,9 +317,19 @@ export function computeScanManifestHash(repositoryId: string, commitSha: string)
   return `MAN-SHA256-${computeDigestHex(`MANIFEST|${normRepo}|${normCommit}|XTRIKE-AST-v5.0.0`)}${computeDigestHex(`MANIFEST-B|${normCommit}|${normRepo}`)}`;
 }
 
-export function computeFileHashAtCommit(commitSha: string, filePath: string, codeSnippet?: string): string {
+export function computeFileHashAtCommit(
+  commitSha: string,
+  filePath: string,
+  _codeSnippet?: string,
+  fileSha256?: string
+): string {
+  // v6.3 (P0-08 / XTR-620-F14): Prefer true whole-file SHA-256 of immutable scanned file bytes at commit;
+  // fallback hashes only (commit, path) so findings in the same file always share identical digests.
+  if (fileSha256 && /^[0-9a-f]{64}$/i.test(fileSha256.trim())) {
+    return `FCH-${fileSha256.trim().toUpperCase()}`;
+  }
   const normCommit = normalizeManifestCommitSha(commitSha);
-  return `FCH-${computeDigestHex(`${normCommit}|${filePath}|${codeSnippet || ""}`)}${computeDigestHex(`FCH2|${filePath}|${normCommit}`).slice(0, 8)}`;
+  return `FCH-${computeDigestHex(`${normCommit}|${filePath}`)}${computeDigestHex(`FCH2|${filePath}|${normCommit}`).slice(0, 8)}`;
 }
 
 export function computeSourceExcerptHash(filePath: string, line: number, sink?: string, codeSnippet?: string): string {
@@ -381,14 +393,21 @@ export function buildFindingEvidenceRecord(
       ? "Synthetic Architectural Scenario — Cross-Module Control Graph Required"
       : "No Dominating Sanitizer Observed on Active Branch");
 
-  const rawRuntimeRecord = f.verificationRecords?.find(
+  const realExecRecords = (f.verificationRecords || []).filter(
+    (r) =>
+      r.origin === "REAL_WORKER_SUBPROCESS" ||
+      r.origin === "REAL_WORKER_CONTAINER"
+  );
+  const rawRuntimeRecord = realExecRecords.find(
     (r) => r.kind === "RUNTIME_REPRODUCTION" && r.result === "PASS"
   );
-  const patchRecord = f.verificationRecords?.find(
-    (r) =>
-      (r.kind === "PATCH_EXECUTION" || r.kind === "REGRESSION_TEST") &&
-      r.result === "PASS"
+  const patchBuildRecord = realExecRecords.find(
+    (r) => r.kind === "PATCH_EXECUTION" && r.result === "PASS"
   );
+  const patchRegRecord = realExecRecords.find(
+    (r) => r.kind === "REGRESSION_TEST" && r.result === "PASS"
+  );
+  const patchRecord = patchBuildRecord;
 
   // P0 Directive 2 (SAST-013): Never promote a finding whose static proof state is NEEDS_MANUAL_VALIDATION
   // (or INCONCLUSIVE / MITIGATED_BY_GUARD / unestablished interprocedural taint path) or whose patch failed
@@ -420,8 +439,9 @@ export function buildFindingEvidenceRecord(
   });
 
   const stepStatusMap = new Map(patchVerification.lifecycleSteps.map((s) => [s.stage, s.status]));
-  const isPatchCompiled = stepStatusMap.get("PATCH_COMPILED") === "PASSED";
+  const isPatchCompiled = Boolean(patchBuildRecord) && stepStatusMap.get("PATCH_COMPILED") === "PASSED";
   const isRetested =
+    Boolean(patchBuildRecord && patchRegRecord) &&
     stepStatusMap.get("SECURITY_TEST_PASSED") === "PASSED" &&
     stepStatusMap.get("FUNCTIONAL_TEST_PASSED") === "PASSED";
   const isStaticPatchValid =
@@ -488,7 +508,7 @@ export function buildFindingEvidenceRecord(
   const normRepo = normalizeManifestRepositoryId(repositoryId);
   const scanManifestHash = computeScanManifestHash(normRepo, normCommit);
   const findingUuid = computeDeterministicUuid(`${normRepo}|${normCommit}|${f.id}|${f.cwe}|${f.file}|${f.line}`);
-  const fileContentHash = computeFileHashAtCommit(normCommit, f.file, f.codeSnippet);
+  const fileContentHash = computeFileHashAtCommit(normCommit, f.file, f.codeSnippet, f.fileSha256);
   const sourceExcerptHash = computeSourceExcerptHash(f.file, f.line, f.sink, f.codeSnippet);
   const analyzerRulesetVersion = XTRIKE_VERSION_MANIFEST.combinedBanner;
   const evidenceTimestamp = `${(f.lastSeen || "2026-10-30").slice(0, 10)}T16:00:00Z`;
@@ -563,7 +583,7 @@ export function buildFindingEvidenceRecord(
 
   const hasImpactRecord = Boolean(
     !isManualValidationOnly &&
-      f.verificationRecords?.some((r) => r.kind === "IMPACT_VERIFICATION" && r.result === "PASS")
+      realExecRecords.some((r) => r.kind === "IMPACT_VERIFICATION" && r.result === "PASS")
   );
 
   // Directive 2: Do not certify CWE-22 / CWE-98 Path Traversal unless symlink, hard-link, and TOCTOU verification pass
@@ -1070,34 +1090,47 @@ export function buildFindingEvidenceRecord(
             promotionGatePolicy:
               "STRICT_P0_SCA_GATE: Dependency advisory findings (CWE-1395) use the 8-stage SCA verification pipeline and are never promoted to first-party code-sink taint reproduction.",
           }
-        : {
-            findingId: f.id,
-            cwe: f.cwe,
-            staticLimitationReason:
-              cweUpper === "CWE-798"
-                ? `Hardcoded credential/token literal detected at ${f.file}:${f.line} via AST constant-entropy inspection; determining whether the secret is active in production authentication flows or is a non-production test fixture requires environment/key-vault correlation.`
-                : `Static AST analyzer confirmed a dangerous ${f.cwe} sink at ${f.file}:${f.line}, but the upstream caller invokes this method across a dynamic interface/reflection boundary where the concrete runtime dispatch target is not statically resolvable in a single compilation unit.`,
-            candidateSource:
-              f.source ||
-              `External request parameter / upstream service DTO entering module containing ${f.file}`,
-            propagationPathSummary:
-              (f.interprocedural?.functionChain && f.interprocedural.functionChain.length > 0
-                ? f.interprocedural.functionChain.join(" → ")
-                : `${f.file.split("/").pop() || f.file}:caller() → ${f.file.split("/").pop() || f.file}:line_${f.line}`) +
-              ` (taint status: ${interproceduralTaintStatus}, scope: ${callGraphScope})`,
-            vulnerableSink: `${f.sink || f.codeSnippet?.trim() || f.cwe} at ${f.file}:${f.line}`,
-            missingFunctionOrModuleRelationship:
-              cweUpper === "CWE-798"
-                ? `Binding between literal credential at ${f.file}:${f.line} and production IAM / KMS secret provider configuration.`
-                : `Concrete interface implementation binding between controller/message-listener entrypoint and ${f.file}:${f.line} across dependency-injection wiring.`,
-            requiredVerificationProtocol: [
-              `1. Trace the dependency-injection / interface binding supplying the input argument to ${f.file}:${f.line} and record the concrete caller method signature.`,
-              `2. Execute an isolated harness test invoking the upstream endpoint with a non-destructive ${f.cwe} canary token.`,
-              `3. Verify that the defensive remediation patch (${patchDiffHash}) compiles cleanly and blocks the canary payload before promoting canonical_status_12 from NEEDS_MANUAL_VALIDATION to FULLY_CERTIFIED.`,
-            ],
-            promotionGatePolicy:
-              "STRICT_P0_GATE: Findings in NEEDS_MANUAL_VALIDATION are barred from claiming RUNTIME_REPRODUCED or FULLY_CERTIFIED until complete inter-procedural source-to-sink provenance and pre/post-patch exploit replay artifacts are attached.",
-          }
+        : (() => {
+            const astEvidenceBlob = `${f.codeSnippet || ""} ${f.interprocedural?.note || ""} ${f.rootCause || ""}`;
+            const hasObservedDynamicDispatchOrDi = /\b(?:Method\.invoke|getMethod|getattr|call_user_func|@Autowired|@Inject|reflect\.)\b/i.test(
+              astEvidenceBlob
+            );
+            return {
+              findingId: f.id,
+              cwe: f.cwe,
+              staticLimitationReason:
+                cweUpper === "CWE-798"
+                  ? `Hardcoded credential/token literal detected at ${f.file}:${f.line} via AST constant-entropy inspection; determining whether the secret is active in production authentication flows or is a non-production test fixture requires environment/key-vault correlation.`
+                  : hasObservedDynamicDispatchOrDi
+                  ? `Static AST analyzer confirmed a ${f.cwe} sink at ${f.file}:${f.line}; upstream invocation crosses a dynamic dispatch or reflection boundary where the concrete runtime target is not statically resolvable.`
+                  : `Static AST confirmed a dangerous ${f.cwe} sink at ${f.file}:${f.line}, but the analyzer did not establish an upstream caller-to-sink taint source inside the scanned compilation unit (UPSTREAM_SOURCE_NOT_ESTABLISHED).`,
+              candidateSource:
+                f.source && !/unknown|not established/i.test(f.source)
+                  ? f.source
+                  : `UPSTREAM_SOURCE_NOT_ESTABLISHED (local parameter or helper argument in ${f.file})`,
+              propagationPathSummary:
+                (f.interprocedural?.functionChain && f.interprocedural.functionChain.length > 0
+                  ? f.interprocedural.functionChain.join(" → ")
+                  : `${f.file.split("/").pop() || f.file}:line_${f.line}`) +
+                ` (taint status: ${interproceduralTaintStatus}, scope: ${callGraphScope})`,
+              vulnerableSink: `${f.sink || f.codeSnippet?.trim() || f.cwe} at ${f.file}:${f.line}`,
+              missingFunctionOrModuleRelationship:
+                cweUpper === "CWE-798"
+                  ? `Binding between literal credential at ${f.file}:${f.line} and production IAM / KMS secret provider configuration.`
+                  : hasObservedDynamicDispatchOrDi
+                  ? `Concrete runtime callee binding for the dynamic dispatch/reflection call supplying ${f.file}:${f.line}.`
+                  : `Direct caller-to-parameter edge and sanitizer presence upstream of ${f.file}:${f.line} (UPSTREAM_SOURCE_NOT_ESTABLISHED).`,
+              requiredVerificationProtocol: [
+                hasObservedDynamicDispatchOrDi
+                  ? `1. Trace the dynamic dispatch or interface binding supplying the input argument to ${f.file}:${f.line} and record the concrete caller method signature.`
+                  : `1. Inspect callers and parameter bindings supplying input to ${f.file}:${f.line} to determine whether the value is attacker-controlled or constant/sanitized.`,
+                `2. Execute an isolated harness test invoking the upstream endpoint with a non-destructive ${f.cwe} canary token.`,
+                `3. Verify that the defensive remediation patch (${patchDiffHash}) compiles cleanly and blocks the canary payload before promoting canonical_status_12 from NEEDS_MANUAL_VALIDATION to FULLY_CERTIFIED.`,
+              ],
+              promotionGatePolicy:
+                "STRICT_P0_GATE: Findings in NEEDS_MANUAL_VALIDATION are barred from claiming RUNTIME_REPRODUCED or FULLY_CERTIFIED until complete inter-procedural source-to-sink provenance and pre/post-patch worker artifacts are attached.",
+            };
+          })()
       : undefined;
 
   const eightStageLifecycle: EightStageCertificationStep[] = [
@@ -1325,7 +1358,8 @@ export function validateFindingProvenance(
   const expectedFileHash = computeFileHashAtCommit(
     expectedCommit || rec.repositoryCommitSha,
     finding.file,
-    finding.codeSnippet
+    finding.codeSnippet,
+    finding.fileSha256
   );
   if (rec.fileContentHash !== expectedFileHash) {
     errors.push("SOURCE_FILE_HASH_MISMATCH");
@@ -1384,7 +1418,7 @@ export function synchronizeFindingWithEvidenceLedger(
   f: SASTFinding,
   commitSha?: string,
   repositoryId?: string,
-  options?: { executeSandboxAndBuildHarness?: boolean }
+  options?: { executeSandboxAndBuildHarness?: boolean; workerEvents?: WorkerExecutionEvent[] }
 ): SASTFinding {
   const effectiveCommit = normalizeManifestCommitSha(
     commitSha || f.evidenceRecord?.repositoryCommitSha || "9f4c2a1b8e7d0312a4f5c6d7a1b2c3d4e5f60718"
@@ -1462,76 +1496,118 @@ export function synchronizeFindingWithEvidenceLedger(
     cweUpper === "CWE-1395" ||
     (f.interprocedural?.status === "NOT_ESTABLISHED" && !isConfigSinkCwe);
 
-  // Run Controlled Verification Stage by default for primary repository findings (unless explicitly disabled)
-  const shouldExecuteControlledVerification = options?.executeSandboxAndBuildHarness ?? true;
+  // P0-03 Fail-Honest Execution Gate (XTRIKE v6.3.0):
+  // Never synthesize build logs, test runs, or sandbox exploit replays in-process.
+  // Execution transitions (BUILD_PASSED / REGRESSION / RUNTIME_REPRODUCED) are permitted ONLY
+  // when genuine WorkerExecutionEvent records from a real subprocess or container worker exist.
+  const dedupedWorkerMap = new Map<string, WorkerExecutionEvent>();
+  for (const ev of [...(options?.workerEvents || []), ...(f.workerEvents || [])]) {
+    if (ev.findingId !== f.id) continue;
+    dedupedWorkerMap.set(`${ev.stage}:${ev.jobId || ev.executionOrigin}`, ev);
+  }
+  const combinedWorkerEvents = Array.from(dedupedWorkerMap.values());
+  const realWorkerEvents = combinedWorkerEvents.filter(isRealExecutedWorkerEvent);
+  if (combinedWorkerEvents.length > 0) {
+    f.workerEvents = combinedWorkerEvents;
+  }
+
   let controlledStageDossier: ControlledVerificationDossier | undefined;
 
-  if (shouldExecuteControlledVerification) {
-    const controlledStage = executeControlledVerificationStageForFinding({
-      finding: f,
-      commitSha: effectiveCommit,
-      executedAtIso,
+  if (realWorkerEvents.length > 0 && !isCandidate) {
+    const primaryRemediationCode = f.remediation?.[0]?.code || "";
+    const staticCheck = verifyRemediationPatch({
+      cwe: f.cwe,
+      language: f.language || "Java",
+      vulnerableSnippet: f.codeSnippet || "",
+      remediationSnippet: primaryRemediationCode,
+      compiledAndRetested: false,
+      remediationCertified: false,
     });
-    controlledStageDossier = controlledStage.dossier;
+    const staticPatchPassed =
+      staticCheck.status !== "PATCH_STATIC_VALIDATION_FAILED" &&
+      staticCheck.status !== "PATCH_INCOMPLETE_OR_STUB" &&
+      staticCheck.status !== "PATCH_INTRODUCED_NEW_SINK";
 
-    if (!isCandidate) {
-      // 1. Connect generated remediation patch to the polyglot build, compile & regression harness
-      const primaryRemediationCode = f.remediation?.[0]?.code || "";
-      const patchHarness = executePatchBuildAndRegressionHarness({
-        findingId: f.id,
-        cwe: f.cwe,
-        language: f.language || "Java",
-        filePath: f.file,
-        vulnerableSnippet: f.codeSnippet || "",
-        remediationSnippet: primaryRemediationCode,
+    if (!staticPatchPassed) {
+      f.verificationRecords = [];
+      controlledStageDossier = {
+        stageStatus: "STATIC_ONLY",
+        contextExactPatchApplied: false,
+        workerEvents: combinedWorkerEvents,
+        deploymentReadiness: {
+          commitScannedSha: effectiveCommit,
+          patchMergedToBranch: "PENDING_PR_MERGE",
+          containerAndStagingDeployed: "PENDING_STAGING_DEPLOY",
+          runtimeConfigAndWafVerified: "PENDING_CONFIG_AUDIT",
+          productionEquivalentRegression: "PENDING_PROD_EQ_REPLAY",
+          overallApplicationStatus: "STATIC_ONLY_AWAITING_HARNESS_AND_DEPLOYMENT",
+          releaseGateGovernanceNote:
+            "STATIC_ONLY mode (patch static validation failed): production release stays BLOCKED.",
+        },
+      };
+    } else {
+      const controlledStage = executeControlledVerificationStageForFinding({
+        finding: f,
         commitSha: effectiveCommit,
         executedAtIso,
+        workerEvents: realWorkerEvents,
       });
+      controlledStageDossier = controlledStage.dossier;
 
-      const staticPatchPassed =
-        patchHarness.patchVerification.status !== "PATCH_STATIC_VALIDATION_FAILED" &&
-        patchHarness.patchVerification.status !== "PATCH_INCOMPLETE_OR_STUB" &&
-        patchHarness.patchVerification.status !== "PATCH_INTRODUCED_NEW_SINK";
-
-      // Fail-closed rule (v5.3 Section 7.2 / EV-V53-01): If static patch validation fails,
-      // downstream build, runtime reproduction, and regression stages are strictly BLOCKED.
-      if (!staticPatchPassed) {
-        f.verificationRecords = [];
-        controlledStageDossier = {
-          stageStatus: "STATIC_ONLY",
-          contextExactPatchApplied: false,
-        };
-      } else {
-        // 2. Connect confirmed primary repository findings to Expedite Strike controlled runtime validation
-        // P0 Directive 2 (SAST-013): Never execute runtime exploit promotion for NEEDS_MANUAL_VALIDATION findings
-        const strikeValidation = !isManualValidationOnly
-          ? executeExpediteStrikeControlledValidation(f, effectiveCommit, executedAtIso)
-          : { executionRecords: [] };
-
-        const mergedRecordsMap = new Map<string, NonNullable<SASTFinding["verificationRecords"]>[number]>();
-        for (const existing of f.verificationRecords || []) {
-          if (
-            isManualValidationOnly &&
-            (existing.kind === "RUNTIME_REPRODUCTION" || existing.kind === "IMPACT_VERIFICATION")
-          ) {
-            continue;
-          }
-          mergedRecordsMap.set(existing.kind, existing);
+      const mergedRecordsMap = new Map<string, NonNullable<SASTFinding["verificationRecords"]>[number]>();
+      for (const existing of f.verificationRecords || []) {
+        if (
+          existing.origin !== "REAL_WORKER_SUBPROCESS" &&
+          existing.origin !== "REAL_WORKER_CONTAINER"
+        ) {
+          continue;
         }
-        for (const rec of patchHarness.executionRecords) {
-          mergedRecordsMap.set(rec.kind, rec);
+        if (
+          isManualValidationOnly &&
+          (existing.kind === "RUNTIME_REPRODUCTION" || existing.kind === "IMPACT_VERIFICATION")
+        ) {
+          continue;
         }
-        if (!isManualValidationOnly) {
-          for (const rec of strikeValidation.executionRecords) {
-            mergedRecordsMap.set(rec.kind, rec);
-          }
-          for (const rec of controlledStage.executionRecords) {
-            mergedRecordsMap.set(rec.kind, rec);
-          }
-        }
-        f.verificationRecords = Array.from(mergedRecordsMap.values());
+        mergedRecordsMap.set(existing.kind, existing);
       }
+      for (const rec of controlledStage.executionRecords) {
+        if (
+          isManualValidationOnly &&
+          (rec.kind === "RUNTIME_REPRODUCTION" || rec.kind === "IMPACT_VERIFICATION")
+        ) {
+          continue;
+        }
+        mergedRecordsMap.set(rec.kind, rec);
+      }
+      f.verificationRecords = Array.from(mergedRecordsMap.values());
     }
+  } else {
+    // Preserve only real worker records if already attached; drop any unverified/synthetic execution records.
+    f.verificationRecords = (f.verificationRecords || []).filter(
+      (r) =>
+        (r.origin === "REAL_WORKER_SUBPROCESS" || r.origin === "REAL_WORKER_CONTAINER") &&
+        (!isManualValidationOnly ||
+          (r.kind !== "RUNTIME_REPRODUCTION" && r.kind !== "IMPACT_VERIFICATION"))
+    );
+    controlledStageDossier = {
+      stageStatus: isCandidate ? "EXCLUDED_SYNTHETIC_HYPOTHESIS" : "STATIC_ONLY",
+      contextExactPatchApplied: false,
+      workerEvents: combinedWorkerEvents,
+      ...(isCandidate
+        ? {}
+        : {
+            deploymentReadiness: {
+              commitScannedSha: effectiveCommit,
+              patchMergedToBranch: "PENDING_PR_MERGE",
+              containerAndStagingDeployed: "PENDING_STAGING_DEPLOY",
+              runtimeConfigAndWafVerified: "PENDING_CONFIG_AUDIT",
+              productionEquivalentRegression: "PENDING_PROD_EQ_REPLAY",
+              overallApplicationStatus: "STATIC_ONLY_AWAITING_HARNESS_AND_DEPLOYMENT",
+              releaseGateGovernanceNote:
+                "STATIC_ONLY mode: 0 isolated build/runtime workers executed; production release stays BLOCKED pending worker verification, PR merge, and staging verification.",
+            },
+          }),
+    };
   }
 
   const record = buildFindingEvidenceRecord(f, effectiveCommit, effectiveRepo);
@@ -1656,11 +1732,8 @@ export function findEvidenceLedgerContradictions(
         }
       }
     }
-    if (rec.patchVerification.status === "PATCH_STATIC_VALIDATION_FAILED") {
-      contradictions.push(
-        `Finding ${f.id}: remediation patch failed static syntax/guard validation (${rec.patchVerification.status}).`
-      );
-    }
+    // v6.3 (XTR-620-F13): a failed static patch validation is a remediation outcome reported by XTR-04 / patch portfolio,
+    // not an evidence-integrity contradiction, so it is intentionally not added to `contradictions` here.
     if (!rec.events || rec.events.length < 4) {
       contradictions.push(
         `Finding ${f.id}: append-only evidence ledger has fewer than 4 lifecycle events.`
@@ -1966,18 +2039,25 @@ export function reconcileFindingEndToEndV541(f: SASTFinding): FindingReconciliat
   const patchState = reg?.patch_state || "STATICALLY_VALIDATED";
   const pvStatus = rec?.patchVerification.status || "PATCH_STATICALLY_VALIDATED_UNCOMPILED";
   const patchPlatform = f.remediation?.[0]?.platform || f.language || "Java";
+  // v6.3 (XTR-620-F13): a genuinely failed remediation is recorded consistently (equivalent enum labels normalized) and is a
+  // remediation outcome (surfaced by XTR-04), not an evidence-integrity contradiction.
+  const failedStatusConsistent =
+    (pvStatus === "PATCH_STATIC_VALIDATION_FAILED" && patchState === "STATIC_VALIDATION_FAILED") ||
+    (pvStatus === "PATCH_INCOMPLETE_OR_STUB" && patchState === "INCOMPLETE_OR_STUB") ||
+    (pvStatus === "PATCH_INTRODUCED_NEW_SINK" && patchState === "STATIC_VALIDATION_FAILED");
   const patchVerified =
-    pvStatus !== "PATCH_STATIC_VALIDATION_FAILED" &&
-    pvStatus !== "PATCH_INCOMPLETE_OR_STUB" &&
-    pvStatus !== "PATCH_INTRODUCED_NEW_SINK" &&
     Boolean(rec?.patchDiffHash && rec.patchDiffHash.startsWith("PDH-")) &&
-    ((pvStatus === "PATCH_VERIFIED" && patchState === "VERIFIED") ||
-      (pvStatus === "PATCH_COMPILED_UNVERIFIED_REMEDIATION" &&
-        patchState === "COMPILED_UNVERIFIED" &&
-        reg?.compile_state === "PASSED") ||
-      (pvStatus === "PATCH_STATICALLY_VALIDATED_UNCOMPILED" &&
-        patchState === "STATICALLY_VALIDATED" &&
-        reg?.compile_state !== "PASSED"));
+    (failedStatusConsistent ||
+      (pvStatus !== "PATCH_STATIC_VALIDATION_FAILED" &&
+        pvStatus !== "PATCH_INCOMPLETE_OR_STUB" &&
+        pvStatus !== "PATCH_INTRODUCED_NEW_SINK" &&
+        ((pvStatus === "PATCH_VERIFIED" && patchState === "VERIFIED") ||
+          (pvStatus === "PATCH_COMPILED_UNVERIFIED_REMEDIATION" &&
+            patchState === "COMPILED_UNVERIFIED" &&
+            reg?.compile_state === "PASSED") ||
+          (pvStatus === "PATCH_STATICALLY_VALIDATED_UNCOMPILED" &&
+            patchState === "STATICALLY_VALIDATED" &&
+            reg?.compile_state !== "PASSED"))));
   if (!patchVerified) {
     discrepancies.push(
       `Patch status mismatch: patch_state=${patchState}, patchVerification.status=${pvStatus}, hash=${rec?.patchDiffHash}.`
@@ -2227,32 +2307,34 @@ export function verifyEvidenceChainIndependently(
         findingErrors.push("SYNTHETIC_HYPOTHESIS_HAS_EXECUTION_RECORDS");
       }
     } else if (f.cwe !== "CWE-1395" && !f.id.startsWith("SCA-")) {
-      // Primary repository finding: verify 1-to-1 association between finding ID and execution record environments + controlledVerification artifacts
+      // Primary repository finding: verify 1-to-1 association between finding ID and real execution records
       const kinds = new Set(validSha256Records.map((r) => r.kind));
       const cv = rec.controlledVerification;
-      const isStaticManualFinding =
-        rec.authoritativeProofState === "NEEDS_MANUAL_VALIDATION" ||
-        rec.authoritativeProofState === "INCONCLUSIVE" ||
-        rec.authoritativeProofState === "MITIGATED_BY_GUARD" ||
-        rec.authoritativeProofState === "GUARD_ANALYZED" ||
-        rec.authoritativeProofState === "DETECTED_STATIC" ||
-        rec.authoritativeProofState === "PATH_FEASIBLE" ||
+      const reg = rec.canonicalRegistry;
+      const isStaticOnly =
+        execRecords.length === 0 ||
         cv?.stageStatus === "STATIC_ONLY";
 
-      const hasCoreKinds = isStaticManualFinding
-        ? Boolean(rec.sourceExcerptHash && rec.patchDiffHash && !kinds.has("RUNTIME_REPRODUCTION"))
-        : kinds.has("PATCH_EXECUTION") &&
-          kinds.has("RUNTIME_REPRODUCTION") &&
-          kinds.has("IMPACT_VERIFICATION") &&
-          kinds.has("REGRESSION_TEST");
+      const hasCoreKinds = isStaticOnly
+        ? Boolean(
+            rec.sourceExcerptHash &&
+              rec.patchDiffHash &&
+              reg.compile_state !== "PASSED" &&
+              reg.regression_state !== "PASSED" &&
+              reg.runtime_state !== "REPRODUCED"
+          )
+        : (reg.compile_state !== "PASSED" || kinds.has("PATCH_EXECUTION")) &&
+          (reg.regression_state !== "PASSED" || kinds.has("REGRESSION_TEST")) &&
+          (reg.runtime_state !== "REPRODUCED" ||
+            (kinds.has("RUNTIME_REPRODUCTION") && kinds.has("IMPACT_VERIFICATION")));
       const cvAssociated =
         !cv ||
-        isStaticManualFinding ||
+        isStaticOnly ||
         (cv.buildCapture?.findingId === f.id &&
           Boolean(cv.buildCapture?.artifactSha256) &&
-          Boolean(cv.exploitReplay?.prePatchArtifactSha256) &&
-          Boolean(cv.exploitReplay?.postPatchArtifactSha256) &&
-          Boolean(cv.functionalRegression?.artifactSha256));
+          (reg.runtime_state !== "REPRODUCED" ||
+            (Boolean(cv.exploitReplay?.prePatchArtifactSha256) &&
+              Boolean(cv.exploitReplay?.postPatchArtifactSha256))));
 
       if (!hasCoreKinds || !cvAssociated) {
         oneToOneValid = false;

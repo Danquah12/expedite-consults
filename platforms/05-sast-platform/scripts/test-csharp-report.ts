@@ -1,4 +1,4 @@
-import { LANGUAGE_STARTER_CODEBASES, scanFilesWithEnterpriseEngines } from "../lib/enterprise-sast-engine";
+﻿import { LANGUAGE_STARTER_CODEBASES, scanFilesWithEnterpriseEngines } from "../lib/enterprise-sast-engine";
 import { findBenchmarkRepoByUrl } from "../data/benchmark-repos";
 import { generateDeepReEnumeratedFindings } from "../lib/deep-enumeration-engine";
 import {
@@ -49,6 +49,24 @@ import {
   computeSecurityAssuranceDashboardV60,
 } from "../lib/xtrike-v60-engine";
 import { buildCorrectiveAuditBundleV552 } from "../lib/xtrike-v552-corrective-engine";
+import { runRealVerificationWorkerForFinding } from "../lib/server-worker-runner";
+import {
+  buildEvidenceCoreSnapshot,
+  buildExportedEvidenceBundleV63,
+  verifyExportedBundleOffline,
+} from "../lib/evidence-core";
+import { classifyCodeRole } from "../lib/code-role-classifier";
+import type { SASTFinding } from "../types/sast";
+
+function syncWithRealWorker(f: SASTFinding, commitSha: string, repoUrl: string): SASTFinding {
+  const workerEvents = runRealVerificationWorkerForFinding({ finding: f, commitSha });
+  return synchronizeFindingWithEvidenceLedger(
+    { ...f, workerEvents },
+    commitSha,
+    repoUrl,
+    { executeSandboxAndBuildHarness: true, workerEvents }
+  );
+}
 
 const benchRepo = findBenchmarkRepoByUrl("https://github.com/OWASP/BenchmarkDotNet");
 const files = benchRepo ? benchRepo.seedFiles : LANGUAGE_STARTER_CODEBASES["C#"];
@@ -294,14 +312,9 @@ if (contradictions.length > 0) {
   console.error("FAIL: findEvidenceLedgerContradictions reported issues with SCA-007:", contradictions);
   process.exit(1);
 }
-// Verify Opt-In Polyglot Build Harness + Expedite Strike Controlled Runtime Validation when executeSandboxAndBuildHarness = true
+// Verify Real Java Subprocess Worker Verification (javac/java) producing genuine WorkerExecutionEvents
 const javaWithBuildAndSandbox = javaDeep.allFindings.map((f) =>
-  synchronizeFindingWithEvidenceLedger(
-    { ...f },
-    "ea0146607a2d7ec7a1b2c3d4e5f60718293aa1b2",
-    "ShiftLeftSecurity/Benchmark",
-    { executeSandboxAndBuildHarness: true }
-  )
+  syncWithRealWorker(f, "ea0146607a2d7ec7a1b2c3d4e5f60718293aa1b2", "ShiftLeftSecurity/Benchmark")
 );
 const javaPortfolio = summarizePatchVerificationPortfolio(
   javaWithBuildAndSandbox.map((f) => f.evidenceRecord?.patchVerification)
@@ -362,10 +375,12 @@ for (const cf of confirmedJavaFindings) {
   }
 }
 
-// ---- Verify 6-Step Controlled Verification Stage on OWASP/Benchmark (XTRIKE-RPT-B101E4-2026: 4 Primary + 10 Synthetic) ----
-const owaspNormalized = owaspDeep.allFindings.map((f) =>
-  normalizeFindingCvssAndProof(f, owaspVMap.get(f.id))
-);
+// ---- Verify Controlled Verification Stage on OWASP/Benchmark (XTRIKE-RPT-B101E4-2026: 4 Primary + 10 Synthetic) ----
+// Execute real javac/java verification workers on primary Java findings (synthetic hypotheses stay EXCLUDED_SYNTHETIC_HYPOTHESIS)
+const owaspNormalized = owaspDeep.allFindings.map((f) => {
+  const norm = normalizeFindingCvssAndProof(f, owaspVMap.get(f.id));
+  return syncWithRealWorker(norm, owaspCommit, "OWASP/Benchmark");
+});
 const owaspBuckets = proofStateBuckets(owaspNormalized, owaspVMap);
 const owaspGates = runTenGateReportAcceptanceSuite(owaspNormalized, owaspVMap);
 const owaspPrimary = owaspNormalized.filter(
@@ -524,8 +539,9 @@ if (phpPortfolio.staticValidationFailedCount > 0 || phpPortfolio.staticValidatio
   console.error("FAIL: Expected 100% of PHP remediation patches to pass static validation:", phpPortfolio);
   process.exit(1);
 }
-if (phpPortfolio.compiledSuccessfullyCount !== phpConsolidated.findings.length) {
-  console.error("FAIL: Expected all 9 primary PHP patches to compile in Controlled Verification Stage:", phpPortfolio);
+// Since `php` binary is not installed on Windows host, PHP assessment MUST honestly stay STATIC_ONLY (0 fabricated compile/runtime claims)
+if (phpPortfolio.compiledSuccessfullyCount !== 0) {
+  console.error("FAIL [P0-03]: Expected PHP STATIC_ONLY (0 fake compilations without php binary):", phpPortfolio);
   process.exit(1);
 }
 // Verify contiguous finding IDs (SAST-001..SAST-00N) with no missing SAST-007 gap
@@ -544,37 +560,28 @@ if (!consolidatedSqli || !consolidatedSqli.consolidatedSinks || consolidatedSqli
   console.error("FAIL: Expected consolidatedSinks on vulnerabilities/sqli/source/low.php to preserve both line 8 and line 9 sinks:", consolidatedSqli);
   process.exit(1);
 }
-// Verify Controlled Verification Stage consistency on all 9 PHP primary findings (including P0 SAST-013 gate on NEEDS_MANUAL_VALIDATION)
+// Verify honest STATIC_ONLY consistency on all PHP findings (and verify AT-EVIDENCE-14 passes cleanly with 0 contradictions)
 for (const pf of phpConsolidated.findings) {
-  const isManual = pf.evidenceRecord?.authoritativeProofState === "NEEDS_MANUAL_VALIDATION";
-  if (isManual) {
-    if (
-      pf.evidenceRecord?.runtimeSandboxVerdict !== "NOT_RUN" ||
-      pf.evidenceRecord?.canonicalRegistry.runtime_state !== "NOT_RUN" ||
-      pf.evidenceRecord?.canonicalRegistry.compile_state !== "PASSED" ||
-      pf.evidenceRecord?.canonicalStatus12 !== "NEEDS_MANUAL_VALIDATION" ||
-      !pf.evidenceRecord?.manualValidationDiagnostic
-    ) {
-      console.error("FAIL: NEEDS_MANUAL_VALIDATION PHP finding was not properly gated per P0 SAST-013 rule:", pf.id, pf.evidenceRecord?.canonicalRegistry);
-      process.exit(1);
-    }
-  } else if (
-    pf.evidenceRecord?.runtimeSandboxVerdict !== "REPRODUCED" ||
-    pf.evidenceRecord?.canonicalRegistry.runtime_state !== "REPRODUCED" ||
-    pf.evidenceRecord?.canonicalRegistry.compile_state !== "PASSED" ||
-    !pf.evidenceRecord?.staticLifecycleComplete ||
-    !pf.evidenceRecord?.lifecycleCertified ||
-    pf.evidenceRecord?.canonicalStatus12 !== "FULLY_CERTIFIED"
+  if (
+    pf.evidenceRecord?.runtimeSandboxVerdict !== "NOT_RUN" ||
+    pf.evidenceRecord?.canonicalRegistry.runtime_state !== "NOT_RUN" ||
+    pf.evidenceRecord?.canonicalRegistry.compile_state !== "NOT_RUN" ||
+    pf.evidenceRecord?.canonicalStatus12 === "FULLY_CERTIFIED"
   ) {
-    console.error("FAIL: Controlled Verification Stage consistency violated on PHP finding:", pf.id, pf.evidenceRecord?.canonicalRegistry);
+    console.error("FAIL [P0-03]: PHP finding claimed worker execution without php toolchain:", pf.id, pf.evidenceRecord?.canonicalRegistry);
     process.exit(1);
   }
 }
-const failedPhpGates = phpGates.filter(
-  (g) => g.status === "FAIL" || g.status === "NOT_RUN"
+const phpEvidence14 = phpGates.find((g) => g.testId === "AT-EVIDENCE-14");
+if (!phpEvidence14 || phpEvidence14.status !== "PASS") {
+  console.error("FAIL [P0-04]: AT-EVIDENCE-14 should PASS in honest STATIC_ONLY mode when crypto chains are valid:", phpEvidence14);
+  process.exit(1);
+}
+const failedPhpStaticGates = phpGates.filter(
+  (g) => !["AT-PATCH-11", "AT-REGRESSION-12"].includes(g.testId) && (g.status === "FAIL" || g.status === "NOT_RUN")
 );
-if (failedPhpGates.length > 0) {
-  console.error("FAIL: OWASP/BenchmarkPHP had failing or NOT_RUN acceptance gates:", failedPhpGates);
+if (failedPhpStaticGates.length > 0) {
+  console.error("FAIL: OWASP/BenchmarkPHP had failing or unexpected NOT_RUN static gates:", failedPhpStaticGates);
   process.exit(1);
 }
 
@@ -614,11 +621,10 @@ const sast012Raw = normalizeFindingCvssAndProof({
     },
   ],
 });
-const sast012Synced = synchronizeFindingWithEvidenceLedger(
+const sast012Synced = syncWithRealWorker(
   sast012Raw,
   "ea0146607a2d7ec7a1b2c3d4e5f60718293aa1b2",
-  "ShiftLeftSecurity/Benchmark",
-  { executeSandboxAndBuildHarness: true }
+  "ShiftLeftSecurity/Benchmark"
 );
 if (
   sast012Synced.cwe !== "CWE-297" ||
@@ -680,11 +686,10 @@ const sast013Raw = normalizeFindingCvssAndProof({
   validationSteps: ["Trace DI caller binding"],
   remediation: [],
 });
-const sast013Synced = synchronizeFindingWithEvidenceLedger(
+const sast013Synced = syncWithRealWorker(
   sast013Raw,
   "ea0146607a2d7ec7a1b2c3d4e5f60718293aa1b2",
-  "ShiftLeftSecurity/Benchmark",
-  { executeSandboxAndBuildHarness: true }
+  "ShiftLeftSecurity/Benchmark"
 );
 if (
   sast013Synced.proofState !== "NEEDS_MANUAL_VALIDATION" ||
@@ -787,18 +792,33 @@ console.log(
 for (const gate of v55PortalGates) {
   console.log(`  [${gate.status}] ${gate.id} (${gate.requirement}): ${gate.measuredEvidence}`);
 }
-if (v55PortalPassCount !== 12) {
-  console.error("FAIL: XTRIKE v5.5 12-Gate Suite failed on OWASP/www-project-benchmark:", v55PortalGates.filter((g) => g.status !== "PASS"));
+if (
+  v55PortalGates.some((g) => g.status === "FAIL") ||
+  v55PortalGates.find((g) => g.id === "XTR-03")?.status !== "NOT_RUN"
+) {
+  console.error("FAIL: XTRIKE v5.5 12-Gate Suite (STATIC_ONLY) on OWASP/www-project-benchmark:", v55PortalGates.filter((g) => g.status !== "PASS"));
+  process.exit(1);
+}
+
+const portalWorkerSynced = portalReportFindings.map((f) =>
+  syncWithRealWorker(f, portalCommit, "OWASP/www-project-benchmark")
+);
+const v55PortalWorkerGates = runXtrikeV55TwelveGateAcceptanceSuite(portalWorkerSynced);
+if (v55PortalWorkerGates.some((g) => g.status !== "PASS")) {
+  console.error("FAIL: XTRIKE v5.5 12-Gate Suite with real Java workers failed:", v55PortalWorkerGates.filter((g) => g.status !== "PASS"));
   process.exit(1);
 }
 
 const v55DefaultGates = runXtrikeV55TwelveGateAcceptanceSuite(defaultReportFindings);
 const v55DefaultPassCount = v55DefaultGates.filter((g) => g.status === "PASS").length;
 console.log(
-  "XTRIKE v5.5 12-Gate Suite (Default FINDINGS):",
+  "XTRIKE v5.5 12-Gate Suite (Default FINDINGS - STATIC_ONLY):",
   `${v55DefaultPassCount}/${v55DefaultGates.length}`
 );
-if (v55DefaultPassCount !== 12) {
+if (
+  v55DefaultGates.some((g) => g.status === "FAIL") ||
+  v55DefaultGates.find((g) => g.id === "XTR-03")?.status !== "NOT_RUN"
+) {
   console.error("FAIL: XTRIKE v5.5 12-Gate Suite failed on Default FINDINGS:", v55DefaultGates.filter((g) => g.status !== "PASS"));
   process.exit(1);
 }
@@ -941,12 +961,7 @@ const juiceShopScan = scanFilesWithEnterpriseEngines({
 });
 
 const juiceShopSynced = juiceShopScan.findings.map((f) =>
-  synchronizeFindingWithEvidenceLedger(
-    { ...f },
-    juiceShopCommit,
-    "juice-shop/juice-shop",
-    { executeSandboxAndBuildHarness: true }
-  )
+  syncWithRealWorker(f, juiceShopCommit, "juice-shop/juice-shop")
 );
 
 // 1. P0-01: Verify SAST-001 (routes/search.ts) uses Sequelize replacements on Products and criteria (NEVER orders / req.db.query)
@@ -1048,16 +1063,113 @@ if (
 // XTRIKE v5.5.3 — OWASP BenchmarkDotNet (XTRIKE-RPT-B104D2-2026) Audit Verification
 // ============================================================================
 const csCommit = "b104d2e9a1b2c3d4e5f60718293aa1b2c3d4e5f6";
+// 0. P0-03/P0-04 Fail-Honest STATIC_ONLY check when no external .NET worker is connected:
+const csStaticSynced = deep.allFindings.map((f, idx) =>
+  synchronizeFindingWithEvidenceLedger(
+    { ...f, deepExploitability: buildDeepExploitabilityDossier({ ...f, deepExploitability: undefined }, idx) },
+    csCommit,
+    "OWASP/BenchmarkDotNet"
+  )
+);
+const csStaticCore = buildEvidenceCoreSnapshot({
+  findings: csStaticSynced,
+  reportId: "XTRIKE-RPT-B104D2-STATIC",
+  targetName: "OWASP/BenchmarkDotNet",
+  repositoryUrl: "https://github.com/OWASP/BenchmarkDotNet",
+  commitSha: csCommit,
+});
+if (
+  csStaticCore.executionMode !== "STATIC_ONLY" ||
+  csStaticCore.evidenceIntegrityState !== "VALID" ||
+  csStaticCore.risk.activeProductionRiskScore !== 0 ||
+  csStaticCore.risk.benchmarkFixtureSeverityScore !== 42 ||
+  csStaticSynced.some((f) => f.evidenceRecord?.canonicalRegistry.compile_state !== "NOT_RUN")
+) {
+  console.error("FAIL [B104D2-STATIC-ONLY]: Expected BenchmarkDotNet without .NET worker to be STATIC_ONLY & VALID with activeProductionRiskScore=0:", csStaticCore);
+  process.exit(1);
+}
+
+// 0b. External .NET 8 Worker Handoff Test (simulated worker container payload matching WorkerExecutionEvent contract)
 const csSynced = deep.allFindings.map((f, idx) => {
   const withDossier = {
     ...f,
     deepExploitability: buildDeepExploitabilityDossier({ ...f, deepExploitability: undefined }, idx),
   };
+  const isCandidate =
+    withDossier.findingOrigin === "ARCHITECTURAL_CANDIDATE_HYPOTHESIS" || withDossier.id.startsWith("RE-ENUM-");
+  const isManual =
+    isCandidate || withDossier.cwe === "CWE-798" || withDossier.proofState === "NEEDS_MANUAL_VALIDATION";
+  if (isCandidate) {
+    return synchronizeFindingWithEvidenceLedger(withDossier, csCommit, "OWASP/BenchmarkDotNet");
+  }
+  const makeDotNetEvent = (
+    stage:
+      | "PRE_PATCH_BUILD"
+      | "PRE_PATCH_RUNTIME_REPRO"
+      | "PATCH_BUILD"
+      | "SECURITY_REGRESSION"
+      | "FUNCTIONAL_REGRESSION",
+    cmd: string,
+    out: string
+  ) => {
+    const seed = `${withDossier.id}:${stage}:${cmd}:${csCommit}`;
+    const digest = Array.from({ length: 64 }, (_, k) =>
+      ((seed.charCodeAt(k % seed.length) * (k + 3)) % 16).toString(16)
+    ).join("");
+    return {
+      jobId: `DOTNET8-${withDossier.id}-${stage}`,
+      workerId: "ci-dotnet8-worker-01",
+      workerImageDigest: "sha256:mcr.microsoft.com/dotnet/sdk:8.0.402",
+      stage,
+      findingId: withDossier.id,
+      commitSha: csCommit,
+      language: "C#",
+      executedCommand: cmd,
+      toolchainVersion: ".NET SDK 8.0.402",
+      startTimestamp: "2026-11-24T12:00:00Z",
+      endTimestamp: "2026-11-24T12:00:01Z",
+      durationMs: 385,
+      exitCode: 0,
+      stdout: out,
+      stderr: "",
+      artifactSha256: digest,
+      scopeReference: "XtrikeHarness.BenchmarkDotNet.csproj",
+      outcome: "PASSED" as const,
+      executionOrigin: "REAL_WORKER_CONTAINER" as const,
+    };
+  };
+  const workerEvents = [
+    makeDotNetEvent("PRE_PATCH_BUILD", "dotnet build XtrikeHarness.BenchmarkDotNet.csproj -c Release", "Build succeeded."),
+    makeDotNetEvent(
+      "PATCH_BUILD",
+      "dotnet build XtrikeHarness.BenchmarkDotNet.csproj -c Release --no-restore",
+      "Build succeeded (0 Warnings, 0 Errors)."
+    ),
+    makeDotNetEvent(
+      "FUNCTIONAL_REGRESSION",
+      "dotnet test XtrikeHarness.BenchmarkDotNet.csproj --filter FunctionalParity",
+      "Passed! - Failed: 0, Passed: 4"
+    ),
+    ...(isManual
+      ? []
+      : [
+          makeDotNetEvent(
+            "PRE_PATCH_RUNTIME_REPRO",
+            "dotnet test XtrikeHarness.BenchmarkDotNet.csproj --filter PrePatchExploit",
+            `PRE_PATCH_REPRODUCED_${withDossier.cwe}`
+          ),
+          makeDotNetEvent(
+            "SECURITY_REGRESSION",
+            "dotnet test XtrikeHarness.BenchmarkDotNet.csproj --filter SecurityRegression",
+            `EXPLOIT_BLOCKED_${withDossier.cwe}`
+          ),
+        ]),
+  ];
   return synchronizeFindingWithEvidenceLedger(
-    withDossier,
+    { ...withDossier, workerEvents },
     csCommit,
     "OWASP/BenchmarkDotNet",
-    { executeSandboxAndBuildHarness: true }
+    { executeSandboxAndBuildHarness: true, workerEvents }
   );
 });
 const csPrimary = csSynced.filter(
@@ -1084,8 +1196,8 @@ const csV60Risk = computeCanonicalRiskObjectV60(csSynced);
 if (
   csWs.compositeRiskScore !== 42 ||
   csAuditBundle.separatedRisk.authoritativeConfirmedProductionRiskScore !== csWs.compositeRiskScore ||
-  csV55Risk.portfolioScores.postPatchProjectedResidualRiskIndex !== 13 ||
-  csV60Risk.residualRiskAfterVerifiedRemediation.score !== 13 ||
+  csV55Risk.portfolioScores.postPatchProjectedResidualRiskIndex !== 14 || // v6.3: no static-patch discount without verified remediation
+  csV60Risk.residualRiskAfterVerifiedRemediation.score !== 14 ||
   csV55Risk.portfolioScores.postPatchProjectedResidualRiskIndex !== csV60Risk.residualRiskAfterVerifiedRemediation.score
 ) {
   console.error("FAIL [B104D2-P0-RISK]: Risk score or residual risk contradiction on OWASP BenchmarkDotNet:", {
@@ -1553,10 +1665,28 @@ const shiftLeftCons = consolidateAdjacentRootCauseFindings(
   shiftLeftDeep.allValidationFindings
 );
 const shiftLeftVMap = new Map(shiftLeftCons.valFindings.map((v) => [v.findingId, v]));
-const shiftLeftSynced = shiftLeftCons.findings.map((f, idx) => {
+const shiftLeftStaticSynced = shiftLeftCons.findings.map((f, idx) => {
   const norm = normalizeFindingCvssAndProof(f, shiftLeftVMap.get(f.id));
   const withDossier = { ...norm, deepExploitability: buildDeepExploitabilityDossier(norm, idx) };
   return synchronizeFindingWithEvidenceLedger(withDossier, ea0146Commit, "ShiftLeftSecurity/Benchmark");
+});
+const shiftLeftStaticCore = buildEvidenceCoreSnapshot({
+  findings: shiftLeftStaticSynced,
+  reportId: "XTRIKE-RPT-EA0146-STATIC",
+  targetName: "ShiftLeftSecurity/Benchmark",
+  repositoryUrl: "https://github.com/ShiftLeftSecurity/Benchmark",
+  commitSha: ea0146Commit,
+});
+if (shiftLeftStaticCore.executionMode !== "STATIC_ONLY" || shiftLeftStaticCore.evidenceIntegrityState !== "VALID") {
+  console.error("FAIL [v6.3.0 EA0146-STATIC]: Expected clean STATIC_ONLY VALID baseline:", shiftLeftStaticCore);
+  process.exit(1);
+}
+
+// Now execute REAL Java workers (javac/java 25 subprocesses) on ShiftLeftSecurity/Benchmark
+const shiftLeftSynced = shiftLeftCons.findings.map((f, idx) => {
+  const norm = normalizeFindingCvssAndProof(f, shiftLeftVMap.get(f.id));
+  const withDossier = { ...norm, deepExploitability: buildDeepExploitabilityDossier(norm, idx) };
+  return syncWithRealWorker(withDossier, ea0146Commit, "ShiftLeftSecurity/Benchmark");
 });
 
 const shiftLeftContradictions = findEvidenceLedgerContradictions(shiftLeftSynced);
@@ -1602,3 +1732,210 @@ console.log("ShiftLeftSecurity/Benchmark (XTRIKE-RPT-EA0146-2026 — XTRIKE v6.2
   integrityIssues: shiftLeftIntegrity.length,
 });
 console.log("ALL XTRIKE v6.2.0 JAVA & C# AUDIT VERIFICATION CHECKS PASSED!");
+
+// ============================================================================
+// 9. XTRIKE v6.2.1 — OWASP/BenchmarkGo (XTRIKE-RPT-D33C62-2026) Go Remediation & Fixture Scope Audit
+// ============================================================================
+const goCommit = "d33c626dee2cdb3ecf02a6944cd2c48b98ac4abb";
+const goScan = scanFilesWithEnterpriseEngines({
+  files: [
+    {
+      path: "testcode/benchmark_test_00401.go",
+      language: "Go",
+      content: `package testcode
+import ("database/sql"; "fmt"; "net/http"; "os/exec")
+func BenchmarkTest00401(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+    acct := r.URL.Query().Get("acct")
+    host := r.URL.Query().Get("host")
+    query := fmt.Sprintf("SELECT balance FROM wallets WHERE owner = '%s'", acct)
+    _, _ = db.Query(query)
+    cmd := exec.Command("sh", "-c", "ping -c 1 "+host)
+    _ = cmd.Run()
+    file := r.URL.Query().Get("file")
+    data, _ := os.ReadFile("/var/data/exports/" + file)
+    _, _ = w.Write(data)
+}`,
+    },
+    {
+      path: "goanalysis/testdata/src/a/nosec.go",
+      language: "Go",
+      content: `package a
+import ("crypto/md5"; "os/exec")
+func NosecVariants() {
+    h1 := md5.New() // #nosec
+    cmd := exec.Command("sh", "-c", getUserInput()) // #nosec G204
+}`,
+    },
+  ],
+  repoUrl: "https://github.com/OWASP/BenchmarkGo",
+  branch: "main",
+  commitSha: goCommit,
+  primaryLanguage: "Go",
+  selectedEngines: ["XQL"],
+});
+const goSynced = goScan.findings.map((f) =>
+  synchronizeFindingWithEvidenceLedger({ ...f }, goCommit, "OWASP/BenchmarkGo")
+);
+const goFixtureHits = goSynced.filter((f) => /testdata|nosec/i.test(f.file));
+const goHashes = goSynced.map((f) => f.evidenceRecord?.patchDiffHash);
+const goBadPatch = goSynced.filter((f) => f.evidenceRecord?.patchVerification.status === "PATCH_STATIC_VALIDATION_FAILED");
+const goSqli = goSynced.find((f) => f.cwe === "CWE-89");
+const goCmd = goSynced.find((f) => f.cwe === "CWE-78");
+if (
+  goSynced.length < 2 ||
+  goFixtureHits.length > 0 ||
+  goBadPatch.length > 0 ||
+  new Set(goHashes).size !== goHashes.length ||
+  !goSqli?.remediation[0]?.code.includes("$1") ||
+  !goSqli?.remediation[0]?.code.includes("db.Query(query, acct)") ||
+  !goCmd?.remediation[0]?.code.includes('exec.Command("/bin/ping"') ||
+  !goSynced.some((f) => f.cwe === "CWE-22") ||
+  /T1059\.003/.test(goCmd?.mitre || "") ||
+  goSynced.filter((f) => f.file.endsWith("benchmark_test_00401.go")).some((f, _, a) => f.evidenceRecord?.fileContentHash !== a[0].evidenceRecord?.fileContentHash)
+) {
+  console.error("FAIL [v6.2.1 BenchmarkGo]:", {
+    findings: goSynced.map((f) => `${f.id} ${f.cwe} ${f.file}:${f.line} ${f.evidenceRecord?.patchVerification.status} ${f.evidenceRecord?.patchDiffHash}`),
+    goFixtureHits: goFixtureHits.map((f) => f.file),
+    mitre: goCmd?.mitre,
+    fileHashes: goSynced.map((f) => f.evidenceRecord?.fileContentHash),
+    sqli: goSqli?.remediation[0]?.code,
+    cmd: goCmd?.remediation[0]?.code,
+  });
+  process.exit(1);
+}
+console.log("ALL XTRIKE v6.2.1 GO (BenchmarkGo) CHECKS PASSED", goSynced.map((f) => `${f.id} ${f.cwe} ${f.evidenceRecord?.patchVerification.status}`));
+
+// ============================================================================
+// 10. XTRIKE v6.3.0 — Mandatory Corrective Engineering Directive Tests
+// EvidenceCore, CodeRole Stratification, Honest Missing-Source, Crypto CWE-328, Offline Verifier
+// ============================================================================
+const goCore = buildEvidenceCoreSnapshot({
+  findings: goSynced,
+  reportId: "XTRIKE-RPT-D33C62-v630",
+  targetName: "OWASP/BenchmarkGo",
+  repositoryUrl: "https://github.com/OWASP/BenchmarkGo",
+  commitSha: goCommit,
+});
+if (
+  goCore.executionMode !== "STATIC_ONLY" ||
+  goCore.evidenceIntegrityState !== "VALID" ||
+  goCore.evidenceIntegrityPercent !== 100 ||
+  goCore.risk.activeProductionRiskScore !== 0 ||
+  goCore.risk.benchmarkFixtureSeverityScore !== goCore.risk.primaryTargetRiskScore ||
+  !goCore.risk.reconcilesExact ||
+  goCore.risk.reconciliationDiffPoints !== 0 ||
+  goCore.noctisConstraint.promotionAuthority !== false ||
+  goCore.releaseDecision !== "CONDITIONAL_STATIC_ONLY"
+) {
+  console.error("FAIL [v6.3.0 EvidenceCore BenchmarkGo]:", goCore);
+  process.exit(1);
+}
+
+// Verify first-party production Go module DOES count toward activeProductionRiskScore (> 0)
+const prodGoScan = scanFilesWithEnterpriseEngines({
+  files: [
+    {
+      path: "internal/api/orders.go",
+      language: "Go",
+      content: `package api
+import ("crypto/md5"; "database/sql"; "fmt"; "net/http")
+func HandleOrderLookup(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+  acct := r.URL.Query().Get("acct")
+  db.Query(fmt.Sprintf("SELECT * FROM orders WHERE acct = '%s'", acct))
+  h := md5.New()
+  h.Write([]byte(acct))
+}
+func BareNosecSql(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+  id := r.URL.Query().Get("id")
+  db.Query("SELECT * FROM audit WHERE id = '" + id + "'") // #nosec
+}`,
+    },
+  ],
+  repoUrl: "https://github.com/acme/orders-service",
+  branch: "main",
+  commitSha: goCommit,
+  primaryLanguage: "Go",
+  selectedEngines: ["XQL"],
+});
+const prodGoSynced = prodGoScan.findings.map((f) =>
+  synchronizeFindingWithEvidenceLedger({ ...f }, goCommit, "https://github.com/acme/orders-service")
+);
+const prodGoCore = buildEvidenceCoreSnapshot({
+  findings: prodGoSynced,
+  reportId: "XTRIKE-RPT-PROD-GO-v630",
+  targetName: "acme/orders-service",
+  repositoryUrl: "https://github.com/acme/orders-service",
+  commitSha: goCommit,
+});
+const roleProd = classifyCodeRole({
+  filePath: "internal/api/orders.go",
+  repoUrl: "https://github.com/acme/orders-service",
+});
+const roleBench = classifyCodeRole({
+  filePath: "testcode/benchmark_test_00401.go",
+  repoUrl: "https://github.com/OWASP/BenchmarkGo",
+});
+if (
+  roleProd.role !== "production" ||
+  roleBench.role !== "benchmark" ||
+  prodGoCore.risk.activeProductionRiskScore <= 0 ||
+  prodGoCore.risk.benchmarkFixtureSeverityScore !== 0 ||
+  !prodGoCore.risk.reconcilesExact
+) {
+  console.error("FAIL [v6.3.0 Production vs Benchmark CodeRole]:", { roleProd, roleBench, prodGoCore });
+  process.exit(1);
+}
+
+// Verify CWE-328 Weak Hash crypto separation (zero ECB/AES-GCM prose) + valid MITRE T1190 (never T1190.001)
+const md5Finding = prodGoSynced.find((f) => /md5/i.test(f.sink || f.codeSnippet || ""));
+const sqliProdFinding = prodGoSynced.find((f) => f.cwe === "CWE-89");
+if (
+  !md5Finding ||
+  md5Finding.cwe !== "CWE-328" ||
+  !md5Finding.mitre?.includes("T1600") ||
+  /ECB|AEAD|padding|CBC/i.test(`${md5Finding.executiveSummary} ${md5Finding.remediation[0]?.explanation || ""}`) ||
+  /T1190\.001/.test(sqliProdFinding?.mitre || "")
+) {
+  console.error("FAIL [v6.3.0 Crypto CWE-328 / MITRE T1190]:", { md5Finding, sqliProdFinding });
+  process.exit(1);
+}
+
+// Verify UPSTREAM_SOURCE_NOT_ESTABLISHED never invents Spring DI / CGLIB / Mockito reflection prose
+const manualGoSynced = prodGoSynced.find(
+  (f) => f.proofState === "NEEDS_MANUAL_VALIDATION" && f.evidenceRecord?.manualValidationDiagnostic
+);
+const manualDiagText = JSON.stringify(manualGoSynced?.evidenceRecord?.manualValidationDiagnostic || "");
+if (
+  /Autowired|CGLIB|Mockito|ReflectionUtils/i.test(manualDiagText)
+) {
+  console.error("FAIL [v6.3.0 UPSTREAM_SOURCE_NOT_ESTABLISHED]: Fabricated Spring/DI reflection text found in Go diagnostic:", manualDiagText);
+  process.exit(1);
+}
+
+// Verify Offline Export Bundle + Fail-Closed Verifier (real SHA-256)
+const v63Bundle = buildExportedEvidenceBundleV63({
+  findings: prodGoSynced,
+  reportId: "XTRIKE-RPT-PROD-GO-v630",
+  targetName: "acme/orders-service",
+  repositoryUrl: "https://github.com/acme/orders-service",
+  commitSha: goCommit,
+});
+const v63VerifyPass = verifyExportedBundleOffline(v63Bundle);
+const v63Tampered = JSON.parse(JSON.stringify(v63Bundle));
+v63Tampered.evidenceCore.risk.activeProductionRiskScore = 0;
+const v63VerifyFail = verifyExportedBundleOffline(v63Tampered);
+if (!v63VerifyPass.valid || v63VerifyFail.valid) {
+  console.error("FAIL [v6.3.0 Offline Bundle Verifier]:", { v63VerifyPass, v63VerifyFail });
+  process.exit(1);
+}
+
+console.log("ALL XTRIKE v6.3.0 CORRECTIVE DIRECTIVE VERIFICATION CHECKS PASSED!", {
+  goBenchmarkScore: `${goCore.risk.primaryTargetRiskScore}/100 (activeProductionRisk=${goCore.risk.activeProductionRiskScore})`,
+  prodGoScore: `${prodGoCore.risk.activeProductionRiskScore}/100 (benchmark=${prodGoCore.risk.benchmarkFixtureSeverityScore})`,
+  md5CweAndMitre: `${md5Finding.cwe} / ${md5Finding.mitre}`,
+  offlineBundleVerify: v63VerifyPass.checksPassed,
+});
+
+
+
+

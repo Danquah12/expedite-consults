@@ -180,7 +180,7 @@ export default function PostScanValidation({
                   <span>
                     Started: {telemetry.startedAt.replace("T", " ").slice(0, 19)} UTC &middot; Completed:{" "}
                     {(telemetry.completedAt || telemetry.scannedAt || telemetry.startedAt).replace("T", " ").slice(0, 19)} UTC (
-                    {telemetry.durationSeconds ?? 22.4}s)
+                    {telemetry.durationSeconds ?? 0}s)
                   </span>
                 </>
               )}

@@ -311,9 +311,7 @@ export function computeModernizedRiskEngineV55(
       ? 0
       : pv.harnessRemediationState === "HARNESS_BUILD_AND_REGRESSION_VERIFIED"
         ? Math.round(preMergeResidualRiskScore * 0.08) // 92% risk reduction verified in isolated harness; 8% residual until prod deploy
-        : pv.staticPatchState === "STATIC_PATCH_VALIDATED"
-          ? Math.round(preMergeResidualRiskScore * 0.75) // Static/compiled patch validated only; 75% residual retained until runtime exploit block is verified
-          : preMergeResidualRiskScore;
+        : preMergeResidualRiskScore; // v6.3: no remediation discount without harness-verified build + regression (static-only or failed patches retain 100% residual)
 
     const qualifiedSeverityLabel =
       reachabilityQualification === "RUNTIME_HARNESS_REACHABLE"
@@ -765,7 +763,7 @@ export interface XtrikeV55AcceptanceGateResult {
     | "XTR-12";
   requirement: string;
   releaseCondition: string;
-  status: "PASS" | "FAIL";
+  status: "PASS" | "FAIL" | "NOT_RUN";
   measuredEvidence: string;
   verifierModuleRef: string;
 }
@@ -840,10 +838,18 @@ export function runXtrikeV55TwelveGateAcceptanceSuite(
     {
       id: "XTR-03",
       requirement: "Runtime verification",
-      releaseCondition: "Every runtime-confirmed finding has reproducible pre-patch evidence",
-      status: allRuntimeHave64HexPrePatch ? "PASS" : "FAIL",
-      measuredEvidence: `${runtimeConfirmedVectors.length}/${primaryVectors.length} runtime-confirmed primary findings carry 64-hex SHA-256 RUNTIME_REPRODUCTION artifacts & SBX-EXEC-* IDs`,
-      verifierModuleRef: "lib/controlled-verification-stage.ts :: executeControlledVerificationStageForFinding()",
+      releaseCondition: "Every runtime-confirmed finding has real reproducible pre-patch worker evidence",
+      status:
+        runtimeConfirmedVectors.length === 0
+          ? "NOT_RUN"
+          : allRuntimeHave64HexPrePatch
+          ? "PASS"
+          : "FAIL",
+      measuredEvidence:
+        runtimeConfirmedVectors.length === 0
+          ? `STATIC_ONLY: 0/${primaryVectors.length} primary findings executed in isolated runtime worker (0 fabricated SBX-EXEC artifacts)`
+          : `${runtimeConfirmedVectors.length}/${primaryVectors.length} runtime-confirmed primary findings carry real 64-hex SHA-256 RUNTIME_REPRODUCTION worker events`,
+      verifierModuleRef: "lib/server-worker-runner.ts :: runRealVerificationWorkerForFinding()",
     },
     {
       id: "XTR-04",

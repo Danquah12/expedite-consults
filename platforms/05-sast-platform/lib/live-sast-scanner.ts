@@ -7,6 +7,7 @@ import {
 import { normalizeFindingCvssAndProof } from "@/lib/cvss31";
 import { synchronizeFindingWithEvidenceLedger } from "@/lib/finding-evidence-ledger";
 import { evaluatePrngSecurityContext, getLanguageMatchedRemediation } from "@/lib/enterprise-sast-engine";
+import type { ScanExecutionLedger } from "@/lib/scan-execution-ledger";
 
 
 export type StandardPluginId =
@@ -157,6 +158,8 @@ export interface ActiveScanSession {
   sastFindings: SASTFinding[];
   validationFindings: CanonicalValidationFinding[];
   pluginEvaluations: MultiStandardPluginEvaluation[];
+  executionLedger?: ScanExecutionLedger;
+  completionStatus?: ScanExecutionLedger["completionStatus"];
 }
 
 export const ACTIVE_SCAN_STORAGE_KEY = "xtrike_sast_active_scan_v1";
@@ -342,8 +345,8 @@ export const CWE_MULTI_STANDARD_KNOWLEDGE: Record<string, CweKnowledgeEntry> = {
       tacticName: "Initial Access & Collection",
       techniqueId: "T1190",
       techniqueName: "Exploit Public-Facing Application",
-      subTechniqueId: "T1190.001 / T1005",
-      subTechniqueName: "Relational SQL AST Predicate Injection & Data from Local System",
+      subTechniqueId: "T1190 (SQL Predicate Injection via Application Input)",
+      subTechniqueName: "Relational SQL AST Predicate Injection",
       procedureTemplate: [
         "1. [Entrypoint] Untrusted input enters at {file}:{line} via HTTP request parameter.",
         "2. [AST Propagation] Value is concatenated or interpolated directly into SQL string without parameter binding.",
@@ -1063,90 +1066,177 @@ stmt = select(Invoice).where(
   "CWE-327": {
     cweId: "CWE-327",
     cweName: "Use of a Broken or Risky Cryptographic Algorithm",
-    defaultTitle: "Weak or Broken Cryptographic Primitive (MD5 / SHA-1 / DES / AES-ECB)",
+    defaultTitle: "Broken or Deterministic Symmetric Cipher Mode (DES / RC4 / AES-ECB)",
     severity: "Medium",
     pillarCwe: "CWE-693: Protection Mechanism Failure",
     cweTop25Rank: "OWASP A02 Cryptographic Compliance Target",
-    astSourcePattern: "Cryptographic Hash / Cipher Initialization Call",
-    astSinkPattern: "MessageDigest.getInstance('MD5'|'SHA-1') / hashlib.md5() / Cipher.getInstance('AES/ECB')",
-    requiredSanitizerGuard: "AES-256-GCM / ChaCha20-Poly1305 for Encryption; Argon2id / SHA-256 for Hashing",
+    astSourcePattern: "Symmetric Cipher Transformation Initialization",
+    astSinkPattern: "Cipher.getInstance('AES/ECB/...') / createCipheriv('aes-256-ecb') / DES / RC4",
+    requiredSanitizerGuard: "AES-256-GCM / ChaCha20-Poly1305 Authenticated Encryption (AEAD) with 96-bit Random Nonce",
     mitre: {
-      tacticId: "TA0006",
-      tacticName: "Credential Access",
-      techniqueId: "T1110 / T1600",
-      techniqueName: "Brute Force & Weaken Encryption",
-      subTechniqueId: "T1110.002",
-      subTechniqueName: "Password / Digest Collision & Offline Cracking",
+      tacticId: "TA0040 / TA0005",
+      tacticName: "Impact & Defense Evasion",
+      techniqueId: "T1600",
+      techniqueName: "Weaken Encryption",
+      subTechniqueId: "T1600.001",
+      subTechniqueName: "Reduce Key Space / Deterministic Block Cipher Weakness",
       procedureTemplate: [
-        "1. [Crypto Call] Deprecated algorithm invoked at {file}:{line}.",
-        "2. [Weak Primitive] `{sink}` computes digest/ciphertext lacking collision resistance or semantic security.",
-        "3. [Impact] Enables offline rainbow-table recovery or ECB block replay.",
-        "4. [D3FEND Countermeasure] Upgrade to NIST FIPS 140-3 approved primitives (AES-256-GCM / Argon2id / SHA-256).",
+        "1. [Cipher Call] Weak or deterministic cipher mode invoked at {file}:{line}.",
+        "2. [Mode Weakness] `{sink}` lacks semantic IV randomization and AEAD integrity authentication.",
+        "3. [Impact] Permits ciphertext block correlation or unauthenticated block splicing if exposed to untrusted input.",
+        "4. [D3FEND Countermeasure] Upgrade to NIST FIPS 140-3 authenticated encryption (AES-256-GCM / ChaCha20-Poly1305).",
       ],
       d3fendId: "D3-CH",
-      d3fendTechnique: "Cryptographic Primitive Modernization (FIPS 140-3)",
+      d3fendTechnique: "Cryptographic Primitive Modernization (AES-256-GCM AEAD)",
     },
     owasp: {
       owasp2021: "A02:2021 — Cryptographic Failures",
       owasp2025Preview: "A02:2025 — Cryptographic Failures",
       asvsChapter: "V6: Stored Cryptography",
-      asvsRequirementId: "ASVS 6.2.1 & 2.4.1",
+      asvsRequirementId: "ASVS 6.2.1",
       asvsLevel: "L1",
       asvsRuleSummary:
-        "Verify that all cryptographic modules use authenticated encryption (AES-GCM) and modern password/digest algorithms (Argon2id, SHA-256+).",
-      remediationPattern: "Replace MD5/SHA-1 with SHA-256 or Argon2id; replace ECB/DES with AES-256-GCM.",
+        "Verify that symmetric encryption modules use authenticated encryption modes (AES-GCM / ChaCha20-Poly1305) with unique random IVs.",
+      remediationPattern: "Replace AES-ECB/DES/RC4 with AES-256-GCM and a per-encryption CSPRNG nonce.",
     },
     cvss: {
-      cvssV31Score: 6.5,
+      cvssV31Score: 5.9,
       cvssV31Severity: "Medium",
-      cvssV31Vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
-      cvssV40Score: 6.9,
+      cvssV31Vector: "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      cvssV40Score: 6.3,
       cvssV40Vector: "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
-      exploitabilitySubscore: 3.9,
+      exploitabilitySubscore: 2.2,
       impactSubscore: 3.6,
     },
     nist: {
-      sp80053Controls: ["SC-13 (Cryptographic Protection)", "IA-5(1) (Password-Based Authentication)"],
+      sp80053Controls: ["SC-13 (Cryptographic Protection)", "SC-12 (Cryptographic Key Management)"],
       sp800218SsdfPractices: ["PW.4.1 (Approved Cryptographic Standards)"],
-      sp800115VerificationMethod: "Section 4.3 — Cryptographic Algorithm & Cipher Mode Audit",
+      sp800115VerificationMethod: "Section 4.3 — Symmetric Cipher Mode & AEAD Verification",
       csf20Subcategory: "PR.DS-01 (Data-at-Rest Cryptographic Protection)",
-      complianceDirective: "Non-compliant with NIST SP 800-131A Rev. 2 & FIPS 140-3.",
+      complianceDirective: "Non-compliant with NIST SP 800-38D & FIPS 140-3.",
     },
     githubGhsa: {
-      ghsaId: "GHSA-x4qr-2fvf-3mr5",
-      cveId: "CVE-2023-48795",
-      codeqlQueryId: "java/weak-cryptographic-algorithm · py/weak-sensitive-data-hashing",
-      packageEcosystem: "Maven / PyPI / Go",
-      advisorySummary: "Deprecated or broken cryptographic algorithm (MD5, SHA-1, DES, or AES-ECB mode).",
-      dependabotPatch: "Migrate to AES-256-GCM for encryption and Argon2id / SHA-256 for hashing.",
+      ghsaId: "ASVS-V6.2.1-CWE327",
+      cveId: "First-Party Code Weakness (No Product CVE)",
+      codeqlQueryId: "java/weak-cryptographic-algorithm · js/insufficiently-protected-credentials",
+      packageEcosystem: "Java / Python / Node.js / Go",
+      advisorySummary: "Deprecated or deterministic symmetric cipher algorithm (DES, RC4, or AES-ECB mode).",
+      dependabotPatch: "Migrate to AES-256-GCM AEAD encryption with a 12-byte random nonce.",
     },
     ptes: {
-      phase1Scope: "Cryptographic utilities, token signers, and password hashing helpers in scope.",
-      phase2Intel: "Enumerated calls to `hashlib`, `MessageDigest`, `Cipher`, and `crypto.createCipheriv`.",
-      phase3ThreatModel: "Attacker obtains digest or ciphertext and performs collision or block-replay attack.",
-      phase4VulnAnalysis: "AST literal argument inspection confirms weak algorithm identifier.",
-      phase5Verification: "Confirmed algorithm identifier is used for security-sensitive digest/encryption.",
-      phase6PostImpact: "Credential recovery or ciphertext tampering.",
-      phase7Reporting: "Generated SHA-256 / Argon2id / AES-256-GCM drop-in replacement.",
+      phase1Scope: "Symmetric encryption utilities and token sealing helpers.",
+      phase2Intel: "Enumerated calls to `Cipher.getInstance`, `createCipheriv`, `modes.ECB`.",
+      phase3ThreatModel: "Attacker compares or replays equal ciphertext blocks lacking integrity authentication.",
+      phase4VulnAnalysis: "AST cipher specification confirms ECB or broken stream/block cipher.",
+      phase5Verification: "Confirmed cipher lacks AEAD tag and IV randomization.",
+      phase6PostImpact: "Ciphertext block pattern leakage or tampering.",
+      phase7Reporting: "Generated AES-256-GCM AEAD drop-in replacement.",
     },
     exploitIndex: {
-      edbId: "EDB-ID: 50419 (Weak Cryptographic Primitive Advisory)",
-      exploitIndexCmd: "xtrike-exploit-index weak cipher md5 sha1 ecb",
-      exploitClass: "Cryptography — Collision & Ciphertext Malleability Advisory",
+      edbId: "CAPEC-463: Cryptanalysis of Deterministic Symmetric Encryption",
+      exploitIndexCmd: "taxonomy-lookup --cwe CWE-327 --capec CAPEC-463",
+      exploitClass: "Cryptography — Deterministic Ciphertext & Missing Integrity Tag",
       cisaKevStatus: "NIST FIPS 140-3 Non-Compliant",
-      epssScore: 0.031,
-      epssPercentile: "68th Percentile",
-      defensiveTakeaway: "Retire MD5, SHA-1, DES, and ECB mode across all security-critical code paths.",
+      epssScore: 0.028,
+      epssPercentile: "62nd Percentile",
+      defensiveTakeaway: "Retire DES, RC4, and ECB mode across all encryption paths; use AES-GCM.",
     },
     metasploitCheck: {
-      msfModule: "xtrike/scanner/ssl/cipher_suite_and_hash_audit",
-      msfCheckMethod: "Msf::Exploit::CheckCode::Detected (Cryptographic Primitive Compliance Check)",
-      verificationMode: "Static cryptographic API & cipher mode inspection",
-      telemetrySignature: "Flags MD5, SHA-1, DES, and ECB mode usage against NIST SP 800-131A.",
+      msfModule: "xtrike/scanner/crypto/symmetric_cipher_mode_audit",
+      msfCheckMethod: "Static Cryptographic Transformation Inspection",
+      verificationMode: "Cipher transformation & IV/AEAD AST verification",
+      telemetrySignature: "Flags DES, RC4, and AES/ECB cipher modes against NIST SP 800-38D.",
     },
-    remediationCode: `# ✅ REMEDIATED (SHA-256 / Argon2id)
-digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()`,
-    remediationExplanation: "Replace broken MD5/SHA-1 digests with SHA-256 (or Argon2id for passwords) and AES-256-GCM for encryption.",
+    remediationCode: `// ✅ REMEDIATED (AES-256-GCM AEAD with 12-byte CSPRNG IV)\nCipher enc = Cipher.getInstance("AES/GCM/NoPadding");`,
+    remediationExplanation: "Replace AES-ECB/DES/RC4 with authenticated encryption (AES-256-GCM).",
+  },
+
+  "CWE-328": {
+    cweId: "CWE-328",
+    cweName: "Use of Weak Hash",
+    defaultTitle: "Collision-Prone Weak Hash Function (MD5 / SHA-1)",
+    severity: "Medium",
+    pillarCwe: "CWE-693: Protection Mechanism Failure",
+    cweTop25Rank: "OWASP A02 Cryptographic Compliance Target",
+    astSourcePattern: "Password / Credential / Digest Input",
+    astSinkPattern: "MessageDigest.getInstance('MD5'|'SHA-1') / md5.New() / sha1.New() / hashlib.md5()",
+    requiredSanitizerGuard: "Argon2id / bcrypt / PBKDF2 for passwords; SHA-256 / HMAC-SHA-256 for integrity digests",
+    mitre: {
+      tacticId: "TA0005 / TA0006",
+      tacticName: "Defense Evasion & Credential Access",
+      techniqueId: "T1600",
+      techniqueName: "Weaken Encryption / Legacy Hash Usage",
+      subTechniqueId: "T1600 (Hash Collision & Lack of Password Stretching; T1110.002 applies only when hashing credentials)",
+      subTechniqueName: "Weak Digest Collision & Unstretched Password Verification",
+      procedureTemplate: [
+        "1. [Hash Call] Legacy MD5/SHA-1 digest invoked at {file}:{line}.",
+        "2. [Collision / Work-Factor Gap] `{sink}` lacks collision resistance and computational key stretching.",
+        "3. [Context Assessment] Determine whether input is a password/credential or a non-security checksum.",
+        "4. [D3FEND Countermeasure] Use Argon2id/bcrypt for passwords or SHA-256/SHA-3 for non-password digests.",
+      ],
+      d3fendId: "D3-CH",
+      d3fendTechnique: "Modern Hash & Adaptive Password Verification (Argon2id / SHA-256)",
+    },
+    owasp: {
+      owasp2021: "A02:2021 — Cryptographic Failures",
+      owasp2025Preview: "A02:2025 — Cryptographic Failures",
+      asvsChapter: "V2 / V6: Authentication & Cryptography",
+      asvsRequirementId: "ASVS 2.4.1 & 6.2.2",
+      asvsLevel: "L1",
+      asvsRuleSummary:
+        "Verify that passwords are stored using memory-hard adaptive hashing (Argon2id/bcrypt) and integrity digests use SHA-256+.",
+      remediationPattern: "Replace MD5/SHA-1 with Argon2id/bcrypt for credentials or SHA-256 for digests.",
+    },
+    cvss: {
+      cvssV31Score: 5.9,
+      cvssV31Severity: "Medium",
+      cvssV31Vector: "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      cvssV40Score: 6.1,
+      cvssV40Vector: "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      exploitabilitySubscore: 2.2,
+      impactSubscore: 3.6,
+    },
+    nist: {
+      sp80053Controls: ["IA-5(1) (Password-Based Authentication)", "SC-13 (Cryptographic Protection)"],
+      sp800218SsdfPractices: ["PW.4.1 (Approved Cryptographic Standards)"],
+      sp800115VerificationMethod: "Section 4.3 — Hash Collision & Password Storage Audit",
+      csf20Subcategory: "PR.DS-01 (Data-at-Rest Protection)",
+      complianceDirective: "Non-compliant with NIST SP 800-131A Rev. 2 & NIST SP 800-63B Sec 5.1.1.2.",
+    },
+    githubGhsa: {
+      ghsaId: "ASVS-V2.4.1-CWE328",
+      cveId: "First-Party Code Weakness (No Product CVE)",
+      codeqlQueryId: "go/weak-sensitive-data-hashing · java/weak-hash · py/weak-sensitive-data-hashing",
+      packageEcosystem: "Go / Java / Python / Node.js",
+      advisorySummary: "Legacy weak hash function (MD5 or SHA-1) lacks collision resistance and adaptive work factor.",
+      dependabotPatch: "Migrate passwords to Argon2id/bcrypt and non-password digests to SHA-256.",
+    },
+    ptes: {
+      phase1Scope: "Digest, checksum, and credential hashing call sites in source.",
+      phase2Intel: "Enumerated calls to `md5`, `sha1`, `hashlib.md5`, `MessageDigest.getInstance`.",
+      phase3ThreatModel: "Assess digest purpose: password verification vs signature integrity vs benign cache checksum.",
+      phase4VulnAnalysis: "AST confirms weak hash primitive (MD5/SHA-1) without adaptive KDF.",
+      phase5Verification: "Evaluate input sensitivity and production reachability before assigning final severity.",
+      phase6PostImpact: "Collision forgery or offline brute-force if applied to security-sensitive credentials.",
+      phase7Reporting: "Generated SHA-256 / bcrypt / Argon2id remediation.",
+    },
+    exploitIndex: {
+      edbId: "CAPEC-472: Weak Hash Collision & Unstretched Digest Recovery",
+      exploitIndexCmd: "taxonomy-lookup --cwe CWE-328 --capec CAPEC-472",
+      exploitClass: "Cryptography — Weak Digest & Collision Vulnerability",
+      cisaKevStatus: "NIST SP 800-131A Non-Compliant",
+      epssScore: 0.025,
+      epssPercentile: "55th Percentile",
+      defensiveTakeaway: "Use Argon2id/bcrypt for passwords and SHA-256/SHA-3 for non-password digests (never apply ECB cipher guidance to hashes).",
+    },
+    metasploitCheck: {
+      msfModule: "xtrike/scanner/crypto/weak_hash_primitive_audit",
+      msfCheckMethod: "Static Hash Primitive & Purpose Inspection",
+      verificationMode: "Digest purpose & work-factor AST verification",
+      telemetrySignature: "Flags MD5 and SHA-1 usage against NIST SP 800-131A Rev. 2.",
+    },
+    remediationCode: `// ✅ REMEDIATED (SHA-256 for digests / Argon2id or bcrypt for passwords)\nconst hash = sha256.New()`,
+    remediationExplanation: "Replace weak MD5/SHA-1 hash primitives with SHA-256 for integrity digests or Argon2id/bcrypt for passwords.",
   },
 
   "CWE-94": {
@@ -1448,7 +1538,7 @@ export function evaluateFindingWithPlugins(params: {
     mitre: (() => {
       const isWinCmd =
         kb.cweId === "CWE-78" &&
-        (params.language === "C#" || /\bcmd(?:\.exe)?\b/i.test(`${params.codeLine} ${params.codeSnippet || ""}`));
+        (params.language === "C#" || /\bcmd\.exe\b|["']cmd["']\s*,\s*["']\/c|\bcmd\s+\/c\b/i.test(`${params.codeLine} ${params.codeSnippet || ""}`));
       const isPwsh =
         kb.cweId === "CWE-78" &&
         /\b(?:powershell|pwsh)(?:\.exe)?\b/i.test(`${params.codeLine} ${params.codeSnippet || ""}`);
@@ -1832,7 +1922,7 @@ app.get("/learn/ssrf", async (req, res) => {
   },
 };
 
-function buildFindingRecordsFromMatches(params: {
+export function buildFindingRecordsFromMatches(params: {
   repoUrl: string;
   commitSha: string;
   matches: Array<{
@@ -2122,7 +2212,11 @@ export function scanFilesWithPythonPlugins(params: {
   files: Array<{ filePath: string; language: string; code: string }>;
   totalFilesCount?: number;
   totalLinesCount?: number;
+  includeSyntheticHypotheses?: boolean;
+  startedAtMs?: number;
 }): ActiveScanSession {
+  const execStartMs = params.startedAtMs ?? Date.now();
+  const startedAt = new Date(execStartMs).toISOString();
   const matches: Array<{
     cwe: string;
     title: string;
@@ -2162,23 +2256,6 @@ export function scanFilesWithPythonPlugins(params: {
     });
   }
 
-  // Ensure at least one diagnostic finding if the pasted snippet had custom pseudo-code
-  if (matches.length === 0 && params.files.length > 0) {
-    const firstFile = params.files[0];
-    const firstLines = firstFile.code.split(/\r?\n/);
-    const nonEmptyIdx = firstLines.findIndex((l) => l.trim().length > 0);
-    const lineNo = nonEmptyIdx >= 0 ? nonEmptyIdx + 1 : 1;
-    matches.push({
-      cwe: "CWE-862",
-      title: "Missing Explicit Tenant / Principal Authorization Contract on Entrypoint",
-      filePath: firstFile.filePath,
-      lineNumber: lineNo,
-      codeLine: (firstLines[lineNo - 1] || "handler(request)").trim(),
-      codeSnippet: firstLines.slice(0, Math.min(4, firstLines.length)).join("\n"),
-      language: firstFile.language || params.language,
-    });
-  }
-
   const { sastFindings: primarySast, validationFindings: primaryVal, pluginEvaluations: primaryEvals } =
     buildFindingRecordsFromMatches({
       repoUrl: params.repoUrl,
@@ -2186,13 +2263,14 @@ export function scanFilesWithPythonPlugins(params: {
       matches,
     });
 
-  // Run Pass 2 & Pass 3 Deep Re-Enumeration + 4-DB Correlation (GitHub GHSA, SearchSploit, Google OSV, VulnDB)
+  // Run Pass 2 & Pass 3 Deep Re-Enumeration + 4-DB Correlation (synthetic hypotheses disabled unless explicitly enabled)
   const deepRes = generateDeepReEnumeratedFindings({
     primaryFindings: primarySast,
     primaryValidation: primaryVal,
     repoUrl: params.repoUrl,
     commitSha: params.commitSha,
     language: params.language,
+    includeSyntheticHypotheses: Boolean(params.includeSyntheticHypotheses),
   });
 
   const reEnumMatches = deepRes.allFindings.slice(primarySast.length).map((f) => ({
@@ -2229,12 +2307,12 @@ export function scanFilesWithPythonPlugins(params: {
     `[DONE]        Normalized ${sastFindings.length} multi-standard findings to Active Workspace.`,
   ];
 
-  const completedAt = new Date().toISOString();
-  const startedAt = new Date(Date.now() - 22400).toISOString();
-  const durationSeconds = 22.4;
+  const completedPerfMs = Date.now();
+  const completedAt = new Date(completedPerfMs).toISOString();
+  const durationSeconds = Number(Math.max(0.01, (completedPerfMs - execStartMs) / 1000).toFixed(3));
 
   const session: ActiveScanSession = {
-    sessionId: `SCAN-${Date.now().toString(36).toUpperCase()}`,
+    sessionId: `SCAN-${completedPerfMs.toString(36).toUpperCase()}`,
     repoUrl: params.repoUrl,
     branch: params.branch,
     commitSha: params.commitSha,
@@ -2242,8 +2320,8 @@ export function scanFilesWithPythonPlugins(params: {
     scanMode: params.scanMode,
     engines: params.engines,
     activePlugins: params.activePlugins,
-    filesScanned: (params.totalFilesCount || params.files.length) + 10,
-    linesScanned: (params.totalLinesCount || computedLines) + 1480,
+    filesScanned: params.totalFilesCount ?? params.files.length,
+    linesScanned: params.totalLinesCount ?? computedLines,
     startedAt,
     completedAt,
     durationSeconds,
@@ -2275,6 +2353,7 @@ export async function runDynamicRepoOrCodeScan(params: {
   customFilePath?: string;
   engines: string[];
   activePlugins: StandardPluginId[];
+  allowSyntheticSeedFallback?: boolean;
 }): Promise<ActiveScanSession> {
   if (params.scanMode === "code" && params.customCode) {
     return scanFilesWithPythonPlugins({
@@ -2285,6 +2364,7 @@ export async function runDynamicRepoOrCodeScan(params: {
       scanMode: "code",
       engines: params.engines,
       activePlugins: params.activePlugins,
+      includeSyntheticHypotheses: false,
       files: [
         {
           filePath: params.customFilePath || "scanned_module.py",
@@ -2295,123 +2375,102 @@ export async function runDynamicRepoOrCodeScan(params: {
     });
   }
 
-  const lowerUrl = params.repoUrl.toLowerCase();
-  if (lowerUrl.includes("webgoat")) {
-    const preset = REPO_PRESET_TREES["webgoat"];
-    return scanFilesWithPythonPlugins({
-      repoUrl: params.repoUrl,
-      branch: params.branch,
-      commitSha: params.commitSha,
-      language: preset.language,
-      scanMode: "repo",
-      engines: params.engines,
-      activePlugins: params.activePlugins,
-      files: preset.files,
-      totalFilesCount: preset.filesScanned,
-      totalLinesCount: preset.linesScanned,
+  // Delegate real repository scans to backend /api/scan orchestrator (no 12-file / 18KB browser truncation or synthetic preset substitution)
+  if (typeof window !== "undefined") {
+    const res = await fetch("/api/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        repoUrl: params.repoUrl,
+        branch: params.branch,
+        commitSha: params.commitSha,
+        language: params.language,
+        engines: params.engines,
+        executionCategory: params.allowSyntheticSeedFallback ? "SYNTHETIC_BENCHMARK" : "COMPREHENSIVE_SAST",
+        allowSyntheticSeedFallback: Boolean(params.allowSyntheticSeedFallback),
+        includeSyntheticHypotheses: false,
+      }),
     });
-  }
-
-  if (lowerUrl.includes("dvna")) {
-    const preset = REPO_PRESET_TREES["dvna"];
-    return scanFilesWithPythonPlugins({
-      repoUrl: params.repoUrl,
-      branch: params.branch,
-      commitSha: params.commitSha,
-      language: preset.language,
-      scanMode: "repo",
-      engines: params.engines,
-      activePlugins: params.activePlugins,
-      files: preset.files,
-      totalFilesCount: preset.filesScanned,
-      totalLinesCount: preset.linesScanned,
-    });
-  }
-
-  if (lowerUrl.includes("juice-shop")) {
-    const preset = REPO_PRESET_TREES["juice-shop"];
-    return scanFilesWithPythonPlugins({
-      repoUrl: params.repoUrl,
-      branch: params.branch,
-      commitSha: params.commitSha,
-      language: preset.language,
-      scanMode: "repo",
-      engines: params.engines,
-      activePlugins: params.activePlugins,
-      files: preset.files,
-      totalFilesCount: preset.filesScanned,
-      totalLinesCount: preset.linesScanned,
-    });
-  }
-
-  // Try live GitHub API inspection for custom public GitHub URLs
-  const ghMatch = params.repoUrl.match(/github\.com\/([^/]+)\/([^/.\s]+)/i);
-  if (ghMatch && typeof window !== "undefined") {
-    const owner = ghMatch[1];
-    const repo = ghMatch[2];
-    try {
-      const treeRes = await fetch(
-        `https://api.github.com/repos/${owner}/${repo}/git/trees/${params.branch || "main"}?recursive=1`
-      );
-      if (treeRes.ok) {
-        const treeData = await treeRes.json();
-        const scoreBlobPriority = (p: string): number => {
-          const lower = p.toLowerCase();
-          if (/(^|\/)(testcode|vulnerabilities|lessons)\//.test(lower) || /benchmarktest\d+\./i.test(lower)) return 0;
-          if (/(^|\/)(routes|controllers|api|auth|security|middleware|services|models)\//.test(lower)) return 0;
-          if (/(^|\/)(src|lib|server|app)\//.test(lower) && !/(^|\/)(score|helpers)\//.test(lower)) return 1;
-          if (/(datacreator|seed|fixture|mock|sample|demo|src\/test|__tests__|spec)/i.test(lower)) return 3;
-          return 2;
-        };
-        const codeBlobs = (treeData.tree || [])
-          .filter(
-            (n: { type?: string; path?: string }) =>
-              n.type === "blob" &&
-              n.path &&
-              /\.(py|java|ts|tsx|js|go|rb|php)$/i.test(n.path) &&
-              !n.path.includes("node_modules") &&
-              !n.path.includes("vendor")
-          )
-          .sort((a: { path: string }, b: { path: string }) => scoreBlobPriority(a.path) - scoreBlobPriority(b.path))
-          .slice(0, 12);
-
-        const fetchedFiles: Array<{ filePath: string; language: string; code: string }> = [];
-        for (const blob of codeBlobs) {
-          const rawRes = await fetch(
-            `https://raw.githubusercontent.com/${owner}/${repo}/${params.branch || "main"}/${blob.path}`
-          );
-          if (rawRes.ok) {
-            const text = await rawRes.text();
-            fetchedFiles.push({
-              filePath: blob.path,
-              language: params.language,
-              code: text.slice(0, 18000),
-            });
-          }
-        }
-
-        if (fetchedFiles.length > 0) {
-          return scanFilesWithPythonPlugins({
-            repoUrl: params.repoUrl,
-            branch: params.branch,
-            commitSha: treeData.sha ? String(treeData.sha).slice(0, 12) : params.commitSha,
-            language: params.language,
-            scanMode: "github-live",
-            engines: params.engines,
-            activePlugins: params.activePlugins,
-            files: fetchedFiles,
-            totalFilesCount: (treeData.tree || []).length || fetchedFiles.length,
-          });
-        }
-      }
-    } catch {
-      // Fallback to language-specific repository tree below if offline or rate-limited
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        sessionId: data.sessionId || `SCAN-${Date.now().toString(36).toUpperCase()}`,
+        repoUrl: data.repoUrl,
+        branch: data.branch,
+        commitSha: data.commitSha,
+        language: data.language,
+        scanMode: "github-live",
+        engines: data.engines || params.engines,
+        activePlugins: params.activePlugins,
+        filesScanned: data.filesScanned,
+        linesScanned: data.linesScanned,
+        startedAt: data.startedAt,
+        completedAt: data.completedAt,
+        durationSeconds: data.durationSeconds,
+        scannedAt: data.completedAt || new Date().toISOString(),
+        scanLogs: data.logs || [],
+        sastFindings: data.findings || [],
+        validationFindings: data.validationFindings || [],
+        pluginEvaluations: [],
+        executionLedger: data.executionLedger,
+        completionStatus: data.completionStatus,
+      };
     }
   }
 
-  // Deterministic repository-specific source tree for any custom URL
-  const repoSlug = params.repoUrl.split("/").filter(Boolean).pop() || "custom-service";
-  const langSample = SAMPLE_CODE_SNIPPETS[params.language] || SAMPLE_CODE_SNIPPETS.Python;
+  const lowerUrl = params.repoUrl.toLowerCase();
+  if (params.allowSyntheticSeedFallback) {
+    if (lowerUrl.includes("webgoat")) {
+      const preset = REPO_PRESET_TREES["webgoat"];
+      return scanFilesWithPythonPlugins({
+        repoUrl: params.repoUrl,
+        branch: params.branch,
+        commitSha: params.commitSha,
+        language: preset.language,
+        scanMode: "repo",
+        engines: params.engines,
+        activePlugins: params.activePlugins,
+        includeSyntheticHypotheses: false,
+        files: preset.files,
+        totalFilesCount: preset.filesScanned,
+        totalLinesCount: preset.linesScanned,
+      });
+    }
+    if (lowerUrl.includes("dvna")) {
+      const preset = REPO_PRESET_TREES["dvna"];
+      return scanFilesWithPythonPlugins({
+        repoUrl: params.repoUrl,
+        branch: params.branch,
+        commitSha: params.commitSha,
+        language: preset.language,
+        scanMode: "repo",
+        engines: params.engines,
+        activePlugins: params.activePlugins,
+        includeSyntheticHypotheses: false,
+        files: preset.files,
+        totalFilesCount: preset.filesScanned,
+        totalLinesCount: preset.linesScanned,
+      });
+    }
+    if (lowerUrl.includes("juice-shop")) {
+      const preset = REPO_PRESET_TREES["juice-shop"];
+      return scanFilesWithPythonPlugins({
+        repoUrl: params.repoUrl,
+        branch: params.branch,
+        commitSha: params.commitSha,
+        language: preset.language,
+        scanMode: "repo",
+        engines: params.engines,
+        activePlugins: params.activePlugins,
+        includeSyntheticHypotheses: false,
+        files: preset.files,
+        totalFilesCount: preset.filesScanned,
+        totalLinesCount: preset.linesScanned,
+      });
+    }
+  }
+
+  // Fail closed with empty acquisition instead of fabricating synthetic starter files
   return scanFilesWithPythonPlugins({
     repoUrl: params.repoUrl,
     branch: params.branch,
@@ -2420,15 +2479,10 @@ export async function runDynamicRepoOrCodeScan(params: {
     scanMode: "repo",
     engines: params.engines,
     activePlugins: params.activePlugins,
-    files: [
-      {
-        filePath: `${repoSlug}/${langSample.filePath}`,
-        language: params.language,
-        code: langSample.code,
-      },
-    ],
-    totalFilesCount: 142,
-    totalLinesCount: 16840,
+    includeSyntheticHypotheses: false,
+    files: [],
+    totalFilesCount: 0,
+    totalLinesCount: 0,
   });
 }
 
@@ -2654,7 +2708,7 @@ export function loadActiveScanSession(): ActiveScanSession | null {
       window.localStorage.getItem("xtrike_live_sast_scan_v1");
     if (liveRaw) {
       const t = JSON.parse(liveRaw);
-      if (t && Array.isArray(t.findings) && t.findings.length > 0) {
+      if (t && Array.isArray(t.findings)) {
         const { findings: dedupedFindings, valFindings: dedupedVal } =
           consolidateAdjacentRootCauseFindings(t.findings, t.validationFindings);
         const enrichedFindings: SASTFinding[] = dedupedFindings.map((f: SASTFinding, idx: number) =>
@@ -2711,8 +2765,8 @@ export function loadActiveScanSession(): ActiveScanSession | null {
           scanMode: t.liveGitHubFetched ? "github-live" : "code",
           engines: t.engines || ["XTRIKE XQL", "XTRIKE DeepFlow", "XTRIKE StructSCA", "XTRIKE AST-Query", "XTRIKE PatternGuard", "XTRIKE DepGuard"],
           activePlugins: PYTHON_STANDARD_PLUGINS.map((p) => p.pluginId),
-          filesScanned: t.filesScanned || 1,
-          linesScanned: t.linesScanned || 100,
+          filesScanned: t.filesScanned ?? 0,
+          linesScanned: t.linesScanned ?? 0,
           startedAt: validStartedAt,
           completedAt: validCompletedAt,
           durationSeconds: computedDuration,
@@ -2724,6 +2778,8 @@ export function loadActiveScanSession(): ActiveScanSession | null {
               ? dedupedVal
               : enriched.validationFindings,
           pluginEvaluations: enriched.pluginEvaluations,
+          executionLedger: t.executionLedger,
+          completionStatus: t.executionLedger?.completionStatus || t.completionStatus,
         };
       }
     }

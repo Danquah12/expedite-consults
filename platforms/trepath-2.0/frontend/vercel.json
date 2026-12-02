@@ -49,7 +49,10 @@
       "maxDuration": 120
     },
     "api/xtrike/repo-route.ts": {
-      "maxDuration": 120
+      "maxDuration": 300
+    },
+    "api/xtrike/sandbox-active.ts": {
+      "maxDuration": 300
     },
     "api/benchmark/lab-run.ts": {
       "maxDuration": 300

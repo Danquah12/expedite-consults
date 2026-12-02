@@ -763,7 +763,7 @@ type KbLangFields = Partial<
 >;
 
 /** Library-accurate dossier prose per CWE for non-Java sources. */
-const KB_LANGUAGE_OVERRIDES: Record<string, { python: KbLangFields; node: KbLangFields; csharp?: KbLangFields }> = {
+const KB_LANGUAGE_OVERRIDES: Record<string, { python: KbLangFields; node: KbLangFields; csharp?: KbLangFields; go?: KbLangFields }> = {
   "CWE-89": {
     python: {
       attackChainSteps: [
@@ -982,13 +982,57 @@ const KB_LANGUAGE_OVERRIDES: Record<string, { python: KbLangFields; node: KbLang
       ],
       verificationVerdict: "DETECTED_STATIC (non-cryptographic PRNG) — replace with `RandomNumberGenerator`",
     },
+    go: {
+      ghSummary: "Non-cryptographic Go PRNG (`math/rand`) used for token/secret generation; replace with `crypto/rand`.",
+      googleDork: "AST Pattern: math/rand Intn() / Read() for token/secret",
+      projectZeroRef: "Go crypto/rand package / NIST SP 800-90A Rev. 1",
+      zeroDayRisk: "STATIC PRNG WEAKNESS — Go `math/rand` PRNG state is predictable unless sourced from `crypto/rand`.",
+      probeType: "Static AST CSPRNG Verification (`math/rand` vs `crypto/rand`)",
+      targetBoundary: "Token Generator -> `math/rand` -> Security Token",
+      reEnumSurface: ["Candidate follow-up check: replace `math/rand` with `crypto/rand.Read`"],
+      reEnumSummary: "Static AST confirmed `math/rand` in token path; replace with `crypto/rand`.",
+      attackChainSteps: [
+        "Stage 1 [Observed Static Evidence]: `math/rand` generates a security token or secret.",
+        "Stage 2 [Contextual Assessment]: Verify whether generated values protect sessions, keys, or OTPs.",
+        "Stage 3 [Hypothesized Impact Scenario]: Predictable token reconstruction (unverified at runtime).",
+      ],
+      verificationVerdict: "DETECTED_STATIC (math/rand PRNG) — replace with `crypto/rand`",
+    },
+  },
+  "CWE-328": {
+    python: {
+      ghSummary: "Weak hash primitive (`hashlib.md5` / `hashlib.sha1`) lacks collision resistance and work factor.",
+      googleDork: "AST Pattern: hashlib.md5(...) / hashlib.sha1(...)",
+      reEnumSummary: "Static AST confirmed legacy MD5/SHA-1 hash; migrate passwords to Argon2id/bcrypt and digests to SHA-256.",
+      verificationVerdict: "DETECTED_STATIC (Weak Hash Primitive) — migrate to Argon2id or SHA-256",
+    },
+    node: {
+      ghSummary: "Weak hash primitive (`crypto.createHash('md5'|'sha1')`) lacks collision resistance and adaptive work factor.",
+      googleDork: "AST Pattern: crypto.createHash('md5'|'sha1')",
+      reEnumSummary: "Static AST confirmed legacy MD5/SHA-1 digest; use scrypt/Argon2 for credentials and sha256 for digests.",
+      verificationVerdict: "DETECTED_STATIC (Weak Hash Primitive) — migrate to scrypt/Argon2 or SHA-256",
+    },
+    go: {
+      ghSummary: "Go `crypto/md5` or `crypto/sha1` weak hash primitive invoked; verify credential vs non-security checksum purpose.",
+      googleDork: "AST Pattern: md5.New() / md5.Sum() / sha1.New() / sha1.Sum()",
+      projectZeroRef: "Go crypto/sha256 & golang.org/x/crypto/bcrypt | NIST SP 800-131A Rev. 2",
+      zeroDayRisk: "STATIC HASH PRIMITIVE — MD5/SHA-1 lack collision resistance and adaptive key stretching.",
+      probeType: "Static Go Hash Primitive & Purpose Inspection",
+      targetBoundary: "Digest Input -> `crypto/md5` / `crypto/sha1` -> Stored Digest or Password Verifier",
+      reEnumSurface: [
+        "Use `crypto/sha256` for integrity digests; use `golang.org/x/crypto/bcrypt` or `argon2.IDKey` for passwords",
+      ],
+      reEnumSummary: "Static AST confirmed `crypto/md5`/`crypto/sha1`; replace with `crypto/sha256` or `bcrypt`/`argon2.IDKey`.",
+      attackChainSteps: [
+        "Stage 1 [Observed Static Evidence]: Legacy Go `md5` / `sha1` primitive invoked.",
+        "Stage 2 [Contextual Assessment]: Distinguish non-security checksum/cache usage from password or signature digests.",
+        "Stage 3 [Hypothesized Impact Scenario]: Hash collision or offline credential recovery if digest protects sensitive secrets.",
+      ],
+      verificationVerdict: "DETECTED_STATIC (Weak Go Hash Primitive) — use `crypto/sha256` or `bcrypt`/`argon2.IDKey`",
+    },
   },
 };
 
-/**
- * Language-aware dossier prose: for non-Java sources, replaces Java-API wording with library-accurate text.
- * Any remaining Java-only field falls back to the neutral, language-agnostic wording.
- */
 function localizeKbForLanguage(
   kb: CweDeepIntelTemplate,
   cwe: string,
@@ -997,7 +1041,9 @@ function localizeKbForLanguage(
 ): CweDeepIntelTemplate {
   const javaFamily = /^(?:java|kotlin)$/i.test(language);
   if (javaFamily) return kb;
-  const family: "python" | "node" | "csharp" = /python|ruby/i.test(language)
+  const family: "python" | "node" | "csharp" | "go" = /^go$/i.test(language)
+    ? "go"
+    : /python|ruby/i.test(language)
     ? "python"
     : /c#|csharp|\.net/i.test(language)
       ? "csharp"
@@ -1021,9 +1067,14 @@ export function buildDeepExploitabilityDossier(
 ): DeepExploitabilityDossier {
   if (finding.deepExploitability) return finding.deepExploitability;
 
+  const isWeakHashFinding =
+    finding.cwe === "CWE-328" ||
+    (finding.cwe === "CWE-327" && /\b(?:md5|sha-?1)\b/i.test(`${finding.sink || ""} ${finding.codeSnippet || ""}`));
+  const effectiveKbCwe = isWeakHashFinding ? "CWE-328" : finding.cwe;
+
   const kb = localizeKbForLanguage(
-    CWE_DEEP_INTEL_KB[finding.cwe] || getFallbackIntelForCwe(finding.cwe, finding.cweName),
-    finding.cwe,
+    CWE_DEEP_INTEL_KB[effectiveKbCwe] || getFallbackIntelForCwe(effectiveKbCwe, finding.cweName),
+    effectiveKbCwe,
     finding.cweName,
     finding.language
   );
@@ -1220,12 +1271,20 @@ export function generateDeepReEnumeratedFindings(params: {
   repoUrl: string;
   commitSha: string;
   language: string;
+  includeSyntheticHypotheses?: boolean;
 }): {
   allFindings: SASTFinding[];
   allValidationFindings: CanonicalValidationFinding[];
   deepEnumerationLogs: string[];
 } {
-  const { primaryFindings, primaryValidation, repoUrl, commitSha, language } = params;
+  const {
+    primaryFindings,
+    primaryValidation,
+    repoUrl,
+    commitSha,
+    language,
+    includeSyntheticHypotheses = true,
+  } = params;
   const today = new Date().toISOString().slice(0, 10);
   const appSlug =
     repoUrl
@@ -1790,7 +1849,8 @@ export function generateDeepReEnumeratedFindings(params: {
     `[STAGE 2: TAXONOMY CORRELATION] Mapped findings to CWE / CAPEC / OWASP ASVS v4.0.3 / WSTG taxonomy (AT-03: 0 false product CVEs attached to first-party source code).`,
   ];
 
-  deepTemplates.forEach((tpl, idx) => {
+  if (includeSyntheticHypotheses) {
+    deepTemplates.forEach((tpl, idx) => {
     const variant = selectVariant(tpl);
     if (!variant) {
       if (idx === 0) {
@@ -2036,7 +2096,12 @@ export function generateDeepReEnumeratedFindings(params: {
         codeFlowsCount: 2,
       },
     });
-  });
+    });
+  } else {
+    deepEnumerationLogs.push(
+      `[PASS-2/3 DISABLED] Synthetic architectural hypothesis templates disabled for real assessment scope (includeSyntheticHypotheses=false).`
+    );
+  }
 
   deepEnumerationLogs.push(
     `[STAGE 7: REPORTING ENGINE] Compiled ${enrichedPrimary.length + reEnumeratedFindings.length} total canonical findings (${enrichedPrimary.length} Pass-1 Primary + ${reEnumeratedFindings.length} Pass-2/3 Architectural Candidates) with 100% CVSS v3.1 & Proof State alignment.`
