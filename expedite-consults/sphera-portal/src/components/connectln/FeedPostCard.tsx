@@ -156,7 +156,7 @@ export function FeedPostCard({
   const [downloadedGuide, setDownloadedGuide] = useState(false)
   const [watchCompanionVideo, setWatchCompanionVideo] = useState(false)
   const [companion3DMode, setCompanion3DMode] = useState(false)
-  const [video3DMode, setVideo3DMode] = useState(true)
+  const [video3DMode, setVideo3DMode] = useState(false)
   const isCurrentUserPost = post.author.connectionDegree === 'You'
   const resolvedAuthorName = isCurrentUserPost
     ? (currentUser.name || post.author.name)
@@ -1625,7 +1625,24 @@ export function FeedPostCard({
         </div>
       )}
 
-      {/* Home Tab Video Stage — Live Interactive 3D / .3DS Conversion + 1-Click 2D Video Switcher */}
+      {/* Dedicated Interactive 3D (.3DS) Profession Showcase Card in Home Feed */}
+      {post.media && post.media.type === 'model3d' && (
+        <div data-testid={`home-feed-3d-post-${post.id}`} className="mt-1 w-full border-y border-white/10">
+          <ConnectLnVideoTo3DStudio
+            compactInline={true}
+            initialPresetId={
+              post.media.preset3dId ||
+              matchProfession3DPresetId(
+                `${post.media.title || ""} ${post.media.description || ""} ${resolvedAuthorHeadline || ""} ${post.content || ""}`
+              )
+            }
+            sourceVideoTitle={post.media.title || "ConnectLn 3D (.3DS) Showcase"}
+            sourceVideoSubtitle={post.media.description || resolvedAuthorHeadline}
+          />
+        </div>
+      )}
+
+      {/* Home Tab Video Stage — Original Video Plays by Default + 1-Click 3D (.3DS) Mode Toggle */}
       {post.media && post.media.type === 'video' && (
         <div className="mt-1 w-full">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 bg-[#0B1222] border-y border-white/10 text-[11px]">

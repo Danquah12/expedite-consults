@@ -660,11 +660,211 @@ export function toEditorialPhotoPost(
   }
 }
 
+interface Profession3DFeedShowcaseItem {
+  id: string
+  profId: string
+  enclaveId: string
+  preset3dId: string
+  authorName: string
+  authorHeadline: string
+  authorAvatar: string
+  title: string
+  subtitle: string
+  content: string
+  hashtags: string[]
+  likes: number
+  reposts: number
+  timestamp: string
+}
+
+const PROFESSION_3D_FEED_SHOWCASE: Profession3DFeedShowcaseItem[] = [
+  {
+    id: 'feed_3d_cardiac_doctor',
+    profId: 'physician',
+    enclaveId: 'healthcare_medicine',
+    preset3dId: 'cardiac_heart',
+    authorName: 'Dr. Amara Mensah, MD, FACC',
+    authorHeadline: 'Interventional Cardiologist · Clinical 3D Diagnostics & Stent Modeling',
+    authorAvatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=160&q=80',
+    title: '❤️ Interactive 3D (.3DS): Cardiac Systolic Flow & Arterial Stent Topography',
+    subtitle: 'Doctors & Cardiology · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Converted today’s catheterization lab briefing into a live 3D volumetric model on ConnectLn. Drag to inspect the systolic pulse wave in 360°, switch between Point Cloud, CAD Wireframe & LiDAR Relief, or download the binary .3DS file directly.',
+    hashtags: ['#Cardiology3D', '#DoctorsOnConnectLn', '#3DSModel', '#MedTech'],
+    likes: 1842,
+    reposts: 214,
+    timestamp: '1h',
+  },
+  {
+    id: 'feed_3d_ev_mechanic',
+    profId: 'mechanic',
+    enclaveId: 'automotive_mechanics',
+    preset3dId: 'ev_motor',
+    authorName: 'Devon Carter, ASE Master L3',
+    authorHeadline: 'Master EV & Auto Diagnostics Specialist · 800V High-Voltage Drivetrain',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80',
+    title: '⚡ Interactive 3D (.3DS): 800V EV Stator Depth Scan & Rotor Vibration Trail',
+    subtitle: 'Auto & EV Mechanics · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Captured our 800V EV traction motor bench test as an interactive 3D point cloud & CAD wireframe. Technicians can orbit the stator teeth, measure rotor deflection depth, and export the .3DS mesh right from the Home feed.',
+    hashtags: ['#EVMechanics', '#AutoDiagnostics', '#3DSModel', '#SkilledTrades'],
+    likes: 1590,
+    reposts: 186,
+    timestamp: '2h',
+  },
+  {
+    id: 'feed_3d_carpenter_timber',
+    profId: 'carpenter',
+    enclaveId: 'trades_construction',
+    preset3dId: 'timber_joint',
+    authorName: 'Caleb Kowalski',
+    authorHeadline: 'Master Timber Framer & Architectural Millwork Lead · Mass Timber CLT',
+    authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80',
+    title: '🔨 Interactive 3D (.3DS): Mortise-and-Tenon Timber Joinery & Saw Path',
+    subtitle: 'Master Carpentry & Mass Timber · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Before cutting structural Douglas fir beams on site, our carpentry crew inspects the full mortise-and-tenon joinery relief in interactive 3D. Spin the model below or export the .3DS file straight into CAD.',
+    hashtags: ['#MasterCarpentry', '#MassTimber', '#3DSModel', '#Woodworking'],
+    likes: 1412,
+    reposts: 168,
+    timestamp: '3h',
+  },
+  {
+    id: 'feed_3d_welder_arc',
+    profId: 'welder',
+    enclaveId: 'trades_construction',
+    preset3dId: 'welder_arc',
+    authorName: 'Marcus Vance, CWI',
+    authorHeadline: 'AWS Certified Welding Inspector · Structural Steel & TIG Fabrication',
+    authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=160&q=80',
+    title: '🔥 Interactive 3D (.3DS): TIG Welder Arc Trajectory & Steel Bead Relief',
+    subtitle: 'Structural Welding · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Visualizing root-pass torch travel and steel bead topography in live 3D makes AWS D1.1 weld quality training unmistakable for apprentices and inspectors alike.',
+    hashtags: ['#StructuralWelding', '#TIGWelding', '#3DSModel', '#AWS'],
+    likes: 1320,
+    reposts: 152,
+    timestamp: '4h',
+  },
+  {
+    id: 'feed_3d_nurse_icu',
+    profId: 'registered_nurse',
+    enclaveId: 'healthcare_medicine',
+    preset3dId: 'icu_telemetry',
+    authorName: 'Priya Nair, BSN, RN, CCRN',
+    authorHeadline: 'Critical Care ICU Charge Nurse · Telemetry & Rapid Response Lead',
+    authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=160&q=80',
+    title: '🩺 Interactive 3D (.3DS): Multi-Lead ICU Telemetry & Clinical Flow Relief',
+    subtitle: 'Registered Nurses (RN) · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Sharing our interactive 3D telemetry waveform model from this morning’s ICU nursing huddle. Toggle LiDAR Relief or Motion Ribbon to inspect rhythm changes in real time.',
+    hashtags: ['#Nursing', '#ICUNurse', '#ClinicalTech', '#3DSModel'],
+    likes: 1485,
+    reposts: 179,
+    timestamp: '5h',
+  },
+  {
+    id: 'feed_3d_electrician_busbar',
+    profId: 'electrician',
+    enclaveId: 'trades_construction',
+    preset3dId: 'switchgear_bus',
+    authorName: 'Elena Alvarez, PE',
+    authorHeadline: 'Master Electrician & Commercial 480V Switchgear Commissioning Lead',
+    authorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=160&q=80',
+    title: '🔌 Interactive 3D (.3DS): 480V 3-Phase Switchgear Busbar Thermal Flux',
+    subtitle: 'Master Electricians · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Interactive 3-phase busbar load wave for our hospital switchgear commissioning walk-through. Drag to orbit the phase relief or download the .3DS mesh for your electrical coordination dossier.',
+    hashtags: ['#MasterElectrician', '#480VSwitchgear', '#NECCompliance', '#3DSModel'],
+    likes: 1278,
+    reposts: 141,
+    timestamp: '6h',
+  },
+  {
+    id: 'feed_3d_pilot_turbine',
+    profId: 'pilot',
+    enclaveId: 'aviation_aerospace',
+    preset3dId: 'jet_turbine',
+    authorName: 'Capt. Jordan Brooks, ATP',
+    authorHeadline: 'Widebody Airline Captain & Propulsion Aerodynamics Instructor',
+    authorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=160&q=80',
+    title: '✈️ Interactive 3D (.3DS): High-Bypass Jet Turbine Blade Airflow & Vortex',
+    subtitle: 'Pilots & Aerospace Engineers · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Spin through the compressor fan stage and aerodynamic vortex trail in live 3D — paired with our aviation MRO videos right here in the ConnectLn Home feed.',
+    hashtags: ['#Aviation', '#Aerospace', '#JetTurbine', '#3DSModel'],
+    likes: 1624,
+    reposts: 203,
+    timestamp: '7h',
+  },
+  {
+    id: 'feed_3d_civil_bridge',
+    profId: 'civil_engineer',
+    enclaveId: 'engineering_architecture',
+    preset3dId: 'bridge_truss',
+    authorName: 'Eng. Samuel Osei, PE, SE',
+    authorHeadline: 'Principal Structural & Bridge Engineer · Cable-Stayed & Suspension Spans',
+    authorAvatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=160&q=80',
+    title: '🌉 Interactive 3D (.3DS): Suspension Bridge Catenary Cable & Deck Load',
+    subtitle: 'Civil & Structural Engineering · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Inspect live deck load travel and tower catenary tension curves in 360° 3D. Switch to CAD Wireframe mode to view the triangulated finite-element mesh and export .3DS.',
+    hashtags: ['#CivilEngineering', '#StructuralDesign', '#BridgeEngineering', '#3DSModel'],
+    likes: 1510,
+    reposts: 188,
+    timestamp: '8h',
+  },
+]
+
+function toInteractive3DPost(item: Profession3DFeedShowcaseItem): Post {
+  return {
+    id: item.id,
+    professionId: item.profId,
+    professionEnclave: item.enclaveId,
+    targetProfessions: [item.profId, item.enclaveId],
+    isProfessionTiered: true,
+    author: {
+      id: `author_${item.id}`,
+      name: item.authorName,
+      headline: item.authorHeadline,
+      avatar: item.authorAvatar,
+      connectionDegree: 'Following',
+      isFollowing: true,
+    },
+    timestamp: item.timestamp,
+    visibility: 'Public',
+    content: item.content,
+    hashtags: item.hashtags,
+    postType: 'standard',
+    feedCategory: 'for_you',
+    media: {
+      type: 'model3d',
+      url: `#3ds-${item.preset3dId}`,
+      preset3dId: item.preset3dId,
+      title: item.title,
+      description: item.subtitle,
+    },
+    stats: {
+      likesCount: item.likes,
+      commentsCount: 28,
+      repostsCount: item.reposts,
+      reactions: {
+        like: Math.round(item.likes * 0.52),
+        insightful: Math.round(item.likes * 0.28),
+        celebrate: Math.round(item.likes * 0.2),
+      },
+    },
+    userReaction: null,
+    isSaved: false,
+    comments: [],
+  }
+}
+
 /**
- * Builds the multi-profession editorial photo stream for the Home Tab:
+ * Builds the multi-profession editorial photo + interactive 3D (.3DS) stream for the Home Tab:
  * puts the active profession's matching photo first, then showcases
  * Doctors, Nurses, Carpenters, Auto Mechanics, Electricians, Welders,
- * Plumbers, Surgeons, Architects, Pilots, Chefs, Engineers, Pharmacists, and more.
+ * Plumbers, Surgeons, Architects, Pilots, Chefs, Engineers, Pharmacists, and interactive 3Ds.
  */
 export function buildMultiProfessionPhotoFeedPosts(
   activeProfId?: string,
@@ -693,7 +893,22 @@ export function buildMultiProfessionPhotoFeedPosts(
     deduped.push(it)
   }
 
-  return deduped.map((item, idx) => toEditorialPhotoPost(item, idx))
+  const photoPosts = deduped.map((item, idx) => toEditorialPhotoPost(item, idx))
+  const model3DPosts = PROFESSION_3D_FEED_SHOWCASE.map((item) => toInteractive3DPost(item))
+
+  // Interleave interactive 3D (.3DS) profession showcase posts smoothly between photo & video posts
+  const interleaved: Post[] = []
+  let mIdx = 0
+  for (let i = 0; i < photoPosts.length; i++) {
+    interleaved.push(photoPosts[i])
+    if ((i + 1) % 2 === 0 && mIdx < model3DPosts.length) {
+      interleaved.push(model3DPosts[mIdx++])
+    }
+  }
+  while (mIdx < model3DPosts.length) {
+    interleaved.push(model3DPosts[mIdx++])
+  }
+  return interleaved
 }
 
 /**

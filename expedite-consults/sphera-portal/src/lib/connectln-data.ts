@@ -198,8 +198,9 @@ export interface Post {
     avatar?: string
   }
   media?: {
-    type: 'image' | 'article' | 'video'
+    type: 'image' | 'article' | 'video' | 'model3d'
     url: string
+    preset3dId?: string
     galleryUrls?: string[]
     aspectRatio?: string
     title?: string
