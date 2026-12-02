@@ -2999,6 +2999,7 @@ export default function ConnectLnPage() {
         post.media?.type === 'image' &&
           (post.id?.startsWith('post_editorial_photo_') || post.id?.startsWith('post_infinite_photo_'))
       )
+      const isInteractive3DShowcase = Boolean(post.media?.type === 'model3d')
       if (!isAllSelected && activeFeedCategory === 'for_you' && !searchQuery && !selectedTagFilter) {
         if (
           !isUserOwnPost &&
@@ -3006,7 +3007,8 @@ export default function ConnectLnPage() {
           !isActiveProfTiered &&
           !isProfessionCatalogVideo &&
           !isLiveSyncedEligible &&
-          !isProfessionEditorialPhoto
+          !isProfessionEditorialPhoto &&
+          !isInteractive3DShowcase
         ) {
           return false
         }
@@ -3017,14 +3019,15 @@ export default function ConnectLnPage() {
         !isActiveProfTiered &&
         !isProfessionCatalogVideo &&
         !isLiveSyncedEligible &&
-        !isProfessionEditorialPhoto
+        !isProfessionEditorialPhoto &&
+        !isInteractive3DShowcase
       ) {
         if (!matchesSelectedEnclave) {
           return false
         }
       }
 
-      // On the default Home screen stream, keep playable videos + curated multi-profession editorial photography spotlights + guide card
+      // On the default Home screen stream, keep playable videos + curated multi-profession editorial photography spotlights + interactive 3D (.3DS) models + guide card
       if (
         activeFeedCategory === 'for_you' &&
         feedTypeFilter === 'all' &&
@@ -3033,6 +3036,7 @@ export default function ConnectLnPage() {
         !isUserOwnPost &&
         !isPlayableVideoPost &&
         !isProfessionEditorialPhoto &&
+        !isInteractive3DShowcase &&
         !post.id?.startsWith('post_prof_photo_guide_')
       ) {
         return false
