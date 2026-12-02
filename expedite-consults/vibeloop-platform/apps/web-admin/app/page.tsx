@@ -5741,14 +5741,32 @@ export default function VibeLoopWebFeedPage() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={mode === 'for_you'}
-                className={mode === 'for_you' ? 'vl-feed-tab vl-feed-tab-on' : 'vl-feed-tab'}
+                aria-selected={mode === 'for_you' && !search}
+                className={mode === 'for_you' && !search ? 'vl-feed-tab vl-feed-tab-on' : 'vl-feed-tab'}
                 onClick={() => {
+                  setSearch('');
                   setActiveIndex(0);
                   setMode('for_you');
                 }}
               >
                 For You
+              </button>
+              <span aria-hidden="true" className="vl-feed-sep">|</span>
+              <button
+                type="button"
+                role="tab"
+                data-vl-new-arrivals-tab="true"
+                aria-selected={search.toLowerCase() === '#newarrival'}
+                className={search.toLowerCase() === '#newarrival' ? 'vl-feed-tab vl-feed-tab-on' : 'vl-feed-tab'}
+                onClick={() => {
+                  setMode('for_you');
+                  setSearch('#newarrival');
+                  setActiveIndex(0);
+                  setIsMuted(false);
+                }}
+                style={{ color: search.toLowerCase() === '#newarrival' ? '#5EEAD4' : '#34D399' }}
+              >
+                ✨ New Arrivals
               </button>
             </div>
 

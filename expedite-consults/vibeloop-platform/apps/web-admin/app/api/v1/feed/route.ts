@@ -53,6 +53,19 @@ export async function GET(req: NextRequest) {
   let allItems = buildFeedForViewer(db, session?.sub || null, mode, q);
   if (onlyVideoId) {
     allItems = allItems.filter((it) => it.id === onlyVideoId);
+  } else if (mode === 'for_you' && !q.trim()) {
+    // Surface flagship New Arrival commercial drops at Clip 1 & Clip 2
+    const featuredIds = ['vid-new-arrival-sphera-01', 'vid-new-arrival-kling4-01'];
+    const featured: typeof allItems = [];
+    const rest: typeof allItems = [];
+    for (const fid of featuredIds) {
+      const found = allItems.find((it) => it.id === fid);
+      if (found) featured.push(found);
+    }
+    for (const it of allItems) {
+      if (!featuredIds.includes(it.id)) rest.push(it);
+    }
+    allItems = [...featured, ...rest];
   }
 
   // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)

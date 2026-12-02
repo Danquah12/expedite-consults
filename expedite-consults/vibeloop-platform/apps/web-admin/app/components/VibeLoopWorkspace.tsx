@@ -2282,9 +2282,9 @@ export function VibeLoopCenterHubView({
   const [marketSearchHighlightIdx, setMarketSearchHighlightIdx] = useState(0);
   const [marketCategory, setMarketCategory] = useState('All');
   const [retailerFilter, setRetailerFilter] = useState<string>('All Sources');
-  const [marketSubView, setMarketSubView] = useState<'store' | 'bazaar_live' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
+  const [marketSubView, setMarketSubView] = useState<'store' | 'new_arrivals' | 'bazaar_live' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
   const marketViewRef = useRef<HTMLDivElement | null>(null);
-  const jumpToMarketView = (nextView: 'store' | 'bazaar_live' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions') => {
+  const jumpToMarketView = (nextView: 'store' | 'new_arrivals' | 'bazaar_live' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions') => {
     setMarketSubView(nextView);
     if (typeof window !== 'undefined') {
       requestAnimationFrame(() => {
@@ -3690,6 +3690,7 @@ export function VibeLoopCenterHubView({
               {(
                 [
                   { id: 'store', label: `All Studio Gear (${combinedPool.length})` },
+                  { id: 'new_arrivals', label: '✨ New Arrivals (2026 Drop)' },
                   { id: 'auctions', label: `🔨 Live Auctions & Offers (${combinedPool.length})` },
                   { id: 'watchlist', label: `♥ Watchlist (${watchlistIds.length})` },
                   { id: 'bazaar_live', label: 'Bazaar Storefront' },
@@ -4512,7 +4513,221 @@ export function VibeLoopCenterHubView({
         </div>
         )}
 
-        {marketSubView === 'bazaar_live' ? (
+        {marketSubView === 'new_arrivals' ? (
+          <div
+            data-vl-market-new-arrivals="true"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 20,
+            }}
+          >
+            <div
+              style={{
+                padding: 22,
+                borderRadius: 20,
+                background: 'linear-gradient(135deg, #121B2E 0%, #162235 60%, #0E2A2B 100%)',
+                border: '1px solid rgba(33, 201, 183, 0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 11.5, fontWeight: 900, color: '#5EEAD4', letterSpacing: 0.6 }}>
+                    ✨ VIBELOOP · SPHERA-BAZAAR 2026 NEW ARRIVALS
+                  </div>
+                  <h3 style={{ margin: '4px 0 0', fontSize: 22, fontWeight: 900, color: '#F8FAFC' }}>
+                    Featured New Arrival Commercials (Full-Motion With Sound)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => jumpToMarketView('store')}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(94, 234, 212, 0.5)',
+                    background: 'rgba(13, 148, 136, 0.2)',
+                    color: '#5EEAD4',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Browse Full Catalog →
+                </button>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+                  gap: 16,
+                }}
+              >
+                {[
+                  {
+                    id: 'vid-new-arrival-sphera-01',
+                    badge: '1080p HD · Stereo Sound',
+                    title: 'SPHERA-BAZAAR 2026 Studio Gear Drop (Widescreen)',
+                    sub: '4K Mirrorless Camera · 32-Bit Wireless Mic · LED Aura Bundle',
+                    src: '/media/new-arrival-sphera-bazaar-1080p.mp4',
+                    poster: '/media/new-arrival-sphera-bazaar-cover.jpg',
+                    phoneSrc: '/media/new-arrival-sphera-bazaar-vertical-9x16.mp4',
+                  },
+                  {
+                    id: 'vid-new-arrival-kling4-01',
+                    badge: 'Kling 4.0 Cut · Stereo Sound',
+                    title: 'SPHERA-BAZAAR Creator Rig Reveal (Kling 4.0 Edition)',
+                    sub: 'Flagship Cinema Optics · Emerald LED Mic · Bi-Color Key Panel',
+                    src: '/media/new-arrival-kling4-sphera-bazaar.mp4',
+                    poster: '/media/new-arrival-kling4-cover.jpg',
+                    phoneSrc: '',
+                  },
+                ].map((clip) => (
+                  <div
+                    key={clip.id}
+                    style={{
+                      borderRadius: 16,
+                      overflow: 'hidden',
+                      background: '#0B101D',
+                      border: '1px solid #2A344E',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <video
+                      src={clip.src}
+                      poster={clip.poster}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      style={{ width: '100%', aspectRatio: '16 / 9', background: '#000', display: 'block' }}
+                    />
+                    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 900, color: '#34D399' }}>🔊 {clip.badge}</span>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>{clip.title}</div>
+                      <div style={{ fontSize: 12.5, color: '#94A3B8' }}>{clip.sub}</div>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                        <a
+                          href={`/?v=${encodeURIComponent(clip.id)}`}
+                          style={{
+                            padding: '7px 12px',
+                            borderRadius: 8,
+                            background: '#7466F5',
+                            color: '#FFFFFF',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          ▶ Open in Feed Stage
+                        </a>
+                        {clip.phoneSrc && (
+                          <a
+                            href={clip.phoneSrc}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              padding: '7px 12px',
+                              borderRadius: 8,
+                              border: '1px solid #334155',
+                              background: '#161E31',
+                              color: '#E2E8F0',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            📱 9:16 Phone Cut
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: '#F8FAFC', marginBottom: 12 }}>
+                🛍️ Shop New Arrival Gear Drops ({Math.min(8, combinedPool.length)} Featured)
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                  gap: 14,
+                }}
+              >
+                {combinedPool.slice(0, 8).map((item) => (
+                  <div
+                    key={`na-${item.id}`}
+                    style={{
+                      borderRadius: 16,
+                      overflow: 'hidden',
+                      background: '#161B29',
+                      border: '1px solid #262D42',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      style={{ width: '100%', height: 170, objectFit: 'cover', cursor: 'pointer' }}
+                      onClick={() => setPdpProduct(item)}
+                    />
+                    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+                      <span style={{ fontSize: 10.5, fontWeight: 900, color: '#34D399' }}>✨ NEW ARRIVAL · {item.brand}</span>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, color: '#F8FAFC', lineHeight: 1.35 }}>{item.title}</div>
+                      <div style={{ fontSize: 18, fontWeight: 900, color: '#5EEAD4', marginTop: 'auto', paddingTop: 6 }}>
+                        ${Number(item.priceUsd).toFixed(2)}
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleBuyNow(item, 1)}
+                          style={{
+                            flex: 1,
+                            padding: '8px 10px',
+                            borderRadius: 9,
+                            border: 'none',
+                            background: '#10B981',
+                            color: '#041E13',
+                            fontSize: 12,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ⚡ Buy Now
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => addItemToCart(item, 1)}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: 9,
+                            border: '1px solid #334155',
+                            background: '#1E2538',
+                            color: '#F8FAFC',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          + Cart
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : marketSubView === 'bazaar_live' ? (
           <div
             style={{
               borderRadius: 20,
