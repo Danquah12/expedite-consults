@@ -159,7 +159,7 @@ export function NoctisMessageTranslatorInline({
         {showPicker && (
           <div
             data-testid="noctis-msg-lang-picker"
-            className="absolute right-0 bottom-5 z-30 w-44 max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 shadow-xl p-1 text-[11px] font-semibold text-slate-800 dark:text-zinc-100"
+            className="absolute right-0 bottom-5 z-30 w-44 max-w-[calc(100vw-2.5rem)] max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 shadow-xl p-1 text-[11px] font-semibold text-slate-800 dark:text-zinc-100"
           >
             <div className="px-2 py-1 text-[9.5px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-zinc-800">
               Noctis Live Translate
@@ -169,7 +169,7 @@ export function NoctisMessageTranslatorInline({
                 key={l.code}
                 type="button"
                 onClick={() => void handleChooseLang(l.code)}
-                className="w-full text-left px-2 py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-zinc-800 hover:text-[#0A66C2] cursor-pointer transition-colors"
+                className="w-full text-left px-2 py-1.5 sm:py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-zinc-800 hover:text-[#0A66C2] cursor-pointer transition-colors"
               >
                 {l.label}
               </button>
@@ -181,7 +181,7 @@ export function NoctisMessageTranslatorInline({
       {(isTranslating || translatedText) && selectedLang && (
         <div
           data-testid="noctis-translated-chat-card"
-          className={`mt-1.5 w-full max-w-[320px] rounded-xl px-2.5 py-1.5 text-left text-[11.5px] leading-snug border ${
+          className={`mt-1.5 w-full max-w-full sm:max-w-[320px] rounded-xl px-2.5 py-1.5 text-left text-[11.5px] leading-snug border ${
             isMe
               ? "bg-black/20 border-white/25 text-white"
               : "bg-sky-50/90 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-slate-900 dark:text-zinc-100"

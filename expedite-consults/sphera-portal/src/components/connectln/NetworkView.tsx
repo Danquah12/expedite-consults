@@ -3292,10 +3292,10 @@ export function NetworkView({
                       </div>
 
                       {/* Bottom ConnectLn Dossier Actions */}
-                      <div className="p-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center gap-1 min-w-0">
+                      <div className="p-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-1 min-w-0">
                         <button
                           onClick={() => onSelectMember?.(person)}
-                          className="px-2 shrink-0 rounded-xl border border-zinc-300 dark:border-zinc-700 py-1.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+                          className="min-h-[34px] sm:min-h-0 px-2.5 sm:px-2 shrink-0 rounded-xl border border-zinc-300 dark:border-zinc-700 py-1.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
                           title={`Inspect ${person.name}'s Dossier`}
                         >
                           <span>Dossier</span>
@@ -3305,7 +3305,7 @@ export function NetworkView({
                           type="button"
                           data-testid="network-member-hire-btn"
                           onClick={() => setHireTarget(person)}
-                          className="px-2 shrink-0 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 py-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+                          className="min-h-[34px] sm:min-h-0 px-2.5 sm:px-2 shrink-0 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 py-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
                           title={`Hire ${person.name} with 1-Click Auto-SOW & Escrow`}
                         >
                           <span>Hire</span>
@@ -3313,7 +3313,7 @@ export function NetworkView({
 
                         <button
                           onClick={() => onNavigateMessaging && onNavigateMessaging(person)}
-                          className="px-2 shrink-0 rounded-xl border border-[#0A66C2] py-1.5 text-[11px] font-bold text-[#0A66C2] hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+                          className="min-h-[34px] sm:min-h-0 px-2.5 sm:px-2 shrink-0 rounded-xl border border-[#0A66C2] py-1.5 text-[11px] font-bold text-[#0A66C2] hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
                           title={`Message ${person.name}`}
                         >
                           <MessageSquare className="h-3 w-3 shrink-0" />

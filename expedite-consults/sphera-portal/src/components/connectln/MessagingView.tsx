@@ -6309,9 +6309,9 @@ export function MessagingView({
                                         value={threadAutoTranslateLang}
                                         onChange={(e) => setThreadAutoTranslateLang(e.target.value)}
                                         title="Auto-translate incoming & outgoing chat messages in real time with Noctis"
-                                        className="h-8 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#004182] text-[11px] font-bold px-2 border border-sky-200 cursor-pointer focus:outline-none max-w-[138px]"
+                                        className="h-8 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#004182] text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 border border-sky-200 cursor-pointer focus:outline-none max-w-[96px] sm:max-w-[140px]"
                                     >
-                                        <option value="">🌐 Translate: Off</option>
+                                        <option value="">🌐 Translate</option>
                                         {CHAT_TRANSLATION_LANGUAGES.map((l) => (
                                             <option key={l.code} value={l.code}>
                                                 🌐 {l.label}

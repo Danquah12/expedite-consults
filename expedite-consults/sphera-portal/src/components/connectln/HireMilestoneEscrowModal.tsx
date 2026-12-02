@@ -95,11 +95,11 @@ export function HireMilestoneEscrowModal({
   return (
     <div
       data-testid="hire-milestone-escrow-modal"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4"
     >
-      <div className="relative w-full max-w-xl rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden text-zinc-900 dark:text-zinc-100">
+      <div className="relative w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl text-zinc-900 dark:text-zinc-100">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-[#0B1F3A] text-white">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 bg-[#0B1F3A] text-white">
           <div className="flex items-center gap-3 min-w-0">
             {specialist.avatar ? (
               <img
@@ -206,7 +206,7 @@ export function HireMilestoneEscrowModal({
                 ${numericBudget.toLocaleString()} USD
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
               <div className="rounded-lg bg-white dark:bg-zinc-900 border border-emerald-200/70 dark:border-emerald-800/60 p-2">
                 <div className="text-[10px] font-bold text-zinc-500">Stage 1 · 35%</div>
                 <div className="font-extrabold text-zinc-900 dark:text-zinc-100">${kickoffUsd.toLocaleString()}</div>

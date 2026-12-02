@@ -2225,10 +2225,10 @@ export function ProfileView({
                     type="button"
                     data-testid="profile-proof-of-work-shield-btn"
                     onClick={() => setIsProofModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 px-3 py-1 text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 px-2.5 sm:px-3 py-1 text-[11px] sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-pointer transition-colors"
                     title="Inspect or attach verified state licenses, OSHA-30, COI, or field proof clips"
                   >
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600 shrink-0" />
                     <span>Proof-of-Work ({verifiedProofs.length})</span>
                   </button>
 
@@ -2236,7 +2236,7 @@ export function ProfileView({
                     type="button"
                     data-testid="profile-qr-credential-pass-btn"
                     onClick={() => setIsQrPassModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] hover:bg-[#16325B] px-3 py-1 text-xs sm:text-sm font-bold text-[#E6C687] border border-[#B8935A]/60 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] hover:bg-[#16325B] px-2.5 sm:px-3 py-1 text-[11px] sm:text-sm font-bold text-[#E6C687] border border-[#B8935A]/60 cursor-pointer transition-colors"
                     title="Open scannable job-site & conference Verified QR Credential Pass"
                   >
                     <span>📱</span>
@@ -2248,10 +2248,10 @@ export function ProfileView({
                       type="button"
                       data-testid="profile-hire-milestone-btn"
                       onClick={() => setIsHireModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3.5 py-1 text-xs sm:text-sm font-extrabold text-white shadow-xs cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3 sm:px-3.5 py-1 text-[11px] sm:text-sm font-extrabold text-white shadow-xs cursor-pointer transition-colors"
                       title={`Hire ${user.name} with auto-generated ConnectLn SOW & Milestone Escrow`}
                     >
-                      <Briefcase className="h-3.5 w-3.5" />
+                      <Briefcase className="h-3.5 w-3.5 shrink-0" />
                       <span>Hire / Book Milestone</span>
                     </button>
                   )}
