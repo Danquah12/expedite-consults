@@ -49,6 +49,7 @@ import { resolveUserProfilePicture, generatePersonalSignatureAvatar, trackUserAc
 import { buildSharePreviewUrl, useSharePic } from "@/lib/connectin-share"
 import { VideoShareBanner } from "./VideoShareBanner"
 import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
+import { ConnectLnVideoTo3DStudio, matchProfession3DPresetId } from "./ConnectLnVideoTo3DStudio"
 import {
   loadMembers,
   sendSharedItemToConnectLnMember,
@@ -154,6 +155,8 @@ export function FeedPostCard({
   const [showShareModal, setShowShareModal] = useState(false)
   const [downloadedGuide, setDownloadedGuide] = useState(false)
   const [watchCompanionVideo, setWatchCompanionVideo] = useState(false)
+  const [companion3DMode, setCompanion3DMode] = useState(false)
+  const [video3DMode, setVideo3DMode] = useState(true)
   const isCurrentUserPost = post.author.connectionDegree === 'You'
   const resolvedAuthorName = isCurrentUserPost
     ? (currentUser.name || post.author.name)
@@ -1117,24 +1120,58 @@ export function FeedPostCard({
       {/* LinkedIn-Style Full-Width Edge-to-Edge Image, Framed Poster, WSJ Podium, News Portrait & Companion Video Card */}
       {post.media && post.media.type === 'image' && (
         <div className="my-2 w-full overflow-hidden border-y border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-          {/* Optional Photo / Companion Video Switcher Pill Bar */}
+          {/* Optional Photo / Companion Video / Live 3D (.3DS) Switcher Pill Bar */}
           {post.media.youtubeId && (
-            <div className="flex items-center justify-between px-4 py-2 bg-zinc-100/90 dark:bg-zinc-800/90 border-b border-zinc-200 dark:border-zinc-700 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-zinc-100/90 dark:bg-zinc-800/90 border-b border-zinc-200 dark:border-zinc-700 text-xs">
               <span className="font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
                 <Play className="h-3.5 w-3.5 text-[#0A66C2]" />
-                <span>Includes both Professional Photo Card &amp; Live Video Briefing</span>
+                <span>Photo Card · Live Video · 3D (.3DS)</span>
               </span>
-              <button
-                type="button"
-                onClick={() => setWatchCompanionVideo((prev) => !prev)}
-                className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3 py-1 text-[11px] font-bold text-white transition-colors cursor-pointer"
-              >
-                {watchCompanionVideo ? "📷 View Photo Card" : `🎬 Watch Live Video (${post.media.duration || "3:45"})`}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompanion3DMode((prev) => !prev)
+                    setWatchCompanionVideo(false)
+                  }}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    companion3DMode
+                      ? "bg-violet-600 text-white"
+                      : "bg-zinc-900 hover:bg-zinc-800 text-sky-300"
+                  }`}
+                >
+                  {companion3DMode ? "📷 Photo Card" : "🧊 3D (.3DS)"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWatchCompanionVideo((prev) => !prev)
+                    setCompanion3DMode(false)
+                  }}
+                  className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3 py-1 text-[11px] font-bold text-white transition-colors cursor-pointer"
+                >
+                  {watchCompanionVideo ? "📷 View Photo Card" : `🎬 Watch Video (${post.media.duration || "3:45"})`}
+                </button>
+              </div>
             </div>
           )}
 
-          {watchCompanionVideo && post.media.youtubeId ? (
+          {companion3DMode && post.media.youtubeId ? (
+            <div className="w-full bg-[#070B14]">
+              <ConnectLnVideoTo3DStudio
+                compactInline={true}
+                initialPresetId={matchProfession3DPresetId(
+                  `${post.media.title || ""} ${resolvedAuthorHeadline || ""} ${post.content || ""}`
+                )}
+                sourceVideoTitle={post.media.title || "ConnectLn Briefing"}
+                sourceVideoSubtitle={resolvedAuthorHeadline}
+                onSwitchTo2DVideo={() => {
+                  setCompanion3DMode(false)
+                  setWatchCompanionVideo(true)
+                }}
+              />
+            </div>
+          ) : watchCompanionVideo && post.media.youtubeId ? (
             <div className="w-full bg-black">
               <ConnectLnStudioPlayer
                 youtubeId={post.media.youtubeId}
@@ -1588,26 +1625,76 @@ export function FeedPostCard({
         </div>
       )}
 
-      {/* WSJ / LinkedIn Full-Bleed Edge-to-Edge Video Stage (Zero Duplicate Banners or Repeated Author Cards) */}
+      {/* Home Tab Video Stage — Live Interactive 3D / .3DS Conversion + 1-Click 2D Video Switcher */}
       {post.media && post.media.type === 'video' && (
         <div className="mt-1 w-full">
-          <VideoShareBanner
-            avatarUrl={resolvedPostAuthorPic}
-            userAvatar={resolvedPostAuthorPic}
-            authorName={resolvedAuthorName}
-            authorHeadline={resolvedAuthorHeadline}
-            brandName="ConnectLn"
-            videoTitle={post.media.title || "ConnectLn Briefing"}
-            videoSubtitle={post.media.description || resolvedAuthorHeadline}
-            youtubeId={post.media.youtubeId}
-            thumbnailUrl={post.media.thumbnailUrl}
-            videoUrl={post.media.url}
-            duration={post.media.duration || "5:00"}
-            serialPlate={post.media.serialPlate}
-            takeaways={post.media.takeaways}
-            editorialFeedMode={true}
-            hideShareBar={true}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 bg-[#0B1222] border-y border-white/10 text-[11px]">
+            <span className="font-bold text-sky-300 flex items-center gap-1.5 min-w-0 truncate">
+              <span>🧊</span>
+              <span className="truncate">
+                {video3DMode
+                  ? `Live 3D (.3DS) Mode · ${post.media.title || "ConnectLn Video"}`
+                  : `2D Video Mode · ${post.media.title || "ConnectLn Video"}`}
+              </span>
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid={`home-video-3ds-toggle-${post.id}`}
+                onClick={() => setVideo3DMode(true)}
+                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                  video3DMode
+                    ? "bg-violet-600 text-white"
+                    : "bg-white/10 text-slate-300 hover:bg-white/20"
+                }`}
+              >
+                🧊 3D / .3DS
+              </button>
+              <button
+                type="button"
+                data-testid={`home-video-2d-toggle-${post.id}`}
+                onClick={() => setVideo3DMode(false)}
+                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                  !video3DMode
+                    ? "bg-[#0A66C2] text-white"
+                    : "bg-white/10 text-slate-300 hover:bg-white/20"
+                }`}
+              >
+                🎬 2D Video
+              </button>
+            </div>
+          </div>
+
+          {video3DMode ? (
+            <ConnectLnVideoTo3DStudio
+              compactInline={true}
+              initialPresetId={matchProfession3DPresetId(
+                `${post.media.title || ""} ${post.media.description || ""} ${resolvedAuthorHeadline || ""} ${post.content || ""}`
+              )}
+              sourceVideoTitle={post.media.title || "ConnectLn Video Briefing"}
+              sourceVideoSubtitle={post.media.description || resolvedAuthorHeadline}
+              sourceVideoUrl={post.media.url}
+              onSwitchTo2DVideo={() => setVideo3DMode(false)}
+            />
+          ) : (
+            <VideoShareBanner
+              avatarUrl={resolvedPostAuthorPic}
+              userAvatar={resolvedPostAuthorPic}
+              authorName={resolvedAuthorName}
+              authorHeadline={resolvedAuthorHeadline}
+              brandName="ConnectLn"
+              videoTitle={post.media.title || "ConnectLn Briefing"}
+              videoSubtitle={post.media.description || resolvedAuthorHeadline}
+              youtubeId={post.media.youtubeId}
+              thumbnailUrl={post.media.thumbnailUrl}
+              videoUrl={post.media.url}
+              duration={post.media.duration || "5:00"}
+              serialPlate={post.media.serialPlate}
+              takeaways={post.media.takeaways}
+              editorialFeedMode={true}
+              hideShareBar={true}
+            />
+          )}
         </div>
       )}
 

@@ -16,6 +16,7 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
+import { ConnectLnVideoTo3DStudio, matchProfession3DPresetId } from "./ConnectLnVideoTo3DStudio"
 
 export interface ConnectLnProfessionAnimatedVideoProps {
   professionId?: string
@@ -2211,7 +2212,7 @@ function CourseVoiceModal({
   onSelectCourse: (c: AnimatedLearnCourseItem) => void
   onClose: () => void
 }) {
-  const [visualMode, setVisualMode] = useState<"schematic" | "video">("schematic")
+  const [visualMode, setVisualMode] = useState<"schematic" | "video" | "3ds">("schematic")
   const [selectedModuleIdx, setSelectedModuleIdx] = useState<number>(0)
   const [activeVoiceText, setActiveVoiceText] = useState<string>(course.voiceScript)
   const [showInlineModuleVideo, setShowInlineModuleVideo] = useState<boolean>(false)
@@ -2380,13 +2381,36 @@ function CourseVoiceModal({
                 <Play className="h-3.5 w-3.5" />
                 <span>Watch {course.author} Video Stream</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setVisualMode("3ds")}
+                className={`rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-colors flex items-center gap-1.5 ${
+                  visualMode === "3ds"
+                    ? "bg-violet-600 text-white"
+                    : "bg-white text-[#0B1F3A] border border-[#D8CFC0]"
+                }`}
+              >
+                <span>🧊 3D (.3DS) Model</span>
+              </button>
             </div>
             <span className="text-[11px] font-bold text-[#9A7438]">
               {course.authorTitle}
             </span>
           </div>
 
-          {visualMode === "schematic" ? (
+          {visualMode === "3ds" ? (
+            <div className="rounded-xl overflow-hidden border border-violet-500/40 bg-[#070B14]">
+              <ConnectLnVideoTo3DStudio
+                compactInline={true}
+                initialPresetId={matchProfession3DPresetId(
+                  `${course.title} ${course.skillTag} ${course.enclaveGroup} ${course.authorTitle}`
+                )}
+                sourceVideoTitle={course.title}
+                sourceVideoSubtitle={course.authorTitle}
+                onSwitchTo2DVideo={() => setVisualMode("video")}
+              />
+            </div>
+          ) : visualMode === "schematic" ? (
             <div className="relative w-full h-[220px] sm:h-[250px] rounded-xl overflow-hidden border-2 border-[#B8935A]/60 bg-[#0B1F3A]">
               <ConnectLnSovereignBlueprintCanvas
                 scene={course.scene}
