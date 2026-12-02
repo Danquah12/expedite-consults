@@ -1,11 +1,20 @@
 "use client"
 
 /**
- * ConnectLn 3D Soundscape Synthesizer (Pure Web Audio API — Zero External Audio Bloat)
- * Every profession 3D model and 3D MEP blueprint gets its own distinct, musical,
- * real-time synthesized soundscape (heartbeat pulse for Cardiology, 800V inverter
- * hum for EV Mechanics, TIG arc shimmer for Welders, jet turbine spool for Pilots,
- * cyberpunk data arpeggio for Cybersecurity/Data Centers, wood marimba for Carpentry, etc.).
+ * ConnectLn Natural 3D Soundscape Engine (Pure Web Audio Organic Foley & Acoustic Synthesis)
+ *
+ * Replaces harsh electronic/beepy oscillators with warm, natural, real-world foley
+ * and organic ambient acoustics tailored to each profession's 3D model:
+ *  - Doctors / Cardiology: realistic warm stethoscope lub-dub heartbeat & calm breath
+ *  - Nurses / ICU: soft natural room air & gentle warm wooden acoustic pulse
+ *  - Carpenters / Timber: natural woodshop hand-plane swish & warm cedar knock
+ *  - Auto / EV Mechanics: smooth pneumatic air-wrench whisper & quiet electric drivetrain purr
+ *  - Structural Welders: realistic soft electric arc crackle & warm shop ambiance
+ *  - Plumbers / HVAC: natural flowing water stream & gentle pressurized pipe rush
+ *  - Pilots / Aviation: natural smooth cabin airflow & distant jet breeze
+ *  - Renewable Energy / Wind: natural outdoor wind gusting gently across turbine blades
+ *  - Executive Chefs: natural warm pan sizzle & rhythmic wooden cutting-board tap
+ *  - Electricians / Architects / Civil / Cyber / CNC: warm natural acoustic ambience
  */
 
 export type SoundscapeProfileId =
@@ -34,23 +43,23 @@ export interface SoundscapeMeta {
 }
 
 export const SOUNDSCAPE_LABELS: Record<SoundscapeProfileId, SoundscapeMeta> = {
-  welder_arc: { id: "welder_arc", label: "TIG Arc Pulse", tagline: "Transformer hum & electric spark shimmer" },
-  timber_joint: { id: "timber_joint", label: "Timber Marimba", tagline: "Warm acoustic cedar resonance" },
-  ev_motor: { id: "ev_motor", label: "800V EV Inverter", tagline: "Futuristic stator harmonic sweep" },
-  surgical_arm: { id: "surgical_arm", label: "Precision Servo", tagline: "Robotic harmonic & sterile crystal tone" },
-  cardiac_heart: { id: "cardiac_heart", label: "Cardiac Lub-Dub", tagline: "Deep systolic heartbeat & Doppler chime" },
-  icu_telemetry: { id: "icu_telemetry", label: "ICU Telemetry", tagline: "Calm 68-BPM clinical monitor & warm pad" },
-  dental_arch: { id: "dental_arch", label: "3D Laser Scan", tagline: "Ultrasonic crystal scan & chime" },
-  switchgear_bus: { id: "switchgear_bus", label: "3-Phase 480V", tagline: "Balanced 60Hz/120Hz/180Hz switchgear chord" },
-  hydronic_pipe: { id: "hydronic_pipe", label: "Hydronic Flow", tagline: "Filtered pressurized water & copper tone" },
-  bridge_truss: { id: "bridge_truss", label: "Cable Harmonics", tagline: "Deep suspension steel resonance" },
-  parametric_dome: { id: "parametric_dome", label: "Spatial Cathedral", tagline: "Lush architectural BIM ambient chord" },
-  cnc_impeller: { id: "cnc_impeller", label: "5-Axis Spindle", tagline: "Precision turbine harmonic whirl" },
-  jet_turbine: { id: "jet_turbine", label: "Jet Spool Audio", tagline: "High-bypass turbine hum & airflow" },
-  cyber_topology: { id: "cyber_topology", label: "Cyber SOC Pulse", tagline: "Sonar radar ping & quantum synth arpeggio" },
-  wind_vortex: { id: "wind_vortex", label: "Aeolian Vortex", tagline: "Sweeping wind turbine & solar shimmer" },
-  culinary_thermal: { id: "culinary_thermal", label: "Thermal Acoustic", tagline: "Warm hearth crackle & acoustic bell" },
-  mep_blueprint: { id: "mep_blueprint", label: "7-Agent Swarm", tagline: "Live CAD coordination pings & spatial drone" },
+  welder_arc: { id: "welder_arc", label: "Weld Shop Crackle", tagline: "Natural TIG arc crackle & warm steel shop air" },
+  timber_joint: { id: "timber_joint", label: "Woodshop Saw & Cedar", tagline: "Natural hand-plane swish & warm cedar wood knock" },
+  ev_motor: { id: "ev_motor", label: "EV Bay & Smooth Purr", tagline: "Quiet electric drivetrain breeze & pneumatic air" },
+  surgical_arm: { id: "surgical_arm", label: "Cleanroom Air & Calm", tagline: "Soft laminar airflow & gentle organic acoustic pulse" },
+  cardiac_heart: { id: "cardiac_heart", label: "Stethoscope Heartbeat", tagline: "Natural warm lub-dub heartbeat & soft clinical room" },
+  icu_telemetry: { id: "icu_telemetry", label: "Calm Ward Breeze", tagline: "Gentle bedside airflow & soft acoustic heartbeat" },
+  dental_arch: { id: "dental_arch", label: "Gentle Air Flow", tagline: "Soft natural mist & calm clinic ambiance" },
+  switchgear_bus: { id: "switchgear_bus", label: "Substation Warm Hum", tagline: "Natural low transformer room warmth & soft breeze" },
+  hydronic_pipe: { id: "hydronic_pipe", label: "Flowing Water Stream", tagline: "Natural rushing water & soft copper pipe resonance" },
+  bridge_truss: { id: "bridge_truss", label: "Open Air Bridge Wind", tagline: "Natural canyon wind & gentle suspension air rush" },
+  parametric_dome: { id: "parametric_dome", label: "Natural Atrium Air", tagline: "Warm open architectural hall breeze & soft acoustic tone" },
+  cnc_impeller: { id: "cnc_impeller", label: "Coolant & Smooth Spin", tagline: "Soft machining airflow & gentle coolant mist" },
+  jet_turbine: { id: "jet_turbine", label: "Sky Airflow & Cabin", tagline: "Natural high-altitude jet stream & cabin breeze" },
+  cyber_topology: { id: "cyber_topology", label: "Quiet Server Breeze", tagline: "Soft cooling airflow & gentle natural raindrop taps" },
+  wind_vortex: { id: "wind_vortex", label: "Natural Wind Breeze", tagline: "Sweeping outdoor meadow wind & soft blade whoosh" },
+  culinary_thermal: { id: "culinary_thermal", label: "Kitchen Sizzle & Wood", tagline: "Natural pan sear sizzle & wooden board rhythm" },
+  mep_blueprint: { id: "mep_blueprint", label: "Studio Natural Air", tagline: "Soft architectural room breeze & gentle warm wooden taps" },
 }
 
 export function resolveSoundscapeForShell(shellOrId: string): SoundscapeProfileId {
@@ -81,11 +90,14 @@ export class ConnectLn3DSoundController {
   private stopTimer: number | null = null
   private activeNodes: AudioNode[] = []
   private currentProfile: SoundscapeProfileId | null = null
-  private noiseBuffer: AudioBuffer | null = null
+  private pinkNoiseBuffer: AudioBuffer | null = null
+  private brownNoiseBuffer: AudioBuffer | null = null
+  private crackleBuffer: AudioBuffer | null = null
 
   private ensureContext(): AudioContext | null {
     if (typeof window === "undefined") return null
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     if (!AudioCtx) return null
     if (!this.ctx) {
       this.ctx = new AudioCtx()
@@ -93,18 +105,60 @@ export class ConnectLn3DSoundController {
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {})
     }
-    if (!this.noiseBuffer && this.ctx) {
-      const len = this.ctx.sampleRate * 2
-      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate)
-      const data = buf.getChannelData(0)
-      let lastOut = 0
-      for (let i = 0; i < len; i++) {
-        const white = Math.random() * 2 - 1
-        data[i] = (lastOut + 0.04 * white) / 1.04
-        lastOut = data[i]
+    const sr = this.ctx.sampleRate
+
+    // 1. Natural Pink Noise (organic rain, water, airflow, foliage wind)
+    if (!this.pinkNoiseBuffer) {
+      const len = sr * 4
+      const buf = this.ctx.createBuffer(2, len, sr)
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buf.getChannelData(ch)
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1
+          b0 = 0.99886 * b0 + white * 0.0555179
+          b1 = 0.99332 * b1 + white * 0.0750759
+          b2 = 0.96900 * b2 + white * 0.1538520
+          b3 = 0.86650 * b3 + white * 0.3104856
+          b4 = 0.55000 * b4 + white * 0.5329522
+          b5 = -0.7616 * b5 - white * 0.0168980
+          out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045
+          b6 = white * 0.115926
+        }
       }
-      this.noiseBuffer = buf
+      this.pinkNoiseBuffer = buf
     }
+
+    // 2. Natural Brown Noise (warm deep wind, cabin air, rushing water body)
+    if (!this.brownNoiseBuffer) {
+      const len = sr * 4
+      const buf = this.ctx.createBuffer(2, len, sr)
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buf.getChannelData(ch)
+        let last = 0
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1
+          last = (last + 0.02 * white) / 1.02
+          out[i] = last * 1.8
+        }
+      }
+      this.brownNoiseBuffer = buf
+    }
+
+    // 3. Organic Micro-Crackle Buffer (natural hearth fire, pan sizzle, soft weld sparks)
+    if (!this.crackleBuffer) {
+      const len = sr * 3
+      const buf = this.ctx.createBuffer(2, len, sr)
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buf.getChannelData(ch)
+        for (let i = 0; i < len; i++) {
+          const r = Math.random()
+          out[i] = r > 0.9965 ? (Math.random() * 2 - 1) * 0.85 : (Math.random() * 2 - 1) * 0.025
+        }
+      }
+      this.crackleBuffer = buf
+    }
+
     return this.ctx
   }
 
@@ -117,7 +171,7 @@ export class ConnectLn3DSoundController {
     if (this.masterGain && ctx) {
       try {
         this.masterGain.gain.cancelScheduledValues(ctx.currentTime)
-        this.masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.08)
+        this.masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12)
       } catch {}
     }
     const nodesToClean = this.activeNodes
@@ -132,7 +186,7 @@ export class ConnectLn3DSoundController {
           n.disconnect()
         } catch {}
       }
-    }, 180)
+    }, 240)
   }
 
   public isPlaying(): boolean {
@@ -148,240 +202,282 @@ export class ConnectLn3DSoundController {
     this.currentProfile = profileId
     const master = ctx.createGain()
     master.gain.setValueAtTime(0.001, ctx.currentTime)
-    master.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.45)
+    master.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + 0.65)
     master.connect(ctx.destination)
     this.masterGain = master
     this.activeNodes.push(master)
 
-    const addDrone = (freqs: number[], type: OscillatorType, vol: number, lfoRate = 0.25) => {
-      const filter = ctx.createBiquadFilter()
-      filter.type = "lowpass"
-      filter.frequency.value = 1100
-      filter.connect(master)
-      this.activeNodes.push(filter)
-
-      const lfo = ctx.createOscillator()
-      const lfoGain = ctx.createGain()
-      lfo.frequency.value = lfoRate
-      lfoGain.gain.value = 260
-      lfo.connect(lfoGain)
-      lfoGain.connect(filter.frequency)
-      lfo.start()
-      this.activeNodes.push(lfo, lfoGain)
-
-      freqs.forEach((f, idx) => {
-        const osc = ctx.createOscillator()
-        const g = ctx.createGain()
-        osc.type = type
-        osc.frequency.value = f
-        g.gain.value = vol / Math.max(1, freqs.length) * (idx === 0 ? 1.2 : 0.85)
-        osc.connect(g)
-        g.connect(filter)
-        osc.start()
-        this.activeNodes.push(osc, g)
-      })
-    }
-
-    const addFilteredNoise = (centerHz: number, q: number, vol: number, sweepRate = 0.3) => {
-      if (!this.noiseBuffer) return
+    const addNaturalBed = (
+      kind: "pink" | "brown" | "crackle",
+      filterType: BiquadFilterType,
+      freqHz: number,
+      q: number,
+      vol: number,
+      breathRateHz = 0.14,
+      breathDepthHz = 120
+    ) => {
+      const buffer =
+        kind === "brown"
+          ? this.brownNoiseBuffer
+          : kind === "crackle"
+            ? this.crackleBuffer
+            : this.pinkNoiseBuffer
+      if (!buffer) return
       const src = ctx.createBufferSource()
-      src.buffer = this.noiseBuffer
+      src.buffer = buffer
       src.loop = true
-      const bp = ctx.createBiquadFilter()
-      bp.type = "bandpass"
-      bp.frequency.value = centerHz
-      bp.Q.value = q
+      const filt = ctx.createBiquadFilter()
+      filt.type = filterType
+      filt.frequency.value = freqHz
+      filt.Q.value = q
       const g = ctx.createGain()
       g.gain.value = vol
 
-      const lfo = ctx.createOscillator()
-      const lfoG = ctx.createGain()
-      lfo.frequency.value = sweepRate
-      lfoG.gain.value = centerHz * 0.32
-      lfo.connect(lfoG)
-      lfoG.connect(bp.frequency)
-      lfo.start()
+      if (breathRateHz > 0 && breathDepthHz > 0) {
+        const lfo = ctx.createOscillator()
+        const lfoG = ctx.createGain()
+        lfo.type = "sine"
+        lfo.frequency.value = breathRateHz
+        lfoG.gain.value = breathDepthHz
+        lfo.connect(lfoG)
+        lfoG.connect(filt.frequency)
+        lfo.start()
+        this.activeNodes.push(lfo, lfoG)
+      }
 
-      src.connect(bp)
-      bp.connect(g)
+      src.connect(filt)
+      filt.connect(g)
       g.connect(master)
       src.start()
-      this.activeNodes.push(src, bp, g, lfo, lfoG)
+      this.activeNodes.push(src, filt, g)
     }
 
-    const ping = (freq: number, durSec: number, vol: number, type: OscillatorType = "sine", delay = 0) => {
+    // Soft organic warm body thump (e.g. real stethoscope heartbeat or wooden knock)
+    const playWarmThump = (startHz: number, endHz: number, durSec: number, vol: number, delay = 0) => {
       if (!this.ctx || !this.masterGain) return
       const now = this.ctx.currentTime + delay
       const osc = this.ctx.createOscillator()
+      const filt = this.ctx.createBiquadFilter()
       const g = this.ctx.createGain()
-      osc.type = type
-      osc.frequency.setValueAtTime(freq, now)
+      osc.type = "sine"
+      osc.frequency.setValueAtTime(startHz, now)
+      osc.frequency.exponentialRampToValueAtTime(Math.max(24, endHz), now + durSec)
+      filt.type = "lowpass"
+      filt.frequency.value = Math.max(160, startHz * 2.2)
       g.gain.setValueAtTime(0.0001, now)
-      g.gain.exponentialRampToValueAtTime(vol, now + 0.015)
+      g.gain.linearRampToValueAtTime(vol, now + 0.018)
       g.gain.exponentialRampToValueAtTime(0.0001, now + durSec)
-      osc.connect(g)
+      osc.connect(filt)
+      filt.connect(g)
       g.connect(this.masterGain)
       osc.start(now)
-      osc.stop(now + durSec + 0.04)
+      osc.stop(now + durSec + 0.05)
+    }
+
+    // Natural filtered noise burst (e.g. wood hand-plane swish, pneumatic hiss, knife tap, water splash)
+    const playFoleyBurst = (centerHz: number, q: number, durSec: number, vol: number, delay = 0) => {
+      if (!this.ctx || !this.masterGain || !this.pinkNoiseBuffer) return
+      const now = this.ctx.currentTime + delay
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.pinkNoiseBuffer
+      const filt = this.ctx.createBiquadFilter()
+      filt.type = "bandpass"
+      filt.frequency.setValueAtTime(centerHz, now)
+      filt.frequency.exponentialRampToValueAtTime(centerHz * 0.72, now + durSec)
+      filt.Q.value = q
+      const g = this.ctx.createGain()
+      g.gain.setValueAtTime(0.0001, now)
+      g.gain.linearRampToValueAtTime(vol, now + Math.min(0.04, durSec * 0.25))
+      g.gain.exponentialRampToValueAtTime(0.0001, now + durSec)
+      src.connect(filt)
+      filt.connect(g)
+      g.connect(this.masterGain)
+      src.start(now, Math.random() * 1.5, durSec + 0.05)
+    }
+
+    // Natural warm wooden/acoustic plucked resonance (no harsh synth edge)
+    const playAcousticPluck = (freqHz: number, durSec: number, vol: number, delay = 0) => {
+      if (!this.ctx || !this.masterGain) return
+      const now = this.ctx.currentTime + delay
+      const osc = this.ctx.createOscillator()
+      const filt = this.ctx.createBiquadFilter()
+      const g = this.ctx.createGain()
+      osc.type = "triangle"
+      osc.frequency.setValueAtTime(freqHz, now)
+      filt.type = "lowpass"
+      filt.frequency.setValueAtTime(freqHz * 3.2, now)
+      filt.frequency.exponentialRampToValueAtTime(freqHz * 1.1, now + durSec)
+      g.gain.setValueAtTime(0.0001, now)
+      g.gain.linearRampToValueAtTime(vol, now + 0.012)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + durSec)
+      osc.connect(filt)
+      filt.connect(g)
+      g.connect(this.masterGain)
+      osc.start(now)
+      osc.stop(now + durSec + 0.05)
     }
 
     let step = 0
 
     switch (profileId) {
       case "cardiac_heart": {
-        addDrone([110, 164.81, 220], "sine", 0.22, 0.2)
+        // Warm quiet room air + authentic stethoscope lub-dub heartbeat (65 BPM)
+        addNaturalBed("brown", "lowpass", 180, 0.7, 0.22, 0.18, 45)
         const beat = () => {
-          // Realistic systolic double beat "lub-dub"
-          ping(62, 0.16, 0.55, "sine", 0)
-          ping(54, 0.2, 0.42, "sine", 0.22)
-          if (step % 2 === 0) ping(659.25, 0.35, 0.12, "triangle", 0.04)
+          playWarmThump(72, 36, 0.17, 0.65, 0)
+          playWarmThump(58, 32, 0.21, 0.48, 0.24)
           step++
         }
         beat()
-        this.stopTimer = window.setInterval(beat, 920)
+        this.stopTimer = window.setInterval(beat, 940)
         break
       }
       case "icu_telemetry": {
-        addDrone([174.61, 261.63, 349.23], "sine", 0.26, 0.15)
-        const beep = () => {
-          ping(880, 0.14, 0.22, "sine", 0)
-          if (step % 4 === 0) ping(523.25, 0.65, 0.16, "triangle", 0.18)
+        // Gentle clinical airflow + calm muffled breathing & soft distant wooden chime
+        addNaturalBed("pink", "lowpass", 360, 0.8, 0.24, 0.16, 110)
+        const breath = () => {
+          playWarmThump(64, 38, 0.18, 0.34, 0)
+          if (step % 2 === 0) playAcousticPluck(392.0, 0.85, 0.1, 0.15)
           step++
         }
-        beep()
-        this.stopTimer = window.setInterval(beep, 880)
-        break
-      }
-      case "ev_motor": {
-        addDrone([98, 196, 293.66, 440], "sawtooth", 0.18, 0.8)
-        const sweep = () => {
-          const notes = [293.66, 369.99, 440, 587.33, 659.25]
-          ping(notes[step % notes.length], 0.38, 0.2, "triangle")
-          step++
-        }
-        sweep()
-        this.stopTimer = window.setInterval(sweep, 420)
-        break
-      }
-      case "welder_arc": {
-        addDrone([60, 120, 180], "sawtooth", 0.22, 1.4)
-        addFilteredNoise(2200, 3.2, 0.28, 3.5)
-        const spark = () => {
-          ping(1400 + (step % 5) * 320, 0.08, 0.16, "square")
-          step++
-        }
-        this.stopTimer = window.setInterval(spark, 340)
+        breath()
+        this.stopTimer = window.setInterval(breath, 1100)
         break
       }
       case "timber_joint": {
-        addDrone([146.83, 220], "sine", 0.2, 0.2)
-        const notes = [293.66, 329.63, 440, 587.33, 440, 369.99]
-        const knock = () => {
-          ping(notes[step % notes.length], 0.28, 0.32, "triangle")
+        // Warm woodshop ambiance + natural hand-plane swish & rhythmic cedar wood knock
+        addNaturalBed("brown", "lowpass", 280, 0.7, 0.18, 0.12, 60)
+        const woodCycle = () => {
+          if (step % 2 === 0) {
+            // Hand-plane / saw stroke across timber grain
+            playFoleyBurst(1150, 2.2, 0.42, 0.32, 0)
+          } else {
+            // Warm hollow cedar chisel/mallet tap
+            playWarmThump(210, 115, 0.14, 0.36, 0)
+            playAcousticPluck(293.66, 0.45, 0.14, 0.04)
+          }
           step++
         }
-        knock()
-        this.stopTimer = window.setInterval(knock, 480)
+        woodCycle()
+        this.stopTimer = window.setInterval(woodCycle, 820)
         break
       }
-      case "switchgear_bus": {
-        addDrone([60, 120, 240, 360], "triangle", 0.28, 0.4)
-        const relay = () => {
-          ping(480, 0.09, 0.2, "square")
-          ping(720, 0.14, 0.14, "sine", 0.12)
+      case "welder_arc": {
+        // Natural steel shop ambiance + realistic soft TIG crackle & warm low hum
+        addNaturalBed("brown", "lowpass", 190, 0.8, 0.28, 0.25, 45)
+        addNaturalBed("crackle", "bandpass", 2800, 1.4, 0.38, 0.8, 700)
+        const spark = () => {
+          playFoleyBurst(3100 + (step % 4) * 350, 3.0, 0.16, 0.22, 0)
           step++
         }
-        relay()
-        this.stopTimer = window.setInterval(relay, 760)
+        this.stopTimer = window.setInterval(spark, 640)
+        break
+      }
+      case "ev_motor": {
+        // Clean modern garage bay airflow + smooth quiet electric motor purr & soft pneumatic release
+        addNaturalBed("brown", "bandpass", 240, 1.2, 0.34, 0.28, 85)
+        addNaturalBed("pink", "bandpass", 680, 2.4, 0.14, 0.35, 160)
+        const bay = () => {
+          if (step % 3 === 0) playFoleyBurst(1850, 2.6, 0.24, 0.22, 0)
+          step++
+        }
+        this.stopTimer = window.setInterval(bay, 950)
         break
       }
       case "hydronic_pipe": {
-        addFilteredNoise(540, 2.0, 0.36, 0.45)
-        addDrone([130.81, 196, 261.63], "sine", 0.22, 0.25)
-        const drop = () => {
-          ping(523.25 + (step % 3) * 130, 0.3, 0.18, "sine")
+        // Natural rushing water stream through copper manifold + soft organic droplet resonance
+        addNaturalBed("pink", "bandpass", 620, 1.1, 0.44, 0.22, 210)
+        addNaturalBed("brown", "lowpass", 260, 0.7, 0.3, 0.15, 70)
+        const droplet = () => {
+          playWarmThump(520 + (step % 3) * 110, 740, 0.09, 0.12, 0)
           step++
         }
-        this.stopTimer = window.setInterval(drop, 680)
+        this.stopTimer = window.setInterval(droplet, 1250)
         break
       }
       case "jet_turbine": {
-        addFilteredNoise(920, 1.6, 0.35, 0.35)
-        addDrone([110, 220, 330, 660], "triangle", 0.22, 0.55)
-        break
-      }
-      case "cyber_topology": {
-        addDrone([73.42, 146.83, 220], "triangle", 0.22, 0.4)
-        const arp = [440, 523.25, 659.25, 880, 659.25, 587.33]
-        const pulse = () => {
-          ping(arp[step % arp.length], 0.24, 0.22, "sine")
-          if (step % 4 === 0) ping(1318.5, 0.4, 0.12, "triangle", 0.08)
-          step++
-        }
-        pulse()
-        this.stopTimer = window.setInterval(pulse, 320)
+        // Natural widebody cabin air & smooth high-altitude aerodynamic rush
+        addNaturalBed("brown", "lowpass", 320, 0.7, 0.44, 0.14, 95)
+        addNaturalBed("pink", "bandpass", 920, 1.5, 0.24, 0.18, 220)
         break
       }
       case "wind_vortex": {
-        addFilteredNoise(380, 1.4, 0.4, 0.22)
-        addDrone([146.83, 293.66, 440], "sine", 0.24, 0.18)
+        // Sweeping natural meadow wind & slow rhythmic turbine blade whoosh
+        addNaturalBed("pink", "bandpass", 420, 1.2, 0.42, 0.26, 230)
+        addNaturalBed("brown", "lowpass", 210, 0.7, 0.32, 0.18, 65)
+        const bladeWhoosh = () => {
+          playFoleyBurst(310, 1.4, 0.65, 0.28, 0)
+          step++
+        }
+        bladeWhoosh()
+        this.stopTimer = window.setInterval(bladeWhoosh, 1450)
         break
       }
       case "bridge_truss": {
-        addDrone([82.41, 123.47, 164.81, 246.94], "triangle", 0.3, 0.16)
-        const chime = () => {
-          ping(329.63, 0.9, 0.16, "sine")
-          step++
-        }
-        chime()
-        this.stopTimer = window.setInterval(chime, 1400)
-        break
-      }
-      case "cnc_impeller": {
-        addDrone([164.81, 329.63, 493.88], "sawtooth", 0.16, 1.2)
-        const tick = () => {
-          ping(660 + (step % 6) * 80, 0.12, 0.18, "triangle")
-          step++
-        }
-        tick()
-        this.stopTimer = window.setInterval(tick, 280)
-        break
-      }
-      case "dental_arch":
-      case "surgical_arm": {
-        addDrone([220, 329.63, 440], "sine", 0.24, 0.22)
-        const scan = () => {
-          ping(987.77, 0.25, 0.16, "sine")
-          ping(1318.51, 0.35, 0.12, "sine", 0.16)
-          step++
-        }
-        scan()
-        this.stopTimer = window.setInterval(scan, 950)
+        // Natural open river/canyon breeze passing softly over suspension cables
+        addNaturalBed("brown", "lowpass", 220, 0.7, 0.38, 0.11, 75)
+        addNaturalBed("pink", "bandpass", 520, 1.8, 0.2, 0.16, 170)
         break
       }
       case "culinary_thermal": {
-        addFilteredNoise(1800, 1.8, 0.22, 1.8)
-        addDrone([130.81, 164.81, 196, 246.94], "sine", 0.22, 0.25)
-        const bell = () => {
-          const notes = [392, 493.88, 587.33, 659.25]
-          ping(notes[step % notes.length], 0.45, 0.2, "triangle")
+        // Natural warm cast-iron pan sizzle + rhythmic wooden cutting board tap
+        addNaturalBed("crackle", "highpass", 1800, 0.9, 0.36, 0.4, 500)
+        addNaturalBed("pink", "bandpass", 3400, 1.2, 0.18, 0.3, 600)
+        const chop = () => {
+          if (step % 2 === 0) playWarmThump(240, 120, 0.08, 0.26, 0)
           step++
         }
-        bell()
-        this.stopTimer = window.setInterval(bell, 620)
+        this.stopTimer = window.setInterval(chop, 560)
+        break
+      }
+      case "switchgear_bus": {
+        // Natural warm low mechanical room ambiance (gentle 60Hz acoustic warmth, zero buzz)
+        addNaturalBed("brown", "lowpass", 160, 0.8, 0.34, 0.14, 30)
+        addNaturalBed("pink", "lowpass", 380, 0.9, 0.14, 0.1, 60)
+        break
+      }
+      case "cyber_topology": {
+        // Quiet liquid-cooled data hall air + soft natural raindrop acoustic taps
+        addNaturalBed("pink", "lowpass", 440, 0.8, 0.26, 0.15, 110)
+        const raindrop = () => {
+          const notes = [329.63, 392.0, 440.0, 523.25]
+          playAcousticPluck(notes[step % notes.length], 0.65, 0.12, 0)
+          step++
+        }
+        raindrop()
+        this.stopTimer = window.setInterval(raindrop, 900)
+        break
+      }
+      case "cnc_impeller": {
+        // Smooth filtered shop airflow + gentle coolant mist spray
+        addNaturalBed("brown", "bandpass", 280, 1.0, 0.3, 0.22, 70)
+        addNaturalBed("pink", "bandpass", 1400, 1.6, 0.2, 0.3, 300)
+        break
+      }
+      case "surgical_arm":
+      case "dental_arch": {
+        // Calm sterile laminar-flow room air + gentle organic acoustic shimmer
+        addNaturalBed("pink", "lowpass", 480, 0.8, 0.24, 0.14, 120)
+        const calm = () => {
+          playAcousticPluck(440, 0.9, 0.09, 0)
+          step++
+        }
+        this.stopTimer = window.setInterval(calm, 1600)
         break
       }
       case "parametric_dome":
       case "mep_blueprint":
       default: {
-        addDrone([146.83, 220, 293.66, 369.99], "sine", 0.28, 0.2)
-        const notes = [587.33, 440, 659.25, 739.99, 587.33]
-        const pingAgent = () => {
-          ping(notes[step % notes.length], 0.35, 0.18, "sine")
+        // Natural sunlit atrium air + soft warm wooden acoustic notes
+        addNaturalBed("pink", "lowpass", 420, 0.8, 0.25, 0.14, 115)
+        addNaturalBed("brown", "lowpass", 190, 0.7, 0.22, 0.1, 45)
+        const studioNotes = [293.66, 369.99, 440.0, 587.33]
+        const tap = () => {
+          playAcousticPluck(studioNotes[step % studioNotes.length], 0.9, 0.11, 0)
           step++
         }
-        pingAgent()
-        this.stopTimer = window.setInterval(pingAgent, 540)
+        tap()
+        this.stopTimer = window.setInterval(tap, 1350)
         break
       }
     }
