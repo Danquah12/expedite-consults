@@ -7,6 +7,11 @@ import {
   mapHandyman250IdToProfessionVideoKey,
   resolveProfessionForUser
 } from './connectin-videos'
+import {
+  buildMultiProfessionPhotoFeedPosts,
+  pickVerifiedPhotoShowcaseForCategory,
+  toEditorialPhotoPost
+} from './connectln-profession-photos'
 
 interface ProfessionVisualPack {
   actionPhotos: string[]
@@ -26,7 +31,7 @@ const PROFESSION_SPECIFIC_PACKS: Record<string, ProfessionVisualPack> = {
     actionPhotos: [
       'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85',
       'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=1200&auto=format&fit=crop&q=85',
-      'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=1200&auto=format&fit=crop&q=85'
+      'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&auto=format&fit=crop&q=85'
     ],
     peerAuthors: [
       {
@@ -168,7 +173,7 @@ const PROFESSION_SPECIFIC_PHOTOS: Record<string, string[]> = {
   carpenter: [
     'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85',
     'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=1200&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=1200&auto=format&fit=crop&q=85'
+    'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&auto=format&fit=crop&q=85'
   ],
   finish_carpenter: [
     'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85',
@@ -196,14 +201,14 @@ const PROFESSION_SPECIFIC_PHOTOS: Record<string, string[]> = {
   ],
   welder: [
     'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?w=1200&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=1200&auto=format&fit=crop&q=85'
+    'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&auto=format&fit=crop&q=85'
   ],
   hvac_technician: [
     'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&auto=format&fit=crop&q=85',
     'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?w=1200&auto=format&fit=crop&q=85'
   ],
   general_contractor: [
-    'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=1200&auto=format&fit=crop&q=85',
+    'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&auto=format&fit=crop&q=85',
     'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=1200&auto=format&fit=crop&q=85'
   ]
 }
@@ -212,7 +217,7 @@ const ENCLAVE_VISUAL_PACKS: Record<string, ProfessionVisualPack> = {
   trades_construction: {
     actionPhotos: [
       'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85',
-      'https://images.unsplash.com/photo-1541888946425-d09bb18086f6?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&auto=format&fit=crop&q=85',
       'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?w=1200&auto=format&fit=crop&q=85'
     ],
     peerAuthors: [
@@ -707,8 +712,32 @@ export function buildProfessionTieredFeedPosts(user?: UserProfile | null): Post[
       }
     })
 
-  // ~99% playable profession videos on the Home feed, keeping only 1 quick reference guide card at the end
-  return [postVideo1, postVideo2, ...expandedProfessionVideoPosts, postPhotoGuide]
+  // Interleave high-resolution editorial photography across Doctors, Nurses, Carpenters,
+  // Auto Mechanics, Electricians, Welders, Plumbers, Pilots, Chefs, Engineers & all professions
+  // alongside playable videos so the Home Tab feels rich, visual, and balanced.
+  const multiProfessionPhotos = buildMultiProfessionPhotoFeedPosts(resolvedProf.id, enclave.id)
+  const interleavedHomeFeed: Post[] = []
+
+  // Top of feed: Video 1 -> Photo 1 -> Video 2 -> Photo 2
+  interleavedHomeFeed.push(postVideo1)
+  if (multiProfessionPhotos[0]) interleavedHomeFeed.push(multiProfessionPhotos[0])
+  interleavedHomeFeed.push(postVideo2)
+  if (multiProfessionPhotos[1]) interleavedHomeFeed.push(multiProfessionPhotos[1])
+
+  let photoCursor = 2
+  for (let i = 0; i < expandedProfessionVideoPosts.length; i++) {
+    interleavedHomeFeed.push(expandedProfessionVideoPosts[i])
+    if (i % 2 === 1 && photoCursor < multiProfessionPhotos.length) {
+      interleavedHomeFeed.push(multiProfessionPhotos[photoCursor++])
+    }
+  }
+  // Append any remaining verified profession photo spotlights before the reference guide card
+  while (photoCursor < multiProfessionPhotos.length) {
+    interleavedHomeFeed.push(multiProfessionPhotos[photoCursor++])
+  }
+  interleavedHomeFeed.push(postPhotoGuide)
+
+  return interleavedHomeFeed
 }
 
 export interface InfiniteCategoryCandidate {
@@ -964,5 +993,27 @@ export function buildInfiniteProfessionVideoBatch(params: {
     }
   })
 
-  return { posts, unseenCount: unseen.length }
+  // Also interleave 1 high-resolution verified profession field photo per infinite scroll batch
+  const matchedPhotoShowcase = pickVerifiedPhotoShowcaseForCategory(
+    candidate.profId,
+    candidate.profTitle,
+    enclave.id,
+    batchIndex
+  )
+  const infinitePhotoPost = toEditorialPhotoPost(
+    {
+      ...matchedPhotoShowcase,
+      professionLabel: cleanShortTitle,
+      domainLabel: `${candidate.folderLabel.toUpperCase()} · ${cleanShortTitle.toUpperCase()} FIELD PHOTO`,
+    },
+    batchIndex,
+    `post_infinite_photo_${batchIndex}_${candidate.profId}`
+  )
+
+  const blendedPosts =
+    posts.length >= 2
+      ? [posts[0], infinitePhotoPost, ...posts.slice(1)]
+      : [...posts, infinitePhotoPost]
+
+  return { posts: blendedPosts, unseenCount: unseen.length }
 }

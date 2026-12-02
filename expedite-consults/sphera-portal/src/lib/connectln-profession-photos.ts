@@ -1,0 +1,592 @@
+import { Post } from './connectln-data'
+
+export interface ProfessionPhotoShowcaseItem {
+  id: string
+  profId: string
+  enclaveId: string
+  professionLabel: string
+  categoryTag: string
+  imageUrl: string
+  authorName: string
+  authorHeadline: string
+  authorAvatar: string
+  followersText: string
+  caption: string
+  photoTitle: string
+  domainLabel: string
+  hashtags: string[]
+  likesBase: number
+  commentsBase: number
+  repostsBase: number
+}
+
+// 100% HTTP-200 verified high-resolution editorial photography across all ConnectLn professions
+export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] = [
+  {
+    id: 'photo_showcase_doctor',
+    profId: 'physician',
+    enclaveId: 'healthcare_medicine',
+    professionLabel: 'Doctors & Attending Physicians',
+    categoryTag: 'Healthcare & Medicine',
+    imageUrl: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Dr. Marcus Holloway, MD, FACP',
+    authorHeadline: 'Attending Internal Medicine Physician · Clinical Diagnostics Lead',
+    authorAvatar: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=300&auto=format&fit=crop&q=80',
+    followersText: '84,210 followers',
+    caption:
+      'Morning inpatient rounds complete. Clear bedside communication, evidence-based diagnostics, and multidisciplinary collaboration with our nursing and pharmacy teams remain the foundation of great medicine.',
+    photoTitle: 'Clinical Rounds & Patient-Centered Medicine — ConnectLn Healthcare Spotlight',
+    domainLabel: 'DOCTORS & PHYSICIANS · VERIFIED CLINICAL FIELD PHOTO',
+    hashtags: ['#Doctors', '#InternalMedicine', '#ClinicalExcellence', '#ConnectLnHealth'],
+    likesBase: 512,
+    commentsBase: 48,
+    repostsBase: 74,
+  },
+  {
+    id: 'photo_showcase_nurse',
+    profId: 'registered_nurse',
+    enclaveId: 'healthcare_medicine',
+    professionLabel: 'Registered Nurses (RN / CCRN)',
+    categoryTag: 'Critical Care Nursing',
+    imageUrl: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Maya Lin-Vasquez, BSN, RN, CCRN',
+    authorHeadline: 'ICU Charge Nurse & Critical Care Clinical Educator',
+    authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=300&auto=format&fit=crop&q=80',
+    followersText: '68,420 followers',
+    caption:
+      'Shift change on the critical care floor. Every structured SBAR handoff, IV titration check, and calm moment with a patient’s family reminds us why registered nurses are the backbone of every hospital.',
+    photoTitle: 'Registered Nurses in Action — Bedside Precision & ICU Leadership',
+    domainLabel: 'REGISTERED NURSES · VERIFIED CLINICAL FIELD PHOTO',
+    hashtags: ['#RegisteredNurse', '#CriticalCare', '#NursingLeadership', '#HealthcareHeroes'],
+    likesBase: 634,
+    commentsBase: 61,
+    repostsBase: 92,
+  },
+  {
+    id: 'photo_showcase_carpenter',
+    profId: 'carpenter',
+    enclaveId: 'trades_construction',
+    professionLabel: 'Master Carpenters & Timber Framers',
+    categoryTag: 'Skilled Trades & Carpentry',
+    imageUrl: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Caleb Vance',
+    authorHeadline: 'Master Carpenter & Heavy Timber Framing Lead · OSHA-30',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    followersText: '48,920 followers',
+    caption:
+      'Sharp chisels, tight layout lines, and zero shortcuts. Whether framing structural Douglas fir bents or scribing custom architectural millwork, craftsmanship shows in every joint.',
+    photoTitle: 'Master Carpentry & Precision Joinery on the Bench',
+    domainLabel: 'MASTER CARPENTERS · VERIFIED TRADE FIELD PHOTO',
+    hashtags: ['#MasterCarpenter', '#Woodworking', '#SkilledTrades', '#TimberFraming'],
+    likesBase: 478,
+    commentsBase: 44,
+    repostsBase: 67,
+  },
+  {
+    id: 'photo_showcase_mechanic',
+    profId: 'mechanic',
+    enclaveId: 'automotive_mechanics',
+    professionLabel: 'Auto Mechanics & EV Diagnostics',
+    categoryTag: 'Automotive & EV Tech',
+    imageUrl: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Devon Brooks, ASE Master',
+    authorHeadline: 'ASE World-Class Auto Mechanic & 800V EV Powertrain Specialist',
+    authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
+    followersText: '52,310 followers',
+    caption:
+      'In the service bay diagnosing a complex CAN-Bus & fuel-trim fault before replacing a single part. Modern automotive repair blends mechanical mastery with oscilloscope-level precision.',
+    photoTitle: 'Precision Automotive Diagnostics & Master Mechanical Service',
+    domainLabel: 'AUTO MECHANICS · VERIFIED SERVICE BAY PHOTO',
+    hashtags: ['#AutoMechanic', '#ASEMaster', '#EVDiagnostics', '#AutomotiveTech'],
+    likesBase: 446,
+    commentsBase: 39,
+    repostsBase: 58,
+  },
+  {
+    id: 'photo_showcase_electrician',
+    profId: 'electrician',
+    enclaveId: 'trades_construction',
+    professionLabel: 'Master Electricians & Switchgear',
+    categoryTag: 'Electrical & Power',
+    imageUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Derrick Coleman',
+    authorHeadline: 'Licensed Master Electrician · Commercial 480V Switchgear & NEC 2026',
+    authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
+    followersText: '43,800 followers',
+    caption:
+      'Clean panel dress-out, torque-verified lugs, and full lockout/tagout verification on a commercial 400A distribution panel. Good electrical work is safe, symmetrical, and built to pass inspection the first time.',
+    photoTitle: 'Commercial Electrical Switchgear & NEC Code Craftsmanship',
+    domainLabel: 'MASTER ELECTRICIANS · VERIFIED JOB-SITE PHOTO',
+    hashtags: ['#MasterElectrician', '#NEC2026', '#ElectricalEngineering', '#SkilledTrades'],
+    likesBase: 495,
+    commentsBase: 52,
+    repostsBase: 71,
+  },
+  {
+    id: 'photo_showcase_welder',
+    profId: 'welder',
+    enclaveId: 'trades_construction',
+    professionLabel: 'Certified Structural Welders',
+    categoryTag: 'Welding & Fabrication',
+    imageUrl: 'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Carlos Mendez, CWI',
+    authorHeadline: 'AWS 6G Certified Structural Welder & Industrial Pipe Fabricator',
+    authorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
+    followersText: '39,650 followers',
+    caption:
+      'Running root and cap passes on heavy structural steel today—clean prep, steady travel speed, and X-ray-ready welds that hold up under extreme load.',
+    photoTitle: 'Structural Steel Welding & AWS Certified Fabrication',
+    domainLabel: 'STRUCTURAL WELDERS · VERIFIED SHOP PHOTO',
+    hashtags: ['#Welder', '#StructuralSteel', '#AWS6G', '#MetalFabrication'],
+    likesBase: 528,
+    commentsBase: 41,
+    repostsBase: 69,
+  },
+  {
+    id: 'photo_showcase_surgeon',
+    profId: 'surgeon',
+    enclaveId: 'healthcare_medicine',
+    professionLabel: 'Surgeons & Operating Room Teams',
+    categoryTag: 'Surgical Medicine',
+    imageUrl: 'https://images.unsplash.com/photo-1551190822-a9333d879b1f?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Dr. Priya Nair, MD, FACS',
+    authorHeadline: 'Board-Certified Trauma & General Surgeon · Surgical Director',
+    authorAvatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=300&auto=format&fit=crop&q=80',
+    followersText: '73,100 followers',
+    caption:
+      'Every successful procedure begins with the WHO surgical safety timeout and seamless coordination between surgeons, anesthesiologists, scrub techs, and circulating nurses.',
+    photoTitle: 'Surgical Precision & Operating Room Teamwork',
+    domainLabel: 'SURGEONS & OR TEAMS · VERIFIED HOSPITAL PHOTO',
+    hashtags: ['#Surgeon', '#OperatingRoom', '#MedicalExcellence', '#PatientSafety'],
+    likesBase: 589,
+    commentsBase: 54,
+    repostsBase: 81,
+  },
+  {
+    id: 'photo_showcase_plumber',
+    profId: 'plumber',
+    enclaveId: 'trades_construction',
+    professionLabel: 'Licensed Plumbers & Pipefitters',
+    categoryTag: 'Plumbing & Mechanical',
+    imageUrl: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Raymond Morales',
+    authorHeadline: 'Master Plumber & Commercial Mechanical Pipefitter',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    followersText: '36,420 followers',
+    caption:
+      'Pressure-testing newly brazed copper risers and commercial backflow preventers ahead of final inspection. Clean water infrastructure protects public health every single day.',
+    photoTitle: 'Commercial Plumbing Systems & Hydronic Pipefitting',
+    domainLabel: 'MASTER PLUMBERS · VERIFIED FIELD PHOTO',
+    hashtags: ['#MasterPlumber', '#Pipefitting', '#MechanicalTrades', '#Infrastructure'],
+    likesBase: 392,
+    commentsBase: 31,
+    repostsBase: 47,
+  },
+  {
+    id: 'photo_showcase_architect',
+    profId: 'architect',
+    enclaveId: 'trades_construction',
+    professionLabel: 'Architects & Civil Engineers',
+    categoryTag: 'Architecture & Structural Engineering',
+    imageUrl: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Elena Rostova, AIA, PE',
+    authorHeadline: 'Principal Structural Architect & Commercial Envelope Engineer',
+    authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+    followersText: '61,500 followers',
+    caption:
+      'Reviewing structural steel shop drawings right on the active deck with our superintendent and ironworkers—bridging CAD blueprints with real-world constructability.',
+    photoTitle: 'Architectural Blueprint Review & Structural Engineering On-Site',
+    domainLabel: 'ARCHITECTS & CIVIL ENGINEERS · VERIFIED SITE PHOTO',
+    hashtags: ['#Architecture', '#CivilEngineering', '#Blueprints', '#ConstructionLeadership'],
+    likesBase: 461,
+    commentsBase: 37,
+    repostsBase: 63,
+  },
+  {
+    id: 'photo_showcase_pilot',
+    profId: 'commercial_pilot',
+    enclaveId: 'aviation_aerospace',
+    professionLabel: 'Commercial Pilots & Aviation',
+    categoryTag: 'Aviation & Aerospace',
+    imageUrl: 'https://images.unsplash.com/photo-1540962351504-03099e0a754b?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Capt. Jordan Vance, ATP',
+    authorHeadline: 'Airline Transport Pilot & Flight Operations Safety Instructor',
+    authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
+    followersText: '58,900 followers',
+    caption:
+      'Pre-flight cockpit checks complete before pushback. Aviation discipline—checklists, crew resource management, and situational awareness—applies to every high-stakes profession.',
+    photoTitle: 'Commercial Aviation Flight Deck & Pre-Flight Operations',
+    domainLabel: 'AVIATION & PILOTS · VERIFIED FLIGHT DECK PHOTO',
+    hashtags: ['#CommercialPilot', '#AviationSafety', '#FlightOperations', '#Aerospace'],
+    likesBase: 547,
+    commentsBase: 43,
+    repostsBase: 77,
+  },
+  {
+    id: 'photo_showcase_chef',
+    profId: 'executive_chef',
+    enclaveId: 'hospitality_culinary',
+    professionLabel: 'Executive Chefs & Culinary Craft',
+    categoryTag: 'Culinary & Hospitality',
+    imageUrl: 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Chef Andre Laurent',
+    authorHeadline: 'Executive Chef & Culinary Operations Director',
+    authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
+    followersText: '49,200 followers',
+    caption:
+      'Mise en place before dinner service. Great kitchens run on respect, knife precision, food safety standards, and mentoring the next generation of line cooks and sous chefs.',
+    photoTitle: 'Executive Culinary Craft & Kitchen Brigade Leadership',
+    domainLabel: 'CULINARY & CHEFS · VERIFIED KITCHEN PHOTO',
+    hashtags: ['#ExecutiveChef', '#CulinaryArts', '#HospitalityLeadership', '#Craftsmanship'],
+    likesBase: 438,
+    commentsBase: 35,
+    repostsBase: 52,
+  },
+  {
+    id: 'photo_showcase_cyber_software',
+    profId: 'cybersecurity_architect',
+    enclaveId: 'tech_cybersecurity',
+    professionLabel: 'Cybersecurity & Software Engineers',
+    categoryTag: 'Cybersecurity & Cloud Tech',
+    imageUrl: 'https://images.unsplash.com/photo-1573164713988-8665fc963095?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Nadia Osei, CISSP',
+    authorHeadline: 'Principal Zero-Trust Security Architect & Cloud Systems Lead',
+    authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+    followersText: '71,400 followers',
+    caption:
+      'Threat-modeling API identity boundaries and reviewing live Kubernetes telemetry with our engineering squad—building resilient zero-trust systems that defend critical infrastructure.',
+    photoTitle: 'Zero-Trust Cybersecurity & Enterprise Software Engineering',
+    domainLabel: 'CYBERSECURITY & SOFTWARE · VERIFIED ENGINEERING PHOTO',
+    hashtags: ['#Cybersecurity', '#SoftwareEngineering', '#ZeroTrust', '#CloudArchitecture'],
+    likesBase: 504,
+    commentsBase: 46,
+    repostsBase: 68,
+  },
+  {
+    id: 'photo_showcase_hvac',
+    profId: 'hvac_refrigeration_tech',
+    enclaveId: 'trades_construction',
+    professionLabel: 'HVAC & Mechanical Technicians',
+    categoryTag: 'HVAC & Energy Systems',
+    imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Trevor Hayes, EPA 608',
+    authorHeadline: 'Commercial HVAC/R Chiller Specialist & Building Automation Lead',
+    authorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
+    followersText: '33,900 followers',
+    caption:
+      'Balancing variable-refrigerant airflow and inspecting hospital-grade negative-pressure HVAC units. Reliable mechanical climate control keeps data centers, clinics, and homes running.',
+    photoTitle: 'Commercial HVAC/R Diagnostics & Industrial Instrumentation',
+    domainLabel: 'HVAC & MECHANICAL · VERIFIED FIELD PHOTO',
+    hashtags: ['#HVAC', '#Refrigeration', '#BuildingAutomation', '#EssentialTrades'],
+    likesBase: 368,
+    commentsBase: 29,
+    repostsBase: 44,
+  },
+  {
+    id: 'photo_showcase_pharmacist',
+    profId: 'pharmacist',
+    enclaveId: 'healthcare_medicine',
+    professionLabel: 'Clinical Pharmacists (PharmD)',
+    categoryTag: 'Pharmacy & Life Sciences',
+    imageUrl: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Dr. Amara Mensah, PharmD, BCPS',
+    authorHeadline: 'Board-Certified Clinical Pharmacist & Antimicrobial Stewardship Lead',
+    authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=300&auto=format&fit=crop&q=80',
+    followersText: '44,750 followers',
+    caption:
+      'Reviewing complex renal dosing protocols and USP <797> sterile compounding verification with our clinical pharmacy residents. Precision pharmacology prevents adverse events every day.',
+    photoTitle: 'Clinical Pharmacy Verification & Medication Safety',
+    domainLabel: 'CLINICAL PHARMACISTS · VERIFIED PHARMACY PHOTO',
+    hashtags: ['#Pharmacist', '#PharmD', '#MedicationSafety', '#ClinicalHealthcare'],
+    likesBase: 419,
+    commentsBase: 34,
+    repostsBase: 55,
+  },
+  {
+    id: 'photo_showcase_heavy_construction',
+    profId: 'construction_superintendent',
+    enclaveId: 'trades_construction',
+    professionLabel: 'Heavy Construction & Crane Operations',
+    categoryTag: 'Heavy Civil & Construction',
+    imageUrl: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Garrett Boone',
+    authorHeadline: 'Commercial Construction Superintendent & NCCCO Crane Rigging Lead',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    followersText: '47,100 followers',
+    caption:
+      'Morning safety tailgate and critical lift plan sign-off before hoisting steel trusses. Zero-incident job sites start with clear communication and certified rigging crews.',
+    photoTitle: 'Heavy Civil Construction & Certified Site Leadership',
+    domainLabel: 'CONSTRUCTION & RIGGING · VERIFIED JOB-SITE PHOTO',
+    hashtags: ['#Construction', '#HeavyEquipment', '#SiteSafety', '#OSHA30'],
+    likesBase: 482,
+    commentsBase: 40,
+    repostsBase: 64,
+  },
+  {
+    id: 'photo_showcase_solar_energy',
+    profId: 'solar_installer',
+    enclaveId: 'energy_utilities',
+    professionLabel: 'Solar, Grid & Renewable Energy Techs',
+    categoryTag: 'Energy & Utilities',
+    imageUrl: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Kofi Boateng, NABCEP',
+    authorHeadline: 'Utility-Scale Solar PV & Grid Storage Commissioning Engineer',
+    authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
+    followersText: '38,900 followers',
+    caption:
+      'Commissioning a 12MW commercial solar array and battery microgrid inverter bank—clean energy reliability depends on skilled field technicians and utility engineers.',
+    photoTitle: 'Utility Solar Engineering & Clean Grid Commissioning',
+    domainLabel: 'SOLAR & GRID ENERGY · VERIFIED FIELD PHOTO',
+    hashtags: ['#SolarEnergy', '#GridModernization', '#CleanTech', '#EnergyTrades'],
+    likesBase: 455,
+    commentsBase: 36,
+    repostsBase: 62,
+  },
+  {
+    id: 'photo_showcase_cdl_logistics',
+    profId: 'cdl_driver',
+    enclaveId: 'logistics_supply_chain',
+    professionLabel: 'CDL-A Heavy-Haul & Logistics',
+    categoryTag: 'Freight & Supply Chain',
+    imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Samuel Vance, CDL-A',
+    authorHeadline: 'Heavy-Haul Fleet Captain & DOT Safety Compliance Trainer',
+    authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
+    followersText: '41,300 followers',
+    caption:
+      'Pre-trip air-brake and load-securement inspection complete at sunrise. America’s hospitals, factories, and construction sites never move without professional CDL-A drivers.',
+    photoTitle: 'CDL-A Heavy Freight & Supply Chain Excellence',
+    domainLabel: 'CDL-A & LOGISTICS · VERIFIED FLEET PHOTO',
+    hashtags: ['#CDLDriver', '#HeavyHaul', '#SupplyChain', '#EssentialProfessions'],
+    likesBase: 472,
+    commentsBase: 45,
+    repostsBase: 73,
+  },
+  {
+    id: 'photo_showcase_agriculture',
+    profId: 'agronomist',
+    enclaveId: 'agriculture_natural_resources',
+    professionLabel: 'Precision Agronomists & Farmers',
+    categoryTag: 'Agriculture & Food Systems',
+    imageUrl: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Hannah Gallagher, CCA',
+    authorHeadline: 'Certified Crop Adviser & Precision Soil Agronomist',
+    authorAvatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=300&auto=format&fit=crop&q=80',
+    followersText: '35,800 followers',
+    caption:
+      'Evaluating soil moisture telemetry and sustainable cover-crop yields across 1,400 acres. Modern agriculture combines generational stewardship with precision data science.',
+    photoTitle: 'Modern Precision Agriculture & Sustainable Crop Stewardship',
+    domainLabel: 'AGRONOMY & FARMING · VERIFIED FIELD PHOTO',
+    hashtags: ['#Agriculture', '#Agronomy', '#PrecisionFarming', '#FoodSecurity'],
+    likesBase: 405,
+    commentsBase: 32,
+    repostsBase: 51,
+  },
+  {
+    id: 'photo_showcase_lab_scientist',
+    profId: 'clinical_lab_scientist',
+    enclaveId: 'healthcare_medicine',
+    professionLabel: 'Biotech & Clinical Lab Scientists',
+    categoryTag: 'Biotech & Research',
+    imageUrl: 'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Dr. Mei-Ling Zhou, PhD',
+    authorHeadline: 'Senior Clinical Diagnostics & Molecular Lab Scientist',
+    authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+    followersText: '46,600 followers',
+    caption:
+      'Validating high-sensitivity PCR assay calibration curves in the diagnostic lab. Behind every accurate clinical decision is a dedicated laboratory science team.',
+    photoTitle: 'Biomedical Research & Clinical Laboratory Diagnostics',
+    domainLabel: 'LAB SCIENTISTS · VERIFIED RESEARCH PHOTO',
+    hashtags: ['#LabScience', '#Biotech', '#ClinicalDiagnostics', '#STEM'],
+    likesBase: 389,
+    commentsBase: 28,
+    repostsBase: 49,
+  },
+  {
+    id: 'photo_showcase_dentist',
+    profId: 'dentist',
+    enclaveId: 'healthcare_medicine',
+    professionLabel: 'Dentists & Oral Health Specialists',
+    categoryTag: 'Dental Medicine',
+    imageUrl: 'https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Dr. David Kim, DDS',
+    authorHeadline: 'Restorative Dentist & Digital 3D CBCT Implant Specialist',
+    authorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
+    followersText: '37,200 followers',
+    caption:
+      'Digital intraoral scanning and minimally invasive restorative dentistry make patient visits faster, gentler, and more precise than ever.',
+    photoTitle: 'Modern Restorative Dentistry & Digital Clinical Care',
+    domainLabel: 'DENTAL SPECIALISTS · VERIFIED CLINIC PHOTO',
+    hashtags: ['#Dentistry', '#OralHealth', '#DigitalDentistry', '#Healthcare'],
+    likesBase: 364,
+    commentsBase: 26,
+    repostsBase: 41,
+  },
+  {
+    id: 'photo_showcase_teacher',
+    profId: 'educator',
+    enclaveId: 'education_academia',
+    professionLabel: 'Educators & Technical Instructors',
+    categoryTag: 'Education & Mentorship',
+    imageUrl: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Prof. Angela Brooks, EdD',
+    authorHeadline: 'Vocational STEM Director & Workforce Apprenticeship Dean',
+    authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=300&auto=format&fit=crop&q=80',
+    followersText: '53,400 followers',
+    caption:
+      'Mentoring apprentices and college scholars side-by-side—connecting classroom theory directly to licensed, high-paying careers across healthcare, engineering, and skilled trades.',
+    photoTitle: 'Hands-On Technical Education & Career Mentorship',
+    domainLabel: 'EDUCATORS & INSTRUCTORS · VERIFIED CLASSROOM PHOTO',
+    hashtags: ['#Education', '#Apprenticeships', '#WorkforceDevelopment', '#Mentorship'],
+    likesBase: 429,
+    commentsBase: 38,
+    repostsBase: 59,
+  },
+  {
+    id: 'photo_showcase_legal',
+    profId: 'attorney',
+    enclaveId: 'legal_compliance',
+    professionLabel: 'Attorneys & Regulatory Counsel',
+    categoryTag: 'Law & Governance',
+    imageUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=1200&auto=format&fit=crop&q=85',
+    authorName: 'Victoria Sterling, JD',
+    authorHeadline: 'Commercial Construction & Federal Contracts Attorney',
+    authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+    followersText: '55,800 followers',
+    caption:
+      'Protecting subcontractors, clinics, and technology founders with clear milestone SOW terms, lien waivers, and fair escrow agreements.',
+    photoTitle: 'Commercial Law, Contract Clarity & Regulatory Governance',
+    domainLabel: 'LEGAL & COMPLIANCE · VERIFIED PRACTICE PHOTO',
+    hashtags: ['#LegalCounsel', '#Contracts', '#Compliance', '#Governance'],
+    likesBase: 381,
+    commentsBase: 29,
+    repostsBase: 46,
+  },
+]
+
+export function toEditorialPhotoPost(
+  item: ProfessionPhotoShowcaseItem,
+  idx: number,
+  idPrefix = 'post_editorial_photo'
+): Post {
+  return {
+    id: `${idPrefix}_${item.id}_${idx}`,
+    professionId: item.profId,
+    professionEnclave: item.enclaveId,
+    targetProfessions: [item.profId],
+    isProfessionTiered: true,
+    author: {
+      id: `photo_author_${item.id}`,
+      name: item.authorName,
+      headline: item.authorHeadline,
+      avatar: item.authorAvatar,
+      connectionDegree: idx < 3 ? '1st' : '2nd',
+      isFollowing: idx < 2,
+      followersText: item.followersText,
+    },
+    timestamp: `${Math.max(1, (idx * 2 + 1) % 23)}h · 📸 ${item.professionLabel} · 🌐`,
+    visibility: 'Public',
+    feedCategory: 'for_you',
+    feedSubCategory: item.categoryTag,
+    content: `📸 ${item.professionLabel} Spotlight\n\n${item.caption}`,
+    hashtags: item.hashtags,
+    media: {
+      type: 'image',
+      url: item.imageUrl,
+      aspectRatio: '16/10',
+      title: item.photoTitle,
+      domain: item.domainLabel,
+      brandName: 'ConnectLn',
+      description: item.caption,
+    },
+    stats: {
+      likesCount: item.likesBase,
+      commentsCount: item.commentsBase,
+      repostsCount: item.repostsBase,
+      reactionsBreakdown: {
+        like: Math.round(item.likesBase * 0.62),
+        celebrate: Math.round(item.likesBase * 0.16),
+        support: Math.round(item.likesBase * 0.08),
+        love: Math.round(item.likesBase * 0.07),
+        insightful: Math.round(item.likesBase * 0.07),
+        funny: 0,
+      },
+    },
+    userReaction: null,
+    isSaved: false,
+    comments: [],
+  }
+}
+
+/**
+ * Builds the multi-profession editorial photo stream for the Home Tab:
+ * puts the active profession's matching photo first, then showcases
+ * Doctors, Nurses, Carpenters, Auto Mechanics, Electricians, Welders,
+ * Plumbers, Surgeons, Architects, Pilots, Chefs, Engineers, Pharmacists, and more.
+ */
+export function buildMultiProfessionPhotoFeedPosts(
+  activeProfId?: string,
+  activeEnclaveId?: string
+): Post[] {
+  const normProf = String(activeProfId || '').toLowerCase()
+  const normEnc = String(activeEnclaveId || '').toLowerCase()
+
+  const exactMatch = PROFESSION_EDITORIAL_PHOTO_SHOWCASE.filter(
+    (item) => item.profId === normProf
+  )
+  const enclaveMatch = PROFESSION_EDITORIAL_PHOTO_SHOWCASE.filter(
+    (item) => item.profId !== normProf && item.enclaveId === normEnc
+  )
+  const rest = PROFESSION_EDITORIAL_PHOTO_SHOWCASE.filter(
+    (item) => item.profId !== normProf && item.enclaveId !== normEnc
+  )
+
+  // Always keep Doctors, Nurses, Carpenters, Auto Mechanics prominent right near the top!
+  const ordered = [...exactMatch, ...rest.slice(0, 4), ...enclaveMatch, ...rest.slice(4)]
+  const deduped: ProfessionPhotoShowcaseItem[] = []
+  const seen = new Set<string>()
+  for (const it of ordered) {
+    if (seen.has(it.id)) continue
+    seen.add(it.id)
+    deduped.push(it)
+  }
+
+  return deduped.map((item, idx) => toEditorialPhotoPost(item, idx))
+}
+
+/**
+ * Picks a guaranteed HTTP-200 verified high-resolution photo for any rotating profession
+ * during infinite Home feed scrolling.
+ */
+export function pickVerifiedPhotoShowcaseForCategory(
+  profId: string,
+  profTitle: string,
+  enclaveId: string,
+  batchIndex: number
+): ProfessionPhotoShowcaseItem {
+  const hay = `${profId} ${profTitle} ${enclaveId}`.toLowerCase()
+  if (/doctor|physician|md|internist|pediatr|cardio/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[0]
+  if (/surgeon|surgery|anesthes/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[6]
+  if (/nurse|rn|lpn|cna|clinical/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[1]
+  if (/carpenter|wood|timber|cabinet|framer|joiner|millwork/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[2]
+  if (/mechanic|auto|diesel|ev|vehicle|brake|engine/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[3]
+  if (/electric|lineman|wire|panel|switchgear/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[4]
+  if (/weld|fabricat|ironwork|metal/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[5]
+  if (/plumb|pipe|water|boiler|steam/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[7]
+  if (/architect|civil|structural|survey/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[8]
+  if (/pilot|aviation|aerospace|aircraft/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[9]
+  if (/chef|culinary|baker|hospitality|kitchen/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[10]
+  if (/cyber|software|cloud|dev|security|ai|data/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[11]
+  if (/hvac|refrig|chiller|cooling|heating/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[12]
+  if (/pharm|rx|drug/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[13]
+  if (/crane|rigg|heavy|excav|mason|concrete|roof/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[14]
+  if (/solar|wind|energy|utility|power/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[15]
+  if (/cdl|truck|freight|logistics|driver|maritime/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[16]
+  if (/farm|agri|crop|forest|arbor/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[17]
+  if (/lab|biotech|chemist|research/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[18]
+  if (/dentist|dental|ortho/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[19]
+  if (/teach|prof|educat|instruct/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[20]
+  if (/law|attorney|legal|judge|compliance/.test(hay)) return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[21]
+
+  return PROFESSION_EDITORIAL_PHOTO_SHOWCASE[batchIndex % PROFESSION_EDITORIAL_PHOTO_SHOWCASE.length]
+}

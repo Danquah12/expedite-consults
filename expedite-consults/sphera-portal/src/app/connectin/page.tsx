@@ -1723,6 +1723,7 @@ export default function ConnectLnPage() {
         if (userCreatedIds.has(p.id)) return false
         if (p.id === 'post_dstrike_wheel_masterclass') return false
         if (p.id.startsWith('post_prof_')) return false
+        if (p.id.startsWith('post_editorial_photo_')) return false
         if (p.id.startsWith('post_lbd_')) return false
         if (p.media?.serialPlate?.startsWith('CLN-LBD')) return false
         if (tieredIds.has(p.id)) return false
@@ -2992,17 +2993,36 @@ export default function ConnectLnPage() {
           isPlayableVideoPost &&
           (isAllSelected || activeFeedCategory === 'for_you' || isActiveProfTiered || matchesSelectedEnclave)
       )
+      const isProfessionEditorialPhoto = Boolean(
+        post.media?.type === 'image' &&
+          (post.id?.startsWith('post_editorial_photo_') || post.id?.startsWith('post_infinite_photo_'))
+      )
       if (!isAllSelected && activeFeedCategory === 'for_you' && !searchQuery && !selectedTagFilter) {
-        if (!isUserOwnPost && !isFollowedAuthor && !isActiveProfTiered && !isProfessionCatalogVideo && !isLiveSyncedEligible) {
+        if (
+          !isUserOwnPost &&
+          !isFollowedAuthor &&
+          !isActiveProfTiered &&
+          !isProfessionCatalogVideo &&
+          !isLiveSyncedEligible &&
+          !isProfessionEditorialPhoto
+        ) {
           return false
         }
-      } else if (!isAllSelected && !isUserOwnPost && !isFollowedAuthor && !isActiveProfTiered && !isProfessionCatalogVideo && !isLiveSyncedEligible) {
+      } else if (
+        !isAllSelected &&
+        !isUserOwnPost &&
+        !isFollowedAuthor &&
+        !isActiveProfTiered &&
+        !isProfessionCatalogVideo &&
+        !isLiveSyncedEligible &&
+        !isProfessionEditorialPhoto
+      ) {
         if (!matchesSelectedEnclave) {
           return false
         }
       }
 
-      // On the default Home screen stream, keep ~99% playable videos (retain video posts + at most the single profession guide card; suppress legacy non-video static cards unless viewing Polls/Docs/Saved)
+      // On the default Home screen stream, keep playable videos + curated multi-profession editorial photography spotlights + guide card
       if (
         activeFeedCategory === 'for_you' &&
         feedTypeFilter === 'all' &&
@@ -3010,6 +3030,7 @@ export default function ConnectLnPage() {
         !selectedTagFilter &&
         !isUserOwnPost &&
         !isPlayableVideoPost &&
+        !isProfessionEditorialPhoto &&
         !post.id?.startsWith('post_prof_photo_guide_')
       ) {
         return false
@@ -3152,7 +3173,31 @@ export default function ConnectLnPage() {
     )
 
   const myPublishedPosts = React.useMemo(() => filteredPosts.filter(isUserCreatedFeedPost), [filteredPosts])
-  const communityFeedPosts = React.useMemo(() => filteredPosts.filter(p => !isUserCreatedFeedPost(p)), [filteredPosts])
+  const communityFeedPosts = React.useMemo(() => {
+    const rawCommunity = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
+    const editorialPhotos = rawCommunity.filter(
+      p => p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')
+    )
+    const nonEditorial = rawCommunity.filter(
+      p => !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_'))
+    )
+    if (editorialPhotos.length === 0) return rawCommunity
+    if (nonEditorial.length === 0) return editorialPhotos
+
+    // Balanced Home cadence: Video 1 -> Photo 1 -> Video 2 -> Photo 2, then 1 Photo every 2 Videos
+    const blended: Post[] = []
+    let pIdx = 0
+    for (let i = 0; i < nonEditorial.length; i++) {
+      blended.push(nonEditorial[i])
+      if ((i === 0 || i === 1 || (i > 1 && i % 2 === 1)) && pIdx < editorialPhotos.length) {
+        blended.push(editorialPhotos[pIdx++])
+      }
+    }
+    while (pIdx < editorialPhotos.length) {
+      blended.push(editorialPhotos[pIdx++])
+    }
+    return blended
+  }, [filteredPosts])
   const remainingStreamPosts = communityFeedPosts.slice(3)
 
   useEffect(() => {

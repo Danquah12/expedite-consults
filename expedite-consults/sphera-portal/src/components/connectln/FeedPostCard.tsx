@@ -1401,8 +1401,18 @@ export function FeedPostCard({
             <div className="relative w-full overflow-hidden bg-zinc-900">
               <img
                 src={post.media.url}
-                alt={post.media.title || "Post content"}
-                className="w-full object-cover max-h-[540px]"
+                alt={post.media.title || "Profession field photography"}
+                data-testid="feed-profession-photo-img"
+                loading="lazy"
+                decoding="async"
+                onError={(e) => {
+                  const img = e.currentTarget
+                  if (!img.dataset.fallbackApplied) {
+                    img.dataset.fallbackApplied = "1"
+                    img.src = "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85"
+                  }
+                }}
+                className="w-full aspect-[16/10] sm:aspect-[16/9] max-h-[520px] object-cover object-center block"
               />
 
               {post.media.overlayTitle && (
