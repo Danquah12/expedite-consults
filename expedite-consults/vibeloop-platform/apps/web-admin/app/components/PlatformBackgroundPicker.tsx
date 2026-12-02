@@ -297,7 +297,7 @@ export function GlobalPlatformBackgroundShell() {
           position: 'fixed',
           left: 16,
           bottom: 16,
-          zIndex: 65,
+          zIndex: 38,
         }}
       >
         {open && (
@@ -396,7 +396,7 @@ export function GlobalPlatformBackgroundShell() {
           }}
         >
           <span>🖼️</span>
-          <span>BG: {hydrated ? activeLabel : 'Default Dark'}</span>
+          <span className="vl-bg-fab-label">BG: {hydrated ? activeLabel : 'Default Dark'}</span>
         </button>
       </div>
     </>

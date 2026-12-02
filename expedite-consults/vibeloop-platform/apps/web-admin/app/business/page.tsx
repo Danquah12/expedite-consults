@@ -258,6 +258,12 @@ export default function VibeLoopBusinessSellerCenterPage() {
   const [partnerGroupOpen, setPartnerGroupOpen] = useState(true);
   const [topSearch, setTopSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  // Auto-close mobile navigation drawer whenever user selects a section
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [activeSection]);
 
   // Market & Seller Listings + Persisted Orders from /api/v1/market
   const [sellerListings, setSellerListings] = useState<any[]>([]);
@@ -691,7 +697,15 @@ export default function VibeLoopBusinessSellerCenterPage() {
           boxShadow: '0 4px 18px rgba(0,0,0,0.28)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', flex: '1 1 auto' }}>
+          <button
+            type="button"
+            className="vl-biz-menu-btn"
+            aria-label="Open VibeLoop Business navigation"
+            onClick={() => setMobileSidebarOpen((v) => !v)}
+          >
+            {mobileSidebarOpen ? '✕' : '☰'}
+          </button>
           <Link
             href="/business"
             style={{
@@ -715,6 +729,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
                 fontSize: 17,
                 color: '#FFFFFF',
                 boxShadow: '0 0 14px rgba(33, 201, 183, 0.4)',
+                flexShrink: 0,
               }}
             >
               V
@@ -723,8 +738,8 @@ export default function VibeLoopBusinessSellerCenterPage() {
               <span style={{ fontWeight: 900, fontSize: 17, letterSpacing: -0.3 }}>
                 VibeLoop <span style={{ fontWeight: 800, fontSize: 13.5, color: '#21C9B7' }}>Business</span>
               </span>
-              <span style={{ color: '#4B5563', fontSize: 16 }}>|</span>
-              <span style={{ fontWeight: 700, fontSize: 14.5, color: '#E2E8F0' }}>
+              <span className="vl-biz-hide-sm" style={{ color: '#4B5563', fontSize: 16 }}>|</span>
+              <span className="vl-biz-hide-sm" style={{ fontWeight: 700, fontSize: 14.5, color: '#E2E8F0' }}>
                 SPHERA-BAZAAR Commerce Hub
               </span>
             </div>
@@ -732,6 +747,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
 
           {/* Noctis AI Search Bar (Ask Noctis AI Ctrl+K) */}
           <div
+            className="vl-biz-search"
             style={{
               position: 'relative',
               width: 340,
@@ -763,6 +779,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
               }}
             />
             <span
+              className="vl-biz-hide-sm"
               style={{
                 position: 'absolute',
                 right: 10,
@@ -779,7 +796,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
         </div>
 
         {/* Right Actions: Noctis Copilot, Bell, SPHERA-BAZAAR Storefront Pill & Back to VibeLoop Feed */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => setShowAssistant((v) => !v)}
@@ -797,11 +814,12 @@ export default function VibeLoopBusinessSellerCenterPage() {
               gap: 6,
             }}
           >
-            <span>✨</span> Noctis Copilot
+            <span>✨</span> <span className="vl-biz-hide-sm">Noctis</span> Copilot
           </button>
 
           <button
             type="button"
+            className="vl-biz-hide-sm"
             onClick={() =>
               notify(
                 `🔔 SPHERA-BAZAAR Alert: ${sellerListings.length} active products synced with VL Market & 80 Bazaar Suppliers.`
@@ -821,6 +839,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
           </button>
 
           <div
+            className="vl-biz-hide-sm"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -909,9 +928,17 @@ export default function VibeLoopBusinessSellerCenterPage() {
       )}
 
       {/* Main 3-Column VibeLoop Business Layout: Left Sidebar + Center Workspace + Collapsible Right Noctis Copilot */}
-      <div style={{ display: 'flex', flex: 1, minHeight: 'calc(100vh - 56px)' }}>
+      <div style={{ display: 'flex', flex: 1, minHeight: 'calc(100vh - 56px)', position: 'relative' }}>
+        {mobileSidebarOpen && (
+          <div
+            className="vl-biz-backdrop"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        )}
         {/* Left Navigation Sidebar */}
         <aside
+          className={mobileSidebarOpen ? 'vl-biz-sidebar open' : 'vl-biz-sidebar'}
           style={{
             width: 224,
             background: '#FFFFFF',
@@ -4876,6 +4903,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
             ===================================================================== */}
         {showAssistant && (
           <aside
+            className="vl-biz-copilot"
             style={{
               width: 340,
               background: '#FFFFFF',

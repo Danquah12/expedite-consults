@@ -86,13 +86,31 @@ button, a, summary, label { touch-action: manipulation; }
   .vl-workspace > *, .vl-center, .vl-center > * { min-width: 0; max-width: 100%; }
   .vl-comments { width: 100% !important; box-sizing: border-box; }
   .vl-nav {
+    width: 100% !important;
+    max-width: 100% !important;
     flex-direction: row !important;
+    align-items: center !important;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    padding: 8px 10px !important;
   }
   .vl-nav::-webkit-scrollbar { display: none; }
-  .vl-nav > * { flex: 0 0 auto; white-space: nowrap; }
+  .vl-nav > * { flex: 0 0 auto; white-space: nowrap; width: auto !important; }
+  .vl-nav input[type="search"] { display: none !important; }
+
+  /* Proportional Studio TV Stage on tablets */
+  .vl-stage-w { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
+  .vl-stage.vl-stage-tv {
+    min-height: 0 !important;
+  }
+  .vl-stage.vl-stage-tv [style*="height: 496px"],
+  .vl-stage.vl-stage-tv [style*="height:496px"] {
+    height: 360px !important;
+  }
+  .vl-rail.vl-rail-tv {
+    margin-top: 368px !important;
+  }
 
   /* Two-column page layouts (sidebar + content) in Studio / Inbox / Discover / Live / Live room */
   [style*="210px 1fr"],
@@ -100,7 +118,8 @@ button, a, summary, label { touch-action: manipulation; }
   [style*="1.15fr 0.85fr"],
   [style*="240px 1fr"],
   [style*="1fr 1.3fr"],
-  [style*="1.3fr 1fr"] {
+  [style*="1.3fr 1fr"],
+  [style*="1.55fr 1fr"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   [style*="display: grid"] > *, [style*="display:grid"] > * { min-width: 0; }
@@ -111,6 +130,7 @@ button, a, summary, label { touch-action: manipulation; }
   [style*="max-width: 1120px"], [style*="max-width:1120px"],
   [style*="max-width: 1180px"], [style*="max-width:1180px"],
   [style*="max-width: 1380px"], [style*="max-width:1380px"],
+  [style*="max-width: 1560px"], [style*="max-width:1560px"],
   main { box-sizing: border-box; max-width: 100vw; }
 
   nav[style*="flex-direction: column"],
@@ -125,10 +145,101 @@ button, a, summary, label { touch-action: manipulation; }
   nav[style*="flex-direction:column"] > * { flex: 0 0 auto; white-space: nowrap; }
 }
 
+/* ---------- VL Business Seller Center: Slide-over Drawer (≤ 960px) ---------- */
+.vl-biz-menu-btn {
+  display: none;
+}
+.vl-biz-backdrop {
+  display: none;
+}
+@media (max-width: 960px) {
+  .vl-biz-menu-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    border: 1px solid #374151;
+    background: #1B1E26;
+    color: #F9FAFB;
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .vl-business-portal header {
+    height: auto !important;
+    padding: 10px 12px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .vl-biz-hide-sm {
+    display: none !important;
+  }
+  .vl-biz-search {
+    order: 3;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+  }
+  .vl-biz-sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: min(270px, 84vw) !important;
+    z-index: 120 !important;
+    transform: translateX(-105%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s ease;
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.38);
+    padding-top: 16px !important;
+  }
+  .vl-biz-sidebar.open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .vl-biz-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(7, 11, 20, 0.56);
+    backdrop-filter: blur(2px);
+    z-index: 110;
+  }
+  .vl-business-portal main {
+    max-width: 100vw !important;
+    width: 100% !important;
+    padding: 16px 14px 48px !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+  }
+  .vl-biz-copilot {
+    position: fixed !important;
+    top: 56px !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: min(360px, 96vw) !important;
+    z-index: 105 !important;
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.32);
+  }
+  .vl-business-portal [style*="290px 1fr"],
+  .vl-business-portal [style*="1fr 310px"],
+  .vl-business-portal [style*="1.3fr 1fr 1fr auto"],
+  .vl-business-portal [style*="2fr 1.1fr 0.8fr 1.1fr"],
+  .vl-business-portal [style*="1fr 1.5fr"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
 /* ---------- Phones (≤ 768px) ---------- */
 @media (max-width: 768px) {
   /* Dynamic viewport height so iOS Safari / Android Chrome toolbars never cut the player */
-  .vl-root { min-height: 100dvh !important; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .vl-root { min-height: 100dvh !important; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 
   /* iOS zooms into inputs below 16px — keep every field at 16px */
   input, select, textarea { font-size: 16px !important; }
@@ -140,42 +251,24 @@ button, a, summary, label { touch-action: manipulation; }
   }
   .vl-search { order: 3; flex: 1 1 100% !important; max-width: none !important; }
   .vl-actions { gap: 6px !important; flex-wrap: wrap; }
-  .vl-actions a, .vl-actions button { padding: 8px 12px !important; }
+  .vl-actions a, .vl-actions button { padding: 7px 11px !important; font-size: 12px !important; }
   header[style*="padding"] { padding-left: 12px !important; padding-right: 12px !important; }
 
-  /* Home navigation becomes a fixed bottom tab bar (thumb reachable) */
+  /* On phones, hide the 12-item desktop left rail because the sleek 5-item .vl-mobile-bottom-nav + top-left 9-dot App Launcher handle all navigation cleanly */
   .vl-nav {
-    position: fixed !important;
-    left: 0; right: 0; bottom: 0;
-    width: 100% !important;
-    max-width: 100vw !important;
-    box-sizing: border-box;
-    z-index: 45;
-    border-radius: 0 !important;
-    border-left: none !important; border-right: none !important; border-bottom: none !important;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) !important;
-    background: rgba(11, 11, 15, 0.96) !important;
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    gap: 4px !important;
+    display: none !important;
   }
-  .vl-nav { justify-content: space-around; overflow: visible; }
-  .vl-nav .vl-tab {
-    flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px;
-    padding: 6px 2px !important; font-size: 11px !important; font-weight: 700; text-align: center; border-radius: 10px;
-  }
-  .vl-nav .vl-badge { left: auto; right: calc(50% - 24px); top: 2px; }
 
   .vl-workspace { padding: 8px !important; gap: 10px !important; }
   .vl-center { width: 100%; }
 
-  /* Player: fill the phone width and the visible height under the header/tab bar */
+  /* Player: crisp full-width phone stage */
   .vl-stage-w { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
   .vl-stage {
-    height: calc(100dvh - 285px) !important;
-    min-height: 420px;
-    max-height: 820px;
-    border-radius: 20px !important;
+    height: calc(100dvh - 240px) !important;
+    min-height: 400px;
+    max-height: 760px;
+    border-radius: 18px !important;
     touch-action: pan-x;           /* vertical swipes switch clips instead of scrolling the page */
     -webkit-user-select: none;
   }
@@ -184,16 +277,64 @@ button, a, summary, label { touch-action: manipulation; }
     min-height: 0 !important;
     max-height: none !important;
     touch-action: pan-y !important;
+    border-radius: 18px !important;
   }
-  .vl-toolbar { flex-wrap: wrap; border-radius: 16px !important; gap: 6px; }
-  /* Compact action rail so every button fits on short phone screens */
+  /* Scale 16:9 Studio TV video / iframe / canvas / FX overlays cleanly to 224px on phones */
+  .vl-stage.vl-stage-tv [style*="height: 496px"],
+  .vl-stage.vl-stage-tv [style*="height:496px"] {
+    top: 62px !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: calc(100% - 20px) !important;
+    height: 224px !important;
+    border-radius: 12px !important;
+  }
+  .vl-toolbar {
+    flex-wrap: wrap;
+    border-radius: 14px !important;
+    gap: 6px;
+    padding: 6px 10px !important;
+  }
+  /* Compact action rail so every button fits on phone screens */
   .vl-rail { gap: 4px !important; bottom: 56px !important; transform: scale(0.86); transform-origin: bottom right; }
-  .vl-rail.vl-rail-tv { bottom: auto !important; transform: none !important; gap: 8px !important; }
-  .vl-toolbar > div { flex-wrap: wrap; justify-content: flex-end; }
+  .vl-rail.vl-rail-tv {
+    bottom: auto !important;
+    transform: none !important;
+    margin: 232px 10px 0 !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
+    justify-content: space-around !important;
+  }
+  .vl-toolbar > div { flex-wrap: wrap; justify-content: flex-start; gap: 5px !important; }
 
-  /* Toast: centred above the tab bar */
+  /* Floating Mini-Player sits cleanly above mobile bottom nav */
+  [data-vl-floating-miniplayer="true"] {
+    width: 214px !important;
+    right: 10px !important;
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+  }
+  [data-vl-floating-miniplayer="true"] > div:first-child {
+    height: 118px !important;
+  }
+
+  /* In-Video Quick-Buy Drawer becomes full-width sleek mobile sheet */
+  [data-vl-quickbuy-drawer="true"] {
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 88dvh !important;
+    border-radius: 20px 20px 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+
+  /* Toast: centred above the mobile bottom nav */
   [style*="z-index: 80"][style*="bottom: 24px"],
-  [style*="z-index:80"][style*="bottom:24px"] {
+  [style*="z-index:80"][style*="bottom:24px"],
+  [style*="z-index: 9999"][style*="bottom: 24px"],
+  [style*="z-index:9999"][style*="bottom:24px"] {
     left: 12px !important; right: 12px !important;
     bottom: calc(76px + env(safe-area-inset-bottom)) !important;
     text-align: center;
@@ -216,17 +357,55 @@ button, a, summary, label { touch-action: manipulation; }
     box-sizing: border-box;
   }
 
-  /* Multi-column grids collapse */
+  /* Multi-column grids collapse cleanly across Feed, VL Market & VL Business */
   .vl-create-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
   .vl-create-preview { width: 176px !important; height: 268px !important; }
-  [style*="repeat(4, 1fr)"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  [style*="170px 1fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  [style*="repeat(5, 1fr)"],
+  [style*="repeat(4, 1fr)"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  [style*="170px 1fr"],
+  [style*="2fr 1fr 1fr"] { grid-template-columns: minmax(0, 1fr) !important; }
   [style*="1fr 1fr auto"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  [style*="1fr 1fr 1fr"], [style*="repeat(3, 1fr)"] { gap: 6px !important; }
+  [style*="1fr 1fr 1fr"], [style*="repeat(3, 1fr)"] { gap: 8px !important; }
+
+  .vl-business-portal [style*="repeat(3, 1fr)"],
+  .vl-business-portal [style*="grid-template-columns: 1fr 1fr"],
+  .vl-business-portal [style*="grid-template-columns:1fr 1fr"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .vl-business-portal [style*="width: 260px"],
+  .vl-business-portal [style*="width:260px"],
+  .vl-business-portal [style*="width: 250px"],
+  .vl-business-portal [style*="width:250px"] {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* VL Market & Hub grids fit mobile cleanly with zero overflow */
+  [style*="flex: 1 1 360px"],
+  [style*="flex:1 1 360px"] {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  [style*="minmax(275px, 1fr)"],
+  [style*="minmax(270px, 1fr)"],
+  [style*="minmax(305px, 1fr)"],
+  [style*="minmax(260px, 1fr)"],
+  [style*="minmax(340px, 1fr)"],
+  [style*="minmax(210px, 1fr)"],
+  [style*="minmax(220px, 1fr)"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [style*="minmax(235px, 1fr)"],
+  [style*="minmax(240px, 1fr)"],
+  [style*="minmax(230px, 1fr)"],
+  [style*="minmax(225px, 1fr)"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
 
   /* Content pages (auth, profile, admin, discover, studio, inbox, live) */
-  main { padding-left: 14px !important; padding-right: 14px !important; box-sizing: border-box; min-width: 0; }
-  main[style*="max-width"] { margin-top: 16px !important; }
+  main { padding-left: 12px !important; padding-right: 12px !important; box-sizing: border-box; min-width: 0; }
+  main[style*="max-width"] { margin-top: 12px !important; }
   [style*="max-width: 1240px"], [style*="max-width:1240px"],
   [style*="max-width: 1120px"], [style*="max-width:1120px"],
   [style*="max-width: 1180px"], [style*="max-width:1180px"],
@@ -234,26 +413,31 @@ button, a, summary, label { touch-action: manipulation; }
     padding-left: 10px !important; padding-right: 10px !important;
     box-sizing: border-box;
   }
-  [style*="minmax(235px, 1fr)"], [style*="minmax(240px, 1fr)"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-  [style*="minmax(340px, 1fr)"], [style*="minmax(210px, 1fr)"], [style*="minmax(220px, 1fr)"] {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
   [style*="height: 330px"], [style*="height:330px"], [style*="height: 290px"], [style*="height:290px"] {
-    height: 240px !important;
+    height: 220px !important;
+  }
+
+  /* 9-dot App Launcher dropdown never clips past narrow mobile viewports */
+  [data-vl-waffle-menu="true"] {
+    width: min(344px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    box-sizing: border-box !important;
+    max-height: 78dvh !important;
+    overflow-y: auto !important;
   }
 
   /* Wide tables / code never force sideways page scroll */
-  table { display: block; overflow-x: auto; }
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .vl-hide-sm { display: none !important; }
 }
 
-/* ---------- Small phones (≤ 380px) ---------- */
-@media (max-width: 380px) {
-  .vl-nav .vl-tab { font-size: 10.5px !important; }
-  .vl-actions a, .vl-actions button { padding: 7px 10px !important; font-size: 12px !important; }
-  [style*="minmax(235px, 1fr)"], [style*="minmax(240px, 1fr)"] {
+/* ---------- Small phones (≤ 430px) ---------- */
+@media (max-width: 430px) {
+  .vl-actions a, .vl-actions button { padding: 6px 9px !important; font-size: 11.5px !important; }
+  [style*="minmax(235px, 1fr)"],
+  [style*="minmax(240px, 1fr)"],
+  [style*="minmax(230px, 1fr)"],
+  [style*="minmax(225px, 1fr)"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
@@ -291,5 +475,43 @@ html[data-vl-bg-active="1"] header[style*="rgb(16, 19, 29)"] {
   .vl-bg-fab-wrap {
     bottom: calc(74px + env(safe-area-inset-bottom)) !important;
     left: 10px !important;
+  }
+  .vl-bg-fab-wrap > button {
+    padding: 8px 10px !important;
+    min-height: 36px !important;
+    opacity: 0.86;
+  }
+  .vl-bg-fab-label {
+    display: none !important;
+  }
+  /* VibeLoop Suite public landing header & hero fit cleanly above the fold on phones */
+  .vl-suite-nav {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    width: 100% !important;
+    gap: 12px !important;
+    padding: 2px 0 !important;
+  }
+  .vl-suite-nav > * {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+  .vl-suite-hero-section {
+    padding: 18px 12px !important;
+  }
+  .vl-suite-hero-card {
+    padding: 24px 18px !important;
+    border-radius: 18px !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 18px !important;
+  }
+  .vl-suite-hero-card h1 {
+    font-size: 28px !important;
+    line-height: 1.15 !important;
+  }
+  .vl-suite-hero-card p {
+    font-size: 14px !important;
+    margin: 12px 0 18px !important;
   }
 }

@@ -499,7 +499,7 @@ export default function VibeLoopSuitePage() {
       status: 'Active · 96/100 Store Trust Score + Gov ID/EIN Upload + URL & CSV Importer',
     },
     {
-      module: 'VL Market (55 Bazaar Companies) & VLEF Express Fulfillment',
+      module: 'VL Market (80 Bazaar Companies) & VLEF Express Fulfillment',
       pct: 95,
       status: 'Connected Live to bazaar-standalone.vercel.app + Price Guard & Creator Affiliates',
     },
@@ -613,6 +613,7 @@ export default function VibeLoopSuitePage() {
 
           <nav
             aria-label="VibeLoop Enterprise Sections"
+            className="vl-suite-nav vl-no-scrollbar"
             style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', fontSize: 13, fontWeight: 700 }}
           >
             <a href="#vl-power-apps" style={{ color: '#065F46', textDecoration: 'none', fontWeight: 900 }}>⚡ Power Apps ▾</a>
@@ -817,8 +818,9 @@ export default function VibeLoopSuitePage() {
       )}
 
       {/* SECTION 1: HERO — VIBELOOP FOR CREATORS, STUDIOS & ENTERPRISE */}
-      <section style={{ background: '#EAEDE6', color: '#072217', padding: '44px 24px' }}>
+      <section className="vl-suite-hero-section" style={{ background: '#EAEDE6', color: '#072217', padding: '44px 24px' }}>
         <div
+          className="vl-suite-hero-card"
           style={{
             maxWidth: 1260,
             margin: '0 auto',
