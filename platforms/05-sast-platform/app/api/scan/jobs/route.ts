@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const includeResult = req.nextUrl.searchParams.get("includeResult") === "true";
 
   if (jobId) {
-    const job = getScanJob(jobId);
+    const job = await getScanJob(jobId);
     if (!job) {
       return NextResponse.json({ error: `Scan job '${jobId}' not found.` }, { status: 404 });
     }
@@ -35,7 +35,12 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({
-    jobs: listScanJobs(30),
+    persistence: {
+      postgres: Boolean((process.env.DATABASE_URL || process.env.POSTGRES_URL || "").trim()),
+      blob: Boolean((process.env.BLOB_READ_WRITE_TOKEN || "").trim()),
+      vercelQueuesTopic: "xtrike-scans",
+    },
+    jobs: await listScanJobs(30),
   });
 }
 
@@ -60,19 +65,19 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(stepped);
       }
       if (raw.action === "pause") {
-        const paused = pauseScanJob(targetJobId);
+        const paused = await pauseScanJob(targetJobId);
         if (!paused) return NextResponse.json({ error: "Job not found." }, { status: 404 });
         const { fullResult: _omit, ...summaryJob } = paused;
         return NextResponse.json(summaryJob);
       }
       if (raw.action === "resume") {
-        const resumed = resumeScanJob(targetJobId);
+        const resumed = await resumeScanJob(targetJobId);
         if (!resumed) return NextResponse.json({ error: "Job not found." }, { status: 404 });
         const { fullResult: _omit, ...summaryJob } = resumed;
         return NextResponse.json(summaryJob);
       }
       if (raw.action === "cancel") {
-        const cancelled = cancelScanJob(targetJobId);
+        const cancelled = await cancelScanJob(targetJobId);
         if (!cancelled) return NextResponse.json({ error: "Job not found." }, { status: 404 });
         const { fullResult: _omit, ...summaryJob } = cancelled;
         return NextResponse.json(summaryJob);
@@ -138,19 +143,19 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "jobId is required." }, { status: 400 });
     }
     if (body.action === "cancel") {
-      const updated = cancelScanJob(body.jobId);
+      const updated = await cancelScanJob(body.jobId);
       if (!updated) return NextResponse.json({ error: "Job not found." }, { status: 404 });
       const { fullResult: _omit, ...summaryJob } = updated;
       return NextResponse.json(summaryJob);
     }
     if (body.action === "pause") {
-      const updated = pauseScanJob(body.jobId);
+      const updated = await pauseScanJob(body.jobId);
       if (!updated) return NextResponse.json({ error: "Job not found." }, { status: 404 });
       const { fullResult: _omit, ...summaryJob } = updated;
       return NextResponse.json(summaryJob);
     }
     if (body.action === "resume") {
-      const updated = resumeScanJob(body.jobId);
+      const updated = await resumeScanJob(body.jobId);
       if (!updated) return NextResponse.json({ error: "Job not found." }, { status: 404 });
       const { fullResult: _omit, ...summaryJob } = updated;
       return NextResponse.json(summaryJob);

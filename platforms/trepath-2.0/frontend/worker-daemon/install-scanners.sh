@@ -7,11 +7,18 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   ca-certificates curl git unzip tar xz-utils python3 python3-pip python3-venv \
-  openssl nmap default-jre-headless golang-go php-cli ruby gcc g++ \
+  openssl nmap default-jre-headless golang-go php-cli ruby gcc g++ rustc cargo libicu-dev \
   openvas-scanner redis-server redis-tools nodejs npm
 rm -rf /var/lib/apt/lists/*
 
-gh_latest() { curl -sSL "https://api.github.com/repos/$1/releases/latest" | python3 -c "import sys,json; print(json.load(sys.stdin)['tag_name'])"; }
+# .NET 8.0 SDK
+curl -sSfL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && chmod +x /tmp/dotnet-install.sh
+/tmp/dotnet-install.sh --channel 8.0 --install-dir /opt/dotnet --no-path && rm -f /tmp/dotnet-install.sh
+ln -sf /opt/dotnet/dotnet /usr/local/bin/dotnet
+
+gh_latest() {
+  curl -sILo /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" | awk -F/ '{print $NF}'
+}
 
 # ProjectDiscovery Nuclei + httpx (Linux amd64)
 NUCLEI_TAG=$(gh_latest projectdiscovery/nuclei)
@@ -47,6 +54,14 @@ curl -sSL "https://github.com/google/osv-scanner/releases/download/${OSV_TAG}/os
 curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
 curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
 curl -sSfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+
+# GitHub CodeQL CLI + core packs
+CODEQL_TAG=$(gh_latest github/codeql-cli-binaries)
+curl -sSfL "https://github.com/github/codeql-cli-binaries/releases/download/${CODEQL_TAG}/codeql-linux64.zip" -o /tmp/codeql.zip
+unzip -q /tmp/codeql.zip -d /opt && rm -f /tmp/codeql.zip
+ln -sf /opt/codeql/codeql /usr/local/bin/codeql
+mkdir -p /opt/codeql-packs
+HOME=/opt/codeql-packs codeql pack download codeql/javascript-queries codeql/python-queries codeql/java-queries codeql/go-queries codeql/csharp-queries >/dev/null 2>&1 || true
 
 mkdir -p /etc/openvas /var/run/redis-openvas /run/redis-openvas
 printf "db_address = /var/run/redis-openvas/redis-server.sock\nnasl_no_signature_check = yes\n" > /etc/openvas/openvas.conf

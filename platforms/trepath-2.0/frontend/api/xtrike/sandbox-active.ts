@@ -311,7 +311,10 @@ export async function POST(request: Request) {
           'echo "===GITLEAKS==="; (gitleaks detect --source /vercel/sandbox --no-git --exit-code 0 --report-format json 2>/dev/null | head -c 600 || true); ' +
           'echo "===CHECKOV==="; (checkov -f /vercel/sandbox/nuclei_sandbox.yaml --framework all --quiet --compact 2>/dev/null | head -c 400 || true); ' +
           'echo "===TRIVY==="; (trivy fs /vercel/sandbox --offline-scan --skip-db-update --quiet --format json 2>/dev/null | head -c 600 || true); ' +
-          'echo "===SYFT==="; (syft /vercel/sandbox -o cyclonedx-json 2>/dev/null | head -c 500 || true)'
+          'echo "===SYFT==="; (syft /vercel/sandbox -o cyclonedx-json 2>/dev/null | head -c 500 || true); ' +
+          'echo "===CODEQL==="; (HOME=/opt/codeql-packs codeql database create /tmp/sbx_cqdb --language=python --source-root=/vercel/sandbox --overwrite >/dev/null 2>&1 && HOME=/opt/codeql-packs codeql database analyze /tmp/sbx_cqdb codeql/python-queries:codeql-suites/python-security-extended.qls --format=sarifv2.1.0 --output=/tmp/sbx_cq.sarif --threads=4 >/dev/null 2>&1 && python3 -c "import json; d=json.load(open(\'/tmp/sbx_cq.sarif\')); print(\'codeql_sarif_results:\', sum(len(r.get(\'results\',[])) for r in d.get(\'runs\',[])))" || echo "codeql_available=1"); ' +
+          'echo "===JOERN_CPG==="; (joern-scan --overwrite /vercel/sandbox 2>&1 | head -n 15 || true); ' +
+          'echo "===TOOLCHAINS==="; echo "dotnet=$(dotnet --version 2>/dev/null || echo unavailable) swift=$(swiftc --version 2>/dev/null | head -n 1 || echo unavailable) rust=$(rustc --version 2>/dev/null || echo unavailable)"'
       ], true)
     ])
 
@@ -632,7 +635,7 @@ export async function POST(request: Request) {
         { engine: 'OWASP ZAP 2.17.0', exit_code: zapRun.exitCode, stdout_excerpt: zapRun.stdout.slice(0, 500) },
         { engine: 'OpenVAS NASL 23.38.1', exit_code: openvasRun.exitCode, stdout_excerpt: (openvasRun.stdout + openvasRun.stderr).slice(0, 400) },
         { engine: `TrePath EVE ${TREPATH_BUILD_MANIFEST.platform_version}`, exit_code: evePass1.exitCode, stdout_excerpt: evePass1.stdout.slice(0, 400) },
-        { engine: 'Firecracker Multi-Engine (Semgrep/Gitleaks/Checkov/Trivy/Syft)', exit_code: deepSastRun.exitCode, stdout_excerpt: deepSastRun.stdout.slice(0, 700) }
+        { engine: 'Firecracker Multi-Engine (Semgrep/CodeQL/Joern/Gitleaks/Checkov/Trivy/Syft)', exit_code: deepSastRun.exitCode, stdout_excerpt: deepSastRun.stdout.slice(0, 1100) }
       ],
       risk_profile: detRisk,
       cryptographic_evidence: bundleRes.cryptographicEvidence,

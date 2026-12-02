@@ -60,6 +60,18 @@
     "api/benchmark/juice-shop-run.ts": {
       "maxDuration": 300
     },
+    "api/jobs/queue.ts": {
+      "maxDuration": 60
+    },
+    "api/queues/trepath-scan.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "trepath-active-scans"
+        }
+      ]
+    },
     "api/schedules/scanner-health.ts": {
       "maxDuration": 300,
       "experimentalTriggers": [

@@ -1,4 +1,5 @@
 import { listPrivatePrefix, readPrivateJson, readPrivateText, writePrivateJson } from './blobStore.js'
+import { pgGetAssessment, pgUpsertAssessment } from './postgresStore.js'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
 import {
   type AssessmentLifecycleStatus,
@@ -143,7 +144,17 @@ export async function createPersistentAssessmentRecord(params: {
     return { persisted: false, record }
   }
 
-  const saved = await writePrivateJson(recordBlob(params.scanId), record).catch(() => null)
+  const [saved] = await Promise.all([
+    writePrivateJson(recordBlob(params.scanId), record).catch(() => null),
+    pgUpsertAssessment({
+      scanId: params.scanId,
+      lifecycleStatus: 'CREATED',
+      targetUrl: record.target_url,
+      risk100: null,
+      findingsCount: 0,
+      payload: record
+    }).catch(() => false)
+  ])
   if (!saved) {
     return { persisted: false, record }
   }
@@ -274,7 +285,17 @@ export async function saveCompletedAssessmentRecord(params: {
       : diag.diagnostic_events
   }
 
-  const saved = await writePrivateJson(recordBlob(params.scanId), record).catch(() => null)
+  const [saved] = await Promise.all([
+    writePrivateJson(recordBlob(params.scanId), record).catch(() => null),
+    pgUpsertAssessment({
+      scanId: params.scanId,
+      lifecycleStatus: 'CREATED',
+      targetUrl: record.target_url,
+      risk100: null,
+      findingsCount: 0,
+      payload: record
+    }).catch(() => false)
+  ])
   if (!saved) {
     return { persisted: false, record }
   }
@@ -361,6 +382,9 @@ export async function loadPersistentAssessmentById(scanId: number): Promise<Pers
 
   const stored = await readPrivateJson<PersistentAssessmentRecord | null>(recordBlob(scanId), null)
   if (stored) return stored
+
+  const fromPg = await pgGetAssessment<PersistentAssessmentRecord>(scanId)
+  if (fromPg && Array.isArray(fromPg.assets)) return fromPg
 
   // Reconstruct from preserved signed bundle in trepath-bundles/scan-<id>/ (AT-020)
   const bundleText = await readPrivateText(`trepath-bundles/scan-${scanId}/scan-${scanId}-evidence.bundle.json`)

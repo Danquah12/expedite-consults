@@ -6,11 +6,13 @@ import type { SASTFinding } from "@/types/sast";
 type Props = { finding: SASTFinding };
 
 const FW_COLORS: Record<string, string> = {
-  "PCI DSS":      "#46a36e",
-  "NIST 800-53":  "#8b4528",
-  "ISO 27001":    "#8b4528",
-  "CIS Controls": "#e2853b",
-  "OWASP Top 10": "#e2853b",
+  "PCI DSS":          "#46a36e",
+  "NIST 800-53":      "#8b4528",
+  "ISO 27001":        "#8b4528",
+  "CIS Controls":     "#e2853b",
+  "OWASP Top 10":     "#e2853b",
+  "OWASP LLM Top 10": "#c084fc",
+  "NIST AI RMF":      "#38bdf8",
 };
 
 // Map XTRIKE XQL queries based on finding ID

@@ -88,6 +88,8 @@ export function detectAvailableWorkerToolchains(forceRefresh = false): Record<st
     Python: probeBinary("python", ["--version"]),
     "C#": probeBinary("dotnet", ["--version"]),
     PHP: probeBinary("php", ["-v"]),
+    Rust: probeBinary("rustc", ["--version"]),
+    Swift: probeBinary("swiftc", ["--version"]),
   };
   return cachedToolchains;
 }

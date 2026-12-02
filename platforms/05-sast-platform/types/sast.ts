@@ -26,7 +26,14 @@ export type AttackPathStep = {
 };
 
 export type ComplianceRef = {
-  framework: "PCI DSS" | "NIST 800-53" | "ISO 27001" | "CIS Controls" | "OWASP Top 10";
+  framework:
+    | "PCI DSS"
+    | "NIST 800-53"
+    | "ISO 27001"
+    | "CIS Controls"
+    | "OWASP Top 10"
+    | "OWASP LLM Top 10"
+    | "NIST AI RMF";
   reference: string;
   description: string;
 };

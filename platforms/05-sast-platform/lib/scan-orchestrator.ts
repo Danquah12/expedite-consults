@@ -1073,6 +1073,7 @@ export async function runScanAssessmentPipeline(
     syntheticFallbackUsed,
     dastRequired: false,
     dastExecuted,
+    dastStatus,
     runtimeRequired: false,
     runtimeJobsExecuted,
     scopeAuthorized: true,

@@ -11,6 +11,7 @@ fleet on Vercel, XTRIKE dispatches equivalent toolchains inside ephemeral
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Event
 
 WORKER_ID = os.environ.get("XTRIKE_WORKER_ID", f"xtrike-daemon-{os.getpid()}")
 PORT = int(os.environ.get("PORT", "8080"))
@@ -25,6 +27,9 @@ API_BASE = os.environ.get("XTRIKE_API_BASE", "").rstrip("/")
 WORKER_SECRET = os.environ.get("XTRIKE_WORKER_SECRET", "")
 
 STARTED_AT = time.time()
+shutdown_event = Event()
+signal.signal(signal.SIGTERM, lambda *_args: shutdown_event.set())
+signal.signal(signal.SIGINT, lambda *_args: shutdown_event.set())
 
 
 def detect_toolchains():
@@ -37,6 +42,12 @@ def detect_toolchains():
         "php",
         "ruby",
         "gcc",
+        "dotnet",
+        "rustc",
+        "cargo",
+        "swiftc",
+        "codeql",
+        "joern-scan",
         "semgrep",
         "checkov",
         "gitleaks",
@@ -45,6 +56,7 @@ def detect_toolchains():
         "syft",
         "grype",
         "trivy",
+        "nmap",
     ]
     return {name: shutil.which(name) is not None for name in bins}
 
@@ -77,7 +89,7 @@ class HealthHandler(BaseHTTPRequestHandler):
 def poll_loop():
     if not (API_BASE and WORKER_SECRET):
         return
-    while True:
+    while not shutdown_event.is_set():
         try:
             req = urllib.request.Request(
                 f"{API_BASE}/api/scan/jobs?status=QUEUED",
@@ -87,6 +99,8 @@ def poll_loop():
                 data = json.loads(resp.read().decode("utf-8"))
             jobs = data.get("jobs") or []
             for job in jobs[:1]:
+                if shutdown_event.is_set():
+                    break
                 job_id = job.get("jobId")
                 if not job_id:
                     continue
@@ -103,7 +117,7 @@ def poll_loop():
                     sresp.read()
         except Exception as exc:
             print(f"[worker-poll] {exc}", file=sys.stderr, flush=True)
-        time.sleep(5)
+        shutdown_event.wait(5.0)
 
 
 def main():
@@ -111,6 +125,7 @@ def main():
         t = threading.Thread(target=poll_loop, daemon=True)
         t.start()
     server = HTTPServer(("0.0.0.0", PORT), HealthHandler)
+    threading.Thread(target=lambda: (shutdown_event.wait(), server.shutdown()), daemon=True).start()
     print(f"XTRIKE worker daemon {WORKER_ID} listening on :{PORT}", flush=True)
     server.serve_forever()
 

@@ -133,6 +133,47 @@ export const ENTERPRISE_SAST_RULES: EnterpriseRuleSpec[] = [
     ],
   },
   {
+    id: "RULE-AI-077",
+    cwe: "CWE-77",
+    cweName: "Improper Neutralization of Special Elements used in a Command (AI Agent Tool / Prompt Injection)",
+    title: "Unvalidated LLM Model Output Passed Into Shell / Dynamic Tool Execution",
+    severity: "Critical",
+    cvss: 9.3,
+    epss: 0.34,
+    mitre: "T1059 / AML.T0051",
+    owasp: "LLM02:2025 / LLM08:2025",
+    owaspCategory: "AI security",
+    validatorPriority: 2,
+    validatorName: "AiAgentToolBoundaryValidator",
+    checkmarxQuery: "XTRIKE-XQL/Critical/LLM_Excessive_Agency_Command_Exec",
+    ibmRuleId: "IBM-APPSCAN-AI-PROMPT-EXEC-077",
+    fortifyKingdom: "Input Validation and Representation",
+    fortifyAnalyzer: "Semantic",
+    sinkPattern: /(?:(?:exec|execSync|os\.system|subprocess\.run|subprocess\.Popen|eval)\s*\([^)]*(?:llmOutput|modelResponse|assistantReply|agentPlan|completion|choices\[0\])|(?:llmOutput|modelResponse|assistantReply|agentPlan|completion)\s*(?:\)|;|\r?\n).*?(?:child_process\.exec|os\.system|subprocess\.run\([^)]*shell\s*=\s*True|eval\s*\())/i,
+    sourceHints: /(?:llmOutput|modelResponse|assistantReply|agentPlan|completion|choices\[0\]|prompt|userPrompt)/i,
+    sanitizerPattern: /(?:ALLOWED_TOOLS|validateToolCallSchema|zodSchema\.parse|shell\s*=\s*False|execFile\s*\()/i,
+    defaultSource: "Untrusted LLM / Agent Completion Output",
+    defaultSink: "Unconstrained Shell or Dynamic Interpreter Tool Sink",
+    privilegeGain: "Indirect Prompt Injection escalating from LLM text generation into host command/code execution",
+    executiveSummary: "LLM completion or agent plan output flows directly into an OS shell or dynamic evaluator without strict tool-schema and argument allowlist validation.",
+    businessImpact: "Adversarial prompt payloads embedded in documents or web pages can hijack the AI agent to run arbitrary commands or exfiltrate credentials.",
+    rootCause: "Executing model-emitted commands directly instead of routing through an explicit schema-validated tool dispatcher with fixed executable arguments.",
+    compliance: [
+      { framework: "OWASP LLM Top 10", reference: "LLM01 / LLM06", description: "Prompt Injection & Excessive Agency" },
+      { framework: "NIST AI RMF", reference: "MANAGE 2.2", description: "Constrain AI system tool invocation boundaries" },
+    ],
+    remediation: [
+      {
+        platform: "Node.js",
+        explanation: "Validate LLM tool arguments with an allowlist schema and execute fixed non-shell handlers.",
+        code: `const parsed = ToolCallSchema.parse(JSON.parse(modelResponse));\nif (!ALLOWED_TOOLS.has(parsed.tool)) throw new Error("Blocked unallowlisted AI tool");`,
+      },
+    ],
+    validationSteps: [
+      "Verify prompt injection strings attempting tool escalation fail closed outside explicit tool allowlists.",
+    ],
+  },
+  {
     id: "RULE-CMDI-078",
     cwe: "CWE-78",
     cweName: "Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
@@ -149,8 +190,8 @@ export const ENTERPRISE_SAST_RULES: EnterpriseRuleSpec[] = [
     ibmRuleId: "IBM-APPSCAN-CMDI-TAINT-002",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:os\.system\s*\(|subprocess\.(?:Popen|call|run|check_output)\s*\([^)]*shell\s*=\s*True|child_process\.(?:exec|execSync)\s*\(|(?:^|[^A-Za-z0-9_.]|\b[A-Za-z_][A-Za-z0-9_]*\.)exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\r\n]*["']\s*\+|\b(?:cmd|command|shellCmd|req|request)\b)|Runtime\.getRuntime\(\)\.exec\s*\(|ProcessBuilder\s*\(|Process\.Start\s*\(|new\s+ProcessStartInfo\s*\(|exec\.Command(?:Context)?\s*\(\s*(?:ctx\s*,\s*)?["'](?:sh|bash|\/bin\/sh|\/bin\/bash|cmd|cmd\.exe|powershell)["']|shell_exec\s*\(|passthru\s*\(|system\s*\(\s*\$)/i,
-    sourceHints: /(?:getParameter|req\.query|req\.body|request\.args|request\.json|\$_GET|\$_POST|r\.URL\.Query|FormValue|getUserInput|sys\.argv|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form|string\s+diagArg)/i,
+    sinkPattern: /(?:os\.system\s*\(|subprocess\.(?:Popen|call|run|check_output)\s*\([^)]*shell\s*=\s*True|child_process\.(?:exec|execSync)\s*\(|(?:^|[^A-Za-z0-9_.]|\b[A-Za-z_][A-Za-z0-9_]*\.)exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\r\n]*["']\s*\+|\b(?:cmd|command|shellCmd|req|request)\b)|Runtime\.getRuntime\(\)\.exec\s*\(|ProcessBuilder\s*\(|Process\.Start\s*\(|new\s+ProcessStartInfo\s*\(|exec\.Command(?:Context)?\s*\(\s*(?:ctx\s*,\s*)?["'](?:sh|bash|\/bin\/sh|\/bin\/bash|cmd|cmd\.exe|powershell)["']|Command::new\s*\(\s*["'](?:sh|bash|\/bin\/sh|cmd)["']|launchPath\s*=\s*["']\/bin\/(?:ba)?sh["']|shell_exec\s*\(|passthru\s*\(|system\s*\(\s*\$)/i,
+    sourceHints: /(?:getParameter|req\.query|req\.body|request\.args|request\.json|\$_GET|\$_POST|r\.URL\.Query|FormValue|getUserInput|sys\.argv|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form|string\s+diagArg|user_input|userInput|queryParam)/i,
     sanitizerPattern: /(?:shlex\.quote|shell\s*=\s*False|execFile\s*\(|escapeshellarg|ArgumentList\.Add)/i,
     defaultSource: "User-Controlled Request Argument",
     defaultSink: "OS Shell Interpreter Execution Sink",
@@ -2096,6 +2137,10 @@ const CVSS_VECTORS_BY_CWE: Record<string, { vector: string; rationale: string }>
   "CWE-78": {
     vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
     rationale: "Network-reachable OS shell invocation with unsanitized command string; enables command execution under the application service account.",
+  },
+  "CWE-77": {
+    vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    rationale: "Untrusted LLM completion or agent plan reaches command/evaluator execution sink without schema allowlist or shell isolation.",
   },
   "CWE-94": {
     vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
@@ -4134,10 +4179,42 @@ export function scanFilesWithEnterpriseEngines(params: {
   const corrStartPerf = performance.now();
   const fileContent = new Map(files.map((f) => [f.path, f.content]));
   for (const f of findings) {
+    if (f.cwe === "CWE-77") {
+      const hasAiUntrustedFlow =
+        /(?:llmOutput|modelResponse|assistantReply|agentPlan|completion|choices\[0\])/i.test(
+          `${f.codeSnippet || ""}\n${f.source || ""}\n${f.sink || ""}`
+        );
+      if (hasAiUntrustedFlow && f.proofState === "DATAFLOW_CONFIRMED") {
+        f.interprocedural = {
+          status: "ESTABLISHED",
+          crossesFunctions: false,
+          functionChain: ["ai_agent_tool_scope"],
+          steps: [
+            {
+              file: f.file,
+              line: Math.max(1, f.line - 1),
+              text: f.source || "Untrusted LLM / Agent Completion Output",
+              kind: "source",
+            },
+            {
+              file: f.file,
+              line: f.line,
+              text: f.sink,
+              kind: "sink",
+            },
+          ],
+          pathFeasibility: {
+            status: "FEASIBLE",
+            constraints: [],
+            reason: "Intra-procedural LLM completion output reaches execution sink without allowlist/shell=False guard.",
+          },
+        };
+      }
+    }
     if (ENGINE_SUPPORTED_CWES.has(f.cwe)) {
       if (!engineLanguageForPath(f.file)) {
         const hasLocalUntrustedSource =
-          /(?:\$_(?:GET|POST|REQUEST|COOKIE)|r\.URL\.Query|params\[:|req\.(?:query|body|params)|request\.(?:args|form))/i.test(
+          /(?:\$_(?:GET|POST|REQUEST|COOKIE)|r\.URL\.Query|params\[:|req\.(?:query|body|params)|request\.(?:args|form)|(?:user_input|userInput|queryParam)\b|env::args|stdin\(\)|readLine\(|web::(?:Query|Path|Json)|axum::extract|@Query)/i.test(
             `${f.codeSnippet || ""}\n${f.source || ""}`
           );
         if (hasLocalUntrustedSource && f.proofState === "DATAFLOW_CONFIRMED") {

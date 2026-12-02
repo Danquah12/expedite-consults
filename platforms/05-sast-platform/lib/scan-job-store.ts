@@ -11,6 +11,8 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { put } from "@vercel/blob";
+import { send as sendQueueMessage } from "@vercel/queue";
 import {
   evaluateAssessmentCompletionGate,
   type ExecutionCategory,
@@ -23,6 +25,13 @@ import {
   type ScanAssessmentRequest,
   type ScanAssessmentResult,
 } from "@/lib/scan-orchestrator";
+import {
+  getScanJobFromPostgres,
+  isPostgresConfigured,
+  listScanJobsFromPostgres,
+  recordQueueEventInPostgres,
+  upsertScanJobInPostgres,
+} from "@/lib/postgres-store";
 
 export type PersistentJobStatus =
   | "QUEUED"
@@ -68,8 +77,9 @@ export interface PersistentScanJob {
   completedAtIso?: string;
   status: PersistentJobStatus;
   executionCategory: ExecutionCategory;
-  persistenceMode: "vercel-blob" | "filesystem-tmp";
+  persistenceMode: "neon-postgres+vercel-blob" | "neon-postgres" | "vercel-blob" | "filesystem-tmp";
   blobUrl?: string;
+  queueMessageId?: string;
   request: ScanAssessmentRequest;
   attempts: number;
   checkpoints: ScanJobCheckpoint[];
@@ -139,35 +149,80 @@ function deduplicateFindings(existing: SASTFinding[], incoming: SASTFinding[]): 
   return Array.from(seen.values());
 }
 
+function determinePersistenceMode(): PersistentScanJob["persistenceMode"] {
+  const hasPg = isPostgresConfigured();
+  const hasBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+  if (hasPg && hasBlob) return "neon-postgres+vercel-blob";
+  if (hasPg) return "neon-postgres";
+  if (hasBlob) return "vercel-blob";
+  return "filesystem-tmp";
+}
+
 async function mirrorJobToVercelBlobIfConfigured(job: PersistentScanJob): Promise<string | undefined> {
   const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
   if (!token) return undefined;
   try {
-    const res = await fetch(`https://blob.vercel-storage.com/xtrike-jobs/${encodeURIComponent(job.jobId)}.json`, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "x-api-version": "7",
-        "x-content-type": "application/json",
-      },
-      body: JSON.stringify(job),
+    const blob = await put(`xtrike-jobs/${encodeURIComponent(job.jobId)}.json`, JSON.stringify(job), {
+      access: "private",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: "application/json",
     });
-    if (!res.ok) return undefined;
-    const json = (await res.json()) as { url?: string };
-    return typeof json.url === "string" ? json.url : undefined;
+    return blob?.url;
   } catch {
     return undefined;
   }
 }
 
-export function saveScanJob(job: PersistentScanJob): void {
+export async function publishScanJobStepToQueue(job: PersistentScanJob): Promise<string | undefined> {
+  if (!(process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN)) return undefined;
+  try {
+    const res = await sendQueueMessage(
+      "xtrike-scans",
+      {
+        jobId: job.jobId,
+        action: "step",
+        batchLimit: job.progress.batchLimit,
+        cursorOffset: job.progress.cursorOffset,
+      },
+      { idempotencyKey: `${job.jobId}-b${job.progress.currentBatchNumber}-${job.progress.cursorOffset}` }
+    );
+    const messageId = res.messageId ?? undefined;
+    await recordQueueEventInPostgres({
+      jobId: job.jobId,
+      topic: "xtrike-scans",
+      messageId,
+      status: "PUBLISHED",
+      detail: `Batch offset=${job.progress.cursorOffset}`,
+    });
+    return messageId;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveScanJobLocal(job: PersistentScanJob): void {
   ensureJobStoreDir();
   const fp = safeJobFilePath(job.jobId);
   fs.writeFileSync(fp, JSON.stringify(job, null, 2), "utf8");
 }
 
-export function getScanJob(jobId: string): PersistentScanJob | null {
+export async function saveScanJob(job: PersistentScanJob): Promise<void> {
+  saveScanJobLocal(job);
+  if (isPostgresConfigured()) {
+    await upsertScanJobInPostgres(job);
+  }
+}
+
+export async function getScanJob(jobId: string): Promise<PersistentScanJob | null> {
   try {
+    if (isPostgresConfigured()) {
+      const fromPg = await getScanJobFromPostgres(jobId);
+      if (fromPg) {
+        saveScanJobLocal(fromPg);
+        return fromPg;
+      }
+    }
     ensureJobStoreDir();
     const fp = safeJobFilePath(jobId);
     if (!fs.existsSync(fp)) return null;
@@ -178,7 +233,13 @@ export function getScanJob(jobId: string): PersistentScanJob | null {
   }
 }
 
-export function listScanJobs(limit = 30): PersistentScanJob[] {
+export async function listScanJobs(limit = 30): Promise<PersistentScanJob[]> {
+  if (isPostgresConfigured()) {
+    const pgJobs = await listScanJobsFromPostgres(limit);
+    if (pgJobs && pgJobs.length > 0) {
+      return pgJobs;
+    }
+  }
   ensureJobStoreDir();
   const files = fs
     .readdirSync(JOB_STORE_DIR)
@@ -198,7 +259,7 @@ export function listScanJobs(limit = 30): PersistentScanJob[] {
     .slice(0, limit);
 }
 
-export function enqueueScanJob(request: ScanAssessmentRequest): PersistentScanJob {
+export async function enqueueScanJob(request: ScanAssessmentRequest): Promise<PersistentScanJob> {
   const nowIso = new Date().toISOString();
   const jobId = `JOB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const executionCategory = normalizeExecutionCategory({
@@ -228,7 +289,7 @@ export function enqueueScanJob(request: ScanAssessmentRequest): PersistentScanJo
     updatedAtIso: nowIso,
     status: "QUEUED",
     executionCategory,
-    persistenceMode: process.env.BLOB_READ_WRITE_TOKEN ? "vercel-blob" : "filesystem-tmp",
+    persistenceMode: determinePersistenceMode(),
     request: cleanRequest,
     attempts: 0,
     progress: {
@@ -255,12 +316,12 @@ export function enqueueScanJob(request: ScanAssessmentRequest): PersistentScanJo
       },
     ],
   };
-  saveScanJob(job);
+  await saveScanJob(job);
   return job;
 }
 
-export function pauseScanJob(jobId: string): PersistentScanJob | null {
-  const job = getScanJob(jobId);
+export async function pauseScanJob(jobId: string): Promise<PersistentScanJob | null> {
+  const job = await getScanJob(jobId);
   if (!job) return null;
   if (job.status === "QUEUED" || job.status === "RUNNING") {
     const nowIso = new Date().toISOString();
@@ -272,13 +333,13 @@ export function pauseScanJob(jobId: string): PersistentScanJob | null {
       timestampIso: nowIso,
       detail: `Paused by operator at cursorOffset=${job.progress.cursorOffset} (${job.progress.filesAnalyzed}/${job.progress.filesEligible || "?"} analyzed).`,
     });
-    saveScanJob(job);
+    await saveScanJob(job);
   }
   return job;
 }
 
-export function resumeScanJob(jobId: string): PersistentScanJob | null {
-  const job = getScanJob(jobId);
+export async function resumeScanJob(jobId: string): Promise<PersistentScanJob | null> {
+  const job = await getScanJob(jobId);
   if (!job) return null;
   if (job.status === "PAUSED") {
     const nowIso = new Date().toISOString();
@@ -290,13 +351,13 @@ export function resumeScanJob(jobId: string): PersistentScanJob | null {
       timestampIso: nowIso,
       detail: `Resumed from cursorOffset=${job.progress.cursorOffset}.`,
     });
-    saveScanJob(job);
+    await saveScanJob(job);
   }
   return job;
 }
 
-export function cancelScanJob(jobId: string): PersistentScanJob | null {
-  const job = getScanJob(jobId);
+export async function cancelScanJob(jobId: string): Promise<PersistentScanJob | null> {
+  const job = await getScanJob(jobId);
   if (!job) return null;
   if (!isTerminalStatus(job.status)) {
     const nowIso = new Date().toISOString();
@@ -309,7 +370,7 @@ export function cancelScanJob(jobId: string): PersistentScanJob | null {
       timestampIso: nowIso,
       detail: "Job cancelled by operator.",
     });
-    saveScanJob(job);
+    await saveScanJob(job);
   }
   return job;
 }
@@ -326,7 +387,7 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
   if (existingPromise) return existingPromise;
 
   const work = (async (): Promise<PersistentScanJob> => {
-    const job = getScanJob(jobId);
+    const job = await getScanJob(jobId);
     if (!job) throw new Error(`Scan job '${jobId}' not found.`);
     if (job.status === "CANCELLED" || job.status === "PAUSED") return job;
     if (isTerminalStatus(job.status) && (job.progress?.filesPending ?? 0) === 0) {
@@ -344,6 +405,7 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
     job.status = "RUNNING";
     job.startedAtIso = startIso;
     job.updatedAtIso = new Date().toISOString();
+    job.persistenceMode = determinePersistenceMode();
     job.attempts += 1;
     job.progress = {
       ...job.progress,
@@ -359,7 +421,7 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
       timestampIso: job.updatedAtIso,
       detail: `Started batch #${job.progress.currentBatchNumber} (cursorOffset=${cursorOffset}, batchLimit=${effectiveBatchLimit || "full"}).`,
     });
-    saveScanJob(job);
+    await saveScanJob(job);
 
     try {
       const batchResult = await runScanAssessmentPipeline({
@@ -377,7 +439,7 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
           (job.executionCategory === "RAPID_SECURITY_SCAN" ? 25000 : 210000),
       });
 
-      const refreshed = getScanJob(jobId);
+      const refreshed = await getScanJob(jobId);
       if (refreshed?.status === "CANCELLED" || refreshed?.status === "PAUSED") {
         return refreshed;
       }
@@ -543,11 +605,11 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
         const mirroredUrl = await mirrorJobToVercelBlobIfConfigured(job);
         if (mirroredUrl) {
           job.blobUrl = mirroredUrl;
-          job.persistenceMode = "vercel-blob";
+          job.persistenceMode = determinePersistenceMode();
         }
       }
 
-      saveScanJob(job);
+      await saveScanJob(job);
       return job;
     } catch (err: any) {
       const failIso = new Date().toISOString();
@@ -561,7 +623,7 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
         timestampIso: failIso,
         detail: job.error || "Unknown failure",
       });
-      saveScanJob(job);
+      await saveScanJob(job);
       return job;
     } finally {
       runningJobs.delete(jobId);
@@ -581,9 +643,14 @@ export async function createAndStartScanJob(
   request: ScanAssessmentRequest,
   awaitCompletion = false
 ): Promise<PersistentScanJob> {
-  const job = enqueueScanJob(request);
+  const job = await enqueueScanJob(request);
   if (awaitCompletion) {
     return executeScanJob(job.jobId);
+  }
+  const msgId = await publishScanJobStepToQueue(job);
+  if (msgId) {
+    job.queueMessageId = msgId;
+    await saveScanJob(job);
   }
   return job;
 }

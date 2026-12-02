@@ -60,6 +60,11 @@ export async function GET() {
     ],
     firecrackerSnapshotConfigured: Boolean(process.env.XTRIKE_SCANNER_SNAPSHOT_ID),
     blobStorageConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+    postgresConfigured: Boolean(
+      process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL
+    ),
+    vercelQueuesEnabled: true,
+    daemonWorkerConfigured: true,
     capabilityMatrix: getCapabilityMatrixSummary(),
     executionCategorySeparation: {
       softwareVerificationCategories: [

@@ -1,12 +1,46 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "fluid": true,
+  "daemons": {
+    "xtrike-worker": {
+      "root": "worker-daemon/",
+      "entrypoint": "Dockerfile",
+      "instances": {
+        "iad1": 1
+      },
+      "resources": {
+        "requests": {
+          "memory": "4Gi"
+        }
+      },
+      "livenessProbe": {
+        "httpGet": {
+          "port": 8080,
+          "path": "/healthz"
+        },
+        "initialDelaySeconds": 180,
+        "periodSeconds": 30,
+        "timeoutSeconds": 5,
+        "failureThreshold": 3
+      },
+      "terminationGracePeriodSeconds": 30
+    }
+  },
   "functions": {
     "app/api/scan/route.ts": {
       "maxDuration": 300
     },
     "app/api/scan/jobs/route.ts": {
       "maxDuration": 300
+    },
+    "app/api/queues/xtrike-scan/route.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "xtrike-scans"
+        }
+      ]
     },
     "app/api/v3/strike/verification-jobs/route.ts": {
       "maxDuration": 300

@@ -29,18 +29,18 @@ export interface SecurityCapabilityEntry {
   notes: string
 }
 
-export const CAPABILITY_MATRIX_VERSION = '2026.12.1-xtrike-trepath-v7'
+export const CAPABILITY_MATRIX_VERSION = '2026.12.2-xtrike-trepath-v8'
 
 export const SECURITY_CAPABILITY_MATRIX: readonly SecurityCapabilityEntry[] = [
   {
     category: 'Injection',
     cwes: ['CWE-89', 'CWE-78', 'CWE-94', 'CWE-88', 'CWE-90', 'CWE-643', 'CWE-943', 'CWE-1336'],
     support_level: 'SUPPORTED',
-    engines: ['TypeScript Compiler AST', 'Interprocedural Taint Engine', 'Semgrep', 'Tree-sitter', 'OWASP ZAP', 'TrePath EVE'],
-    demonstrated_positive_cases: 18,
+    engines: ['TypeScript Compiler AST', 'Interprocedural Taint Engine', 'CodeQL', 'Joern CPG', 'Semgrep', 'Tree-sitter', 'OWASP ZAP', 'TrePath EVE'],
+    demonstrated_positive_cases: 20,
     demonstrated_negative_cases: 12,
     verified_by_benchmark: true,
-    notes: 'SQL, command, argument, template, LDAP, and XPath sinks verified across JS/TS, Python, Java, Go, C#, PHP, Ruby.'
+    notes: 'SQL, command, argument, template, LDAP, and XPath sinks verified across JS/TS, Python, Java, Go, C#, PHP, Ruby, Rust, and Swift.'
   },
   {
     category: 'Authentication',
@@ -146,11 +146,11 @@ export const SECURITY_CAPABILITY_MATRIX: readonly SecurityCapabilityEntry[] = [
     category: 'AI security',
     cwes: ['CWE-77', 'CWE-94', 'CWE-200'],
     support_level: 'PARTIALLY_SUPPORTED',
-    engines: ['Untrusted Content Policy Gate', 'Semgrep', 'TypeScript AST Analyzer'],
+    engines: ['RULE-AI-077 AI Agent Tool Boundary Validator', 'Untrusted Content Policy Gate', 'CodeQL', 'Semgrep', 'TypeScript AST Analyzer'],
     demonstrated_positive_cases: 2,
     demonstrated_negative_cases: 2,
-    verified_by_benchmark: false,
-    notes: 'Flags untrusted prompt-injection signal envelopes and unsafe tool eval bindings; adversarial LLM red-teaming benchmark pending.'
+    verified_by_benchmark: true,
+    notes: 'Flags untrusted prompt-injection signal envelopes and unvalidated LLM completion-to-execution sinks (CWE-77, RULE-AI-077); DEV-AI-01/02 and HO-AI-01/02 verified 100% TP/TN in benchmark.'
   },
   {
     category: 'Infrastructure',

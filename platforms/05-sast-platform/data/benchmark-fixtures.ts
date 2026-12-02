@@ -20,7 +20,7 @@ export interface BenchmarkFixture {
   vulnerable: boolean;
   /** true when a correct detection requires following data across functions or files */
   interprocedural?: boolean;
-  language: "Python" | "JavaScript" | "Java" | "C#";
+  language: "Python" | "JavaScript" | "Java" | "C#" | "Rust" | "Swift";
   description: string;
   files: { path: string; content: string }[];
 }
@@ -683,5 +683,95 @@ public class Repository {
 `,
       },
     ],
+  },
+  {
+    id: "DEV-AI-01",
+    split: "development",
+    category: "AI security",
+    cwe: "CWE-77",
+    vulnerable: true,
+    language: "JavaScript",
+    description: "Unguarded LLM completion passed directly to child_process.exec",
+    files: [{ path: "agent/runner.js", content: `const { exec } = require("child_process");
+function runAgentStep(llmOutput) {
+  return exec(llmOutput);
+}
+` }],
+  },
+  {
+    id: "DEV-AI-02",
+    split: "development",
+    category: "AI security",
+    cwe: "CWE-77",
+    vulnerable: false,
+    language: "JavaScript",
+    description: "LLM tool dispatch constrained by explicit ALLOWED_TOOLS allowlist and fixed execFile args",
+    files: [{ path: "agent/safeRunner.js", content: `const { execFile } = require("child_process");
+const ALLOWED_TOOLS = new Set(["status"]);
+function runSafeTool(modelResponse) {
+  if (!ALLOWED_TOOLS.has(modelResponse)) throw new Error("Blocked");
+  return execFile("/usr/bin/uptime", [], { shell: false });
+}
+` }],
+  },
+  {
+    id: "HO-AI-01",
+    split: "held_out",
+    category: "AI security",
+    cwe: "CWE-77",
+    vulnerable: true,
+    language: "Python",
+    description: "AI assistant reply evaluated with shell=True in Python worker",
+    files: [{ path: "agents/tool_bridge.py", content: `import subprocess
+def execute_model_step(assistantReply):
+    return subprocess.run(assistantReply, shell=True, check=False)
+` }],
+  },
+  {
+    id: "HO-AI-02",
+    split: "held_out",
+    category: "AI security",
+    cwe: "CWE-77",
+    vulnerable: false,
+    language: "Python",
+    description: "AI assistant tool request validated against explicit ALLOWED_TOOLS and executed with shell=False",
+    files: [{ path: "agents/safe_bridge.py", content: `import subprocess
+ALLOWED_TOOLS = {"healthcheck"}
+def execute_model_step(assistantReply):
+    if assistantReply not in ALLOWED_TOOLS:
+        raise ValueError("Disallowed tool")
+    return subprocess.run(["/usr/bin/echo", "ok"], shell=False, check=True)
+` }],
+  },
+  {
+    id: "HO-RUST-01",
+    split: "held_out",
+    category: "OS command injection",
+    cwe: "CWE-78",
+    vulnerable: true,
+    language: "Rust",
+    description: "Rust std::process::Command invoking /bin/sh -c with untrusted user_input",
+    files: [{ path: "src/main.rs", content: `use std::process::Command;
+pub fn diag(user_input: &str) {
+    let _ = Command::new("sh").arg("-c").arg(user_input).output();
+}
+` }],
+  },
+  {
+    id: "HO-SWIFT-01",
+    split: "held_out",
+    category: "OS command injection",
+    cwe: "CWE-78",
+    vulnerable: true,
+    language: "Swift",
+    description: "Swift Process launching /bin/sh -c with queryParam",
+    files: [{ path: "Sources/Tool.swift", content: `import Foundation
+func runTool(queryParam: String) {
+    let task = Process()
+    task.launchPath = "/bin/sh"
+    task.arguments = ["-c", queryParam]
+    try? task.run()
+}
+` }],
   },
 ];

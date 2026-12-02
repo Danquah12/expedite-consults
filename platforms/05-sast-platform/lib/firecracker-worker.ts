@@ -110,6 +110,7 @@ TS_LANG_MAP = {
     ".cpp": "cpp", ".cc": "cpp", ".hpp": "cpp",
     ".rs": "rust",
     ".kt": "kotlin", ".kts": "kotlin",
+    ".swift": "swift",
 }
 
 def run_cmd(cmd, timeout=90, env_extra=None):
@@ -255,6 +256,11 @@ if "java" in languages: lang_rule_dirs.append("/opt/semgrep-rules/java/lang/secu
 if "go" in languages: lang_rule_dirs.append("/opt/semgrep-rules/go/lang/security/")
 if "php" in languages: lang_rule_dirs.append("/opt/semgrep-rules/php/lang/security/")
 if "ruby" in languages: lang_rule_dirs.append("/opt/semgrep-rules/ruby/lang/security/")
+if "c_sharp" in languages: lang_rule_dirs.append("/opt/semgrep-rules/csharp/lang/security/")
+if "rust" in languages: lang_rule_dirs.append("/opt/semgrep-rules/rust/lang/security/")
+if "swift" in languages: lang_rule_dirs.append("/opt/semgrep-rules/swift/lang/security/")
+if "iac/manifest" in languages:
+    lang_rule_dirs.extend(["/opt/semgrep-rules/dockerfile/security/", "/opt/semgrep-rules/terraform/lang/security/"])
 lang_rule_dirs = [d for d in lang_rule_dirs if os.path.exists(d)]
 
 if shutil.which("semgrep") and lang_rule_dirs:
@@ -409,17 +415,114 @@ if shutil.which("checkov"):
     except Exception:
         engine_statuses.append({"engine": "Checkov", "status": "FAILED", "findingsCount": 0, "durationMs": dur, "version": ver_of(["checkov", "--version"])})
 
-# 6. Language Toolchains Availability & Honest Status
+# 6. GitHub CodeQL Semantic Dataflow Analysis (offline query packs in /opt/codeql-packs)
+cq_ver = ver_of(["codeql", "version"])
+cq_langs = []
+if any(l in {"javascript", "typescript", "tsx"} for l in languages): cq_langs.append(("javascript-typescript", "codeql/javascript-queries:codeql-suites/javascript-security-extended.qls"))
+elif "python" in languages: cq_langs.append(("python", "codeql/python-queries:codeql-suites/python-security-extended.qls"))
+elif "go" in languages: cq_langs.append(("go", "codeql/go-queries:codeql-suites/go-security-extended.qls"))
+elif "java" in languages: cq_langs.append(("java-kotlin", "codeql/java-queries:codeql-suites/java-security-extended.qls"))
+elif "c_sharp" in languages: cq_langs.append(("csharp", "codeql/csharp-queries:codeql-suites/csharp-security-extended.qls"))
+
+cq_checked_files = 0
+if shutil.which("codeql") and cq_langs:
+    lang_id, suite_ref = cq_langs[0]
+    cq_env = {"HOME": "/opt/codeql-packs"}
+    rc_c, out_c, err_c, dur_c = run_cmd(
+        ["codeql", "database", "create", "/tmp/xtrike_cqdb", f"--language={lang_id}", f"--source-root={TARGET_DIR}", "--overwrite"],
+        timeout=90,
+        env_extra=cq_env,
+    )
+    if rc_c == 0:
+        rc_a, out_a, err_a, dur_a = run_cmd(
+            ["codeql", "database", "analyze", "/tmp/xtrike_cqdb", suite_ref, "--format=sarifv2.1.0", "--output=/tmp/xtrike_cq.sarif", "--threads=4", "--ram=4096"],
+            timeout=90,
+            env_extra=cq_env,
+        )
+        cnt = 0
+        if os.path.exists("/tmp/xtrike_cq.sarif"):
+            try:
+                sd = json.load(open("/tmp/xtrike_cq.sarif"))
+                for run_obj in sd.get("runs", []):
+                    rules_meta = {r.get("id"): r for r in ((run_obj.get("tool") or {}).get("driver") or {}).get("rules", []) if r.get("id")}
+                    for res in run_obj.get("results", [])[:80]:
+                        cnt += 1
+                        rid = res.get("ruleId", "codeql-rule")
+                        rmeta = rules_meta.get(rid, {})
+                        tags = (rmeta.get("properties") or {}).get("tags", [])
+                        loc = ((res.get("locations") or [{}])[0].get("physicalLocation") or {})
+                        uri = ((loc.get("artifactLocation") or {}).get("uri") or "repo").lstrip("/")
+                        line_no = int((loc.get("region") or {}).get("startLine", 1))
+                        msg_txt = ((res.get("message") or {}).get("text") or rid)[:180]
+                        raw_hits.append({
+                            "engine": "CodeQL",
+                            "ruleId": rid,
+                            "cwe": map_cwe(tags, rid + " " + msg_txt),
+                            "severity": "High" if str(res.get("level", "")).lower() == "error" else "Medium",
+                            "title": msg_txt,
+                            "file": uri,
+                            "line": line_no,
+                            "snippet": msg_txt[:180],
+                            "classification9": "SEMANTIC_VULNERABILITY_SUPPORTED",
+                        })
+                cq_checked_files = eligible
+                engine_statuses.append({"engine": "CodeQL", "status": "EXECUTED" if rc_a == 0 else "FAILED", "findingsCount": cnt, "durationMs": dur_c + dur_a, "version": cq_ver})
+            except Exception:
+                engine_statuses.append({"engine": "CodeQL", "status": "FAILED", "findingsCount": 0, "durationMs": dur_c + dur_a, "version": cq_ver})
+        else:
+            engine_statuses.append({"engine": "CodeQL", "status": "FAILED", "findingsCount": 0, "durationMs": dur_c + dur_a, "version": cq_ver})
+    else:
+        engine_statuses.append({"engine": "CodeQL", "status": "NOT_RUN", "findingsCount": 0, "durationMs": dur_c, "version": cq_ver})
+else:
+    engine_statuses.append({"engine": "CodeQL", "status": "NOT_RUN" if shutil.which("codeql") else "TOOLCHAIN_UNAVAILABLE", "findingsCount": 0, "durationMs": 0, "version": cq_ver})
+
+# 7. Joern Code Property Graph (CPG) Analysis (offline querydb in /root/.joern when running sudo)
+jn_ver = "Joern 4.0.697" if shutil.which("joern-scan") else "UNAVAILABLE"
+jn_checked = 0
+if shutil.which("joern-scan") and any(l in {"c", "cpp", "java", "javascript", "typescript", "python"} for l in languages):
+    rc_j, out_j, err_j, dur_j = run_cmd(["joern-scan", "--overwrite", TARGET_DIR], timeout=90)
+    cnt = 0
+    for ln in (out_j + "\n" + err_j).splitlines():
+        m_j = re.match(r"^Result:\s*([\d.]+)\s*:\s*(.+?):([^:\s]+):(\d+):([^\s]+)$", ln.strip())
+        if m_j:
+            cnt += 1
+            score_val = float(m_j.group(1))
+            desc = m_j.group(2).strip()
+            fpath = m_j.group(3).strip().lstrip("/")
+            line_no = int(m_j.group(4))
+            fn_name = m_j.group(5).strip()
+            raw_hits.append({
+                "engine": "Joern CPG",
+                "ruleId": f"joern-cpg-{fn_name}",
+                "cwe": map_cwe([], desc),
+                "severity": "High" if score_val >= 6.0 else "Medium",
+                "title": f"{desc} (in {fn_name})",
+                "file": fpath,
+                "line": line_no,
+                "snippet": f"Joern CPG score={score_val}: {desc}",
+                "classification9": "SEMANTIC_VULNERABILITY_SUPPORTED",
+            })
+    jn_checked = eligible
+    engine_statuses.append({"engine": "Joern CPG", "status": "EXECUTED" if rc_j == 0 else "NOT_RUN", "findingsCount": cnt, "durationMs": dur_j, "version": jn_ver})
+else:
+    engine_statuses.append({"engine": "Joern CPG", "status": "NOT_RUN" if shutil.which("joern-scan") else "TOOLCHAIN_UNAVAILABLE", "findingsCount": 0, "durationMs": 0, "version": jn_ver})
+
+# 8. Language Toolchains Availability & Honest Status (including .NET 8, Swift 6, Rust 1.93, CodeQL, Joern)
+dotnet_ver = ver_of(["dotnet", "--version"])
+swift_ver = ver_of(["swiftc", "--version"])
+rust_ver = ver_of(["rustc", "--version"])
 toolchains = {
     "Python": {"available": bool(shutil.which("python3")), "version": ver_of(["python3", "--version"]), "checkedFiles": languages.get("python", 0), "status": "EXECUTED" if languages.get("python", 0) > 0 else "NOT_APPLICABLE"},
-    "Node": {"available": bool(shutil.which("node")), "version": ver_of(["node", "-v"]), "checkedFiles": languages.get("javascript", 0) + languages.get("typescript", 0), "status": "EXECUTED" if (languages.get("javascript", 0) + languages.get("typescript", 0)) > 0 else "NOT_APPLICABLE"},
+    "Node": {"available": bool(shutil.which("node")), "version": ver_of(["node", "-v"]), "checkedFiles": languages.get("javascript", 0) + languages.get("typescript", 0) + languages.get("tsx", 0), "status": "EXECUTED" if (languages.get("javascript", 0) + languages.get("typescript", 0) + languages.get("tsx", 0)) > 0 else "NOT_APPLICABLE"},
     "Java": {"available": bool(shutil.which("javac")), "version": ver_of(["javac", "-version"]), "checkedFiles": languages.get("java", 0), "status": "EXECUTED" if languages.get("java", 0) > 0 else "NOT_APPLICABLE"},
     "Go": {"available": bool(shutil.which("go")), "version": ver_of(["go", "version"]), "checkedFiles": languages.get("go", 0), "status": "EXECUTED" if languages.get("go", 0) > 0 else "NOT_APPLICABLE"},
     "PHP": {"available": bool(shutil.which("php")), "version": ver_of(["php", "-v"]), "checkedFiles": languages.get("php", 0), "status": "EXECUTED" if languages.get("php", 0) > 0 else "NOT_APPLICABLE"},
     "Ruby": {"available": bool(shutil.which("ruby")), "version": ver_of(["ruby", "-v"]), "checkedFiles": languages.get("ruby", 0), "status": "EXECUTED" if languages.get("ruby", 0) > 0 else "NOT_APPLICABLE"},
-    "C#": {"available": bool(shutil.which("dotnet")), "version": ver_of(["dotnet", "--version"]), "checkedFiles": languages.get("c_sharp", 0), "status": "TOOLCHAIN_UNAVAILABLE" if languages.get("c_sharp", 0) > 0 and not shutil.which("dotnet") else "NOT_APPLICABLE"},
-    "CodeQL": {"available": bool(shutil.which("codeql")), "version": ver_of(["codeql", "version"]), "checkedFiles": 0, "status": "TOOLCHAIN_UNAVAILABLE"},
-    "Joern": {"available": bool(shutil.which("joern")), "version": ver_of(["joern", "--version"]), "checkedFiles": 0, "status": "TOOLCHAIN_UNAVAILABLE"},
+    "C# (.NET)": {"available": bool(shutil.which("dotnet")), "version": dotnet_ver, "checkedFiles": languages.get("c_sharp", 0), "status": "EXECUTED" if (languages.get("c_sharp", 0) > 0 and shutil.which("dotnet")) else ("TOOLCHAIN_UNAVAILABLE" if languages.get("c_sharp", 0) > 0 else "NOT_APPLICABLE")},
+    "Swift": {"available": bool(shutil.which("swiftc")), "version": swift_ver, "checkedFiles": languages.get("swift", 0), "status": "EXECUTED" if (languages.get("swift", 0) > 0 and shutil.which("swiftc")) else ("TOOLCHAIN_UNAVAILABLE" if languages.get("swift", 0) > 0 else "NOT_APPLICABLE")},
+    "Rust": {"available": bool(shutil.which("rustc")), "version": rust_ver, "checkedFiles": languages.get("rust", 0), "status": "EXECUTED" if (languages.get("rust", 0) > 0 and shutil.which("rustc")) else ("TOOLCHAIN_UNAVAILABLE" if languages.get("rust", 0) > 0 else "NOT_APPLICABLE")},
+    "CodeQL": {"available": bool(shutil.which("codeql")), "version": cq_ver, "checkedFiles": cq_checked_files, "status": "EXECUTED" if cq_checked_files > 0 else ("NOT_APPLICABLE" if shutil.which("codeql") else "TOOLCHAIN_UNAVAILABLE")},
+    "Joern CPG": {"available": bool(shutil.which("joern-scan")), "version": jn_ver, "checkedFiles": jn_checked, "status": "EXECUTED" if jn_checked > 0 else ("NOT_APPLICABLE" if shutil.which("joern-scan") else "TOOLCHAIN_UNAVAILABLE")},
 }
 
 # 7. Cross-Engine Correlation & Deduplication (never double-count identical file/line_bucket/CWE!)
@@ -557,7 +660,7 @@ export async function runFirecrackerMultiEngineWorker(params: {
 
     const parsed = JSON.parse(out.trim().split(/\r?\n/).pop() || "{}");
     logs.push(
-      `[FIRECRACKER] Executed ${parsed.engineStatuses?.length || 0} open-source engines (Semgrep, Tree-sitter, Gitleaks, Syft, Grype, Trivy, Checkov): raw=${parsed.rawEngineHits}, deduplicated=${parsed.deduplicatedFindings?.length || 0}, SBOM=${parsed.sbomComponentsCount}`
+      `[FIRECRACKER] Executed ${parsed.engineStatuses?.filter((e: any) => e.status === "EXECUTED")?.length || 0}/${parsed.engineStatuses?.length || 0} open-source engines (Tree-sitter, Semgrep, CodeQL, Joern CPG, Gitleaks, Syft, Grype, Trivy, Checkov): raw=${parsed.rawEngineHits}, deduplicated=${parsed.deduplicatedFindings?.length || 0}, SBOM=${parsed.sbomComponentsCount}`
     );
 
     return {

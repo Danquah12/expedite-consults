@@ -200,6 +200,7 @@ export function evaluateAssessmentCompletionGate(input: {
   syntheticFallbackUsed: boolean;
   dastRequired?: boolean;
   dastExecuted?: boolean;
+  dastStatus?: EngineExecutionStatus;
   runtimeRequired?: boolean;
   runtimeJobsExecuted?: number;
   failedEngines?: string[];
@@ -236,6 +237,15 @@ export function evaluateAssessmentCompletionGate(input: {
           completionGatePassed: true,
           completionGateFailures: [],
           acquisitionCoveragePercent: 100,
+        };
+      }
+      if (input.dastStatus === "FAILED") {
+        failures.push("AUTHORIZED_DAST target was unreachable or returned 0 successful HTTP responses.");
+        return {
+          completionStatus: "FAILED",
+          completionGatePassed: false,
+          completionGateFailures: failures,
+          acquisitionCoveragePercent: 0,
         };
       }
       failures.push("AUTHORIZED_DAST target did not execute or lacked authorization.");

@@ -1,5 +1,7 @@
 import crypto from 'node:crypto'
-import { readPrivateJson, writePrivateJson } from '../../src/blobStore.js'
+import { send as sendVercelQueue } from '@vercel/queue'
+import { isBlobConfigured, readPrivateJson, writePrivateJson } from '../../src/blobStore.js'
+import { isTrePathPostgresConfigured } from '../../src/postgresStore.js'
 
 export interface DurableScanJob {
   job_id: string
@@ -30,7 +32,12 @@ export async function GET() {
   const jobs = state.jobs || []
   return Response.json(
     {
-      durable_store: 'Vercel Private Blob (trepath-jobs/queue.json)',
+      durable_store: isTrePathPostgresConfigured() && isBlobConfigured()
+        ? 'Neon PostgreSQL + Vercel Private Blob + Vercel Queues'
+        : 'Vercel Private Blob (trepath-jobs/queue.json)',
+      postgres_connected: isTrePathPostgresConfigured(),
+      blob_connected: isBlobConfigured(),
+      vercel_queues_topic: 'trepath-active-scans',
       total_jobs: jobs.length,
       counts: {
         queued: jobs.filter(j => j.status === 'QUEUED').length,
@@ -87,7 +94,17 @@ export async function POST(request: Request) {
     }
     state.jobs = [job, ...(state.jobs || [])].slice(0, 100)
     await writePrivateJson(JOB_QUEUE_BLOB, state)
-    return Response.json({ enqueued: true, job }, { status: 201 })
+    let queueMessageId: string | null = null
+    if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN) {
+      const queued = await sendVercelQueue('trepath-active-scans', {
+        job_id: job.job_id,
+        scan_id: job.scan_id,
+        target_host: job.target_host,
+        requested_mode: job.requested_mode
+      }, { idempotencyKey: job.job_id }).catch(() => null)
+      if (queued?.messageId) queueMessageId = queued.messageId
+    }
+    return Response.json({ enqueued: true, queue_message_id: queueMessageId, job }, { status: 201 })
   }
 
   // Worker-authenticated actions: poll, complete, interrupt

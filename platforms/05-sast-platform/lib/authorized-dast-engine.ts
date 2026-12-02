@@ -361,6 +361,7 @@ export async function runAuthorizedDastAssessment(
   const validationFindings: CanonicalValidationFinding[] = [];
   const recordedHeaderIssues = new Set<string>();
   let formsDiscovered = 0;
+  let pagesSucceeded = 0;
 
   // 1. Check robots.txt and sitemap.xml for initial route discovery
   const robotsUrl = new URL("/robots.txt", baseOrigin).toString();
@@ -412,6 +413,7 @@ export async function runAuthorizedDastAssessment(
       continue;
     }
 
+    pagesSucceeded++;
     logs.push(`[DAST-CRAWL] GET ${pathLabel} -> HTTP ${pageRes.status} (${pageRes.body.length} bytes)`);
 
     // Extract additional same-origin links & forms
@@ -562,20 +564,20 @@ export async function runAuthorizedDastAssessment(
 
   const durationMs = Math.max(1, Date.now() - startMs);
   logs.push(
-    `[DAST-DONE] Crawled ${visited.size} page(s), discovered ${endpointsDiscovered.size} unique route(s), ${formsDiscovered} form(s), ${counters.http} HTTP req(s), ${findings.length} header/exposure finding(s) in ${durationMs}ms.`
+    `[DAST-DONE] Crawled ${pagesSucceeded}/${visited.size} reachable page(s), discovered ${endpointsDiscovered.size} unique route(s), ${formsDiscovered} form(s), ${counters.http} HTTP req(s), ${findings.length} header/exposure finding(s) in ${durationMs}ms.`
   );
 
   return {
-    status: visited.size > 0 ? "EXECUTED" : "FAILED",
-    executed: visited.size > 0,
+    status: pagesSucceeded > 0 ? "EXECUTED" : "FAILED",
+    executed: pagesSucceeded > 0,
     durationMs,
     httpRequestsExecuted: counters.http,
     retriesExecuted: counters.retries,
-    endpointsDiscovered: Array.from(endpointsDiscovered),
+    endpointsDiscovered: pagesSucceeded > 0 ? Array.from(endpointsDiscovered) : [],
     formsDiscovered,
     findings,
     validationFindings,
     logs,
-    failureReason: visited.size === 0 ? "Target origin unreachable during authorized crawl." : undefined,
+    failureReason: pagesSucceeded === 0 ? "Target origin unreachable during authorized crawl." : undefined,
   };
 }

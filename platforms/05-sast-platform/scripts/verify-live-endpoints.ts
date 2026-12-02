@@ -343,7 +343,7 @@ func BenchmarkTest00401(w http.ResponseWriter, r *http.Request, db *sql.DB) {
     executionLedger?: { dastStatus: string; dastExecuted: boolean; completionGatePassed: boolean; httpRequestsExecuted: number };
   };
   if (
-    unauthDastRes.status !== 200 ||
+    unauthDastRes.status !== 403 ||
     unauthDast.executionLedger?.dastStatus !== "NOT_AUTHORIZED" ||
     unauthDast.executionLedger?.dastExecuted !== false ||
     unauthDast.executionLedger?.httpRequestsExecuted !== 0

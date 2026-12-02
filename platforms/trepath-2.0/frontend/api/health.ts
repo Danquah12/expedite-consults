@@ -1,5 +1,6 @@
 import { TREPATH_BUILD_MANIFEST } from '../src/buildManifest.js'
 import { isBlobConfigured } from '../src/blobStore.js'
+import { isTrePathPostgresConfigured } from '../src/postgresStore.js'
 
 export async function GET() {
   return Response.json(
@@ -14,6 +15,8 @@ export async function GET() {
       runtime: 'vercel-fluid-compute-node',
       workstation_dependency: false,
       durable_blob_connected: isBlobConfigured(),
+      postgres_connected: isTrePathPostgresConfigured(),
+      vercel_queues_enabled: true,
       firecracker_scanner_snapshot_configured: Boolean((process.env.TREPATH_SCANNER_SNAPSHOT_ID || '').trim()),
       timestamp: new Date().toISOString()
     },

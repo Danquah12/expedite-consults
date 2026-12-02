@@ -103,6 +103,7 @@ export function inferCvss31VectorForFinding(f: Partial<SASTFinding>): string {
   const cwe = (f.cwe || "").toUpperCase();
   switch (cwe) {
     case "CWE-89":
+    case "CWE-77":
     case "CWE-78":
     case "CWE-94":
     case "CWE-502":
