@@ -57,6 +57,15 @@ import {
   type VlFlyoutBlade,
   type VlViewMode,
 } from './components/VibeLoopWorkspace';
+import {
+  DEFAULT_FEED_TUNER_PREFS,
+  FeedTunerModal,
+  FloatingMiniPlayer,
+  InVideoQuickBuyDrawer,
+  WatchTogetherModal,
+  type FeedTunerPrefs,
+  type LinkedStageProduct,
+} from './components/VibeLoopCinemaUpgrades';
 
 const CreateFlowModal = dynamic(() => import('./components/CreateFlowModal'), { ssr: false });
 const SocialVideoPublisherModal = dynamic(
@@ -353,6 +362,23 @@ export default function VibeLoopWebFeedPage() {
   const [vlView, setVlView] = useState<VlViewMode>('for_you');
   const [vlBlade, setVlBlade] = useState<VlFlyoutBlade>(null);
 
+  // 5 Zero-Clutter "Beyond TikTok" Upgrades state
+  const [stageHovered, setStageHovered] = useState(false);
+  const [stageChromeFaded, setStageChromeFaded] = useState(false);
+  const [videoBuffering, setVideoBuffering] = useState(false);
+  const [seekOverlayHint, setSeekOverlayHint] = useState<string | null>(null);
+  const [timelineHoverPct, setTimelineHoverPct] = useState<number | null>(null);
+  const [miniPlayerDismissed, setMiniPlayerDismissed] = useState(false);
+  const [bizProductLinks, setBizProductLinks] = useState<any[]>([]);
+  const [quickBuyProduct, setQuickBuyProduct] = useState<LinkedStageProduct | null>(null);
+  const [showFeedTuner, setShowFeedTuner] = useState(false);
+  const [feedTunerPrefs, setFeedTunerPrefs] = useState<FeedTunerPrefs>(DEFAULT_FEED_TUNER_PREFS);
+  const [showWatchTogether, setShowWatchTogether] = useState(false);
+  const [coWatchRoomCode, setCoWatchRoomCode] = useState<string>(() =>
+    Math.random().toString(36).slice(2, 7).toUpperCase()
+  );
+  const [coWatchSyncedBanner, setCoWatchSyncedBanner] = useState<string | null>(null);
+
   // Live Stage Video FX Studio Drawer state (1-Click Apply any Effect, AR Particle, Mirror Split, VHS HUD, Sticker, Text Overlay or Audio Voice Changer)
   const [showLiveFxDrawer, setShowLiveFxDrawer] = useState(false);
   const [liveFxCategory, setLiveFxCategory] = useState<
@@ -396,6 +422,22 @@ export default function VibeLoopWebFeedPage() {
         if (Array.isArray(parsedFeed) && parsedFeed.length > 0) {
           setVideos((prev) => (prev.length === 0 ? parsedFeed : prev));
         }
+      }
+      const savedLinksRaw = localStorage.getItem('vl_biz_product_video_links_v1');
+      if (savedLinksRaw) {
+        const parsedLinks = JSON.parse(savedLinksRaw);
+        if (Array.isArray(parsedLinks)) setBizProductLinks(parsedLinks);
+      }
+      const savedTunerRaw = localStorage.getItem('vl_feed_tuner_v1');
+      if (savedTunerRaw) {
+        const parsedTuner = JSON.parse(savedTunerRaw);
+        if (parsedTuner?.topicWeights) setFeedTunerPrefs(parsedTuner);
+      }
+      const spInit = new URLSearchParams(window.location.search);
+      const cwRoom = spInit.get('cowatch');
+      if (cwRoom) {
+        setCoWatchRoomCode(cwRoom.toUpperCase());
+        setCoWatchSyncedBanner(`👥 Watch Together Room #${cwRoom.toUpperCase()} Synced`);
       }
     } catch {}
   }, []);
@@ -594,6 +636,133 @@ export default function VibeLoopWebFeedPage() {
   const current = videos[activeIndex] || videos[0] || null;
   const nextVideo = videos.length > 1 ? videos[(activeIndex + 1) % videos.length] : null;
   activeVideoIdRef.current = current?.id || null;
+
+  // Cinema Auto-Fade: softly dim top toolbar after 3s of uninterrupted playback, restore instantly on hover/pause
+  useEffect(() => {
+    if (!isPlaying || stageHovered || showLiveFxDrawer || showPlaybackSheet || showFeedTuner || vlView !== 'for_you') {
+      setStageChromeFaded(false);
+      return;
+    }
+    const t = setTimeout(() => setStageChromeFaded(true), 3000);
+    return () => clearTimeout(t);
+  }, [isPlaying, stageHovered, showLiveFxDrawer, showPlaybackSheet, showFeedTuner, vlView, activeIndex]);
+
+  // Reset mini-player dismissal when user returns to For You feed
+  useEffect(() => {
+    if (vlView === 'for_you') setMiniPlayerDismissed(false);
+  }, [vlView]);
+
+  // Live In-Video Shoppable Product resolved from VL Business Product-to-Video Linker OR matched curated catalog item
+  const activeStageLinkedProduct: LinkedStageProduct | null = useMemo(() => {
+    if (!current) return null;
+    const directLink = bizProductLinks.find(
+      (lnk) =>
+        lnk.videoId === current.id ||
+        String(lnk.creatorHandle || '').replace(/^@+/, '').toLowerCase() ===
+          String(current.creatorUsername || '').toLowerCase()
+    );
+    if (directLink) {
+      return {
+        id: directLink.productId || directLink.id,
+        title: directLink.productTitle || 'SPHERA-BAZAAR Studio Gear',
+        priceUsd: Number(directLink.productPrice || 79),
+        imageUrl:
+          directLink.productImage ||
+          CURATED_MARKET_STUDIO_PRODUCTS[0].imageUrl,
+        ctaText: directLink.ctaText || 'Quick Buy',
+        brand: 'SPHERA-BAZAAR',
+        sku: 'VL-LINKED',
+        fromBusinessLinker: true,
+      };
+    }
+    if (CURATED_MARKET_STUDIO_PRODUCTS.length === 0) return null;
+    const cap = String(current.caption || '').toLowerCase();
+    const matched =
+      CURATED_MARKET_STUDIO_PRODUCTS.find((p) => {
+        if (/mic|podcast|audio|voice|sound/.test(cap) && p.category === 'Podcast Audio') return true;
+        if (/camera|vlog|gimbal|lens|4k/.test(cap) && p.category === 'Cameras & Optics') return true;
+        if (/live|stream|switch|broadcast|tv/.test(cap) && p.category === 'Live Broadcast') return true;
+        if (/light|desk|studio|setup/.test(cap) && p.category === 'Creator Gear') return true;
+        return false;
+      }) || CURATED_MARKET_STUDIO_PRODUCTS[activeIndex % CURATED_MARKET_STUDIO_PRODUCTS.length];
+    return {
+      id: matched.id,
+      title: matched.title,
+      priceUsd: matched.priceUsd,
+      imageUrl: matched.imageUrl,
+      ctaText: 'Quick Buy',
+      brand: matched.brand,
+      sku: matched.sku,
+    };
+  }, [activeIndex, bizProductLinks, current]);
+
+  // Auto-Linked Multi-Part Series ("Next Part ▶"): finds the next clip from the same creator
+  const creatorNextPartIdx = useMemo(() => {
+    if (!current || videos.length < 2) return -1;
+    const uname = String(current.creatorUsername || '').toLowerCase();
+    for (let offset = 1; offset < videos.length; offset++) {
+      const idx = (activeIndex + offset) % videos.length;
+      if (String(videos[idx]?.creatorUsername || '').toLowerCase() === uname && videos[idx]?.id !== current.id) {
+        return idx;
+      }
+    }
+    return -1;
+  }, [activeIndex, current, videos]);
+
+  const applyFeedTunerRanking = useCallback((nextPrefs: FeedTunerPrefs) => {
+    setFeedTunerPrefs(nextPrefs);
+    try {
+      localStorage.setItem('vl_feed_tuner_v1', JSON.stringify(nextPrefs));
+    } catch {}
+    setVideos((prev) => {
+      if (prev.length < 2) return prev;
+      const scoreVideo = (v: any) => {
+        const txt = `${v.caption || ''} ${v.creatorDisplayName || ''} ${(v.hashtags || []).join(' ')}`.toLowerCase();
+        let sc = 0;
+        if (/tech|ai|code|build|dev|cloud|cyber/.test(txt)) sc += nextPrefs.topicWeights.tech * 20;
+        if (/shop|deal|gear|mic|camera|market|bazaar|setup|unbox/.test(txt)) sc += nextPrefs.topicWeights.shoppable * 20;
+        if (/music|audio|beat|song|podcast|sound|dance/.test(txt)) sc += nextPrefs.topicWeights.music * 20;
+        if (/learn|step|guide|tip|tutorial|how|lesson|explain/.test(txt)) sc += nextPrefs.topicWeights.education * 20;
+        if (/live|tv|news|briefing|interview|broadcast/.test(txt)) sc += nextPrefs.topicWeights.live * 20;
+        if (nextPrefs.freshCreatorsFirst) {
+          sc += Math.max(0, 10 - Math.min(10, Number(v.likesCount || 0) / 5));
+        }
+        if (nextPrefs.verifiedOriginalsOnly && Number(v.vlrScore || 85) >= 85) {
+          sc += 18;
+        }
+        return sc;
+      };
+      return [...prev].sort((a, b) => scoreVideo(b) - scoreVideo(a));
+    });
+    setActiveIndex(0);
+  }, []);
+
+  const seekVideoToSec = useCallback((sec: number, showToastLabel?: string) => {
+    const el = feedVideoRef.current;
+    if (!el) return;
+    const maxDur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 60;
+    const clamped = Math.max(0, Math.min(maxDur - 0.15, sec));
+    el.currentTime = clamped;
+    setClipElapsedSec(clamped);
+    setProgressPct(Math.min(100, (clamped / Math.max(0.5, maxDur)) * 100));
+    if (!isPlaying) {
+      setIsPlaying(true);
+      el.play().catch(() => {});
+    }
+    if (showToastLabel) {
+      setSeekOverlayHint(showToastLabel);
+      setTimeout(() => setSeekOverlayHint(null), 650);
+    }
+  }, [isPlaying]);
+
+  const seekRelativeSec = useCallback((deltaSec: number) => {
+    const el = feedVideoRef.current;
+    if (!el) return;
+    seekVideoToSec(
+      el.currentTime + deltaSec,
+      deltaSec < 0 ? `⏪ ${deltaSec}s` : `+${deltaSec}s ⏩`
+    );
+  }, [seekVideoToSec]);
 
   const useTvStage = stageFormat !== 'phone_9_16';
 
@@ -1119,9 +1288,35 @@ export default function VibeLoopWebFeedPage() {
       } else if (e.key === 'ArrowUp' && videos.length > 0) {
         e.preventDefault();
         setActiveIndex((p) => (p - 1 + videos.length) % videos.length);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        seekRelativeSec(-5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        seekRelativeSec(5);
       } else if (e.key === ' ') {
         e.preventDefault();
         togglePlayPause();
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setIsMuted((m) => !m);
+      } else if (e.key === 'l' || e.key === 'L') {
+        if (current) {
+          e.preventDefault();
+          mutateFeed({ action: 'toggle_like', videoId: current.id });
+          setHeartBurst(true);
+          setTimeout(() => setHeartBurst(false), 600);
+        }
+      } else if (e.key === 'f' || e.key === 'F') {
+        const el = feedVideoRef.current;
+        if (el) {
+          e.preventDefault();
+          if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {});
+          } else {
+            el.requestFullscreen?.().catch(() => {});
+          }
+        }
       } else if (e.key === 'z' || e.key === 'Z') {
         e.preventDefault();
         setVlzenActive((prev) => {
@@ -2984,8 +3179,20 @@ export default function VibeLoopWebFeedPage() {
     await logShareEvent('copy_link');
   };
 
-  const handleDoubleClickLike = () => {
+  const handleDoubleClickLike = (e?: React.MouseEvent<HTMLElement>) => {
     if (!current) return;
+    if (e && feedVideoRef.current) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      if (relX < 0.25) {
+        seekRelativeSec(-10);
+        return;
+      }
+      if (relX > 0.75) {
+        seekRelativeSec(10);
+        return;
+      }
+    }
     setHeartBurst(true);
     setTimeout(() => setHeartBurst(false), 700);
     if (!current.likedByViewer) {
@@ -2993,9 +3200,11 @@ export default function VibeLoopWebFeedPage() {
     }
   };
 
-  // Render caption or comment with clickable #hashtags and @mentions
+  // Render caption or comment with clickable #hashtags, @mentions, and clickable 0:14 video timestamps
   const renderRichCaption = (captionText: string) => {
-    const parts = String(captionText || '').split(/(#[a-zA-Z0-9_]{1,50}|@[a-zA-Z0-9_.]{3,30})/g);
+    const parts = String(captionText || '').split(
+      /(#[a-zA-Z0-9_]{1,50}|@[a-zA-Z0-9_.]{3,30}|\b\d{1,2}:\d{2}\b)/g
+    );
     return parts.map((part, idx) => {
       if (/^#[a-zA-Z0-9_]{1,50}$/.test(part)) {
         return (
@@ -3018,6 +3227,38 @@ export default function VibeLoopWebFeedPage() {
           >
             {part}
           </Link>
+        );
+      }
+      if (/^\d{1,2}:\d{2}$/.test(part)) {
+        const [mm, ss] = part.split(':').map(Number);
+        const totalSec = mm * 60 + ss;
+        return (
+          <button
+            key={idx}
+            type="button"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              seekVideoToSec(totalSec, `⏱ ${part}`);
+              notify(`⏱ Jumped video to ${part}`);
+            }}
+            title={`Jump video to ${part}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
+              padding: '1px 6px',
+              margin: '0 2px',
+              borderRadius: 6,
+              border: '1px solid rgba(33, 201, 183, 0.45)',
+              background: 'rgba(33, 201, 183, 0.16)',
+              color: '#5EEAD4',
+              fontSize: 11.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ⏱ {part}
+          </button>
         );
       }
       return <React.Fragment key={idx}>{part}</React.Fragment>;
@@ -5301,38 +5542,117 @@ export default function VibeLoopWebFeedPage() {
             </div>
           )}
 
-          {/* Feed selector: Following | For You */}
-          <div role="tablist" aria-label="Feed" className="vl-feed-tabs">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'following'}
-              className={mode === 'following' ? 'vl-feed-tab vl-feed-tab-on' : 'vl-feed-tab'}
-              onClick={() => {
-                setActiveIndex(0);
-                setMode('following');
-              }}
-            >
-              Following
-            </button>
-            <span aria-hidden="true" className="vl-feed-sep">|</span>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'for_you'}
-              className={mode === 'for_you' ? 'vl-feed-tab vl-feed-tab-on' : 'vl-feed-tab'}
-              onClick={() => {
-                setActiveIndex(0);
-                setMode('for_you');
-              }}
-            >
-              For You
-            </button>
+          {/* Feed selector: Following | For You + Clean Zero-Clutter Tune Feed & Watch Together Pills */}
+          <div
+            style={{
+              width: useTvStage ? 860 : 392,
+              maxWidth: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {coWatchSyncedBanner && (
+                <span
+                  style={{
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    background: 'rgba(33, 201, 183, 0.16)',
+                    border: '1px solid rgba(33, 201, 183, 0.45)',
+                    color: '#5EEAD4',
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                  }}
+                >
+                  {coWatchSyncedBanner}
+                </span>
+              )}
+            </div>
+
+            <div role="tablist" aria-label="Feed" className="vl-feed-tabs">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'following'}
+                className={mode === 'following' ? 'vl-feed-tab vl-feed-tab-on' : 'vl-feed-tab'}
+                onClick={() => {
+                  setActiveIndex(0);
+                  setMode('following');
+                }}
+              >
+                Following
+              </button>
+              <span aria-hidden="true" className="vl-feed-sep">|</span>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'for_you'}
+                className={mode === 'for_you' ? 'vl-feed-tab vl-feed-tab-on' : 'vl-feed-tab'}
+                onClick={() => {
+                  setActiveIndex(0);
+                  setMode('for_you');
+                }}
+              >
+                For You
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                data-vl-tune-feed-btn="true"
+                onClick={() => setShowFeedTuner(true)}
+                title="Tune My Feed — transparently boost or mute topics"
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  border:
+                    Object.values(feedTunerPrefs.topicWeights).some((w) => w !== 0) ||
+                    feedTunerPrefs.freshCreatorsFirst ||
+                    feedTunerPrefs.verifiedOriginalsOnly
+                      ? '1px solid #21C9B7'
+                      : '1px solid #2C3144',
+                  background: '#1C2030',
+                  color: '#CBD5E1',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                🎛️ Tune Feed
+              </button>
+              {current && (
+                <button
+                  type="button"
+                  data-vl-watch-together-btn="true"
+                  onClick={() => setShowWatchTogether(true)}
+                  title="Watch Together — share a synced co-watch room link"
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    border: '1px solid rgba(33, 201, 183, 0.45)',
+                    background: 'rgba(33, 201, 183, 0.12)',
+                    color: '#5EEAD4',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  👥 Co-Watch
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Dedicated Player Toolbar OUTSIDE the video bezel so nothing covers creator circles or video */}
+          {/* Dedicated Player Toolbar OUTSIDE the video bezel — Cinema Auto-Fade dims gently during playback */}
           <div
             className="vl-stage-w vl-toolbar"
+            onMouseEnter={() => setStageHovered(true)}
+            onMouseLeave={() => setStageHovered(false)}
             style={{
               width: useTvStage ? 860 : 392,
               maxWidth: '100%',
@@ -5344,7 +5664,8 @@ export default function VibeLoopWebFeedPage() {
               alignItems: 'center',
               justifyContent: 'space-between',
               boxSizing: 'border-box',
-              transition: 'width 0.2s ease',
+              opacity: stageChromeFaded ? 0.28 : 1,
+              transition: 'width 0.2s ease, opacity 0.35s ease',
             }}
           >
             <span style={{ fontSize: 12, color: '#A8AEC2', fontWeight: 700 }}>
@@ -5592,12 +5913,16 @@ export default function VibeLoopWebFeedPage() {
                   autoPlay
                   muted={isMuted}
                   onClick={togglePlayPause}
+                  onWaiting={() => setVideoBuffering(true)}
+                  onCanPlay={() => setVideoBuffering(false)}
+                  onPlaying={() => setVideoBuffering(false)}
                   onEnded={() => {
                     if (autoAdvanceNext && videos.length > 1) {
                       setActiveIndex((p) => (p + 1) % videos.length);
                     }
                   }}
                   onLoadedMetadata={(e) => {
+                    setVideoBuffering(false);
                     const v = e.currentTarget;
                     lastVideoTimeRef.current = 0;
                     v.playbackRate = Math.min(
@@ -5607,6 +5932,17 @@ export default function VibeLoopWebFeedPage() {
                     if (v.videoWidth > 0 && v.videoHeight > 0) {
                       setIsNaturalLandscape(v.videoWidth > v.videoHeight);
                     }
+                    // Co-Watch URL timestamp (?t=...) takes priority if arriving from a Watch Together link
+                    try {
+                      if (typeof window !== 'undefined') {
+                        const spT = Number(new URLSearchParams(window.location.search).get('t') || 0);
+                        if (spT > 0 && Number.isFinite(v.duration) && spT < v.duration - 0.5 && vllockRestoredIdRef.current !== `${current.id}:t`) {
+                          v.currentTime = spT;
+                          vllockRestoredIdRef.current = `${current.id}:t`;
+                          return;
+                        }
+                      }
+                    } catch {}
                     // VLLOCK: Smart Resume & Watch Memory (restores saved timestamp automatically)
                     try {
                       if (vllockRestoredIdRef.current !== current.id) {
@@ -5750,6 +6086,265 @@ export default function VibeLoopWebFeedPage() {
                     durationSec={feedClipDurationSec}
                     videoElRef={feedVideoRef}
                   />
+                </div>
+
+                {/* Smooth Shimmer Buffering Frame (eliminates black flash while loading) */}
+                {videoBuffering && (
+                  <div
+                    aria-hidden="true"
+                    style={
+                      useTvStage
+                        ? {
+                            position: 'absolute',
+                            top: 66,
+                            left: 16,
+                            width: 'calc(100% - 32px)',
+                            height: 496,
+                            borderRadius: 14,
+                            background: 'linear-gradient(110deg, rgba(16,19,29,0.55) 25%, rgba(116,102,245,0.22) 50%, rgba(16,19,29,0.55) 75%)',
+                            zIndex: 16,
+                            pointerEvents: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }
+                        : {
+                            position: 'absolute',
+                            inset: 0,
+                            background: 'linear-gradient(110deg, rgba(16,19,29,0.55) 25%, rgba(116,102,245,0.22) 50%, rgba(16,19,29,0.55) 75%)',
+                            zIndex: 16,
+                            pointerEvents: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }
+                    }
+                  >
+                    <span
+                      style={{
+                        padding: '6px 14px',
+                        borderRadius: 999,
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        border: '1px solid rgba(33, 201, 183, 0.45)',
+                        color: '#5EEAD4',
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                      }}
+                    >
+                      ✨ Optimizing HD Stream…
+                    </span>
+                  </div>
+                )}
+
+                {/* Brief ±10s Seek Visual Badge */}
+                {seekOverlayHint && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: useTvStage ? 286 : '45%',
+                      left: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      padding: '8px 18px',
+                      borderRadius: 999,
+                      background: 'rgba(15, 23, 42, 0.85)',
+                      border: '1px solid rgba(33, 201, 183, 0.55)',
+                      color: '#FAFAFA',
+                      fontSize: 16,
+                      fontWeight: 900,
+                      pointerEvents: 'none',
+                      zIndex: 28,
+                    }}
+                  >
+                    {seekOverlayHint}
+                  </div>
+                )}
+
+                {/* Clean Zero-Clutter Floating Corner Pills: Bottom-Left In-Video Quick Buy + Bottom-Right Next Part ▶ */}
+                {!vlzenActive && (
+                  <div
+                    style={
+                      useTvStage
+                        ? {
+                            position: 'absolute',
+                            top: 516,
+                            left: 28,
+                            right: 28,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            pointerEvents: 'none',
+                            zIndex: 23,
+                          }
+                        : {
+                            position: 'absolute',
+                            bottom: 92,
+                            left: 12,
+                            right: 68,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            pointerEvents: 'none',
+                            zIndex: 23,
+                          }
+                    }
+                  >
+                    {activeStageLinkedProduct ? (
+                      <button
+                        type="button"
+                        data-vl-invideo-quickbuy="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setQuickBuyProduct(activeStageLinkedProduct);
+                        }}
+                        style={{
+                          pointerEvents: 'auto',
+                          padding: '5px 11px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(52, 211, 153, 0.55)',
+                          background: 'rgba(15, 23, 42, 0.76)',
+                          backdropFilter: 'blur(8px)',
+                          color: '#F8FAFC',
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          maxWidth: 320,
+                        }}
+                        title="2-Tap Quick Buy without pausing this video"
+                      >
+                        <span>🛍️</span>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {activeStageLinkedProduct.title.slice(0, 26)}
+                        </span>
+                        <span style={{ color: '#34D399', fontWeight: 900 }}>
+                          ${activeStageLinkedProduct.priceUsd.toFixed(0)}
+                        </span>
+                        <span style={{ color: '#5EEAD4', fontSize: 10.5 }}>· Buy</span>
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    {creatorNextPartIdx >= 0 && (
+                      <button
+                        type="button"
+                        data-vl-next-part-btn="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveIndex(creatorNextPartIdx);
+                          notify(`▶ Playing next part from @${current.creatorUsername}`);
+                        }}
+                        style={{
+                          pointerEvents: 'auto',
+                          padding: '5px 11px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(116, 102, 245, 0.65)',
+                          background: 'rgba(15, 23, 42, 0.78)',
+                          backdropFilter: 'blur(8px)',
+                          color: '#E0E7FF',
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                        title={`Watch next clip from @${current.creatorUsername}`}
+                      >
+                        Next Part ▶
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Interactive Hover-Scrub Timeline with Chapter Tooltips (4px -> 8px on hover) */}
+                <div
+                  data-vl-scrub-timeline="true"
+                  onMouseMove={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const pct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100));
+                    setTimelineHoverPct(pct);
+                  }}
+                  onMouseLeave={() => setTimelineHoverPct(null)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                    const dur =
+                      feedVideoRef.current && Number.isFinite(feedVideoRef.current.duration) && feedVideoRef.current.duration > 0
+                        ? feedVideoRef.current.duration
+                        : Number(current.duration || 15);
+                    seekVideoToSec(pct * dur);
+                  }}
+                  style={
+                    useTvStage
+                      ? {
+                          position: 'absolute',
+                          top: 554,
+                          left: 16,
+                          width: 'calc(100% - 32px)',
+                          height: timelineHoverPct !== null ? 9 : 5,
+                          background: 'rgba(255, 255, 255, 0.16)',
+                          borderRadius: '0 0 14px 14px',
+                          cursor: 'pointer',
+                          zIndex: 24,
+                          transition: 'height 0.15s ease',
+                        }
+                      : {
+                          position: 'absolute',
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          height: timelineHoverPct !== null ? 8 : 4,
+                          background: 'rgba(255, 255, 255, 0.18)',
+                          cursor: 'pointer',
+                          zIndex: 24,
+                          transition: 'height 0.15s ease',
+                        }
+                  }
+                >
+                  <div
+                    style={{
+                      width: `${progressPct}%`,
+                      height: '100%',
+                      background: 'linear-gradient(90deg, #7466F5, #21C9B7)',
+                      borderRadius: 'inherit',
+                      transition: 'width 0.1s linear',
+                    }}
+                  />
+                  {/* Chapter tick markers at 33% and 66% */}
+                  <span style={{ position: 'absolute', left: '33%', top: 0, bottom: 0, width: 2, background: 'rgba(16,19,29,0.75)' }} />
+                  <span style={{ position: 'absolute', left: '66%', top: 0, bottom: 0, width: 2, background: 'rgba(16,19,29,0.75)' }} />
+                  {timelineHoverPct !== null && (() => {
+                    const dur =
+                      feedVideoRef.current && Number.isFinite(feedVideoRef.current.duration) && feedVideoRef.current.duration > 0
+                        ? feedVideoRef.current.duration
+                        : Number(current.duration || 15);
+                    const hoverSec = (timelineHoverPct / 100) * dur;
+                    const chapLabel =
+                      timelineHoverPct < 33 ? 'Intro Hook' : timelineHoverPct < 66 ? 'Main Breakdown' : 'Key Takeaway';
+                    return (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: 14,
+                          left: `${Math.max(10, Math.min(90, timelineHoverPct))}%`,
+                          transform: 'translateX(-50%)',
+                          padding: '3px 8px',
+                          borderRadius: 7,
+                          background: 'rgba(15, 23, 42, 0.92)',
+                          border: '1px solid #34394C',
+                          color: '#F8FAFC',
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          whiteSpace: 'nowrap',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        {formatBroadcastClock(hoverSec)} · {chapLabel}
+                      </div>
+                    );
+                  })()}
                 </div>
                 {nextVideo?.videoUrl && (
                   <video
@@ -8110,13 +8705,34 @@ export default function VibeLoopWebFeedPage() {
                       />
                     )}
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const stamp = formatBroadcastClock(clipElapsedSec);
+                          setCommentText((prev) => (prev ? `${prev} ${stamp} ` : `${stamp} `));
+                        }}
+                        title="Insert clickable current video timestamp into your comment"
+                        style={{
+                          padding: '10px 8px',
+                          borderRadius: 10,
+                          border: '1px solid #34394C',
+                          background: '#1C2030',
+                          color: '#5EEAD4',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        ⏱ {formatBroadcastClock(clipElapsedSec)}
+                      </button>
                       <input
                         value={commentText}
                         onChange={(e) => setCommentText(e.target.value)}
                         placeholder={
                           replyTarget
                             ? `Reply to @${replyTarget.username}...`
-                            : 'Add a comment or tap 🎙️ VLVN...'
+                            : 'Add a comment or tap ⏱ timestamp...'
                         }
                         style={{
                           flex: 1,
@@ -10878,6 +11494,58 @@ export default function VibeLoopWebFeedPage() {
           onNotify={notify}
         />
       )}
+
+      {/* Persistent Floating Mini-Player when browsing VL Market, Image Studio, Explore, Series or Live Hub */}
+      {vlView !== 'for_you' && !miniPlayerDismissed && current?.videoUrl && !extractYouTubeId(current.videoUrl) && (
+        <FloatingMiniPlayer
+          video={current}
+          isPlaying={isPlaying}
+          isMuted={isMuted}
+          startSec={clipElapsedSec}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          onToggleMute={() => setIsMuted((m) => !m)}
+          onExpandToFeed={() => setVlView('for_you')}
+          onClose={() => setMiniPlayerDismissed(true)}
+        />
+      )}
+
+      {/* 2-Tap In-Video Quick-Buy Slide-Over Drawer (video keeps playing!) */}
+      <InVideoQuickBuyDrawer
+        product={quickBuyProduct}
+        onClose={() => setQuickBuyProduct(null)}
+        onOpenInMarket={(prodTitle) => {
+          setVlView('market');
+          setTimeout(() => {
+            window.dispatchEvent(
+              new CustomEvent('vl:market-quick-search', { detail: { query: prodTitle } })
+            );
+          }, 50);
+        }}
+        onNotify={notify}
+      />
+
+      {/* Transparent "Tune My Feed" Algorithm Control Modal */}
+      <FeedTunerModal
+        open={showFeedTuner}
+        prefs={feedTunerPrefs}
+        onChange={applyFeedTunerRanking}
+        onReset={() => {
+          applyFeedTunerRanking(DEFAULT_FEED_TUNER_PREFS);
+          notify('🎛️ Feed Tuner reset to balanced defaults');
+        }}
+        onClose={() => setShowFeedTuner(false)}
+      />
+
+      {/* 1-Click "Watch Together" Co-Watch Sync Modal */}
+      <WatchTogetherModal
+        open={showWatchTogether}
+        video={current}
+        elapsedSec={clipElapsedSec}
+        roomCode={coWatchRoomCode}
+        onTriggerBurst={(em) => handleTriggerVlreact(em)}
+        onNotify={notify}
+        onClose={() => setShowWatchTogether(false)}
+      />
 
       {/* Report Modal */}
       {showReport && current && (
