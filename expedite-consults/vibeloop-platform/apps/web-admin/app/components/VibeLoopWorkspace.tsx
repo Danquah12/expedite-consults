@@ -2416,7 +2416,7 @@ export function VibeLoopCenterHubView({
   >({});
   const [invoiceModalOrder, setInvoiceModalOrder] = useState<any | null>(null);
 
-  // Load 80 Bazaar Connected Companies + Seller Listings immediately so instant search works from anywhere
+  // Load 80 Bazaar Connected Companies + Seller Listings + Cross-Device Persisted Orders
   useEffect(() => {
     fetch('/api/v1/market', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -2425,6 +2425,28 @@ export function VibeLoopCenterHubView({
           setBazaarCompanies(d.companies || []);
           setBazaarCompanyProducts(d.bazaarCompanyProducts || []);
           setSellerListings(d.sellerListings || []);
+          if (Array.isArray(d.orders) && d.orders.length > 0) {
+            setOrders((prev) => {
+              const seen = new Set<string>();
+              const merged: any[] = [];
+              for (const o of [...d.orders, ...prev]) {
+                if (!o?.id || seen.has(o.id)) continue;
+                seen.add(o.id);
+                merged.push({
+                  id: o.id,
+                  title: o.title || 'VibeLoop Order',
+                  retailer: o.retailer || 'SPHERA-BAZAAR',
+                  status: o.status || 'Order Confirmed · Ready for Courier Dispatch',
+                  date: o.date || 'Synced',
+                  totalUsd: Number(o.totalUsd || 0),
+                  address: o.address || 'VLEF Express Delivery',
+                  deliveryStep: typeof o.deliveryStep === 'number' ? o.deliveryStep : 1,
+                  items: Array.isArray(o.items) ? o.items : [],
+                });
+              }
+              return merged;
+            });
+          }
         }
       })
       .catch(() => {});
@@ -3210,6 +3232,24 @@ export function VibeLoopCenterHubView({
           },
           ...prev,
         ]);
+        // Persist cross-device order into VL Market & VL Business Orders + CRM
+        fetch('/api/v1/market', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_order',
+            id: orderId,
+            source: 'vl_market',
+            title: firstTitle,
+            retailer: primaryRetailer,
+            status: 'Order Confirmed · Ready for Courier Dispatch',
+            totalUsd: Number(finalOrderTotalUsd.toFixed(2)),
+            address: fullAddr || 'Local Studio Delivery',
+            buyerName: `${shipFirst.trim()} ${shipLast.trim()}`.trim() || 'VibeLoop Shopper',
+            buyerEmail: shipEmail.trim(),
+            items: itemsSnapshot,
+          }),
+        }).catch(() => {});
         setConfirmedOrder({
           id: orderId,
           email: shipEmail.trim(),

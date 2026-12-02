@@ -378,6 +378,14 @@ export default function VibeLoopWebFeedPage() {
     Math.random().toString(36).slice(2, 7).toUpperCase()
   );
   const [coWatchSyncedBanner, setCoWatchSyncedBanner] = useState<string | null>(null);
+  const [coWatchActive, setCoWatchActive] = useState(false);
+  const [coWatchViewersCount, setCoWatchViewersCount] = useState(1);
+  const coWatchPeerIdRef = useRef<string>(`peer-${Math.random().toString(36).slice(2, 9)}`);
+  const coWatchSeenBurstsRef = useRef<Set<string>>(new Set());
+  const coWatchLastRemoteTsRef = useRef<number>(0);
+
+  // PWA Install Prompt capture (zero desktop clutter — surfaced only on mobile or when installable)
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
 
   // Live Stage Video FX Studio Drawer state (1-Click Apply any Effect, AR Particle, Mirror Split, VHS HUD, Sticker, Text Overlay or Audio Voice Changer)
   const [showLiveFxDrawer, setShowLiveFxDrawer] = useState(false);
@@ -437,9 +445,28 @@ export default function VibeLoopWebFeedPage() {
       const cwRoom = spInit.get('cowatch');
       if (cwRoom) {
         setCoWatchRoomCode(cwRoom.toUpperCase());
+        setCoWatchActive(true);
         setCoWatchSyncedBanner(`👥 Watch Together Room #${cwRoom.toUpperCase()} Synced`);
       }
     } catch {}
+  }, []);
+
+  // Capture PWA beforeinstallprompt cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const onInstalled = () => {
+      setDeferredInstallPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
   }, []);
 
   const notify = (msg: string) => {
@@ -472,6 +499,15 @@ export default function VibeLoopWebFeedPage() {
               ...CURATED_MARKET_STUDIO_PRODUCTS,
               ...(d.bazaarCompanyProducts || []),
             ]);
+            if (Array.isArray(d?.businessState?.productVideoLinks) && d.businessState.productVideoLinks.length > 0) {
+              setBizProductLinks(d.businessState.productVideoLinks);
+              try {
+                localStorage.setItem(
+                  'vl_biz_product_video_links_v1',
+                  JSON.stringify(d.businessState.productVideoLinks)
+                );
+              } catch {}
+            }
           }
         })
         .catch(() => {});
@@ -737,6 +773,112 @@ export default function VibeLoopWebFeedPage() {
     setActiveIndex(0);
   }, []);
 
+  const broadcastCoWatchState = useCallback(
+    (opts: { isPlaying?: boolean; currentTime?: number; burstEmoji?: string; videoId?: string }) => {
+      if (!coWatchActive && !showWatchTogether) return;
+      const vidId = opts.videoId || activeVideoIdRef.current || '';
+      const payload = opts.burstEmoji
+        ? {
+            action: 'burst',
+            room: coWatchRoomCode,
+            peer: coWatchPeerIdRef.current,
+            emoji: opts.burstEmoji,
+            videoId: vidId,
+          }
+        : {
+            action: 'sync_state',
+            room: coWatchRoomCode,
+            peer: coWatchPeerIdRef.current,
+            videoId: vidId,
+            isPlaying: typeof opts.isPlaying === 'boolean' ? opts.isPlaying : undefined,
+            currentTime: typeof opts.currentTime === 'number' ? opts.currentTime : undefined,
+          };
+      fetch('/api/v1/cowatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (typeof d?.viewersCount === 'number') {
+            setCoWatchViewersCount(d.viewersCount);
+          }
+        })
+        .catch(() => {});
+    },
+    [coWatchActive, showWatchTogether, coWatchRoomCode]
+  );
+
+  // Activate & broadcast room immediately when user opens Watch Together modal
+  useEffect(() => {
+    if (!showWatchTogether) return;
+    setCoWatchActive(true);
+    const el = feedVideoRef.current;
+    broadcastCoWatchState({
+      videoId: activeVideoIdRef.current || '',
+      isPlaying,
+      currentTime: el ? el.currentTime : clipElapsedSec,
+    });
+  }, [showWatchTogether]);
+
+  // Real-time multi-device Co-Watch polling (presence, play/pause/seek sync, emoji bursts)
+  useEffect(() => {
+    if (!coWatchActive) return;
+    let alive = true;
+    const pollRoom = () => {
+      const peer = coWatchPeerIdRef.current;
+      const vid = activeVideoIdRef.current || '';
+      fetch(
+        `/api/v1/cowatch?room=${encodeURIComponent(coWatchRoomCode)}&peer=${encodeURIComponent(peer)}&videoId=${encodeURIComponent(vid)}`,
+        { cache: 'no-store' }
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!alive || !d?.ok) return;
+          const count = Math.max(1, Number(d.viewersCount || 1));
+          setCoWatchViewersCount(count);
+          if (count > 1) {
+            setCoWatchSyncedBanner(`👥 Co-Watch #${coWatchRoomCode} · ${count} Live`);
+          }
+          // Apply remote playback state if another peer updated it
+          if (d.updatedBy && d.updatedBy !== peer && Number(d.updatedAt || 0) > coWatchLastRemoteTsRef.current) {
+            coWatchLastRemoteTsRef.current = Number(d.updatedAt);
+            const el = feedVideoRef.current;
+            if (typeof d.isPlaying === 'boolean') {
+              setIsPlaying(d.isPlaying);
+              if (el) {
+                if (d.isPlaying) el.play().catch(() => {});
+                else el.pause();
+              }
+            }
+            if (el && typeof d.currentTime === 'number' && Number.isFinite(d.currentTime)) {
+              if (Math.abs(el.currentTime - d.currentTime) > 1.8) {
+                el.currentTime = d.currentTime;
+                setClipElapsedSec(d.currentTime);
+              }
+            }
+          }
+          // Replay unseen live emoji bursts from other peers
+          if (Array.isArray(d.bursts)) {
+            for (const b of d.bursts) {
+              if (!b?.id || coWatchSeenBurstsRef.current.has(b.id)) continue;
+              coWatchSeenBurstsRef.current.add(b.id);
+              if (b.fromPeer !== peer && b.emoji) {
+                handleTriggerVlreact(b.emoji);
+              }
+            }
+          }
+        })
+        .catch(() => {});
+    };
+    pollRoom();
+    const timer = setInterval(pollRoom, 2200);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [coWatchActive, coWatchRoomCode]);
+
   const seekVideoToSec = useCallback((sec: number, showToastLabel?: string) => {
     const el = feedVideoRef.current;
     if (!el) return;
@@ -749,11 +891,12 @@ export default function VibeLoopWebFeedPage() {
       setIsPlaying(true);
       el.play().catch(() => {});
     }
+    broadcastCoWatchState({ isPlaying: true, currentTime: clamped });
     if (showToastLabel) {
       setSeekOverlayHint(showToastLabel);
       setTimeout(() => setSeekOverlayHint(null), 650);
     }
-  }, [isPlaying]);
+  }, [isPlaying, broadcastCoWatchState]);
 
   const seekRelativeSec = useCallback((deltaSec: number) => {
     const el = feedVideoRef.current;
@@ -1544,7 +1687,15 @@ export default function VibeLoopWebFeedPage() {
   }, [current, isPlaying]);
 
   const togglePlayPause = () => {
-    setIsPlaying((prev) => !prev);
+    setIsPlaying((prev) => {
+      const next = !prev;
+      const el = feedVideoRef.current;
+      broadcastCoWatchState({
+        isPlaying: next,
+        currentTime: el ? el.currentTime : clipElapsedSec,
+      });
+      return next;
+    });
   };
 
   // VLAURA: Sample dominant video frame color every 700ms for Ambient Cinema Aura glow
@@ -1915,9 +2066,9 @@ export default function VibeLoopWebFeedPage() {
     if (!start || !t || videos.length <= 1) return;
     const dy = t.clientY - start.y;
     const dx = t.clientX - start.x;
-    if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx) * 1.3) return;
+    if (Math.abs(dy) < 44 || Math.abs(dy) < Math.abs(dx) * 1.15) return;
     const now = Date.now();
-    if (now - wheelCooldownRef.current < 350) return;
+    if (now - wheelCooldownRef.current < 260) return;
     wheelCooldownRef.current = now;
     if (dy < 0) {
       setActiveIndex((p) => (p + 1) % videos.length);
@@ -11542,7 +11693,11 @@ export default function VibeLoopWebFeedPage() {
         video={current}
         elapsedSec={clipElapsedSec}
         roomCode={coWatchRoomCode}
-        onTriggerBurst={(em) => handleTriggerVlreact(em)}
+        viewersCount={coWatchViewersCount}
+        onTriggerBurst={(em) => {
+          handleTriggerVlreact(em);
+          broadcastCoWatchState({ burstEmoji: em });
+        }}
         onNotify={notify}
         onClose={() => setShowWatchTogether(false)}
       />
@@ -11732,6 +11887,122 @@ export default function VibeLoopWebFeedPage() {
           </div>
         </div>
       )}
+
+      {/* Zero-Clutter Mobile-Only Bottom Nav & PWA 1-Tap Install Bar (hidden completely on desktop >768px) */}
+      <nav className="vl-mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button
+          type="button"
+          onClick={() => setVlView('for_you')}
+          className={vlView === 'for_you' ? 'vl-mob-btn active' : 'vl-mob-btn'}
+        >
+          <span>▶</span>
+          <span>For You</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setVlView('market')}
+          className={vlView === 'market' ? 'vl-mob-btn active' : 'vl-mob-btn'}
+        >
+          <span>🛍️</span>
+          <span>Market</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowStudio(true)}
+          className="vl-mob-btn vl-mob-create"
+        >
+          <span>＋</span>
+          <span>Create</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setVlView('live_hub')}
+          className={vlView === 'live_hub' ? 'vl-mob-btn active' : 'vl-mob-btn'}
+        >
+          <span>📡</span>
+          <span>LIVE</span>
+        </button>
+        {deferredInstallPrompt ? (
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await deferredInstallPrompt.prompt();
+                const res = await deferredInstallPrompt.userChoice;
+                if (res?.outcome === 'accepted') {
+                  notify('📲 VibeLoop installed to your home screen!');
+                }
+                setDeferredInstallPrompt(null);
+              } catch {}
+            }}
+            className="vl-mob-btn vl-mob-install"
+          >
+            <span>📲</span>
+            <span>Install</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setVlView('explore')}
+            className={vlView === 'explore' ? 'vl-mob-btn active' : 'vl-mob-btn'}
+          >
+            <span>🧭</span>
+            <span>Explore</span>
+          </button>
+        )}
+      </nav>
+
+      <style>{`
+        .vl-mobile-bottom-nav {
+          display: none;
+        }
+        @media (max-width: 768px) {
+          .vl-mobile-bottom-nav {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 260;
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+            background: rgba(12, 15, 24, 0.92);
+            backdrop-filter: blur(14px);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+          }
+          .vl-mob-btn {
+            background: transparent;
+            border: none;
+            color: #94A3B8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+          }
+          .vl-mob-btn > span:first-child {
+            font-size: 16px;
+            line-height: 1;
+          }
+          .vl-mob-btn.active {
+            color: #FFFFFF;
+          }
+          .vl-mob-create {
+            background: linear-gradient(135deg, #7466F5, #21C9B7);
+            color: #FFFFFF;
+            padding: 5px 14px;
+            border-radius: 999px;
+          }
+          .vl-mob-install {
+            color: #34D399;
+          }
+        }
+      `}</style>
     </div>
   );
 }

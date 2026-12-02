@@ -439,7 +439,33 @@ export function InVideoQuickBuyDrawer({
             onClick={() => {
               const oid = `VL-QB-${Date.now().toString(36).toUpperCase().slice(-5)}`;
               setOrderDoneId(oid);
-              onNotify(`⚡ Quick-Buy Order #${oid} confirmed ($${total.toFixed(2)}) — video kept playing!`);
+              fetch('/api/v1/market', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'create_order',
+                  id: oid,
+                  source: 'in_video_quickbuy',
+                  title: product.title,
+                  retailer: product.brand,
+                  status: 'Order Confirmed · In-Video Quick-Buy Dispatched',
+                  totalUsd: Number(total.toFixed(2)),
+                  condition,
+                  promoCode: appliedPromo || '',
+                  address: 'VLEF Express Delivery',
+                  items: [
+                    {
+                      id: product.id,
+                      title: product.title,
+                      priceUsd: Number(unitPrice.toFixed(2)),
+                      qty,
+                      retailer: product.brand,
+                      imageUrl: product.imageUrl,
+                    },
+                  ],
+                }),
+              }).catch(() => {});
+              onNotify(`⚡ Quick-Buy Order #${oid} confirmed ($${total.toFixed(2)}) — synced to Orders & CRM!`);
             }}
             style={{
               padding: '11px 14px',
@@ -659,6 +685,7 @@ export function WatchTogetherModal({
   video,
   elapsedSec,
   roomCode,
+  viewersCount,
   onTriggerBurst,
   onNotify,
   onClose,
@@ -667,6 +694,7 @@ export function WatchTogetherModal({
   video: any;
   elapsedSec: number;
   roomCode: string;
+  viewersCount?: number;
   onTriggerBurst: (emoji: string) => void;
   onNotify: (msg: string) => void;
   onClose: () => void;
@@ -708,8 +736,23 @@ export function WatchTogetherModal({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 900, color: '#5EEAD4', letterSpacing: 0.5 }}>
-              👥 VIBELOOP WATCH TOGETHER · ROOM #{roomCode}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 900, color: '#5EEAD4', letterSpacing: 0.5 }}>
+                👥 VIBELOOP WATCH TOGETHER · ROOM #{roomCode}
+              </span>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 900,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  background: 'rgba(16, 185, 129, 0.18)',
+                  border: '1px solid rgba(52, 211, 153, 0.55)',
+                  color: '#34D399',
+                }}
+              >
+                ● {Math.max(1, viewersCount || 1)} Live in Room
+              </span>
             </div>
             <h2 style={{ margin: '2px 0 0', fontSize: 19, fontWeight: 900 }}>
               Co-Watch Synced With Friends

@@ -416,6 +416,8 @@ export async function GET() {
   });
 
   const bazaarCompanyProducts = buildBazaar55CompanyProducts();
+  const businessState = marketState.businessState || {};
+  const orders = Array.isArray(marketState.orders) ? marketState.orders : [];
 
   return NextResponse.json({
     ok: true,
@@ -423,6 +425,8 @@ export async function GET() {
     companies: BAZAAR_55_COMPANIES,
     bazaarCompanyProducts,
     sellerListings,
+    businessState,
+    orders,
   });
 }
 
@@ -1414,6 +1418,75 @@ export async function POST(req: NextRequest) {
       driverReply: inboundReplySms,
       thread: threads[orderId],
       message: `SMS delivered to ${driverName} (${driverPhone})!`,
+    });
+  }
+
+  // 5. Cross-Device Business Studio, Product-to-Video Links & Active CRM Persistence
+  if (action === 'save_business_state') {
+    const prev = (db as any).marketState.businessState || {};
+    const patch = body.patch && typeof body.patch === 'object' ? body.patch : {};
+    const allowedKeys = [
+      'productVideoLinks',
+      'linkedAccounts',
+      'autoPostConfig',
+      'shoppablePosts',
+      'scheduledPosts',
+      'crmSegments',
+      'crmCampaigns',
+      'crmTriggers',
+    ];
+    const nextState: Record<string, any> = { ...prev };
+    for (const k of allowedKeys) {
+      if (patch[k] !== undefined) {
+        nextState[k] = patch[k];
+      }
+    }
+    nextState.updatedAt = new Date().toISOString();
+    (db as any).marketState.businessState = nextState;
+    await writeDbAsync(db).catch(() => {});
+    return NextResponse.json({ ok: true, businessState: nextState });
+  }
+
+  // 6. Real End-to-End Order Persistence (In-Video Quick-Buy + VL Market -> VL Business Orders & CRM)
+  if (action === 'create_order') {
+    if (!Array.isArray((db as any).marketState.orders)) {
+      (db as any).marketState.orders = [];
+    }
+    const orderId = String(body.id || `VL-ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`);
+    const buyerHandle =
+      hydrated?.profile?.username
+        ? `@${hydrated.profile.username}`
+        : String(body.buyerHandle || '@guest_buyer');
+    const buyerName =
+      hydrated?.profile?.displayName || String(body.buyerName || buyerHandle);
+    const items = Array.isArray(body.items) ? body.items : [];
+    const totalUsd = Math.max(0.5, Number(body.totalUsd || 0));
+    const newOrder = {
+      id: orderId,
+      title: String(body.title || items[0]?.title || 'VibeLoop Studio Order'),
+      retailer: String(body.retailer || items[0]?.retailer || 'SPHERA-BAZAAR · Bazaar Connected'),
+      status: String(body.status || 'Order Confirmed · Ready for VLEF Express Dispatch'),
+      date: 'Just now',
+      createdAt: new Date().toISOString(),
+      totalUsd: Number(totalUsd.toFixed(2)),
+      address: String(body.address || 'VLEF Express Delivery'),
+      deliveryStep: Number(body.deliveryStep || 1),
+      source: String(body.source || 'vl_market'),
+      buyerHandle,
+      buyerName,
+      promoCode: body.promoCode ? String(body.promoCode) : null,
+      condition: body.condition ? String(body.condition) : 'Brand New',
+      items,
+    };
+    const existingList: any[] = (db as any).marketState.orders;
+    const deduped = [newOrder, ...existingList.filter((o: any) => o.id !== orderId)].slice(0, 120);
+    (db as any).marketState.orders = deduped;
+    await writeDbAsync(db).catch(() => {});
+    return NextResponse.json({
+      ok: true,
+      order: newOrder,
+      orders: deduped,
+      message: `Order #${orderId} synced across VL Market & VL Business!`,
     });
   }
 

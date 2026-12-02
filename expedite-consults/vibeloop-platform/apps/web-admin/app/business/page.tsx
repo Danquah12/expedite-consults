@@ -259,9 +259,10 @@ export default function VibeLoopBusinessSellerCenterPage() {
   const [topSearch, setTopSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
-  // Market & Seller Listings from /api/v1/market
+  // Market & Seller Listings + Persisted Orders from /api/v1/market
   const [sellerListings, setSellerListings] = useState<any[]>([]);
   const [bazaarCompanies, setBazaarCompanies] = useState<any[]>([]);
+  const [marketOrders, setMarketOrders] = useState<any[]>([]);
 
   // Add Products state
   const [addTab, setAddTab] = useState<'add' | 'configs'>('add');
@@ -363,6 +364,9 @@ export default function VibeLoopBusinessSellerCenterPage() {
       }
       if (Array.isArray(data?.companies)) {
         setBazaarCompanies(data.companies);
+      }
+      if (Array.isArray(data?.orders)) {
+        setMarketOrders(data.orders);
       }
     } catch {}
   }, []);
@@ -936,7 +940,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
           <SidebarButton
             icon="📋"
             label="Orders"
-            badge={String(sellerListings.length + 4)}
+            badge={String(marketOrders.length + sellerListings.length + 4)}
             active={activeSection === 'orders'}
             onClick={() => setActiveSection('orders')}
           />
@@ -4715,7 +4719,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
                   <div style={{ padding: 14, borderRadius: 10, background: '#F9FAFB', border: '1px solid #E5E7EB' }}>
                     <div style={{ fontSize: 12, color: '#4B5563', fontWeight: 700 }}>Connected Suppliers</div>
                     <div style={{ fontSize: 18, fontWeight: 900, marginTop: 4 }}>
-                      {bazaarCompanies.length || 55} Wholesale Partners
+                      {bazaarCompanies.length || 80} Wholesale Partners
                     </div>
                   </div>
                   <div style={{ padding: 14, borderRadius: 10, background: '#F9FAFB', border: '1px solid #E5E7EB' }}>
@@ -4725,6 +4729,104 @@ export default function VibeLoopBusinessSellerCenterPage() {
                     </div>
                   </div>
                 </div>
+
+                {activeSection === 'orders' && (
+                  <div style={{ marginBottom: 20 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                      <div style={{ fontSize: 14.5, fontWeight: 800, color: '#111827' }}>
+                        ⚡ Live Incoming Orders (In-Video Quick-Buy &amp; VL Market)
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          color: '#0F766E',
+                          background: '#CCFBF1',
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                        }}
+                      >
+                        {marketOrders.length} Synced Live
+                      </span>
+                    </div>
+                    {marketOrders.length === 0 ? (
+                      <div
+                        style={{
+                          padding: 14,
+                          borderRadius: 10,
+                          border: '1px dashed #CBD5E1',
+                          background: '#F8FAFC',
+                          fontSize: 12.5,
+                          color: '#64748B',
+                        }}
+                      >
+                        No new live checkout orders yet. Every In-Video Quick-Buy and VL Market order syncs here automatically in real time.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+                        {marketOrders.map((ord) => (
+                          <div
+                            key={ord.id}
+                            style={{
+                              padding: '11px 14px',
+                              borderRadius: 10,
+                              border: '1px solid #A7F3D0',
+                              background: '#F0FDF4',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 12,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <span style={{ fontWeight: 900, fontSize: 13, color: '#065F46' }}>#{ord.id}</span>
+                                <span
+                                  style={{
+                                    fontSize: 10.5,
+                                    fontWeight: 800,
+                                    padding: '2px 7px',
+                                    borderRadius: 999,
+                                    background: ord.source === 'in_video_quickbuy' ? '#E0E7FF' : '#CCFBF1',
+                                    color: ord.source === 'in_video_quickbuy' ? '#3730A3' : '#0F766E',
+                                  }}
+                                >
+                                  {ord.source === 'in_video_quickbuy' ? '⚡ In-Video Quick-Buy' : '🛍️ VL Market'}
+                                </span>
+                                <span style={{ fontWeight: 800, fontSize: 13, color: '#111827' }}>{ord.title}</span>
+                              </div>
+                              <div style={{ fontSize: 11.5, color: '#4B5563', marginTop: 3 }}>
+                                Buyer: <strong>{ord.buyerName || ord.buyerHandle || 'VibeLoop Shopper'}</strong> · {ord.retailer} · {ord.status} · {ord.date}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <span style={{ fontSize: 15, fontWeight: 900, color: '#059669' }}>
+                                ${Number(ord.totalUsd || 0).toFixed(2)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => notify(`🚚 VLEF Express courier label printed for order #${ord.id}!`)}
+                                style={{
+                                  padding: '6px 10px',
+                                  borderRadius: 8,
+                                  border: '1px solid #0D9488',
+                                  background: '#FFFFFF',
+                                  color: '#0D9488',
+                                  fontSize: 11.5,
+                                  fontWeight: 800,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Print VLEF Label
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>

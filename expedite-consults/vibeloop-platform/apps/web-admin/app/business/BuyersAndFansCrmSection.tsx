@@ -224,6 +224,17 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
   const [newSegWindow, setNewSegWindow] = useState<'7d' | '30d' | '90d'>('30d');
   const [newSegCategory, setNewSegCategory] = useState('Creator Gear');
 
+  // Persisted live orders for real buyer LTV & GMV attribution
+  const [liveOrders, setLiveOrders] = useState<any[]>([]);
+
+  const syncCrmState = (patch: Record<string, any>) => {
+    fetch('/api/v1/market', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save_business_state', patch }),
+    }).catch(() => {});
+  };
+
   useEffect(() => {
     try {
       const savedSegs = localStorage.getItem('vl_biz_crm_segments_v1');
@@ -239,6 +250,31 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
       const savedAuto = localStorage.getItem('vl_biz_crm_triggers_v1');
       if (savedAuto) setAutoTriggers(JSON.parse(savedAuto));
     } catch {}
+
+    // Cross-device hydration for CRM segments, campaigns, triggers & real live orders
+    fetch('/api/v1/market', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const bs = d?.businessState;
+        if (bs && typeof bs === 'object') {
+          if (Array.isArray(bs.crmSegments) && bs.crmSegments.length > 0) {
+            setSegments(bs.crmSegments);
+            try { localStorage.setItem('vl_biz_crm_segments_v1', JSON.stringify(bs.crmSegments)); } catch {}
+          }
+          if (Array.isArray(bs.crmCampaigns) && bs.crmCampaigns.length > 0) {
+            setCampaigns(bs.crmCampaigns);
+            try { localStorage.setItem('vl_biz_crm_campaigns_v1', JSON.stringify(bs.crmCampaigns)); } catch {}
+          }
+          if (bs.crmTriggers && typeof bs.crmTriggers === 'object') {
+            setAutoTriggers(bs.crmTriggers);
+            try { localStorage.setItem('vl_biz_crm_triggers_v1', JSON.stringify(bs.crmTriggers)); } catch {}
+          }
+        }
+        if (Array.isArray(d?.orders)) {
+          setLiveOrders(d.orders);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -247,15 +283,23 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
     }
   }, [outreachProductTitle, sellerListings]);
 
+  const liveOrderStats = useMemo(() => {
+    const count = liveOrders.length;
+    const gmv = liveOrders.reduce((acc, o) => acc + Number(o?.totalUsd || 0), 0);
+    return { count, gmv };
+  }, [liveOrders]);
+
   const metricsByRange = useMemo(() => {
+    const addCount = liveOrderStats.count;
+    const addGmv = liveOrderStats.gmv;
     if (dateRange === '30d') {
       return {
         followers: '512,480',
         followersDelta: '▲ 19%',
-        followersGmv: '$44,860.00',
-        customers: '4,892',
+        followersGmv: `$${(44860 + addGmv).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        customers: (4892 + addCount).toLocaleString('en-US'),
         customersDelta: '▲ 28%',
-        customersGmv: '$58,120.00',
+        customersGmv: `$${(58120 + addGmv).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         avgFollowerSpend: '$72.60',
         avgNonFollowerSpend: '$43.10',
         repeatPct: '78.4%',
@@ -266,10 +310,10 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
       return {
         followers: '512,480',
         followersDelta: '▲ 41%',
-        followersGmv: '$129,440.00',
-        customers: '13,640',
+        followersGmv: `$${(129440 + addGmv).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        customers: (13640 + addCount).toLocaleString('en-US'),
         customersDelta: '▲ 36%',
-        customersGmv: '$164,900.00',
+        customersGmv: `$${(164900 + addGmv).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         avgFollowerSpend: '$76.90',
         avgNonFollowerSpend: '$44.50',
         repeatPct: '79.2%',
@@ -279,24 +323,44 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
     return {
       followers: '512,480',
       followersDelta: '▲ 14%',
-      followersGmv: '$11,420.00',
-      customers: '1,247',
+      followersGmv: `$${(11420 + addGmv).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      customers: (1247 + addCount).toLocaleString('en-US'),
       customersDelta: '▲ 22%',
-      customersGmv: '$14,820.00',
+      customersGmv: `$${(14820 + addGmv).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       avgFollowerSpend: '$68.40',
       avgNonFollowerSpend: '$41.20',
       repeatPct: '77.1%',
       dateLabel: 'Last 7 days: Nov 25, 2026 – Dec 01, 2026',
     };
-  }, [dateRange]);
+  }, [dateRange, liveOrderStats]);
+
+  const mergedBuyers = useMemo(() => {
+    const liveList: TopBuyer[] = liveOrders.slice(0, 12).map((o: any, idx: number) => {
+      const amt = Number(o?.totalUsd || 0);
+      const rawName = String(o?.buyerName || o?.buyerHandle || 'VibeLoop Shopper').trim();
+      const handle = String(o?.buyerHandle || `@${rawName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `buyer_${idx + 1}`}`);
+      return {
+        id: `live-buyer-${o?.id || idx}`,
+        handle: handle.startsWith('@') ? handle : `@${handle}`,
+        name: rawName,
+        tier: amt >= 150 ? 'Platinum VIP' : o?.source === 'in_video_quickbuy' ? 'Gold Fan' : 'Repeat Buyer',
+        orders: Array.isArray(o?.items) ? Math.max(1, o.items.length) : 1,
+        ltv: amt,
+        lastOrder: o?.source === 'in_video_quickbuy' ? 'Live Quick-Buy' : 'Live VL Market',
+        favoriteCategory: String(o?.retailer || o?.title || 'VibeLoop Market').slice(0, 26),
+        following: true,
+      };
+    });
+    return [...liveList, ...TOP_BUYERS];
+  }, [liveOrders]);
 
   const filteredBuyers = useMemo(() => {
     const q = buyerSearch.trim().toLowerCase();
-    if (!q) return TOP_BUYERS;
-    return TOP_BUYERS.filter((b) =>
+    if (!q) return mergedBuyers;
+    return mergedBuyers.filter((b) =>
       `${b.handle} ${b.name} ${b.tier} ${b.favoriteCategory}`.toLowerCase().includes(q)
     );
-  }, [buyerSearch]);
+  }, [buyerSearch, mergedBuyers]);
 
   const toggleTrigger = (key: string, label: string) => {
     setAutoTriggers((prev) => {
@@ -304,6 +368,7 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
       try {
         localStorage.setItem('vl_biz_crm_triggers_v1', JSON.stringify(next));
       } catch {}
+      syncCrmState({ crmTriggers: next });
       onNotify(next[key] ? `✓ Enabled automated CRM flow: "${label}"` : `Paused automated CRM flow: "${label}"`);
       return next;
     });
@@ -331,6 +396,7 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
       try {
         localStorage.setItem('vl_biz_crm_campaigns_v1', JSON.stringify(next));
       } catch {}
+      syncCrmState({ crmCampaigns: next });
       return next;
     });
     setOutreachName('');
@@ -366,6 +432,7 @@ export function BuyersAndFansCrmSection({ sellerListings, onNotify }: BuyersAndF
       try {
         localStorage.setItem('vl_biz_crm_segments_v1', JSON.stringify(next));
       } catch {}
+      syncCrmState({ crmSegments: next });
       return next;
     });
     setNewSegName('');

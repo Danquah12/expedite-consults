@@ -352,7 +352,7 @@ export function VideoStudioHub({
   // Published shoppable posts history
   const [publishedPosts, setPublishedPosts] = useState<ShoppablePostItem[]>([]);
 
-  // Hydrate persisted Video Studio state
+  // Hydrate persisted Video Studio state (localStorage + cross-device DB sync)
   useEffect(() => {
     try {
       const savedAcc = localStorage.getItem('vl_biz_linked_accounts_v1');
@@ -381,7 +381,44 @@ export function VideoStudioHub({
       const savedPosts = localStorage.getItem('vl_biz_shoppable_posts_v1');
       if (savedPosts) setPublishedPosts(JSON.parse(savedPosts));
     } catch {}
+
+    // Cross-device server hydration
+    fetch('/api/v1/market', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const bs = d?.businessState;
+        if (!bs || typeof bs !== 'object') return;
+        if (Array.isArray(bs.linkedAccounts) && bs.linkedAccounts.length > 0) {
+          setAccounts(bs.linkedAccounts);
+          setLinkedAccountsCount(bs.linkedAccounts.filter((a: LinkedAccountItem) => a.linked).length);
+          try { localStorage.setItem('vl_biz_linked_accounts_v1', JSON.stringify(bs.linkedAccounts)); } catch {}
+        }
+        if (bs.autoPostConfig && typeof bs.autoPostConfig === 'object') {
+          if (typeof bs.autoPostConfig.enabled === 'boolean') setAutoPostingEnabled(bs.autoPostConfig.enabled);
+          if (bs.autoPostConfig.cadence) setAutoCadence(bs.autoPostConfig.cadence);
+          if (bs.autoPostConfig.rule) setAutoProductRule(bs.autoPostConfig.rule);
+          if (typeof bs.autoPostConfig.captions === 'boolean') setAutoCaptions(bs.autoPostConfig.captions);
+          if (typeof bs.autoPostConfig.tagProducts === 'boolean') setAutoTagProducts(bs.autoPostConfig.tagProducts);
+        }
+        if (Array.isArray(bs.productVideoLinks) && bs.productVideoLinks.length > 0) {
+          setProductVideoLinks(bs.productVideoLinks);
+          try { localStorage.setItem('vl_biz_product_video_links_v1', JSON.stringify(bs.productVideoLinks)); } catch {}
+        }
+        if (Array.isArray(bs.shoppablePosts) && bs.shoppablePosts.length > 0) {
+          setPublishedPosts(bs.shoppablePosts);
+          try { localStorage.setItem('vl_biz_shoppable_posts_v1', JSON.stringify(bs.shoppablePosts)); } catch {}
+        }
+      })
+      .catch(() => {});
   }, [setAutoPostingEnabled, setLinkedAccountsCount]);
+
+  const syncBusinessState = (patch: Record<string, any>) => {
+    fetch('/api/v1/market', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save_business_state', patch }),
+    }).catch(() => {});
+  };
 
   // Keep default product selections initialized
   useEffect(() => {
@@ -445,6 +482,7 @@ export function VideoStudioHub({
     try {
       localStorage.setItem('vl_biz_linked_accounts_v1', JSON.stringify(next));
     } catch {}
+    syncBusinessState({ linkedAccounts: next });
   };
 
   const toggleLinkAccount = (handle: string) => {
@@ -519,18 +557,17 @@ export function VideoStudioHub({
 
   const saveAutoPostConfig = (nextEnabled: boolean) => {
     setAutoPostingEnabled(nextEnabled);
+    const cfg = {
+      enabled: nextEnabled,
+      cadence: autoCadence,
+      rule: autoProductRule,
+      captions: autoCaptions,
+      tagProducts: autoTagProducts,
+    };
     try {
-      localStorage.setItem(
-        'vl_biz_autopost_v1',
-        JSON.stringify({
-          enabled: nextEnabled,
-          cadence: autoCadence,
-          rule: autoProductRule,
-          captions: autoCaptions,
-          tagProducts: autoTagProducts,
-        })
-      );
+      localStorage.setItem('vl_biz_autopost_v1', JSON.stringify(cfg));
     } catch {}
+    syncBusinessState({ autoPostConfig: cfg });
     notify(
       nextEnabled
         ? `✓ AI Auto-Posting enabled for ${defaultPostingAccount} (${
@@ -550,6 +587,7 @@ export function VideoStudioHub({
       try {
         localStorage.setItem('vl_biz_shoppable_posts_v1', JSON.stringify(next));
       } catch {}
+      syncBusinessState({ shoppablePosts: next });
       return next;
     });
   };
@@ -598,6 +636,7 @@ export function VideoStudioHub({
       try {
         localStorage.setItem('vl_biz_product_video_links_v1', JSON.stringify(next));
       } catch {}
+      syncBusinessState({ productVideoLinks: next });
       return next;
     });
     notify(`🔗 Linked "${prod.title}" ($${Number(prod.priceUsd || 49).toFixed(2)}) to @${vid.creatorUsername || 'sphera_bazaar'}'s video!`);

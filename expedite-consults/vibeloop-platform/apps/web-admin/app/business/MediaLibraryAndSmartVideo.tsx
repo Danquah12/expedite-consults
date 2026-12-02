@@ -152,6 +152,14 @@ export function MediaLibrarySection({
   const [newSchedTime, setNewSchedTime] = useState('11:30');
   const assetUploadRef = useRef<HTMLInputElement | null>(null);
 
+  const syncBusinessPatch = (patch: Record<string, any>) => {
+    fetch('/api/v1/market', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save_business_state', patch }),
+    }).catch(() => {});
+  };
+
   useEffect(() => {
     try {
       const savedPosts = localStorage.getItem('vl_biz_shoppable_posts_v1');
@@ -172,6 +180,23 @@ export function MediaLibrarySection({
       const savedFixed = localStorage.getItem('vl_biz_quality_fixed_v1');
       if (savedFixed) setFixedQualityIds(JSON.parse(savedFixed));
     } catch {}
+
+    // Cross-device server hydration
+    fetch('/api/v1/market', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const bs = d?.businessState;
+        if (!bs || typeof bs !== 'object') return;
+        if (Array.isArray(bs.shoppablePosts) && bs.shoppablePosts.length > 0) {
+          setCustomPosts(bs.shoppablePosts);
+          try { localStorage.setItem('vl_biz_shoppable_posts_v1', JSON.stringify(bs.shoppablePosts)); } catch {}
+        }
+        if (Array.isArray(bs.scheduledPosts) && bs.scheduledPosts.length > 0) {
+          setScheduledPosts(bs.scheduledPosts);
+          try { localStorage.setItem('vl_biz_scheduled_posts_v1', JSON.stringify(bs.scheduledPosts)); } catch {}
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -337,6 +362,7 @@ export function MediaLibrarySection({
       try {
         localStorage.setItem('vl_biz_scheduled_posts_v1', JSON.stringify(next));
       } catch {}
+      syncBusinessPatch({ scheduledPosts: next });
       return next;
     });
     setNewSchedTitle('');
@@ -366,6 +392,7 @@ export function MediaLibrarySection({
       const updatedPosts = [newPost, ...(Array.isArray(existing) ? existing : [])];
       localStorage.setItem('vl_biz_shoppable_posts_v1', JSON.stringify(updatedPosts));
       setCustomPosts(updatedPosts);
+      syncBusinessPatch({ scheduledPosts: nextSched, shoppablePosts: updatedPosts });
     } catch {}
     notify(`🚀 Published scheduled post "${sch.title}" live to VibeLoop!`);
   };
@@ -1159,6 +1186,11 @@ export function AiVideoMakerSection({
       };
       const updated = [nextPost, ...(Array.isArray(existing) ? existing : [])].slice(0, 20);
       localStorage.setItem('vl_biz_shoppable_posts_v1', JSON.stringify(updated));
+      fetch('/api/v1/market', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_business_state', patch: { shoppablePosts: updated } }),
+      }).catch(() => {});
     } catch {}
     notify(`🚀 Saved "${sourceLabel} · ${activeProd.title}" to Media Library & VibeLoop!`);
   };
