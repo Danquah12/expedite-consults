@@ -63,6 +63,7 @@ import { UserProfile } from "@/lib/connectln-data"
 import { trackUserActivity } from "@/lib/connectin-storage"
 import { recordLocalBilateralDirectMessage, resolveValidMessagingAvatarUrl } from "@/lib/direct-mailbox-sync"
 import { LiveHarvestedMediaShowcase } from "./LiveHarvestedMediaShowcase"
+import { computeJobTrustMetrics } from "@/lib/connectln-trust-engine"
 import { ResumePrepStudioEmbed } from "./ResumePrepStudioEmbed"
 
 interface JobsViewProps {
@@ -2602,6 +2603,15 @@ export function JobsView({
                   {displayedJobs.slice(0, visibleJobsCount).map((job) => {
                     const isApplied = appliedJobIds.includes(job.id)
                     const flywheel = getJobFlywheelRecommendation(job)
+                    const userSkillNames = Array.isArray(currentUser?.skills)
+                      ? currentUser.skills.map((s) => (typeof s === 'string' ? s : s.name))
+                      : []
+                    const trust = computeJobTrustMetrics(
+                      job,
+                      userSkillNames,
+                      flywheel.primarySkill,
+                      flywheel.secondarySkill
+                    )
                     const jobEnclaveObj = PROFESSION_ENCLAVES.find(e => e.id === job.professionEnclave)
                     const tradeFolderMeta = job.professionId ? TRADE_FOLDER_ROLE_META.get(job.professionId) : undefined
 
@@ -2647,6 +2657,27 @@ export function JobsView({
                                 )}
                                 <span>{job.postedTime}</span>
                               </div>
+
+                              {/* Anti-Ghost-Job Transparency & Employer Response SLA Strip */}
+                              <div
+                                data-testid="job-anti-ghost-sla-strip"
+                                className="flex items-center gap-1.5 flex-wrap pt-1 text-[10.5px]"
+                              >
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 font-bold text-emerald-800 dark:text-emerald-300">
+                                  🛡️ Ghost-Free · {trust.verifiedPayBadge}
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-2 py-0.5 font-semibold text-[#004182] dark:text-sky-300">
+                                  ⚡ Replies in {trust.medianReplyDays}d ({trust.responseRatePct}% reply rate)
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2 py-0.5 font-semibold text-zinc-600 dark:text-zinc-300">
+                                  ⏱ {trust.daysUntilAutoArchive}d left · {trust.activeSeats} {trust.activeSeats === 1 ? 'seat' : 'seats'}
+                                </span>
+                                {isApplied && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 font-bold text-indigo-700 dark:text-indigo-300">
+                                    📍 Live Stage: Submitted ✓ → Employer Reviewing
+                                  </span>
+                                )}
+                              </div>
                             </div>
 
                             <button
@@ -2690,19 +2721,26 @@ export function JobsView({
                               </div>
                             )}
 
-                            {/* 🔥 PROFESSION-ALIGNED SKILL, CREDENTIAL & LEARNING CONNECTION */}
-                            <div className="rounded-lg bg-gradient-to-r from-purple-50/70 to-sky-50/70 border border-purple-200/80 p-2.5 sm:p-3 dark:bg-purple-950/20 dark:border-purple-900/40 space-y-1.5">
+                            {/* 🔥 CLOSED-LOOP SKILL-GAP → PAY LIFT & LEARNING BRIDGE */}
+                            <div
+                              data-testid="job-skill-gap-pay-lift"
+                              className="rounded-lg bg-gradient-to-r from-purple-50/70 to-sky-50/70 border border-purple-200/80 p-2.5 sm:p-3 dark:bg-purple-950/20 dark:border-purple-900/40 space-y-1.5"
+                            >
                               <div className="flex items-center justify-between text-[11px] flex-wrap gap-1">
                                 <span className="font-bold text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
                                   <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                                  Credential &amp; Skill Connection:
+                                  Skill-Gap → Pay Lift Bridge ({trust.matchPct}% Match):
                                 </span>
-                                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                                  {flywheel.badgeText}
+                                <span className="rounded-full bg-emerald-100/90 dark:bg-emerald-950/60 px-2 py-0.5 text-emerald-800 dark:text-emerald-300 font-extrabold text-[10.5px]">
+                                  {trust.estimatedPayLift} · {flywheel.badgeText}
                                 </span>
                               </div>
                               <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                                This employer recommends proficiency in <strong>{flywheel.primarySkill}</strong> or <strong>{flywheel.secondarySkill}</strong>.
+                                Close your remaining gap in <strong>{trust.missingSkills[0]}</strong>
+                                {trust.missingSkills[1] ? (
+                                  <> &amp; <strong>{trust.missingSkills[1]}</strong></>
+                                ) : null}{' '}
+                                to unlock top-band offers on this role.
                               </p>
                               <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 pt-0.5">
                                 <button
@@ -2712,7 +2750,7 @@ export function JobsView({
                                   }}
                                   className="min-h-[34px] sm:min-h-0 rounded bg-white px-2.5 py-1.5 sm:py-0.5 text-[11px] sm:text-[10px] font-bold text-[#0A66C2] border border-blue-200 shadow-2xs hover:bg-sky-50 dark:bg-zinc-800 dark:border-zinc-700 text-left sm:text-center cursor-pointer"
                                 >
-                                  🎓 Take Masterclass →
+                                  🎓 Close Gap: {trust.recommendedModuleTitle} →
                                 </button>
                                 <button
                                   type="button"

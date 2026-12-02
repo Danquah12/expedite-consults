@@ -72,6 +72,8 @@ import {
 import { WarmIntroModal } from "./WarmIntroModal"
 import { InviteMembersModal } from "./InviteMembersModal"
 import { ConnectWithNoteModal } from "./ConnectWithNoteModal"
+import { HireMilestoneEscrowModal } from "./HireMilestoneEscrowModal"
+import { getMemberProofSummaryBadge, HireMilestoneDraft } from "@/lib/connectln-trust-engine"
 import {
   loadLiveUserTelemetry,
   syncLiveUserTelemetryFromCloud,
@@ -115,6 +117,8 @@ interface NetworkViewProps {
     | 'invitations'
     | 'sent'
   resetTrigger?: number
+  onHireLaunchPdfStudio?: (draft: HireMilestoneDraft) => void
+  onHireLaunchWalletEscrow?: (draft: HireMilestoneDraft) => void
 }
 
 export function getEnclaveCapabilityFilters(enclaveId?: string) {
@@ -180,7 +184,9 @@ export function NetworkView({
   onNavigateMessaging,
   onUpdateConnectionsCount,
   initialSubTab,
-  resetTrigger
+  resetTrigger,
+  onHireLaunchPdfStudio,
+  onHireLaunchWalletEscrow
 }: NetworkViewProps) {
   const enclaveId = currentUser?.professionEnclave
   const capabilityFilters = getEnclaveCapabilityFilters(enclaveId)
@@ -279,6 +285,7 @@ export function NetworkView({
   const [warmIntroTarget, setWarmIntroTarget] = useState<SuggestedConnection | null>(null)
   const [isConnectNoteModalOpen, setIsConnectNoteModalOpen] = useState(false)
   const [connectNoteTarget, setConnectNoteTarget] = useState<SuggestedConnection | null>(null)
+  const [hireTarget, setHireTarget] = useState<SuggestedConnection | null>(null)
 
   // Feedback toast
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -3231,6 +3238,19 @@ export function NetworkView({
                               >
                                 {person.headline}
                               </p>
+                              {(() => {
+                                const proofBadge = getMemberProofSummaryBadge(person)
+                                return (
+                                  <div
+                                    data-testid="network-member-proof-badge"
+                                    className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 max-w-full"
+                                    title={`Verified Credential ID: ${proofBadge.licenseCode}`}
+                                  >
+                                    <ShieldCheck className="h-3 w-3 text-emerald-600 shrink-0" />
+                                    <span className="truncate">{proofBadge.label}</span>
+                                  </div>
+                                )
+                              })()}
                             </div>
                           </div>
 
@@ -3279,6 +3299,16 @@ export function NetworkView({
                           title={`Inspect ${person.name}'s Dossier`}
                         >
                           <span>Dossier</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="network-member-hire-btn"
+                          onClick={() => setHireTarget(person)}
+                          className="px-2 shrink-0 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 py-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+                          title={`Hire ${person.name} with 1-Click Auto-SOW & Escrow`}
+                        >
+                          <span>Hire</span>
                         </button>
 
                         <button
@@ -3912,6 +3942,33 @@ export function NetworkView({
           onSendInvite={handleSendConnectionWithNote}
         />
       )}
+
+      {/* One-Click Hire -> Auto-SOW (PDF Studio) -> Milestone Escrow Modal */}
+      <HireMilestoneEscrowModal
+        isOpen={Boolean(hireTarget)}
+        onClose={() => setHireTarget(null)}
+        specialist={
+          hireTarget
+            ? {
+                id: hireTarget.id,
+                name: hireTarget.name,
+                headline: hireTarget.headline,
+                avatar: hireTarget.avatar,
+                email: (hireTarget as any).email,
+              }
+            : null
+        }
+        buyerName={currentUser?.name || 'ConnectLn Member'}
+        buyerEmail={(currentUser as any)?.email}
+        onLaunchPdfStudio={(draft) => {
+          showToast(`📄 Auto-SOW ${draft.id} prepared for ${draft.specialistName}! Opening PDF Studio...`)
+          onHireLaunchPdfStudio?.(draft)
+        }}
+        onLaunchWalletEscrow={(draft) => {
+          showToast(`🔒 Escrow ${draft.id} ($${draft.totalBudgetUsd.toLocaleString()}) ready for ${draft.specialistName}!`)
+          onHireLaunchWalletEscrow?.(draft)
+        }}
+      />
     </div>
   )
 }

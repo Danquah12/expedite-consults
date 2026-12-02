@@ -4586,6 +4586,8 @@ export default function ConnectLnPage() {
               setIsAnalyticsModalOpen(true)
             }}
             onNavigateMessaging={(person) => handleOpenDirectMessage(person)}
+            onHireLaunchPdfStudio={() => setActiveTab('pdfstudio')}
+            onHireLaunchWalletEscrow={() => setActiveTab('wallet')}
           />
         )}
 
@@ -4600,6 +4602,8 @@ export default function ConnectLnPage() {
             onUpdateConnectionsCount={(newCount) => setUserData(prev => ({ ...prev, connectionsCount: newCount }))}
             initialSubTab={networkInitialSubTab}
             resetTrigger={networkResetTrigger}
+            onHireLaunchPdfStudio={() => setActiveTab('pdfstudio')}
+            onHireLaunchWalletEscrow={() => setActiveTab('wallet')}
           />
         )}
 

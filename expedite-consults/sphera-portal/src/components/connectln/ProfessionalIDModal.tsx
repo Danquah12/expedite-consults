@@ -1,24 +1,19 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useMemo } from "react"
 import {
   ShieldCheck,
-  QrCode,
   Copy,
   Check,
-  Share2,
-  Lock,
-  ExternalLink,
-  Award,
-  BookOpen,
-  Sparkles,
-  X
+  Printer,
+  CheckCircle2,
+  X,
 } from "lucide-react"
-import {
-  USER_PROFESSIONAL_ID_DATA,
-  PortableProfessionalID
-} from "@/lib/professional-superapp-data"
 import { UserProfile } from "@/lib/connectln-data"
+import {
+  loadVerifiedProofs,
+  buildVerificationQrUrl,
+} from "@/lib/connectln-trust-engine"
 
 interface ProfessionalIDModalProps {
   isOpen: boolean
@@ -29,117 +24,191 @@ interface ProfessionalIDModalProps {
 export function ProfessionalIDModal({
   isOpen,
   onClose,
-  currentUser
+  currentUser,
 }: ProfessionalIDModalProps) {
   const [hasCopied, setHasCopied] = useState(false)
+  const [qrImgFailed, setQrImgFailed] = useState(false)
+
+  const customHandle = currentUser.name
+    ? currentUser.name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "")
+    : "member"
+
+  const verifiedProofs = useMemo(
+    () =>
+      loadVerifiedProofs({
+        id: currentUser.id,
+        name: currentUser.name,
+        headline: currentUser.headline,
+        profession: currentUser.profession,
+      }),
+    [currentUser.id, currentUser.name, currentUser.headline, currentUser.profession]
+  )
 
   if (!isOpen) return null
 
-  const customHandle = currentUser.name ? currentUser.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : 'member'
-  const proofHash = `0x${currentUser.id.replace(/[^a-f0-9]/gi, '').padEnd(32, 'a').slice(0, 32)}...`
+  const primaryProofCode =
+    verifiedProofs[0]?.verificationCode ||
+    `CLN-ID-${(currentUser.id || "001").replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase()}`
+  const verifyLink = `https://conectln.com/connectin?verifyId=${encodeURIComponent(customHandle)}&proof=${encodeURIComponent(primaryProofCode)}`
+  const qrImageUrl = buildVerificationQrUrl(customHandle, primaryProofCode)
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(`https://connectin.com/id/${customHandle}`)
+    navigator.clipboard?.writeText(verifyLink).catch(() => {})
     setHasCopied(true)
     setTimeout(() => setHasCopied(false), 2000)
   }
 
+  const handlePrintJobSiteBadge = () => {
+    if (typeof window === "undefined") return
+    window.print()
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-zinc-900 dark:text-zinc-100 shadow-2xl space-y-5">
+    <div
+      data-testid="verified-qr-credential-pass-modal"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+    >
+      <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-zinc-900 dark:text-zinc-100 shadow-2xl space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#0A66C2] dark:text-blue-400 font-bold text-sm shadow-xs border border-blue-200 dark:border-blue-800">
-              ID
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F3A] text-[#E6C687] font-black text-xs shadow-xs">
+              CL
             </span>
             <div>
-              <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                <span>ConnectLn Verified Member ID</span>
-                <ShieldCheck className="h-4 w-4 text-[#0A66C2]" />
+              <h3 className="font-extrabold text-sm text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                <span>ConnectLn Verified QR Credential Pass</span>
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
               </h3>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Shareable Digital Professional Card</p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Scannable Job-Site, Client &amp; Conference Verification Badge
+              </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
+            aria-label="Close Verified QR Pass"
+            className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Identity Card Badge */}
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-800/40 p-5 space-y-4 shadow-xs">
+        {/* Executive Digital Wallet Pass Card */}
+        <div className="rounded-2xl border border-[#D8CFC0] dark:border-zinc-700 bg-gradient-to-br from-[#0B1F3A] via-[#10294C] to-[#081529] p-5 text-white shadow-lg space-y-4">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <img
                 src={currentUser.avatar}
-                alt=""
-                className="h-14 w-14 rounded-2xl object-cover ring-2 ring-[#0A66C2]/30 shadow-xs"
+                alt={currentUser.name}
+                className="h-14 w-14 rounded-2xl object-cover ring-2 ring-[#E6C687]/70 shadow-sm shrink-0"
               />
-              <div>
-                <h4 className="font-bold text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                  <span>{currentUser.name}</span>
-                  <span className="rounded-full bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 text-[10px] font-semibold text-[#0A66C2] dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                    ID: #{customHandle}
-                  </span>
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300 mb-1">
+                  <CheckCircle2 className="h-3 w-3" />
+                  ACTIVE VERIFIED CREDENTIAL
+                </span>
+                <h4 className="font-black text-base text-white truncate">
+                  {currentUser.name}
                 </h4>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-snug">{currentUser.headline}</p>
+                <p className="text-[11px] text-zinc-300 line-clamp-2 leading-snug">
+                  {currentUser.headline}
+                </p>
               </div>
             </div>
 
-            <div className="h-12 w-12 rounded-xl bg-white p-1 text-black shrink-0 flex items-center justify-center border border-zinc-200 shadow-xs">
-              <QrCode className="h-10 w-10 text-zinc-800" />
+            {/* Real Scannable QR Code */}
+            <div className="rounded-xl bg-white p-1.5 shrink-0 border-2 border-[#E6C687]/70 shadow-md flex flex-col items-center">
+              {!qrImgFailed ? (
+                <img
+                  src={qrImageUrl}
+                  alt={`Scan to verify ${currentUser.name} on ConnectLn`}
+                  width={92}
+                  height={92}
+                  onError={() => setQrImgFailed(true)}
+                  className="h-[92px] w-[92px] block rounded"
+                />
+              ) : (
+                <div className="h-[92px] w-[92px] flex items-center justify-center bg-zinc-100 text-[#0B1F3A] font-mono text-[9px] font-bold text-center p-1">
+                  {primaryProofCode}
+                </div>
+              )}
+              <span className="text-[8.5px] font-black tracking-wider text-[#0B1F3A] mt-1">
+                SCAN TO VERIFY
+              </span>
             </div>
           </div>
 
-          {/* Clearance & Reputation */}
-          <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-            <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 space-y-0.5">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase">Verification Level</span>
-              <p className="font-bold text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Verified Professional
-              </p>
-              <span className="text-[10px] text-zinc-400 block">Verified Specialist</span>
+          {/* Live Verified Licenses, OSHA & Insurance Proofs */}
+          <div className="space-y-1.5 border-t border-white/15 pt-3">
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#E6C687]">
+              <span>Verified Proof-of-Work &amp; Licenses ({verifiedProofs.length})</span>
+              <span className="font-mono">{primaryProofCode}</span>
             </div>
-
-            <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 space-y-0.5">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase">Professional Network</span>
-              <p className="font-bold text-zinc-900 dark:text-white text-xs">
-                {currentUser.connectionsCount || 840} Connections
-              </p>
-              <span className="text-[10px] text-zinc-400 block">{currentUser.followersCount || 2400} Followers</span>
+            <div className="space-y-1.5">
+              {verifiedProofs.slice(0, 3).map((pf) => (
+                <div
+                  key={pf.id}
+                  className="rounded-xl bg-white/10 border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-white truncate">{pf.title}</div>
+                    <div className="text-[10px] text-zinc-300 truncate">
+                      {pf.issuer} · <span className="font-mono">{pf.credentialNumber}</span>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5 text-[9.5px] font-extrabold">
+                    ✓ Valid
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Top Verified Skills */}
-          <div className="space-y-1.5 pt-1">
-            <span className="text-[11px] font-semibold text-zinc-500">Verified Skills:</span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {(currentUser.skills && currentUser.skills.length > 0 ? currentUser.skills.map(s => typeof s === 'string' ? s : s.name) : ["Zero Trust", "Cloud Architecture", "Enterprise Security", "Next.js"]).slice(0, 5).map((sk, i) => (
-                <span key={i} className="rounded-full bg-white dark:bg-zinc-800 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 shadow-2xs">
+          {/* Verified Skills Footer */}
+          <div className="flex items-center gap-1.5 flex-wrap pt-1">
+            {(currentUser.skills && currentUser.skills.length > 0
+              ? currentUser.skills.map((s) => (typeof s === "string" ? s : s.name))
+              : ["Zero Trust", "Field Standards", "OSHA-30", "Enterprise Delivery"]
+            )
+              .slice(0, 5)
+              .map((sk, i) => (
+                <span
+                  key={i}
+                  className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-zinc-100 border border-white/15"
+                >
                   {sk}
                 </span>
               ))}
-            </div>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <button
+            type="button"
             onClick={handleCopyLink}
-            className="flex-1 rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white font-semibold py-2.5 text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5"
+            className="flex-1 min-w-[180px] rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white font-bold py-2.5 px-4 text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
           >
             {hasCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            <span>{hasCopied ? "Copied Link!" : `Copy Profile Link (connectin.com/id/${customHandle})`}</span>
+            <span>{hasCopied ? "Copied Verification URL!" : "Copy Verified Pass Link"}</span>
           </button>
+
           <button
+            type="button"
+            onClick={handlePrintJobSiteBadge}
+            className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 font-bold px-4 py-2.5 text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print Badge</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onClose}
-            className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 text-zinc-700 dark:text-zinc-200 font-semibold px-5 py-2.5 text-xs transition-colors"
+            className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 text-zinc-700 dark:text-zinc-200 font-semibold px-4 py-2.5 text-xs transition-colors cursor-pointer"
           >
             Close
           </button>

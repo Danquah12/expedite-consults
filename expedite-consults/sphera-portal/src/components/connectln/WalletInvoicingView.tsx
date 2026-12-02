@@ -21,6 +21,7 @@ import {
   WalletTransaction
 } from "@/lib/professional-superapp-data"
 import { UserProfile } from "@/lib/connectln-data"
+import { loadHireMilestoneContracts, HireMilestoneDraft } from "@/lib/connectln-trust-engine"
 
 interface WalletInvoicingViewProps {
   currentUser: UserProfile
@@ -32,6 +33,7 @@ export function WalletInvoicingView({
   onNavigateTab
 }: WalletInvoicingViewProps) {
   const [wallet, setWallet] = useState<ConnectInWallet>(USER_WALLET_DATA)
+  const [escrowContracts] = useState<HireMilestoneDraft[]>(() => loadHireMilestoneContracts())
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false)
   const [invoiceClient, setInvoiceClient] = useState("")
   const [invoiceAmount, setInvoiceAmount] = useState("")
@@ -78,6 +80,59 @@ export function WalletInvoicingView({
       {invoiceSuccessMsg && (
         <div className="rounded-xl bg-emerald-50 border border-emerald-300 p-4 text-xs font-bold text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-200">
           {invoiceSuccessMsg}
+        </div>
+      )}
+
+      {/* Active 1-Click Hire Milestone Escrow Contracts */}
+      {escrowContracts.length > 0 && (
+        <div
+          data-testid="wallet-hire-escrow-contracts"
+          className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-zinc-900 p-4 shadow-xs space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <Lock className="h-4 w-4 text-emerald-600" />
+              <span>Active 1-Click Hire Milestone Escrow Contracts ({escrowContracts.length})</span>
+            </h3>
+            <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
+              35% / 30% / 35% Protected Split
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {escrowContracts.slice(0, 4).map((c) => (
+              <div
+                key={c.id}
+                className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-3 flex flex-col justify-between gap-2"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold text-[#0A66C2]">{c.id}</span>
+                    <span className="font-black text-emerald-700 dark:text-emerald-400">
+                      ${c.totalBudgetUsd.toLocaleString()} USD
+                    </span>
+                  </div>
+                  <div className="font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-1">
+                    {c.projectTitle}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Specialist: <strong>{c.specialistName}</strong> · {c.deliveryWindowDays}-day delivery window
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-200/70 dark:border-zinc-700/60">
+                  <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                    ✓ {c.escrowStatus === "escrow_funded" ? "Escrow Reserved" : "SOW Sent for E-Sign"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab("pdfstudio")}
+                    className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-3 py-1 text-[10.5px] font-bold cursor-pointer"
+                  >
+                    Open SOW in PDF Studio →
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

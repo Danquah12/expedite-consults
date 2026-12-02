@@ -99,6 +99,10 @@ import {
 } from "@/lib/connectin-analytics"
 import { getQualifiedJobsForSkills, SkillQualifiedJob } from "@/lib/skill-qualified-jobs"
 import { playHumanVoiceTag, recordRealHumanVoiceTag } from "@/lib/connectin-voice-tag"
+import { loadVerifiedProofs, VerifiedProofOfWorkItem, HireMilestoneDraft } from "@/lib/connectln-trust-engine"
+import { ProofOfWorkVerifyModal } from "./ProofOfWorkVerifyModal"
+import { HireMilestoneEscrowModal } from "./HireMilestoneEscrowModal"
+import { ProfessionalIDModal } from "./ProfessionalIDModal"
 
 interface ProfileViewProps {
   user: UserProfile
@@ -113,6 +117,8 @@ interface ProfileViewProps {
   onUpdateUser?: (updated: UserProfile) => void
   onOpenAnalytics?: (tab: 'viewers' | 'reach' | 'discoveries') => void
   onNavigateMessaging?: (person?: any) => void
+  onHireLaunchPdfStudio?: (draft: HireMilestoneDraft) => void
+  onHireLaunchWalletEscrow?: (draft: HireMilestoneDraft) => void
 }
 
 export function ProfileView({
@@ -127,7 +133,9 @@ export function ProfileView({
   onNavigateJobs,
   onUpdateUser,
   onOpenAnalytics,
-  onNavigateMessaging
+  onNavigateMessaging,
+  onHireLaunchPdfStudio,
+  onHireLaunchWalletEscrow
 }: ProfileViewProps) {
   const { t } = useLanguage()
 
@@ -213,6 +221,28 @@ export function ProfileView({
   const [editingExperience, setEditingExperience] = useState<ParsedExperience | null>(null)
   const [resumeSuccessBanner, setResumeSuccessBanner] = useState<string | null>(null)
   const [isRecordingProfileVoiceTag, setIsRecordingProfileVoiceTag] = useState(false)
+  const [verifiedProofs, setVerifiedProofs] = useState<VerifiedProofOfWorkItem[]>(() =>
+    loadVerifiedProofs({
+      id: user.id,
+      name: user.name,
+      headline: user.headline,
+      profession: user.profession,
+    })
+  )
+  const [isProofModalOpen, setIsProofModalOpen] = useState(false)
+  const [isQrPassModalOpen, setIsQrPassModalOpen] = useState(false)
+  const [isHireModalOpen, setIsHireModalOpen] = useState(false)
+
+  useEffect(() => {
+    setVerifiedProofs(
+      loadVerifiedProofs({
+        id: user.id,
+        name: user.name,
+        headline: user.headline,
+        profession: user.profession,
+      })
+    )
+  }, [user.id, user.name, user.headline, user.profession])
 
   const syncPublicProfileToCloud = (profileToSync: UserProfile) => {
     if (!canManageWorkspace || typeof window === 'undefined') return
@@ -2190,6 +2220,41 @@ export function ProfileView({
                     <CheckCircle2 className="h-4 w-4" />
                     <span>Verified</span>
                   </span>
+
+                  <button
+                    type="button"
+                    data-testid="profile-proof-of-work-shield-btn"
+                    onClick={() => setIsProofModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 px-3 py-1 text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-pointer transition-colors"
+                    title="Inspect or attach verified state licenses, OSHA-30, COI, or field proof clips"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    <span>Proof-of-Work ({verifiedProofs.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="profile-qr-credential-pass-btn"
+                    onClick={() => setIsQrPassModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] hover:bg-[#16325B] px-3 py-1 text-xs sm:text-sm font-bold text-[#E6C687] border border-[#B8935A]/60 cursor-pointer transition-colors"
+                    title="Open scannable job-site & conference Verified QR Credential Pass"
+                  >
+                    <span>📱</span>
+                    <span>QR Pass</span>
+                  </button>
+
+                  {isViewingOtherMember && (
+                    <button
+                      type="button"
+                      data-testid="profile-hire-milestone-btn"
+                      onClick={() => setIsHireModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3.5 py-1 text-xs sm:text-sm font-extrabold text-white shadow-xs cursor-pointer transition-colors"
+                      title={`Hire ${user.name} with auto-generated ConnectLn SOW & Milestone Escrow`}
+                    >
+                      <Briefcase className="h-3.5 w-3.5" />
+                      <span>Hire / Book Milestone</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -7189,6 +7254,41 @@ export function ProfileView({
         }}
         onSave={handleSaveManualExperience}
         initialData={editingExperience}
+      />
+
+      {/* Verified Proof-of-Work & License Shield Modal */}
+      <ProofOfWorkVerifyModal
+        isOpen={isProofModalOpen}
+        onClose={() => setIsProofModalOpen(false)}
+        userId={user.id || 'default'}
+        userName={user.name || 'ConnectLn Member'}
+        proofs={verifiedProofs}
+        canEdit={canManageWorkspace}
+        onChangeProofs={setVerifiedProofs}
+      />
+
+      {/* Scannable Job-Site & Conference Verified QR Credential Pass */}
+      <ProfessionalIDModal
+        isOpen={isQrPassModalOpen}
+        onClose={() => setIsQrPassModalOpen(false)}
+        currentUser={user}
+      />
+
+      {/* One-Click Hire -> Auto-SOW (PDF Studio) -> Milestone Escrow Modal */}
+      <HireMilestoneEscrowModal
+        isOpen={isHireModalOpen}
+        onClose={() => setIsHireModalOpen(false)}
+        specialist={{
+          id: user.id,
+          name: user.name,
+          headline: user.headline,
+          avatar: user.avatar,
+          email: (user as any).email,
+        }}
+        buyerName={activeViewer?.name || 'ConnectLn Member'}
+        buyerEmail={(activeViewer as any)?.email}
+        onLaunchPdfStudio={onHireLaunchPdfStudio}
+        onLaunchWalletEscrow={onHireLaunchWalletEscrow}
       />
     </div>
   )

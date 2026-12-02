@@ -20,6 +20,10 @@ import { PROFESSION_ENCLAVES } from '@/lib/connectin-professions';
 import { ScheduleMeetingModal, MeetingInvitee } from './ScheduleMeetingModal';
 import { NoctisAIInboxView } from './NoctisAIInboxView';
 import {
+    NoctisMessageTranslatorInline,
+    CHAT_TRANSLATION_LANGUAGES,
+} from './NoctisMessageTranslatorInline';
+import {
     WhatsAppLeftIconRail,
     WhatsAppModeWorkspace,
     MessagingWorkspaceMode,
@@ -457,6 +461,7 @@ export function MessagingView({
     const [isSending, setIsSending] = useState(false);
     const [typingEntity, setTypingEntity] = useState<string | null>(null);
     const [isLoadingThreads, setIsLoadingThreads] = useState(false);
+    const [threadAutoTranslateLang, setThreadAutoTranslateLang] = useState<string>('');
 
     // ConnectLn Mailbox Navigation Rail States (Inbox, AI Inbox, Starred, Snoozed, Important, Sent, Drafts, Purchases, Social, Updates, Forums, Promotions, Labels)
     const [workspaceMode, setWorkspaceMode] = useState<MessagingWorkspaceMode>(() => {
@@ -6299,6 +6304,20 @@ export function MessagingView({
                                                 <span>Market</span>
                                             </button>
                                         )}
+                                    <select
+                                        data-testid="chat-thread-auto-translate-select"
+                                        value={threadAutoTranslateLang}
+                                        onChange={(e) => setThreadAutoTranslateLang(e.target.value)}
+                                        title="Auto-translate incoming & outgoing chat messages in real time with Noctis"
+                                        className="h-8 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#004182] text-[11px] font-bold px-2 border border-sky-200 cursor-pointer focus:outline-none max-w-[138px]"
+                                    >
+                                        <option value="">🌐 Translate: Off</option>
+                                        {CHAT_TRANSLATION_LANGUAGES.map((l) => (
+                                            <option key={l.code} value={l.code}>
+                                                🌐 {l.label}
+                                            </option>
+                                        ))}
+                                    </select>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -6708,7 +6727,14 @@ export function MessagingView({
                                                     )}
 
                                                     {!msg.isDeleted && editingMsgId !== msg.id && (
-                                                        <div className={`mt-1 flex items-center justify-end gap-2.5 text-[10px] relative ${isMe ? 'text-white/90' : 'text-slate-500'}`}>
+                                                        <div className={`mt-1 flex flex-wrap items-center justify-end gap-2.5 text-[10px] relative ${isMe ? 'text-white/90' : 'text-slate-500'}`}>
+                                                            <NoctisMessageTranslatorInline
+                                                                messageId={msg.id}
+                                                                rawText={msg.text}
+                                                                senderName={msg.sender?.name || activeThread?.title}
+                                                                isMe={isMe}
+                                                                autoTargetLang={threadAutoTranslateLang}
+                                                            />
                                                             <button
                                                                 type="button"
                                                                 data-testid="copy-message-btn"
