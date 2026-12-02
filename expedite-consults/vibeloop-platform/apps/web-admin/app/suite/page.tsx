@@ -1433,11 +1433,12 @@ export default function VibeLoopSuitePage() {
       {/* SECTION 4: 4-CARD NOCTIS AI & COLLABORATION BENTO GRID */}
       <section style={{ background: '#041F14', color: '#F4F5F0', padding: '56px 24px' }}>
         <div
+          className="vl-suite-bento-grid"
           style={{
             maxWidth: 1260,
             margin: '0 auto',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))',
             gap: 22,
           }}
         >
@@ -1447,6 +1448,9 @@ export default function VibeLoopSuitePage() {
               body: 'Noctis AI integrates directly into the modules you use most: For You Stage, Podcast Studio, Live TV Room, and Creator Studio—automating live captions (VLC), 3-point takeaway checklists, and 7-language dubbing in seconds.',
               result: 'Result: Hours of post-production saved each week and higher completion rates across every clip.',
               badge: '✨ NOCTIS AI · VLSMART & VLC',
+              visualIcon: '✨',
+              visualStat: '7-Lang AI',
+              visualSub: 'Auto VLC + Dub',
               ctaLabel: 'Open For You Stage & Ask Noctis AI →',
               href: '/',
             },
@@ -1455,6 +1459,9 @@ export default function VibeLoopSuitePage() {
               body: 'Harness your channel’s real-time telemetry within the 100-Point VLR Resonance Graph to surface top-performing topics, interactive VLPOLL votes, and chapter-level retention drops.',
               result: 'Result: Content strategy decisions are faster, data-driven, and aligned with audience demand.',
               badge: '📊 100-POINT VLR RESONANCE GRAPH',
+              visualIcon: '📊',
+              visualStat: '100-Pt VLR',
+              visualSub: 'Live Retention',
               ctaLabel: 'View 100-Point VLR Breakdown in Studio →',
               href: '/studio',
             },
@@ -1463,6 +1470,9 @@ export default function VibeLoopSuitePage() {
               body: 'In Duet Studio and Live TV Broadcasts, hosts can pause a featured clip as many times as needed to deliver live commentary, display newsroom chyrons, and resume seamlessly to the final frame.',
               result: 'Result: Creators co-produce compelling interviews and reactions even when recording asynchronously.',
               badge: '🎭 SPLIT-SCREEN DUET & TV CHYRONS',
+              visualIcon: '🎭',
+              visualStat: '4K Live TV',
+              visualSub: 'Split-Screen Duet',
               ctaLabel: 'Launch Live TV & Duet Studio →',
               href: '/live',
             },
@@ -1471,12 +1481,16 @@ export default function VibeLoopSuitePage() {
               body: 'Every broadcast inherits VibeLoop’s enterprise-grade VLCERT cryptographic provenance, ConnectLn co-watermarking, and role-based privacy controls.',
               result: 'Result: Media you can trust—verifiable, compliant, and ready for global syndication.',
               badge: '🛡️ VLCERT PROVENANCE & SECURITY',
+              visualIcon: '🛡️',
+              visualStat: 'SHA-256',
+              visualSub: 'Verified Original',
               ctaLabel: 'Manage Privacy & Provenance in Profile →',
               href: '/profile',
             },
           ].map((card) => (
             <div
               key={card.title}
+              className="vl-suite-bento-card"
               style={{
                 borderRadius: 18,
                 overflow: 'hidden',
@@ -1488,6 +1502,7 @@ export default function VibeLoopSuitePage() {
               }}
             >
               <div
+                className="vl-suite-bento-rail"
                 style={{
                   background: 'linear-gradient(160deg, #063724 0%, #02140C 100%)',
                   color: '#34D399',
@@ -1495,10 +1510,42 @@ export default function VibeLoopSuitePage() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
+                  gap: 12,
                 }}
               >
                 <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 0.4 }}>{card.badge}</span>
-                <span style={{ fontSize: 30, fontWeight: 900 }}>VL</span>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: 4,
+                    padding: '10px 0',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 12,
+                      background: 'rgba(52, 211, 153, 0.14)',
+                      border: '1px solid rgba(52, 211, 153, 0.38)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 22,
+                    }}
+                  >
+                    {card.visualIcon}
+                  </span>
+                  <div style={{ fontSize: 15, fontWeight: 900, color: '#ECFDF5', marginTop: 4 }}>
+                    {card.visualStat}
+                  </div>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: '#6EE7B7' }}>
+                    {card.visualSub}
+                  </div>
+                </div>
+                <span style={{ fontSize: 26, fontWeight: 900, opacity: 0.9 }}>VL</span>
               </div>
               <div style={{ padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
@@ -2129,13 +2176,14 @@ export default function VibeLoopSuitePage() {
             </p>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
             <table
+              className="vl-suite-matrix-table"
               style={{
                 width: '100%',
                 borderCollapse: 'separate',
                 borderSpacing: '8px 0',
-                minWidth: 960,
+                minWidth: 760,
               }}
             >
               <thead>
