@@ -1358,6 +1358,23 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       sharesCount: 334,
       soundTrackId: 'trk-lofi',
     },
+    {
+      id: 'vid-new-arrival-sphera-01',
+      creatorId: uMaya,
+      caption: 'NEW ARRIVAL ✨ SPHERA-BAZAAR 2026 Creator Studio Gear Drop — 4K Camera, 32-Bit Wireless Mic & LED Aura! Tap Quick-Buy below to shop with VLEF Express 🛍️🎬 #newarrival #spherabazaar #creatorgear #vlmarket #shoppable',
+      hashtags: ['newarrival', 'spherabazaar', 'creatorgear', 'vlmarket', 'shoppable'],
+      videoUrl: '/media/new-arrival-sphera-bazaar-1080p.mp4',
+      coverUrl: '/media/new-arrival-sphera-bazaar-cover.jpg',
+      duration: 10,
+      hue1: 174,
+      hue2: 248,
+      viewsCount: 24680,
+      completionRate: 0.98,
+      likesCount: 6420,
+      bookmarksCount: 1480,
+      sharesCount: 790,
+      soundTrackId: 'original',
+    },
   ];
 
   for (let i = 0; i < STARTER_SHOWCASE_VIDEOS.length; i++) {
@@ -1432,6 +1449,17 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
           ],
           ctaLabel: 'More #culinary Recipes →',
           ctaUrl: '/discover?q=%23culinary',
+        };
+      } else if (v.id === 'vid-new-arrival-sphera-01') {
+        v.takeawayCard = {
+          title: 'SPHERA-BAZAAR 2026 New Arrival Bundle',
+          bullets: [
+            '4K Mirrorless Creator Camera with fast prime optics',
+            '32-Bit Wireless Broadcast Microphone Kit with AI noise isolation',
+            'Bi-Color Studio LED Aura Panel + 3-Axis Gimbal — ships VLEF Express',
+          ],
+          ctaLabel: 'Shop New Arrival on VL Market →',
+          ctaUrl: '/?view=market',
         };
       } else if (v.id === 'vid-103') {
         v.takeawayCard = {
