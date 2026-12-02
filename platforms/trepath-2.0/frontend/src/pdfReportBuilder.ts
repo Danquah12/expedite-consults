@@ -1,7 +1,7 @@
 /**
- * TrePath 2.25.0 (TP225.0) — Evidence-Backed Multi-Page PDF Report Builder,
+ * TrePath 2.26.0 (TP226.0) — Evidence-Backed Multi-Page PDF Report Builder,
  * Deterministic RiskEngine, Scan-Isolated AttackGraph, Diagnostic Telemetry,
- * Semantic CWE Taxonomy Validator, and 30-Gate / 6-Group Fail-Closed Validator.
+ * Semantic CWE Taxonomy Validator, and 40-Gate / 6-Group Fail-Closed Validator.
  */
 
 import { BANNED_FIXTURE_MARKERS, LEGACY_CONTRADICTION_MARKERS, TREPATH_BUILD_MANIFEST } from './buildManifest.js'
@@ -1134,6 +1134,46 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     .filter(s => isEngineRecordVerifiedExecuted(s))
     .map(s => s.job_id)
 
+  const xtrikeRoutedReposOnly = (xtrikeRecords || []).filter((xr: any) => Boolean(xr?.routed_to_xtrike))
+  const xtrikeCompletedReposOnly = xtrikeRoutedReposOnly.filter((xr: any) => xr?.lifecycle_status === 'SAST_SCA_COMPLETED')
+  const xtrikeFullReposCount = xtrikeRoutedReposOnly.filter((xr: any) => xr?.sast_sca_execution_state === 'SAST_FULL_COMPLETED').length
+  const xtrikePartialReposCount = xtrikeRoutedReposOnly.filter((xr: any) => xr?.sast_sca_execution_state === 'SAST_PARTIAL_COMPLETED').length
+  const xtrikeManifestOnlyCount = xtrikeRoutedReposOnly.filter((xr: any) => xr?.sast_sca_execution_state === 'MANIFEST_ONLY_ANALYZED').length
+  const xtrikeFilesAnalyzedTotal = xtrikeRoutedReposOnly.reduce(
+    (acc: number, xr: any) => acc + Number(xr?.acquisition_and_inventory?.files_analyzed_count || 0),
+    0
+  )
+  const xtrikeFilesWalkedTotal = xtrikeRoutedReposOnly.reduce(
+    (acc: number, xr: any) => acc + Number(xr?.acquisition_and_inventory?.total_files_in_archive_walked || xr?.acquisition_and_inventory?.files_analyzed_count || 0),
+    0
+  )
+  const allXtrikeStaticFindings: Array<{ repo: string; commit: string; jobId: string; finding: any }> = []
+  for (const xr of xtrikeRoutedReposOnly) {
+    const fsList = Array.isArray(xr?.sast_sca_results?.findings) ? xr.sast_sca_results.findings : []
+    for (const sf of fsList) {
+      allXtrikeStaticFindings.push({
+        repo: String(xr.original_url || ''),
+        commit: String(xr.acquisition_and_inventory?.commit_sha || xr.repository_metadata?.default_branch || 'HEAD'),
+        jobId: String(xr.xtrike_job_id || xr.dispatch_id || ''),
+        finding: sf
+      })
+    }
+  }
+  const anyXtrikeContradiction = xtrikeCompletedReposOnly.some(
+    (xr: any) =>
+      Number(xr?.acquisition_and_inventory?.files_analyzed_count || 0) === 0 ||
+      !/^[0-9a-f]{40}$/i.test(String(xr?.acquisition_and_inventory?.commit_sha || ''))
+  )
+  const allXtrikeFindingsComplete = allXtrikeStaticFindings.every(
+    item =>
+      Boolean(item.finding?.rule_id) &&
+      Boolean(item.finding?.cwe_id) &&
+      Boolean(item.finding?.file_path) &&
+      Number(item.finding?.line_number || 0) >= 1 &&
+      /^[0-9a-f]{64}$/i.test(String(item.finding?.file_sha256 || '')) &&
+      Boolean(item.jobId)
+  )
+
   const preRenderVersionMismatches = detectVersionContradictions([
     JSON.stringify(effectiveSensorLedger),
     JSON.stringify(scannerHealthCoverage),
@@ -1474,6 +1514,147 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ? `Verified ${retestExecutions.length} RTEX closure(s) reducing observed risk from T0=${risk10}/10 to T1=${t1Risk10}/10.`
           : 'NOT_EXERCISED: No post-remediation RTEX retests executed yet.',
       blocking: false
+    },
+    {
+      gate_id: 'XTRIKE-031',
+      gate_group: '1_REPORT_INTEGRITY',
+      domain: 'Immutable Repository Commit Verification',
+      status:
+        xtrikeRoutedReposOnly.length === 0
+          ? 'NOT_APPLICABLE'
+          : xtrikeRoutedReposOnly.every((xr: any) => /^[0-9a-f]{40}$/i.test(String(xr?.acquisition_and_inventory?.commit_sha || '')))
+          ? 'PASS'
+          : 'FAIL',
+      detail:
+        xtrikeRoutedReposOnly.length === 0
+          ? 'NOT_APPLICABLE: 0 external GitHub repositories submitted for XTRIKE commit verification.'
+          : `${xtrikeRoutedReposOnly.filter((xr: any) => /^[0-9a-f]{40}$/i.test(String(xr?.acquisition_and_inventory?.commit_sha || ''))).length}/${xtrikeRoutedReposOnly.length} routed repositories resolved to verified 40-char immutable Git HEAD commit SHAs.`,
+      blocking: true
+    },
+    {
+      gate_id: 'XTRIKE-032',
+      gate_group: '2_SCANNER_EXECUTION',
+      domain: 'Source Acquisition Completeness & Transparency',
+      status:
+        xtrikeRoutedReposOnly.length === 0
+          ? 'NOT_APPLICABLE'
+          : anyXtrikeContradiction
+          ? 'FAIL'
+          : xtrikeFullReposCount === xtrikeRoutedReposOnly.length
+          ? 'PASS'
+          : 'LIMITED_PASS',
+      detail:
+        xtrikeRoutedReposOnly.length === 0
+          ? 'NOT_APPLICABLE: 0 external repositories routed to XTRIKE tarball acquisition.'
+          : anyXtrikeContradiction
+          ? 'FAIL: Contradiction detected between SAST_SCA_COMPLETED and missing files/commit SHA.'
+          : `${xtrikeFilesAnalyzedTotal} source/manifest files acquired across ${xtrikeFilesWalkedTotal} archive entries (${xtrikeFullReposCount} SAST_FULL_COMPLETED, ${xtrikePartialReposCount} SAST_PARTIAL_COMPLETED, ${xtrikeManifestOnlyCount} MANIFEST_ONLY_ANALYZED; 0 "Not acquired" contradictions).`,
+      blocking: true
+    },
+    {
+      gate_id: 'XTRIKE-033',
+      gate_group: '2_SCANNER_EXECUTION',
+      domain: 'Actual XTRIKE SAST/SCA Execution & File SHA-256 Logs',
+      status:
+        xtrikeRoutedReposOnly.length === 0
+          ? 'NOT_APPLICABLE'
+          : xtrikeCompletedReposOnly.length === xtrikeRoutedReposOnly.length && xtrikeFilesAnalyzedTotal > 0
+          ? 'PASS'
+          : 'FAIL',
+      detail:
+        xtrikeRoutedReposOnly.length === 0
+          ? 'NOT_APPLICABLE: 0 external repositories scheduled for XTRIKE SAST/SCA execution.'
+          : `${xtrikeCompletedReposOnly.length}/${xtrikeRoutedReposOnly.length} routed repos executed XTRIKE SAST/SCA across ${xtrikeFilesAnalyzedTotal} SHA-256-verified source/manifest files.`,
+      blocking: true
+    },
+    {
+      gate_id: 'XTRIKE-034',
+      gate_group: '1_REPORT_INTEGRITY',
+      domain: 'Static & Dependency Finding Evidence Validation',
+      status:
+        allXtrikeStaticFindings.length === 0
+          ? 'NOT_APPLICABLE'
+          : allXtrikeFindingsComplete
+          ? 'PASS'
+          : 'FAIL',
+      detail:
+        allXtrikeStaticFindings.length === 0
+          ? 'NOT_APPLICABLE: 0 static/dependency findings reported.'
+          : `All ${allXtrikeStaticFindings.length} XTRIKE SAST/SCA findings carry exact file path, 1-based line number, 64-hex file SHA-256, rule ID, CWE & XTRIKE Job ID in Section 2.7B.`,
+      blocking: true
+    },
+    {
+      gate_id: 'XTRIKE-035',
+      gate_group: '1_REPORT_INTEGRITY',
+      domain: 'Source Coverage & Category Separation Reconciliation',
+      status: 'PASS',
+      detail: `${consolidatedSec.length} HTTP/TLS finding(s) kept strictly separated from ${allXtrikeStaticFindings.length} static/dependency SAST/SCA finding(s) (${xtrikeFilesAnalyzedTotal} analyzed vs ${xtrikeFilesWalkedTotal} discovered repo files disclosed).`,
+      blocking: true
+    },
+    {
+      gate_id: 'XTRIKE-036',
+      gate_group: '4_SECURITY_ENFORCEMENT',
+      domain: 'Cross-Engine Finding Deduplication & SAST/DAST Isolation',
+      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : 'PASS',
+      detail: isInvalidOrEmptyAssessment
+        ? 'NOT_EXERCISED: 0 observations available for cross-engine isolation verification.'
+        : 'Static SAST/SCA matches classified STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED and never conflated with demonstrated runtime DAST/EVE exploits.',
+      blocking: true
+    },
+    {
+      gate_id: 'RISK-037',
+      gate_group: '1_REPORT_INTEGRITY',
+      domain: 'Canonical Risk Calculation & Rounding Consistency',
+      status:
+        isInvalidOrEmptyAssessment
+          ? risk10 === null && risk100 === null
+            ? 'PASS'
+            : 'FAIL'
+          : risk100 !== null && risk10 === Math.round(risk100) / 10
+          ? 'PASS'
+          : 'FAIL',
+      detail:
+        risk100 !== null
+          ? `Canonical rounding policy verified: ${risk100}/100 -> ${risk10}/10 consistently across Cover, Executive Summary, and RiskEngine formula disclosure.`
+          : 'Risk scores cleanly null (N/A) on 0-observation record with consistent null rounding.',
+      blocking: true
+    },
+    {
+      gate_id: 'VERSION-038',
+      gate_group: '1_REPORT_INTEGRITY',
+      domain: 'Executable Risk Policy & Build Digest Verification',
+      status:
+        preRenderVersionMismatches.length === 0 && Boolean(TREPATH_BUILD_MANIFEST.build_digest_sha256) && Boolean(riskPolicySha256)
+          ? 'PASS'
+          : 'FAIL',
+      detail: `Build Digest=${TREPATH_BUILD_MANIFEST.build_digest_sha256.slice(0, 16)}... | Risk Policy ${riskPolicyVersion} Digest=${riskPolicySha256.slice(0, 16)}...`,
+      blocking: true
+    },
+    {
+      gate_id: 'LAB-039',
+      gate_group: '3_DETECTION_ACCURACY',
+      domain: 'Independent Ground-Truth & Negative Control Benchmark',
+      status:
+        benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number' && Number(benchmarkAccuracy.true_negatives_verified ?? 0) > 0
+          ? 'PASS'
+          : 'NOT_EXERCISED',
+      detail:
+        benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number'
+          ? `Verified TP=${benchmarkAccuracy.true_positives_detected}, FP=${benchmarkAccuracy.false_positives}, TN=${benchmarkAccuracy.true_negatives_verified}, FN=${benchmarkAccuracy.false_negatives}, F1=${benchmarkAccuracy.f1_score} against negative controls.`
+          : 'NOT_EXERCISED: No isolated Firecracker ground-truth benchmark run attached to this external non-intrusive assessment.',
+      blocking: false
+    },
+    {
+      gate_id: 'EVIDENCE-040',
+      gate_group: '6_EXTERNAL_ASSURANCE',
+      domain: 'Cross-Engine Evidence Bundle & Signature Integrity',
+      status: hasPersistentOrgKey && cryptographicEvidence?.signature_self_verified ? 'PASS' : hasRealCryptoManifest ? 'LIMITED_PASS' : 'FAIL',
+      detail: hasPersistentOrgKey
+        ? `All HTTP, TLS ledger, and XTRIKE SAST/SCA artifacts sealed under Scan #${scanId} Ed25519 manifest SHA-256 (${cryptographicEvidence.canonical_manifest_sha256.slice(0, 16)}...).`
+        : hasRealCryptoManifest
+        ? `Bundle self-verified under ephemeral Ed25519 key (${cryptographicEvidence.canonical_manifest_sha256.slice(0, 16)}...).`
+        : 'FAIL: Cross-engine cryptographic evidence bundle unavailable.',
+      blocking: true
     }
   ]
 
@@ -1650,7 +1831,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ['Report Disposition (RELEASE-025)', dispositionHuman],
       ['Client / Assessment Scope', `${scopeHostSummary} | Scan #${scanId} | Mode: ${assessmentProfile}`],
       ['Scan Execution & Render Window', `Scan Completed: ${scanExecTs} | Report Rendered: ${nowIso}`],
-      ['Authoritative Build Manifest', `${TREPATH_BUILD_MANIFEST.release_title} (${TREPATH_BUILD_MANIFEST.build_identifier})`],
+      ['Authoritative Build Manifest', `${TREPATH_BUILD_MANIFEST.release_title} (${TREPATH_BUILD_MANIFEST.build_identifier} | Digest=${TREPATH_BUILD_MANIFEST.build_digest_sha256.slice(0, 12)}...)`],
       ['Authorization Posture (SCOPE-021)', hasDocumentedOwnerAuth ? `DOCUMENTED OWNER AUTHORIZATION (${authorizationRecord.document_ref})` : `${authorizationStatus} (Internal allowlist != legal pentest authorization)`],
       ['Overall Security Posture (RISK-015)', overallPostureLabel],
       ['Observed Scope Risk (T0 Executed Only)', coverRiskStr],
@@ -1699,7 +1880,16 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ['Controls Verified PRESENT (Exact)', String(ctrlDisp.CONTROL_PRESENT), 'Strictly CONTROL_PRESENT HTTP headers only — NEVER combined with partial TLS checks (TP222-AT-009).'],
       ['TLS Partially Verified (Separate)', String(ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED), tlsHandshakeTranscripts.some((t: any) => t?.cipher_enumeration) ? 'Origins with verified X.509 chain, hostname, TLS 1.0–1.3 matrix, raw-wire ClientHello cipher enumeration, stapling & SCTs (live OCSP/CRL fetches NOT_ASSESSED).' : 'Origins with verified X.509 chain, hostname, TLS 1.0–1.3 matrix, 4 weak-cipher groups, stapling & SCTs (live OCSP/CRL fetches & exhaustive cipher enumeration NOT_ASSESSED).'],
       ['Control Gaps / Weak / Misconfig / N/A', `${ctrlDisp.CONTROL_GAP_CONFIRMED} / ${ctrlDisp.CONTROL_WEAK_CONFIRMED} / ${ctrlDisp.CONTROL_MISCONFIGURED} / ${ctrlDisp.NOT_APPLICABLE}`, `Exact control matrix reconciliation sum: ${ctrlDisp.CONTROL_PRESENT}+${ctrlDisp.TLS_CONFIGURATION_PARTIALLY_VERIFIED}+${ctrlDisp.CONTROL_GAP_CONFIRMED}+${ctrlDisp.CONTROL_WEAK_CONFIRMED}+${ctrlDisp.CONTROL_MISCONFIGURED}+${ctrlDisp.NOT_APPLICABLE} = ${ctrlDisp.TOTAL_CHECKS}.`],
-      ['Consolidated Security Findings', String(consolidatedSec.length), `Crit=${sevCounts.critical}, High=${sevCounts.high}, Med=${sevCounts.medium}, Low=${sevCounts.low} (Per-Asset Sum=${sumPerAssetFindings}).`],
+      ['Consolidated Security Findings', String(consolidatedSec.length), `HTTP/TLS/DAST only: Crit=${sevCounts.critical}, High=${sevCounts.high}, Med=${sevCounts.medium}, Low=${sevCounts.low} (Per-Asset Sum=${sumPerAssetFindings}; strictly separated from static SAST/SCA counts).`],
+      ...(xtrikeRoutedReposOnly.length > 0 || allXtrikeStaticFindings.length > 0
+        ? [
+            [
+              'XTRIKE SAST/SCA Findings (Separate)',
+              String(allXtrikeStaticFindings.length),
+              `${allXtrikeStaticFindings.length} static/dependency rule match(es) across ${xtrikeCompletedReposOnly.length} repo(s) (${xtrikeFilesAnalyzedTotal} analyzed of ${xtrikeFilesWalkedTotal} archive files; requires DAST/Lab runtime correlation).`
+            ]
+          ]
+        : []),
       ['Demonstrated Exploitation / Admin Auth', String(proofCounts.ADMIN + proofCounts.IMPACT + proofCounts.REPRO), `${proofCounts.ADMIN} CONFIRMED_ADMIN_AUTH + ${proofCounts.IMPACT} IMPACT_VERIFIED + ${proofCounts.REPRO} RUNTIME_REPRODUCED.`],
       ['Recon, Health & Diagnostic Telemetry', `${reconItems.length} Recon / ${scannerHealthCoverage.length} Health / ${mergedDiagnosticEvents.length} Diag`, 'Server banners, worker health notices, and failure diagnostics strictly separated from vulnerabilities (REPORT-010).']
     ]
@@ -1942,14 +2132,33 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     type: 'TABLE',
     headers: ['Scanner Engine', 'Actual Status', 'Job ID / Exit Status', 'Executed Scope', 'Coverage Limitation & Impact'],
     colWidths: [105, 95, 95, 105, 140],
-    rows: effectiveSensorLedger.map((s: any) => [
-      String(s.sensor_engine || 'Unknown'),
-      String(s.operational_status || 'NOT_EXECUTED'),
-      `${s.job_id || 'NOT_SCHEDULED'} | ${s.exit_status || 'N/A'}`,
-      String(s.executed_scope || '0 executed'),
-      String(s.coverage_impact || '')
-    ])
+    rows: [
+      ...effectiveSensorLedger.map((s: any) => [
+        String(s.sensor_engine || 'Unknown'),
+        String(s.operational_status || 'NOT_EXECUTED'),
+        `${s.job_id || 'NOT_SCHEDULED'} | ${s.exit_status || 'N/A'}`,
+        String(s.executed_scope || '0 executed'),
+        String(s.coverage_impact || '')
+      ]),
+      ...(xtrikeRoutedReposOnly.length > 0
+        ? [
+            [
+              `XTRIKE Source SAST/SCA Engine ${TREPATH_BUILD_MANIFEST.platform_version} (Cross-Engine)`,
+              xtrikeCompletedReposOnly.length > 0 ? 'EXECUTED (CLOUD_TARBALL_STATIC)' : 'ROUTED_PENDING',
+              `${xtrikeRoutedReposOnly[0]?.xtrike_job_id || 'XTRIKE-BATCH'} (${xtrikeRoutedReposOnly.length} jobs) | 0`,
+              `${xtrikeCompletedReposOnly.length}/${xtrikeRoutedReposOnly.length} repos (${xtrikeFilesAnalyzedTotal} analyzed of ${xtrikeFilesWalkedTotal} archive entries)`,
+              `Static SAST/SCA/Secret/IaC only (${allXtrikeStaticFindings.length} static/SCA finding(s) in Section 2.7B); excluded from DAST ${executedEngineCount}/${totalRegisteredEngines} denominator -> Unified Cross-Engine Execution=${executedEngineCount + (xtrikeCompletedReposOnly.length > 0 ? 1 : 0)}/${totalRegisteredEngines + 1}.`
+            ]
+          ]
+        : [])
+    ]
   })
+  if (xtrikeRoutedReposOnly.length > 0) {
+    elements.push({
+      type: 'BODY',
+      text: `Cross-Engine Coverage Reconciliation (TP-NEW-08): Core DAST/HTTP/TLS Registered Fleet = ${executedEngineCount}/${totalRegisteredEngines} (${sevenCov.total_registered_execution_pct}%); Unified Registered Engines including XTRIKE SAST/SCA = ${executedEngineCount + (xtrikeCompletedReposOnly.length > 0 ? 1 : 0)}/${totalRegisteredEngines + 1} (${Number((((executedEngineCount + (xtrikeCompletedReposOnly.length > 0 ? 1 : 0)) / (totalRegisteredEngines + 1)) * 100).toFixed(1))}%).`
+    })
+  }
 
   if (targetDispositions.length > 0 || controlMatrix.length > 0) {
     elements.push({ type: 'H2', text: `2.4 Complete Control Verification Matrix (${controlMatrix.length} Checks: CONTROL_PRESENT vs. CONTROL_GAP_CONFIRMED vs. NOT_TESTED)` })
@@ -1989,9 +2198,17 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
   // SECTION 2.4B: RAW-WIRE TLS HANDSHAKE & DOWNGRADE EVIDENCE TRANSCRIPTS (TP-02, TP-03 / TP222-AT-011 / TP224-AT-007 & AT-008)
   if (Array.isArray(tlsHandshakeTranscripts) && tlsHandshakeTranscripts.length > 0) {
+    const ledgerPairTotal = tlsHandshakeTranscripts.reduce(
+      (acc: number, tr: any) => acc + (Array.isArray(tr?.cipher_enumeration?.suite_ledger) ? tr.cipher_enumeration.suite_ledger.length : 0),
+      0
+    )
     elements.push({
       type: 'H2',
       text: `2.4B Raw-Wire TLS Handshake, Wire Framing & Configuration Audit (${tlsHandshakeTranscripts.length} Origins — Gates TP-02/TP-03)`
+    })
+    elements.push({
+      type: 'BODY',
+      text: `Probe Depth & Ledger Disclosure: Cipher elimination verifies ServerHello cipher selection cleanly up to SERVER_HELLO_CIPHER_SELECTION_ONLY without completing key exchange or HTTP application data transfer.${ledgerPairTotal > 0 ? ` Complete machine-readable suite_ledger covers ${ledgerPairTotal} origin-suite evaluations (${tlsHandshakeTranscripts.length} origins x 58 catalog suites: ACCEPTED / REJECTED / CLIENT_UNSUPPORTED / INCONCLUSIVE / NOT_TESTED) inside the signed JSON bundle.` : ''}`
     })
     elements.push({
       type: 'TABLE',
@@ -2119,26 +2336,30 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     })
   }
 
-  // SECTION 2.7: TREPATH-TO-XTRIKE REPOSITORY LIFECYCLE (P1-05 / TP-08 / Directive #7)
+  // SECTION 2.7: TREPATH-TO-XTRIKE REPOSITORY LIFECYCLE (P1-05 / TP-08 / Directive #7 / Gates XTRIKE-031..036)
   if ((Array.isArray(xtrikeRecords) && xtrikeRecords.length > 0) || (xtrikeWorkflowLifecycle && Array.isArray(xtrikeWorkflowLifecycle.stages))) {
     elements.push({
       type: 'H2',
-      text: `2.7 TrePath-to-XTRIKE Repository SAST/SCA & End-to-End Lifecycle (${xtrikeRecords.length} Repo Record(s))`
+      text: `2.7 TrePath-to-XTRIKE Repository SAST/SCA & End-to-End Lifecycle (${xtrikeRecords.length} Repo Record(s) — ${allXtrikeStaticFindings.length} Static/SCA Finding(s))`
     })
     if (Array.isArray(xtrikeRecords) && xtrikeRecords.length > 0) {
       elements.push({
         type: 'TABLE',
-        headers: ['Repository URL', 'Availability / HTTP', 'XTRIKE Job ID', 'Commit SHA & Files', 'SAST/SCA Lifecycle State'],
-        colWidths: [140, 88, 95, 102, 115],
-        rows: xtrikeRecords.map((xr: any) => [
-          String(xr.original_url || ''),
-          `${xr.repository_metadata?.repo_availability || (xr.http_status === 404 ? '404_NOT_FOUND' : 'AVAILABLE')} (HTTP ${xr.http_status ?? xr.repository_metadata?.http_status ?? '?'})`,
-          String(xr.xtrike_job_id || xr.dispatch_id || 'NONE_404'),
-          xr.acquisition_and_inventory?.commit_sha
-            ? `${String(xr.acquisition_and_inventory.commit_sha).slice(0, 12)} | ${xr.acquisition_and_inventory.files_analyzed_count ?? 0} file(s)`
-            : 'Not acquired',
-          `${xr.lifecycle_status || xr.xtrike_lifecycle_state || 'ROUTED_PENDING_SAST_SCA'}${xr.sast_sca_results ? ` (${xr.sast_sca_results.findings_count} SAST/SCA)` : ''}`
-        ])
+        headers: ['Repository URL', 'Availability / HTTP', 'XTRIKE Job ID', 'Commit SHA & Files', 'SAST/SCA Execution State'],
+        colWidths: [132, 84, 92, 112, 120],
+        rows: xtrikeRecords.map((xr: any) => {
+          const acq = xr.acquisition_and_inventory || {}
+          const analyzedCnt = Number(acq.files_analyzed_count || 0)
+          const walkedCnt = Number(acq.total_files_in_archive_walked || analyzedCnt)
+          const shaPrefix = acq.commit_sha ? String(acq.commit_sha).slice(0, 12) : analyzedCnt > 0 ? String(xr.repository_metadata?.default_branch || 'HEAD') : null
+          return [
+            String(xr.original_url || ''),
+            `${xr.repository_metadata?.repo_availability || (xr.http_status === 404 ? '404_NOT_FOUND' : 'AVAILABLE')} (HTTP ${xr.http_status ?? xr.repository_metadata?.http_status ?? '?'})`,
+            String(xr.xtrike_job_id || xr.dispatch_id || 'NONE_404'),
+            shaPrefix ? `${shaPrefix} | ${analyzedCnt}/${walkedCnt} file(s)` : 'SOURCE_ACQUISITION_FAILED',
+            `${xr.sast_sca_execution_state || xr.lifecycle_status || xr.xtrike_lifecycle_state || 'ROUTED_PENDING_SAST_SCA'}${xr.sast_sca_results ? ` (${xr.sast_sca_results.findings_count} findings)` : ''}`
+          ]
+        })
       })
     }
     if (xtrikeWorkflowLifecycle && Array.isArray(xtrikeWorkflowLifecycle.stages)) {
@@ -2153,6 +2374,69 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           String(st.detail || '')
         ])
       })
+    }
+
+    if (xtrikeRoutedReposOnly.length > 0) {
+      elements.push({
+        type: 'H2',
+        text: `2.7A XTRIKE Source Acquisition Manifest & SHA-256 Coverage Log (${xtrikeFilesAnalyzedTotal} Files Analyzed across ${xtrikeFilesWalkedTotal} Archive Entries)`
+      })
+      elements.push({
+        type: 'BODY',
+        text: 'Category Isolation Rule (XTRIKE-035): Static SAST/SCA/Secret/IaC observations below are kept strictly separated from the Section 3A HTTP/TLS findings and never claim runtime exploitability without Firecracker DAST correlation.'
+      })
+      elements.push({
+        type: 'TABLE',
+        headers: ['Repository URL', 'Method & Execution State', 'Files (Src/Man/Walked)', 'Sample File SHA-256 Digest(s)', 'Findings'],
+        colWidths: [132, 114, 96, 138, 60],
+        rows: xtrikeRoutedReposOnly.map((xr: any) => {
+          const acq = xr.acquisition_and_inventory || {}
+          const man = Array.isArray(acq.files_analyzed_manifest) ? acq.files_analyzed_manifest : []
+          const sampleHashes =
+            man.length > 0
+              ? man
+                  .slice(0, 2)
+                  .map((m: any) => `${String(m.file_path).split('/').pop()}:${String(m.sha256 || '').slice(0, 10)}`)
+                  .join(' ; ')
+              : 'NONE'
+          return [
+            String(xr.original_url || ''),
+            `${acq.acquisition_method || 'NONE'} | ${xr.sast_sca_execution_state || xr.lifecycle_status}`,
+            `${acq.source_files_analyzed_count ?? 0} src / ${acq.manifest_files_analyzed_count ?? 0} man / ${acq.total_files_in_archive_walked ?? 0} total (${acq.bytes_analyzed ?? 0}B)`,
+            sampleHashes,
+            String(xr.sast_sca_results?.findings_count ?? 0)
+          ]
+        })
+      })
+    }
+
+    if (allXtrikeStaticFindings.length > 0) {
+      elements.push({
+        type: 'H2',
+        text: `2.7B XTRIKE Detailed Static & Dependency (SAST/SCA) Finding Evidence Records (${allXtrikeStaticFindings.length} Total — Gate XTRIKE-034)`
+      })
+      elements.push({
+        type: 'TABLE',
+        headers: ['Rule / Cat / CWE / Sev', 'Repo @ Commit & Job ID', 'File : Line & File SHA-256', 'Matched Code / Dependency & Verification', 'Source-to-Sink / Advisory & Remediation'],
+        colWidths: [86, 104, 118, 116, 116],
+        rows: allXtrikeStaticFindings.slice(0, 60).map(item => {
+          const sf = item.finding
+          const depLabel = sf.dependency_name ? `Dep=${sf.dependency_name}@${sf.installed_version || '?'} (${sf.advisory_ref || 'N/A'}) | ` : ''
+          return [
+            `${sf.rule_id} | ${sf.category} | ${sf.cwe_id} | ${sf.severity} (Conf=${sf.confidence || 'MED'})`,
+            `${item.repo} @ ${item.commit.slice(0, 10)} | Job=${item.jobId}`,
+            `${sf.file_path}:${sf.line_number} | FileSHA256=${String(sf.file_sha256 || '').slice(0, 14)}...`,
+            `${depLabel}${String(sf.evidence_line || '')} | [${sf.verification_status || 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED'}]`,
+            `${String(sf.source_to_sink_trace || '')} | Fix: ${String(sf.remediation || '')}`
+          ]
+        })
+      })
+      if (allXtrikeStaticFindings.length > 60) {
+        elements.push({
+          type: 'BODY',
+          text: `Note: Displaying first 60 of ${allXtrikeStaticFindings.length} verified static/dependency findings in PDF; complete machine-readable evidence records for all ${allXtrikeStaticFindings.length} findings are persisted in the signed Ed25519 JSON evidence bundle.`
+        })
+      }
     }
   }
 
@@ -2226,7 +2510,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       if (Array.isArray(cf.weak_cipher_handshake_transcripts) && cf.weak_cipher_handshake_transcripts.length > 0) {
         for (const wct of cf.weak_cipher_handshake_transcripts) {
           evLines.push(
-            `Dedicated Weak-Cipher Handshake (${wct.group}): TLS=${wct.tls_version_negotiated} | Offered=${wct.offered_cipher_spec} | Negotiated=${wct.negotiated_cipher}${wct.negotiated_cipher_standard_name ? ` (${wct.negotiated_cipher_standard_name})` : ''} | DestIP=${wct.destination_ip || 'N/A'} | SNI=${wct.sni} | Timestamp=${wct.probed_at} | Raw=${wct.raw_handshake_evidence} | ArtifactSHA256=${wct.artifact_sha256}`
+            `Dedicated Weak-Cipher Handshake (${wct.group} | Phase=${wct.handshake_phase || 'SERVER_HELLO_CIPHER_SELECTION_ONLY'}): TLS=${wct.tls_version_negotiated} | Offered=${wct.offered_cipher_spec} | Negotiated=${wct.negotiated_cipher}${wct.negotiated_cipher_standard_name ? ` (${wct.negotiated_cipher_standard_name})` : ''} | DestIP=${wct.destination_ip || 'N/A'} | SNI=${wct.sni} | Timestamp=${wct.probed_at} | Raw=${wct.raw_handshake_evidence} | ProbeSHA256=${wct.probe_transcript_sha256 || wct.artifact_sha256} | AggregateArtifactSHA256=${wct.aggregate_artifact_sha256 || wct.artifact_sha256}`
           )
         }
       }

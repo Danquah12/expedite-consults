@@ -4396,7 +4396,7 @@ ${buildNoctisPlatformLedgers()}`
                 </p>
               </div>
               <div className="border border-indigo-400/50 rounded-xl p-4 space-y-2 bg-gradient-to-b from-[#131c3d] to-[#0b1328] text-white">
-                <div className="font-bold text-indigo-300">Expedite Check + TrePath 2.25.0</div>
+                <div className="font-bold text-indigo-300">Expedite Check + TrePath 2.26.0</div>
                 <div className="text-xs text-slate-400">Autonomous Cyber Assurance</div>
                 <div className="text-xl font-extrabold text-white">Enterprise Assurance</div>
                 <p className="text-xs text-slate-300">

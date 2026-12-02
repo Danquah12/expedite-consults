@@ -320,7 +320,7 @@ export default function TrePath215EnterpriseShowcase({
                   ? `🔄 Starting Fresh Scan from 0 (${scanProgress}% Complete)...`
                   : viewMode === 'simple'
                   ? '🛡️ How Safe Are Your Websites Today?'
-                  : `TrePath ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.release_id}) — 7-Engine Cloud Workers, Firecracker Lab, 30 Fail-Closed Gates & Detached Ed25519 Bundles`}
+                  : `TrePath ${TREPATH_BUILD_MANIFEST.platform_version} (${TREPATH_BUILD_MANIFEST.release_id}) — 7-Engine Cloud Workers, Firecracker Lab, 40 Fail-Closed Gates & Detached Ed25519 Bundles`}
               </h1>
 
               <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">

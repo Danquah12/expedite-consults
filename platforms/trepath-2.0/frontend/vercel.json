@@ -34,7 +34,7 @@
       "maxDuration": 300
     },
     "api/assessments/index.ts": {
-      "maxDuration": 90
+      "maxDuration": 120
     },
     "api/benchmark/acceptance-suite.ts": {
       "maxDuration": 120
@@ -49,7 +49,7 @@
       "maxDuration": 120
     },
     "api/xtrike/repo-route.ts": {
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "api/benchmark/lab-run.ts": {
       "maxDuration": 300

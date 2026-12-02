@@ -135,7 +135,7 @@ export const RISK_POLICY_222 = {
   },
   hardening_formula: 'min(20.0, round2((sum(per_finding_weight[rule_id]) / max(1, reachable_origins * 2.60)) * 20.0))',
   exposure_formula: 'min(15.0, round2((weighted_risky_origins / max(1, reachable_origins)) * 15.0)) [weights: 1.0 crit/high/exploit, 0.65 medium, 0.35 low-only]',
-  normalization_formula: 'observed_scope_risk_100 = round1((executed_dimension_sum / executed_dimension_max) * 100); observed_scope_risk_10 = round1(observed_scope_risk_100 / 10)'
+  normalization_formula: 'observed_scope_risk_100 = round1((executed_dimension_sum / executed_dimension_max) * 100); observed_scope_risk_10 = Math.round(observed_scope_risk_100) / 10'
 } as const
 
 export const RISK_POLICY_223 = RISK_POLICY_222
@@ -440,7 +440,7 @@ export function computeDeterministicObservedRisk(params: {
   }
 
   const risk100 = round1((executedSum / executedMax) * 100)
-  const risk10 = round1(risk100 / 10)
+  const risk10 = Math.round(risk100) / 10
 
   // Compute deterministic Post-Retest T1 residual risk when RTEX retests actually ran
   let t1Risk100: number | null = null
@@ -482,7 +482,7 @@ export function computeDeterministicObservedRisk(params: {
       const t1Sum = round2(t1Hard + t1Exp)
       t1Risk100 = round1((t1Sum / 35.0) * 100)
     }
-    t1Risk10 = round1(t1Risk100 / 10)
+    t1Risk10 = Math.round(t1Risk100) / 10
   }
 
   const byRule = new Map<string, { rule_id: string; count: number; unit_weight: number; subtotal_points: number }>()

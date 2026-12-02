@@ -1317,11 +1317,84 @@ export default function App() {
               .catch(() => null)
           )
         )
-        const executedRecords = [...alreadyCompleted, ...batchResults.flatMap(b => (Array.isArray(b?.records) ? b.records : []))]
+        const fallbackByUrl = new Map<string, any>()
+        for (const rec of batchResults.flatMap(b => (Array.isArray(b?.records) ? b.records : []))) {
+          if (rec?.original_url) fallbackByUrl.set(String(rec.original_url), rec)
+        }
+        const executedRecords = rawRepos.map((rec: any) => fallbackByUrl.get(String(rec.original_url)) || rec)
         if (executedRecords.length > 0) {
           setXtrikeRoutedRepos(executedRecords)
           xtrikeCompleted = executedRecords.filter((rec: any) => rec.lifecycle_status === 'SAST_SCA_COMPLETED').length
+          const xtrikePending = executedRecords.filter((rec: any) => rec.lifecycle_status === 'ROUTED_PENDING_SAST_SCA').length
+          const xtrikeUnavailable = executedRecords.filter((rec: any) => rec.lifecycle_status === 'REPO_UNAVAILABLE_404').length
+          const xtrikeRouted = executedRecords.filter((rec: any) => rec.routed_to_xtrike).length
+          const xtrikeFilesTotal = executedRecords.reduce(
+            (acc: number, rec: any) => acc + Number(rec.acquisition_and_inventory?.files_analyzed_count || 0),
+            0
+          )
           xtrikeFindingsTotal = executedRecords.reduce((acc: number, rec: any) => acc + Number(rec.sast_sca_results?.findings_count || 0), 0)
+
+          if (data.target_composition_summary && data.target_composition_summary.source_repository_urls > 0) {
+            const comp = data.target_composition_summary
+            const totalSubmittedInv = Number(data.endpoint_execution_inventory?.length || comp.total_submitted_urls || executedRecords.length)
+            setTargetCompositionSummary({
+              ...comp,
+              xtrike_completed_sast_sca_count: xtrikeCompleted,
+              xtrike_sast_sca_findings_count: xtrikeFindingsTotal,
+              xtrike_routing_notice: `${comp.source_repository_urls} of ${totalSubmittedInv} submitted URL(s) are source code repository pages (e.g., github.com) — NOT deployed instances of the underlying applications. Routing & SAST/SCA engine: /api/xtrike/repo-route (${xtrikeUnavailable} unavailable 404; ${xtrikeCompleted} SAST/SCA completed [${xtrikeFindingsTotal} static/dependency finding(s)]; ${xtrikePending} pending).`
+            })
+          }
+
+          const updatedWorkflowLifecycle = data.xtrike_workflow_lifecycle
+            ? {
+                ...data.xtrike_workflow_lifecycle,
+                routed_count: xtrikeRouted,
+                completed_sast_sca_count: xtrikeCompleted,
+                pending_count: xtrikePending,
+                unavailable_404_count: xtrikeUnavailable,
+                total_files_analyzed: xtrikeFilesTotal,
+                total_sast_sca_findings: xtrikeFindingsTotal,
+                stages: Array.isArray(data.xtrike_workflow_lifecycle.stages)
+                  ? data.xtrike_workflow_lifecycle.stages.map((st: any) => {
+                      if (st.stage === '2. SOURCE_ACQUISITION_AT_COMMIT') {
+                        return {
+                          ...st,
+                          status: xtrikeFilesTotal > 0 ? 'COMPLETED' : 'PENDING',
+                          artifact_id: `${xtrikeCompleted}_REPOS`,
+                          detail: `Acquired ${xtrikeFilesTotal} source & dependency manifest file(s) across ${xtrikeCompleted} repository snapshot(s).`
+                        }
+                      }
+                      if (st.stage === '3. XTRIKE_SAST_SCA_IAC_EXECUTION') {
+                        return {
+                          ...st,
+                          status: xtrikeCompleted > 0 ? 'COMPLETED' : 'NOT_EXECUTED',
+                          artifact_id: `XTRIKE-BATCH-${xtrikeCompleted}`,
+                          detail: `Executed deterministic SAST/SCA/Secret/IaC analysis on ${xtrikeCompleted}/${xtrikeRouted} repository(ies); identified ${xtrikeFindingsTotal} static/dependency finding(s).`
+                        }
+                      }
+                      if (st.stage === '6. CONSOLIDATED_SAST_EVIDENCE_REPORTING') {
+                        return {
+                          ...st,
+                          status: xtrikeCompleted > 0 ? 'COMPLETED' : 'ROUTED_ONLY',
+                          artifact_id: `SAST-${xtrikeFindingsTotal}-FINDINGS`,
+                          detail: `SAST/SCA repository evidence attached directly to assessment bundle & PDF Section 2.7 (${xtrikeCompleted} analyzed, ${xtrikeFindingsTotal} finding(s)).`
+                        }
+                      }
+                      return st
+                    })
+                  : []
+              }
+            : null
+
+          if (data.scan) {
+            const refreshedScan = {
+              ...data.scan,
+              xtrike_workflow_lifecycle: updatedWorkflowLifecycle,
+              xtrike_routed_repositories: executedRecords
+            }
+            setScans(prev => [refreshedScan, ...prev.filter(s => s.id !== data.scan.id)])
+            setSelectedScan(refreshedScan)
+          }
         }
       } finally {
         setXtrikeRoutingLoading(false)
@@ -1628,7 +1701,7 @@ export default function App() {
                   🛡️ EVIDENCE-BACKED • {TREPATH_BUILD_MANIFEST.platform_name.toUpperCase()} {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id})
                 </span>
                 <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#94a3b8' }}>
-                  30-Gate / 6-Group Fail-Closed Integrity • Real Ed25519 Signing
+                  40-Gate / 6-Group Fail-Closed Integrity • Real Ed25519 Signing
                 </span>
               </div>
 
@@ -1660,9 +1733,9 @@ export default function App() {
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>3. Mandatory Release Gates</div>
                   <div style={{ fontSize: '18px', fontWeight: 800, color: '#a5b4fc', fontFamily: 'monospace', marginTop: '4px' }}>
-                    30 Fail-Closed Gates
+                    40 Fail-Closed Gates
                   </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>RISK-001..PDF-030 (6 groups) + PDF stream check</div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>RISK-001..EVIDENCE-040 (6 groups) + PDF check</div>
                 </div>
 
                 <div style={{ background: '#050c1a', border: '1px solid #1e293b', borderRadius: '12px', padding: '14px' }}>
@@ -1693,7 +1766,7 @@ export default function App() {
                     <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>VERIFIED</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>4. Detached Ed25519 Bundle Export &amp; 30-Gate / 6-Group Fail-Closed PDF Render</span>
+                    <span>4. Detached Ed25519 Bundle Export &amp; 40-Gate / 6-Group Fail-Closed PDF Render</span>
                     <span style={{ color: '#34d399', fontFamily: 'monospace', fontWeight: 700 }}>ACTIVE</span>
                   </div>
                 </div>
@@ -2221,7 +2294,7 @@ export default function App() {
           <main>
             <header>
               <div>
-                <span className="eyebrow">TREPATH {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · DURABLE LIFECYCLE · 30-GATE / 6-GROUP ENGINE · EVIDENCECORE ED25519</span>
+                <span className="eyebrow">TREPATH {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · DURABLE LIFECYCLE · 40-GATE / 6-GROUP ENGINE · EVIDENCECORE ED25519</span>
                 <h1>TrePath {TREPATH_BUILD_MANIFEST.platform_version} Evidence-Backed Security Assurance Platform</h1>
                 <p>Durable Assessments API (`/api/assessments`) · Cloud Non-Intrusive &amp; Firecracker Active Infrastructure · RiskEngine {TREPATH_BUILD_MANIFEST.platform_version} · EvidenceCore {TREPATH_BUILD_MANIFEST.platform_version}</p>
               </div>
@@ -2718,7 +2791,7 @@ export default function App() {
                         onClick={() => setTab('report')}
                         style={{ background: '#0c2744', color: '#38bdf8', border: '1px solid #0284c7', fontWeight: 700, padding: '12px 18px', borderRadius: '7px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                       >
-                        <Printer size={16} /> Report, 30-Gate / 6-Group Audit &amp; PDF
+                        <Printer size={16} /> Report, 40-Gate / 6-Group Audit &amp; PDF
                       </button>
                       {cryptographicEvidence && canonicalManifestJson && (
                         <button
@@ -4040,7 +4113,7 @@ export default function App() {
         )}
 
         <footer>
-          TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · Sensor Health Gate · 30-Gate / 6-Group Fail-Closed Integrity Engine &amp; EvidenceCore Ed25519 Vault
+          TrePath {TREPATH_BUILD_MANIFEST.platform_version} ({TREPATH_BUILD_MANIFEST.release_id}) · Sensor Health Gate · 40-Gate / 6-Group Fail-Closed Integrity Engine &amp; EvidenceCore Ed25519 Vault
         </footer>
       </main>
     </div>

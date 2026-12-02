@@ -375,20 +375,22 @@ export async function GET(request: Request) {
       evidence: `status=${verResp?.status}; length=${verTxt.length}; hasTamperTest=${verTxt.includes('--test-tamper')}`
     })
 
-    // TP225-AT-010: Directive 10 + PDF polish — 30-gate / 6-group release assurance & H1/column polish
+    // TP225-AT-010: Directive 10 + PDF polish — 40-gate / 6-group release assurance & H1/column polish
     const gMap = new Map(livePdf.gateReport.gates.map(g => [g.gate_id, g]))
     const dir10Pass =
-      livePdf.gateReport.total_gates === 30 &&
+      livePdf.gateReport.total_gates === 40 &&
       (livePdf.gateReport.gate_groups || []).length === 6 &&
       livePdf.gateReport.failed === 0 &&
       gMap.get('TAXONOMY-028')?.status === 'PASS' &&
       gMap.get('NOCTIS-029')?.status === 'PASS' &&
-      livePdfText.includes('Mandatory 30-Gate Release Assurance') &&
+      gMap.get('RISK-037')?.status === 'PASS' &&
+      gMap.get('VERSION-038')?.status === 'PASS' &&
+      livePdfText.includes('Mandatory 40-Gate Release Assurance') &&
       livePdfText.includes('file=verifier')
     results.push({
       test_id: 'TP225-AT-010',
       directive: 'Directive 10',
-      requirement: 'Separate 30 gates across 6 independent gate groups, pass TAXONOMY-028/NOCTIS-029, embed verifier CLI URL',
+      requirement: 'Separate 40 gates across 6 independent gate groups, pass TAXONOMY-028/NOCTIS-029/RISK-037/VERSION-038, embed verifier CLI URL',
       status: dir10Pass ? 'PASS' : 'FAIL',
       evidence: `total_gates=${livePdf.gateReport.total_gates}; groups=${livePdf.gateReport.gate_groups?.length}; failed=${livePdf.gateReport.failed}; TAXONOMY-028=${gMap.get('TAXONOMY-028')?.status}; NOCTIS-029=${gMap.get('NOCTIS-029')?.status}`
     })

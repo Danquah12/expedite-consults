@@ -33,6 +33,8 @@ const BUILD_MANIFEST = {
   platform_version: TREPATH_BUILD_MANIFEST.platform_version,
   release_id: TREPATH_BUILD_MANIFEST.release_id,
   build_identifier: TREPATH_BUILD_MANIFEST.build_identifier,
+  build_digest_sha256: TREPATH_BUILD_MANIFEST.build_digest_sha256,
+  risk_policy_version: TREPATH_BUILD_MANIFEST.risk_policy_version,
   http_engine_name: `TrePath Cloud Semantic HTTP Engine ${TREPATH_BUILD_MANIFEST.platform_version}`,
   tls_engine_name: `TrePath Raw-Wire TLS/X.509 Configuration Auditor ${TREPATH_BUILD_MANIFEST.platform_version}`
 }
@@ -1866,11 +1868,14 @@ export async function POST(request: Request): Promise<Response> {
                   .slice(0, 6)
                   .map(s => {
                     const dest = enumRes.destination_ip || tlsInfo.destination_ip || host
+                    const rawEvidence = `Dedicated Weak/No-PFS Cipher Handshake: SNI=${host} | Dest=${dest}:${representative.port} | Method=RAW_CLIENTHELLO_ELIMINATION | ProbeDepth=SERVER_HELLO_CIPHER_SELECTION_ONLY (Full Handshake NOT Completed) | NegotiatedVersion=${s.protocol} | NegotiatedCipher=${s.selected_name} (${s.selected_code_hex}) | ServerHelloHex=0x${s.evidence_hex} | Timestamp=${s.probed_at}`
+                    const probeSha = sha256Hex(rawEvidence)
                     return {
                       group: enumRes.insecure_accepted.includes(`${s.protocol}:${s.selected_name}`) ? 'RAW_ENUM_INSECURE_CIPHER' : 'STATIC_RSA_NO_PFS',
                       offered_cipher_spec: `${s.selected_name} (${s.selected_code_hex})`,
                       accepted: true,
                       handshake_outcome: 'ACCEPTED_WEAK_CIPHER' as const,
+                      handshake_phase: 'SERVER_HELLO_CIPHER_SELECTION_ONLY' as const,
                       tls_version_negotiated: s.protocol,
                       negotiated_cipher: s.selected_name,
                       negotiated_cipher_standard_name: s.selected_name,
@@ -1878,9 +1883,11 @@ export async function POST(request: Request): Promise<Response> {
                       destination_port: representative.port,
                       sni: host,
                       probed_at: s.probed_at,
-                      result: `ACCEPTED (${s.protocol} / ${s.selected_name})`,
-                      raw_handshake_evidence: `Dedicated Weak/No-PFS Cipher Handshake: SNI=${host} | Dest=${dest}:${representative.port} | Method=RAW_CLIENTHELLO_ELIMINATION | NegotiatedVersion=${s.protocol} | NegotiatedCipher=${s.selected_name} (${s.selected_code_hex}) | ServerHelloHex=0x${s.evidence_hex} | Timestamp=${s.probed_at}`,
-                      artifact_sha256: enumRes.artifact_sha256
+                      result: `SERVER_HELLO_SELECTED (${s.protocol} / ${s.selected_name})`,
+                      raw_handshake_evidence: rawEvidence,
+                      probe_transcript_sha256: probeSha,
+                      aggregate_artifact_sha256: enumRes.artifact_sha256,
+                      artifact_sha256: probeSha
                     }
                   })
               : []
@@ -1895,14 +1902,19 @@ export async function POST(request: Request): Promise<Response> {
           }
           const acceptedCipherEvidenceStr =
             combinedWeakCipherTranscripts.length > 0
-              ? ` | DedicatedWeakCipherHandshakes: ${combinedWeakCipherTranscripts.map(t => `${t.raw_handshake_evidence} [SHA256=${t.artifact_sha256}]`).join(' ;; ')}`
+              ? ` | DedicatedWeakCipherHandshakes: ${combinedWeakCipherTranscripts.map(t => `${t.raw_handshake_evidence} [ProbeSHA256=${t.probe_transcript_sha256 || t.artifact_sha256}; AggregateArtifactSHA256=${t.aggregate_artifact_sha256 || t.artifact_sha256}]`).join(' ;; ')}`
               : ''
 
           const tlsRemParts: string[] = []
+          const tls13Supported = tlsInfo.protocol_support_matrix?.tlsv1_3 === true
           if (acceptsLegacyTls) {
             tlsRemParts.push(`Disable deprecated ${tlsInfo.tls10_downgrade_probe === 'HANDSHAKE_SUCCEEDED' ? 'TLSv1.0' : ''}${tlsInfo.tls10_downgrade_probe === 'HANDSHAKE_SUCCEEDED' && tlsInfo.tls11_downgrade_probe === 'HANDSHAKE_SUCCEEDED' ? ' and ' : ''}${tlsInfo.tls11_downgrade_probe === 'HANDSHAKE_SUCCEEDED' ? 'TLSv1.1' : ''} protocol support on ${host}:${representative.port}.`)
           } else {
-            tlsRemParts.push(`Retain existing TLSv1.0/TLSv1.1 rejection and TLSv1.2+/TLSv1.3 protocol configuration on ${host}:${representative.port}.`)
+            tlsRemParts.push(
+              tls13Supported
+                ? `Retain existing TLSv1.0/TLSv1.1 rejection and confirmed TLSv1.2+ / TLSv1.3 protocol configuration on ${host}:${representative.port}.`
+                : `Retain existing TLSv1.0/TLSv1.1 rejection and confirmed TLSv1.2 protocol configuration on ${host}:${representative.port}; evaluate enabling TLSv1.3 (AEAD/FS) alongside TLSv1.2.`
+            )
           }
           if (weakCiphersAccepted) {
             const hasBroken = Boolean(enumRes && enumRes.insecure_accepted.length > 0)
@@ -2229,8 +2241,43 @@ export async function POST(request: Request): Promise<Response> {
     const deployedAppCount = endpointExecutionInventory.filter((e: any) => e.counts_as_assessed_app === true).length
     const xtrikeCompletedCount = xtrikeRoutedRepos.filter((r: any) => r.lifecycle_status === 'SAST_SCA_COMPLETED').length
     const xtrikeFindingsCount = xtrikeRoutedRepos.reduce((acc: number, r: any) => acc + Number(r.sast_sca_results?.findings_count || 0), 0)
+    const xtrikeFilesAnalyzedCount = xtrikeRoutedRepos.reduce((acc: number, r: any) => acc + Number(r.acquisition_and_inventory?.files_analyzed_count || 0), 0)
+    const xtrikeFilesDiscoveredCount = xtrikeRoutedRepos.reduce((acc: number, r: any) => acc + Number(r.acquisition_and_inventory?.total_files_in_archive_walked || r.acquisition_and_inventory?.files_analyzed_count || 0), 0)
     const xtrikeUnavailableCount = xtrikeRoutedRepos.filter((r: any) => r.http_status === 404 || r.lifecycle_status === 'REPO_UNAVAILABLE_404').length
     const xtrikePendingCount = Math.max(0, xtrikeRoutedRepos.length - xtrikeCompletedCount - xtrikeUnavailableCount)
+
+    const crossEngineExecutionSummary = {
+      registered_dast_network_engines: 7,
+      executed_dast_network_engines: sevenEngineCoverage.total_executed,
+      dast_network_coverage_pct: sevenEngineCoverage.total_registered_execution_pct,
+      xtrike_sast_sca_engine: {
+        engine_id: 'ENG-XTRIKE-SAST',
+        sensor_engine: `XTRIKE Source Code SAST/SCA/Secret/IaC Engine ${TREPATH_BUILD_MANIFEST.platform_version}`,
+        category: 'SOURCE_CODE_SAST_SCA',
+        operational_status: xtrikeCompletedCount > 0 ? 'EXECUTED (CLOUD_TARBALL_STATIC_PIPELINE)' : xtrikeRoutedRepos.length > 0 ? 'ROUTED_PENDING' : 'NOT_APPLICABLE (0_REPOS)',
+        repos_routed: xtrikeRoutedRepos.length,
+        repos_completed: xtrikeCompletedCount,
+        repos_pending: xtrikePendingCount,
+        files_discovered: xtrikeFilesDiscoveredCount,
+        files_analyzed: xtrikeFilesAnalyzedCount,
+        static_sca_findings_count: xtrikeFindingsCount,
+        strictly_separated_from_http_tls_findings: true
+      },
+      unified_registered_engines_total: xtrikeRoutedRepos.length > 0 ? 8 : 7,
+      unified_registered_engines_executed: xtrikeCompletedCount > 0 ? sevenEngineCoverage.total_executed + 1 : sevenEngineCoverage.total_executed,
+      unified_coverage_pct: Number((((xtrikeCompletedCount > 0 ? sevenEngineCoverage.total_executed + 1 : sevenEngineCoverage.total_executed) / (xtrikeRoutedRepos.length > 0 ? 8 : 7)) * 100).toFixed(1))
+    }
+
+    const tlsEnumerationLedgerSummary = {
+      origins_evaluated: tlsHandshakeTranscripts.length,
+      catalog_suites_per_origin: 58,
+      total_origin_suite_pairs: tlsHandshakeTranscripts.length * 58,
+      probe_depth: 'SERVER_HELLO_CIPHER_SELECTION_ONLY',
+      probe_depth_note: 'Raw TCP ClientHello/ServerHello elimination verifies cipher suite selection and server TLS alert rejection cleanly without completing full authenticated handshakes.',
+      accepted_pairs: tlsHandshakeTranscripts.reduce((acc: number, t: any) => acc + (t.cipher_enumeration?.accepted?.length || 0), 0),
+      rejected_pairs: tlsHandshakeTranscripts.reduce((acc: number, t: any) => acc + (Array.isArray(t.cipher_enumeration?.suite_ledger) ? t.cipher_enumeration.suite_ledger.filter((s: any) => s.state === 'REJECTED').length : 0), 0),
+      inconclusive_or_not_tested_pairs: tlsHandshakeTranscripts.reduce((acc: number, t: any) => acc + (Array.isArray(t.cipher_enumeration?.suite_ledger) ? t.cipher_enumeration.suite_ledger.filter((s: any) => s.state === 'INCONCLUSIVE' || s.state === 'NOT_TESTED').length : 0), 0)
+    }
 
     const targetCompositionSummary = {
       total_submitted_urls: submittedCount,
@@ -2243,10 +2290,12 @@ export async function POST(request: Request): Promise<Response> {
       endpoints_actually_assessed_as_web_targets: deployedAppCount,
       xtrike_routed_repository_count: xtrikeRoutedRepos.length,
       xtrike_completed_sast_sca_count: xtrikeCompletedCount,
+      xtrike_files_analyzed_count: xtrikeFilesAnalyzedCount,
+      xtrike_files_discovered_count: xtrikeFilesDiscoveredCount,
       xtrike_sast_sca_findings_count: xtrikeFindingsCount,
       xtrike_routing_notice:
         sourceRepoCount > 0
-          ? `${sourceRepoCount} of ${endpointExecutionInventory.length} submitted URL(s) are source code repository pages (e.g., github.com) — NOT deployed instances of the underlying applications. Routing & SAST/SCA engine: /api/xtrike/repo-route (${xtrikeUnavailableCount} unavailable 404; ${xtrikeCompletedCount} SAST/SCA completed [${xtrikeFindingsCount} static/dependency finding(s)]; ${xtrikePendingCount} pending).`
+          ? `${sourceRepoCount} of ${endpointExecutionInventory.length} submitted URL(s) are source code repository pages (e.g., github.com) — NOT deployed instances of the underlying applications. XTRIKE SAST/SCA: ${xtrikeUnavailableCount} 404; ${xtrikeCompletedCount} analyzed (${xtrikeFilesAnalyzedCount} source/manifest files scanned across ${xtrikeFilesDiscoveredCount} archive entries; ${xtrikeFindingsCount} separate static/dependency finding(s)); ${xtrikePendingCount} pending.`
           : '0 repository pages submitted.'
     }
 
@@ -2375,6 +2424,7 @@ export async function POST(request: Request): Promise<Response> {
       platform_version: BUILD_MANIFEST.platform_version,
       release_id: BUILD_MANIFEST.release_id,
       build_identifier: BUILD_MANIFEST.build_identifier,
+      build_digest_sha256: BUILD_MANIFEST.build_digest_sha256,
       assessment_mode: 'limited_non_intrusive_http_tls',
       lifecycle_status: preSignDiag.lifecycle_status,
       export_behavior: preSignDiag.export_behavior,
@@ -2386,6 +2436,8 @@ export async function POST(request: Request): Promise<Response> {
         : 'USER_SUBMITTED_ALLOWLIST_ONLY_NON_INTRUSIVE',
       sensor_health_events: sensorHealthEvents,
       sensor_execution_ledger: sensorExecutionLedger,
+      cross_engine_execution_summary: crossEngineExecutionSummary,
+      tls_enumeration_ledger_summary: tlsEnumerationLedgerSummary,
       target_composition_summary: targetCompositionSummary,
       xtrike_routed_repositories: xtrikeRoutedRepos,
       xtrike_workflow_lifecycle: xtrikeWorkflowLifecycle,
@@ -2522,6 +2574,8 @@ export async function POST(request: Request): Promise<Response> {
       authorization_record: authorizationRecord,
       sensor_health_events: sensorHealthEvents,
       sensor_execution_ledger: sensorExecutionLedger,
+      cross_engine_execution_summary: crossEngineExecutionSummary,
+      tls_enumeration_ledger_summary: tlsEnumerationLedgerSummary,
       target_composition_summary: targetCompositionSummary,
       xtrike_routed_repositories: xtrikeRoutedRepos,
       xtrike_workflow_lifecycle: xtrikeWorkflowLifecycle,

@@ -3,6 +3,7 @@ import {
   Shield, FileCheck2, CheckCircle2, AlertTriangle, Download,
   Terminal, Activity, Lock, History, Scale, Wrench, ExternalLink, RefreshCw
 } from 'lucide-react'
+import { TREPATH_BUILD_MANIFEST } from './buildManifest'
 
 // Loaded on demand only (3.5 MB offline fallback snapshot) so it never bloats the initial bundle
 let snapshotCache: any = null
@@ -121,7 +122,7 @@ function synthesizeCloudWorkspace(finding: any, fallbackScanId = 0): any | null 
           sha256: sha,
           bytes: rawEvidence.length,
           artifact_type: finding.evidence_type || 'CLOUD_ASSESSMENT_EVIDENCE',
-          collector_version: finding.sensor_engine || 'TrePath 2.25.0',
+          collector_version: finding.sensor_engine || `TrePath ${TREPATH_BUILD_MANIFEST.platform_version}`,
           collected_at: nowIso,
           observed_method: finding.http_method || 'GET',
           observed_endpoint: endpoint,
@@ -152,7 +153,7 @@ function synthesizeCloudWorkspace(finding: any, fallbackScanId = 0): any | null 
       trepath_priority_10: score10,
       trepath_priority_100: score100,
       cvss_score: finding.cvss_score ?? null,
-      cvss_note: finding.cvss_vector || 'Deterministic TrePath 2.25.0 risk priority',
+      cvss_note: finding.cvss_vector || `Deterministic TrePath ${TREPATH_BUILD_MANIFEST.platform_version} risk priority`,
       cve_id: finding.cve_id || null,
       epss_score: finding.epss_score ?? null,
       in_cisa_kev: Boolean(finding.in_cisa_kev),

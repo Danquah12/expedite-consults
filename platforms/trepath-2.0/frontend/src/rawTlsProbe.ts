@@ -478,6 +478,7 @@ export interface WeakCipherHandshakeTranscript {
   offered_cipher_spec: string
   accepted: boolean
   handshake_outcome: 'ACCEPTED_WEAK_CIPHER' | 'REJECTED_BY_SERVER' | 'NOT_TESTED_CLIENT_UNSUPPORTED'
+  handshake_phase?: 'SERVER_HELLO_CIPHER_SELECTION_ONLY' | 'COMPLETED_TLS_HANDSHAKE'
   tls_version_negotiated: string | null
   negotiated_cipher: string | null
   negotiated_cipher_standard_name: string | null
@@ -487,6 +488,8 @@ export interface WeakCipherHandshakeTranscript {
   probed_at: string
   result: string
   raw_handshake_evidence: string
+  probe_transcript_sha256?: string
+  aggregate_artifact_sha256?: string
   artifact_sha256: string
 }
 
@@ -565,13 +568,19 @@ function probeCipherGroup(
         resolve(r)
       }
     }
-    const finalizeTranscript = (partial: Omit<WeakCipherHandshakeTranscript, 'artifact_sha256'>): WeakCipherHandshakeTranscript => ({
-      ...partial,
-      artifact_sha256: crypto
+    const finalizeTranscript = (partial: Omit<WeakCipherHandshakeTranscript, 'artifact_sha256'>): WeakCipherHandshakeTranscript => {
+      const probeSha = crypto
         .createHash('sha256')
         .update(JSON.stringify({ ...partial, probed_at: partial.probed_at }), 'utf8')
         .digest('hex')
-    })
+      return {
+        ...partial,
+        handshake_phase: 'COMPLETED_TLS_HANDSHAKE',
+        probe_transcript_sha256: probeSha,
+        aggregate_artifact_sha256: probeSha,
+        artifact_sha256: probeSha
+      }
+    }
 
     try {
       const sock = tls.connect(

@@ -225,8 +225,22 @@ export interface AcceptedCipherSuite {
   server_preference_rank: number
 }
 
+export type SuiteEnumerationDisposition = 'ACCEPTED' | 'REJECTED' | 'CLIENT_UNSUPPORTED' | 'INCONCLUSIVE' | 'NOT_TESTED'
+
+export interface SuiteLedgerEntry {
+  protocol: 'TLSv1.2' | 'TLSv1.3'
+  code_hex: string
+  name: string
+  strength: CipherStrengthClass
+  state: SuiteEnumerationDisposition
+  server_preference_rank: number | null
+  note: string
+}
+
 export interface TlsCipherEnumerationResult {
   method: 'RAW_CLIENTHELLO_SERVER_PREFERENCE_ELIMINATION'
+  probe_depth: 'SERVER_HELLO_CIPHER_SELECTION_ONLY'
+  probe_depth_note: string
   is_complete_cipher_enumeration: boolean
   enumeration_scope: string
   catalog_size: { tlsv1_2: number; tlsv1_3: number }
@@ -239,6 +253,7 @@ export interface TlsCipherEnumerationResult {
   insecure_accepted: string[]
   no_forward_secrecy_accepted: string[]
   legacy_cbc_accepted: string[]
+  suite_ledger: SuiteLedgerEntry[]
   steps: CipherEnumerationStep[]
   started_at: string
   completed_at: string
@@ -338,8 +353,58 @@ export async function enumerateTlsCipherSuites(
   const complete = r12.complete && r13.complete
   const pick = (cls: CipherStrengthClass) => out.accepted.filter(a => a.strength === cls).map(a => `${a.protocol}:${a.name}`)
 
+  const buildLedgerFor = (
+    protocol: 'TLSv1.2' | 'TLSv1.3',
+    catalog: CipherSuiteSpec[],
+    res: { complete: boolean; reason: string | null }
+  ): SuiteLedgerEntry[] => {
+    const accMap = new Map<string, AcceptedCipherSuite>()
+    for (const a of out.accepted) {
+      if (a.protocol === protocol) accMap.set(a.code_hex.toLowerCase(), a)
+    }
+    const failState: SuiteEnumerationDisposition = res.complete
+      ? 'REJECTED'
+      : res.reason && /TIMEOUT|ECONNRESET|ETIMEDOUT/i.test(res.reason)
+      ? 'INCONCLUSIVE'
+      : 'NOT_TESTED'
+    return catalog.map(c => {
+      const codeHex = `0x${c.code.toString(16).padStart(4, '0')}`
+      const hit = accMap.get(codeHex.toLowerCase())
+      if (hit) {
+        return {
+          protocol,
+          code_hex: codeHex,
+          name: c.name,
+          strength: c.strength,
+          state: 'ACCEPTED',
+          server_preference_rank: hit.server_preference_rank,
+          note: `ServerHello selected ${c.name} (rank #${hit.server_preference_rank}; ServerHello selection only, full authenticated TLS handshake NOT completed)`
+        }
+      }
+      return {
+        protocol,
+        code_hex: codeHex,
+        name: c.name,
+        strength: c.strength,
+        state: failState,
+        server_preference_rank: null,
+        note:
+          failState === 'REJECTED'
+            ? `Rejected via server TLS alert once accepted ${protocol} suite(s) were eliminated`
+            : `Enumeration incomplete (${res.reason || 'UNKNOWN'})`
+      }
+    })
+  }
+  const suiteLedger: SuiteLedgerEntry[] = [
+    ...buildLedgerFor('TLSv1.2', TLS12_CIPHER_CATALOG, r12),
+    ...buildLedgerFor('TLSv1.3', TLS13_CIPHER_CATALOG, r13)
+  ]
+
   const core = {
     method: 'RAW_CLIENTHELLO_SERVER_PREFERENCE_ELIMINATION' as const,
+    probe_depth: 'SERVER_HELLO_CIPHER_SELECTION_ONLY' as const,
+    probe_depth_note:
+      'ClientHello/ServerHello cipher selection verified over raw TCP; full key exchange, certificate verification, and Finished handshake were NOT completed during cipher elimination.',
     is_complete_cipher_enumeration: complete,
     enumeration_scope: complete
       ? `COMPLETE within TrePath catalog (${TLS12_CIPHER_CATALOG.length} TLS 1.2 + ${TLS13_CIPHER_CATALOG.length} TLS 1.3 IANA suites). Suites outside the catalog were not offered.`
@@ -354,6 +419,7 @@ export async function enumerateTlsCipherSuites(
     insecure_accepted: pick('INSECURE'),
     no_forward_secrecy_accepted: pick('NO_FORWARD_SECRECY'),
     legacy_cbc_accepted: pick('LEGACY_CBC'),
+    suite_ledger: suiteLedger,
     steps: out.steps,
     started_at: startedAt,
     completed_at: new Date().toISOString()
