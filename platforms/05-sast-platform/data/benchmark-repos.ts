@@ -47,11 +47,47 @@ export const BENCHMARK_32_REPOS: BenchmarkRepoTarget[] = [
   // 1. OWASP BENCHMARK SUITE (8 REPOSITORIES)
   // ===========================================================================
   {
+    id: "owasp-benchmark-java",
+    name: "OWASP BenchmarkJava",
+    ownerRepo: "OWASP-Benchmark/BenchmarkJava",
+    url: "https://github.com/OWASP-Benchmark/BenchmarkJava",
+    category: "OWASP Benchmark Suite",
+    testingMode: "DAST + SAST",
+    language: "Java",
+    defaultBranch: "master",
+    defaultCommitSha: "b102f8c41d9a6302",
+    expectedFindings: 31,
+    keyCwes: ["CWE-89", "CWE-78", "CWE-90", "CWE-502", "CWE-611"],
+    description: "Official OWASP BenchmarkJava repository containing 2,740+ Java servlet vulnerability test cases for SAST & DAST scorecard verification.",
+    seedFiles: [
+      {
+        path: "src/main/java/org/owasp/benchmark/testcode/BenchmarkTest00842.java",
+        language: "Java",
+        content: `package org.owasp.benchmark.testcode;
+import javax.servlet.http.HttpServletRequest;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.io.ObjectInputStream;
+
+public class BenchmarkTest00842 {
+    public void handleServlet(HttpServletRequest request, Connection conn) throws Exception {
+        String bar = request.getParameter("accountFilter");
+        String sql = "SELECT * FROM accounts WHERE owner = '" + bar + "'";
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.execute();
+        ObjectInputStream ois = new ObjectInputStream(request.getInputStream());
+        Object obj = ois.readObject();
+    }
+}`,
+      },
+    ],
+  },
+  {
     id: "owasp-benchmark",
-    name: "OWASP Benchmark",
+    name: "OWASP Benchmark (Legacy Pointer Repo — README Only)",
     ownerRepo: "OWASP/Benchmark",
     url: "https://github.com/OWASP/Benchmark",
-    fallbackGitHubUrl: "https://github.com/OWASP/BenchmarkJava",
+    fallbackGitHubUrl: "https://github.com/OWASP-Benchmark/BenchmarkJava",
     category: "OWASP Benchmark Suite",
     testingMode: "DAST + SAST",
     language: "Java",
@@ -59,7 +95,7 @@ export const BENCHMARK_32_REPOS: BenchmarkRepoTarget[] = [
     defaultCommitSha: "b101e4a98c3d7201",
     expectedFindings: 32,
     keyCwes: ["CWE-89", "CWE-78", "CWE-79", "CWE-22", "CWE-327", "CWE-328"],
-    description: "Official OWASP Benchmark test suite evaluating SAST & DAST accuracy, recall, and false-positive suppression across 2,740+ Java servlet test cases.",
+    description: "Legacy OWASP Benchmark pointer repo (GitHub archived source code to OWASP-Benchmark/BenchmarkJava — live scans on this URL fail closed as README-only).",
     seedFiles: [
       {
         path: "src/main/java/org/owasp/benchmark/testcode/BenchmarkTest00001.java",
@@ -115,47 +151,11 @@ public class BenchmarkTest00017 {
     ],
   },
   {
-    id: "owasp-benchmark-java",
-    name: "OWASP BenchmarkJava",
-    ownerRepo: "OWASP/BenchmarkJava",
-    url: "https://github.com/OWASP/BenchmarkJava",
-    category: "OWASP Benchmark Suite",
-    testingMode: "DAST + SAST",
-    language: "Java",
-    defaultBranch: "main",
-    defaultCommitSha: "b102f8c41d9a6302",
-    expectedFindings: 31,
-    keyCwes: ["CWE-89", "CWE-78", "CWE-90", "CWE-502", "CWE-611"],
-    description: "OWASP BenchmarkJava v1.2+ calibration repository containing 2,740+ Java servlet vulnerability test cases for SAST & DAST scorecard verification.",
-    seedFiles: [
-      {
-        path: "src/main/java/org/owasp/benchmark/testcode/BenchmarkTest00842.java",
-        language: "Java",
-        content: `package org.owasp.benchmark.testcode;
-import javax.servlet.http.HttpServletRequest;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.io.ObjectInputStream;
-
-public class BenchmarkTest00842 {
-    public void handleServlet(HttpServletRequest request, Connection conn) throws Exception {
-        String bar = request.getParameter("accountFilter");
-        String sql = "SELECT * FROM accounts WHERE owner = '" + bar + "'";
-        PreparedStatement ps = conn.prepareStatement(sql);
-        ps.execute();
-        ObjectInputStream ois = new ObjectInputStream(request.getInputStream());
-        Object obj = ois.readObject();
-    }
-}`,
-      },
-    ],
-  },
-  {
     id: "shiftleft-benchmark",
     name: "ShiftLeftSecurity Benchmark",
     ownerRepo: "ShiftLeftSecurity/Benchmark",
     url: "https://github.com/ShiftLeftSecurity/Benchmark",
-    fallbackGitHubUrl: "https://github.com/OWASP/BenchmarkJava",
+    fallbackGitHubUrl: "https://github.com/OWASP-Benchmark/BenchmarkJava",
     category: "OWASP Benchmark Suite",
     testingMode: "SAST",
     language: "Java",
@@ -1553,7 +1553,7 @@ public class UnionBasedSQLInjection {
     name: "OWASP Benchmark Project Portal",
     ownerRepo: "OWASP/www-project-benchmark",
     url: "https://owasp.org/www-project-benchmark/",
-    fallbackGitHubUrl: "https://github.com/OWASP/BenchmarkJava",
+    fallbackGitHubUrl: "https://github.com/OWASP-Benchmark/BenchmarkJava",
     category: "DAST + SAST Combined Testing",
     testingMode: "DAST + SAST",
     language: "Java",
@@ -1621,7 +1621,7 @@ module.exports = { ossfCveReproduction };
     name: "Vulnerable-Code SAST-Benchmark",
     ownerRepo: "vulnerable-code/SAST-Benchmark",
     url: "https://github.com/vulnerable-code/SAST-Benchmark",
-    fallbackGitHubUrl: "https://github.com/OWASP/BenchmarkJava",
+    fallbackGitHubUrl: "https://github.com/OWASP-Benchmark/BenchmarkJava",
     category: "DAST + SAST Combined Testing",
     testingMode: "DAST + SAST",
     language: "Python",

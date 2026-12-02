@@ -85,11 +85,16 @@ const AVAILABLE_ENGINES = [
   },
 ];
 
+const DEFAULT_SCAN_REPO =
+  BENCHMARK_32_REPOS.find((r) => r.ownerRepo === "OWASP/NodeGoat") ||
+  BENCHMARK_32_REPOS.find((r) => r.ownerRepo === "OWASP-Benchmark/BenchmarkJava") ||
+  BENCHMARK_32_REPOS[0];
+
 export default function RepoInput({ onStart }: Props) {
-  const [repoUrl, setRepoUrl] = useState(BENCHMARK_32_REPOS[0].url);
-  const [language, setLanguage] = useState(BENCHMARK_32_REPOS[0].language);
-  const [branch, setBranch] = useState(BENCHMARK_32_REPOS[0].defaultBranch);
-  const [commitSha, setCommitSha] = useState(BENCHMARK_32_REPOS[0].defaultCommitSha);
+  const [repoUrl, setRepoUrl] = useState(DEFAULT_SCAN_REPO.url);
+  const [language, setLanguage] = useState(DEFAULT_SCAN_REPO.language);
+  const [branch, setBranch] = useState(DEFAULT_SCAN_REPO.defaultBranch);
+  const [commitSha, setCommitSha] = useState(DEFAULT_SCAN_REPO.defaultCommitSha);
   const [selectedEngines, setSelectedEngines] = useState<string[]>([
     "XTRIKE XQL",
     "XTRIKE DeepFlow",
