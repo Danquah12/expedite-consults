@@ -1375,6 +1375,23 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       sharesCount: 790,
       soundTrackId: 'original',
     },
+    {
+      id: 'vid-new-arrival-kling4-01',
+      creatorId: uNora,
+      caption: 'NEW ARRIVAL (Kling 4.0 Cut) 🎬 SPHERA-BAZAAR 4K Creator Camera, Emerald LED Studio Mic & Bi-Color Key Light! Tap Quick-Buy for VLEF Express 🛍️✨ #newarrival #spherabazaar #kling4 #creatorgear #vlmarket',
+      hashtags: ['newarrival', 'spherabazaar', 'kling4', 'creatorgear', 'vlmarket'],
+      videoUrl: '/media/new-arrival-kling4-sphera-bazaar.mp4',
+      coverUrl: '/media/new-arrival-kling4-cover.jpg',
+      duration: 10,
+      hue1: 162,
+      hue2: 262,
+      viewsCount: 19420,
+      completionRate: 0.97,
+      likesCount: 5180,
+      bookmarksCount: 1120,
+      sharesCount: 640,
+      soundTrackId: 'original',
+    },
   ];
 
   for (let i = 0; i < STARTER_SHOWCASE_VIDEOS.length; i++) {
@@ -1450,7 +1467,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
           ctaLabel: 'More #culinary Recipes →',
           ctaUrl: '/discover?q=%23culinary',
         };
-      } else if (v.id === 'vid-new-arrival-sphera-01') {
+      } else if (v.id === 'vid-new-arrival-sphera-01' || v.id === 'vid-new-arrival-kling4-01') {
         v.takeawayCard = {
           title: 'SPHERA-BAZAAR 2026 New Arrival Bundle',
           bullets: [
