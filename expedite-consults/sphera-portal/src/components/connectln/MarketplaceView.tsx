@@ -2263,23 +2263,23 @@ export function MarketplaceView({
               </div>
             </div>
 
-            {/* Card 11: Standalone Penetration Testing & Red Team App */}
+            {/* Card 11: Expedite Strike — ÆGIS · SOC Standalone Penetration Testing & Red Team App */}
             <div className="rounded-xl border border-[#DDD3C2] dark:border-zinc-800 bg-[#FBF8F3] dark:bg-zinc-900 p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-[#7C4225]/50 hover:shadow-md transition-all">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="rounded-md bg-[#EFE8DA] text-[#5E3119] border border-[#DDD3C2] dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
-                    6. Standalone PenTest App
+                    6. Expedite Strike · ÆGIS SOC
                   </span>
                   <span className="text-[10px] font-mono font-semibold text-[#78716C] dark:text-zinc-400 shrink-0">
-                    /app/?standalone=1
+                    expedite-strike.vercel.app
                   </span>
                 </div>
                 <div>
                   <h3 className="font-bold text-xs sm:text-sm text-[#292521] dark:text-zinc-100 leading-snug">
-                    Standalone PenTest &amp; Red Team App
+                    Expedite Strike (ÆGIS · SOC)
                   </h3>
                   <p className="text-[11px] text-[#57534E] dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
-                    Interactive standalone penetration testing console, live exploit sandbox &amp; red-team assessment terminal.
+                    Standalone ÆGIS · SOC autonomous penetration testing console, live exploit sandbox &amp; red-team assessment terminal.
                   </p>
                 </div>
               </div>
@@ -2289,7 +2289,7 @@ export function MarketplaceView({
                   onClick={() =>
                     fetchNoctisMarketplaceSalesAgent({
                       productId: 'prod_pentest_standalone_lab',
-                      question: 'Pitch the Standalone Penetration Testing & Red Team App (https://dome-jerry-females-creations.trycloudflare.com/app/?standalone=1) — explain its capabilities and live sandbox.',
+                      question: 'Pitch Expedite Strike (ÆGIS · SOC) (https://expedite-strike.vercel.app/app/?standalone=1) — explain its standalone SOC, autonomous penetration testing & red-team capabilities.',
                       scrollToHub: true
                     })
                   }
@@ -2298,13 +2298,13 @@ export function MarketplaceView({
                   Ask Noctis
                 </button>
                 <a
-                  href="https://dome-jerry-females-creations.trycloudflare.com/app/?standalone=1"
+                  href="https://expedite-strike.vercel.app/app/?standalone=1"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: '#FBF8F3' }}
                   className="rounded-lg bg-[#7C4225] hover:bg-[#5E3119] text-[#FBF8F3] px-3 py-1.5 text-[11px] font-bold shadow-2xs flex items-center gap-1 transition-colors"
                 >
-                  <span>Launch Standalone App ↗</span>
+                  <span>Launch Expedite Strike ↗</span>
                 </a>
               </div>
             </div>
@@ -2444,12 +2444,12 @@ export function MarketplaceView({
                             <span>🎯 Launch Trepath 2.0 ↗</span>
                           </a>
                           <a
-                            href="https://dome-jerry-females-creations.trycloudflare.com/app/?standalone=1"
+                            href="https://expedite-strike.vercel.app/app/?standalone=1"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="rounded-lg bg-amber-700 hover:bg-amber-800 text-white px-2.5 py-1 text-[10px] font-bold shadow-2xs inline-flex items-center gap-1 transition-colors"
                           >
-                            <span>🛡️ Launch Standalone PenTest App ↗</span>
+                            <span>⚡ Launch Expedite Strike (ÆGIS · SOC) ↗</span>
                           </a>
                         </div>
                       )}
@@ -2500,12 +2500,12 @@ export function MarketplaceView({
                         <span>🎯 Launch Trepath 2.0 PenTest (trepath-2-0.vercel.app) ↗</span>
                       </a>
                       <a
-                        href="https://dome-jerry-females-creations.trycloudflare.com/app/?standalone=1"
+                        href="https://expedite-strike.vercel.app/app/?standalone=1"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="rounded-xl bg-amber-700 hover:bg-amber-800 text-white px-3.5 py-2 text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 transition-colors"
                       >
-                        <span>🛡️ Launch Standalone PenTest App (/app/?standalone=1) ↗</span>
+                        <span>⚡ Launch Expedite Strike — ÆGIS · SOC (expedite-strike.vercel.app) ↗</span>
                       </a>
                     </div>
                   )}

@@ -236,13 +236,13 @@ export const ENTERPRISE_SOLUTIONS_DATA: SolutionPackage[] = [
       },
       {
         id: 'prod_pentest_standalone_lab',
-        name: 'Expedite Standalone Penetration Testing & Red Team App (/app/?standalone=1)',
-        icon: '🛡️',
-        tagline: 'Standalone interactive penetration testing console, live exploit execution sandbox & offensive assessment terminal.',
+        name: 'Expedite Strike (ÆGIS · SOC) — Standalone PenTest & Red Team Console',
+        icon: '⚡',
+        tagline: 'Standalone ÆGIS · SOC interactive penetration testing console, live exploit execution sandbox & offensive assessment terminal.',
         price: '$399 / mo',
         trialAvailable: true,
-        actionText: 'Launch 14-Day Sandbox',
-        liveUrl: 'https://dome-jerry-females-creations.trycloudflare.com/app/?standalone=1'
+        actionText: 'Launch Expedite Strike',
+        liveUrl: 'https://expedite-strike.vercel.app/app/?standalone=1'
       }
     ],
     recommendedServices: [

@@ -117,7 +117,7 @@ export const POWER_APP_FOLDERS: PowerAppFolderMeta[] = [
     title: "Cybersecurity, Threat Defense & Ops Telemetry",
     shortTitle: "Cybersecurity & Ops",
     subtitle:
-      "17 Ransomware Recovery Platform, 15 Threat Modeling Platform, VeritasLens Forensics, ConnectLn Shield Managed SOC/VAPT, OpsPulse & DevHub.",
+      "Expedite Strike (ÆGIS · SOC), 17 Ransomware Recovery Platform, 15 Threat Modeling Platform, VeritasLens Forensics, ConnectLn Shield Managed SOC/VAPT, OpsPulse & DevHub.",
     emoji: "🛡️",
     accentBadgeClass: "bg-cyan-100 text-cyan-900 border-cyan-200",
     folderBorderClass: "border-cyan-500/30 hover:border-cyan-600",
@@ -175,6 +175,7 @@ export const POWER_APP_FOLDERS: PowerAppFolderMeta[] = [
 
 export const PINNED_POWER_APPS_STORAGE_KEY = "connectln_pinned_power_apps_v1"
 export const DEFAULT_PINNED_POWER_APP_IDS = [
+  "expedite-strike",
   "pdfstudio",
   "docs",
   "sheets",
@@ -356,8 +357,33 @@ export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
   },
 
   // ============================================================================
-  // FOLDER 3: CYBERSECURITY, THREAT DEFENSE & OPS TELEMETRY (6 Apps)
+  // FOLDER 3: CYBERSECURITY, THREAT DEFENSE & OPS TELEMETRY (7 Apps)
   // ============================================================================
+  {
+    id: "expedite-strike",
+    name: "Expedite Strike (ÆGIS · SOC)",
+    tagline:
+      "Standalone ÆGIS · SOC autonomous penetration testing console, live exploit sandbox & red-team command terminal.",
+    category: "Cybersecurity, Threat Defense & Ops",
+    folderId: "folder_cybersecurity_ops",
+    kind: "external",
+    liveUrl: "https://expedite-strike.vercel.app/app/?standalone=1",
+    iconKey: "shield",
+    emoji: "⚡",
+    tintClass: "bg-amber-50 text-amber-900 border-amber-200/80",
+    solidBgClass: "bg-amber-700",
+    keywords: [
+      "expedite strike",
+      "aegis",
+      "soc",
+      "pentest",
+      "penetration testing",
+      "red team",
+      "standalone",
+      "cybersecurity",
+      "exploit",
+    ],
+  },
   {
     id: "ransomware-recovery",
     name: "17 Ransomware Recovery",
