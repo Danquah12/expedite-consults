@@ -57,10 +57,10 @@ function synthesizeCloudWorkspace(finding: any, fallbackScanId = 0): any | null 
   const synthesizedInstances = Array.isArray(finding.instances) && finding.instances.length > 0
     ? finding.instances
     : weakTx.map((tx: any) => ({
-        method: tx.handshake_type || 'TLS_CLIENTHELLO',
-        url: `${tx.sni || hostname}:${tx.port || 443} (${tx.dest_ip || 'resolved'})`,
-        param: tx.cipher_suite || tx.cipher_hex,
-        evidence: `Protocol=${tx.protocol_accepted} ServerHelloHex=${String(tx.server_hello_hex || '').slice(0, 32)}... SHA256=${String(tx.artifact_sha256 || '').slice(0, 16)}`
+        method: tx.group || tx.handshake_type || 'TLS_CLIENTHELLO',
+        url: `${tx.sni || hostname}:${tx.destination_port || tx.port || 443} (${tx.destination_ip || tx.dest_ip || 'resolved'})`,
+        param: tx.negotiated_cipher_standard_name || tx.negotiated_cipher || tx.offered_cipher_spec || tx.cipher_suite,
+        evidence: `${tx.raw_handshake_evidence || `Protocol=${tx.tls_version_negotiated || tx.protocol_accepted}`} [SHA256=${String(tx.artifact_sha256 || '').slice(0, 16)}]`
       }))
 
   return {

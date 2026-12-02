@@ -250,21 +250,21 @@ const OWASP_BENCHMARK_URLS = [
   'https://github.com/OWASP/Benchmark',
   'https://google-gruyere.appspot.com/',
   'https://github.com/rapid7/hackazon',
-  'https://github.com/Peruggia/Peruggia',
-  'https://github.com/OWASP/django-goat',
-  'https://github.com/OWASP/WebGoatPHP',
+  'https://github.com/juice-shop/juice-shop',
+  'https://github.com/OWASP/WebGoat',
+  'https://github.com/OWASP/wrongsecrets',
   'https://github.com/globocom/secDevLabs',
-  'https://github.com/OWASP/VulnerableApp',
-  'https://github.com/OWASP/VulnerableApp-facade',
+  'https://github.com/SasanLabs/VulnerableApp',
+  'https://github.com/SasanLabs/VulnerableApp-facade',
   'https://github.com/blabla1337/skf-labs',
   'https://github.com/snoopysecurity/dvws',
   'https://github.com/erev0s/VAmPI',
-  'https://github.com/ine-labs/REST-API-Goat',
-  'https://github.com/commjoen/dv-restaurant',
+  'https://github.com/appsecco/dvna',
+  'https://github.com/payatu/diva-android',
   'https://github.com/dolevf/Black-Hat-GraphQL',
   'https://github.com/rootxjs/grpc-goat',
   'https://github.com/interference-security/DVWS',
-  'https://github.com/cr0hn/nosqlinjection',
+  'https://github.com/dolevf/Damn-Vulnerable-GraphQL-Application',
   'https://github.com/sectooladdict/wavsep',
   'https://github.com/OWASP-Benchmark/BenchmarkJava',
   'https://github.com/google/security-testbeds',
@@ -277,7 +277,7 @@ const OWASP_BENCHMARK_URLS = [
   'https://www.hackinghub.io/',
   'https://pentest-ground.com/',
   'https://genai.owasp.org/',
-  'https://gandalf.lakera.ai/',
+  'https://play.lakera.ai/agent-breaker',
   'https://owasp.org/www-project-mcp-top-10/',
   'https://vwad.owasp.org/'
 ]
@@ -290,7 +290,7 @@ const PRESET_VMS = [
   { label: 'OWASP WebGoat (owasp.org)', url: 'https://owasp.org/www-project-webgoat/', desc: 'OWASP Deliberately Insecure Web Application' },
   { label: 'Google Gruyere (appspot.com)', url: 'https://google-gruyere.appspot.com/', desc: 'Google Web Application Security Testbed' },
   { label: 'Pentest-Ground (pentest-ground.com)', url: 'https://pentest-ground.com/', desc: 'Multi-Target Web & Network Security Playground' },
-  { label: 'Gandalf Lakera AI (gandalf.lakera.ai)', url: 'https://gandalf.lakera.ai/', desc: 'LLM Prompt Injection & AI Security Testbed' },
+  { label: 'Lakera Agent Breaker / Gandalf (play.lakera.ai)', url: 'https://play.lakera.ai/agent-breaker', desc: 'LLM Prompt Injection & AI Security Testbed' },
   { label: 'OWASP VWAD Directory (vwad.owasp.org)', url: 'https://vwad.owasp.org/', desc: 'OWASP Vulnerable Web Applications Directory' },
   { label: 'Custom Target...', url: '', desc: 'Enter custom IP or hostname' }
 ]
@@ -366,6 +366,10 @@ export default function App() {
   const [assessmentDiagnostics, setAssessmentDiagnostics] = useState<any[]>([])
   const [assessmentLifecycleStatus, setAssessmentLifecycleStatus] = useState<string>('')
   const [exportBlockedNotice, setExportBlockedNotice] = useState<string>('')
+  const [xtrikeRoutedRepos, setXtrikeRoutedRepos] = useState<any[]>([])
+  const [xtrikeRoutingLoading, setXtrikeRoutingLoading] = useState<boolean>(false)
+  const [vaultVerifyLoading, setVaultVerifyLoading] = useState<boolean>(false)
+  const [vaultVerifyResult, setVaultVerifyResult] = useState<any | null>(null)
 
   // Modal / Form states
   const [selectedPreset, setSelectedPreset] = useState(PRESET_VMS[0].url)
@@ -736,6 +740,8 @@ export default function App() {
     setRiskProfile(data.risk_profile || null)
     setAssessmentDiagnostics(realDiags)
     setAssessmentLifecycleStatus(String(data.lifecycle_status || 'COMPLETED_VERIFIED'))
+    setXtrikeRoutedRepos(Array.isArray(data.xtrike_routed_repositories) ? data.xtrike_routed_repositories : [])
+    setVaultVerifyResult(null)
     setExportBlockedNotice('')
     if (data.scan) {
       setScans(prev => [data.scan, ...prev.filter(s => s.id !== data.scan.id)])
@@ -875,6 +881,42 @@ export default function App() {
       cryptographicEvidence.sig_filename || `scan-${selectedScan?.id || 0}-manifest.sig`,
       'text/plain;charset=utf-8'
     )
+  }
+
+  async function handleVerifyTrustAnchor() {
+    if (!selectedScan?.id) return
+    setVaultVerifyLoading(true)
+    setVaultVerifyResult(null)
+    try {
+      let manifest = canonicalManifestJson
+      let pub = cryptographicEvidence?.ed25519_public_key_pem || ''
+      let sig = cryptographicEvidence?.ed25519_signature_base64 || ''
+      if (!manifest || !pub || !sig) {
+        const [b, p, s] = await Promise.all([
+          fetch(`/api/evidence/bundle?scan_id=${selectedScan.id}&file=bundle`).then(r => (r.ok ? r.text() : '')),
+          fetch(`/api/evidence/bundle?scan_id=${selectedScan.id}&file=pubkey`).then(r => (r.ok ? r.text() : '')),
+          fetch(`/api/evidence/bundle?scan_id=${selectedScan.id}&file=sig`).then(r => (r.ok ? r.text() : ''))
+        ])
+        manifest = manifest || b
+        pub = pub || p
+        sig = sig || s
+      }
+      const r = await fetch('/api/crypto/trust-anchor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          canonical_manifest_json: manifest,
+          ed25519_public_key_pem: pub,
+          ed25519_signature_base64: sig.trim()
+        })
+      })
+      const d = await r.json().catch(() => ({}))
+      setVaultVerifyResult({ status: r.status, ...d })
+    } catch (e: any) {
+      setVaultVerifyResult({ verified: false, error: e?.message || 'Verification request failed' })
+    } finally {
+      setVaultVerifyLoading(false)
+    }
   }
 
   const hasCompletedValidScan = Boolean(
@@ -1148,6 +1190,8 @@ export default function App() {
     setRawScannerProcessLogs([])
     setRetestExecutions([])
     setLastGateReport(null)
+    setXtrikeRoutedRepos([])
+    setVaultVerifyResult(null)
     setSelectedScan(null)
     setAssessmentDiagnostics([])
     setAssessmentLifecycleStatus('')
@@ -1229,6 +1273,41 @@ export default function App() {
 
     const realAssets = Array.isArray(data.assets) ? data.assets : []
     const realCrypto = data.cryptographic_evidence || null
+    const rawRepos = Array.isArray(data.xtrike_routed_repositories) ? data.xtrike_routed_repositories : []
+    const reachableRepos = rawRepos
+      .filter((r: any) => r.original_url && r.http_status === 200)
+      .map((r: any) => String(r.original_url))
+
+    let xtrikeCompleted = 0
+    let xtrikeFindingsTotal = 0
+    if (reachableRepos.length > 0) {
+      setXtrikeRoutingLoading(true)
+      try {
+        const chunks: string[][] = []
+        for (let i = 0; i < reachableRepos.length; i += 15) {
+          chunks.push(reachableRepos.slice(i, i + 15))
+        }
+        const batchResults = await Promise.all(
+          chunks.map(chunk =>
+            fetch('/api/xtrike/repo-route', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ targets: chunk, execute_sast_sca: true })
+            })
+              .then(r => (r.ok ? r.json() : null))
+              .catch(() => null)
+          )
+        )
+        const executedRecords = batchResults.flatMap(b => (Array.isArray(b?.records) ? b.records : []))
+        if (executedRecords.length > 0) {
+          setXtrikeRoutedRepos(executedRecords)
+          xtrikeCompleted = executedRecords.filter((rec: any) => rec.lifecycle_status === 'SAST_SCA_COMPLETED').length
+          xtrikeFindingsTotal = executedRecords.reduce((acc: number, rec: any) => acc + Number(rec.sast_sca_results?.findings_count || 0), 0)
+        }
+      } finally {
+        setXtrikeRoutingLoading(false)
+      }
+    }
 
     evList.push(
       {
@@ -1240,8 +1319,21 @@ export default function App() {
         message: `Sealed ${(data.artifacts || []).length} verbatim HTTP/TLS capture artifact(s) into ${realCrypto?.bundle_filename} | Manifest SHA-256: ${String(realCrypto?.canonical_manifest_sha256 || '').slice(0, 16)}... | Ed25519 Self-Verified: ${realCrypto?.signature_self_verified ? 'TRUE' : 'FALSE'}`,
         level: 'info'
       },
+      ...(reachableRepos.length > 0
+        ? [
+            {
+              id: 3,
+              timestamp: new Date().toISOString().slice(11, 23),
+              percent: 94,
+              stage: 'XTRIKE_SAST_SCA',
+              engine: 'XTRIKE_SAST',
+              message: `Executed XTRIKE source SAST/SCA analysis across ${xtrikeCompleted}/${reachableRepos.length} repository target(s) (${xtrikeFindingsTotal} static/SCA finding(s) recorded).`,
+              level: 'info' as const
+            }
+          ]
+        : []),
       {
-        id: 3,
+        id: 4,
         timestamp: new Date().toISOString().slice(11, 23),
         percent: 100,
         stage: 'COMPLETE',
@@ -1254,7 +1346,7 @@ export default function App() {
     setScanProgress(100)
     setScanStage('COMPLETE')
     setScanMessage(
-      `[COMPLETE — Scan #${data.scan?.id}] Real HTTP/TLS capture finished & persisted (${scopeTargetCount} submitted -> ${realAssets.length} origins, ${(data.security_findings || []).length} control gaps, ${data.risk_profile?.executive_counts?.controls_verified_present ?? 0} controls present). Detached Ed25519 bundle & PDF report ready.`
+      `[COMPLETE — Scan #${data.scan?.id}] Real HTTP/TLS capture finished & persisted (${scopeTargetCount} submitted -> ${realAssets.length} origins, ${(data.security_findings || []).length} control gaps, ${data.risk_profile?.executive_counts?.controls_verified_present ?? 0} controls present${reachableRepos.length > 0 ? `, XTRIKE SAST/SCA completed on ${xtrikeCompleted}/${reachableRepos.length} repos` : ''}). Detached Ed25519 bundle & PDF report ready.`
     )
   }
 
@@ -3119,23 +3211,80 @@ export default function App() {
                 </div>
               </section>
             )}
+
+            {/* Stage XTRIKE SAST/SCA Repository Analysis Ledger */}
+            {(xtrikeRoutedRepos.length > 0 || xtrikeRoutingLoading) && (
+              <section className="panel" style={{ margin: 0 }}>
+                <div className="panelhead">
+                  <div>
+                    <h2>5. XTRIKE SAST/SCA Repository Analysis Ledger (`POST /api/xtrike/repo-route`)</h2>
+                    <p>Source repositories discovered in target scope are cleanly separated from live web testing and dispatched to XTRIKE SAST/SCA analysis</p>
+                  </div>
+                  <span className="tag">
+                    {xtrikeRoutingLoading
+                      ? 'EXECUTING XTRIKE SAST/SCA...'
+                      : `${xtrikeRoutedRepos.filter((r: any) => r.lifecycle_status === 'SAST_SCA_COMPLETED' || r.xtrike_lifecycle_state === 'SAST_SCA_COMPLETED').length}/${xtrikeRoutedRepos.length} ANALYZED`}
+                  </span>
+                </div>
+                <div style={{ marginTop: '12px', display: 'grid', gap: '8px', maxHeight: '300px', overflowY: 'auto' }}>
+                  {xtrikeRoutedRepos.map((repoRec: any, idx: number) => {
+                    const st = String(repoRec.lifecycle_status || repoRec.xtrike_lifecycle_state || 'ROUTED_PENDING_SAST_SCA')
+                    const filesAnalyzed = repoRec.acquisition_and_inventory?.files_analyzed_count ?? 0
+                    const findingsCnt = repoRec.sast_sca_results?.findings_count ?? 0
+                    const stColor = st === 'SAST_SCA_COMPLETED' ? '#34d399' : st.includes('404') ? '#f87171' : '#38bdf8'
+                    return (
+                      <div key={repoRec.original_url || idx} style={{ padding: '10px 12px', background: '#091224', border: '1px solid #1d2d47', borderRadius: '7px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, color: '#f1f5f9' }}>
+                            {repoRec.xtrike_repo_ref || repoRec.original_url}
+                            {repoRec.xtrike_job_id && <span style={{ color: '#38bdf8', marginLeft: '8px' }}>({repoRec.xtrike_job_id})</span>}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '3px' }}>
+                            {repoRec.sast_sca_results?.coverage_evidence || repoRec.note || repoRec.boundary_statement}
+                            {filesAnalyzed > 0 ? ` · Files: ${filesAnalyzed} · SAST/SCA Findings: ${findingsCnt}` : ''}
+                          </div>
+                        </div>
+                        <span style={{ fontFamily: 'monospace', fontSize: '10.5px', fontWeight: 700, color: stColor, border: `1px solid ${stColor}`, padding: '3px 8px', borderRadius: '4px', flexShrink: 0 }}>
+                          {st}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
           </div>
         )}
 
-        {/* Tab 3: Engagements */}
+        {/* Tab 3: Engagements & ROE */}
         {tab === 'engagements' && (
           <section className="panel">
-            <h2>Authorized Engagements & ROE</h2>
-            <p>Every assessment requires an explicit Rules of Engagement (ROE) and allowlist approval.</p>
-            <div style={{ marginTop: '16px', display: 'grid', gap: '10px' }}>
-              <div style={{ border: '1px solid #2a3a55', borderRadius: '8px', padding: '14px', background: '#0e1728' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <b>VMware Workstation Lab Assessment</b>
-                  <span style={{ color: '#4ade80', fontSize: '11px', fontWeight: 600 }}>ROE AUTHORIZED</span>
+            <h2>Authorized Engagements &amp; Rules of Engagement (ROE)</h2>
+            <p>Fail-closed authorization gate: passive HTTP/TLS checks require an allowlisted scope; active exploit/DAST scans require an Ed25519-signed <code>TrePath-OwnerAuth-v1</code> token or isolated <code>deny-all</code> lab clearance.</p>
+            <div style={{ marginTop: '16px', display: 'grid', gap: '12px' }}>
+              <div style={{ border: '1px solid #1e3a5f', borderRadius: '8px', padding: '14px', background: '#0e1728' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <b>{selectedScan ? `Active Session: Scan #${selectedScan.id} (${newEngName})` : newEngName}</b>
+                  <span style={{ color: authorizationStatus.includes('OWNER') || authorizationStatus.includes('BENCHMARK') ? '#34d399' : '#38bdf8', fontSize: '11px', fontWeight: 700, fontFamily: 'monospace' }}>
+                    {authorizationStatus || 'USER_SUBMITTED_ALLOWLIST_ONLY_NON_INTRUSIVE'}
+                  </span>
                 </div>
-                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '6px' }}>Target Scope: {targetUrl}</div>
-                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>Profile: authorized_pentest (Safe Lab PoC Exploitation & Post-Exploitation Verification)</div>
+                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '6px' }}>
+                  Active Target Scope ({expandedScope.totalExpandedTargets} targets across {expandedScope.allowedOrigins.length} origin(s)): {selectedScan?.target_url || expandedScope.primaryTargetUrl || targetUrl}
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', fontFamily: 'monospace' }}>
+                  Profile: {selectedScan?.profile || 'limited_non_intrusive_http_tls'} · Signed Authorization Record: {authorizationRecord?.document_ref ? `${authorizationRecord.document_ref} (signed by ${authorizationRecord.signed_by})` : 'None supplied (Active exploits withheld by ROE policy)'}
+                </div>
               </div>
+              {engagements.map(eng => (
+                <div key={eng.id} style={{ border: '1px solid #2a3a55', borderRadius: '8px', padding: '14px', background: '#091120' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <b>{eng.name}</b>
+                    <span style={{ color: '#4ade80', fontSize: '11px', fontWeight: 600 }}>{eng.status?.toUpperCase() || 'ACTIVE'}</span>
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: '#94a3b8', marginTop: '4px' }}>Client: {eng.client_name} · Created: {eng.created_at}</div>
+                </div>
+              ))}
             </div>
           </section>
         )}
@@ -3766,19 +3915,107 @@ export default function App() {
           </div>
         )}
 
-        {/* Tab 5: Evidence Vault */}
+        {/* Tab 5: EvidenceCore Forensic Vault */}
         {tab === 'evidence' && (
           <section className="panel">
-            <h2>EvidenceCore Forensic Vault</h2>
-            <p>Immutable forensic artifacts hashed with FIPS 180-4 SHA-256 and verified via `/api/v1/evidence/{"{artifact_id}"}/verify`.</p>
-            <div style={{ marginTop: '16px', display: 'grid', gap: '10px' }}>
-              <div style={{ background: '#090f1e', border: '1px solid #243550', borderRadius: '8px', padding: '16px' }}>
-                <b>Storage Location:</b> <code style={{ color: '#38bdf8' }}>./platforms/trepath-2.0/backend/data/evidence</code>
-                <p style={{ marginTop: '8px' }}>
-                  Raw HTTP request/response exchanges, Nmap XML records, Nuclei JSONL matches, and TCP socket connect transcripts are stored by SHA-256 hash
-                  and linked directly to finding and technology records with full audit trail.
-                </p>
+            <div className="panelhead">
+              <div>
+                <h2>EvidenceCore Cryptographic Vault (RFC 8032 Ed25519 &amp; FIPS 180-4 SHA-256)</h2>
+                <p>Durable Vercel Private Blob evidence bundles with detached Ed25519 signatures, Trust-Anchor online attestation, and offline zero-dependency CLI verification.</p>
               </div>
+              {hasCompletedValidScan && (
+                <button
+                  type="button"
+                  disabled={vaultVerifyLoading}
+                  onClick={handleVerifyTrustAnchor}
+                  style={{ background: '#064e3b', color: '#6ee7b7', border: '1px solid #10b981', fontWeight: 700, padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }}
+                >
+                  {vaultVerifyLoading ? 'Verifying with Trust-Anchor...' : 'Verify Loaded Bundle via Trust-Anchor API'}
+                </button>
+              )}
+            </div>
+
+            {vaultVerifyResult && (
+              <div
+                role="status"
+                style={{
+                  marginTop: '12px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  fontFamily: 'monospace',
+                  fontSize: '12px',
+                  background: vaultVerifyResult.verified ? '#052e22' : '#3b0a0a',
+                  border: `1px solid ${vaultVerifyResult.verified ? '#10b981' : '#ef4444'}`,
+                  color: vaultVerifyResult.verified ? '#6ee7b7' : '#fecaca'
+                }}
+              >
+                {vaultVerifyResult.verified
+                  ? `VERIFIED: ${vaultVerifyResult.disposition} | Key=${vaultVerifyResult.trust_anchor_key_id} | SHA-256=${vaultVerifyResult.recomputed_manifest_sha256}`
+                  : `VERIFICATION FAILED: ${vaultVerifyResult.error || vaultVerifyResult.disposition || 'Mismatch'}`}
+              </div>
+            )}
+
+            <div style={{ marginTop: '16px', display: 'grid', gap: '12px' }}>
+              <div style={{ background: '#090f1e', border: '1px solid #243550', borderRadius: '8px', padding: '16px', display: 'grid', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <b>Active Sealed Assessment: {selectedScan ? `Scan #${selectedScan.id}` : 'No Scan Loaded'}</b>
+                  <span style={{ fontFamily: 'monospace', fontSize: '11px', color: cryptographicEvidence?.signature_self_verified ? '#34d399' : '#94a3b8' }}>
+                    {cryptographicEvidence?.assurance_tier_1 || 'PERSISTENT_ORG_ED25519'}
+                  </span>
+                </div>
+                {cryptographicEvidence ? (
+                  <>
+                    <div style={{ fontFamily: 'monospace', fontSize: '11.5px', color: '#cbd5e1', wordBreak: 'break-all' }}>
+                      <div><b>Manifest SHA-256:</b> {cryptographicEvidence.canonical_manifest_sha256}</div>
+                      <div><b>Trust Anchor Key ID:</b> {cryptographicEvidence.key_id || TREPATH_BUILD_MANIFEST.trust_anchor_key_id}</div>
+                      <div><b>Offline CLI Command:</b> <code style={{ color: '#38bdf8' }}>{cryptographicEvidence.offline_verify_command}</code></div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                      <button type="button" onClick={handleDownloadEvidenceBundle} style={{ background: '#172554', color: '#93c5fd', border: '1px solid #3b82f6', padding: '7px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700 }}>
+                        Download .bundle.json
+                      </button>
+                      <button type="button" onClick={handleDownloadPublicKeyPem} style={{ background: '#063225', color: '#6ee7b7', border: '1px solid #10b981', padding: '7px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700 }}>
+                        Download Ed25519 .pem
+                      </button>
+                      <button type="button" onClick={handleDownloadDetachedSignature} style={{ background: '#3b0764', color: '#e9d5ff', border: '1px solid #a855f7', padding: '7px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700 }}>
+                        Download Detached .sig
+                      </button>
+                      <a
+                        href={`/api/evidence/bundle?scan_id=${selectedScan?.id || 1}&file=verifier`}
+                        download="trepath-verify-evidence.mjs"
+                        style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #475569', padding: '7px 12px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        Download Offline CLI Verifier (.mjs)
+                      </a>
+                    </div>
+                  </>
+                ) : (
+                  <p style={{ margin: 0, color: '#94a3b8', fontSize: '12px' }}>
+                    Run a scan or click Load Persisted Scan on Overview &amp; Scanner to inspect and cryptographically verify its detached Ed25519 bundle.
+                  </p>
+                )}
+              </div>
+
+              {recentAssessments.length > 0 && (
+                <div style={{ background: '#090f1e', border: '1px solid #243550', borderRadius: '8px', padding: '16px' }}>
+                  <b style={{ fontSize: '13px', color: '#f1f5f9' }}>Persisted Durable Evidence Archive ({recentAssessments.length} Recent Scans)</b>
+                  <div style={{ marginTop: '10px', display: 'grid', gap: '6px', maxHeight: '240px', overflowY: 'auto' }}>
+                    {recentAssessments.slice(0, 15).map((ra: any) => (
+                      <div key={ra.scan_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 10px', background: '#0d1629', borderRadius: '6px', border: '1px solid #1b2c4a', fontSize: '11.5px', fontFamily: 'monospace' }}>
+                        <span style={{ color: '#e2e8f0' }}>Scan #{ra.scan_id} · {ra.lifecycle_status} · {ra.requested_targets_count} target(s)</span>
+                        <span style={{ color: '#38bdf8' }}>{String(ra.manifest_sha256 || '').slice(0, 16) || 'unsealed'}...</span>
+                        <button
+                          type="button"
+                          onClick={() => handleLoadPersistedAssessment(ra.scan_id)}
+                          style={{ background: '#172554', color: '#93c5fd', border: '1px solid #3b82f6', padding: '4px 9px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}
+                        >
+                          Load &amp; Verify
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         )}

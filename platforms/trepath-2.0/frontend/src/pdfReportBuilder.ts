@@ -3038,7 +3038,11 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   const allRenderedText = pagesOps.map(ops => ops.join('\n')).join('\n')
   const pdfTextViolations: string[] = []
   for (const banned of BANNED_FIXTURE_MARKERS) {
-    if (allRenderedText.includes(banned)) {
+    const matched =
+      banned === 'Scan #34'
+        ? /(?:^|[^0-9A-Za-z_])Scan #34(?![0-9])/.test(allRenderedText)
+        : allRenderedText.includes(banned)
+    if (matched) {
       pdfTextViolations.push(`Banned marker detected in rendered PDF stream: "${banned}"`)
     }
   }

@@ -1826,10 +1826,10 @@ export async function POST(request: Request): Promise<Response> {
           })
           const acceptedCipherTranscripts = tlsInfo.cipher_audit?.accepted_handshake_transcripts || []
           const enumWeakTranscripts: WeakCipherHandshakeTranscript[] =
-            acceptedCipherTranscripts.length === 0 && enumRes && enumWeakSuites.length > 0
+            enumRes && enumWeakSuites.length > 0
               ? enumRes.steps
                   .filter(s => s.outcome === 'SERVER_SELECTED' && s.selected_name && enumWeakSuites.includes(`${s.protocol}:${s.selected_name}`))
-                  .slice(0, 4)
+                  .slice(0, 6)
                   .map(s => {
                     const dest = enumRes.destination_ip || tlsInfo.destination_ip || host
                     return {
@@ -1850,8 +1850,15 @@ export async function POST(request: Request): Promise<Response> {
                     }
                   })
               : []
-          const combinedWeakCipherTranscripts =
-            acceptedCipherTranscripts.length > 0 ? acceptedCipherTranscripts : enumWeakTranscripts
+          const seenWeakTx = new Set<string>()
+          const combinedWeakCipherTranscripts: WeakCipherHandshakeTranscript[] = []
+          for (const tx of [...enumWeakTranscripts, ...acceptedCipherTranscripts]) {
+            const k = `${tx.tls_version_negotiated}|${tx.negotiated_cipher_standard_name || tx.negotiated_cipher}`
+            if (seenWeakTx.has(k)) continue
+            seenWeakTx.add(k)
+            combinedWeakCipherTranscripts.push(tx)
+            if (combinedWeakCipherTranscripts.length >= 6) break
+          }
           const acceptedCipherEvidenceStr =
             combinedWeakCipherTranscripts.length > 0
               ? ` | DedicatedWeakCipherHandshakes: ${combinedWeakCipherTranscripts.map(t => `${t.raw_handshake_evidence} [SHA256=${t.artifact_sha256}]`).join(' ;; ')}`

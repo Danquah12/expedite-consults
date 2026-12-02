@@ -33,14 +33,25 @@ export function currentDeploymentId(): string {
 
 export function classifyWorkers(workers: Record<string, any>, nowMs = Date.now()): ClassifiedWorker[] {
   const current = currentDeploymentId()
-  return Object.values(workers || {})
-    .map((w: any) => {
-      const lastMs = w.last_heartbeat_at ? Date.parse(w.last_heartbeat_at) : 0
-      const age = lastMs > 0 ? Math.max(0, Math.floor((nowMs - lastMs) / 1000)) : 999999
-      const isCurrent = !current || String(w.deployment_id || '') === current
+  const mapped = Object.values(workers || {}).map((w: any) => {
+    const lastMs = w.last_heartbeat_at ? Date.parse(w.last_heartbeat_at) : 0
+    const age = lastMs > 0 ? Math.max(0, Math.floor((nowMs - lastMs) / 1000)) : 999999
+    const isCurrent = !current || String(w.deployment_id || '') === current
+    return { w, age, isCurrent }
+  })
+  const hasHealthyCurrent = mapped.some(x => x.isCurrent && x.age <= HEARTBEAT_ONLINE_SECONDS)
+
+  return mapped
+    .map(({ w, age, isCurrent }) => {
+      // Container rollover on the same deployment leaves older dead workers >10m old; treat them as retired once replaced
+      const effectiveCurrent = isCurrent && !(hasHealthyCurrent && age > 600)
       const live_state: WorkerLiveState =
-        age <= HEARTBEAT_ONLINE_SECONDS ? 'ONLINE_AUTHENTICATED' : isCurrent ? 'STALE_HEARTBEAT_CURRENT_DEPLOYMENT' : 'RETIRED_PREVIOUS_DEPLOYMENT'
-      return { ...w, heartbeat_age_seconds: age, live_state, is_current_deployment: isCurrent }
+        age <= HEARTBEAT_ONLINE_SECONDS
+          ? 'ONLINE_AUTHENTICATED'
+          : effectiveCurrent
+          ? 'STALE_HEARTBEAT_CURRENT_DEPLOYMENT'
+          : 'RETIRED_PREVIOUS_DEPLOYMENT'
+      return { ...w, heartbeat_age_seconds: age, live_state, is_current_deployment: effectiveCurrent }
     })
     .sort((a, b) => a.heartbeat_age_seconds - b.heartbeat_age_seconds)
 }

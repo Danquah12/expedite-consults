@@ -42,23 +42,26 @@ function analyzeFileContent(filePath: string, content: string): SastScaFinding[]
     })
   }
 
-  for (const line of lines) {
-    if (/(eval\s*\(|child_process\.exec\(|exec\s*\(|shell_exec\s*\(|system\s*\()/i.test(line) && !/^\s*(\/\/|#|\/\*)/.test(line)) {
-      add('XTRIKE-SAST-001', 'SAST', 'HIGH', 'CWE-94', line)
+  const isMarkdown = filePath.toLowerCase().endsWith('.md')
+  if (!isMarkdown) {
+    for (const line of lines) {
+      if (/(eval\s*\(|child_process\.exec\(|exec\s*\(|shell_exec\s*\(|system\s*\()/i.test(line) && !/^\s*(\/\/|#|\/\*)/.test(line)) {
+        add('XTRIKE-SAST-001', 'SAST', 'HIGH', 'CWE-94', line)
+      }
+      if (/(dangerouslySetInnerHTML|innerHTML\s*=|document\.write\()/i.test(line)) {
+        add('XTRIKE-SAST-002', 'SAST', 'MEDIUM', 'CWE-79', line)
+      }
+      if (/(SELECT\s+.*\s+FROM\s+.*(\+\s*|\$\{|\.format\(|%s))|(\$_GET|\$_POST).*mysql_query|mysqli_query/i.test(line)) {
+        add('XTRIKE-SAST-003', 'SAST', 'HIGH', 'CWE-89', line)
+      }
+      if (/(password|secret|api_key|db_password)\s*[:=]\s*['"][^'"]{4,}['"]/i.test(line) && !/example|changeme|placeholder|<|null/i.test(line)) {
+        add('XTRIKE-SEC-001', 'SECRET_SCAN', 'HIGH', 'CWE-798', line)
+      }
+      if (/^\s*USER\s+root\b/i.test(line) || /FROM\s+[^\s]+:latest\b/i.test(line)) {
+        add('XTRIKE-IAC-001', 'IAC', 'LOW', 'CWE-250', line)
+      }
+      if (out.length >= 12) break
     }
-    if (/(dangerouslySetInnerHTML|innerHTML\s*=|document\.write\()/i.test(line)) {
-      add('XTRIKE-SAST-002', 'SAST', 'MEDIUM', 'CWE-79', line)
-    }
-    if (/(SELECT\s+.*\s+FROM\s+.*(\+\s*|\$\{|\.format\(|%s))|(\$_GET|\$_POST).*mysql_query|mysqli_query/i.test(line)) {
-      add('XTRIKE-SAST-003', 'SAST', 'HIGH', 'CWE-89', line)
-    }
-    if (/(password|secret|api_key|db_password)\s*[:=]\s*['"][^'"]{4,}['"]/i.test(line) && !/example|changeme|placeholder|<|null/i.test(line)) {
-      add('XTRIKE-SEC-001', 'SECRET_SCAN', 'HIGH', 'CWE-798', line)
-    }
-    if (/^\s*USER\s+root\b/i.test(line) || /FROM\s+[^\s]+:latest\b/i.test(line)) {
-      add('XTRIKE-IAC-001', 'IAC', 'LOW', 'CWE-250', line)
-    }
-    if (out.length >= 12) break
   }
 
   if (filePath.endsWith('package.json')) {
@@ -158,33 +161,31 @@ export async function POST(request: Request) {
     ghHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN.trim()}`
   }
 
-  const records: any[] = []
+  const cappedUrls = rawUrls.slice(0, 40)
   let activeAnalyzeCount = 0
 
-  for (const rawUrl of rawUrls.slice(0, 40)) {
+  const processRepoTarget = async (rawUrl: string): Promise<any> => {
     const cls = classifySubmittedTarget(rawUrl)
     if (cls.target_type !== 'SOURCE_REPOSITORY_PAGE') {
-      records.push({
+      return {
         original_url: rawUrl,
         target_type: cls.target_type,
         routed_to_xtrike: false,
         lifecycle_status: 'NOT_A_REPOSITORY',
         recommended_workflow: cls.recommended_workflow,
         note: 'Not a source code repository page; retained for TrePath web/network pipeline.'
-      })
-      continue
+      }
     }
 
     const m = rawUrl.match(/^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s?#]+)/i)
     if (!m) {
-      records.push({
+      return {
         original_url: rawUrl,
         target_type: 'SOURCE_REPOSITORY_PAGE',
         routed_to_xtrike: false,
         lifecycle_status: 'UNSUPPORTED_REPO_HOST',
         note: 'Only GitHub repository URLs are currently supported for automated XTRIKE acquisition.'
-      })
-      continue
+      }
     }
 
     const owner = m[1]
@@ -216,7 +217,7 @@ export async function POST(request: Request) {
     }
 
     if (httpStatus === 404 || (httpStatus !== 200 && !repoJson)) {
-      records.push({
+      return {
         dispatch_id: null,
         xtrike_job_id: null,
         original_url: rawUrl,
@@ -234,8 +235,7 @@ export async function POST(request: Request) {
           repo_availability: httpStatus === 404 ? 'REPOSITORY_NOT_FOUND_404' : `HTTP_${httpStatus}`
         },
         boundary_statement: 'Unavailable repository (HTTP 404) rejected prior to XTRIKE SAST/SCA acquisition.'
-      })
-      continue
+      }
     }
 
     const xtrikeJobId = `XTRIKE-JOB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
@@ -246,11 +246,11 @@ export async function POST(request: Request) {
     let sastScaFindings: SastScaFinding[] = []
     let lifecycleStatus: 'ROUTED_PENDING_SAST_SCA' | 'SAST_SCA_COMPLETED' = 'ROUTED_PENDING_SAST_SCA'
 
-    const shouldAnalyze = executeSastSca && activeAnalyzeCount < 5
+    const shouldAnalyze = executeSastSca && activeAnalyzeCount < 30
     if (shouldAnalyze) {
       activeAnalyzeCount++
       if (!commitSha) {
-        const commitResp = await fetchTextSafe(`https://api.github.com/repos/${owner}/${repo}/commits/${encodeURIComponent(defaultBranch)}`, ghHeaders, 4000)
+        const commitResp = await fetchTextSafe(`https://api.github.com/repos/${owner}/${repo}/commits/${encodeURIComponent(defaultBranch)}`, ghHeaders, 2500)
         if (commitResp.status === 200) {
           try {
             const cj = JSON.parse(commitResp.text)
@@ -262,7 +262,7 @@ export async function POST(request: Request) {
       }
 
       if (commitSha) {
-        const treeResp = await fetchTextSafe(`https://api.github.com/repos/${owner}/${repo}/git/trees/${commitSha}?recursive=1`, ghHeaders, 4500)
+        const treeResp = await fetchTextSafe(`https://api.github.com/repos/${owner}/${repo}/git/trees/${commitSha}?recursive=1`, ghHeaders, 3000)
         if (treeResp.status === 200) {
           try {
             const tj = JSON.parse(treeResp.text)
@@ -282,10 +282,10 @@ export async function POST(request: Request) {
               .slice(0, 5)
           : ['README.md', 'package.json', 'requirements.txt', 'composer.json', 'Dockerfile', 'index.php']
 
-      const refForRaw = commitSha || defaultBranch
+      const refForRaw = commitSha || 'HEAD'
       const fetched = await Promise.all(
         candidatePaths.map(async fp => {
-          const r = await fetchTextSafe(`https://raw.githubusercontent.com/${owner}/${repo}/${refForRaw}/${fp}`, { 'User-Agent': ghHeaders['User-Agent'] }, 3500)
+          const r = await fetchTextSafe(`https://raw.githubusercontent.com/${owner}/${repo}/${refForRaw}/${fp}`, { 'User-Agent': ghHeaders['User-Agent'] }, 2500)
           return { fp, status: r.status, text: r.text }
         })
       )
@@ -370,7 +370,15 @@ export async function POST(request: Request) {
     }
 
     await writePrivateJson(`trepath-xtrike/jobs/${xtrikeJobId}.json`, record).catch(() => null)
-    records.push(record)
+    return record
+  }
+
+  const records: any[] = []
+  const CONCURRENCY = 6
+  for (let i = 0; i < cappedUrls.length; i += CONCURRENCY) {
+    const chunk = cappedUrls.slice(i, i + CONCURRENCY)
+    const chunkResults = await Promise.all(chunk.map(u => processRepoTarget(u)))
+    records.push(...chunkResults)
   }
 
   return Response.json(
