@@ -18,7 +18,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
+  Volume2,
+  VolumeX,
 } from "lucide-react"
+import {
+  ConnectLn3DSoundController,
+  SOUNDSCAPE_LABELS,
+  resolveSoundscapeForShell,
+} from "@/lib/connectln-3d-sound-engine"
 
 export type Render3DMode = "point_cloud" | "wireframe_mesh" | "motion_ribbon" | "lidar_depth"
 
@@ -385,6 +392,8 @@ export function ConnectLnVideoTo3DStudio({
   const [vertexCount, setVertexCount] = useState<number>(1728)
   const [motionTrailCount, setMotionTrailCount] = useState<number>(48)
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false)
+  const soundCtrlRef = useRef<ConnectLn3DSoundController | null>(null)
 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const isVisibleRef = useRef<boolean>(true)
@@ -430,13 +439,56 @@ export function ConnectLnVideoTo3DStudio({
     }
   }, [initialPresetId])
 
+  const activeSoundProfile = resolveSoundscapeForShell(activePreset.shapeKind)
+  const activeSoundMeta = SOUNDSCAPE_LABELS[activeSoundProfile]
+
+  // Sync unique per-profession 3D soundscape when user switches 3D models or pauses/unmounts
+  useEffect(() => {
+    if (!soundEnabled) {
+      soundCtrlRef.current?.stop()
+      return
+    }
+    if (!soundCtrlRef.current) {
+      soundCtrlRef.current = new ConnectLn3DSoundController()
+    }
+    if (isPlaying) {
+      soundCtrlRef.current.start(activeSoundProfile)
+    } else {
+      soundCtrlRef.current.stop()
+    }
+  }, [soundEnabled, activeSoundProfile, isPlaying])
+
+  useEffect(() => {
+    return () => {
+      soundCtrlRef.current?.stop()
+    }
+  }, [])
+
+  const toggle3DSound = () => {
+    if (!soundCtrlRef.current) {
+      soundCtrlRef.current = new ConnectLn3DSoundController()
+    }
+    if (soundEnabled) {
+      soundCtrlRef.current.stop()
+      setSoundEnabled(false)
+    } else {
+      soundCtrlRef.current.start(activeSoundProfile)
+      setSoundEnabled(true)
+    }
+  }
+
   // Pause 60fps loop automatically when scrolled off-screen so Home Tab stays ultra-fast
   useEffect(() => {
     const el = containerRef.current
     if (!el || typeof IntersectionObserver === "undefined") return
     const obs = new IntersectionObserver(
       (entries) => {
-        isVisibleRef.current = entries.some((entry) => entry.isIntersecting)
+        const visible = entries.some((entry) => entry.isIntersecting)
+        isVisibleRef.current = visible
+        if (!visible) {
+          soundCtrlRef.current?.stop()
+          setSoundEnabled(false)
+        }
       },
       { rootMargin: "120px" }
     )
@@ -1248,6 +1300,20 @@ export function ConnectLnVideoTo3DStudio({
           >
             {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
             <span>{isPlaying ? "Pause" : "Play"}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="video-to-3d-sound-btn"
+            onClick={toggle3DSound}
+            title={activeSoundMeta.tagline}
+            className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+              soundEnabled
+                ? "bg-amber-600/90 border-amber-300 text-white shadow-[0_0_12px_rgba(245,158,11,0.45)]"
+                : "bg-black/75 hover:bg-black border-white/15 text-amber-300"
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="h-3 w-3 animate-pulse" /> : <VolumeX className="h-3 w-3" />}
+            <span>{soundEnabled ? `🔊 ${activeSoundMeta.label}` : `Sound: ${activeSoundMeta.label}`}</span>
           </button>
           <button
             type="button"

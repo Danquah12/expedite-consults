@@ -34,6 +34,7 @@ const ConnectLnStudioSuiteView = dynamic(() => import("@/components/connectln/st
 const ConnectLnPdfStudioApp = dynamic(() => import("@/components/connectln/ConnectLnPdfStudioApp").then((m) => m.ConnectLnPdfStudioApp), { ssr: false, loading: tabLoadingFallback("ConnectLn PDF Studio") })
 const ConnectLnPowerAppsHub = dynamic(() => import("@/components/connectln/ConnectLnPowerAppsHub").then((m) => m.ConnectLnPowerAppsHub), { ssr: false, loading: tabLoadingFallback("ConnectLn Power Apps") })
 const ConnectLnMepSwarmStudio = dynamic(() => import("@/components/connectln/ConnectLnMepSwarmStudio").then((m) => m.ConnectLnMepSwarmStudio), { ssr: false, loading: tabLoadingFallback("ConnectLn 3D MEP Swarm Studio") })
+const ConnectLnAnthemVideoShowcase = dynamic(() => import("@/components/connectln/ConnectLnAnthemVideoShowcase").then((m) => m.ConnectLnAnthemVideoShowcase), { ssr: false })
 
 const ProfileView = dynamic(() => import("@/components/connectln/ProfileView").then((m) => m.ProfileView), { ssr: false, loading: tabLoadingFallback("Profile Workspace") })
 const NetworkView = dynamic(() => import("@/components/connectln/NetworkView").then((m) => m.NetworkView), { ssr: false, loading: tabLoadingFallback("My Network") })
@@ -4429,6 +4430,9 @@ export default function ConnectLnPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Official ConnectLn Narrated Manifesto & Brand Films (All 25 Lines · HD Voice + Score) */}
+              <ConnectLnAnthemVideoShowcase />
 
               {/* Live Interactive 7-Agent 3D Isometric MEP Blueprint & Video-to-3D Studio Card */}
               <ConnectLnMepSwarmStudio

@@ -16,8 +16,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Grid2x2,
+  Volume2,
+  VolumeX,
 } from "lucide-react"
 import { ConnectLnVideoTo3DStudio } from "./ConnectLnVideoTo3DStudio"
+import {
+  ConnectLn3DSoundController,
+  SOUNDSCAPE_LABELS,
+  resolveSoundscapeForShell,
+} from "@/lib/connectln-3d-sound-engine"
 import {
   BLUEPRINT_CATEGORIES,
   CONNECTLN_3D_BLUEPRINTS,
@@ -378,6 +385,8 @@ export function ConnectLnMepSwarmStudio({
   const [studioMode, setStudioMode] = useState<"mep_swarm" | "video_to_3d">(initialStudioMode)
   const [resolvedIssuesDelta, setResolvedIssuesDelta] = useState<number>(0)
   const [chatInput, setChatInput] = useState<string>("")
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false)
+  const soundCtrlRef = useRef<ConnectLn3DSoundController | null>(null)
   const studioTopRef = useRef<HTMLDivElement | null>(null)
 
   const activePreset = useMemo(
@@ -396,6 +405,40 @@ export function ConnectLnMepSwarmStudio({
       timestamp: "Live",
     }))
   )
+
+  const activeMepSoundProfile = resolveSoundscapeForShell(activePreset.id || activePreset.shellType)
+  const activeMepSoundMeta = SOUNDSCAPE_LABELS[activeMepSoundProfile]
+
+  // Sync distinct per-blueprint 3D soundscape when switching among the 16 MEP blueprints
+  useEffect(() => {
+    if (!soundEnabled || studioMode !== "mep_swarm" || !isDrawingLive) {
+      soundCtrlRef.current?.stop()
+      return
+    }
+    if (!soundCtrlRef.current) {
+      soundCtrlRef.current = new ConnectLn3DSoundController()
+    }
+    soundCtrlRef.current.start(activeMepSoundProfile)
+  }, [soundEnabled, studioMode, isDrawingLive, activeMepSoundProfile])
+
+  useEffect(() => {
+    return () => {
+      soundCtrlRef.current?.stop()
+    }
+  }, [])
+
+  const toggleMep3DSound = () => {
+    if (!soundCtrlRef.current) {
+      soundCtrlRef.current = new ConnectLn3DSoundController()
+    }
+    if (soundEnabled) {
+      soundCtrlRef.current.stop()
+      setSoundEnabled(false)
+    } else {
+      soundCtrlRef.current.start(activeMepSoundProfile)
+      setSoundEnabled(true)
+    }
+  }
 
   // Reset live project chat & selected agent whenever user switches 3D blueprints
   useEffect(() => {
@@ -608,6 +651,21 @@ export function ConnectLnMepSwarmStudio({
               >
                 {isDrawingLive ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                 <span>{isDrawingLive ? "Live" : "Paused"}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="mep-3d-sound-btn"
+                onClick={toggleMep3DSound}
+                title={activeMepSoundMeta.tagline}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                  soundEnabled
+                    ? "bg-amber-600 border-amber-300 text-white shadow-[0_0_12px_rgba(245,158,11,0.45)]"
+                    : "bg-white/10 hover:bg-white/20 border-white/10 text-amber-300"
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="h-3 w-3 animate-pulse" /> : <VolumeX className="h-3 w-3" />}
+                <span>{soundEnabled ? activeMepSoundMeta.label : `Sound: ${activeMepSoundMeta.label}`}</span>
               </button>
 
               <button
