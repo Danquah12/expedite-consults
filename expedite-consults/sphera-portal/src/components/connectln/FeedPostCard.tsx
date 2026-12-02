@@ -1397,7 +1397,120 @@ export function FeedPostCard({
               )
             })()
           ) : (
-            /* 4B. STANDARD FULL-BLEED ACTION PHOTO WITH OPTIONAL CALLOUT BANNER */
+            /* 4B. SPLIT-SCREEN HEADLINE CARD, 3-PHOTO EDITORIAL COLLAGE, OR FULL-BLEED / 4:5 PORTRAIT PHOTO */
+            post.media.visualStyle === "split_headline" && post.media.galleryUrls && post.media.galleryUrls.length >= 2 ? (
+              <div
+                data-testid="feed-split-headline-card"
+                className="w-full overflow-hidden bg-white dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-800"
+              >
+                {/* Crisp White Broadcast Masthead */}
+                <div className="px-4 pt-3.5 pb-3 bg-white text-zinc-950 relative">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#0B1F3A] text-[#E6C687] font-black text-[11px]">
+                      CL
+                    </span>
+                    <span className="inline-flex items-center rounded-md bg-[#0284C7] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                      {post.media.mastheadText || "CONNECTLN UPDATES"}
+                    </span>
+                    {post.media.sealText && (
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">
+                        · {post.media.sealText}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-center text-base sm:text-[21px] font-black tracking-tight leading-snug text-zinc-950 px-1">
+                    {post.media.overlayTitle || post.media.title}
+                  </h3>
+                </div>
+                {/* Signature Teal/Blue Accent Divider */}
+                <div className="h-2.5 w-full bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#0B1F3A]" />
+                {/* Side-by-Side Dual Editorial Photo Split */}
+                <div className="relative grid grid-cols-2 gap-1 bg-[#0B1F3A]">
+                  <div className="relative h-[220px] sm:h-[340px] overflow-hidden bg-zinc-900">
+                    <img
+                      src={post.media.galleryUrls[0]}
+                      alt={`${post.media.title || "ConnectLn Briefing"} — left`}
+                      data-testid="feed-profession-photo-img"
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover object-center block"
+                    />
+                  </div>
+                  <div className="relative h-[220px] sm:h-[340px] overflow-hidden bg-zinc-900">
+                    <img
+                      src={post.media.galleryUrls[1]}
+                      alt={`${post.media.title || "ConnectLn Briefing"} — right`}
+                      data-testid="feed-profession-photo-img"
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover object-center block"
+                    />
+                  </div>
+                  <div className="absolute bottom-2.5 right-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-[#0B1F3A] shadow-md border border-zinc-200">
+                    @connectln · Verified Briefing
+                  </div>
+                </div>
+              </div>
+            ) : post.media.galleryUrls && post.media.galleryUrls.length >= 3 ? (
+              <div
+                data-testid="feed-profession-collage-grid"
+                className="grid grid-cols-12 gap-0.5 bg-white dark:bg-zinc-900 overflow-hidden"
+              >
+                <div className="col-span-7 relative overflow-hidden bg-zinc-900 h-[280px] sm:h-[430px]">
+                  <img
+                    src={post.media.galleryUrls[0]}
+                    alt={post.media.title || "Profession field photography 1"}
+                    data-testid="feed-profession-photo-img"
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => {
+                      const img = e.currentTarget
+                      if (!img.dataset.fallbackApplied) {
+                        img.dataset.fallbackApplied = "1"
+                        img.src = "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85"
+                      }
+                    }}
+                    className="h-full w-full object-cover object-center block transition-transform duration-300 hover:scale-[1.02]"
+                  />
+                </div>
+                <div className="col-span-5 grid grid-rows-2 gap-0.5 h-[280px] sm:h-[430px]">
+                  <div className="relative overflow-hidden bg-zinc-900 h-full">
+                    <img
+                      src={post.media.galleryUrls[1]}
+                      alt={`${post.media.title || "Profession field photography"} — view 2`}
+                      data-testid="feed-profession-photo-img"
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        const img = e.currentTarget
+                        if (!img.dataset.fallbackApplied) {
+                          img.dataset.fallbackApplied = "1"
+                          img.src = "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=1200&auto=format&fit=crop&q=85"
+                        }
+                      }}
+                      className="h-full w-full object-cover object-center block transition-transform duration-300 hover:scale-[1.02]"
+                    />
+                  </div>
+                  <div className="relative overflow-hidden bg-zinc-900 h-full">
+                    <img
+                      src={post.media.galleryUrls[2]}
+                      alt={`${post.media.title || "Profession field photography"} — view 3`}
+                      data-testid="feed-profession-photo-img"
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        const img = e.currentTarget
+                        if (!img.dataset.fallbackApplied) {
+                          img.dataset.fallbackApplied = "1"
+                          img.src = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=1200&auto=format&fit=crop&q=85"
+                        }
+                      }}
+                      className="h-full w-full object-cover object-center block transition-transform duration-300 hover:scale-[1.02]"
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div className="relative w-full overflow-hidden bg-zinc-900">
               <img
                 src={post.media.url}
@@ -1412,7 +1525,11 @@ export function FeedPostCard({
                     img.src = "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85"
                   }
                 }}
-                className="w-full aspect-[16/10] sm:aspect-[16/9] max-h-[520px] object-cover object-center block"
+                className={
+                  post.media.aspectRatio === "4/5"
+                    ? "w-full aspect-[4/5] max-h-[600px] object-cover object-center block"
+                    : "w-full aspect-[16/10] sm:aspect-[16/9] max-h-[520px] object-cover object-center block"
+                }
               />
 
               {post.media.overlayTitle && (
@@ -1428,6 +1545,7 @@ export function FeedPostCard({
                 </div>
               )}
             </div>
+            )
           )}
 
           {/* LinkedIn-Style Guide / Article Caption + Full-Width Download Button (Matches Fisher Investments Screenshot) */}

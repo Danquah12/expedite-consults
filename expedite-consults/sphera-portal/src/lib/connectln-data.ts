@@ -200,6 +200,7 @@ export interface Post {
   media?: {
     type: 'image' | 'article' | 'video'
     url: string
+    galleryUrls?: string[]
     aspectRatio?: string
     title?: string
     domain?: string
@@ -213,7 +214,7 @@ export interface Post {
     submitsText?: string
     overlayTitle?: string
     overlaySubtitle?: string
-    visualStyle?: 'poster_frame' | 'editorial_podium' | 'news_portrait' | 'banner_overlay'
+    visualStyle?: 'poster_frame' | 'editorial_podium' | 'news_portrait' | 'banner_overlay' | 'split_headline'
     sealText?: string
     mastheadText?: string
     downloadGuide?: {

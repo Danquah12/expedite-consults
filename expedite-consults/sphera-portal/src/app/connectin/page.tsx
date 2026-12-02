@@ -33,6 +33,7 @@ const ConnectLnStagedVideoModal = dynamic(() => import("@/components/connectln/C
 const ConnectLnStudioSuiteView = dynamic(() => import("@/components/connectln/studio/ConnectLnStudioSuiteView").then((m) => m.ConnectLnStudioSuiteView), { ssr: false, loading: tabLoadingFallback("ConnectLn Docs, Sheets & Slides") })
 const ConnectLnPdfStudioApp = dynamic(() => import("@/components/connectln/ConnectLnPdfStudioApp").then((m) => m.ConnectLnPdfStudioApp), { ssr: false, loading: tabLoadingFallback("ConnectLn PDF Studio") })
 const ConnectLnPowerAppsHub = dynamic(() => import("@/components/connectln/ConnectLnPowerAppsHub").then((m) => m.ConnectLnPowerAppsHub), { ssr: false, loading: tabLoadingFallback("ConnectLn Power Apps") })
+const ConnectLnMepSwarmStudio = dynamic(() => import("@/components/connectln/ConnectLnMepSwarmStudio").then((m) => m.ConnectLnMepSwarmStudio), { ssr: false, loading: tabLoadingFallback("ConnectLn 3D MEP Swarm Studio") })
 
 const ProfileView = dynamic(() => import("@/components/connectln/ProfileView").then((m) => m.ProfileView), { ssr: false, loading: tabLoadingFallback("Profile Workspace") })
 const NetworkView = dynamic(() => import("@/components/connectln/NetworkView").then((m) => m.NetworkView), { ssr: false, loading: tabLoadingFallback("My Network") })
@@ -252,6 +253,7 @@ export default function ConnectLnPage() {
     | 'invoice'
     | 'boards'
     | 'forms'
+    | 'blueprint3d'
     | 'powerapps'
     | 'plans'
     | 'pdfstudio'
@@ -4410,6 +4412,15 @@ export default function ConnectLnPage() {
                 </div>
               </div>
 
+              {/* Live Interactive 7-Agent 3D Isometric MEP Blueprint Studio Card */}
+              <ConnectLnMepSwarmStudio
+                compactPreview={true}
+                onExpandFullScreen={() => {
+                  setActiveTab('blueprint3d')
+                  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              />
+
               {/* Feed Posts (Windowed Progressive Stream) */}
               <div className="space-y-3">
                 {remainingStreamPosts.slice(0, visibleStreamCount).map((post) => (
@@ -5057,7 +5068,14 @@ export default function ConnectLnPage() {
           />
         )}
 
-        {/* VIEWS 20–26: CONNECTLN 360 STUDIO & POWER APPS — ALL 20 APPS HUB + DOCS, SHEETS, SLIDES, SIGN, INVOICE, BOARDS & FORMS */}
+        {/* VIEWS 20–26: CONNECTLN 360 STUDIO & POWER APPS — ALL 20 APPS HUB + 3D MEP SWARM + DOCS, SHEETS, SLIDES, SIGN, INVOICE, BOARDS & FORMS */}
+        {activeTab === 'blueprint3d' && (
+          <ConnectLnMepSwarmStudio
+            compactPreview={false}
+            onReturnHome={() => setActiveTab('home')}
+            onExportToPdfStudio={() => setActiveTab('pdfstudio')}
+          />
+        )}
         {activeTab === 'powerapps' && (
           <ConnectLnPowerAppsHub
             initialAppId={initialPowerAppId}

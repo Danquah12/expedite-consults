@@ -7,6 +7,11 @@ export interface ProfessionPhotoShowcaseItem {
   professionLabel: string
   categoryTag: string
   imageUrl: string
+  galleryUrls?: string[]
+  aspectRatio?: '4/5' | '16/10'
+  visualStyle?: 'split_headline'
+  mastheadText?: string
+  sealText?: string
   authorName: string
   authorHeadline: string
   authorAvatar: string
@@ -20,8 +25,35 @@ export interface ProfessionPhotoShowcaseItem {
   repostsBase: number
 }
 
-// 100% HTTP-200 verified high-resolution editorial photography across all ConnectLn professions
+// 100% HTTP-200 verified high-resolution editorial photography, 3-photo collages & split-screen briefings across all ConnectLn professions
 export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] = [
+  {
+    id: 'photo_showcase_split_trades_surge',
+    profId: 'electrician',
+    enclaveId: 'trades_construction',
+    professionLabel: 'ConnectLn Workforce Briefing',
+    categoryTag: 'Industry Updates',
+    imageUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?w=1200&auto=format&fit=crop&q=85',
+    ],
+    visualStyle: 'split_headline',
+    mastheadText: 'CONNECTLN UPDATES',
+    sealText: '2026 WORKFORCE REPORT',
+    authorName: 'ConnectLn Workforce Desk',
+    authorHeadline: 'Verified Labor & Skilled Trades Intelligence · ConnectLn Media',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    followersText: '142,800 followers',
+    caption:
+      'Skilled Trades Compensation Surges 28% in 2026 as Master Electricians, Carpenters & Structural Welders Lead Infrastructure Hiring Nationwide.',
+    photoTitle: 'Skilled Trades Wages Surge 28% in 2026 as Master Electricians & Welders Lead Nationwide Hiring',
+    domainLabel: 'CONNECTLN WORKFORCE DESK · VERIFIED BRIEFING',
+    hashtags: ['#SkilledTrades', '#MasterElectrician', '#Welding', '#ConnectLnUpdates'],
+    likesBase: 742,
+    commentsBase: 86,
+    repostsBase: 134,
+  },
   {
     id: 'photo_showcase_doctor',
     profId: 'physician',
@@ -29,14 +61,19 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     professionLabel: 'Doctors & Attending Physicians',
     categoryTag: 'Healthcare & Medicine',
     imageUrl: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=1200&auto=format&fit=crop&q=85',
+    ],
     authorName: 'Dr. Marcus Holloway, MD, FACP',
     authorHeadline: 'Attending Internal Medicine Physician · Clinical Diagnostics Lead',
     authorAvatar: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=300&auto=format&fit=crop&q=80',
     followersText: '84,210 followers',
     caption:
-      'Morning inpatient rounds complete. Clear bedside communication, evidence-based diagnostics, and multidisciplinary collaboration with our nursing and pharmacy teams remain the foundation of great medicine.',
-    photoTitle: 'Clinical Rounds & Patient-Centered Medicine — ConnectLn Healthcare Spotlight',
-    domainLabel: 'DOCTORS & PHYSICIANS · VERIFIED CLINICAL FIELD PHOTO',
+      'Morning inpatient rounds and our regional Clinical Medicine Summit panels wrapped up strong. Clear bedside communication, evidence-based diagnostics, and teamwork across physicians, nurses, and pharmacists remain the foundation of great medicine.',
+    photoTitle: 'Clinical Rounds, Diagnostics & Medical Summit — ConnectLn Healthcare Spotlight',
+    domainLabel: 'DOCTORS & PHYSICIANS · 3-PHOTO FIELD COLLAGE',
     hashtags: ['#Doctors', '#InternalMedicine', '#ClinicalExcellence', '#ConnectLnHealth'],
     likesBase: 512,
     commentsBase: 48,
@@ -49,6 +86,11 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     professionLabel: 'Registered Nurses (RN / CCRN)',
     categoryTag: 'Critical Care Nursing',
     imageUrl: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1582750433449-648ed127bb54?w=1200&auto=format&fit=crop&q=85',
+    ],
     authorName: 'Maya Lin-Vasquez, BSN, RN, CCRN',
     authorHeadline: 'ICU Charge Nurse & Critical Care Clinical Educator',
     authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=300&auto=format&fit=crop&q=80',
@@ -56,7 +98,7 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     caption:
       'Shift change on the critical care floor. Every structured SBAR handoff, IV titration check, and calm moment with a patient’s family reminds us why registered nurses are the backbone of every hospital.',
     photoTitle: 'Registered Nurses in Action — Bedside Precision & ICU Leadership',
-    domainLabel: 'REGISTERED NURSES · VERIFIED CLINICAL FIELD PHOTO',
+    domainLabel: 'REGISTERED NURSES · 3-PHOTO CLINICAL COLLAGE',
     hashtags: ['#RegisteredNurse', '#CriticalCare', '#NursingLeadership', '#HealthcareHeroes'],
     likesBase: 634,
     commentsBase: 61,
@@ -69,14 +111,19 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     professionLabel: 'Master Carpenters & Timber Framers',
     categoryTag: 'Skilled Trades & Carpentry',
     imageUrl: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=1200&auto=format&fit=crop&q=85',
+    ],
     authorName: 'Caleb Vance',
     authorHeadline: 'Master Carpenter & Heavy Timber Framing Lead · OSHA-30',
     authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
     followersText: '48,920 followers',
     caption:
       'Sharp chisels, tight layout lines, and zero shortcuts. Whether framing structural Douglas fir bents or scribing custom architectural millwork, craftsmanship shows in every joint.',
-    photoTitle: 'Master Carpentry & Precision Joinery on the Bench',
-    domainLabel: 'MASTER CARPENTERS · VERIFIED TRADE FIELD PHOTO',
+    photoTitle: 'Master Carpentry, Joinery & Shop Bench Craft — 3-Photo Field Set',
+    domainLabel: 'MASTER CARPENTERS · 3-PHOTO TRADE COLLAGE',
     hashtags: ['#MasterCarpenter', '#Woodworking', '#SkilledTrades', '#TimberFraming'],
     likesBase: 478,
     commentsBase: 44,
@@ -89,14 +136,19 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     professionLabel: 'Auto Mechanics & EV Diagnostics',
     categoryTag: 'Automotive & EV Tech',
     imageUrl: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1530046339160-ce3e530c7d2f?w=1200&auto=format&fit=crop&q=85',
+    ],
     authorName: 'Devon Brooks, ASE Master',
     authorHeadline: 'ASE World-Class Auto Mechanic & 800V EV Powertrain Specialist',
     authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
     followersText: '52,310 followers',
     caption:
       'In the service bay diagnosing a complex CAN-Bus & fuel-trim fault before replacing a single part. Modern automotive repair blends mechanical mastery with oscilloscope-level precision.',
-    photoTitle: 'Precision Automotive Diagnostics & Master Mechanical Service',
-    domainLabel: 'AUTO MECHANICS · VERIFIED SERVICE BAY PHOTO',
+    photoTitle: 'Precision Automotive Diagnostics & Service Bay Walkthrough',
+    domainLabel: 'AUTO MECHANICS · 3-PHOTO SERVICE BAY COLLAGE',
     hashtags: ['#AutoMechanic', '#ASEMaster', '#EVDiagnostics', '#AutomotiveTech'],
     likesBase: 446,
     commentsBase: 39,
@@ -109,6 +161,11 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     professionLabel: 'Master Electricians & Switchgear',
     categoryTag: 'Electrical & Power',
     imageUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=1200&auto=format&fit=crop&q=85',
+    ],
     authorName: 'Derrick Coleman',
     authorHeadline: 'Licensed Master Electrician · Commercial 480V Switchgear & NEC 2026',
     authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
@@ -116,7 +173,7 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     caption:
       'Clean panel dress-out, torque-verified lugs, and full lockout/tagout verification on a commercial 400A distribution panel. Good electrical work is safe, symmetrical, and built to pass inspection the first time.',
     photoTitle: 'Commercial Electrical Switchgear & NEC Code Craftsmanship',
-    domainLabel: 'MASTER ELECTRICIANS · VERIFIED JOB-SITE PHOTO',
+    domainLabel: 'MASTER ELECTRICIANS · 3-PHOTO JOB-SITE COLLAGE',
     hashtags: ['#MasterElectrician', '#NEC2026', '#ElectricalEngineering', '#SkilledTrades'],
     likesBase: 495,
     commentsBase: 52,
@@ -129,18 +186,98 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     professionLabel: 'Certified Structural Welders',
     categoryTag: 'Welding & Fabrication',
     imageUrl: 'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?w=1200&auto=format&fit=crop&q=85',
+    aspectRatio: '4/5',
     authorName: 'Carlos Mendez, CWI',
     authorHeadline: 'AWS 6G Certified Structural Welder & Industrial Pipe Fabricator',
     authorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
     followersText: '39,650 followers',
     caption:
-      'Running root and cap passes on heavy structural steel today—clean prep, steady travel speed, and X-ray-ready welds that hold up under extreme load.',
-    photoTitle: 'Structural Steel Welding & AWS Certified Fabrication',
-    domainLabel: 'STRUCTURAL WELDERS · VERIFIED SHOP PHOTO',
+      'Proud to announce our crew passed 100% X-ray weld certification on today’s structural steel trusses—clean prep, steady travel speed, and zero defects under extreme load.',
+    photoTitle: 'Structural Steel Welding & AWS 6G Certification Milestone',
+    domainLabel: 'STRUCTURAL WELDERS · 4:5 PORTRAIT FIELD SPOTLIGHT',
     hashtags: ['#Welder', '#StructuralSteel', '#AWS6G', '#MetalFabrication'],
     likesBase: 528,
     commentsBase: 41,
     repostsBase: 69,
+  },
+  {
+    id: 'photo_showcase_summit_cyber',
+    profId: 'cybersecurity_architect',
+    enclaveId: 'tech_cybersecurity',
+    professionLabel: 'Cloud, AI & Industry Day Summits',
+    categoryTag: 'Enterprise Tech & Keynotes',
+    imageUrl: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=1200&auto=format&fit=crop&q=85',
+    ],
+    authorName: 'Nadia Osei, CISSP',
+    authorHeadline: 'Principal Zero-Trust Security Architect & Cloud AI Industry Panelist',
+    authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+    followersText: '71,400 followers',
+    caption:
+      'Great energy at today’s Enterprise Cloud & Zero-Trust Industry Day! Loved the morning keynote presentations, live security panel discussions, and connecting with builders across federal and commercial teams.',
+    photoTitle: 'Industry Day Keynotes, Panels & Partner Sessions — 3-Photo Event Recap',
+    domainLabel: 'INDUSTRY SUMMIT · 3-PHOTO EVENT COLLAGE',
+    hashtags: ['#IndustryDay', '#CloudAI', '#ZeroTrust', '#TechLeadership'],
+    likesBase: 562,
+    commentsBase: 53,
+    repostsBase: 79,
+  },
+  {
+    id: 'photo_showcase_split_clinical_ai',
+    profId: 'registered_nurse',
+    enclaveId: 'healthcare_medicine',
+    professionLabel: 'ConnectLn Healthcare Desk',
+    categoryTag: 'Clinical Updates',
+    imageUrl: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=1200&auto=format&fit=crop&q=85',
+    ],
+    visualStyle: 'split_headline',
+    mastheadText: 'CONNECTLN HEALTH',
+    sealText: 'CLINICAL BRIEFING',
+    authorName: 'ConnectLn Clinical Intelligence',
+    authorHeadline: 'Hospital Operations & Nursing Leadership Desk · ConnectLn Media',
+    authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=300&auto=format&fit=crop&q=80',
+    followersText: '118,400 followers',
+    caption:
+      'Physicians & ICU Registered Nurses paired with bedside early-warning telemetry cut critical sepsis response time by 41% across 2026 pilot hospitals.',
+    photoTitle: 'Doctors & ICU Nurses Cut Critical Response Time by 41% With Real-Time Bedside Triage',
+    domainLabel: 'CONNECTLN CLINICAL DESK · VERIFIED BRIEFING',
+    hashtags: ['#Doctors', '#RegisteredNurses', '#ClinicalAI', '#ConnectLnHealth'],
+    likesBase: 695,
+    commentsBase: 72,
+    repostsBase: 118,
+  },
+  {
+    id: 'photo_showcase_split_ev_mechanics',
+    profId: 'mechanic',
+    enclaveId: 'automotive_mechanics',
+    professionLabel: 'ConnectLn Mobility Desk',
+    categoryTag: 'Automotive Updates',
+    imageUrl: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=1200&auto=format&fit=crop&q=85',
+    galleryUrls: [
+      'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=1200&auto=format&fit=crop&q=85',
+    ],
+    visualStyle: 'split_headline',
+    mastheadText: 'CONNECTLN AUTO',
+    sealText: 'EV & FLEET REPORT',
+    authorName: 'ConnectLn Automotive Guild',
+    authorHeadline: 'ASE Master Diagnostics & 800V EV Standards · ConnectLn Media',
+    authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
+    followersText: '96,200 followers',
+    caption:
+      'High-voltage 800V EV battery & CAN-Bus certifications are doubling master auto technician job offers and shop billing rates across all 50 states.',
+    photoTitle: '800V EV & CAN-Bus Certifications Double Demand for ASE Master Auto Mechanics',
+    domainLabel: 'CONNECTLN AUTOMOTIVE DESK · VERIFIED BRIEFING',
+    hashtags: ['#AutoMechanic', '#EVDiagnostics', '#ASEMaster', '#ConnectLnAuto'],
+    likesBase: 584,
+    commentsBase: 63,
+    repostsBase: 95,
   },
   {
     id: 'photo_showcase_surgeon',
@@ -493,7 +630,12 @@ export function toEditorialPhotoPost(
     media: {
       type: 'image',
       url: item.imageUrl,
-      aspectRatio: '16/10',
+      galleryUrls: item.galleryUrls,
+      aspectRatio: item.aspectRatio || '16/10',
+      visualStyle: item.visualStyle,
+      mastheadText: item.mastheadText,
+      sealText: item.sealText,
+      overlayTitle: item.visualStyle === 'split_headline' ? item.photoTitle : undefined,
       title: item.photoTitle,
       domain: item.domainLabel,
       brandName: 'ConnectLn',

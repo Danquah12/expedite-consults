@@ -159,6 +159,37 @@ export function ConnectLn360LeftRail({
               </button>
             )
           })()}
+
+          {(() => {
+            const isMepActive = activeTab === "blueprint3d"
+            return (
+              <button
+                type="button"
+                data-testid="left-rail-mep-3d-btn"
+                onClick={() => onSelectTab("blueprint3d")}
+                title="ConnectLn 3D MEP Swarm Studio — 7 AI Agents Drawing Building Systems Live"
+                className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all cursor-pointer mt-0.5 ${
+                  isMepActive
+                    ? "bg-sky-100/90 dark:bg-sky-950/70 shadow-[0_2px_10px_rgba(2,132,199,0.16)] border border-sky-300 dark:border-sky-700 text-[#0284C7] dark:text-sky-300"
+                    : "bg-sky-50/70 dark:bg-sky-950/30 text-[#0284C7] dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 border border-sky-200/60 dark:border-sky-800/50"
+                }`}
+              >
+                {isMepActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#0284C7] dark:bg-sky-400"
+                  />
+                )}
+                <Sparkles
+                  strokeWidth={isMepActive ? 2.2 : 1.95}
+                  className="h-[18px] w-[18px] transition-colors text-[#0284C7] dark:text-sky-400"
+                />
+                <span className="mt-1 text-[10px] font-extrabold leading-tight tracking-tight truncate max-w-full">
+                  3D MEP
+                </span>
+              </button>
+            )
+          })()}
         </div>
 
         {/* Section 4 Spec: 360 -> Social & Clinic */}
