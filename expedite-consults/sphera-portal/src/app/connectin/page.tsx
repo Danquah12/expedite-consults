@@ -3175,9 +3175,13 @@ export default function ConnectLnPage() {
   const myPublishedPosts = React.useMemo(() => filteredPosts.filter(isUserCreatedFeedPost), [filteredPosts])
   const communityFeedPosts = React.useMemo(() => {
     const rawCommunity = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
-    const editorialPhotos = rawCommunity.filter(
-      p => p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')
-    )
+    const editorialPhotos = rawCommunity
+      .filter(p => p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_'))
+      .sort((a, b) => {
+        const idxA = Number((a.id || '').split('_').pop() || '999')
+        const idxB = Number((b.id || '').split('_').pop() || '999')
+        return idxA - idxB
+      })
     const nonEditorial = rawCommunity.filter(
       p => !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_'))
     )
@@ -3185,6 +3189,7 @@ export default function ConnectLnPage() {
     if (nonEditorial.length === 0) return editorialPhotos
 
     // Balanced Home cadence: Video 1 -> Photo 1 -> Video 2 -> Photo 2, then 1 Photo every 2 Videos
+    // so Doctors, Nurses, Carpenters, Auto Mechanics & all professions appear right near the top!
     const blended: Post[] = []
     let pIdx = 0
     for (let i = 0; i < nonEditorial.length; i++) {
