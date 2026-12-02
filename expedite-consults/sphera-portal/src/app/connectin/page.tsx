@@ -4412,12 +4412,34 @@ export default function ConnectLnPage() {
                 </div>
               </div>
 
-              {/* Live Interactive 7-Agent 3D Isometric MEP Blueprint Studio Card */}
+              {/* Live Interactive 7-Agent 3D Isometric MEP Blueprint & Video-to-3D Studio Card */}
               <ConnectLnMepSwarmStudio
                 compactPreview={true}
                 onExpandFullScreen={() => {
                   setActiveTab('blueprint3d')
                   if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                onPublishSnapshotToFeed={(snap) => {
+                  handleAddPost({
+                    author: {
+                      id: userData.id || 'user_self',
+                      name: userData.name || 'ConnectLn Member',
+                      headline: userData.headline || 'Verified Member on ConnectLn',
+                      avatar: userData.avatar || '',
+                      email: userData.email,
+                      connectionDegree: 'You',
+                    },
+                    visibility: 'Public',
+                    content: `🧊 ${snap.title}\n\n${snap.summary}\n\n#VideoTo3D #ConnectLn3DStudio #SpatialEngineering`,
+                    media: {
+                      type: 'image',
+                      url: snap.imageDataUrl,
+                      title: snap.title,
+                      domain: 'CONNECTLN 3D STUDIO · VIDEO-TO-3D RECONSTRUCTION',
+                      aspectRatio: '16/10',
+                    },
+                    postType: 'standard',
+                  } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
                 }}
               />
 
@@ -5074,6 +5096,29 @@ export default function ConnectLnPage() {
             compactPreview={false}
             onReturnHome={() => setActiveTab('home')}
             onExportToPdfStudio={() => setActiveTab('pdfstudio')}
+            onPublishSnapshotToFeed={(snap) => {
+              handleAddPost({
+                author: {
+                  id: userData.id || 'user_self',
+                  name: userData.name || 'ConnectLn Member',
+                  headline: userData.headline || 'Verified Member on ConnectLn',
+                  avatar: userData.avatar || '',
+                  email: userData.email,
+                  connectionDegree: 'You',
+                },
+                visibility: 'Public',
+                content: `🧊 ${snap.title}\n\n${snap.summary}\n\n#VideoTo3D #ConnectLn3DStudio #SpatialEngineering`,
+                media: {
+                  type: 'image',
+                  url: snap.imageDataUrl,
+                  title: snap.title,
+                  domain: 'CONNECTLN 3D STUDIO · VIDEO-TO-3D RECONSTRUCTION',
+                  aspectRatio: '16/10',
+                },
+                postType: 'standard',
+              } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
+              setActiveTab('home')
+            }}
           />
         )}
         {activeTab === 'powerapps' && (

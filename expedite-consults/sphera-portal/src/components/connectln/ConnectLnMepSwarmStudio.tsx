@@ -14,6 +14,7 @@ import {
   Video,
   ArrowLeft,
 } from "lucide-react"
+import { ConnectLnVideoTo3DStudio } from "./ConnectLnVideoTo3DStudio"
 
 export type MepSystemId =
   | "exhaust"
@@ -279,6 +280,7 @@ interface ConnectLnMepSwarmStudioProps {
   onExpandFullScreen?: () => void
   onReturnHome?: () => void
   onExportToPdfStudio?: () => void
+  onPublishSnapshotToFeed?: (payload: { title: string; summary: string; imageDataUrl: string }) => void
 }
 
 export function ConnectLnMepSwarmStudio({
@@ -286,6 +288,7 @@ export function ConnectLnMepSwarmStudio({
   onExpandFullScreen,
   onReturnHome,
   onExportToPdfStudio,
+  onPublishSnapshotToFeed,
 }: ConnectLnMepSwarmStudioProps) {
   const [presetId, setPresetId] = useState<string>("nyc_restaurant")
   const [isDrawingLive, setIsDrawingLive] = useState<boolean>(true)
@@ -512,7 +515,13 @@ export function ConnectLnMepSwarmStudio({
         </div>
       </div>
 
-      {/* Main Isometric 3D Architectural Stage */}
+      {/* Main Stage: Either Full Interactive Video-to-3D Engine OR 7-Agent 3D Isometric MEP Swarm */}
+      {studioMode === "video_to_3d" ? (
+        <ConnectLnVideoTo3DStudio
+          compactPreview={compactPreview}
+          onPublishSnapshotToFeed={onPublishSnapshotToFeed}
+        />
+      ) : (
       <div className="relative w-full bg-[radial-gradient(ellipse_at_center,_#121E34_0%,_#080C15_72%)] overflow-hidden">
         {/* Top Overlay HUD: Location Title + Live Parts / Rule-Check Counters */}
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-3 px-4 sm:px-6 pt-4 pb-2">
@@ -896,6 +905,7 @@ export function ConnectLnMepSwarmStudio({
           </div>
         </div>
       </div>
+      )}
     </div>
   )
 }
