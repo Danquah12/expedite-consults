@@ -181,18 +181,20 @@ export async function probeLegacyTlsRawWire(
   hostname: string,
   port: number,
   targetVersion: 'TLSv1.0' | 'TLSv1.1',
-  timeoutMs = 3000
+  timeoutMs = 3000,
+  targetIp?: string | null
 ): Promise<RawTlsWireProbeRecord> {
   const probedAt = new Date().toISOString()
   const minor = targetVersion === 'TLSv1.0' ? 0x01 : 0x02
   const offeredLabel = `${targetVersion} (0x030${minor})`
   const clientHello = buildRawClientHello(hostname, 0x03, minor)
   const clientHelloHex = clientHello.toString('hex')
+  const dialHost = targetIp || hostname
 
   return new Promise(resolve => {
     let settled = false
     let sent = false
-    let destIp: string | null = null
+    let destIp: string | null = targetIp || null
     const chunks: Buffer[] = []
 
     const finish = (rec: RawTlsWireProbeRecord) => {
@@ -206,7 +208,7 @@ export async function probeLegacyTlsRawWire(
       resolve(rec)
     }
 
-    const socket = net.createConnection({ host: hostname, port })
+    const socket = net.createConnection({ host: dialHost, port })
     socket.setTimeout(timeoutMs)
 
     socket.on('connect', () => {
@@ -430,7 +432,8 @@ export async function probeModernTlsVersion(
   hostname: string,
   port: number,
   version: 'TLSv1.2' | 'TLSv1.3',
-  timeoutMs = 2000
+  timeoutMs = 2000,
+  targetIp?: string | null
 ): Promise<{ supported: boolean; negotiated_cipher: string | null; error: string | null }> {
   return new Promise(resolve => {
     let settled = false
@@ -443,7 +446,7 @@ export async function probeModernTlsVersion(
     try {
       const sock = tls.connect(
         {
-          host: hostname,
+          host: targetIp || hostname,
           port,
           servername: net.isIP(hostname) ? undefined : hostname,
           minVersion: version,
@@ -506,15 +509,54 @@ const WEAK_CIPHER_GROUPS: Array<{ group: string; ciphers: string }> = [
   { group: 'STATIC-RSA-CBC-SHA1', ciphers: 'AES128-SHA:AES256-SHA' }
 ]
 
+const OPENSSL_TO_IANA_CIPHER: Record<string, string> = {
+  'AES128-SHA': 'TLS_RSA_WITH_AES_128_CBC_SHA',
+  'AES256-SHA': 'TLS_RSA_WITH_AES_256_CBC_SHA',
+  'AES128-SHA256': 'TLS_RSA_WITH_AES_128_CBC_SHA256',
+  'AES256-SHA256': 'TLS_RSA_WITH_AES_256_CBC_SHA256',
+  'AES128-GCM-SHA256': 'TLS_RSA_WITH_AES_128_GCM_SHA256',
+  'AES256-GCM-SHA384': 'TLS_RSA_WITH_AES_256_GCM_SHA384',
+  'DES-CBC3-SHA': 'TLS_RSA_WITH_3DES_EDE_CBC_SHA',
+  'ECDHE-RSA-DES-CBC3-SHA': 'TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA',
+  'EDH-RSA-DES-CBC3-SHA': 'TLS_DHE_RSA_WITH_3DES_EDE_CBC_SHA',
+  'RC4-SHA': 'TLS_RSA_WITH_RC4_128_SHA',
+  'RC4-MD5': 'TLS_RSA_WITH_RC4_128_MD5',
+  'ECDHE-RSA-RC4-SHA': 'TLS_ECDHE_RSA_WITH_RC4_128_SHA',
+  'NULL-SHA': 'TLS_RSA_WITH_NULL_SHA',
+  'NULL-MD5': 'TLS_RSA_WITH_NULL_MD5',
+  'EXP-RC4-MD5': 'TLS_RSA_EXPORT_WITH_RC4_40_MD5',
+  'EXP-DES-CBC-SHA': 'TLS_RSA_EXPORT_WITH_DES40_CBC_SHA'
+}
+
+/** Canonicalizes OpenSSL or group-prefixed cipher labels into `TLSv1.x:IANA_NAME`. */
+export function canonicalizeWeakCipherLabel(raw: string, defaultProto = 'TLSv1.2'): string {
+  const s = String(raw || '').trim()
+  if (!s) return s
+  const colonIdx = s.indexOf(':')
+  let proto = defaultProto
+  let cipherPart = s
+  if (colonIdx > 0) {
+    const prefix = s.slice(0, colonIdx)
+    cipherPart = s.slice(colonIdx + 1)
+    if (/^TLSv1\.[0-3]$/.test(prefix)) {
+      proto = prefix
+    }
+  }
+  const canonical = OPENSSL_TO_IANA_CIPHER[cipherPart] || cipherPart
+  return `${proto}:${canonical}`
+}
+
 function probeCipherGroup(
   hostname: string,
   port: number,
   group: string,
   ciphers: string,
-  timeoutMs = 1800
+  timeoutMs = 1800,
+  targetIp?: string | null
 ): Promise<WeakCipherHandshakeTranscript> {
   const probedAt = new Date().toISOString()
-  const sni = net.isIP(hostname) ? hostname : hostname
+  const sni = hostname
+  const dialHost = targetIp || hostname
   return new Promise(resolve => {
     let settled = false
     const finish = (r: WeakCipherHandshakeTranscript) => {
@@ -534,7 +576,7 @@ function probeCipherGroup(
     try {
       const sock = tls.connect(
         {
-          host: hostname,
+          host: dialHost,
           port,
           servername: net.isIP(hostname) ? undefined : hostname,
           minVersion: 'TLSv1.2',
@@ -641,10 +683,21 @@ function probeCipherGroup(
   })
 }
 
-export async function probeWeakTlsCiphers(hostname: string, port: number, timeoutMs = 1800): Promise<WeakCipherProbeSummary> {
-  const perGroup = await Promise.all(WEAK_CIPHER_GROUPS.map(g => probeCipherGroup(hostname, port, g.group, g.ciphers, timeoutMs)))
+export async function probeWeakTlsCiphers(
+  hostname: string,
+  port: number,
+  timeoutMs = 1800,
+  targetIp?: string | null
+): Promise<WeakCipherProbeSummary> {
+  const perGroup = await Promise.all(WEAK_CIPHER_GROUPS.map(g => probeCipherGroup(hostname, port, g.group, g.ciphers, timeoutMs, targetIp)))
   const acceptedTranscripts = perGroup.filter(r => r.accepted)
-  const accepted = acceptedTranscripts.map(r => `${r.group}:${r.negotiated_cipher || 'yes'}`)
+  const accepted = Array.from(
+    new Set(
+      acceptedTranscripts.map(r =>
+        canonicalizeWeakCipherLabel(r.negotiated_cipher_standard_name || r.negotiated_cipher || 'yes', r.tls_version_negotiated || 'TLSv1.2')
+      )
+    )
+  )
   const notTested = perGroup.filter(r => r.handshake_outcome === 'NOT_TESTED_CLIENT_UNSUPPORTED').map(r => r.group)
   return {
     weak_ciphers_tested: WEAK_CIPHER_GROUPS.map(g => g.group).filter(g => !notTested.includes(g)),

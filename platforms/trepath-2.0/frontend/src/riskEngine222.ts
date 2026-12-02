@@ -134,7 +134,7 @@ export const RISK_POLICY_222 = {
     DEFAULT_HARDENING_MEDIUM: 1.8
   },
   hardening_formula: 'min(20.0, round2((sum(per_finding_weight[rule_id]) / max(1, reachable_origins * 2.60)) * 20.0))',
-  exposure_formula: 'min(15.0, round2((risky_origins / max(1, reachable_origins)) * 15.0))',
+  exposure_formula: 'min(15.0, round2((weighted_risky_origins / max(1, reachable_origins)) * 15.0)) [weights: 1.0 crit/high/exploit, 0.65 medium, 0.35 low-only]',
   normalization_formula: 'observed_scope_risk_100 = round1((executed_dimension_sum / executed_dimension_max) * 100); observed_scope_risk_10 = round1(observed_scope_risk_100 / 10)'
 } as const
 
@@ -346,6 +346,34 @@ export function classifyFindingRiskWeight(finding: {
   }
 }
 
+function computeSeverityWeightedExposure(
+  findingsList: Array<{ severity?: string; proof_state?: string; hostname?: string; asset_id?: string }>,
+  origins: number,
+  exposureMax: number
+): { riskyOriginsCount: number; weightedRiskyOrigins: number; exposureScore: number } {
+  const hostTierWeight = new Map<string, number>()
+  findingsList.forEach((f, idx) => {
+    const h = String(f.hostname || f.asset_id || '').trim() || `risky_origin_${idx === 0 ? '0' : '0'}`
+    const sev = String(f.severity || 'low').toLowerCase()
+    const proof = String(f.proof_state || '').toUpperCase()
+    const isSevere =
+      sev === 'critical' ||
+      sev === 'high' ||
+      proof === 'CONFIRMED_ADMIN_AUTH' ||
+      proof === 'IMPACT_VERIFIED' ||
+      proof === 'RUNTIME_REPRODUCED'
+    const tierW = isSevere ? 1.0 : sev === 'medium' ? 0.65 : 0.35
+    hostTierWeight.set(h, Math.max(hostTierWeight.get(h) || 0, tierW))
+  })
+  const rawRiskyCount = findingsList.length === 0 ? 0 : Math.max(1, hostTierWeight.size)
+  const riskyOriginsCount = origins > 0 ? Math.min(origins, rawRiskyCount) : 0
+  const rawWeightedSum = round2(Array.from(hostTierWeight.values()).reduce((a, b) => a + b, 0))
+  const weightedRiskyOrigins = origins > 0 ? Math.min(origins, rawWeightedSum) : 0
+  const exposureScore =
+    origins > 0 ? round2(Math.min(exposureMax, (weightedRiskyOrigins / origins) * exposureMax)) : 0
+  return { riskyOriginsCount, weightedRiskyOrigins, exposureScore }
+}
+
 export function computeDeterministicObservedRisk(params: {
   findings: Array<{ finding_key?: string; finding_category?: string; severity?: string; proof_state?: string; proof_substate?: string; hostname?: string; asset_id?: string }>
   reachableOriginsCount: number
@@ -371,18 +399,12 @@ export function computeDeterministicObservedRisk(params: {
         )
       : 0
 
-  // Exposure Risk (ratio of risky origins / total reachable origins — NEVER increases when secure assets are added!)
-  const distinctRiskyHosts = new Set<string>()
-  params.findings.forEach((f, idx) => {
-    const h = String(f.hostname || f.asset_id || '').trim()
-    distinctRiskyHosts.add(h || `risky_origin_${idx === 0 ? '0' : h || '0'}`)
-  })
-  const rawRiskyCount = params.findings.length === 0 ? 0 : Math.max(1, distinctRiskyHosts.size)
-  const riskyOriginsCount = origins > 0 ? Math.min(origins, rawRiskyCount) : 0
-  const exposureScore =
-    origins > 0
-      ? round2(Math.min(RISK_POLICY_222.exposure_dimension_max, (riskyOriginsCount / origins) * RISK_POLICY_222.exposure_dimension_max))
-      : 0
+  // Severity-Weighted Surface Exposure (low-only header gaps receive 0.35 weight/host, never inflating to 1.0)
+  const { riskyOriginsCount, weightedRiskyOrigins, exposureScore } = computeSeverityWeightedExposure(
+    params.findings,
+    origins,
+    RISK_POLICY_222.exposure_dimension_max
+  )
 
   const isActiveMode =
     params.assessmentMode === 'authorized_isolated_active_benchmark' || params.assessmentMode === 'active_authorized_pentest'
@@ -438,9 +460,7 @@ export function computeDeterministicObservedRisk(params: {
     const t1Contribs = remainingFindings.map(classifyFindingRiskWeight)
     const t1HardRaw = round2(t1Contribs.reduce((acc, c) => acc + c.weight_points, 0))
     const t1Hard = origins > 0 ? round2(Math.min(20.0, (t1HardRaw / (origins * PER_ASSET_HARDENING_BASELINE)) * 20.0)) : 0
-    const t1RiskyHosts = new Set(remainingFindings.map(f => String(f.hostname || f.asset_id || 'lab')))
-    const t1RiskyCount = remainingFindings.length === 0 ? 0 : Math.min(origins || 1, Math.max(1, t1RiskyHosts.size))
-    const t1Exp = origins > 0 ? round2(Math.min(15.0, (t1RiskyCount / origins) * 15.0)) : 0
+    const { exposureScore: t1Exp } = computeSeverityWeightedExposure(remainingFindings, origins, 15.0)
     if (isActiveMode) {
       const rRepro = remainingFindings.filter(f => String(f.proof_state || '').toUpperCase() === 'RUNTIME_REPRODUCED').length
       const rImp = remainingFindings.filter(f => {
@@ -567,7 +587,7 @@ export function computeDeterministicObservedRisk(params: {
     } as MultiLevelRiskMetrics,
     formula_disclosure: {
       hardening: `${RISK_POLICY_222.hardening_formula} => min(20.0, (${rawHardeningSum} / (${Math.max(1, origins)} * ${PER_ASSET_HARDENING_BASELINE})) * 20.0) = ${hardeningScore}/20.0`,
-      exposure: `${RISK_POLICY_222.exposure_formula} => min(15.0, (${riskyOriginsCount} / ${Math.max(1, origins)}) * 15.0) = ${exposureScore}/15.0 [Inventory: ${origins} origins, ${params.retrieved2xxUrlsCount} HTTP 2xx URLs]`,
+      exposure: `${RISK_POLICY_222.exposure_formula} => min(15.0, (${weightedRiskyOrigins} weighted [${riskyOriginsCount} raw] / ${Math.max(1, origins)}) * 15.0) = ${exposureScore}/15.0 [Inventory: ${origins} origins, ${params.retrieved2xxUrlsCount} HTTP 2xx URLs]`,
       normalization: `(${executedSum} / ${executedMax}) * 100 = ${risk100}/100 (${risk10}/10) within ${isActiveMode ? 'authorized isolated active scope' : 'executed non-intrusive scope only'}${t1Risk10 !== null ? ` | Post-Retest T1 Residual = ${t1Risk100}/100 (${t1Risk10}/10)` : ''}`
     }
   }

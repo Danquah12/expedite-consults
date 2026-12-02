@@ -252,19 +252,21 @@ async function enumerateProtocol(
   catalog: CipherSuiteSpec[],
   deadlineMs: number,
   timeoutMs: number,
-  out: { steps: CipherEnumerationStep[]; accepted: AcceptedCipherSuite[]; destIp: string | null; conns: number }
+  out: { steps: CipherEnumerationStep[]; accepted: AcceptedCipherSuite[]; destIp: string | null; conns: number },
+  connectHost?: string
 ): Promise<{ complete: boolean; reason: string | null }> {
   let remaining = catalog.map(c => c.code)
   let rank = 1
+  const dialTarget = connectHost || host
   while (remaining.length > 0) {
     if (Date.now() > deadlineMs) return { complete: false, reason: `${protocol}_TIME_BUDGET_EXHAUSTED` }
     const probedAt = new Date().toISOString()
     const hello = () => buildEnumClientHello(host, remaining, protocol === 'TLSv1.3')
-    let res = await sendHello(host, port, hello(), timeoutMs)
+    let res = await sendHello(dialTarget, port, hello(), timeoutMs)
     out.conns++
     // Slow legacy servers can take several seconds to answer — retry once with a longer timeout
     if (res.kind === 'ERROR' && res.detail === 'TIMEOUT' && Date.now() + timeoutMs * 2 < deadlineMs) {
-      res = await sendHello(host, port, hello(), timeoutMs * 2)
+      res = await sendHello(dialTarget, port, hello(), timeoutMs * 2)
       out.conns++
     }
     if (res.dest_ip) out.destIp = res.dest_ip
@@ -323,15 +325,16 @@ async function enumerateProtocol(
 export async function enumerateTlsCipherSuites(
   host: string,
   port: number,
-  opts: { timeoutMs?: number; budgetMs?: number } = {}
+  opts: { timeoutMs?: number; budgetMs?: number; targetIp?: string | null } = {}
 ): Promise<TlsCipherEnumerationResult> {
   const startedAt = new Date().toISOString()
   const timeoutMs = opts.timeoutMs ?? 3500
   const deadline = Date.now() + (opts.budgetMs ?? 20000)
-  const out = { steps: [] as CipherEnumerationStep[], accepted: [] as AcceptedCipherSuite[], destIp: null as string | null, conns: 0 }
+  const out = { steps: [] as CipherEnumerationStep[], accepted: [] as AcceptedCipherSuite[], destIp: opts.targetIp || null, conns: 0 }
+  const connectHost = opts.targetIp || host
 
-  const r12 = await enumerateProtocol(host, port, 'TLSv1.2', TLS12_CIPHER_CATALOG, deadline, timeoutMs, out)
-  const r13 = await enumerateProtocol(host, port, 'TLSv1.3', TLS13_CIPHER_CATALOG, deadline, timeoutMs, out)
+  const r12 = await enumerateProtocol(host, port, 'TLSv1.2', TLS12_CIPHER_CATALOG, deadline, timeoutMs, out, connectHost)
+  const r13 = await enumerateProtocol(host, port, 'TLSv1.3', TLS13_CIPHER_CATALOG, deadline, timeoutMs, out, connectHost)
   const complete = r12.complete && r13.complete
   const pick = (cls: CipherStrengthClass) => out.accepted.filter(a => a.strength === cls).map(a => `${a.protocol}:${a.name}`)
 

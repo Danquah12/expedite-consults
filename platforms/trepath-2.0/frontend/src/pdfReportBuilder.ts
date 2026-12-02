@@ -378,7 +378,7 @@ export function expandClientTargetScope(rawInput: string, maxHosts = MAX_FLEET_T
 export type ReportElement =
   | { type: 'PAGE_BREAK' }
   | { type: 'COVER'; title: string; subtitle: string; rows: [string, string][]; attestation: string }
-  | { type: 'H1'; text: string }
+  | { type: 'H1'; text: string; keepWithNextPt?: number }
   | { type: 'H2'; text: string; keepWithNextPt?: number }
   | { type: 'H3'; text: string }
   | { type: 'BODY'; text: string }
@@ -1531,6 +1531,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ? 'NOT_EXERCISED'
           : gPending > 0 && gPass === 0
           ? 'PENDING'
+          : (gNotEx > 0 || gPending > 0) && gPass > 0
+          ? 'LIMITED_PASS'
           : 'PASS'
       return {
         group_id: gid,
@@ -2239,7 +2241,15 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         )
       }
       if (cf.captured_evidence_transcript) {
-        evLines.push(`Full Capture Transcript: ${cf.captured_evidence_transcript}`)
+        const rawTx = String(cf.captured_evidence_transcript)
+        const dedupedTx =
+          Array.isArray(cf.weak_cipher_handshake_transcripts) && cf.weak_cipher_handshake_transcripts.length > 0
+            ? rawTx.replace(
+                /\s*\|\s*DedicatedWeakCipherHandshakes:[\s\S]*$/,
+                ` | DedicatedWeakCipherHandshakes=${cf.weak_cipher_handshake_transcripts.length} (enumerated individually above with raw ServerHelloHex)`
+              )
+            : rawTx
+        evLines.push(`Full Capture Transcript: ${dedupedTx}`)
       }
       if (cf.captured_headers && typeof cf.captured_headers === 'object') {
         const presentPairs = Object.entries(cf.captured_headers)
@@ -2636,7 +2646,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   }
 
   // SECTION 10: AUTHENTIC REVIEWER SIGN-OFF (SIGNOFF-023 — NEVER FABRICATED)
-  elements.push({ type: 'H1', text: '10. Governance Sign-Off & Independent Review Attestation (Gate SIGNOFF-023)' })
+  elements.push({ type: 'H1', text: '10. Governance Sign-Off & Independent Review Attestation (Gate SIGNOFF-023)', keepWithNextPt: 195 })
   elements.push({
     type: 'BODY',
     text: 'Per Gate SIGNOFF-023, TrePath never auto-generates human reviewer signatures or unbacked internal benchmark claims. Independent verification requires inspecting the downloaded detached Ed25519 evidence bundle alongside this report.'
@@ -2660,7 +2670,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   const leftX = 36
   const contentW = 540
   const topY = 736
-  const bottomY = 54
+  const bottomY = 60
 
   const pagesOps: string[][] = []
   let curOps: string[] = []
@@ -2776,7 +2786,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
     if (el.type === 'H1') {
       const h1Lines = wrapCell(el.text, contentW, 11.5, 'bold')
-      ensureSpace(95 + (h1Lines.length - 1) * 14)
+      ensureSpace((el.keepWithNextPt ?? 95) + (h1Lines.length - 1) * 14)
       y -= 6
       for (const hl of h1Lines) {
         curOps.push(`BT /F2 11.5 Tf 0.04 0.37 0.27 rg ${leftX} ${y} Td (${escapePdfString(hl)}) Tj ET`)
@@ -2951,18 +2961,33 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       el.lines.forEach(cl => {
         wrappedCode.push(...wrapCell(cl, contentW - 18, 6.6, 'mono'))
       })
-      const boxH = (wrappedCode.length + 1) * 8.8 + 10
-      ensureSpace(boxH + 6)
-      curOps.push(`0.94 0.96 0.98 rg ${leftX} ${y - boxH} ${contentW} ${boxH} re f`)
-      curOps.push(`0.58 0.64 0.72 RG 0.6 w ${leftX} ${y - boxH} ${contentW} ${boxH} re S`)
-      let ty = y - 10
-      curOps.push(`BT /F2 7.4 Tf 0.06 0.12 0.22 rg ${leftX + 6} ${ty} Td (${escapePdfString(el.title)}) Tj ET`)
-      ty -= 10
-      wrappedCode.forEach(wl => {
-        curOps.push(`BT /F3 6.6 Tf 0.10 0.15 0.24 rg ${leftX + 8} ${ty} Td (${escapePdfString(wl)}) Tj ET`)
-        ty -= 8.6
-      })
-      y -= boxH + 6
+      const drawEvidenceSlice = (boxTitle: string, boxLines: string[]) => {
+        const boxH = (boxLines.length + 1) * 8.8 + 10
+        curOps.push(`0.94 0.96 0.98 rg ${leftX} ${y - boxH} ${contentW} ${boxH} re f`)
+        curOps.push(`0.58 0.64 0.72 RG 0.6 w ${leftX} ${y - boxH} ${contentW} ${boxH} re S`)
+        let ty = y - 10
+        curOps.push(`BT /F2 7.4 Tf 0.06 0.12 0.22 rg ${leftX + 6} ${ty} Td (${escapePdfString(boxTitle)}) Tj ET`)
+        ty -= 10
+        boxLines.forEach(wl => {
+          curOps.push(`BT /F3 6.6 Tf 0.10 0.15 0.24 rg ${leftX + 8} ${ty} Td (${escapePdfString(wl)}) Tj ET`)
+          ty -= 8.6
+        })
+        y -= boxH + 6
+      }
+      const fullBoxH = (wrappedCode.length + 1) * 8.8 + 10
+      if (y - (fullBoxH + 6) >= bottomY) {
+        drawEvidenceSlice(el.title, wrappedCode)
+      } else {
+        let lineIdx = 0
+        while (lineIdx < wrappedCode.length) {
+          if (y - 54 < bottomY) startNewPage()
+          const maxFitLines = Math.max(3, Math.floor((y - bottomY - 26) / 8.8))
+          const slice = wrappedCode.slice(lineIdx, lineIdx + maxFitLines)
+          drawEvidenceSlice(lineIdx === 0 ? el.title : `${el.title} (continued)`, slice)
+          lineIdx += slice.length
+          if (lineIdx < wrappedCode.length) startNewPage()
+        }
+      }
       continue
     }
 

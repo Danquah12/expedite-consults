@@ -744,8 +744,13 @@ export default function App() {
     setVaultVerifyResult(null)
     setExportBlockedNotice('')
     if (data.scan) {
-      setScans(prev => [data.scan, ...prev.filter(s => s.id !== data.scan.id)])
-      setSelectedScan(data.scan)
+      const enrichedScan = {
+        ...data.scan,
+        xtrike_workflow_lifecycle: data.xtrike_workflow_lifecycle || null,
+        xtrike_routed_repositories: Array.isArray(data.xtrike_routed_repositories) ? data.xtrike_routed_repositories : []
+      }
+      setScans(prev => [enrichedScan, ...prev.filter(s => s.id !== data.scan.id)])
+      setSelectedScan(enrichedScan)
     }
 
     const { gateReport } = generateVerifiedClientPdfReport({
@@ -769,6 +774,7 @@ export default function App() {
       tlsHandshakeTranscripts: realTlsTranscripts,
       endpointControlObservations: realEpCtrlObs,
       originEndpointDrift: realEpDrift,
+      xtrikeRecords: Array.isArray(data.xtrike_routed_repositories) ? data.xtrike_routed_repositories : [],
       xtrikeWorkflowLifecycle: data.xtrike_workflow_lifecycle || null,
       rawScannerProcessLogs: realProcLogs,
       benchmarkAccuracy: realBenchAcc,
@@ -1039,6 +1045,12 @@ export default function App() {
       authorizationRecord,
       authorizationStatus,
       diagnosticEvents: assessmentDiagnostics,
+      xtrikeRecords:
+        xtrikeRoutedRepos.length > 0
+          ? xtrikeRoutedRepos
+          : Array.isArray((selectedScan as any)?.xtrike_routed_repositories)
+          ? (selectedScan as any).xtrike_routed_repositories
+          : [],
       xtrikeWorkflowLifecycle: (selectedScan as any)?.xtrike_workflow_lifecycle || null
     })
     setLastGateReport(gateReport)
@@ -1277,15 +1289,22 @@ export default function App() {
     const reachableRepos = rawRepos
       .filter((r: any) => r.original_url && r.http_status === 200)
       .map((r: any) => String(r.original_url))
+    const alreadyCompleted = rawRepos.filter((r: any) => r.lifecycle_status === 'SAST_SCA_COMPLETED')
+    const missingRepos = rawRepos
+      .filter((r: any) => r.original_url && r.http_status === 200 && r.lifecycle_status !== 'SAST_SCA_COMPLETED')
+      .map((r: any) => String(r.original_url))
 
-    let xtrikeCompleted = 0
-    let xtrikeFindingsTotal = 0
-    if (reachableRepos.length > 0) {
+    let xtrikeCompleted = alreadyCompleted.length
+    let xtrikeFindingsTotal = alreadyCompleted.reduce(
+      (acc: number, rec: any) => acc + Number(rec.sast_sca_results?.findings_count || 0),
+      0
+    )
+    if (missingRepos.length > 0) {
       setXtrikeRoutingLoading(true)
       try {
         const chunks: string[][] = []
-        for (let i = 0; i < reachableRepos.length; i += 15) {
-          chunks.push(reachableRepos.slice(i, i + 15))
+        for (let i = 0; i < missingRepos.length; i += 15) {
+          chunks.push(missingRepos.slice(i, i + 15))
         }
         const batchResults = await Promise.all(
           chunks.map(chunk =>
@@ -1298,7 +1317,7 @@ export default function App() {
               .catch(() => null)
           )
         )
-        const executedRecords = batchResults.flatMap(b => (Array.isArray(b?.records) ? b.records : []))
+        const executedRecords = [...alreadyCompleted, ...batchResults.flatMap(b => (Array.isArray(b?.records) ? b.records : []))]
         if (executedRecords.length > 0) {
           setXtrikeRoutedRepos(executedRecords)
           xtrikeCompleted = executedRecords.filter((rec: any) => rec.lifecycle_status === 'SAST_SCA_COMPLETED').length
