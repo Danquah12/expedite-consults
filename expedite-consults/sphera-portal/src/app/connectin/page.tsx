@@ -3184,24 +3184,38 @@ export default function ConnectLnPage() {
         const idxB = Number((b.id || '').split('_').pop() || '999')
         return idxA - idxB
       })
-    const nonEditorial = rawCommunity.filter(
-      p => !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_'))
+    const interactive3DPosts = rawCommunity.filter(p => p.media?.type === 'model3d')
+    const videosAndStandard = rawCommunity.filter(
+      p => !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')) && p.media?.type !== 'model3d'
     )
-    if (editorialPhotos.length === 0) return rawCommunity
-    if (nonEditorial.length === 0) return editorialPhotos
+    if (editorialPhotos.length === 0 && interactive3DPosts.length === 0) return rawCommunity
+    if (videosAndStandard.length === 0) return [...interactive3DPosts, ...editorialPhotos]
 
-    // Balanced Home cadence: Video 1 -> Photo 1 -> Video 2 -> Photo 2, then 1 Photo every 2 Videos
-    // so Doctors, Nurses, Carpenters, Auto Mechanics & all professions appear right near the top!
+    // Balanced Home cadence:
+    // Video 1 -> Interactive 3D #1 -> Photo 1 -> Video 2 -> Photo 2 -> Interactive 3D #2 -> ...
+    // so users see BOTH playable Videos, Profession Photos, AND live Interactive 3D (.3DS) models as they scroll!
     const blended: Post[] = []
     let pIdx = 0
-    for (let i = 0; i < nonEditorial.length; i++) {
-      blended.push(nonEditorial[i])
-      if ((i === 0 || i === 1 || (i > 1 && i % 2 === 1)) && pIdx < editorialPhotos.length) {
+    let mIdx = 0
+    for (let i = 0; i < videosAndStandard.length; i++) {
+      blended.push(videosAndStandard[i])
+      if (i === 0) {
+        if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
+        if (pIdx < editorialPhotos.length) blended.push(editorialPhotos[pIdx++])
+      } else if (i === 1) {
+        if (pIdx < editorialPhotos.length) blended.push(editorialPhotos[pIdx++])
+        if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
+      } else if (i % 2 === 0 && pIdx < editorialPhotos.length) {
+        blended.push(editorialPhotos[pIdx++])
+      } else if (i % 2 === 1 && mIdx < interactive3DPosts.length) {
+        blended.push(interactive3DPosts[mIdx++])
+      } else if (pIdx < editorialPhotos.length) {
         blended.push(editorialPhotos[pIdx++])
       }
     }
-    while (pIdx < editorialPhotos.length) {
-      blended.push(editorialPhotos[pIdx++])
+    while (mIdx < interactive3DPosts.length || pIdx < editorialPhotos.length) {
+      if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
+      if (pIdx < editorialPhotos.length) blended.push(editorialPhotos[pIdx++])
     }
     return blended
   }, [filteredPosts])
