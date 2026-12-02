@@ -1567,6 +1567,7 @@ export function VibeLoopLeftRailAndBlades({
 
         {!isCollapsed && (
           <div
+            className="vl-nav-desktop-footer"
             style={{
               marginTop: 8,
               paddingTop: 10,

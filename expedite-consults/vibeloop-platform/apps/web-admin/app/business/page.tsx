@@ -796,7 +796,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
         </div>
 
         {/* Right Actions: Noctis Copilot, Bell, SPHERA-BAZAAR Storefront Pill & Back to VibeLoop Feed */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="vl-biz-actions vl-no-scrollbar" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => setShowAssistant((v) => !v)}
@@ -812,14 +812,14 @@ export default function VibeLoopBusinessSellerCenterPage() {
               display: 'flex',
               alignItems: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
           >
-            <span>✨</span> <span className="vl-biz-hide-sm">Noctis</span> Copilot
+            <span>✨</span> Noctis Copilot
           </button>
 
           <button
             type="button"
-            className="vl-biz-hide-sm"
             onClick={() =>
               notify(
                 `🔔 SPHERA-BAZAAR Alert: ${sellerListings.length} active products synced with VL Market & 80 Bazaar Suppliers.`
@@ -839,7 +839,6 @@ export default function VibeLoopBusinessSellerCenterPage() {
           </button>
 
           <div
-            className="vl-biz-hide-sm"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -848,6 +847,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
               borderRadius: 999,
               background: '#1E222B',
               border: '1px solid #323846',
+              whiteSpace: 'nowrap',
             }}
           >
             <span

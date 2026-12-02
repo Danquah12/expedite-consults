@@ -32,10 +32,10 @@ button, a, summary, label { touch-action: manipulation; }
   --motion: 200ms;
 }
 
-/* Accessibility: visible keyboard focus + 44px targets on touch devices */
+/* Accessibility: visible keyboard focus + comfortable touch input height (without inflating tiny icon badges on iOS) */
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (pointer: coarse) {
-  button, a[role="button"], input, select { min-height: var(--tap); }
+  input:not([type="checkbox"]):not([type="radio"]), select { min-height: 38px; }
 }
 
 /* ================= Five-tab navigation ================= */
@@ -97,7 +97,8 @@ button, a, summary, label { touch-action: manipulation; }
   }
   .vl-nav::-webkit-scrollbar { display: none; }
   .vl-nav > * { flex: 0 0 auto; white-space: nowrap; width: auto !important; }
-  .vl-nav input[type="search"] { display: none !important; }
+  .vl-nav input[type="search"],
+  .vl-nav-desktop-footer { display: none !important; }
 
   /* Proportional Studio TV Stage on tablets */
   .vl-stage-w { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
@@ -183,6 +184,17 @@ button, a, summary, label { touch-action: manipulation; }
     max-width: 100% !important;
     margin-left: 0 !important;
   }
+  .vl-biz-actions {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .vl-biz-actions > * {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
   .vl-biz-sidebar {
     position: fixed !important;
     top: 0 !important;
@@ -244,19 +256,58 @@ button, a, summary, label { touch-action: manipulation; }
   /* iOS zooms into inputs below 16px — keep every field at 16px */
   input, select, textarea { font-size: 16px !important; }
 
-  /* Header: logo + actions on row 1, full-width search on row 2 */
+  /* Header: logo row + search row + sleek single-row scrollable action pills (ZERO buttons hidden on iPhone!) */
   header { flex-wrap: wrap; height: auto !important; gap: 8px !important; }
   .vl-header {
     padding: calc(8px + env(safe-area-inset-top)) 12px 8px !important;
   }
-  .vl-search { order: 3; flex: 1 1 100% !important; max-width: none !important; }
-  .vl-actions { gap: 6px !important; flex-wrap: wrap; }
-  .vl-actions a, .vl-actions button { padding: 7px 11px !important; font-size: 12px !important; }
+  .vl-search { order: 2; flex: 1 1 100% !important; max-width: none !important; }
+  .vl-actions {
+    order: 3;
+    flex: 1 1 100% !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .vl-actions > *,
+  .vl-actions > div { flex: 0 0 auto !important; white-space: nowrap !important; }
+  .vl-actions a, .vl-actions button { padding: 7px 11px !important; font-size: 12px !important; white-space: nowrap !important; }
   header[style*="padding"] { padding-left: 12px !important; padding-right: 12px !important; }
 
-  /* On phones, hide the 12-item desktop left rail because the sleek 5-item .vl-mobile-bottom-nav + top-left 9-dot App Launcher handle all navigation cleanly */
+  /* Keep EVERY item in .vl-nav (For You, Explore, Following, Friends, Series, LIVE, Market, Image Studio, Messages, Activity, Business, More) visible as a sleek horizontal swipeable pill strip on iPhone! */
   .vl-nav {
-    display: none !important;
+    display: flex !important;
+    flex-direction: row !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 6px 8px !important;
+    gap: 6px !important;
+    border-radius: 14px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .vl-nav > a,
+  .vl-nav > button {
+    padding: 7px 11px !important;
+    font-size: 12.5px !important;
+    border-radius: 999px !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  /* Messages / Activity / More slide-out blades open cleanly full-width on iPhone */
+  [data-vl-blade] {
+    position: fixed !important;
+    left: 10px !important;
+    right: 10px !important;
+    top: 72px !important;
+    width: auto !important;
+    max-width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 150px) !important;
+    z-index: 280 !important;
+    box-sizing: border-box !important;
   }
 
   .vl-workspace { padding: 8px !important; gap: 10px !important; }

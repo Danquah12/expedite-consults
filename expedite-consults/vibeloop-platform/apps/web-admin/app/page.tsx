@@ -5349,10 +5349,9 @@ export default function VibeLoopWebFeedPage() {
         </div>
 
         {/* Consumer Right Actions */}
-        <div className="vl-actions" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="vl-actions vl-no-scrollbar" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Link
             href="/suite"
-            className="vl-hide-sm"
             style={{
               padding: '9px 14px',
               borderRadius: 999,
@@ -5365,6 +5364,7 @@ export default function VibeLoopWebFeedPage() {
               display: 'flex',
               alignItems: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
             title="Open VibeLoop Enterprise Suite, Channel Assessment & Plan Matrix"
           >
@@ -5372,7 +5372,6 @@ export default function VibeLoopWebFeedPage() {
           </Link>
           <Link
             href="/business"
-            className="vl-hide-sm"
             style={{
               padding: '9px 14px',
               borderRadius: 999,
@@ -5385,6 +5384,7 @@ export default function VibeLoopWebFeedPage() {
               display: 'flex',
               alignItems: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
             title="Open VibeLoop Business · SPHERA-BAZAAR Commerce Hub (Add Products, VLEF Express Fulfillment, Noctis Reports, Marketing & Finances)"
           >
@@ -5392,7 +5392,6 @@ export default function VibeLoopWebFeedPage() {
           </Link>
           <Link
             href="/podcasts"
-            className="vl-hide-sm"
             style={{
               padding: '9px 15px',
               borderRadius: 999,
@@ -5405,6 +5404,7 @@ export default function VibeLoopWebFeedPage() {
               display: 'flex',
               alignItems: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
           >
             <span>🎙️</span> Podcasts
@@ -5412,7 +5412,6 @@ export default function VibeLoopWebFeedPage() {
 
           <Link
             href="/invites"
-            className="vl-hide-sm"
             style={{
               padding: '9px 15px',
               borderRadius: 999,
@@ -5425,6 +5424,7 @@ export default function VibeLoopWebFeedPage() {
               display: 'flex',
               alignItems: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
           >
             <span>✉️</span> Invite
@@ -5432,7 +5432,6 @@ export default function VibeLoopWebFeedPage() {
 
           <Link
             href="/live"
-            className="vl-hide-sm"
             style={{
               padding: '9px 15px',
               borderRadius: 999,
@@ -5445,6 +5444,7 @@ export default function VibeLoopWebFeedPage() {
               display: 'flex',
               alignItems: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
           >
             <span>🔴</span> Live TV Studio
@@ -5695,13 +5695,15 @@ export default function VibeLoopWebFeedPage() {
 
           {/* Feed selector: Following | For You + Clean Zero-Clutter Tune Feed & Watch Together Pills */}
           <div
+            className="vl-stage-w"
             style={{
               width: useTvStage ? 860 : 392,
               maxWidth: '100%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 10,
+              flexWrap: 'wrap',
+              gap: 8,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
