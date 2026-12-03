@@ -506,7 +506,7 @@ export function FeedPostCard({
   return (
     <article
       id={`connectln-post-${post.id}`}
-      className="overflow-visible rounded-xl border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-all"
+      className="overflow-visible rounded-xl border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
     >
       {/* Celebration Banner Header if milestone */}
       {post.celebration && (

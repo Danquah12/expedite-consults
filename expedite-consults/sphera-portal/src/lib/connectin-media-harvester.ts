@@ -134,7 +134,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Inside an 80-story commercial hoistway inspecting gearless permanent-magnet synchronous traction motors, regenerative VFD drives, and ASME A17.1 overspeed governors.",
     youtubeId: "Mw_EdvKBEc0",
-    imageUrl: "https://i.ytimg.com/vi/Mw_EdvKBEc0/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/elevator-hoist-commissioning-gemini-poster.jpg",
     authorName: "Dante Rossi, QEI · IUEC Local 1",
     authorRole: "Master Elevator Constructor & High-Rise Hoistway Inspector",
     authorAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=240&auto=format&fit=crop&q=80",
@@ -309,7 +309,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "On-site with commercial glaziers setting 1,200-lb triple-glazed low-E curtain wall units on a 55-story tower using remote-controlled vacuum glass manipulators.",
     youtubeId: "THdNxgJo45A",
-    imageUrl: "https://i.ytimg.com/vi/THdNxgJo45A/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/glazier-curtainwall-gemini-poster.jpg",
     authorName: "Devon Vance · Architectural Glaziers Guild",
     authorRole: "Lead Curtain Wall & Structural Glass Superintendent",
     authorAvatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=240&auto=format&fit=crop&q=80",
@@ -484,7 +484,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "How AI accelerators, high-bandwidth memory stacks, and advanced foundry lithography scale parallel matrix compute inside modern fabs.",
     youtubeId: "IYVqarjWO2g",
-    imageUrl: "https://i.ytimg.com/vi/IYVqarjWO2g/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/semiconductor-cleanroom-gemini-poster.jpg",
     authorName: "Dr. Kenji Takahashi",
     authorRole: "VP of Foundry Lithography & Yield Engineering",
     authorAvatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=240&auto=format&fit=crop&q=80",
@@ -764,7 +764,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Inside heavy orbital rocket launch infrastructure, launch pad flame trenches, cryogenic propellant farms, and spacecraft integration facilities.",
     youtubeId: "lcv-M6qBsdA",
-    imageUrl: "https://i.ytimg.com/vi/lcv-M6qBsdA/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/aerospace-orbital-launch-gemini-poster.jpg",
     authorName: "Capt. Priya Patel · The B1M",
     authorRole: "Lead Aerospace Infrastructure & Launch Systems Director",
     authorAvatar: "https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=240&auto=format&fit=crop&q=80",
@@ -799,7 +799,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Engineering walkthrough of multi-billion-dollar high-speed rail corridors, precast concrete viaducts, signaling systems, and desert grade work.",
     youtubeId: "nUwrjuozT5E",
-    imageUrl: "https://i.ytimg.com/vi/nUwrjuozT5E/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/heavyrail-viaduct-gemini-poster.jpg",
     authorName: "Fred Mills · The B1M",
     authorRole: "Global Civil Infrastructure & Rail Engineering Correspondent",
     authorAvatar: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=240&auto=format&fit=crop&q=80",

@@ -223,7 +223,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     category: "compliance",
     categoryLabel: "Safety & Compliance",
     enclaveId: "trades_construction",
-    thumbnailUrl: "https://i.ytimg.com/vi/9mwE1Aih9uU/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/osha30-fall-protection-gemini-poster.jpg",
     summary: "Complete review of OSHA Subpart M requirements: 6-foot trigger height, 5,000-lb anchor points, daily harness inspection, and leading-edge guardrails.",
     takeaways: [
       "Calculating total fall clearance including deceleration distance and stretch",
@@ -246,7 +246,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Auto, Fleet & Transport",
     enclaveId: "automotive_mechanics",
     professionId: "diesel_mechanic",
-    thumbnailUrl: "https://i.ytimg.com/vi/0A1s-UXMabI/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/diesel-j1939-diagnostics-gemini-poster.jpg",
     summary: "Oscilloscope diagnostics on SAE J1939 powertrain CAN networks, DPF regeneration cycles, and high-pressure common rail fuel delivery troubleshooting.",
     takeaways: [
       "Isolating terminating resistor faults on 250k/500k baud CAN communication lines",
@@ -290,7 +290,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Pharmacy & Clinical Medicine",
     enclaveId: "healthcare_medicine",
     professionId: "pharmacist",
-    thumbnailUrl: "https://i.ytimg.com/vi/x4Y_2fpET0U/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/pharmacist-iv-compounding-gemini-poster.jpg",
     summary: "Complete clinical pharmacy briefing covering Vancomycin AUC/MIC Bayesian dosing, renal CrCl adjustments, ISO Class 5 sterile IV compounding under USP <797>/<800>, and closed-loop barcode medication verification.",
     takeaways: [
       "Vancomycin AUC/MIC target 400–600 mg·hr/L to prevent acute kidney injury",

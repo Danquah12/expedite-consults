@@ -2651,9 +2651,9 @@ export function NoctisVideoInterpreterPopup({
             color: "#FFFFFF",
             borderColor: "rgba(56, 189, 248, 0.35)",
           }}
-          className="w-full border-t px-3 sm:px-4 py-2 transition-all"
+          className="w-full border-t px-3 sm:px-4 py-2"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-nowrap items-center justify-between gap-2 h-[32px] overflow-x-auto no-scrollbar">
             {/* Left: Noctis Audio Companion Trigger Button + Language Direction Badge */}
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -2709,7 +2709,7 @@ export function NoctisVideoInterpreterPopup({
             </div>
 
             {/* Right: Language Dropdown + Listen/Pause Dubbing Button + CC Toggle */}
-            <div className="flex items-center gap-1.5 flex-wrap shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1.5 flex-nowrap shrink-0" onClick={(e) => e.stopPropagation()}>
               <select
                 value={audioLang}
                 onChange={(e) => {

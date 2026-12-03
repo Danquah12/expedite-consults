@@ -954,14 +954,8 @@ export function ConnectInVideoWheel({
             </div>
           </div>
 
-          {/* 860x496 Ultra-Wide Studio Stage Supporting Real Videos, AI Films & Interactive 3D (.3DS) */}
-          <div
-            className={
-              isPlayingHeroInline || assignedUserVideo.mediaKind === "model3d"
-                ? "relative w-full max-w-[860px] mx-auto bg-black overflow-hidden"
-                : "relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-black overflow-hidden"
-            }
-          >
+          {/* 860x496 Ultra-Wide Studio Stage Supporting Real Videos, AI Films & Interactive 3D (.3DS) — Locked height (0px jump on play/pause!) */}
+          <div className="relative w-full max-w-[860px] mx-auto bg-black overflow-hidden">
             {assignedUserVideo.mediaKind === "model3d" && assignedUserVideo.preset3dId ? (
               <div className="bg-zinc-950 p-2">
                 <ConnectLnVideoTo3DStudio
@@ -972,7 +966,7 @@ export function ConnectInVideoWheel({
                   sourceVideoSubtitle={assignedUserVideo.summary}
                 />
               </div>
-            ) : isPlayingHeroInline && assignedUserVideo.mediaKind === "ai_film" && assignedUserVideo.mp4Url ? (
+            ) : assignedUserVideo.mediaKind === "ai_film" && assignedUserVideo.mp4Url ? (
               <AutoPlayInViewVideo
                 key={`wheel-ai-${assignedUserVideo.id}`}
                 slotId={`wheel-ai-film-${assignedUserVideo.id}`}
@@ -988,57 +982,32 @@ export function ConnectInVideoWheel({
                 serialPlate={assignedUserVideo.serialPlate}
                 className="w-full aspect-video bg-black object-contain block"
               />
-            ) : isPlayingHeroInline ? (
+            ) : (
               <ConnectLnStudioPlayer
                 key={`${assignedUserVideo.id}-${assignedUserVideo.youtubeId}`}
                 youtubeId={assignedUserVideo.youtubeId}
                 title={assignedUserVideo.title}
                 serialPlate={assignedUserVideo.serialPlate}
                 speaker={assignedUserVideo.speaker}
+                speakerRole={assignedUserVideo.speakerTitle}
+                posterImageUrl={assignedUserVideo.thumbnailUrl}
+                description={assignedUserVideo.summary}
+                takeaways={assignedUserVideo.takeaways}
                 durationLabel={assignedUserVideo.duration || ""}
                 initialMuted={false}
                 playerId={wheelHeroPlayerIdRef.current}
-                onExclusiveStop={() => setIsPlayingHeroInline(false)}
-                className="h-full w-full"
-              />
-            ) : (
-              <div
-                onClick={() => {
+                isExternallyPaused={!isPlayingHeroInline}
+                onRequestExternalPlay={() => {
                   setActiveVideo(null)
                   setHeroStartedByScroll(false)
+                  heroUserManuallyStoppedRef.current = false
+                  notifyManualVideoOverride(wheelHeroPlayerIdRef.current, heroStageRef.current)
                   notifyExclusiveVideoPlay(wheelHeroPlayerIdRef.current)
                   setIsPlayingHeroInline(true)
                 }}
-                className="relative h-full w-full cursor-pointer group overflow-hidden"
-              >
-                <img
-                  src={assignedUserVideo.thumbnailUrl || `https://i.ytimg.com/vi/${assignedUserVideo.youtubeId}/hqdefault.jpg`}
-                  alt={assignedUserVideo.title}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/30" />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-[#0A66C2]/95 text-white shadow-2xl ring-4 ring-white/30 transition-transform duration-200 group-hover:scale-110">
-                    <Play className="h-7 w-7 sm:h-8 sm:w-8 fill-current ml-1" />
-                  </div>
-                </div>
-                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 flex items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className="inline-block rounded bg-amber-500 text-zinc-950 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                      {shortProfLabel} Masterclass Video
-                    </span>
-                    <h3 className="text-sm sm:text-base font-extrabold text-white leading-snug line-clamp-2">
-                      {assignedUserVideo.title}
-                    </h3>
-                    <p className="text-[11px] text-zinc-300 line-clamp-1 mt-0.5">
-                      {assignedUserVideo.speaker} · {assignedUserVideo.speakerTitle}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded bg-black/85 px-2.5 py-1 font-mono text-[11px] font-bold text-white border border-white/15">
-                    ▶ Click to Play
-                  </span>
-                </div>
-              </div>
+                onExclusiveStop={() => setIsPlayingHeroInline(false)}
+                className="w-full"
+              />
             )}
           </div>
         </div>

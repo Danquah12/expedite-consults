@@ -1288,7 +1288,7 @@ export function ConnectLnStudioPlayer({
       {((effectiveProvider === "youtube" && activeYoutubeId) || (isHtml5Direct && activeDirectVideoUrl)) && (
         <div
           data-testid="connectln-studio-top-header-bar"
-          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 bg-[#0d1016] border-b border-zinc-800/80 px-2.5 sm:px-3 py-1.5 text-white"
+          className="flex flex-nowrap h-[36px] items-center justify-between gap-1.5 sm:gap-2 bg-[#0d1016] border-b border-zinc-800/80 px-2.5 sm:px-3 text-white overflow-hidden"
         >
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             {inlineVideoHistory.length > 0 && (
