@@ -1,3 +1,5 @@
+import { resolveGeminiOriginalForMedia } from "./connectln-gemini-originals"
+
 /**
  * Verbatim First-Person Spoken Transcripts for ConnectLn Video Lessons
  *
@@ -308,6 +310,10 @@ export function getVerbatimSpokenSegmentsForVideo(
   description: string,
   takeaways: string[]
 ): string[] {
+  const geminiMatch = resolveGeminiOriginalForMedia({ youtubeId, title })
+  if (geminiMatch && geminiMatch.transcriptSegments.length > 0) {
+    return geminiMatch.transcriptSegments.map((seg) => `[${seg.timestamp}] ${seg.text}`)
+  }
   if (youtubeId && VERBATIM_VIDEO_TRANSCRIPTS_BY_ID[youtubeId]) {
     return VERBATIM_VIDEO_TRANSCRIPTS_BY_ID[youtubeId].map(
       (seg) => `[${seg.timestamp}] ${seg.text}`

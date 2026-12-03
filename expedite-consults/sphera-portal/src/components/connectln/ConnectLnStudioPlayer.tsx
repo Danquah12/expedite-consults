@@ -25,6 +25,7 @@ import {
   extractPlayableYoutubeId,
   type StagedConnectLnVideo,
 } from "@/lib/connectln-video-stage"
+import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
 
 export const CONNECTLN_VIDEO_PLAY_EVENT = "connectln:exclusive-video-play"
 
@@ -295,16 +296,19 @@ export function ConnectLnStudioPlayer({
     setInlineVideoHistory([])
   }, [youtubeId, directVideoUrl, embedUrl, title])
 
-  const activeYoutubeId = inlineVideoOverride ? inlineVideoOverride.youtubeId || "" : youtubeId
-  const activeDirectVideoUrl = inlineVideoOverride ? inlineVideoOverride.directVideoUrl : directVideoUrl
-  const activeEmbedUrl = inlineVideoOverride ? inlineVideoOverride.embedUrl : embedUrl
+  const rawYoutubeId = inlineVideoOverride ? inlineVideoOverride.youtubeId || "" : youtubeId
+  const rawDirectVideoUrl = inlineVideoOverride ? inlineVideoOverride.directVideoUrl : directVideoUrl
+  const geminiOriginal = !rawDirectVideoUrl ? resolveGeminiOriginalForYoutubeId(rawYoutubeId) : null
+  const activeYoutubeId = geminiOriginal ? "" : rawYoutubeId
+  const activeDirectVideoUrl = geminiOriginal ? geminiOriginal.mp4Url : rawDirectVideoUrl
+  const activeEmbedUrl = geminiOriginal ? undefined : (inlineVideoOverride ? inlineVideoOverride.embedUrl : embedUrl)
   const activeSourceVideoUrl = inlineVideoOverride ? undefined : sourceVideoUrl
   const activeTitle = inlineVideoOverride?.title || title
   const activeSpeaker = inlineVideoOverride?.speaker || speaker
   const activeSpeakerRole = inlineVideoOverride?.speakerRole || speakerRole
   const activeSerialPlate = inlineVideoOverride?.serialPlate || serialPlate
-  const activePosterImageUrl = inlineVideoOverride?.thumbnailUrl || posterImageUrl
-  const activeDurationLabel = inlineVideoOverride?.durationLabel || durationLabel
+  const activePosterImageUrl = geminiOriginal?.posterUrl || inlineVideoOverride?.thumbnailUrl || posterImageUrl
+  const activeDurationLabel = geminiOriginal?.durationLabel || inlineVideoOverride?.durationLabel || durationLabel
   const activeDescription = inlineVideoOverride?.description || description
   const activeTakeaways = inlineVideoOverride?.takeaways || takeaways
   const activeSourceLangRaw = inlineVideoOverride?.sourceLanguage || sourceLanguage
@@ -1281,7 +1285,7 @@ export function ConnectLnStudioPlayer({
       className={`flex flex-col w-full bg-black overflow-hidden ${className}`}
     >
       {/* Dedicated Cinema Top Bar Positioned Cleanly ABOVE the Video Canvas (Always mounted for 0px layout shift) */}
-      {effectiveProvider === "youtube" && activeYoutubeId && (
+      {((effectiveProvider === "youtube" && activeYoutubeId) || (isHtml5Direct && activeDirectVideoUrl)) && (
         <div
           data-testid="connectln-studio-top-header-bar"
           className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 bg-[#0d1016] border-b border-zinc-800/80 px-2.5 sm:px-3 py-1.5 text-white"
@@ -1430,6 +1434,7 @@ export function ConnectLnStudioPlayer({
             poster={resolvedPoster}
             controls
             playsInline
+            loop={Boolean(geminiOriginal)}
             preload="metadata"
             autoPlay={effectiveAutoPlay}
             muted={initialMuted || shouldMuteForTranslation()}
@@ -1840,7 +1845,7 @@ export function ConnectLnStudioPlayer({
       <NoctisVideoInterpreterPopup
         playerId={effectivePlayerId}
         dockedBelow={true}
-        youtubeId={activeYoutubeId || undefined}
+        youtubeId={activeYoutubeId || geminiOriginal?.youtubeId || undefined}
         title={activeTitle}
         speaker={activeSpeaker}
         speakerRole={activeSpeakerRole}

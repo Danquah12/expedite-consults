@@ -6,6 +6,7 @@ import { resolveUserProfilePicture, isDefaultPlaceholderAvatar, generatePersonal
 import { buildSharePreviewUrl, useSharePic } from "@/lib/connectin-share"
 import { ConnectLnStudioPlayer, CONNECTLN_VIDEO_PLAY_EVENT, notifyExclusiveVideoPlay } from "./ConnectLnStudioPlayer"
 import { NoctisVideoInterpreterPopup } from "./NoctisVideoInterpreterPopup"
+import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
 import {
   useAutoplayVideosPref,
   registerViewportVideoSlot,
@@ -322,7 +323,9 @@ export function VideoShareBanner({
     subtitle: serialPlate || "",
   })
 
+  const geminiOriginal = resolveGeminiOriginalForYoutubeId(resolvedYtId)
   const resolvedThumb =
+    geminiOriginal?.posterUrl ||
     thumbnailUrl ||
     (resolvedYtId ? `https://i.ytimg.com/vi/${resolvedYtId}/hqdefault.jpg` : null)
 

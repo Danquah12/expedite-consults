@@ -98,7 +98,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Trades & Craftsmanship",
     enclaveId: "trades_construction",
     professionId: "lineman",
-    thumbnailUrl: "https://i.ytimg.com/vi/Tsok2MiPtHY/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/lineman-highvoltage-gemini-poster.jpg",
     summary: "Rigorous standards of the union electrical lineman apprenticeship: climbing certification, hot-stick training, substation safety, and storm restoration.",
     takeaways: [
       "Minimum 7,000 on-the-job training hours required for Journeyman ticket",
@@ -119,7 +119,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Trades & Craftsmanship",
     enclaveId: "trades_construction",
     professionId: "electrician",
-    thumbnailUrl: "https://i.ytimg.com/vi/gDozp7t7A0Y/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/electrician-panel-upgrade-gemini-poster.jpg",
     summary: "Step-by-step master electrician walkthrough of upgrading aging 100A panels to 200A/400A with whole-home surge suppression and EV charger capacity.",
     takeaways: [
       "Proper grounding electrode system (GES) bonding per NEC Article 250",
@@ -140,7 +140,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Trades & Craftsmanship",
     enclaveId: "trades_construction",
     professionId: "carpenter",
-    thumbnailUrl: "https://i.ytimg.com/vi/s84MJ7b1GNo/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/carpenter-joinery-gemini-poster.jpg",
     summary: "Precision mortise and tenon timber framing, laser layout techniques for plumb shear walls, and custom architectural finish millwork.",
     takeaways: [
       "Tension and compression joint engineering in timber truss construction",
@@ -161,7 +161,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Trades & Craftsmanship",
     enclaveId: "trades_construction",
     professionId: "pipefitter_welder",
-    thumbnailUrl: "https://i.ytimg.com/vi/8lg5_PEVMso/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/welder-6g-pipe-gemini-poster.jpg",
     summary: "Mastering the 6G inclined pipe test with GTAW (TIG) root pass and SMAW (stick) fill and cap, passing 100% radiographic x-ray inspection.",
     takeaways: [
       "Feathering tack welds and managing keyhole penetration on schedule 80 pipe",
@@ -182,7 +182,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Trades & Craftsmanship",
     enclaveId: "trades_construction",
     professionId: "hvac_technician",
-    thumbnailUrl: "https://i.ytimg.com/vi/DQrtax63_gI/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/hvac-chiller-diagnostics-gemini-poster.jpg",
     summary: "Reading complex MEP mechanical schematics, troubleshooting variable refrigerant flow (VRF) circuits, and EPA 608 universal compliance.",
     takeaways: [
       "Psychrometric chart analysis for commercial enthalpy optimization",
@@ -203,7 +203,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Trades & Craftsmanship",
     enclaveId: "trades_construction",
     professionId: "solar_installer",
-    thumbnailUrl: "https://i.ytimg.com/vi/gZT9y0Ougao/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/solar-pv-grid-gemini-poster.jpg",
     summary: "Connecting multi-megawatt string inverters, rapid shutdown compliance, utility interconnect studies, and battery energy storage system (BESS) integration.",
     takeaways: [
       "NEC 690 and 705 grid-tied interconnect protection protocols",
@@ -311,7 +311,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Physicians & Surgeons",
     enclaveId: "healthcare_medicine",
     professionId: "physician",
-    thumbnailUrl: "https://i.ytimg.com/vi/6Ixvw0PpE6s/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/physician-pocus-gemini-poster.jpg",
     summary: "Evidence-based inpatient and emergency medicine masterclass: RUSH exam point-of-care ultrasound (POCUS) for undifferentiated shock, Hour-1 Surviving Sepsis Campaign resuscitation, and multidisciplinary PharmD/RN rounding.",
     takeaways: [
       "Rapid Ultrasound for Shock and Hypotension (RUSH) cardiac, IVC, and eFAST windows",
@@ -418,7 +418,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Cybersecurity & Infosec",
     enclaveId: "tech_cybersecurity",
     professionId: "red_team_operator",
-    thumbnailUrl: "https://i.ytimg.com/vi/tRCvagjqx3c/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/cyber-ad-defense-gemini-poster.jpg",
     summary: "Deep dive into Kerberoasting, AS-REP roasting, BloodHound graph analysis, and defensive Tiered Administrative Model isolation in enterprise enclaves.",
     takeaways: [
       "Enforcing AES-256 Kerberos ticket encryption and 25+ character service account passwords",

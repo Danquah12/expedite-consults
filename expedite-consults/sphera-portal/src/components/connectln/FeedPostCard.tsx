@@ -52,6 +52,7 @@ import { VideoShareBanner } from "./VideoShareBanner"
 import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
 import { ConnectLnVideoTo3DStudio, matchProfession3DPresetId } from "./ConnectLnVideoTo3DStudio"
 import { AutoPlayInViewVideo } from "./AutoPlayInViewVideo"
+import { resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
 import {
   loadMembers,
   sendSharedItemToConnectLnMember,
@@ -1696,73 +1697,97 @@ export function FeedPostCard({
               sourceVideoUrl={post.media.url}
               onSwitchTo2DVideo={() => setVideo3DMode(false)}
             />
-          ) : !post.media.youtubeId && post.media.url && (/\.mp4(\?|$)/i.test(post.media.url) || /^blob:/i.test(post.media.url)) ? (
-            <div data-testid={`kling-native-video-player-${post.id}`} className="w-full bg-black">
-              <AutoPlayInViewVideo
-                src={/^blob:/i.test(post.media.url) ? "/videos/connectln-professions/cyber-architect-kling.mp4?v=2" : post.media.url}
-                poster={/^blob:/i.test(post.media.url) ? "/videos/connectln-professions/cyber-architect-kling-poster.jpg" : post.media.thumbnailUrl}
-                slotId={`feed-ai-video-${post.id}`}
-                testId={`ai-autoplay-video-${post.id}`}
-                showStudioControls={true}
-                title={/^video\d+/i.test(post.media.title || "") ? "Zero-Trust Cybersecurity & Enterprise Briefing" : (post.media.title || "ConnectLn AI Profession Film")}
-                speaker={resolvedAuthorName}
-                speakerRole={resolvedAuthorHeadline}
-                description={post.media.description || post.content}
-                takeaways={post.media.takeaways}
-                serialPlate={post.media.serialPlate || "CLN-AI"}
-                className="w-full aspect-video object-cover bg-black block"
-              />
-              {(post.media.description || (post.media.takeaways && post.media.takeaways.length > 0)) && (
-                <div className="px-4 py-3 bg-[#080C15] text-slate-200 border-t border-white/10 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-white">
-                      {post.media.description || post.media.title}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        data-testid={`home-video-ask-noctis-${post.id}`}
-                        onClick={() => setShowNoctisVideoHelper((prev) => !prev)}
-                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500/20 to-indigo-500/20 hover:from-sky-500/30 hover:to-indigo-500/30 border border-sky-400/45 px-2.5 py-0.5 text-[10px] font-bold text-sky-200 transition cursor-pointer"
-                      >
-                        <Sparkles className="h-3 w-3 text-sky-300" />
-                        <span>{showNoctisVideoHelper ? "Hide Noctis" : "Ask Noctis"}</span>
-                      </button>
-                      <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2.5 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
-                        KLING 4.0 · HD AUDIO
+          ) : (() => {
+            const geminiOriginal = resolveGeminiOriginalForMedia({
+              youtubeId: post.media.youtubeId,
+              url: post.media.url,
+              title: post.media.title,
+            })
+            const isDirectMp4OrBlob =
+              Boolean(geminiOriginal) ||
+              (!post.media.youtubeId &&
+                Boolean(post.media.url) &&
+                (/\.mp4(\?|$)/i.test(post.media.url) || /^blob:/i.test(post.media.url)))
+            if (!isDirectMp4OrBlob) return null
+            const resolvedMp4Src = geminiOriginal
+              ? geminiOriginal.mp4Url
+              : /^blob:/i.test(post.media.url)
+                ? "/videos/connectln-professions/cyber-architect-kling.mp4?v=2"
+                : post.media.url
+            const resolvedMp4Poster = geminiOriginal
+              ? geminiOriginal.posterUrl
+              : /^blob:/i.test(post.media.url)
+                ? "/videos/connectln-professions/cyber-architect-kling-poster.jpg"
+                : post.media.thumbnailUrl
+            const resolvedModelBadge = geminiOriginal ? geminiOriginal.modelBadge : "KLING 4.0 · HD AUDIO"
+            return (
+              <div data-testid={`kling-native-video-player-${post.id}`} className="w-full bg-black">
+                <AutoPlayInViewVideo
+                  src={resolvedMp4Src}
+                  poster={resolvedMp4Poster}
+                  slotId={`feed-ai-video-${post.id}`}
+                  testId={`ai-autoplay-video-${post.id}`}
+                  showStudioControls={true}
+                  title={/^video\d+/i.test(post.media.title || "") ? "Zero-Trust Cybersecurity & Enterprise Briefing" : (post.media.title || geminiOriginal?.title || "ConnectLn AI Profession Film")}
+                  speaker={resolvedAuthorName}
+                  speakerRole={resolvedAuthorHeadline}
+                  description={post.media.description || post.content}
+                  takeaways={post.media.takeaways}
+                  serialPlate={post.media.serialPlate || (geminiOriginal ? "CLN-GEMINI" : "CLN-AI")}
+                  className="w-full aspect-video object-cover bg-black block"
+                />
+                {(post.media.description || (post.media.takeaways && post.media.takeaways.length > 0)) && (
+                  <div className="px-4 py-3 bg-[#080C15] text-slate-200 border-t border-white/10 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-white">
+                        {post.media.description || post.media.title}
                       </span>
-                    </div>
-                  </div>
-                  {showNoctisVideoHelper && (
-                    <NoctisVideoHelperPanel
-                      variant="dark"
-                      context={{
-                        surface: "home_video",
-                        videoTitle: post.media.title || post.media.description || "ConnectLn Field Video",
-                        professionOrTopic: resolvedAuthorHeadline || post.professionId || "Skilled Profession",
-                        specSummary: post.media.takeaways?.[0],
-                      }}
-                    />
-                  )}
-                  {post.media.takeaways && post.media.takeaways.length > 0 && (
-                    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-1.5">
-                      <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
-                        Comprehensive Field Breakdown &amp; Standards
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          data-testid={`home-video-ask-noctis-${post.id}`}
+                          onClick={() => setShowNoctisVideoHelper((prev) => !prev)}
+                          className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500/20 to-indigo-500/20 hover:from-sky-500/30 hover:to-indigo-500/30 border border-sky-400/45 px-2.5 py-0.5 text-[10px] font-bold text-sky-200 transition cursor-pointer"
+                        >
+                          <Sparkles className="h-3 w-3 text-sky-300" />
+                          <span>{showNoctisVideoHelper ? "Hide Noctis" : "Ask Noctis"}</span>
+                        </button>
+                        <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2.5 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
+                          {resolvedModelBadge}
+                        </span>
                       </div>
-                      <ul className="space-y-1.5 text-[11.5px] leading-relaxed text-slate-200">
-                        {post.media.takeaways.map((point, idx) => (
-                          <li key={`kling_pt_${post.id}_${idx}`} className="flex items-start gap-2">
-                            <span className="text-sky-400 font-black mt-0.5 shrink-0">▸</span>
-                            <span>{point}</span>
-                          </li>
-                        ))}
-                      </ul>
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
+                    {showNoctisVideoHelper && (
+                      <NoctisVideoHelperPanel
+                        variant="dark"
+                        context={{
+                          surface: "home_video",
+                          videoTitle: post.media.title || post.media.description || "ConnectLn Field Video",
+                          professionOrTopic: resolvedAuthorHeadline || post.professionId || "Skilled Profession",
+                          specSummary: post.media.takeaways?.[0],
+                        }}
+                      />
+                    )}
+                    {post.media.takeaways && post.media.takeaways.length > 0 && (
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-1.5">
+                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+                          Comprehensive Field Breakdown &amp; Standards
+                        </div>
+                        <ul className="space-y-1.5 text-[11.5px] leading-relaxed text-slate-200">
+                          {post.media.takeaways.map((point, idx) => (
+                            <li key={`kling_pt_${post.id}_${idx}`} className="flex items-start gap-2">
+                              <span className="text-sky-400 font-black mt-0.5 shrink-0">▸</span>
+                              <span>{point}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })() || (
             <VideoShareBanner
               avatarUrl={resolvedPostAuthorPic}
               userAvatar={resolvedPostAuthorPic}

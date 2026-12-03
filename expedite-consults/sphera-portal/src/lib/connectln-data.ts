@@ -592,9 +592,9 @@ export const initialPosts: Post[] = [
     hashtags: ['#Carpentry', '#TimberFraming', '#Woodworking', '#FinishJoinery', '#ConnectLn'],
     media: {
       type: 'video',
-      url: 'https://www.youtube.com/watch?v=s84MJ7b1GNo',
+      url: '/videos/connectln-gemini/carpenter-joinery-gemini.mp4',
       youtubeId: 's84MJ7b1GNo',
-      thumbnailUrl: 'https://i.ytimg.com/vi/s84MJ7b1GNo/hqdefault.jpg',
+      thumbnailUrl: '/videos/connectln-gemini/carpenter-joinery-gemini-poster.jpg',
       title: 'Master Carpenter Joinery & Heavy Timber Framing',
       description: 'Craftsman Timber & Joinery · Home Profession Spotlight',
       duration: '4:48',
