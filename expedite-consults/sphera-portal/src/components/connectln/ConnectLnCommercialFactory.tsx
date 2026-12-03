@@ -489,22 +489,39 @@ export function ConnectLnCommercialFactory({
     []
   )
 
-  // Keep static frame preview updated when editing scenes while paused
+  // Render static frame once on edit while paused (0% idle CPU — no setInterval!)
   useEffect(() => {
     if (isPlaying || activeMode !== "builder") return
     const scene = project.scenes[selectedSceneIdx] || project.scenes[0]
     const asset = KLING_BROLL_LIBRARY.find((b) => b.id === scene.brollId) || KLING_BROLL_LIBRARY[0]
     const vid = hiddenVideoRef.current
-    if (vid && vid.getAttribute("data-src") !== asset.videoUrl) {
-      vid.setAttribute("data-src", asset.videoUrl)
-      vid.src = asset.videoUrl
-      vid.load()
-      vid.play().catch(() => {})
-    }
-    const timer = window.setInterval(() => {
+    const paintOnce = () => {
       renderFrameToCanvas(scene, selectedSceneIdx, scene.durationSec * 0.45, selectedSceneIdx * 5 + 2, project)
-    }, 120)
-    return () => window.clearInterval(timer)
+    }
+    const handleLoaded = () => {
+      paintOnce()
+      if (vid && !isPlaying) {
+        try { vid.pause() } catch {}
+      }
+    }
+    if (vid) {
+      vid.addEventListener("loadeddata", handleLoaded)
+      if (vid.getAttribute("data-src") !== asset.videoUrl) {
+        vid.setAttribute("data-src", asset.videoUrl)
+        vid.src = asset.videoUrl
+        vid.load()
+      } else {
+        paintOnce()
+        if (!vid.paused) {
+          try { vid.pause() } catch {}
+        }
+      }
+    } else {
+      paintOnce()
+    }
+    return () => {
+      if (vid) vid.removeEventListener("loadeddata", handleLoaded)
+    }
   }, [isPlaying, activeMode, project, selectedSceneIdx, renderFrameToCanvas])
 
   const stopPlayback = useCallback(() => {
@@ -588,10 +605,15 @@ export function ConnectLnCommercialFactory({
       const startMs = performance.now()
       let lastSpokenIdx = -1
       let loadedBrollId = ""
+      let lastUiUpdateMs = 0
+      let lastDrawMs = 0
 
       const tick = (nowMs: number) => {
         const elapsedSec = (nowMs - startMs) / 1000
-        setPlayheadSec(elapsedSec)
+        if (nowMs - lastUiUpdateMs >= 450) {
+          lastUiUpdateMs = nowMs
+          setPlayheadSec(elapsedSec)
+        }
 
         // Find active scene
         let acc = 0
@@ -623,7 +645,10 @@ export function ConnectLnCommercialFactory({
           hiddenVideoRef.current.play().catch(() => {})
         }
 
-        renderFrameToCanvas(activeScene, activeIdx, sceneElapsed, elapsedSec, project)
+        if (nowMs - lastDrawMs >= 32) {
+          lastDrawMs = nowMs
+          renderFrameToCanvas(activeScene, activeIdx, sceneElapsed, elapsedSec, project)
+        }
 
         if (elapsedSec >= totalDurationSec) {
           if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {

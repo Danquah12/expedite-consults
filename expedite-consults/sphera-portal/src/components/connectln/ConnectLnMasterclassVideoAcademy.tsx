@@ -131,9 +131,11 @@ export function ConnectLnMasterclassVideoAcademy({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const brollVideoRef = useRef<HTMLVideoElement | null>(null)
   const humanAudioRef = useRef<HTMLAudioElement | null>(null)
-  const prefetchAudioRef = useRef<HTMLAudioElement | null>(null)
+  const audioBlobCacheRef = useRef<Map<string, string>>(new Map())
   const rafRef = useRef<number | null>(null)
   const lastFrameMsRef = useRef<number>(0)
+  const lastDrawMsRef = useRef<number>(0)
+  const stepElapsedRef = useRef<number>(0)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const recordedChunksRef = useRef<Blob[]>([])
   const spokenKeyRef = useRef<string>("")
@@ -183,20 +185,20 @@ export function ConnectLnMasterclassVideoAcademy({
   const activeStep: MasterclassTeachingStep =
     activeModule.steps[activeStepIdx] || activeModule.steps[0]
 
-  const { courseElapsedSec, courseTotalSec } = useMemo(() => {
+  const { baseCourseElapsedSec, courseTotalSec } = useMemo(() => {
     let total = 0
-    let elapsed = 0
+    let baseElapsed = 0
     activeCourse.modules.forEach((m, mi) => {
       m.steps.forEach((st, si) => {
         total += st.durationSec
-        if (mi < activeModuleIdx) elapsed += st.durationSec
-        else if (mi === activeModuleIdx && si < activeStepIdx) elapsed += st.durationSec
-        else if (mi === activeModuleIdx && si === activeStepIdx)
-          elapsed += Math.min(st.durationSec, stepElapsedSec)
+        if (mi < activeModuleIdx) baseElapsed += st.durationSec
+        else if (mi === activeModuleIdx && si < activeStepIdx) baseElapsed += st.durationSec
       })
     })
-    return { courseElapsedSec: elapsed, courseTotalSec: Math.max(1, total) }
-  }, [activeCourse, activeModuleIdx, activeStepIdx, stepElapsedSec])
+    return { baseCourseElapsedSec: baseElapsed, courseTotalSec: Math.max(1, total) }
+  }, [activeCourse, activeModuleIdx, activeStepIdx])
+
+  const courseElapsedSec = baseCourseElapsedSec + Math.min(activeStep.durationSec, stepElapsedSec)
 
   const filteredCourses = useMemo(() => {
     if (selectedCategory === "All") return PROFESSION_MASTERCLASS_COURSES
@@ -232,6 +234,29 @@ export function ConnectLnMasterclassVideoAcademy({
     []
   )
 
+  const prefetchHumanVoiceBlob = useCallback(
+    async (step: MasterclassTeachingStep, instructorName: string): Promise<string> => {
+      const url = buildHumanVoiceUrl(step, instructorName)
+      const cached = audioBlobCacheRef.current.get(url)
+      if (cached) return cached
+      try {
+        const res = await fetch(url)
+        if (res.ok) {
+          const blob = await res.blob()
+          if (blob.size > 500) {
+            const objUrl = URL.createObjectURL(blob)
+            audioBlobCacheRef.current.set(url, objUrl)
+            return objUrl
+          }
+        }
+      } catch {
+        // fallback to direct streaming URL
+      }
+      return url
+    },
+    [buildHumanVoiceUrl]
+  )
+
   const speakSingleInstructorStep = useCallback(
     (
       step: MasterclassTeachingStep,
@@ -239,7 +264,6 @@ export function ConnectLnMasterclassVideoAcademy({
       nextStep?: MasterclassTeachingStep | null
     ) => {
       if (!voiceEnabled || typeof window === "undefined") return
-      // Cancel any residual browser speech synthesis so ONLY our studio human actor speaks
       if ("speechSynthesis" in window) {
         try {
           window.speechSynthesis.cancel()
@@ -247,26 +271,29 @@ export function ConnectLnMasterclassVideoAcademy({
       }
       const audioEl = humanAudioRef.current
       if (!audioEl) return
-      const url = buildHumanVoiceUrl(step, instructorName)
-      try {
-        audioEl.pause()
-        audioEl.src = url
-        audioEl.playbackRate = Math.min(1.5, Math.max(0.75, playbackSpeed))
-        audioEl.volume = 1.0
-        audioEl.currentTime = 0
-        audioEl.play().catch(() => {})
-      } catch {
-        // ignore autoplay restrictions
-      }
-      // Pre-warm next step's studio human voice audio cleanly in background
-      if (nextStep && prefetchAudioRef.current) {
+      const directUrl = buildHumanVoiceUrl(step, instructorName)
+      const cachedObjUrl = audioBlobCacheRef.current.get(directUrl)
+      const startAudio = (srcToPlay: string) => {
         try {
-          prefetchAudioRef.current.src = buildHumanVoiceUrl(nextStep, instructorName)
-          prefetchAudioRef.current.load()
+          audioEl.pause()
+          audioEl.src = srcToPlay
+          audioEl.playbackRate = Math.min(1.5, Math.max(0.75, playbackSpeed))
+          audioEl.volume = 1.0
+          audioEl.currentTime = 0
+          audioEl.play().catch(() => {})
         } catch {}
       }
+      if (cachedObjUrl) {
+        startAudio(cachedObjUrl)
+      } else {
+        startAudio(directUrl)
+        prefetchHumanVoiceBlob(step, instructorName).catch(() => {})
+      }
+      if (nextStep) {
+        prefetchHumanVoiceBlob(nextStep, instructorName).catch(() => {})
+      }
     },
-    [voiceEnabled, playbackSpeed, buildHumanVoiceUrl]
+    [voiceEnabled, playbackSpeed, buildHumanVoiceUrl, prefetchHumanVoiceBlob]
   )
 
   // Clean, cinematic, ZERO-COLLISION 16:9 canvas frame renderer
@@ -446,26 +473,45 @@ export function ConnectLnMasterclassVideoAcademy({
     []
   )
 
-  // Sync Kling B-roll source when in full classroom mode
+  // Sync Kling B-roll source when in full classroom mode (pause while idle so 0% background CPU!)
   useEffect(() => {
     if (compactShelf) return
     const vid = brollVideoRef.current
     if (!vid) return
+    const drawPausedOnce = () => {
+      drawFrame(
+        activeCourse,
+        activeModule,
+        activeStep,
+        stepElapsedRef.current,
+        baseCourseElapsedSec + stepElapsedRef.current,
+        courseTotalSec
+      )
+    }
+    const handleLoaded = () => {
+      drawPausedOnce()
+      if (!isPlaying) {
+        try { vid.pause() } catch {}
+      }
+    }
+    vid.addEventListener("loadeddata", handleLoaded)
+    vid.addEventListener("seeked", drawPausedOnce)
     if (vid.getAttribute("data-src") !== activeCourse.brollVideoUrl) {
       vid.setAttribute("data-src", activeCourse.brollVideoUrl)
       vid.src = activeCourse.brollVideoUrl
       vid.load()
-      vid.play().catch(() => {})
+    } else {
+      drawPausedOnce()
+      if (!isPlaying && !vid.paused) {
+        try { vid.pause() } catch {}
+      }
     }
-  }, [compactShelf, activeCourse.brollVideoUrl])
-
-  // Keep static frame crisp while paused
-  useEffect(() => {
-    if (compactShelf || isPlaying || playerMode !== "masterclass") return
-    const timer = window.setInterval(() => {
-      drawFrame(activeCourse, activeModule, activeStep, stepElapsedSec, courseElapsedSec, courseTotalSec)
-    }, 180)
-    return () => window.clearInterval(timer)
+    // Pre-warm current step's studio human voice MP3 in background for instant 0ms start on Play
+    prefetchHumanVoiceBlob(activeStep, activeCourse.instructorName).catch(() => {})
+    return () => {
+      vid.removeEventListener("loadeddata", handleLoaded)
+      vid.removeEventListener("seeked", drawPausedOnce)
+    }
   }, [
     compactShelf,
     isPlaying,
@@ -473,10 +519,10 @@ export function ConnectLnMasterclassVideoAcademy({
     activeCourse,
     activeModule,
     activeStep,
-    stepElapsedSec,
-    courseElapsedSec,
+    baseCourseElapsedSec,
     courseTotalSec,
     drawFrame,
+    prefetchHumanVoiceBlob,
   ])
 
   const stopPlayback = useCallback(() => {
@@ -544,43 +590,66 @@ export function ConnectLnMasterclassVideoAcademy({
     speakSingleInstructorStep,
   ])
 
+  // Zero-lag 30fps Canvas loop — mutates ref directly and updates React UI clock only 1x/sec!
   useEffect(() => {
     if (compactShelf || !isPlaying || playerMode !== "masterclass") return
     lastFrameMsRef.current = performance.now()
+    lastDrawMsRef.current = 0
+    let lastReportedSec = Math.floor(stepElapsedRef.current)
     if (brollVideoRef.current) brollVideoRef.current.play().catch(() => {})
 
     const tick = (nowMs: number) => {
       const dt = Math.min(0.25, (nowMs - lastFrameMsRef.current) / 1000) * playbackSpeed
       lastFrameMsRef.current = nowMs
-      setStepElapsedSec((prev) => {
-        const next = prev + dt
-        if (next >= activeStep.durationSec) {
-          if (activeStepIdx < activeModule.steps.length - 1) {
-            setActiveStepIdx((s) => s + 1)
-          } else {
-            if (!completedModuleIds.includes(activeModule.id)) {
-              saveCompletedModules([...completedModuleIds, activeModule.id])
-            }
-            if (isRecordingModule) {
-              stopPlayback()
-              return 0
-            }
-            if (activeModuleIdx < activeCourse.modules.length - 1) {
-              setActiveModuleIdx((m) => m + 1)
-              setActiveStepIdx(0)
-              setSelectedQuizChoice(null)
-              setQuizSubmitted(false)
-            } else {
-              stopPlayback()
-            }
+      const next = stepElapsedRef.current + dt
+
+      if (next >= activeStep.durationSec) {
+        stepElapsedRef.current = 0
+        setStepElapsedSec(0)
+        if (activeStepIdx < activeModule.steps.length - 1) {
+          setActiveStepIdx((s) => s + 1)
+        } else {
+          if (!completedModuleIds.includes(activeModule.id)) {
+            saveCompletedModules([...completedModuleIds, activeModule.id])
           }
-          return 0
+          if (isRecordingModule) {
+            stopPlayback()
+            return
+          }
+          if (activeModuleIdx < activeCourse.modules.length - 1) {
+            setActiveModuleIdx((m) => m + 1)
+            setActiveStepIdx(0)
+            setSelectedQuizChoice(null)
+            setQuizSubmitted(false)
+          } else {
+            stopPlayback()
+          }
         }
-        return next
-      })
-      drawFrame(activeCourse, activeModule, activeStep, stepElapsedSec, courseElapsedSec, courseTotalSec)
+        return
+      }
+
+      stepElapsedRef.current = next
+      const wholeSec = Math.floor(next)
+      if (wholeSec !== lastReportedSec) {
+        lastReportedSec = wholeSec
+        setStepElapsedSec(wholeSec)
+      }
+
+      // Smooth 30fps canvas paint (32ms cadence)
+      if (nowMs - lastDrawMsRef.current >= 32) {
+        lastDrawMsRef.current = nowMs
+        drawFrame(
+          activeCourse,
+          activeModule,
+          activeStep,
+          next,
+          baseCourseElapsedSec + next,
+          courseTotalSec
+        )
+      }
       rafRef.current = requestAnimationFrame(tick)
     }
+
     rafRef.current = requestAnimationFrame(tick)
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
@@ -595,8 +664,7 @@ export function ConnectLnMasterclassVideoAcademy({
     activeStep,
     activeModuleIdx,
     activeStepIdx,
-    stepElapsedSec,
-    courseElapsedSec,
+    baseCourseElapsedSec,
     courseTotalSec,
     completedModuleIds,
     isRecordingModule,
@@ -627,6 +695,7 @@ export function ConnectLnMasterclassVideoAcademy({
     silenceOtherPageMedia()
     setPlayerMode("masterclass")
     setActiveStepIdx(0)
+    stepElapsedRef.current = 0
     setStepElapsedSec(0)
     setExportStatus(`Recording Module ${activeModule.moduleNumber} to .webm...`)
 
@@ -672,6 +741,7 @@ export function ConnectLnMasterclassVideoAcademy({
     setActiveCourseId(course.id)
     setActiveModuleIdx(0)
     setActiveStepIdx(0)
+    stepElapsedRef.current = 0
     setStepElapsedSec(0)
     setSelectedQuizChoice(null)
     setQuizSubmitted(false)
@@ -684,6 +754,7 @@ export function ConnectLnMasterclassVideoAcademy({
     stopPlayback()
     setActiveModuleIdx(modIdx)
     setActiveStepIdx(0)
+    stepElapsedRef.current = 0
     setStepElapsedSec(0)
     setSelectedQuizChoice(null)
     setQuizSubmitted(false)
@@ -705,6 +776,7 @@ export function ConnectLnMasterclassVideoAcademy({
     }
     spokenKeyRef.current = ""
     setActiveStepIdx(stepIdx)
+    stepElapsedRef.current = 0
     setStepElapsedSec(0)
   }
 
@@ -718,9 +790,11 @@ export function ConnectLnMasterclassVideoAcademy({
         const dur = activeCourse.modules[mi].steps[si].durationSec
         if (targetSec <= acc + dur) {
           spokenKeyRef.current = ""
+          const offset = Math.max(0, targetSec - acc)
           setActiveModuleIdx(mi)
           setActiveStepIdx(si)
-          setStepElapsedSec(Math.max(0, targetSec - acc))
+          stepElapsedRef.current = offset
+          setStepElapsedSec(Math.floor(offset))
           return
         }
         acc += dur
@@ -820,7 +894,6 @@ export function ConnectLnMasterclassVideoAcademy({
         className="hidden"
       />
       <audio ref={humanAudioRef} preload="auto" className="hidden" />
-      <audio ref={prefetchAudioRef} muted preload="auto" className="hidden" />
 
       {/* Clean Course Header Strip */}
       <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
