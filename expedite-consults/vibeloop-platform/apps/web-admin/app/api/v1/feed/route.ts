@@ -54,39 +54,59 @@ export async function GET(req: NextRequest) {
   if (onlyVideoId) {
     allItems = allItems.filter((it) => it.id === onlyVideoId);
   } else if (mode === 'for_you' && !q.trim()) {
-    // Surface flagship New Arrival drops (Clips 1-3) followed by our 10 brand-new 1080p VibeLoop Originals (Clips 4-13)
-    const featuredIds = [
+    // Build a balanced Social-Commerce "For You" mix:
+    // Interleave music, short movies, dance, comedy & creator entertainment with shoppable product commercials
+    // so viewers are continuously entertained while discovering products to buy on VibeLoop Market & SPHERA-BAZAAR.
+    const flagshipCommercialIds = [
       'vid-new-arrival-sphera-01',
       'vid-new-arrival-kling4-01',
       'vid-new-arrival-4scene-01',
-      'vid-vl100-01',
-      'vid-vl100-02',
-      'vid-vl100-03',
-      'vid-vl100-04',
-      'vid-vl100-05',
-      'vid-vl100-06',
-      'vid-vl100-07',
-      'vid-vl100-08',
-      'vid-vl100-09',
-      'vid-vl100-10',
     ];
-    const featuredSet = new Set(featuredIds);
-    const featured: typeof allItems = [];
-    const bazaarRaw: typeof allItems = [];
-    const rest: typeof allItems = [];
-    for (const fid of featuredIds) {
-      const found = allItems.find((it) => it.id === fid);
-      if (found) featured.push(found);
+    const headlinerEntertainmentIds = [
+      'vid-vl100-04',   // Midnight Neon Club DJ Drop (Music)
+      'vid-starter-06', // Big Buck Bunny (Short Movie / Comedy)
+      'vid-vl100-05',   // Rooftop Afrobeats Dance (Music & Dance)
+      'vid-starter-12', // Sintel (Open Short Movie)
+      'vid-vl100-06',   // Late-Night Studio Keys & Synth Jam (Music)
+      'vid-vl100-10',   // Electric Hypercar Cinematic Showcase
+      'vid-starter-01', // Afrobeats & Neon Studio Dance Challenge
+      'vid-vl100-07',   // Flaming Wok Street Noodles ASMR
+      'vid-starter-02', // Live Midnight DJ Drop & Crowd Bass
+      'vid-vl100-02',   // Cinema Drone Flight
+      'vid-starter-13', // Ankle-Breaker Basketball Crossover
+      'vid-vl100-09',   // Coastal Golden Hour Sunrise
+      'vid-starter-03', // Freestyle Street Dance Cypher
+      'vid-895',        // Short AI Story Explainer
+      'vid-vl100-01',   // Holographic AI Smart Desk Tour
+      'vid-vl100-03',   // Studio Headphones Audio Showcase
+      'vid-vl100-08',   // Artisan Espresso Pour
+      'vid-starter-04', // Street Trivia Comedy Challenge
+      'vid-starter-05', // Creator POV Comedy
+      'vid-starter-14', // Stadium Workout Energy
+      'vid-starter-15', // Game-Day Highlights
+    ];
+
+    const flagshipSet = new Set(flagshipCommercialIds);
+    const headlinerSet = new Set(headlinerEntertainmentIds);
+    const byId = new Map(allItems.map((it) => [it.id, it]));
+
+    // 1. Entertainment queue: headliners (music, short movies, dance, comedy) followed by remaining community/starter clips
+    const entertainmentQueue: typeof allItems = [];
+    for (const eid of headlinerEntertainmentIds) {
+      const found = byId.get(eid);
+      if (found) entertainmentQueue.push(found);
     }
+    const bazaarRaw: typeof allItems = [];
     for (const it of allItems) {
-      if (featuredSet.has(it.id)) continue;
+      if (flagshipSet.has(it.id)) continue;
       if (String(it.id || '').startsWith('vid-bzr-')) {
         bazaarRaw.push(it);
-      } else {
-        rest.push(it);
+      } else if (!headlinerSet.has(it.id)) {
+        entertainmentQueue.push(it);
       }
     }
-    // Round-robin interleave the 190 Bazaar product commercials across all 11 categories for rich browsing variety
+
+    // 2. Product commercial queue: 3 flagship commercials + 190 Bazaar commercials round-robin interleaved across all 11 categories
     const byCat = new Map<string, typeof allItems>();
     for (const item of bazaarRaw) {
       const catTag =
@@ -109,7 +129,29 @@ export async function GET(req: NextRequest) {
       }
       round++;
     }
-    allItems = [...featured, ...bazaarInterleaved, ...rest];
+    const commercialQueue: typeof allItems = [];
+    for (const fid of flagshipCommercialIds) {
+      const found = byId.get(fid);
+      if (found) commercialQueue.push(found);
+    }
+    commercialQueue.push(...bazaarInterleaved);
+
+    // 3. Weave Entertainment + Commercials smoothly across all 290 clips:
+    //    First 12 clips: 1 Entertainment -> 1 Commercial (high-engagement hook)
+    //    Remaining clips: 1 Entertainment -> 2 Commercials (keeps entertainment evenly mixed to the very end!)
+    const mixed: typeof allItems = [];
+    let eIdx = 0;
+    let cIdx = 0;
+    while (eIdx < entertainmentQueue.length || cIdx < commercialQueue.length) {
+      if (eIdx < entertainmentQueue.length) {
+        mixed.push(entertainmentQueue[eIdx++]);
+      }
+      const adsPerSlot = mixed.length < 12 ? 1 : 2;
+      for (let k = 0; k < adsPerSlot && cIdx < commercialQueue.length; k++) {
+        mixed.push(commercialQueue[cIdx++]);
+      }
+    }
+    allItems = mixed;
   }
 
   // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)

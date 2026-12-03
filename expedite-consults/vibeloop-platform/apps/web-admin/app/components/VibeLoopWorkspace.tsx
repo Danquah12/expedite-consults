@@ -51,6 +51,10 @@ export interface RealRetailProduct {
   companyCategory?: string;
   sellerUsername?: string;
   sellerDisplayName?: string;
+  videoId?: string;
+  videoUrl?: string;
+  videoCoverUrl?: string;
+  isLiveBazaarProduct?: boolean;
 }
 
 const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
@@ -2296,6 +2300,8 @@ export function VibeLoopCenterHubView({
   const [bazaarCompanies, setBazaarCompanies] = useState<any[]>([]);
   const [bazaarCompanyProducts, setBazaarCompanyProducts] = useState<RealRetailProduct[]>([]);
   const [sellerListings, setSellerListings] = useState<RealRetailProduct[]>([]);
+  const [newArrivalsLimit, setNewArrivalsLimit] = useState(24);
+  const [pendingMarketProductFocus, setPendingMarketProductFocus] = useState<{ productId?: string; query?: string } | null>(null);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('ALL');
   const [sellerModalOpen, setSellerModalOpen] = useState(false);
   const [sellerTitle, setSellerTitle] = useState('');
@@ -2453,27 +2459,69 @@ export function VibeLoopCenterHubView({
       .catch(() => {});
   }, []);
 
-  // Listen for global top-header product/company search triggers (`vl:market-quick-search`)
+  // Listen for global top-header product/company search triggers (`vl:market-quick-search`) + pending sessionStorage handoff from video Quick-Buy
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onQuickSearch = (ev: Event) => {
-      const detail = (ev as CustomEvent)?.detail || {};
-      if (typeof detail.query === 'string') {
+    const applyFocus = (detail: { query?: string; companyId?: string; productId?: string; productTitle?: string }) => {
+      if (typeof detail.query === 'string' && detail.query.trim()) {
         setMarketSearch(detail.query);
+        setMarketCategory('All');
         setMarketSubView('store');
       }
       if (detail.companyId) {
         setSelectedCompanyId(detail.companyId);
         setMarketSubView('store');
       }
-      if (detail.productId) {
-        setMarketSearch(detail.productTitle || detail.query || '');
+      if (detail.productId || detail.productTitle || detail.query) {
+        if (detail.productTitle || detail.query) {
+          setMarketSearch(detail.productTitle || detail.query || '');
+        }
+        setMarketCategory('All');
         setMarketSubView('store');
+        setPendingMarketProductFocus({
+          productId: detail.productId,
+          query: detail.productTitle || detail.query,
+        });
       }
+    };
+    try {
+      const raw = sessionStorage.getItem('vl_pending_market_focus');
+      if (raw) {
+        sessionStorage.removeItem('vl_pending_market_focus');
+        const parsed = JSON.parse(raw);
+        if (parsed) applyFocus(parsed);
+      }
+    } catch {}
+    const onQuickSearch = (ev: Event) => {
+      applyFocus((ev as CustomEvent)?.detail || {});
     };
     window.addEventListener('vl:market-quick-search', onQuickSearch);
     return () => window.removeEventListener('vl:market-quick-search', onQuickSearch);
   }, []);
+
+  // Auto-open the exact matched Bazaar Product Detail & Buy Panel when arriving from a product video
+  useEffect(() => {
+    if (!pendingMarketProductFocus) return;
+    const pool = [
+      ...sellerListings,
+      ...REAL_FLASH_DEAL_PRODUCTS,
+      ...REAL_PREMIUM_STUDIO_PRODUCTS,
+      ...bazaarCompanyProducts,
+    ];
+    if (pool.length === 0) return;
+    const pid = String(pendingMarketProductFocus.productId || '').toLowerCase();
+    const q = String(pendingMarketProductFocus.query || '').trim().toLowerCase();
+    const exact =
+      (pid && pool.find((p) => p.id.toLowerCase() === pid || p.sku.toLowerCase() === pid)) ||
+      (q && pool.find((p) => p.title.toLowerCase() === q || p.title.toLowerCase().includes(q)));
+    if (exact) {
+      setPdpProduct(exact);
+      setPdpMediaIdx(0);
+      setPendingMarketProductFocus(null);
+    } else if (bazaarCompanyProducts.length > 0) {
+      setPendingMarketProductFocus(null);
+    }
+  }, [pendingMarketProductFocus, bazaarCompanyProducts, sellerListings]);
   const [cartItems, setCartItems] = useState<
     Array<{
       id: string;
@@ -3838,7 +3886,7 @@ export function VibeLoopCenterHubView({
                     maxWidth: 140,
                   }}
                 >
-                  {['All', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast', 'Apparel & Merch', 'Home & Studio'].map((c) => (
+                  {['All', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Collector Vault', 'Icebox Jewelry', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((c) => (
                     <option key={c} value={c}>
                       {c === 'All' ? 'All Depts' : c}
                     </option>
@@ -4337,7 +4385,7 @@ export function VibeLoopCenterHubView({
           >
             {/* Category Pills */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              {['All', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast', 'Apparel & Merch', 'Home & Studio'].map((cat) => {
+              {['All', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((cat) => {
                 const active = marketCategory === cat;
                 return (
                   <button
@@ -4661,79 +4709,156 @@ export function VibeLoopCenterHubView({
             </div>
 
             <div>
-              <div style={{ fontSize: 16, fontWeight: 900, color: '#F8FAFC', marginBottom: 12 }}>
-                🛍️ Shop New Arrival Gear Drops ({Math.min(8, combinedPool.length)} Featured)
-              </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                  gap: 14,
-                }}
-              >
-                {combinedPool.slice(0, 8).map((item) => (
-                  <div
-                    key={`na-${item.id}`}
-                    style={{
-                      borderRadius: 16,
-                      overflow: 'hidden',
-                      background: '#161B29',
-                      border: '1px solid #262D42',
-                      display: 'flex',
-                      flexDirection: 'column',
-                    }}
-                  >
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      style={{ width: '100%', height: 170, objectFit: 'cover', cursor: 'pointer' }}
-                      onClick={() => setPdpProduct(item)}
-                    />
-                    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-                      <span style={{ fontSize: 10.5, fontWeight: 900, color: '#34D399' }}>✨ NEW ARRIVAL · {item.brand}</span>
-                      <div style={{ fontSize: 13.5, fontWeight: 800, color: '#F8FAFC', lineHeight: 1.35 }}>{item.title}</div>
-                      <div style={{ fontSize: 18, fontWeight: 900, color: '#5EEAD4', marginTop: 'auto', paddingTop: 6 }}>
-                        ${Number(item.priceUsd).toFixed(2)}
+              {(() => {
+                const liveBazaarDrops = combinedPool.filter((it) => it.isLiveBazaarProduct);
+                const dropSource = liveBazaarDrops.length > 0 ? liveBazaarDrops : combinedPool;
+                const shownDrops = dropSource.slice(0, newArrivalsLimit);
+                return (
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                      <div style={{ fontSize: 16, fontWeight: 900, color: '#F8FAFC' }}>
+                        🛍️ Shop All Synced SPHERA-BAZAAR Products ({dropSource.length} Live · Every Item Has a Video)
                       </div>
-                      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                        <button
-                          type="button"
-                          onClick={() => handleBuyNow(item, 1)}
+                      <span style={{ fontSize: 12, color: '#5EEAD4', fontWeight: 700 }}>
+                        Showing {shownDrops.length} of {dropSource.length}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                        gap: 14,
+                      }}
+                    >
+                      {shownDrops.map((item) => (
+                        <div
+                          key={`na-${item.id}`}
                           style={{
-                            flex: 1,
-                            padding: '8px 10px',
-                            borderRadius: 9,
-                            border: 'none',
-                            background: '#10B981',
-                            color: '#041E13',
-                            fontSize: 12,
-                            fontWeight: 900,
-                            cursor: 'pointer',
+                            borderRadius: 16,
+                            overflow: 'hidden',
+                            background: '#161B29',
+                            border: '1px solid #262D42',
+                            display: 'flex',
+                            flexDirection: 'column',
                           }}
                         >
-                          ⚡ Buy Now
-                        </button>
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title}
+                            loading="lazy"
+                            style={{ width: '100%', height: 170, objectFit: 'cover', cursor: 'pointer', background: '#0F172A' }}
+                            onClick={() => setPdpProduct(item)}
+                          />
+                          <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 900, color: '#34D399' }}>
+                              ✨ {item.category} · {item.brand}
+                            </span>
+                            <div
+                              onClick={() => setPdpProduct(item)}
+                              style={{ fontSize: 13.5, fontWeight: 800, color: '#F8FAFC', lineHeight: 1.35, cursor: 'pointer' }}
+                            >
+                              {item.title}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 6 }}>
+                              <div style={{ fontSize: 18, fontWeight: 900, color: '#5EEAD4' }}>
+                                ${Number(item.priceUsd).toFixed(2)}
+                              </div>
+                              {item.videoId && (
+                                <a
+                                  href={`/?v=${encodeURIComponent(item.videoId)}`}
+                                  style={{
+                                    padding: '4px 9px',
+                                    borderRadius: 8,
+                                    background: 'rgba(116, 102, 245, 0.2)',
+                                    border: '1px solid rgba(116, 102, 245, 0.55)',
+                                    color: '#C4B5FD',
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    textDecoration: 'none',
+                                  }}
+                                >
+                                  ▶ Watch Video
+                                </a>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                              <button
+                                type="button"
+                                onClick={() => handleBuyNow(item, 1)}
+                                style={{
+                                  flex: 1,
+                                  padding: '8px 10px',
+                                  borderRadius: 9,
+                                  border: 'none',
+                                  background: '#10B981',
+                                  color: '#041E13',
+                                  fontSize: 12,
+                                  fontWeight: 900,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                ⚡ Buy Now
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => addItemToCart(item, 1)}
+                                style={{
+                                  padding: '8px 10px',
+                                  borderRadius: 9,
+                                  border: '1px solid #334155',
+                                  background: '#1E2538',
+                                  color: '#F8FAFC',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                + Cart
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {shownDrops.length < dropSource.length && (
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 18 }}>
                         <button
                           type="button"
-                          onClick={() => addItemToCart(item, 1)}
+                          onClick={() => setNewArrivalsLimit((n) => n + 36)}
                           style={{
-                            padding: '8px 10px',
-                            borderRadius: 9,
-                            border: '1px solid #334155',
-                            background: '#1E2538',
-                            color: '#F8FAFC',
-                            fontSize: 12,
+                            padding: '10px 20px',
+                            borderRadius: 11,
+                            border: '1px solid #34D399',
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            color: '#5EEAD4',
+                            fontSize: 13,
                             fontWeight: 800,
                             cursor: 'pointer',
                           }}
                         >
-                          + Cart
+                          Load More Bazaar Products ({dropSource.length - shownDrops.length} remaining)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewArrivalsLimit(dropSource.length)}
+                          style={{
+                            padding: '10px 16px',
+                            borderRadius: 11,
+                            border: '1px solid #334155',
+                            background: '#161B29',
+                            color: '#CBD5E1',
+                            fontSize: 13,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Show All {dropSource.length}
                         </button>
                       </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
         ) : marketSubView === 'bazaar_live' ? (
@@ -5557,10 +5682,25 @@ export function VibeLoopCenterHubView({
           const pdpAuction = getAuctionStateForItem(pdpProduct);
           const pdpWatched = watchlistIds.includes(pdpProduct.id);
           const galleryMedia = [
-            { type: 'image' as const, label: 'Studio Front', url: pdpProduct.imageUrl },
-            { type: 'image' as const, label: 'Creator Desk Angle', url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=640&q=80' },
-            { type: 'image' as const, label: 'Broadcast Close-Up', url: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=640&q=80' },
-            { type: 'video' as const, label: '▶ Creator Video Review', url: 'https://assets.mixkit.co/videos/308/308-720.mp4' },
+            { type: 'image' as const, label: 'Product Photo', url: pdpProduct.imageUrl },
+            ...(pdpProduct.videoUrl
+              ? [{ type: 'video' as const, label: '▶ 1080p Product Commercial', url: pdpProduct.videoUrl }]
+              : [
+                  {
+                    type: 'video' as const,
+                    label: '▶ Creator Video Review',
+                    url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_308_creator_desk.mp4',
+                  },
+                ]),
+            ...(pdpProduct.videoCoverUrl
+              ? [{ type: 'image' as const, label: 'Studio Showcase Card', url: pdpProduct.videoCoverUrl }]
+              : [
+                  {
+                    type: 'image' as const,
+                    label: 'Creator Desk Angle',
+                    url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=640&q=80',
+                  },
+                ]),
           ];
           const bundlePartners = combinedPool
             .filter((x) => x.id !== pdpProduct.id)
@@ -5763,10 +5903,9 @@ export function VibeLoopCenterHubView({
                         src={galleryMedia[pdpMediaIdx].url}
                         controls
                         autoPlay
-                        muted
                         loop
                         playsInline
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
                       />
                     ) : (
                       <img

@@ -9,6 +9,7 @@ import {
 } from '@/lib/server-db';
 import { resolveEffectiveEmailProvider } from '@/lib/email-service';
 import { dispatchServerEmail } from '@/lib/email-smtp-server';
+import { BAZAAR_CATALOG_VIDEOS } from '@/lib/bazaar-catalog-videos';
 
 export const dynamic = 'force-dynamic';
 
@@ -284,6 +285,56 @@ const CATEGORY_PRODUCT_TEMPLATES: Record<
   ],
 };
 
+const BAZAAR_LIVE_CAT_MAP: Record<string, string> = {
+  tech: 'Tech & Creator Gear',
+  pantry: 'Global Pantry',
+  vitalroot: 'VitalRoot Wellness',
+  threads: 'Apparel & Merch',
+  home: 'Home & Studio',
+  arena: 'Arena & Outdoors',
+  beauty: 'Beauty & Glow',
+  books: 'Books & Media',
+  garage: 'Garage & Auto',
+  vault: 'Collector Vault',
+  icebox: 'Icebox Jewelry',
+};
+
+function buildLiveBazaarCatalogProducts() {
+  return BAZAAR_CATALOG_VIDEOS.map((bv, idx) => {
+    const priceUsd = Number(bv.priceUsd || 29.99);
+    const markupPct = 18 + (idx % 9);
+    const origUsd = Number((priceUsd * (1 + markupPct / 100)).toFixed(2));
+    const discountPct = Math.max(12, Math.round(((origUsd - priceUsd) / origUsd) * 100));
+    const mappedCategory = BAZAAR_LIVE_CAT_MAP[bv.category] || 'Tech & Creator Gear';
+    return {
+      id: bv.productId,
+      title: bv.title,
+      brand: bv.brand || 'SPHERA-BAZAAR',
+      sku: bv.productId.toUpperCase(),
+      retailer: `SPHERA-BAZAAR · ${bv.brand || 'Verified'}`,
+      retailerColor: '#059669',
+      sourceType: 'bazaar_company' as const,
+      companyId: 'SPHERA-BAZAAR',
+      companyCategory: bv.categoryLabel,
+      category: mappedCategory,
+      priceUsd,
+      origUsd,
+      discountPct,
+      coinsPrice: Math.round(priceUsd * 50),
+      rating: idx % 3 === 0 ? '5.0 ★' : '4.9 ★',
+      reviewsCount: `${64 + ((idx * 17) % 340)} verified orders`,
+      badge: `SPHERA-BAZAAR · Video #${idx + 1}`,
+      imageUrl: bv.productImageUrl || bv.coverUrl,
+      productUrl: bv.productLink || 'https://bazaar-standalone.vercel.app/?view=buyer',
+      specs: `${bv.categoryLabel} · Live Verified SPHERA-BAZAAR Product · 1080p Commercial Ready on VibeLoop`,
+      videoId: bv.id,
+      videoUrl: bv.videoUrl,
+      videoCoverUrl: bv.coverUrl,
+      isLiveBazaarProduct: true,
+    };
+  });
+}
+
 function buildBazaar55CompanyProducts() {
   return BAZAAR_55_COMPANIES.map((comp, idx) => {
     const templates = CATEGORY_PRODUCT_TEMPLATES[comp.cat] || CATEGORY_PRODUCT_TEMPLATES.A;
@@ -415,7 +466,11 @@ export async function GET() {
     };
   });
 
-  const bazaarCompanyProducts = buildBazaar55CompanyProducts();
+  const bazaarLiveProducts = buildLiveBazaarCatalogProducts();
+  const bazaarCompanyProducts = [
+    ...bazaarLiveProducts,
+    ...buildBazaar55CompanyProducts(),
+  ];
   const businessState = marketState.businessState || {};
   const orders = Array.isArray(marketState.orders) ? marketState.orders : [];
 
@@ -423,6 +478,7 @@ export async function GET() {
     ok: true,
     companiesCount: BAZAAR_55_COMPANIES.length,
     companies: BAZAAR_55_COMPANIES,
+    bazaarLiveProductsCount: bazaarLiveProducts.length,
     bazaarCompanyProducts,
     sellerListings,
     businessState,

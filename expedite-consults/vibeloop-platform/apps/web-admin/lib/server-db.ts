@@ -1637,7 +1637,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
   const existingById = new Map(parsed.videos.map((v) => [v.id, v]));
   for (let i = 0; i < BAZAAR_CATALOG_VIDEOS.length; i++) {
     const bv = BAZAAR_CATALOG_VIDEOS[i];
-    const caption = `🛍️ ${bv.title} — ${bv.priceFormatted} on SPHERA-BAZAAR (${bv.categoryLabel}) ✨ Tap Quick-Buy below for VLEF Express! #newarrival #spherabazaar #bazaar #shoppable #${bv.category}`;
+    const caption = `🛍️ ${bv.title} — ${bv.priceFormatted} on VibeLoop Market & SPHERA-BAZAAR (${bv.categoryLabel}) ✨ Tap Quick-Buy below for VLEF Express! #newarrival #vibeloopmarket #spherabazaar #bazaar #shoppable #${bv.category}`;
     const linkedProduct = {
       id: bv.productId,
       title: bv.title,

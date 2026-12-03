@@ -1392,7 +1392,7 @@ export default function VibeLoopWebFeedPage() {
     if (
       vUrl.includes('/vibeloop-audio-v1/') ||
       vUrl.includes('/vibeloop-originals/') ||
-      vUrl.includes('/vibeloop-bazaar-v1/') ||
+      vUrl.includes('/vibeloop-bazaar-v') ||
       vUrl.includes('/media/new-arrival-') ||
       vUrl.includes('media.w3.org/')
     ) {
@@ -11889,12 +11889,20 @@ export default function VibeLoopWebFeedPage() {
         product={quickBuyProduct}
         onClose={() => setQuickBuyProduct(null)}
         onOpenInMarket={(prodTitle) => {
+          const focusPayload = {
+            productId: quickBuyProduct?.id || '',
+            productTitle: quickBuyProduct?.title || prodTitle,
+            query: prodTitle,
+          };
+          try {
+            sessionStorage.setItem('vl_pending_market_focus', JSON.stringify(focusPayload));
+          } catch {}
           setVlView('market');
           setTimeout(() => {
             window.dispatchEvent(
-              new CustomEvent('vl:market-quick-search', { detail: { query: prodTitle } })
+              new CustomEvent('vl:market-quick-search', { detail: focusPayload })
             );
-          }, 50);
+          }, 80);
         }}
         onNotify={notify}
       />
