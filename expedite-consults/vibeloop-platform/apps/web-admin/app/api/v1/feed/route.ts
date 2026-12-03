@@ -65,36 +65,38 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-omni-w3-'))
       .sort();
-    const flagshipCommercialIds = [
-      'vid-kling-prod-01',
-      'vid-omni-w3-01',
-      'vid-omni-prod-01',
-      'vid-omni-w3-09',
-      'vid-kling-prod-02',
-      'vid-omni-w3-02',
-      'vid-omni-prod-02',
-      'vid-omni-w3-19',
-      'vid-kling-prod-03',
-      'vid-omni-w3-14',
-      'vid-omni-prod-03',
-      'vid-omni-w3-04',
-      'vid-kling-prod-04',
-      'vid-omni-w3-10',
-      'vid-omni-prod-04',
-      'vid-omni-w3-23',
-      'vid-kling-prod-05',
-      'vid-omni-prod-05',
-      'vid-omni-prod-06',
-      'vid-omni-prod-07',
-      'vid-omni-prod-08',
-      'vid-omni-prod-09',
-      'vid-omni-prod-10',
-      ...wave3CommercialIds,
-      ...wave2CommercialIds,
-      'vid-new-arrival-sphera-01',
-      'vid-new-arrival-kling4-01',
-      'vid-new-arrival-4scene-01',
-    ];
+    const flagshipCommercialIds = Array.from(
+      new Set([
+        'vid-kling-prod-01',
+        'vid-omni-w3-01',
+        'vid-omni-prod-01',
+        'vid-omni-w3-09',
+        'vid-kling-prod-02',
+        'vid-omni-w3-02',
+        'vid-omni-prod-02',
+        'vid-omni-w3-19',
+        'vid-kling-prod-03',
+        'vid-omni-w3-14',
+        'vid-omni-prod-03',
+        'vid-omni-w3-04',
+        'vid-kling-prod-04',
+        'vid-omni-w3-10',
+        'vid-omni-prod-04',
+        'vid-omni-w3-23',
+        'vid-kling-prod-05',
+        'vid-omni-prod-05',
+        'vid-omni-prod-06',
+        'vid-omni-prod-07',
+        'vid-omni-prod-08',
+        'vid-omni-prod-09',
+        'vid-omni-prod-10',
+        ...wave3CommercialIds,
+        ...wave2CommercialIds,
+        'vid-new-arrival-sphera-01',
+        'vid-new-arrival-kling4-01',
+        'vid-new-arrival-4scene-01',
+      ])
+    );
     const headlinerEntertainmentIds = [
       'vid-vl100-04',   // Midnight Neon Club DJ Drop (Music)
       'vid-movie-08',   // Sintel: Epic Dragon Cavern Battle (Open Movie)
