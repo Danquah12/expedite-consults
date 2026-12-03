@@ -42,6 +42,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { UserProfile } from "@/lib/connectln-data"
 import { resolveUserProfilePicture, isKwesiAccount } from "@/lib/connectin-storage"
 import { buildSharePreviewUrl } from "@/lib/connectin-share"
+import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
 import { VideoShareBanner } from "./VideoShareBanner"
 import { ConnectLnStudioPlayer, CONNECTLN_VIDEO_PLAY_EVENT, notifyExclusiveVideoPlay } from "./ConnectLnStudioPlayer"
 import { ConnectLnProfessionAnimatedVideo } from "./ConnectLnProfessionAnimatedVideo"
@@ -266,12 +267,31 @@ export function ConnectInVideoWheel({
     return list
   }, [allTalks, selectedFilter, effectiveEnclaveId, selectedProfessionId, professionSearchQuery, tieredUserVideos, defaultAssignedUserVideo])
 
-  // Blend Real Videos + AI Kling Films / Commercials + Interactive 3D (.3DS) Models together inside The Wheel!
+  // Blend Real Videos + AI Films (Gemini Originals + Kling Docs) + Interactive 3D (.3DS) Models together inside The Wheel!
   const mixedWheelTalks = useMemo<MixedWheelTalk[]>(() => {
     const q = professionSearchQuery.trim().toLowerCase()
-    const realItems: MixedWheelTalk[] = filteredTalks.map((t) => ({ ...t, mediaKind: "real" }))
+    const realItems: MixedWheelTalk[] = []
+    const geminiAiItems: MixedWheelTalk[] = []
+    for (const t of filteredTalks) {
+      const gem = resolveGeminiOriginalForYoutubeId(t.youtubeId)
+      if (gem) {
+        geminiAiItems.push({
+          ...t,
+          title: gem.title,
+          speaker: gem.speaker,
+          speakerTitle: gem.speakerHeadline,
+          thumbnailUrl: gem.posterUrl,
+          duration: gem.durationLabel,
+          categoryLabel: "AI Documentary Film",
+          mediaKind: "ai_film",
+          mp4Url: gem.mp4Url,
+        })
+      } else {
+        realItems.push({ ...t, mediaKind: "real" })
+      }
+    }
 
-    const aiPool: MixedWheelTalk[] = PROFESSION_KLING_VIDEO_FEED_SHOWCASE.map((item, idx) => ({
+    const klingAiPool: MixedWheelTalk[] = PROFESSION_KLING_VIDEO_FEED_SHOWCASE.map((item, idx) => ({
       id: `wheel_ai_${item.id}`,
       serialPlate: `AI-${String(idx + 1).padStart(2, "0")}`,
       title: item.title.replace(/^[^\w]+/, "").trim(),
@@ -325,7 +345,15 @@ export function ConnectInVideoWheel({
       return [...inEnc, ...rest]
     }
 
-    const aiItems = prioritizeEnclave(aiPool)
+    const klingItems = prioritizeEnclave(klingAiPool)
+    const gemItems = prioritizeEnclave(geminiAiItems)
+    const aiItems: MixedWheelTalk[] = []
+    let gi = 0
+    let ki = 0
+    while (gi < gemItems.length || ki < klingItems.length) {
+      if (gi < gemItems.length) aiItems.push(gemItems[gi++])
+      if (ki < klingItems.length) aiItems.push(klingItems[ki++])
+    }
     const d3Items = prioritizeEnclave(model3DPool)
 
     if (wheelMediaMix === "real") return realItems

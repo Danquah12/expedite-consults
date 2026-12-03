@@ -149,7 +149,7 @@ import {
   InfiniteCategoryCandidate
 } from "@/lib/connectin-profession-feed"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
-import { buildGeminiOriginalFeedPosts } from "@/lib/connectln-gemini-originals"
+import { buildGeminiOriginalFeedPosts, resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
 import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
 import {
   loadStoredHarvestedItems,
@@ -3232,9 +3232,40 @@ export default function ConnectLnPage() {
         return idxA - idxB
       })
     const interactive3DPosts = rawCommunity.filter(p => p.media?.type === 'model3d')
-    const aiVideoPosts = rawCommunity.filter(
-      p => p.id?.startsWith('kling_prof_video_') || p.media?.url?.includes('/videos/connectln-commercials/') || p.media?.url?.includes('/videos/connectln-professions/')
+    const isAiGeneratedVideoPost = (p: Post) =>
+      Boolean(
+        p.media?.type === 'video' &&
+          (p.id?.startsWith('gemini_original_post_') ||
+            p.id?.startsWith('kling_prof_video_') ||
+            p.media?.url?.includes('/videos/connectln-gemini/') ||
+            p.media?.url?.includes('/videos/connectln-commercials/') ||
+            p.media?.url?.includes('/videos/connectln-professions/') ||
+            resolveGeminiOriginalForMedia({
+              youtubeId: p.media?.youtubeId,
+              url: p.media?.url,
+              title: p.media?.title,
+            }))
+      )
+    const rawAiVideos = rawCommunity.filter(isAiGeneratedVideoPost)
+    // Interleave 30s Gemini Originals with Kling Profession AI films so AI slots themselves stay varied
+    const geminiAi30s = rawAiVideos.filter(
+      p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
+        (p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
     )
+    const geminiAiOther = rawAiVideos.filter(
+      p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
+        !(p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
+    )
+    const geminiAiAll = [...geminiAi30s, ...geminiAiOther]
+    const geminiAiIds = new Set(geminiAiAll.map(p => p.id))
+    const klingAiVideos = rawAiVideos.filter(p => !geminiAiIds.has(p.id))
+    const aiVideoPosts: Post[] = []
+    let gIdx = 0
+    let kIdx = 0
+    while (gIdx < geminiAiAll.length || kIdx < klingAiVideos.length) {
+      if (gIdx < geminiAiAll.length) aiVideoPosts.push(geminiAiAll[gIdx++])
+      if (kIdx < klingAiVideos.length) aiVideoPosts.push(klingAiVideos[kIdx++])
+    }
     const aiIds = new Set(aiVideoPosts.map(p => p.id))
     const realVideoPosts = rawCommunity.filter(
       p => p.media?.type === 'video' && !aiIds.has(p.id)
