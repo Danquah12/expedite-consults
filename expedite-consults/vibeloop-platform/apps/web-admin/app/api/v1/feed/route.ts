@@ -59,22 +59,40 @@ export async function GET(req: NextRequest) {
     // so viewers are continuously entertained while discovering products to buy on VibeLoop Market & SPHERA-BAZAAR.
     const flagshipCommercialIds = [
       'vid-kling-prod-01',
+      'vid-omni-prod-01',
       'vid-kling-prod-02',
+      'vid-omni-prod-02',
       'vid-kling-prod-03',
+      'vid-omni-prod-03',
       'vid-kling-prod-04',
+      'vid-omni-prod-04',
       'vid-kling-prod-05',
+      'vid-omni-prod-05',
+      'vid-omni-prod-06',
+      'vid-omni-prod-07',
+      'vid-omni-prod-08',
+      'vid-omni-prod-09',
+      'vid-omni-prod-10',
       'vid-new-arrival-sphera-01',
       'vid-new-arrival-kling4-01',
       'vid-new-arrival-4scene-01',
     ];
     const headlinerEntertainmentIds = [
       'vid-vl100-04',   // Midnight Neon Club DJ Drop (Music)
-      'vid-starter-06', // Big Buck Bunny (Short Movie / Comedy)
+      'vid-movie-08',   // Sintel: Epic Dragon Cavern Battle (Open Movie)
+      'vid-movie-02',   // Agent 327: Operation Barbershop (Spy Action Short)
       'vid-vl100-05',   // Rooftop Afrobeats Dance (Music & Dance)
-      'vid-starter-12', // Sintel (Open Short Movie)
+      'vid-movie-01',   // Tears of Steel (Cyberpunk Sci-Fi Robot Battle)
+      'vid-starter-12', // Sintel Trailer (Dragon Fantasy Cinema)
+      'vid-movie-04',   // Wing It! (Animated Comedy Short)
       'vid-vl100-06',   // Late-Night Studio Keys & Synth Jam (Music)
+      'vid-movie-03',   // Sprite Fright (Forest Animated Comedy-Thriller)
+      'vid-starter-06', // Big Buck Bunny (Open Studio Comedy Short)
+      'vid-movie-05',   // Caminandes 2: Gran Dillama (Animated Comedy)
       'vid-vl100-10',   // Electric Hypercar Cinematic Showcase
+      'vid-movie-06',   // Cosmos Laundromat (Award-Winning Animated Cinema)
       'vid-starter-01', // Afrobeats & Neon Studio Dance Challenge
+      'vid-movie-07',   // Elephants Dream (Steampunk Sci-Fi Short)
       'vid-vl100-07',   // Flaming Wok Street Noodles ASMR
       'vid-starter-02', // Live Midnight DJ Drop & Crowd Bass
       'vid-vl100-02',   // Cinema Drone Flight
@@ -141,8 +159,8 @@ export async function GET(req: NextRequest) {
     }
     commercialQueue.push(...bazaarInterleaved);
 
-    // 3. Weave Entertainment + Commercials smoothly across all 290 clips:
-    //    First 12 clips: 1 Entertainment -> 1 Commercial (high-engagement hook)
+    // 3. Weave Entertainment + Commercials smoothly across all 305 clips:
+    //    First 30 clips: 1 Entertainment -> 1 Flagship Cinema Commercial (15 full-motion cinema commercials + 15 entertainment headliners!)
     //    Remaining clips: 1 Entertainment -> 2 Commercials (keeps entertainment evenly mixed to the very end!)
     const mixed: typeof allItems = [];
     let eIdx = 0;
@@ -151,7 +169,7 @@ export async function GET(req: NextRequest) {
       if (eIdx < entertainmentQueue.length) {
         mixed.push(entertainmentQueue[eIdx++]);
       }
-      const adsPerSlot = mixed.length < 12 ? 1 : 2;
+      const adsPerSlot = mixed.length < 30 ? 1 : 2;
       for (let k = 0; k < adsPerSlot && cIdx < commercialQueue.length; k++) {
         mixed.push(commercialQueue[cIdx++]);
       }

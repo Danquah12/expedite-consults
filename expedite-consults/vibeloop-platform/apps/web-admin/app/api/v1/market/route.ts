@@ -299,31 +299,96 @@ const BAZAAR_LIVE_CAT_MAP: Record<string, string> = {
   icebox: 'Icebox Jewelry',
 };
 
-const KLING_CINEMA_PRODUCT_OVERRIDES: Record<string, { videoId: string; videoUrl: string; coverUrl: string }> = {
+const KLING_CINEMA_PRODUCT_OVERRIDES: Record<string, { videoId: string; videoUrl: string; coverUrl: string; badge: string }> = {
   st_skullcandy_7390752505913: {
     videoId: 'vid-kling-prod-01',
     videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_01_slyr_headset.mp4',
     coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_01_slyr_headset.jpg',
+    badge: '🎬 Cinema Drop · Kling 4.0',
   },
   st_keychron_9568230899801: {
     videoId: 'vid-kling-prod-02',
     videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_02_f6_keypad.mp4',
     coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_02_f6_keypad.jpg',
+    badge: '🎬 Cinema Drop · Kling 4.0',
   },
   st_ororo_8860412444854: {
     videoId: 'vid-kling-prod-03',
     videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_03_heated_jacket.mp4',
     coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_03_heated_jacket.jpg',
+    badge: '🎬 Cinema Drop · Kling 4.0',
   },
   gr_african_delight_store_15573298118892: {
     videoId: 'vid-kling-prod-04',
     videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_04_chocoluv_ghana.mp4',
     coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_04_chocoluv_ghana.jpg',
+    badge: '🎬 Cinema Drop · Kling 4.0',
   },
   pf_live_918: {
     videoId: 'vid-kling-prod-05',
     videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_05_football_jersey.mp4',
     coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_05_football_jersey.jpg',
+    badge: '🎬 Cinema Drop · Kling 4.0',
+  },
+  st_sharge_8673405829371: {
+    videoId: 'vid-omni-prod-01',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p01_sharge_100w.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p01_sharge_100w.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  st_kinto_10305748697136: {
+    videoId: 'vid-omni-prod-02',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p02_companion_tea.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p02_companion_tea.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  gr_african_dream_foods_8321505132859: {
+    videoId: 'vid-omni-prod-03',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p03_ghost_pepper.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p03_ghost_pepper.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  st_homesick_10314153820222: {
+    videoId: 'vid-omni-prod-04',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p04_zion_candle.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p04_zion_candle.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  vr_banyan_botanicals_8495444099291: {
+    videoId: 'vid-omni-prod-05',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p05_hair_gloss.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p05_hair_gloss.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  st_beardbrand_15302781993330: {
+    videoId: 'vid-omni-prod-06',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p06_beard_bundle.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p06_beard_bundle.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  st_rumpl_15060354761067: {
+    videoId: 'vid-omni-prod-07',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p07_puffy_blanket.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p07_puffy_blanket.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  st_satechi_15558155862104: {
+    videoId: 'vid-omni-prod-08',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p08_slim_keypad.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p08_slim_keypad.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  st_barefootdreams_8156289138781: {
+    videoId: 'vid-omni-prod-09',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p09_cozychic_cardigan.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p09_cozychic_cardigan.jpg',
+    badge: '🎬 1080p Cinema Drop',
+  },
+  vr_wedderspoon_10198545334519: {
+    videoId: 'vid-omni-prod-10',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p10_manuka_honey.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-products/omni_p10_manuka_honey.jpg',
+    badge: '🎬 1080p Cinema Drop',
   },
 };
 
@@ -352,7 +417,7 @@ function buildLiveBazaarCatalogProducts() {
       coinsPrice: Math.round(priceUsd * 50),
       rating: idx % 3 === 0 ? '5.0 ★' : '4.9 ★',
       reviewsCount: `${64 + ((idx * 17) % 340)} verified orders`,
-      badge: klingCinema ? '🎬 Kling 4.0 Cinema Drop' : `SPHERA-BAZAAR · Video #${idx + 1}`,
+      badge: klingCinema ? klingCinema.badge : `SPHERA-BAZAAR · Video #${idx + 1}`,
       imageUrl: bv.productImageUrl || bv.coverUrl,
       productUrl: bv.productLink || 'https://bazaar-standalone.vercel.app/?view=buyer',
       specs: `${bv.categoryLabel} · Live Verified SPHERA-BAZAAR Product · Commercial Ready on VibeLoop`,
