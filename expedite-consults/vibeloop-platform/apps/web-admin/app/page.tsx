@@ -367,6 +367,29 @@ export default function VibeLoopWebFeedPage() {
   const [stageHovered, setStageHovered] = useState(false);
   const [stageChromeFaded, setStageChromeFaded] = useState(false);
   const [videoBuffering, setVideoBuffering] = useState(false);
+  const [currentVideoReady, setCurrentVideoReady] = useState(false);
+  const bufferingTimerRef = useRef<number | null>(null);
+  const clearBufferingIndicator = useCallback(() => {
+    if (bufferingTimerRef.current !== null) {
+      window.clearTimeout(bufferingTimerRef.current);
+      bufferingTimerRef.current = null;
+    }
+    setVideoBuffering(false);
+  }, []);
+  const markVideoReady = useCallback(() => {
+    clearBufferingIndicator();
+    setCurrentVideoReady(true);
+  }, [clearBufferingIndicator]);
+  const scheduleVideoBuffering = useCallback(() => {
+    if (bufferingTimerRef.current !== null) return;
+    bufferingTimerRef.current = window.setTimeout(() => {
+      bufferingTimerRef.current = null;
+      const el = feedVideoRef.current;
+      if (el && !el.paused && el.readyState < 3) {
+        setVideoBuffering(true);
+      }
+    }, 650);
+  }, []);
   const [seekOverlayHint, setSeekOverlayHint] = useState<string | null>(null);
   const [timelineHoverPct, setTimelineHoverPct] = useState<number | null>(null);
   const [miniPlayerDismissed, setMiniPlayerDismissed] = useState(false);
@@ -674,6 +697,15 @@ export default function VibeLoopWebFeedPage() {
   const current = videos[activeIndex] || videos[0] || null;
   const nextVideo = videos.length > 1 ? videos[(activeIndex + 1) % videos.length] : null;
   activeVideoIdRef.current = current?.id || null;
+
+  // Reset buffering overlay and pause background preloading whenever switching clips so active clip gets 100% bandwidth
+  useEffect(() => {
+    clearBufferingIndicator();
+    setCurrentVideoReady(false);
+    return () => {
+      clearBufferingIndicator();
+    };
+  }, [current?.id, clearBufferingIndicator]);
 
   // Cinema Auto-Fade: softly dim top toolbar after 3s of uninterrupted playback, restore instantly on hover/pause
   useEffect(() => {
@@ -6174,21 +6206,27 @@ export default function VibeLoopWebFeedPage() {
                   ref={feedVideoRef}
                   src={current.videoUrl}
                   poster={current.coverUrl || undefined}
+                  preload="auto"
                   playsInline
                   loop={!autoAdvanceNext}
                   autoPlay
                   muted={isMuted}
                   onClick={togglePlayPause}
-                  onWaiting={() => setVideoBuffering(true)}
-                  onCanPlay={() => setVideoBuffering(false)}
-                  onPlaying={() => setVideoBuffering(false)}
+                  onWaiting={scheduleVideoBuffering}
+                  onStalled={scheduleVideoBuffering}
+                  onLoadedData={markVideoReady}
+                  onCanPlay={markVideoReady}
+                  onCanPlayThrough={markVideoReady}
+                  onPlaying={markVideoReady}
+                  onSeeked={markVideoReady}
+                  onPause={clearBufferingIndicator}
                   onEnded={() => {
                     if (autoAdvanceNext && videos.length > 1) {
                       setActiveIndex((p) => (p + 1) % videos.length);
                     }
                   }}
                   onLoadedMetadata={(e) => {
-                    setVideoBuffering(false);
+                    clearBufferingIndicator();
                     const v = e.currentTarget;
                     lastVideoTimeRef.current = 0;
                     v.playbackRate = Math.min(
@@ -6227,6 +6265,10 @@ export default function VibeLoopWebFeedPage() {
                   }}
                   onTimeUpdate={(e) => {
                     const el = e.currentTarget;
+                    if (!el.paused && el.readyState >= 3) {
+                      if (videoBuffering) clearBufferingIndicator();
+                      if (!currentVideoReady) setCurrentVideoReady(true);
+                    }
                     // VLLOCK: Persist watch timestamp in background
                     try {
                       if (el.currentTime >= 2) {
@@ -6626,16 +6668,6 @@ export default function VibeLoopWebFeedPage() {
                     );
                   })()}
                 </div>
-                {nextVideo?.videoUrl && (
-                  <video
-                    key={`preload-${nextVideo.id}`}
-                    src={nextVideo.videoUrl}
-                    preload="auto"
-                    muted
-                    playsInline
-                    style={{ display: 'none' }}
-                  />
-                )}
               </>
             ) : current ? (
               <canvas
@@ -12040,19 +12072,20 @@ export default function VibeLoopWebFeedPage() {
             left: 0,
           }}
         >
-          {[1, 2].map((offset) => {
-            const nextVid = videos[(activeIndex + offset) % videos.length];
-            if (!nextVid?.videoUrl || nextVid.id === current?.id) return null;
-            return (
-              <video
-                key={`vlp-${nextVid.id}`}
-                src={nextVid.videoUrl}
-                preload="auto"
-                muted
-                playsInline
-              />
-            );
-          })}
+          {currentVideoReady &&
+            [1, 2].map((offset) => {
+              const nextVid = videos[(activeIndex + offset) % videos.length];
+              if (!nextVid?.videoUrl || nextVid.id === current?.id) return null;
+              return (
+                <video
+                  key={`vlp-${nextVid.id}`}
+                  src={nextVid.videoUrl}
+                  preload={offset === 1 ? 'auto' : 'metadata'}
+                  muted
+                  playsInline
+                />
+              );
+            })}
         </div>
       )}
 

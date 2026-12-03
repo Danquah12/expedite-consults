@@ -11,6 +11,7 @@ import { resolveEffectiveEmailProvider } from '@/lib/email-service';
 import { dispatchServerEmail } from '@/lib/email-smtp-server';
 import { BAZAAR_CATALOG_VIDEOS } from '@/lib/bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 
 export const dynamic = 'force-dynamic';
 
@@ -429,7 +430,7 @@ function buildLiveBazaarCatalogProducts() {
       productUrl: bv.productLink || 'https://bazaar-standalone.vercel.app/?view=buyer',
       specs: `${bv.categoryLabel} · Live Verified SPHERA-BAZAAR Product · Commercial Ready on VibeLoop`,
       videoId: klingCinema ? klingCinema.videoId : bv.id,
-      videoUrl: klingCinema ? klingCinema.videoUrl : bv.videoUrl,
+      videoUrl: upgradeToFastStartUrl(klingCinema ? klingCinema.videoUrl : bv.videoUrl),
       videoCoverUrl: klingCinema ? klingCinema.coverUrl : bv.coverUrl,
       isLiveBazaarProduct: true,
     };

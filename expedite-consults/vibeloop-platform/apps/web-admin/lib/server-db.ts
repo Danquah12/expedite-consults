@@ -19,6 +19,7 @@ import {
 import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
 import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
+import { FASTSTART_VIDEO_UPGRADES } from './faststart-video-upgrades';
 import {
   mongoDeleteEducationDeck,
   mongoDeleteEducationMaterial,
@@ -2299,6 +2300,9 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
   for (const v of parsed.videos) {
     if (v.videoUrl && SILENT_MP4_AUDIO_UPGRADES[v.videoUrl]) {
       v.videoUrl = SILENT_MP4_AUDIO_UPGRADES[v.videoUrl];
+    }
+    if (v.videoUrl && FASTSTART_VIDEO_UPGRADES[v.videoUrl]) {
+      v.videoUrl = FASTSTART_VIDEO_UPGRADES[v.videoUrl];
     }
     if (!v.soundTrackId) {
       v.soundTrackId =
