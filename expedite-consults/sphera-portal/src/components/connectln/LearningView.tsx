@@ -239,6 +239,7 @@ export function LearningView({
   const { currentLanguage } = useLanguage()
   // Master Mode: Skilled Trades Learn by Doing (Default) vs Courses vs Labs vs Certifications vs Learning Paths vs VibeTOK Hub vs ConnectLn Studies vs Career Mastery Academy vs Change/Upgrade Profession vs Vendors
   const [learningMode, setLearningMode] = useState<'courses' | 'labs' | 'certifications' | 'paths' | 'vibetok' | 'connectln_studies' | 'career_mastery' | 'change_profession' | 'vendors' | 'learn_by_doing' | 'masterclasses'>('learn_by_doing')
+  const [selectedMasterclassCourseId, setSelectedMasterclassCourseId] = useState<string | null>(null)
   const [learnByDoingSummary, setLearnByDoingSummary] = useState<{
     savedLessonIds: string[]
     journeyLessonIds: string[]
@@ -1096,12 +1097,29 @@ export function LearningView({
         </div>
       )}
 
-      {/* Full 30–60 Minute Step-by-Step Profession Video Masterclasses (12 Complete Broadcast Courses · 480 Step Drills) */}
-      {(learningMode === 'learn_by_doing' || learningMode === 'masterclasses') && (
+      {/* Clean Compact Featured Masterclasses Shelf on Hands-On Videos Tab */}
+      {learningMode === 'learn_by_doing' && (
         <ConnectLnMasterclassVideoAcademy
           userProfessionId={user?.professionId}
           userEnclaveId={user?.professionEnclave}
           userHeadline={user?.headline}
+          compactShelf={true}
+          onOpenFullMasterclass={(courseId) => {
+            setSelectedMasterclassCourseId(courseId)
+            setLearningMode('masterclasses')
+            if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+        />
+      )}
+
+      {/* Dedicated Uncluttered 30–60 Min Step-by-Step Profession Masterclass Classroom */}
+      {learningMode === 'masterclasses' && (
+        <ConnectLnMasterclassVideoAcademy
+          userProfessionId={user?.professionId}
+          userEnclaveId={user?.professionEnclave}
+          userHeadline={user?.headline}
+          compactShelf={false}
+          initialCourseId={selectedMasterclassCourseId}
           onClaimCertificate={handleClaimCertificate}
         />
       )}

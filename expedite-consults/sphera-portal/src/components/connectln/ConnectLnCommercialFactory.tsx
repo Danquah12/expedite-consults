@@ -126,6 +126,7 @@ export function ConnectLnCommercialFactory({
   // Live Canvas Compositor & Audio Engine state
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const hiddenVideoRef = useRef<HTMLVideoElement | null>(null)
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const audioCtxRef = useRef<AudioContext | null>(null)
   const audioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null)
@@ -151,6 +152,11 @@ export function ConnectLnCommercialFactory({
     if (musicIntervalRef.current !== null) {
       window.clearInterval(musicIntervalRef.current)
       musicIntervalRef.current = null
+    }
+    if (voiceAudioRef.current) {
+      try {
+        voiceAudioRef.current.pause()
+      } catch {}
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
@@ -268,15 +274,28 @@ export function ConnectLnCommercialFactory({
 
   const speakSceneNarration = useCallback(
     (scene: CommercialScene, sceneIndex: number) => {
-      if (!voiceEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return
+      if (!voiceEnabled || typeof window === "undefined") return
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel() } catch {}
+      }
+      const audioEl = voiceAudioRef.current
+      if (!audioEl) return
+      const gender =
+        project.voiceProfile === "male_authority"
+          ? "male"
+          : project.voiceProfile === "female_editorial"
+          ? "female"
+          : sceneIndex % 2 === 0
+          ? "male"
+          : "female"
+      const url = `/api/connectin/tts?text=${encodeURIComponent(scene.narration.slice(0, 800))}&lang=en&gender=${gender}`
       try {
-        window.speechSynthesis.cancel()
-        const u = new SpeechSynthesisUtterance(scene.narration)
-        u.rate = 1.03
-        u.pitch = project.voiceProfile === "male_authority" ? 0.92 : project.voiceProfile === "female_editorial" ? 1.06 : sceneIndex % 2 === 0 ? 0.94 : 1.05
-        window.speechSynthesis.speak(u)
+        audioEl.pause()
+        audioEl.src = url
+        audioEl.currentTime = 0
+        audioEl.play().catch(() => {})
       } catch {
-        // ignore speech errors
+        // ignore
       }
     },
     [voiceEnabled, project.voiceProfile]
@@ -687,7 +706,7 @@ export function ConnectLnCommercialFactory({
       data-testid="connectln-commercial-factory"
       className="w-full rounded-2xl border border-amber-500/30 bg-[#080D18] text-white shadow-2xl overflow-hidden"
     >
-      {/* Hidden Kling B-Roll Video Element for live Canvas Compositing */}
+      {/* Hidden Kling B-Roll Video Element & Studio Human Voiceover Audio */}
       <video
         ref={hiddenVideoRef}
         muted
@@ -697,6 +716,7 @@ export function ConnectLnCommercialFactory({
         preload="auto"
         className="hidden"
       />
+      <audio ref={voiceAudioRef} preload="auto" className="hidden" />
 
       {/* Top Studio Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-gradient-to-r from-[#0E172A] via-[#131D35] to-[#1A1328] px-4 py-3">
