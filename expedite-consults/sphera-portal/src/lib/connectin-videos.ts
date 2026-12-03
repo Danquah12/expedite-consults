@@ -267,7 +267,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Auto, Fleet & Transport",
     enclaveId: "automotive_mechanics",
     professionId: "ev_hybrid_tech",
-    thumbnailUrl: "https://i.ytimg.com/vi/t_jDdsC5UBc/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/ev-battery-800v-gemini-poster.jpg",
     summary: "Safe isolation protocols for 400V/800V commercial electric vehicles, manual service disconnect (MSD) removal, and thermal runway suppression.",
     takeaways: [
       "Class 0 (1,000V rated) insulated gloves and CAT IV multimeter zero-voltage test",
@@ -332,7 +332,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Nursing & Critical Care",
     enclaveId: "healthcare_medicine",
     professionId: "registered_nurse",
-    thumbnailUrl: "https://i.ytimg.com/vi/aJKt5o5szVU/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/nurse-icu-gemini-poster.jpg",
     summary: "Systematic critical care & inpatient nursing masterclass: norepinephrine/vasopressin titration to MAP >= 65 mmHg, central line bundle care, barcode MAR 5-Rights verification, and structured SBAR shift handoffs.",
     takeaways: [
       "A-to-I primary trauma survey and weight-based ICU vasopressor infusion titration",
@@ -395,7 +395,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Surgical & Perioperative",
     enclaveId: "healthcare_medicine",
     professionId: "surgeon_specialist_md",
-    thumbnailUrl: "https://i.ytimg.com/vi/xjSg0OIigI0/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/surgeon-or-gemini-poster.jpg",
     summary: "Strict environmental controls in laminar flow surgical suites, WHO Safe Surgery Time-Out verification, robotic surgical arm draping, and perioperative infection prevention.",
     takeaways: [
       "WHO 3-phase Safe Surgery Checklist (Sign-In, Time-Out, Sign-Out) with surgeon, anesthesia, and RN",
@@ -483,7 +483,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Software & Cloud",
     enclaveId: "tech_software",
     professionId: "devops_platform_eng",
-    thumbnailUrl: "https://i.ytimg.com/vi/slJP_CS5XcE/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/cloud-k8s-ebpf-gemini-poster.jpg",
     summary: "Implementing Cilium eBPF network security policies, zero-privilege pod security standards (PSS), and real-time kernel-level syscall tracing.",
     takeaways: [
       "Eliminating iptables overhead by switching to eBPF socket-level proxy routing",

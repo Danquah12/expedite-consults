@@ -169,7 +169,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Field walkthrough with structural ironworkers connecting W-shape steel columns at 400 feet, verifying slip-critical A325/A490 tension control bolts, and rigging tandem crane picks.",
     youtubeId: "Nj0D_HVBlrk",
-    imageUrl: "https://i.ytimg.com/vi/Nj0D_HVBlrk/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/ironworker-highsteel-gemini-poster.jpg",
     authorName: "Marcus 'Highsteel' Vance · Ironworkers Local 40",
     authorRole: "Structural Steel Raising Gang Foreman & Rigging Lead",
     authorAvatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=240&auto=format&fit=crop&q=80",
@@ -274,7 +274,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Complete cockpit walkthrough from commercial instrument rating (IFR) and multi-engine turbine systems verification to Part 121 airline captain flight deck procedures.",
     youtubeId: "D-nOuNU9LcQ",
-    imageUrl: "https://i.ytimg.com/vi/D-nOuNU9LcQ/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/aviation-cockpit-gemini-poster.jpg",
     authorName: "Capt. Nathan Brooks, ATP, CFI-I",
     authorRole: "Airline Transport Pilot (ATP) & Check Airman",
     authorAvatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=240&auto=format&fit=crop&q=80",
@@ -659,7 +659,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Full construction engineering report covering structural steel core erection, commercial MEP coordination, and urban high-rise delivery.",
     youtubeId: "fqKYSxqJoN8",
-    imageUrl: "https://i.ytimg.com/vi/fqKYSxqJoN8/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/civil-megaproject-gemini-poster.jpg",
     authorName: "Suzzan Coldwell · The B1M",
     authorRole: "Senior Commercial Development & Megaproject Director",
     authorAvatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=240&auto=format&fit=crop&q=80",
@@ -834,7 +834,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Bloomberg leadership interview examining hyperscale AI infrastructure capital expenditure, data center power procurement, and enterprise cloud ROI.",
     youtubeId: "zX6pHICiG4Q",
-    imageUrl: "https://i.ytimg.com/vi/zX6pHICiG4Q/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/finance-datacenter-gemini-poster.jpg",
     authorName: "Bloomberg Originals · Finance Desk",
     authorRole: "Global Capital Markets & AI Infrastructure Correspondent",
     authorAvatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=240&auto=format&fit=crop&q=80",
