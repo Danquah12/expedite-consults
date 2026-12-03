@@ -505,8 +505,8 @@ export function AutoPlayInViewVideo({
       {/* Exact Studio Attribution + Subject Deep-Dive + Docked Audio & Subtitles Language Bar */}
       {showStudioControls && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-zinc-950 border-t border-zinc-800/90 px-3 py-1.5 text-[11px] text-zinc-300">
-            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 bg-zinc-950 border-t border-zinc-800/90 px-3 text-[11px] text-zinc-300 overflow-hidden">
+            <div className="flex items-center gap-2 min-w-0 flex-nowrap overflow-hidden">
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200 shrink-0">
                 <ShieldCheck className="h-3 w-3" />
                 ConnectLn Studio · Creator Stream

@@ -353,7 +353,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Medical Aides & Clinical Support",
     enclaveId: "healthcare_medicine",
     professionId: "medical_assistant_aide",
-    thumbnailUrl: "https://i.ytimg.com/vi/y_AyWpdXW5o/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/medical-assistant-ecg-gemini-poster.jpg",
     summary: "Essential clinical execution for Certified Medical Assistants (CCMA), Certified Nursing Assistants (CNA), and Home Health Aides: accurate 12-lead ECG precordial lead placement, order-of-draw venipuncture, orthostatic vitals, and safe patient transfers.",
     takeaways: [
       "CLSI order-of-draw venipuncture protocol (Blood Cultures -> Light Blue -> Gold -> Green -> Lavender)",
@@ -374,7 +374,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Medical & Hospital Administration",
     enclaveId: "healthcare_medicine",
     professionId: "medical_administrator",
-    thumbnailUrl: "https://i.ytimg.com/vi/eUr-Mj2qCgI/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/hospital-admin-command-gemini-poster.jpg",
     summary: "Executive hospital and clinic administration briefing: emergency department boarding mitigation, safe nurse-to-patient staffing matrices, Joint Commission (TJC) unannounced survey readiness, and HIPAA HITECH / HL7 FHIR revenue cycle governance.",
     takeaways: [
       "Real-time hospital bed-flow command center to cut ED boarding times by 42%",
@@ -439,7 +439,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Cybersecurity & Infosec",
     enclaveId: "tech_cybersecurity",
     professionId: "ot_security_engineer",
-    thumbnailUrl: "https://i.ytimg.com/vi/zs7jjD7vAaQ/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/scada-ics-security-gemini-poster.jpg",
     summary: "Purdue Model architecture, unidirectional security gateways (data diodes), and defending Modbus/DNP3 programmable logic controllers from network tampering.",
     takeaways: [
       "Level 0–3 Purdue model segmentation via hardware unidirectional data diodes",
@@ -462,7 +462,7 @@ const CORE_EDUCATIONAL_WHEEL_TALKS: WheelVideoTalk[] = [
     categoryLabel: "Software & Cloud",
     enclaveId: "tech_software",
     professionId: "distributed_systems_eng",
-    thumbnailUrl: "https://i.ytimg.com/vi/ZyqAbQkpeUo/hqdefault.jpg",
+    thumbnailUrl: "/videos/connectln-gemini/distributed-systems-raft-gemini-poster.jpg",
     summary: "Mechanics of leader election, log replication, and partition tolerance in Raft clusters, combined with idempotent Kafka event streams.",
     takeaways: [
       "Why quorum size (N/2 + 1) guarantees linearized reads during network partitions",

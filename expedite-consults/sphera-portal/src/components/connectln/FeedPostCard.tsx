@@ -1649,7 +1649,7 @@ export function FeedPostCard({
       {/* Home Tab Video Stage — Original Video Plays by Default + 1-Click 3D (.3DS) Mode Toggle */}
       {post.media && post.media.type === 'video' && (
         <div className="mt-1 w-full">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 bg-[#0B1222] border-y border-white/10 text-[11px]">
+          <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 px-3 sm:px-4 bg-[#0B1222] border-y border-white/10 text-[11px] overflow-hidden">
             <span className="font-bold text-sky-300 flex items-center gap-1.5 min-w-0 truncate">
               <span>🧊</span>
               <span className="truncate">

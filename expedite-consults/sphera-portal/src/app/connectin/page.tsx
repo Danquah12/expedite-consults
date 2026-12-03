@@ -4355,8 +4355,8 @@ export default function ConnectLnPage() {
               {/* 1. PRIMARY MULTI-STREAM FEED CATEGORY TABS */}
               <div className="rounded-xl border border-zinc-200 bg-white p-2 sm:p-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex items-center justify-between gap-1">
-                  {/* Category stream tabs */}
-                  <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto flex-1">
+                  {/* Category stream tabs — locked height with hidden scrollbar so translations never shift height */}
+                  <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden flex-1 h-[34px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {FEED_CATEGORIES.map((cat) => {
                       const isSelected = activeFeedCategory === cat.id
                       return (

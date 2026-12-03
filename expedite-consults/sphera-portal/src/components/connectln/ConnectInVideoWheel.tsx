@@ -1016,6 +1016,7 @@ export function ConnectInVideoWheel({
       {/* The Wheel Horizontal Scrolling Track */}
       <div
         ref={trackRef}
+        style={{ overflowAnchor: "none" }}
         className="flex gap-3.5 overflow-x-auto pb-2 pt-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {mixedWheelTalks.length === 0 ? (

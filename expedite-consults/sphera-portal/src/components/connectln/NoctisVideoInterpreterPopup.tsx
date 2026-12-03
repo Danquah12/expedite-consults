@@ -2604,7 +2604,7 @@ export function NoctisVideoInterpreterPopup({
   }, [interpreterSentences, translatedTitle, isSpeaking, activeSentenceIdx, currentTime, duration])
 
   return (
-    <div onClick={(e) => e.stopPropagation()} data-no-translate="true" translate="no" className="notranslate">
+    <div onClick={(e) => e.stopPropagation()} data-no-translate="true" translate="no" style={{ overflowAnchor: "none" }} className="notranslate">
       {dockedBelow ? (
         /* DOCKED INTERPRETER BAR — Ultra-minimal single line by default; expands only when translating or dubbing! */
         !isInterpretingNeeded && !isSpeaking && !isPopupOpen && normalizedSourceLang === "en" ? (

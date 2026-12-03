@@ -1788,8 +1788,8 @@ export function ConnectLnStudioPlayer({
       </div>
 
       {/* Compliant In-Platform Attribution Strip Positioned Strictly BELOW the Video Frame */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-zinc-950 border-t border-zinc-800/90 px-3 py-1.5 text-[11px] text-zinc-300">
-        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+      <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 bg-zinc-950 border-t border-zinc-800/90 px-3 text-[11px] text-zinc-300 overflow-hidden">
+        <div className="flex items-center gap-2 min-w-0 flex-nowrap overflow-hidden">
           <span
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shrink-0 ${providerMeta.pillClass}`}
           >
@@ -2017,17 +2017,17 @@ export function ConnectLnCreatorSubjectStrip({
 
   return (
     <div className="bg-zinc-950 border-t border-zinc-800/80 px-3 py-1.5 text-[11px] text-zinc-300">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-nowrap items-center justify-between gap-2 h-[24px] overflow-hidden">
         <button
           type="button"
           data-testid="toggle-subject-links-creator-videos"
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 hover:text-amber-200 cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 hover:text-amber-200 cursor-pointer truncate min-w-0"
         >
-          <span>📚 Subject Deep-Dive, Reference Links &amp; More Videos from {activeSpeaker || "Creator"}</span>
-          <span>{expanded ? "▴" : "▾"}</span>
+          <span className="truncate">📚 Subject Deep-Dive, Reference Links &amp; More Videos from {activeSpeaker || "Creator"}</span>
+          <span className="shrink-0">{expanded ? "▴" : "▾"}</span>
         </button>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="hidden md:flex items-center gap-2 flex-nowrap shrink-0">
           {subjectReferenceLinks.slice(0, 2).map((lnk) => (
             <button
               key={lnk.label}

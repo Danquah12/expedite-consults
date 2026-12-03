@@ -204,7 +204,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Inside an iTi sheet metal fabrication shop cutting 16-gauge galvanized spiral ductwork, forming Pittsburgh locks, and pressure-testing hospital negative-pressure isolation runs.",
     youtubeId: "CJehmOQ5GL4",
-    imageUrl: "https://i.ytimg.com/vi/CJehmOQ5GL4/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/sheetmetal-cnc-duct-gemini-poster.jpg",
     authorName: "Liam O'Connor · SMART Sheet Metal Local 28",
     authorRole: "Master HVAC Sheet Metal Fabricator & TAB Commissioning Lead",
     authorAvatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=240&auto=format&fit=crop&q=80",
@@ -344,7 +344,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Field crew pouring 800 cubic yards of DOT high-early-strength bridge deck concrete, verifying air entrainment and slump, and finishing with ride-on power trowels.",
     youtubeId: "y2uEMYQQviE",
-    imageUrl: "https://i.ytimg.com/vi/y2uEMYQQviE/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/concrete-bridge-deck-gemini-poster.jpg",
     authorName: "Joe Castellano · OPCMIA Cement Masons",
     authorRole: "Master Heavy-Highway Concrete Finisher & Pour Superintendent",
     authorAvatar: "https://images.unsplash.com/photo-1504593811423-6dd665756598?w=240&auto=format&fit=crop&q=80",
@@ -519,7 +519,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Engineering breakdown of deterministic AI agent workflows, tool calling sandboxes, verification loops, and enterprise governance.",
     youtubeId: "4LINhsEZEDI",
-    imageUrl: "https://i.ytimg.com/vi/4LINhsEZEDI/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/enterprise-ai-agents-gemini-poster.jpg",
     authorName: "Dr. Aris Thorne",
     authorRole: "Principal AI Systems Architect",
     authorAvatar: "/brand/kwesi-avatar.png",
@@ -869,7 +869,7 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     summary:
       "Licensed master electrician field breakdown of watertight, weatherproof, and hazardous-location electrical conduit and enclosure ratings.",
     youtubeId: "6bS_TDq7lA8",
-    imageUrl: "https://i.ytimg.com/vi/6bS_TDq7lA8/hqdefault.jpg",
+    imageUrl: "/videos/connectln-gemini/nec-conduit-nema-gemini-poster.jpg",
     authorName: "Dustin Stelzer · Electrician U",
     authorRole: "Licensed Master Electrician & Field Code Educator",
     authorAvatar: "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=240&auto=format&fit=crop&q=80",

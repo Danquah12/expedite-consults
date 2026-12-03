@@ -377,28 +377,29 @@ export function LinkedInStoriesStrip({
     <div
       onMouseEnter={() => setIsHoverPaused(true)}
       onMouseLeave={() => setIsHoverPaused(false)}
-      className="rounded-xl border border-emerald-500/40 bg-white p-3.5 shadow-2xs dark:border-emerald-500/30 dark:bg-zinc-900 space-y-2.5"
+      style={{ overflowAnchor: "none" }}
+      className="rounded-xl border border-emerald-500/40 bg-white p-3.5 shadow-2xs dark:border-emerald-500/30 dark:bg-zinc-900 space-y-2.5 overflow-hidden"
     >
-      {/* Header Bar */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#0A66C2]/10 text-[#0A66C2] dark:bg-sky-500/20 dark:text-sky-400">
+      {/* Header Bar — Locked single-row height so language changes or clockwise ticks never shift videos below */}
+      <div className="flex items-center justify-between gap-2 flex-nowrap h-[38px] overflow-hidden">
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#0A66C2]/10 text-[#0A66C2] dark:bg-sky-500/20 dark:text-sky-400">
             <RotateCw
               className={`h-3.5 w-3.5 ${isRotatingClockwise && !isHoverPaused ? "animate-spin" : ""}`}
               style={{ animationDuration: "4s" }}
             />
           </span>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 leading-tight">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <div className="flex items-center gap-2 flex-nowrap overflow-hidden">
+              <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 leading-tight truncate">
                 Professional Stories, Keynotes &amp; Live Action Reels
               </h3>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300/70 dark:border-emerald-800 px-2 py-0.2 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+              <span className="hidden md:inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300/70 dark:border-emerald-800 px-2 py-0.2 text-[9px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {isHoverPaused ? "Paused on Hover" : isRotatingClockwise ? "Moving Clockwise ↻" : "Manual Mode"}
               </span>
             </div>
-            <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
               Click any card to view full-resolution photo or watch live video briefing
             </p>
           </div>
@@ -461,8 +462,8 @@ export function LinkedInStoriesStrip({
         ))}
       </div>
 
-      {/* 4-Card Rounded LinkedIn Story Strip (Moving Clockwise) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      {/* 4-Card Rounded LinkedIn Story Strip (Moving Clockwise — Locked Height 0px shift) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 h-[426px] sm:h-[224px] overflow-hidden">
         {(displayedStories.length > 0 ? displayedStories : stories).slice(0, 4).map((story, idx) => {
           const isClockwiseSpotlight = idx === clockwiseSlot
           return (
@@ -472,9 +473,9 @@ export function LinkedInStoriesStrip({
                 setActiveStory(story)
                 setViewMode('photo')
               }}
-              className={`group relative h-52 sm:h-56 rounded-2xl overflow-hidden cursor-pointer transition-all duration-500 ${
+              className={`group relative h-52 sm:h-56 rounded-2xl overflow-hidden cursor-pointer transition-shadow duration-300 ${
                 isClockwiseSpotlight
-                  ? "ring-2 ring-emerald-500 shadow-lg shadow-emerald-500/20 -translate-y-0.5"
+                  ? "ring-2 ring-emerald-500 shadow-lg shadow-emerald-500/20"
                   : "border border-zinc-200/90 dark:border-zinc-700/80 shadow-xs hover:shadow-md"
               }`}
             >
