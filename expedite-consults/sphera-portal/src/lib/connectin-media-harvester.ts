@@ -588,8 +588,8 @@ export const CONNECTLN_HARVESTER_TEMPLATES: SeedMediaTemplate[] = [
     title: "Master Electrician Field Testing: True-RMS CAT IV Switchgear Diagnostics & Load Verification",
     summary:
       "Real-world multimeter testing walkthrough covering commercial switchgear safety ratings, CAT III/CAT IV isolation, and live circuit diagnostics.",
-    youtubeId: "k0Q4PqN8n6w",
-    imageUrl: "https://i.ytimg.com/vi/k0Q4PqN8n6w/hqdefault.jpg",
+    youtubeId: "gDozp7t7A0Y",
+    imageUrl: "https://i.ytimg.com/vi/gDozp7t7A0Y/hqdefault.jpg",
     authorName: "Dustin Stelzer · Master Electrician",
     authorRole: "Licensed Master Electrician & NEC Instructor",
     authorAvatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=240&auto=format&fit=crop&q=80",
@@ -918,7 +918,7 @@ const JOBS_EXCLUSIVE_YOUTUBE_IDS = new Set([
 const MARKET_EXCLUSIVE_YOUTUBE_IDS = new Set([
   "w9VqhLZhRks",
   "rj-G_gmFWtE",
-  "k0Q4PqN8n6w",
+  "gDozp7t7A0Y",
   "4j-vKHA19NI",
 ])
 

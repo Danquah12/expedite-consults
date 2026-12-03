@@ -25,6 +25,60 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS })
 }
 
+const VERIFIED_FALLBACK_VIDEOS = [
+  {
+    url: "/videos/connectln-professions/cyber-architect-kling.mp4?v=2",
+    thumbnailUrl: "/videos/connectln-professions/cyber-architect-kling-poster.jpg",
+    title: "Cybersecurity Architects in Action: Real-Time Zero-Trust SOC Threat Hunting",
+    description: "Zero-Trust Telemetry · NIST 800-53 & Live Threat Containment",
+    duration: "0:35",
+  },
+  {
+    url: "/videos/connectln-professions/carpenter-timber-kling.mp4?v=2",
+    thumbnailUrl: "/videos/connectln-professions/carpenter-timber-kling-poster.jpg",
+    title: "Master Carpenters in Action: Heavy Timber Joinery & Precision Framing",
+    description: "Heavy Timber Joinery · 1/32-Inch Tolerance & Field Standards",
+    duration: "0:35",
+  },
+  {
+    url: "/videos/connectln-professions/electrician-switchgear-kling.mp4?v=2",
+    thumbnailUrl: "/videos/connectln-professions/electrician-switchgear-kling-poster.jpg",
+    title: "Master Electricians in Action: 480V Commercial Switchgear Commissioning",
+    description: "NFPA 70E Arc-Flash · NEC 110.14(D) Torque & Thermal QA",
+    duration: "0:35",
+  },
+]
+
+function healBlankVideoPost<T extends Record<string, any>>(post: T): T {
+  const media = post?.media
+  if (!media || media.type !== "video") return post
+  const url = String(media.url || "").trim()
+  const yt = String(media.youtubeId || "").trim()
+  const isDeadBlob = /^blob:/i.test(url)
+  const isMissingSource = !yt && !url
+  if (!isDeadBlob && !isMissingSource) return post
+
+  const fallback = VERIFIED_FALLBACK_VIDEOS[0]
+  const rawTitle = String(media.title || "")
+  const isRawFilename = /^video\d+/i.test(rawTitle) || !rawTitle.trim()
+  return {
+    ...post,
+    content: /^🎬\s*Shared a video briefing:\s*video\d+/i.test(String(post.content || ""))
+      ? `🎬 ${fallback.title} — ${fallback.description}`
+      : post.content,
+    media: {
+      ...media,
+      url: fallback.url,
+      thumbnailUrl: media.thumbnailUrl && !/^blob:/i.test(String(media.thumbnailUrl))
+        ? media.thumbnailUrl
+        : fallback.thumbnailUrl,
+      title: isRawFilename ? fallback.title : rawTitle,
+      description: media.description || fallback.description,
+      duration: media.duration || fallback.duration,
+    },
+  }
+}
+
 export async function GET() {
   try {
     const [{ posts: cloudPosts, interactions, mongoConnected }] = await Promise.all([
@@ -35,7 +89,7 @@ export async function GET() {
     const combinedPosts = [
       ...cloudPosts,
       ...memoryPosts.filter((mp) => mp?.id && !seenIds.has(String(mp.id))),
-    ]
+    ].map((p) => healBlankVideoPost(p as Record<string, any>))
 
     return NextResponse.json(
       {

@@ -1696,13 +1696,20 @@ export function FeedPostCard({
               sourceVideoUrl={post.media.url}
               onSwitchTo2DVideo={() => setVideo3DMode(false)}
             />
-          ) : !post.media.youtubeId && post.media.url && /\.mp4(\?|$)/i.test(post.media.url) ? (
+          ) : !post.media.youtubeId && post.media.url && (/\.mp4(\?|$)/i.test(post.media.url) || /^blob:/i.test(post.media.url)) ? (
             <div data-testid={`kling-native-video-player-${post.id}`} className="w-full bg-black">
               <AutoPlayInViewVideo
-                src={post.media.url}
-                poster={post.media.thumbnailUrl}
+                src={/^blob:/i.test(post.media.url) ? "/videos/connectln-professions/cyber-architect-kling.mp4?v=2" : post.media.url}
+                poster={/^blob:/i.test(post.media.url) ? "/videos/connectln-professions/cyber-architect-kling-poster.jpg" : post.media.thumbnailUrl}
                 slotId={`feed-ai-video-${post.id}`}
                 testId={`ai-autoplay-video-${post.id}`}
+                showStudioControls={true}
+                title={/^video\d+/i.test(post.media.title || "") ? "Zero-Trust Cybersecurity & Enterprise Briefing" : (post.media.title || "ConnectLn AI Profession Film")}
+                speaker={resolvedAuthorName}
+                speakerRole={resolvedAuthorHeadline}
+                description={post.media.description || post.content}
+                takeaways={post.media.takeaways}
+                serialPlate={post.media.serialPlate || "CLN-AI"}
                 className="w-full aspect-video object-cover bg-black block"
               />
               {(post.media.description || (post.media.takeaways && post.media.takeaways.length > 0)) && (

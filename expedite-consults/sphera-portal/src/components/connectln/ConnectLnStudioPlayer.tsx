@@ -1889,7 +1889,7 @@ export function ConnectLnStudioPlayer({
   )
 }
 
-function ConnectLnCreatorSubjectStrip({
+export function ConnectLnCreatorSubjectStrip({
   activeTitle,
   activeSpeaker,
   activeSpeakerRole,

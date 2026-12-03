@@ -144,8 +144,8 @@ export function ConnectLnAnthemVideoShowcase() {
         </div>
       </div>
 
-      {/* Native HD MP4 Player with Automatic In-View Playback & Full Sound Controls */}
-      <div className="relative w-full bg-black aspect-video">
+      {/* Native HD MP4 Player with Automatic In-View Playback, More Videos & Audio/Subtitles */}
+      <div className="relative w-full bg-black">
         <AutoPlayInViewVideo
           key={activeFilm.videoUrl}
           videoRefExternal={videoRef}
@@ -153,7 +153,14 @@ export function ConnectLnAnthemVideoShowcase() {
           testId="anthem-hd-video-player"
           src={activeFilm.videoUrl}
           poster={activeFilm.posterUrl}
-          className="w-full h-full object-contain bg-black block"
+          showStudioControls={true}
+          title={activeFilm.title}
+          speaker="ConnectLn Official Films"
+          speakerRole={activeFilm.badge}
+          description={activeFilm.subtitle}
+          takeaways={activeFilm.linesPreview}
+          serialPlate={activeFilm.badge}
+          className="w-full aspect-video object-contain bg-black block"
         />
       </div>
 

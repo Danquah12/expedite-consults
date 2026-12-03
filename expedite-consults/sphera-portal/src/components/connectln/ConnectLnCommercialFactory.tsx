@@ -849,7 +849,7 @@ export function ConnectLnCommercialFactory({
       {/* MODE 1: PRE-RENDERED HD INVIDEO COMMERCIAL REEL */}
       {activeMode === "reel" && (
         <div className="p-3 sm:p-4 space-y-3.5">
-          <div className="relative w-full rounded-xl overflow-hidden bg-black aspect-video border border-white/10">
+          <div className="relative w-full rounded-xl overflow-hidden bg-black border border-white/10">
             <AutoPlayInViewVideo
               key={activeReel.videoUrl}
               videoRefExternal={reelVideoRef}
@@ -857,11 +857,15 @@ export function ConnectLnCommercialFactory({
               testId={`invideo-prebuilt-player-${activeReel.id}`}
               src={activeReel.videoUrl}
               poster={activeReel.posterUrl}
-              className="w-full h-full object-contain bg-black block"
+              showStudioControls={true}
+              title={activeReel.title}
+              speaker="ConnectLn Commercial Studio"
+              speakerRole={activeReel.badge}
+              description={activeReel.subtitle}
+              takeaways={activeReel.commercialBreakdown}
+              serialPlate={activeReel.serialPlate}
+              className="w-full aspect-video object-contain bg-black block"
             />
-            <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-md bg-black/75 border border-amber-400/40 px-2 py-0.5 text-[10px] font-mono font-bold text-amber-300">
-              {activeReel.serialPlate} · {activeReel.badge}
-            </span>
           </div>
 
           <div className="flex flex-wrap items-start justify-between gap-2">

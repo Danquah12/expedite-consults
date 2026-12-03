@@ -128,7 +128,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     instructorOrSource: "FAA AMT Airframe & Avionics Systems Division",
     thumbnailUrl: "/images/connectln-studies/trades-superintendent-cover.jpg",
     videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-    youtubeEmbedUrl: "https://www.youtube.com/embed/y5M3_N9-A8E",
+    youtubeEmbedUrl: "https://www.youtube.com/embed/s84MJ7b1GNo",
     officialResourceUrl: "https://www.faa.gov/regulations_policies/handbooks_manuals/aviation",
     summary:
       "Covers 115V 400Hz AC and 28V DC split-bus aircraft electrical architectures, pitot-static & attitude instrumentation, ARINC 429 data bus troubleshooting, FIM fault isolation trees, and airworthiness logbook sign-off rules.",
@@ -196,7 +196,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     instructorOrSource: "NIST SP 800-86 Cyber Defense & Forensic Triage Unit",
     thumbnailUrl: "/images/connectln-studies/packet-soc-cover.jpg",
     videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
-    youtubeEmbedUrl: "https://www.youtube.com/embed/BMfcEB14a7M",
+    youtubeEmbedUrl: "https://www.youtube.com/embed/tRCvagjqx3c",
     officialResourceUrl: "https://csrc.nist.gov/pubs/sp/800/86/final",
     summary:
       "Walks through RFC 3227 Order of Volatility, SHA-256 cryptographic hashing of evidence images, normalizing Sysmon/EVTX/MFT timestamps to UTC, and producing a court-defensible E-Discovery / DFIR evidence schedule.",
@@ -332,7 +332,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     instructorOrSource: "NIBS WBDG & Master Construction Trades Lab",
     thumbnailUrl: "/images/connectln-studies/trades-superintendent-cover.jpg",
     videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-    youtubeEmbedUrl: "https://www.youtube.com/embed/y5M3_N9-A8E",
+    youtubeEmbedUrl: "https://www.youtube.com/embed/s84MJ7b1GNo",
     officialResourceUrl: "https://www.wbdg.org/guides-specifications/building-envelope-design-guide",
     summary:
       "Demonstrates the 4 continuous enclosure control layers (water, air, vapor, thermal), shingle-lapped window sill pan flashing with end dams, psychrometric dew-point condensation analysis, and structural quantity takeoffs.",

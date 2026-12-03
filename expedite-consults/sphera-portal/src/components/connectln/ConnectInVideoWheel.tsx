@@ -979,6 +979,13 @@ export function ConnectInVideoWheel({
                 testId={`wheel-ai-autoplay-${assignedUserVideo.id}`}
                 src={assignedUserVideo.mp4Url}
                 poster={assignedUserVideo.thumbnailUrl}
+                showStudioControls={true}
+                title={assignedUserVideo.title}
+                speaker={assignedUserVideo.speaker}
+                speakerRole={assignedUserVideo.speakerTitle}
+                description={assignedUserVideo.summary}
+                takeaways={assignedUserVideo.takeaways}
+                serialPlate={assignedUserVideo.serialPlate}
                 className="w-full aspect-video bg-black object-contain block"
               />
             ) : isPlayingHeroInline ? (
