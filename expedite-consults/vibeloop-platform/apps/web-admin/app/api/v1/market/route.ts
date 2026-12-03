@@ -299,6 +299,34 @@ const BAZAAR_LIVE_CAT_MAP: Record<string, string> = {
   icebox: 'Icebox Jewelry',
 };
 
+const KLING_CINEMA_PRODUCT_OVERRIDES: Record<string, { videoId: string; videoUrl: string; coverUrl: string }> = {
+  st_skullcandy_7390752505913: {
+    videoId: 'vid-kling-prod-01',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_01_slyr_headset.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_01_slyr_headset.jpg',
+  },
+  st_keychron_9568230899801: {
+    videoId: 'vid-kling-prod-02',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_02_f6_keypad.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_02_f6_keypad.jpg',
+  },
+  st_ororo_8860412444854: {
+    videoId: 'vid-kling-prod-03',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_03_heated_jacket.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_03_heated_jacket.jpg',
+  },
+  gr_african_delight_store_15573298118892: {
+    videoId: 'vid-kling-prod-04',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_04_chocoluv_ghana.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_04_chocoluv_ghana.jpg',
+  },
+  pf_live_918: {
+    videoId: 'vid-kling-prod-05',
+    videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_05_football_jersey.mp4',
+    coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-products/kling4_05_football_jersey.jpg',
+  },
+};
+
 function buildLiveBazaarCatalogProducts() {
   return BAZAAR_CATALOG_VIDEOS.map((bv, idx) => {
     const priceUsd = Number(bv.priceUsd || 29.99);
@@ -306,6 +334,7 @@ function buildLiveBazaarCatalogProducts() {
     const origUsd = Number((priceUsd * (1 + markupPct / 100)).toFixed(2));
     const discountPct = Math.max(12, Math.round(((origUsd - priceUsd) / origUsd) * 100));
     const mappedCategory = BAZAAR_LIVE_CAT_MAP[bv.category] || 'Tech & Creator Gear';
+    const klingCinema = KLING_CINEMA_PRODUCT_OVERRIDES[bv.productId];
     return {
       id: bv.productId,
       title: bv.title,
@@ -323,13 +352,13 @@ function buildLiveBazaarCatalogProducts() {
       coinsPrice: Math.round(priceUsd * 50),
       rating: idx % 3 === 0 ? '5.0 ★' : '4.9 ★',
       reviewsCount: `${64 + ((idx * 17) % 340)} verified orders`,
-      badge: `SPHERA-BAZAAR · Video #${idx + 1}`,
+      badge: klingCinema ? '🎬 Kling 4.0 Cinema Drop' : `SPHERA-BAZAAR · Video #${idx + 1}`,
       imageUrl: bv.productImageUrl || bv.coverUrl,
       productUrl: bv.productLink || 'https://bazaar-standalone.vercel.app/?view=buyer',
-      specs: `${bv.categoryLabel} · Live Verified SPHERA-BAZAAR Product · 1080p Commercial Ready on VibeLoop`,
-      videoId: bv.id,
-      videoUrl: bv.videoUrl,
-      videoCoverUrl: bv.coverUrl,
+      specs: `${bv.categoryLabel} · Live Verified SPHERA-BAZAAR Product · Commercial Ready on VibeLoop`,
+      videoId: klingCinema ? klingCinema.videoId : bv.id,
+      videoUrl: klingCinema ? klingCinema.videoUrl : bv.videoUrl,
+      videoCoverUrl: klingCinema ? klingCinema.coverUrl : bv.coverUrl,
       isLiveBazaarProduct: true,
     };
   });
@@ -999,7 +1028,7 @@ export async function POST(req: NextRequest) {
   // 1c. Store Sync (Live Catalog Sync from Bazaar / Printful POD / Shopify / CSV Feed)
   if (action === 'sync_store') {
     const platform = String(body.platform || 'Bazaar 80 Suppliers').trim();
-    const limit = Math.max(1, Math.min(60, parseInt(String(body.limit || '24'), 10) || 24));
+    const limit = Math.max(1, Math.min(2000, parseInt(String(body.limit || '100'), 10) || 100));
     const customStoreUrl = String(body.customStoreUrl || '').trim();
     const inStockOnly = body.inStockOnly !== false;
 
@@ -1047,7 +1076,7 @@ export async function POST(req: NextRequest) {
             )
             .filter((x) => x.title);
         } else {
-          const shopifyUrl = `${u.origin}/products.json?limit=${Math.min(60, limit * 2)}`;
+          const shopifyUrl = `${u.origin}/products.json?limit=${Math.min(250, limit * 2)}`;
           const shRes = await fetch(shopifyUrl, {
             headers: { 'User-Agent': 'VibeLoop-StoreSync/1.0', Accept: 'application/json' },
             signal: AbortSignal.timeout(15000),
@@ -1104,7 +1133,7 @@ export async function POST(req: NextRequest) {
           );
         }
         const csvText = await feedRes.text();
-        let records = parseCsvRecords(csvText, 300).filter(
+        let records = parseCsvRecords(csvText, 2500).filter(
           (r) => !inStockOnly || (r.stock_qty === '' ? true : Number(r.stock_qty) > 0)
         );
 

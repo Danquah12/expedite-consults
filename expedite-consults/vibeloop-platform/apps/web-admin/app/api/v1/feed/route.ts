@@ -58,6 +58,11 @@ export async function GET(req: NextRequest) {
     // Interleave music, short movies, dance, comedy & creator entertainment with shoppable product commercials
     // so viewers are continuously entertained while discovering products to buy on VibeLoop Market & SPHERA-BAZAAR.
     const flagshipCommercialIds = [
+      'vid-kling-prod-01',
+      'vid-kling-prod-02',
+      'vid-kling-prod-03',
+      'vid-kling-prod-04',
+      'vid-kling-prod-05',
       'vid-new-arrival-sphera-01',
       'vid-new-arrival-kling4-01',
       'vid-new-arrival-4scene-01',

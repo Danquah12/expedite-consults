@@ -1412,6 +1412,7 @@ export default function VibeLoopWebFeedPage() {
       vUrl.includes('/vibeloop-audio-v1/') ||
       vUrl.includes('/vibeloop-originals/') ||
       vUrl.includes('/vibeloop-bazaar-v') ||
+      vUrl.includes('/vibeloop-kling-products/') ||
       vUrl.includes('/media/new-arrival-') ||
       vUrl.includes('media.w3.org/')
     ) {
