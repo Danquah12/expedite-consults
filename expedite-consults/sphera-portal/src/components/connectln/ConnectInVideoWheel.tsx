@@ -23,7 +23,8 @@ import {
   AlertCircle,
   Copy,
   Mail,
-  Send
+  Send,
+  Box
 } from "lucide-react"
 import {
   EDUCATIONAL_WHEEL_TALKS,
@@ -44,7 +45,18 @@ import { buildSharePreviewUrl } from "@/lib/connectin-share"
 import { VideoShareBanner } from "./VideoShareBanner"
 import { ConnectLnStudioPlayer, CONNECTLN_VIDEO_PLAY_EVENT, notifyExclusiveVideoPlay } from "./ConnectLnStudioPlayer"
 import { ConnectLnProfessionAnimatedVideo } from "./ConnectLnProfessionAnimatedVideo"
+import { ConnectLnVideoTo3DStudio } from "./ConnectLnVideoTo3DStudio"
+import {
+  PROFESSION_KLING_VIDEO_FEED_SHOWCASE,
+  PROFESSION_3D_FEED_SHOWCASE,
+} from "@/lib/connectln-profession-photos"
 import { stageConnectLnVideo } from "@/lib/connectln-video-stage"
+
+type MixedWheelTalk = WheelVideoTalk & {
+  mediaKind?: "real" | "ai_film" | "model3d"
+  mp4Url?: string
+  preset3dId?: string
+}
 import {
   useAutoplayVideosPref,
   registerViewportVideoSlot,
@@ -157,7 +169,8 @@ export function ConnectInVideoWheel({
     () => getStrictProfessionVideosForUser(user),
     [user?.professionId, user?.profession, user?.professionEnclave, user?.headline, user?.name]
   )
-  const [selectedStageVideo, setSelectedStageVideo] = useState<WheelVideoTalk | null>(null)
+  const [selectedStageVideo, setSelectedStageVideo] = useState<MixedWheelTalk | null>(null)
+  const [wheelMediaMix, setWheelMediaMix] = useState<"all" | "real" | "ai_film" | "model3d">("all")
   const heroStageRef = useRef<HTMLDivElement>(null)
   const defaultAssignedUserVideo = useMemo(
     () => tieredUserVideos[0] || getMatchedWheelVideoForUser(user),
@@ -252,9 +265,88 @@ export function ConnectInVideoWheel({
     return list
   }, [allTalks, selectedFilter, effectiveEnclaveId, selectedProfessionId, professionSearchQuery, tieredUserVideos, defaultAssignedUserVideo])
 
-  const assignedUserVideo = useMemo(
-    () => selectedStageVideo || filteredTalks[0] || defaultAssignedUserVideo,
-    [selectedStageVideo, filteredTalks, defaultAssignedUserVideo]
+  // Blend Real Videos + AI Kling Films / Commercials + Interactive 3D (.3DS) Models together inside The Wheel!
+  const mixedWheelTalks = useMemo<MixedWheelTalk[]>(() => {
+    const q = professionSearchQuery.trim().toLowerCase()
+    const realItems: MixedWheelTalk[] = filteredTalks.map((t) => ({ ...t, mediaKind: "real" }))
+
+    const aiPool: MixedWheelTalk[] = PROFESSION_KLING_VIDEO_FEED_SHOWCASE.map((item, idx) => ({
+      id: `wheel_ai_${item.id}`,
+      serialPlate: `AI-${String(idx + 1).padStart(2, "0")}`,
+      title: item.title.replace(/^[^\w]+/, "").trim(),
+      speaker: item.authorName,
+      speakerTitle: item.authorHeadline,
+      category: item.enclaveId,
+      categoryLabel: "AI Documentary Film",
+      enclaveId: item.enclaveId,
+      professionId: item.profId,
+      duration: item.duration,
+      youtubeId: "",
+      thumbnailUrl: item.posterUrl,
+      summary: item.subtitle,
+      takeaways: item.takeaways,
+      tags: item.hashtags,
+      mediaKind: "ai_film",
+      mp4Url: item.videoUrl,
+    }))
+
+    const model3DPool: MixedWheelTalk[] = PROFESSION_3D_FEED_SHOWCASE.map((item, idx) => ({
+      id: `wheel_3d_${item.id}`,
+      serialPlate: `3DS-${String(idx + 1).padStart(2, "0")}`,
+      title: item.title.replace(/^[^\w]+/, "").replace(/^Interactive 3D \(\.3DS\):\s*/i, "").trim(),
+      speaker: item.authorName,
+      speakerTitle: item.authorHeadline,
+      category: item.enclaveId,
+      categoryLabel: "Interactive 3D (.3DS)",
+      enclaveId: item.enclaveId,
+      professionId: item.profId,
+      duration: "360° 3D",
+      youtubeId: "",
+      thumbnailUrl: item.authorAvatar,
+      summary: item.subtitle,
+      takeaways: [item.content],
+      tags: item.hashtags,
+      mediaKind: "model3d",
+      preset3dId: item.preset3dId,
+    }))
+
+    const matchesQuery = (t: MixedWheelTalk) =>
+      !q ||
+      t.title.toLowerCase().includes(q) ||
+      t.speakerTitle.toLowerCase().includes(q) ||
+      t.categoryLabel.toLowerCase().includes(q) ||
+      t.summary.toLowerCase().includes(q)
+
+    const prioritizeEnclave = (arr: MixedWheelTalk[]) => {
+      const matched = arr.filter(matchesQuery)
+      const inEnc = matched.filter((x) => x.enclaveId === effectiveEnclaveId || x.enclaveId === "all")
+      const rest = matched.filter((x) => x.enclaveId !== effectiveEnclaveId && x.enclaveId !== "all")
+      return [...inEnc, ...rest]
+    }
+
+    const aiItems = prioritizeEnclave(aiPool)
+    const d3Items = prioritizeEnclave(model3DPool)
+
+    if (wheelMediaMix === "real") return realItems
+    if (wheelMediaMix === "ai_film") return aiItems
+    if (wheelMediaMix === "model3d") return d3Items
+
+    // Round-robin mix: Real Video -> AI Film -> Interactive 3D -> Real Video -> AI Film -> Interactive 3D ...
+    const out: MixedWheelTalk[] = []
+    let r = 0
+    let a = 0
+    let d = 0
+    while (r < realItems.length || a < aiItems.length || d < d3Items.length) {
+      if (r < realItems.length) out.push(realItems[r++])
+      if (a < aiItems.length) out.push(aiItems[a++])
+      if (d < d3Items.length) out.push(d3Items[d++])
+    }
+    return out
+  }, [filteredTalks, professionSearchQuery, effectiveEnclaveId, wheelMediaMix])
+
+  const assignedUserVideo = useMemo<MixedWheelTalk | undefined>(
+    () => selectedStageVideo || mixedWheelTalks[0] || defaultAssignedUserVideo,
+    [selectedStageVideo, mixedWheelTalks, defaultAssignedUserVideo]
   )
 
   // Register Hero Stage video with the global Viewport Autoplay Coordinator & unmute speaker when in view
@@ -572,6 +664,32 @@ export function ConnectInVideoWheel({
 
         {/* Clean Minimal Controls */}
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <div className="inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 p-0.5 border border-zinc-200 dark:border-zinc-700">
+            {([
+              { id: "all", label: "All Mixed" },
+              { id: "real", label: "Real" },
+              { id: "ai_film", label: "AI Films" },
+              { id: "model3d", label: "3D" },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setWheelMediaMix(tab.id)
+                  setSelectedStageVideo(null)
+                  setIsPlayingHeroInline(false)
+                }}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                  wheelMediaMix === tab.id
+                    ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-2xs"
+                    : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             data-testid="wheel-toggle-filters-btn"
@@ -835,15 +953,44 @@ export function ConnectInVideoWheel({
             </div>
           </div>
 
-          {/* 860x496 Ultra-Wide Studio Stage Showing the Logged-In Profession's Video */}
+          {/* 860x496 Ultra-Wide Studio Stage Supporting Real Videos, AI Films & Interactive 3D (.3DS) */}
           <div
             className={
-              isPlayingHeroInline
+              isPlayingHeroInline || assignedUserVideo.mediaKind === "model3d"
                 ? "relative w-full max-w-[860px] mx-auto bg-black overflow-hidden"
                 : "relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-black overflow-hidden"
             }
           >
-            {isPlayingHeroInline ? (
+            {assignedUserVideo.mediaKind === "model3d" && assignedUserVideo.preset3dId ? (
+              <div className="bg-zinc-950 p-2">
+                <ConnectLnVideoTo3DStudio
+                  key={`wheel-3d-${assignedUserVideo.id}-${assignedUserVideo.preset3dId}`}
+                  compactInline={true}
+                  initialPresetId={assignedUserVideo.preset3dId}
+                  sourceVideoTitle={assignedUserVideo.title}
+                  sourceVideoSubtitle={assignedUserVideo.summary}
+                />
+              </div>
+            ) : isPlayingHeroInline && assignedUserVideo.mediaKind === "ai_film" && assignedUserVideo.mp4Url ? (
+              <video
+                key={`wheel-ai-${assignedUserVideo.id}`}
+                src={assignedUserVideo.mp4Url}
+                poster={assignedUserVideo.thumbnailUrl}
+                controls
+                autoPlay
+                playsInline
+                onPlay={(e) => {
+                  const currentEl = e.currentTarget
+                  document.querySelectorAll("video").forEach((v) => {
+                    if (v !== currentEl && !v.paused) v.pause()
+                  })
+                  document.querySelectorAll("audio").forEach((a) => {
+                    if (!a.paused) a.pause()
+                  })
+                }}
+                className="w-full aspect-video bg-black object-contain"
+              />
+            ) : isPlayingHeroInline ? (
               <ConnectLnStudioPlayer
                 key={`${assignedUserVideo.id}-${assignedUserVideo.youtubeId}`}
                 youtubeId={assignedUserVideo.youtubeId}
@@ -904,30 +1051,32 @@ export function ConnectInVideoWheel({
         ref={trackRef}
         className="flex gap-3.5 overflow-x-auto pb-2 pt-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {filteredTalks.length === 0 ? (
-          <div className="w-full py-12 text-center space-y-3 bg-[#25211D] rounded-2xl border border-[#3E3832]">
-            <Film className="h-8 w-8 text-amber-400 mx-auto opacity-70" />
-            <p className="text-sm font-bold text-white">No videos found for this discipline yet.</p>
-            <p className="text-xs text-[#EFE8DC]/60 max-w-sm mx-auto">
-              Be the first master or craftsman to submit a verified educational talk for this enclave!
+        {mixedWheelTalks.length === 0 ? (
+          <div className="w-full py-10 text-center space-y-3 bg-zinc-50 dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">
+            <Film className="h-7 w-7 text-amber-600 mx-auto opacity-80" />
+            <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">No items found for this filter yet.</p>
+            <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+              Switch back to All Mixed or submit a verified video for this discipline!
             </p>
             <button
               type="button"
               onClick={() => {
-                setSubmitEnclaveId(selectedFilter !== "all" && selectedFilter !== "my_enclave" ? selectedFilter : effectiveEnclaveId)
-                setIsSubmitModalOpen(true)
+                setWheelMediaMix("all")
+                setSelectedFilter("all")
+                setProfessionSearchQuery("")
               }}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="px-4 py-1.5 rounded-full bg-zinc-900 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Submit Video for This Discipline</span>
+              <span>Reset to All Mixed</span>
             </button>
           </div>
         ) : (
           <>
-          {filteredTalks.slice(0, visibleWheelCardsLimit).map((talk) => {
+          {mixedWheelTalks.slice(0, visibleWheelCardsLimit).map((talk) => {
             const talkEnclave = talk.enclaveId ? findEnclaveById(talk.enclaveId) : null
             const isAssignedToUser = assignedUserVideo?.id === talk.id
+            const is3D = talk.mediaKind === "model3d"
+            const isAiFilm = talk.mediaKind === "ai_film"
             return (
               <div
                 key={talk.id}
@@ -943,9 +1092,26 @@ export function ConnectInVideoWheel({
                   isAssignedToUser ? "border-[#0A66C2]/60" : "border-zinc-200 dark:border-zinc-800"
                 }`}
               >
-                {/* Clean 16:9 Video Thumbnail with Minimal Play & Duration Pill */}
+                {/* Clean 16:9 Thumbnail supporting Real Videos, AI Films, and Interactive 3D (.3DS) */}
                 <div className="relative aspect-video overflow-hidden bg-zinc-900">
-                  {talk.thumbnailUrl ? (
+                  {is3D ? (
+                    <div className="h-full w-full relative bg-gradient-to-br from-slate-950 via-sky-950 to-indigo-950 flex flex-col items-center justify-center p-3 text-center">
+                      <div
+                        className="absolute inset-0 opacity-25"
+                        style={{
+                          backgroundImage:
+                            "linear-gradient(to right, rgba(56,189,248,0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.28) 1px, transparent 1px)",
+                          backgroundSize: "18px 18px",
+                        }}
+                      />
+                      <div className="relative z-10 h-11 w-11 rounded-2xl bg-sky-500/20 border border-sky-400/50 text-sky-300 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                        <Box className="h-5 w-5" />
+                      </div>
+                      <span className="relative z-10 mt-2 text-[10.5px] font-bold text-sky-200 tracking-wide">
+                        Interactive 360° .3DS Model
+                      </span>
+                    </div>
+                  ) : talk.thumbnailUrl ? (
                     <img
                       src={talk.thumbnailUrl}
                       alt={talk.title}
@@ -957,13 +1123,23 @@ export function ConnectInVideoWheel({
                       <span className="text-3xl">{talkEnclave?.icon || "🎓"}</span>
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition flex items-center justify-center">
-                    <span className="h-10 w-10 rounded-full bg-white/95 text-zinc-900 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-                      {talk.searchUrl ? <span className="text-sm">🔎</span> : <Play className="h-4 w-4 fill-current ml-0.5" />}
-                    </span>
-                  </div>
-                  <span className="absolute top-2 left-2 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white">
-                    {talk.serialPlate}
+                  {!is3D && (
+                    <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition flex items-center justify-center">
+                      <span className="h-10 w-10 rounded-full bg-white/95 text-zinc-900 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                        {talk.searchUrl ? <span className="text-sm">🔎</span> : <Play className="h-4 w-4 fill-current ml-0.5" />}
+                      </span>
+                    </div>
+                  )}
+                  <span
+                    className={`absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white shadow-xs ${
+                      is3D
+                        ? "bg-sky-600/95"
+                        : isAiFilm
+                        ? "bg-amber-600/95"
+                        : "bg-zinc-900/80"
+                    }`}
+                  >
+                    {is3D ? "3D Blueprint" : isAiFilm ? "AI Film" : "Real Video"}
                   </span>
                   {talk.duration && (
                     <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -1003,7 +1179,7 @@ export function ConnectInVideoWheel({
               </div>
             )
           })}
-          {filteredTalks.length > visibleWheelCardsLimit && (
+          {mixedWheelTalks.length > visibleWheelCardsLimit && (
             <button
               type="button"
               onClick={() => setVisibleWheelCardsLimit((prev) => prev + 24)}
@@ -1013,10 +1189,10 @@ export function ConnectInVideoWheel({
                 +
               </span>
               <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                Load More Videos
+                Load More Mixed
               </span>
               <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                {filteredTalks.length - visibleWheelCardsLimit} more in this filter
+                {mixedWheelTalks.length - visibleWheelCardsLimit} more in mix
               </span>
             </button>
           )}

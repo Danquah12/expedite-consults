@@ -3193,44 +3193,53 @@ export default function ConnectLnPage() {
         return idxA - idxB
       })
     const interactive3DPosts = rawCommunity.filter(p => p.media?.type === 'model3d')
-    const klingProfessionVideos = rawCommunity.filter(p => p.id?.startsWith('kling_prof_video_'))
-    const otherVideosAndStandard = rawCommunity.filter(
+    const aiVideoPosts = rawCommunity.filter(
+      p => p.id?.startsWith('kling_prof_video_') || p.media?.url?.includes('/videos/connectln-commercials/') || p.media?.url?.includes('/videos/connectln-professions/')
+    )
+    const aiIds = new Set(aiVideoPosts.map(p => p.id))
+    const realVideoPosts = rawCommunity.filter(
+      p => p.media?.type === 'video' && !aiIds.has(p.id)
+    )
+    const realVideoIds = new Set(realVideoPosts.map(p => p.id))
+    const standardPosts = rawCommunity.filter(
       p =>
         !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')) &&
         p.media?.type !== 'model3d' &&
-        !p.id?.startsWith('kling_prof_video_')
+        !aiIds.has(p.id) &&
+        !realVideoIds.has(p.id)
     )
-    const videosAndStandard = [...klingProfessionVideos, ...otherVideosAndStandard]
-    if (editorialPhotos.length === 0 && interactive3DPosts.length === 0) return rawCommunity
-    if (videosAndStandard.length === 0) return [...interactive3DPosts, ...editorialPhotos]
+    const photosAndStandard = [...editorialPhotos, ...standardPosts]
 
-    // Balanced Home cadence:
-    // Video 1 -> Interactive 3D #1 -> Photo 1 -> Video 2 -> Photo 2 -> Interactive 3D #2 -> ...
-    // so users see BOTH playable Videos, Profession Photos, AND live Interactive 3D (.3DS) models as they scroll!
+    // True 4-bucket mixed cadence across the ENTIRE Home feed:
+    // Top 3 featured: Real Video #1 -> AI Film #1 -> Interactive 3D #1
+    // Scrolling stream: Real Video -> AI Film -> Interactive 3D -> Field Photo/Post -> AI Film -> Real Video -> Interactive 3D -> ...
     const blended: Post[] = []
-    let pIdx = 0
+    let rIdx = 0
+    let aIdx = 0
     let mIdx = 0
-    for (let i = 0; i < videosAndStandard.length; i++) {
-      blended.push(videosAndStandard[i])
-      if (i === 0) {
+    let pIdx = 0
+    let round = 0
+
+    while (
+      rIdx < realVideoPosts.length ||
+      aIdx < aiVideoPosts.length ||
+      mIdx < interactive3DPosts.length ||
+      pIdx < photosAndStandard.length
+    ) {
+      if (round % 2 === 0) {
+        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+        if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
         if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
-        if (pIdx < editorialPhotos.length) blended.push(editorialPhotos[pIdx++])
-      } else if (i === 1) {
-        if (pIdx < editorialPhotos.length) blended.push(editorialPhotos[pIdx++])
+        if (round > 0 && pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
+      } else {
+        if (pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
+        if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
+        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
         if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
-      } else if (i % 2 === 0 && pIdx < editorialPhotos.length) {
-        blended.push(editorialPhotos[pIdx++])
-      } else if (i % 2 === 1 && mIdx < interactive3DPosts.length) {
-        blended.push(interactive3DPosts[mIdx++])
-      } else if (pIdx < editorialPhotos.length) {
-        blended.push(editorialPhotos[pIdx++])
       }
+      round++
     }
-    while (mIdx < interactive3DPosts.length || pIdx < editorialPhotos.length) {
-      if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
-      if (pIdx < editorialPhotos.length) blended.push(editorialPhotos[pIdx++])
-    }
-    return blended
+    return blended.length > 0 ? blended : rawCommunity
   }, [filteredPosts])
   const remainingStreamPosts = communityFeedPosts.slice(3)
 
@@ -3949,13 +3958,13 @@ export default function ConnectLnPage() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#0A66C2]/10 via-sky-50 to-amber-50/70 dark:from-sky-950/50 dark:via-zinc-900 dark:to-amber-950/30 border border-[#0A66C2]/25">
                     <span className="text-xs font-extrabold text-[#0A66C2] dark:text-sky-300 truncate">
-                      🎥 Videos for Your Selected Profession:{" "}
+                      ✨ Mixed Stream (Real Videos · AI Films · 3D):{" "}
                       <span className="text-zinc-900 dark:text-zinc-100">
                         {resolvedUserProf?.title || userData.profession || "Master Carpenter"}
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                      Live 24h Sync · Tiered
+                      Real · AI · 3D Mixed
                     </span>
                   </div>
                   {communityFeedPosts.slice(0, 3).map((post) => (

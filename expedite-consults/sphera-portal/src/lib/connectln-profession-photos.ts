@@ -677,7 +677,7 @@ interface Profession3DFeedShowcaseItem {
   timestamp: string
 }
 
-const PROFESSION_3D_FEED_SHOWCASE: Profession3DFeedShowcaseItem[] = [
+export const PROFESSION_3D_FEED_SHOWCASE: Profession3DFeedShowcaseItem[] = [
   {
     id: 'feed_3d_cardiac_doctor',
     profId: 'physician',
@@ -813,6 +813,74 @@ const PROFESSION_3D_FEED_SHOWCASE: Profession3DFeedShowcaseItem[] = [
     likes: 1510,
     reposts: 188,
     timestamp: '8h',
+  },
+  {
+    id: 'feed_3d_plumber_hydronic',
+    profId: 'plumber',
+    enclaveId: 'trades_construction',
+    preset3dId: 'hydronic_pipe',
+    authorName: 'Vincent Morales, Master Plumber',
+    authorHeadline: 'Licensed Commercial Master Plumber · Hydronic Boilers & ASSE 6010 Med-Gas',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80',
+    title: '🔧 Interactive 3D (.3DS): Commercial Hydronic Copper Manifold & Thermal Flow',
+    subtitle: 'Master Plumbers & HVAC · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Explore our primary-secondary condensing boiler manifold and pressurized copper riser flow in live 3D. Drag to inspect closely spaced tee geometry and thermal flow balance before brazing on site.',
+    hashtags: ['#MasterPlumber', '#Hydronics', '#IPCCode', '#3DSModel'],
+    likes: 1390,
+    reposts: 164,
+    timestamp: '9h',
+  },
+  {
+    id: 'feed_3d_surgeon_laparoscopic',
+    profId: 'surgeon',
+    enclaveId: 'healthcare_medicine',
+    preset3dId: 'surgical_arm',
+    authorName: 'Dr. David Okafor, MD, FACS',
+    authorHeadline: 'Lead Minimally Invasive Surgeon · Robotic & Laparoscopic Procedures',
+    authorAvatar: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=160&q=80',
+    title: '🔬 Interactive 3D (.3DS): Laparoscopic Instrument Triangulation & Motion Path',
+    subtitle: 'Lead Surgeons & OR Teams · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Visualizing ergonomic 60-degree laparoscopic triangulation and robotic arm clearance inside a 360° interactive 3D surgical workspace.',
+    hashtags: ['#Surgery', '#OperatingRoom', '#MedTech', '#3DSModel'],
+    likes: 1685,
+    reposts: 204,
+    timestamp: '10h',
+  },
+  {
+    id: 'feed_3d_cyber_soc',
+    profId: 'cybersecurity',
+    enclaveId: 'technology_engineering',
+    preset3dId: 'cyber_topology',
+    authorName: 'Priya Subramanian, CISSP',
+    authorHeadline: 'Principal Cybersecurity Architect & Zero-Trust SOC Director',
+    authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=160&q=80',
+    title: '🛡️ Interactive 3D (.3DS): Zero-Trust Micro-Segmentation & Threat Attack Graph',
+    subtitle: 'Cybersecurity & SOC Defense · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Orbit a live 3D east-west network topology graph highlighting lateral movement choke points, FIDO2 identity boundaries, and automated SOAR isolation nodes.',
+    hashtags: ['#Cybersecurity', '#ZeroTrust', '#SOC', '#3DSModel'],
+    likes: 1740,
+    reposts: 221,
+    timestamp: '11h',
+  },
+  {
+    id: 'feed_3d_chef_thermal',
+    profId: 'chef',
+    enclaveId: 'hospitality_culinary',
+    preset3dId: 'culinary_thermal',
+    authorName: 'Chef Elena Morales, CEC',
+    authorHeadline: 'Executive Chef & Culinary Brigade Director · HACCP & Kitchen Operations',
+    authorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=160&q=80',
+    title: '👨‍🍳 Interactive 3D (.3DS): Maillard Sear Heat Plume & Kitchen Line Workflow',
+    subtitle: 'Executive Chefs & Culinary Ops · Drag to Orbit 360° · Export .3DS / .OBJ',
+    content:
+      'Inspect pan-surface thermal gradients and Maillard sear heat plumes in interactive 3D — bridging culinary science with live line-cook training.',
+    hashtags: ['#ExecutiveChef', '#CulinaryScience', '#HACCP', '#3DSModel'],
+    likes: 1295,
+    reposts: 149,
+    timestamp: '12h',
   },
 ]
 
@@ -1181,6 +1249,74 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     reposts: 412,
     timestamp: '3h',
   },
+  {
+    id: 'kling_prof_video_commercial_trades',
+    profId: 'carpenter',
+    enclaveId: 'trades_construction',
+    authorName: 'ConnectLn Commercial Studio',
+    authorHeadline: 'ConnectLn Broadcast Commercial Factory · Skilled Trades & Field Craft',
+    authorAvatar: '/brand/connectln-logo.png',
+    title: '🎬 Built by Master Hands — Skilled Trades Powerhouse Commercial (HD)',
+    subtitle: 'ConnectLn AI Commercial · Carpenters, Electricians, Welders, Plumbers & EV Techs',
+    videoUrl: '/videos/connectln-commercials/commercial-trades-powerhouse.mp4',
+    posterUrl: '/videos/connectln-professions/carpenter-timber-kling-poster.jpg',
+    duration: '0:36',
+    content:
+      'Every hospital, bridge, power grid, and home stands because of skilled hands. Watch our broadcast commercial celebrating Master Carpenters, 480V Electricians, 6G Welders, Master Plumbers, and EV Diagnostics Specialists on ConnectLn.',
+    takeaways: [
+      'Featured Trades: Heavy Timber Carpentry, 480V Switchgear Electrical, 6G TIG Welding, Commercial Hydronic Plumbing, and 800V EV Diagnostics.',
+      'Built on ConnectLn Commercial Factory using live Kling 4.0 field reels and studio narration.',
+    ],
+    hashtags: ['#SkilledTrades', '#BuiltByMasterHands', '#ConnectLnCommercial', '#TradesMatter'],
+    likes: 3420,
+    reposts: 518,
+    timestamp: '45m',
+  },
+  {
+    id: 'kling_prof_video_commercial_healthcare',
+    profId: 'physician',
+    enclaveId: 'healthcare_medicine',
+    authorName: 'ConnectLn Commercial Studio',
+    authorHeadline: 'ConnectLn Broadcast Commercial Factory · Healthcare & Clinical Heroes',
+    authorAvatar: '/brand/connectln-logo.png',
+    title: '🎬 Every Second Counts — Frontline Healthcare Heroes Commercial (HD)',
+    subtitle: 'ConnectLn AI Commercial · Attending Physicians, ICU Nurses & Surgical Teams',
+    videoUrl: '/videos/connectln-commercials/commercial-healthcare-heroes.mp4',
+    posterUrl: '/videos/connectln-professions/doctor-rounds-kling-poster.jpg',
+    duration: '0:34',
+    content:
+      'From morning inpatient rounds and ICU bedside vigilance to high-definition operating suites — ConnectLn gives physicians, registered nurses, and surgeons a dedicated stage for verified clinical collaboration.',
+    takeaways: [
+      'Featured Clinical Roles: Internal Medicine Physicians, Critical Care ICU Nurses, and Minimally Invasive Surgical Teams.',
+      'Aligned with WHO Surgical Safety Time-Out, Surviving Sepsis 1-Hour Bundles, and structured SBAR handoffs.',
+    ],
+    hashtags: ['#HealthcareHeroes', '#Doctors', '#ICUNurses', '#Surgeons', '#ConnectLn'],
+    likes: 3180,
+    reposts: 472,
+    timestamp: '1h',
+  },
+  {
+    id: 'kling_prof_video_commercial_anthem',
+    profId: 'civil_engineer',
+    enclaveId: 'all',
+    authorName: 'ConnectLn Commercial Studio',
+    authorHeadline: 'ConnectLn Broadcast Commercial Factory · All 760+ Verified Professions',
+    authorAvatar: '/brand/connectln-logo.png',
+    title: '🎬 Every Profession Deserves a Stage — ConnectLn Global Anthem (HD)',
+    subtitle: 'ConnectLn AI Commercial · Trades, Medicine, Aviation, Culinary, Engineering & Cyber',
+    videoUrl: '/videos/connectln-commercials/commercial-all-professions-anthem.mp4',
+    posterUrl: '/videos/connectln-professions/civil-engineer-kling-poster.jpg',
+    duration: '0:38',
+    content:
+      'One global professional network where master tradespeople, frontline clinicians, commercial pilots, executive chefs, civil engineers, and cybersecurity architects share the same respected stage.',
+    takeaways: [
+      'Spans all 20 professional enclaves and 760+ verified professions across real video, AI documentaries, and interactive 3D blueprints.',
+    ],
+    hashtags: ['#ConnectLn', '#EveryProfessionDeservesAStage', '#FutureOfWork'],
+    likes: 3890,
+    reposts: 615,
+    timestamp: '2h',
+  },
 ]
 
 function toKlingProfessionVideoPost(item: ProfessionKlingVideoShowcaseItem): Post {
@@ -1266,17 +1402,13 @@ export function buildMultiProfessionPhotoFeedPosts(
   const photoPosts = deduped.map((item, idx) => toEditorialPhotoPost(item, idx))
   const model3DPosts = PROFESSION_3D_FEED_SHOWCASE.map((item) => toInteractive3DPost(item))
 
-  // Interleave Kling profession-in-action videos & interactive 3D (.3DS) posts smoothly between photo posts
-  const interleaved: Post[] = [...klingVideoPosts]
-  let mIdx = 0
-  for (let i = 0; i < photoPosts.length; i++) {
-    interleaved.push(photoPosts[i])
-    if ((i + 1) % 2 === 0 && mIdx < model3DPosts.length) {
-      interleaved.push(model3DPosts[mIdx++])
-    }
-  }
-  while (mIdx < model3DPosts.length) {
-    interleaved.push(model3DPosts[mIdx++])
+  // Evenly interleave AI videos, interactive 3D (.3DS) models, and editorial field photos
+  const interleaved: Post[] = []
+  const maxLen = Math.max(klingVideoPosts.length, model3DPosts.length, photoPosts.length)
+  for (let i = 0; i < maxLen; i++) {
+    if (i < klingVideoPosts.length) interleaved.push(klingVideoPosts[i])
+    if (i < model3DPosts.length) interleaved.push(model3DPosts[i])
+    if (i < photoPosts.length) interleaved.push(photoPosts[i])
   }
   return interleaved
 }
