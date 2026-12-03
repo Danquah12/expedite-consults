@@ -1414,7 +1414,7 @@ export default function VibeLoopWebFeedPage() {
       vUrl.includes('/vibeloop-bazaar-v') ||
       vUrl.includes('/vibeloop-kling-products/') ||
       vUrl.includes('/vibeloop-omni-products/') ||
-      vUrl.includes('/vibeloop-open-movies/') ||
+      vUrl.includes('/vibeloop-open-movies') ||
       vUrl.includes('/media/new-arrival-') ||
       vUrl.includes('media.w3.org/')
     ) {
