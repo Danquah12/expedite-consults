@@ -1720,7 +1720,7 @@ export function FeedPostCard({
               : /^blob:/i.test(post.media.url)
                 ? "/videos/connectln-professions/cyber-architect-kling-poster.jpg"
                 : post.media.thumbnailUrl
-            const resolvedModelBadge = geminiOriginal ? geminiOriginal.modelBadge : "KLING 4.0 · HD AUDIO"
+            const resolvedModelBadge = "ConnectLn AI · Synthetic Content"
             return (
               <div data-testid={`kling-native-video-player-${post.id}`} className="w-full bg-black">
                 <AutoPlayInViewVideo
@@ -1753,8 +1753,13 @@ export function FeedPostCard({
                           <Sparkles className="h-3 w-3 text-sky-300" />
                           <span>{showNoctisVideoHelper ? "Hide Noctis" : "Ask Noctis"}</span>
                         </button>
-                        <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2.5 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
-                          {resolvedModelBadge}
+                        <span className="inline-flex items-center gap-1.5 shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2.5 py-0.5 text-[9.5px] font-bold text-sky-200">
+                          <img
+                            src="/brand/connectln-icon-256.png"
+                            alt="ConnectLn"
+                            className="h-3.5 w-3.5 rounded-xs object-cover shrink-0"
+                          />
+                          <span>{resolvedModelBadge}</span>
                         </span>
                       </div>
                     </div>

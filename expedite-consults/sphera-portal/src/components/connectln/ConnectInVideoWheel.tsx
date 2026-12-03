@@ -1128,15 +1128,22 @@ export function ConnectInVideoWheel({
                     </div>
                   )}
                   <span
-                    className={`absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white shadow-xs ${
+                    className={`absolute top-2 left-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white shadow-xs ${
                       is3D
                         ? "bg-sky-600/95"
                         : isAiFilm
-                        ? "bg-amber-600/95"
+                        ? "bg-black/80 border border-white/20 backdrop-blur-xs"
                         : "bg-zinc-900/80"
                     }`}
                   >
-                    {is3D ? "3D Blueprint" : isAiFilm ? "AI Film" : "Real Video"}
+                    {isAiFilm && (
+                      <img
+                        src="/brand/connectln-icon-256.png"
+                        alt="ConnectLn"
+                        className="h-3.5 w-3.5 rounded-xs object-cover shrink-0"
+                      />
+                    )}
+                    <span>{is3D ? "3D Blueprint" : isAiFilm ? "ConnectLn AI" : "Real Video"}</span>
                   </span>
                   {talk.duration && (
                     <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
