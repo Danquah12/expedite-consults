@@ -1615,7 +1615,37 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       existing.hashtags = sv.hashtags || existing.hashtags;
     }
   }
+  // Automatically upgrade any silent stock Mixkit or sample-* MP4 to its mastered 48kHz stereo Blob MP4
+  const SILENT_MP4_AUDIO_UPGRADES: Record<string, string> = {
+    'https://assets.mixkit.co/videos/40031/40031-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_40031_afrobeats_dance.mp4',
+    'https://assets.mixkit.co/videos/4344/4344-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_4344_midnight_dj.mp4',
+    'https://assets.mixkit.co/videos/40032/40032-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_40032_street_cypher.mp4',
+    'https://assets.mixkit.co/videos/48883/48883-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_48883_street_trivia.mp4',
+    'https://assets.mixkit.co/videos/48884/48884-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_48884_client_pov.mp4',
+    'https://assets.mixkit.co/videos/42466/42466-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_42466_sizzling_wok.mp4',
+    'https://assets.mixkit.co/videos/42465/42465-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_42465_smash_burger.mp4',
+    'https://assets.mixkit.co/videos/4752/4752-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_4752_barista_coffee.mp4',
+    'https://assets.mixkit.co/videos/308/308-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_308_creator_desk.mp4',
+    'https://assets.mixkit.co/videos/1222/1222-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_1222_ai_coding.mp4',
+    'https://assets.mixkit.co/videos/43548/43548-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_43548_basketball.mp4',
+    'https://assets.mixkit.co/videos/43549/43549-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_43549_stadium_sprint.mp4',
+    'https://assets.mixkit.co/videos/43550/43550-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_43550_sideline_hype.mp4',
+    'https://assets.mixkit.co/videos/44472/44472-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_44472_coastal_sunset.mp4',
+    'https://assets.mixkit.co/videos/41576/41576-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_41576_penthouse_founder.mp4',
+    'https://assets.mixkit.co/videos/34487/34487-720.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/mixkit_34487_studio_craft.mp4',
+    'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-1164.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_1164_golden_waves.mp4',
+    'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-4832.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_4832_city_walk.mp4',
+    'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-24071.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_24071_office_window.mp4',
+    'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-39767.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_39767_family_trail.mp4',
+    'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-4115.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_4115_alpine_clouds.mp4',
+    'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-45905.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_45905_drone_mine.mp4',
+    'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-1181.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_1181_spring_blossoms.mp4',
+  };
+
   for (const v of parsed.videos) {
+    if (v.videoUrl && SILENT_MP4_AUDIO_UPGRADES[v.videoUrl]) {
+      v.videoUrl = SILENT_MP4_AUDIO_UPGRADES[v.videoUrl];
+    }
     if (!v.soundTrackId) {
       v.soundTrackId =
         v.id === 'vid-101'

@@ -118,6 +118,7 @@ export default function VibeLoopWebFeedPage() {
   // Playback & Framing state — Default all videos to the full 620px Widescreen Cinema Stage!
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
+  const autoMutedByBrowserRef = useRef(false);
   const [ccEnabled, setCcEnabled] = useState(true);
   const [ccTranslated, setCcTranslated] = useState(true);
   const [videoFit, setVideoFit] = useState<'cover' | 'contain'>('cover');
@@ -1368,11 +1369,21 @@ export default function VibeLoopWebFeedPage() {
     }).catch(() => {});
   }, [current?.id]);
 
-  // Continuous VLS Sonic Hub Background Beat Engine when unmuted on clips with a VLS soundTrackId
+  // Continuous VLS Sonic Hub Background Beat Engine when unmuted on legacy silent clips only
   useEffect(() => {
     if (typeof window === 'undefined' || !isPlaying || isMuted || !current) return;
     const trackId = current.soundTrackId || 'original';
     if (trackId === 'original') return;
+    const vUrl = String(current.videoUrl || '');
+    // Skip synthetic oscillator overlay when the MP4 already carries a mastered stereo audio track
+    if (
+      vUrl.includes('/vibeloop-audio-v1/') ||
+      vUrl.includes('/vibeloop-originals/') ||
+      vUrl.includes('/media/new-arrival-') ||
+      vUrl.includes('media.w3.org/')
+    ) {
+      return;
+    }
     const track = getSoundTrackById(trackId);
     if (!track?.notesHz?.length) return;
 
@@ -1463,6 +1474,7 @@ export default function VibeLoopWebFeedPage() {
         togglePlayPause();
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
+        autoMutedByBrowserRef.current = false;
         setIsMuted((m) => !m);
       } else if (e.key === 'l' || e.key === 'L') {
         if (current) {
@@ -1498,6 +1510,28 @@ export default function VibeLoopWebFeedPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // Auto-unmute seamlessly on first user gesture if browser autoplay policy forced initial mute
+  useEffect(() => {
+    const unlockAudio = () => {
+      if (!autoMutedByBrowserRef.current) return;
+      autoMutedByBrowserRef.current = false;
+      setIsMuted(false);
+      const el = feedVideoRef.current;
+      if (el) {
+        el.muted = false;
+        if (el.paused) el.play().catch(() => {});
+      }
+      const vo = feedVoiceoverRef.current;
+      if (vo) vo.muted = false;
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
+
   // Sync HTML5 <video> element + optional recorded voiceover when clip has real uploaded videoUrl
   useEffect(() => {
     const el = feedVideoRef.current;
@@ -1516,6 +1550,7 @@ export default function VibeLoopWebFeedPage() {
     }
     if (isPlaying) {
       el.play().catch(() => {
+        autoMutedByBrowserRef.current = true;
         el.muted = true;
         if (vo) vo.muted = true;
         setIsMuted(true);
@@ -5962,7 +5997,10 @@ export default function VibeLoopWebFeedPage() {
               </button>
 
               <button
-                onClick={() => setIsMuted((m) => !m)}
+                onClick={() => {
+                  autoMutedByBrowserRef.current = false;
+                  setIsMuted((m) => !m);
+                }}
                 style={{
                   padding: '4px 10px',
                   borderRadius: 999,
