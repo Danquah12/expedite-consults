@@ -103,9 +103,11 @@ export function AutoPlayInViewVideo({
       silenceOtherMedia(v)
       programmaticPlayRef.current = true
 
-      // Try unmuted first (works immediately once the user has interacted with the page),
-      // and fall back cleanly to muted autoplay so the AI video ALWAYS starts playing in view.
-      v.muted = false
+      // Use unmuted autoplay once the user has interacted with the page; otherwise start muted
+      // immediately so the AI video plays smoothly without browser NotAllowedError stutter.
+      const unlocked = Boolean((window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked)
+      v.muted = !unlocked
+      setIsMuted(v.muted)
       v.play()
         .then(() => {
           setIsMuted(v.muted)
@@ -187,6 +189,7 @@ export function AutoPlayInViewVideo({
       <video
         ref={setRefs}
         data-testid={testId}
+        data-connectln-player-id={resolvedSlotId}
         src={src}
         poster={poster}
         controls
