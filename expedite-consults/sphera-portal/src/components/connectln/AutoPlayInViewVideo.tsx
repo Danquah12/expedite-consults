@@ -118,7 +118,7 @@ export function AutoPlayInViewVideo({
     return Boolean(activeLang && activeLang !== "en" && !activeLang.startsWith("en-"))
   }
 
-  const silenceOtherMedia = (currentEl: HTMLVideoElement | null) => {
+  const silenceOtherMedia = (currentEl: HTMLVideoElement | null, preserveTranslatedDub = false) => {
     if (typeof document !== "undefined") {
       document.querySelectorAll("video").forEach((v) => {
         if (v !== currentEl && !v.paused) {
@@ -127,13 +127,15 @@ export function AutoPlayInViewVideo({
           } catch {}
         }
       })
-      document.querySelectorAll("audio").forEach((a) => {
-        if (!a.paused) {
-          try {
-            a.pause()
-          } catch {}
-        }
-      })
+      if (!preserveTranslatedDub) {
+        document.querySelectorAll("audio").forEach((a) => {
+          if (!a.paused) {
+            try {
+              a.pause()
+            } catch {}
+          }
+        })
+      }
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
@@ -210,11 +212,11 @@ export function AutoPlayInViewVideo({
       if (!v || userPausedInViewRef.current) return
       if (!v.paused && !v.ended) return
 
-      silenceOtherMedia(v)
+      const translating = isTargetNonEnglish()
+      silenceOtherMedia(v, translating)
       programmaticPlayRef.current = true
 
       const unlocked = Boolean((window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked)
-      const translating = isTargetNonEnglish()
       v.muted = translating || !unlocked
       v.volume = v.muted ? 0 : 1
       setIsMuted(v.muted)
@@ -391,7 +393,12 @@ export function AutoPlayInViewVideo({
           }}
           onPlay={(e) => {
             const current = e.currentTarget
-            silenceOtherMedia(current)
+            const translating = isTargetNonEnglish()
+            silenceOtherMedia(current, translating)
+            if (translating) {
+              current.muted = true
+              current.volume = 0
+            }
             setIsPlaying(true)
             setIsMuted(current.muted)
             if (!programmaticPlayRef.current) {
@@ -548,6 +555,46 @@ export function AutoPlayInViewVideo({
             currentTime={currentTime}
             duration={duration}
             isPlaying={isPlaying}
+            onMuteOriginalVideo={(duckAudio) => {
+              const v = videoRef.current
+              setIsTranslatingDuck(duckAudio)
+              if (!v) return
+              if (duckAudio) {
+                v.muted = true
+                v.volume = 0
+                setIsMuted(true)
+              } else {
+                const unlocked = Boolean(
+                  (window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked
+                )
+                if (unlocked) {
+                  v.muted = false
+                  v.volume = 1
+                  setIsMuted(false)
+                }
+              }
+            }}
+            onRequestPlayVideo={() => {
+              const v = videoRef.current
+              if (!v) return
+              const translating = isTargetNonEnglish()
+              programmaticPlayRef.current = true
+              v.muted = translating
+              v.volume = translating ? 0 : 1
+              setIsMuted(v.muted)
+              v.play()
+                .catch(() => {
+                  v.muted = true
+                  v.volume = 0
+                  setIsMuted(true)
+                  v.play().catch(() => {})
+                })
+                .finally(() => {
+                  window.setTimeout(() => {
+                    programmaticPlayRef.current = false
+                  }, 120)
+                })
+            }}
             onRestartVideoFromBeginning={(shouldMuteOriginal) => {
               const v = videoRef.current
               if (!v) return
@@ -556,16 +603,23 @@ export function AutoPlayInViewVideo({
                   ? shouldMuteOriginal
                   : isTargetNonEnglish()
               setIsTranslatingDuck(muteOrig)
+              programmaticPlayRef.current = true
               v.muted = muteOrig
               v.volume = muteOrig ? 0 : 1
               setIsMuted(muteOrig)
               v.currentTime = 0
-              v.play().catch(() => {
-                v.muted = true
-                v.volume = 0
-                setIsMuted(true)
-                v.play().catch(() => {})
-              })
+              v.play()
+                .catch(() => {
+                  v.muted = true
+                  v.volume = 0
+                  setIsMuted(true)
+                  v.play().catch(() => {})
+                })
+                .finally(() => {
+                  window.setTimeout(() => {
+                    programmaticPlayRef.current = false
+                  }, 120)
+                })
             }}
           />
         </>

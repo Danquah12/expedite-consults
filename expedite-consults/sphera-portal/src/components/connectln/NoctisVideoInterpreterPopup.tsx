@@ -1694,9 +1694,8 @@ export function NoctisVideoInterpreterPopup({
     const nextSentenceText = stripTimestampTagForSpeech(list[(safeIdx + 1) % list.length])
     const targetLang = audioLangRef.current
     const speakerParam = speakerNameRef.current || ""
-    const expectedCacheKey = `${targetLang}::${scriptIdKey}`
-    const needsServerTranslate =
-      targetLang !== "en" && readyScriptKeyRef.current !== expectedCacheKey ? "&translate=1" : ""
+    // Always guard non-English TTS with &translate=1 so English fallback text is GUARANTEED translated before speaking!
+    const needsServerTranslate = targetLang !== "en" ? "&translate=1" : ""
 
     // Increment global sequence token so any previous in-flight request is immediately invalidated
     const mySeq = (win.__noctisAudioPlaySeq || 0) + 1
@@ -1799,20 +1798,22 @@ export function NoctisVideoInterpreterPopup({
           if (errName === "AbortError") {
             return
           }
-          // If blocked by browser autoplay policy before first user gesture, restore original video sound
-          // and mark `isSpeaking = false` so the very first click/tap anywhere on the page starts it!
+          // If blocked by browser autoplay policy before first user gesture, keep original English video muted
+          // when translating into another language so English never bleeds through, and mark `isSpeaking = false`
+          // so the very first click/tap anywhere on the page starts the translated human voice immediately!
           if (errName === "NotAllowedError") {
             if (
               win.__activeNoctisInterpreterId === instanceIdRef.current &&
               win.__noctisAudioPlaySeq === mySeq
             ) {
+              const keepMutedForTranslation = audioLangRef.current !== sourceLangRef.current
               isSpeakingRef.current = false
               setIsSpeaking(false)
-              broadcastNoctisVoiceDuck(false)
+              broadcastNoctisVoiceDuck(keepMutedForTranslation)
               if (onMuteOriginalVideoRef.current) {
-                onMuteOriginalVideoRef.current(false)
+                onMuteOriginalVideoRef.current(keepMutedForTranslation)
               }
-              setPageVideoElementsDucking(false)
+              setPageVideoElementsDucking(keepMutedForTranslation)
             }
             return
           }
@@ -2039,6 +2040,8 @@ export function NoctisVideoInterpreterPopup({
       const custom = e as CustomEvent<LanguageCode>
       const newLang = custom.detail
       if (!newLang) return
+      // Unlock shared HTMLAudioElement synchronously inside the navbar click gesture so translated dubbing plays immediately!
+      primeSharedAudioOnUserGesture()
       prevGlobalLangRef.current = newLang
       if (typeof window !== "undefined") {
         ;(window as any).__noctisPreferredAudioLang = newLang
