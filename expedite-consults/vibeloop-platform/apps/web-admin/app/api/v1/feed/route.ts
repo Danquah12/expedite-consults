@@ -57,6 +57,10 @@ export async function GET(req: NextRequest) {
     // Build a balanced Social-Commerce "For You" mix:
     // Interleave music, short movies, dance, comedy & creator entertainment with shoppable product commercials
     // so viewers are continuously entertained while discovering products to buy on VibeLoop Market & SPHERA-BAZAAR.
+    const wave2CommercialIds = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-omni-w2-'))
+      .sort();
     const flagshipCommercialIds = [
       'vid-kling-prod-01',
       'vid-omni-prod-01',
@@ -73,6 +77,7 @@ export async function GET(req: NextRequest) {
       'vid-omni-prod-08',
       'vid-omni-prod-09',
       'vid-omni-prod-10',
+      ...wave2CommercialIds,
       'vid-new-arrival-sphera-01',
       'vid-new-arrival-kling4-01',
       'vid-new-arrival-4scene-01',

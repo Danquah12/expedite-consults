@@ -10,6 +10,7 @@ import {
 import { resolveEffectiveEmailProvider } from '@/lib/email-service';
 import { dispatchServerEmail } from '@/lib/email-smtp-server';
 import { BAZAAR_CATALOG_VIDEOS } from '@/lib/bazaar-catalog-videos';
+import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 
 export const dynamic = 'force-dynamic';
 
@@ -393,13 +394,19 @@ const KLING_CINEMA_PRODUCT_OVERRIDES: Record<string, { videoId: string; videoUrl
 };
 
 function buildLiveBazaarCatalogProducts() {
+  const wave2ByProductId = new Map(
+    OMNI_WAVE2_VIDEOS.map((w) => [
+      w.productId,
+      { videoId: w.id, videoUrl: w.videoUrl, coverUrl: w.coverUrl, badge: '🎬 1080p Cinema Drop' },
+    ])
+  );
   return BAZAAR_CATALOG_VIDEOS.map((bv, idx) => {
     const priceUsd = Number(bv.priceUsd || 29.99);
     const markupPct = 18 + (idx % 9);
     const origUsd = Number((priceUsd * (1 + markupPct / 100)).toFixed(2));
     const discountPct = Math.max(12, Math.round(((origUsd - priceUsd) / origUsd) * 100));
     const mappedCategory = BAZAAR_LIVE_CAT_MAP[bv.category] || 'Tech & Creator Gear';
-    const klingCinema = KLING_CINEMA_PRODUCT_OVERRIDES[bv.productId];
+    const klingCinema = KLING_CINEMA_PRODUCT_OVERRIDES[bv.productId] || wave2ByProductId.get(bv.productId);
     return {
       id: bv.productId,
       title: bv.title,

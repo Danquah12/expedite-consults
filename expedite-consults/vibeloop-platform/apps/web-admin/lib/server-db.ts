@@ -18,6 +18,7 @@ import {
 } from '@vibeloop/shared';
 import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
 import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
+import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import {
   mongoDeleteEducationDeck,
   mongoDeleteEducationMaterial,
@@ -2159,14 +2160,65 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Register all 190 narrated SPHERA-BAZAAR 1080p shoppable product commercials
+  // Register Wave 2 (19 Watermark-Free 1080p Gemini Omni Flagship Product Commercials)
+  const existingById = new Map(parsed.videos.map((v) => [v.id, v]));
   const creatorBySlot: Record<'maya' | 'nora' | 'alex' | 'kenji', string> = {
     maya: uMaya,
     nora: uNora,
     alex: uAlex,
     kenji: uKenji,
   };
-  const existingById = new Map(parsed.videos.map((v) => [v.id, v]));
+  for (let i = 0; i < OMNI_WAVE2_VIDEOS.length; i++) {
+    const wv = OMNI_WAVE2_VIDEOS[i];
+    const priceFmt = `$${Number(wv.priceUsd).toFixed(2)}`;
+    const caption = `🎬 ${wv.title} — 1080p Cinema Drop (${priceFmt} on VibeLoop Market & SPHERA-BAZAAR) ✨ Tap ⚡ Quick Buy below! #newarrival #vibeloopmarket #spherabazaar #shoppable #${wv.category}`;
+    const linkedProduct = {
+      id: wv.productId,
+      title: wv.title,
+      priceUsd: wv.priceUsd,
+      imageUrl: wv.productImageUrl || wv.coverUrl,
+      ctaText: 'Quick Buy',
+      brand: wv.brand,
+      sku: wv.productId.toUpperCase(),
+    };
+    const existing = existingById.get(wv.id);
+    if (!existing) {
+      const pubIso = new Date(Date.now() - (i + 5) * 14 * 60 * 1000).toISOString();
+      const created: StoredVideo = {
+        id: wv.id,
+        creatorId: creatorBySlot[wv.creatorSlot] || uMaya,
+        caption,
+        hashtags: ['newarrival', 'vibeloopmarket', 'spherabazaar', 'shoppable', wv.category],
+        visibility: 'public',
+        status: 'published',
+        videoUrl: wv.videoUrl,
+        coverUrl: wv.coverUrl,
+        duration: 10,
+        hue1: wv.hue1,
+        hue2: wv.hue2,
+        viewsCount: 19400 + ((i * 521) % 12000),
+        completionRate: 0.98,
+        likesCount: 5400 + ((i * 193) % 3400),
+        commentsCount: 0,
+        bookmarksCount: 1320 + ((i * 71) % 900),
+        sharesCount: 640 + ((i * 43) % 520),
+        soundTrackId: 'original',
+        linkedProduct,
+        publishedAt: pubIso,
+      };
+      parsed.videos.push(created);
+      existingById.set(wv.id, created);
+    } else {
+      existing.videoUrl = wv.videoUrl;
+      existing.coverUrl = wv.coverUrl;
+      existing.caption = caption;
+      existing.duration = 10;
+      existing.linkedProduct = linkedProduct;
+      existing.soundTrackId = 'original';
+    }
+  }
+
+  // Register all 190 narrated SPHERA-BAZAAR 1080p shoppable product commercials
   for (let i = 0; i < BAZAAR_CATALOG_VIDEOS.length; i++) {
     const bv = BAZAAR_CATALOG_VIDEOS[i];
     const caption = `🛍️ ${bv.title} — ${bv.priceFormatted} on VibeLoop Market & SPHERA-BAZAAR (${bv.categoryLabel}) ✨ Tap Quick-Buy below for VLEF Express! #newarrival #vibeloopmarket #spherabazaar #bazaar #shoppable #${bv.category}`;
