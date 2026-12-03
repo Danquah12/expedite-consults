@@ -14,9 +14,62 @@ import {
 } from '@/lib/server-db';
 
 /**
- * Creator Studio Analytics, Monetization Ledger & Account Data Portability Endpoint
+ * Creator Studio Analytics, Commerce Quick-Buy Conversion Telemetry & Account Data Portability Endpoint
  */
 export async function GET(req: NextRequest) {
+  // Live Commercial Conversion & Quick Buy CTR scope (accessible to Seller Center & Creators)
+  if (req.nextUrl.searchParams.get('scope') === 'commerce') {
+    const db = await readDbAsync();
+    const rawMap: Record<string, any> = ((db as any).commerceTelemetry && typeof (db as any).commerceTelemetry === 'object')
+      ? (db as any).commerceTelemetry
+      : {};
+    const rows = Object.values(rawMap)
+      .filter((r: any) => r && (r.videoId || r.productId))
+      .map((r: any) => {
+        const impressions = Math.max(0, Number(r.impressions || 0));
+        const clicks = Math.max(0, Number(r.clicks || 0));
+        const checkouts = Math.max(0, Number(r.checkouts || 0));
+        const denom = Math.max(1, impressions);
+        const ctrPct = Number(((clicks / denom) * 100).toFixed(1));
+        return {
+          key: String(r.key || r.videoId || r.productId),
+          videoId: String(r.videoId || ''),
+          productId: String(r.productId || ''),
+          productTitle: String(r.productTitle || 'SPHERA-BAZAAR Product'),
+          priceUsd: Number(r.priceUsd || 0),
+          brand: String(r.brand || 'SPHERA-BAZAAR'),
+          impressions,
+          clicks,
+          checkouts,
+          ctrPct: impressions > 0 ? ctrPct : clicks > 0 ? 100 : 0,
+          lastEventAt: String(r.lastEventAt || ''),
+        };
+      })
+      .sort((a, b) => (b.checkouts * 100 + b.clicks * 10 + b.impressions) - (a.checkouts * 100 + a.clicks * 10 + a.impressions));
+
+    const totalImpressions = rows.reduce((s, r) => s + r.impressions, 0);
+    const totalQuickBuyClicks = rows.reduce((s, r) => s + r.clicks, 0);
+    const totalCheckouts = rows.reduce((s, r) => s + r.checkouts, 0);
+    const overallCtrPct =
+      totalImpressions > 0
+        ? Number(((totalQuickBuyClicks / totalImpressions) * 100).toFixed(1))
+        : totalQuickBuyClicks > 0
+        ? 100
+        : 0;
+
+    return NextResponse.json({
+      ok: true,
+      summary: {
+        totalImpressions,
+        totalQuickBuyClicks,
+        totalCheckouts,
+        overallCtrPct,
+        trackedCommercials: rows.length,
+      },
+      topCommercials: rows.slice(0, 30),
+    });
+  }
+
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = verifySessionToken(token);
   if (!session) {
@@ -127,13 +180,66 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+
+  // Public guest + member Quick Buy & Commercial Impression conversion telemetry
+  if (body?.action === 'track_commerce_event') {
+    const eventType = String(body.eventType || '').trim();
+    if (!['impression', 'quick_buy_click', 'checkout_start'].includes(eventType)) {
+      return NextResponse.json({ ok: false, error: 'Invalid eventType' }, { status: 400 });
+    }
+    const videoId = String(body.videoId || '').trim().slice(0, 80);
+    const productId = String(body.productId || '').trim().slice(0, 100);
+    const key = videoId || productId;
+    if (!key) {
+      return NextResponse.json({ ok: false, error: 'Missing videoId or productId' }, { status: 400 });
+    }
+    const db = await readDbAsync();
+    if (!(db as any).commerceTelemetry || typeof (db as any).commerceTelemetry !== 'object') {
+      (db as any).commerceTelemetry = {};
+    }
+    const store: Record<string, any> = (db as any).commerceTelemetry;
+    const prev = store[key] || {
+      key,
+      videoId,
+      productId,
+      productTitle: String(body.productTitle || 'SPHERA-BAZAAR Product').slice(0, 120),
+      priceUsd: Number(body.priceUsd || 0),
+      brand: String(body.brand || 'SPHERA-BAZAAR').slice(0, 60),
+      impressions: 0,
+      clicks: 0,
+      checkouts: 0,
+      lastEventAt: new Date().toISOString(),
+    };
+    if (videoId && !prev.videoId) prev.videoId = videoId;
+    if (productId && !prev.productId) prev.productId = productId;
+    if (body.productTitle) prev.productTitle = String(body.productTitle).slice(0, 120);
+    if (Number(body.priceUsd) > 0) prev.priceUsd = Number(body.priceUsd);
+    if (body.brand) prev.brand = String(body.brand).slice(0, 60);
+    if (eventType === 'impression') prev.impressions = Number(prev.impressions || 0) + 1;
+    if (eventType === 'quick_buy_click') prev.clicks = Number(prev.clicks || 0) + 1;
+    if (eventType === 'checkout_start') prev.checkouts = Number(prev.checkouts || 0) + 1;
+    prev.lastEventAt = new Date().toISOString();
+    store[key] = prev;
+
+    // Keep map compact (max 400 commercials)
+    const keys = Object.keys(store);
+    if (keys.length > 400) {
+      keys
+        .sort((a, b) => String(store[a]?.lastEventAt || '').localeCompare(String(store[b]?.lastEventAt || '')))
+        .slice(0, keys.length - 400)
+        .forEach((k) => delete store[k]);
+    }
+    await writeDbAsync(db).catch(() => {});
+    return NextResponse.json({ ok: true, entry: prev });
+  }
+
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = verifySessionToken(token);
   if (!session) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
-  const body = await req.json();
   const db = await readDbAsync();
   const hydrated = ensureSessionAccount(db, session);
   if (!hydrated) {

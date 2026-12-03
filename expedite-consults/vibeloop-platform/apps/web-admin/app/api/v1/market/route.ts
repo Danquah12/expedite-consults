@@ -539,7 +539,46 @@ function resolveBazaarCompanyForListing(rawNameOrTitle: string, idxHint = 0): Ba
   return BAZAAR_55_COMPANIES[idxHint % BAZAAR_55_COMPANIES.length] || BAZAAR_55_COMPANIES[0];
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const sp = req.nextUrl?.searchParams;
+  const view = sp?.get('view') || '';
+  if (view === 'eats') {
+    const qs = new URLSearchParams({ action: 'eats_catalog' });
+    const zip = (sp?.get('zip') || '').trim();
+    const cuisine = (sp?.get('cuisine') || '').trim();
+    const q = (sp?.get('q') || '').trim();
+    if (zip) qs.set('zip', zip);
+    if (cuisine) qs.set('cuisine', cuisine);
+    if (q) qs.set('q', q);
+
+    try {
+      const upstream = await fetch(`https://bazaar-standalone.vercel.app/api/order-email?${qs.toString()}`, {
+        signal: AbortSignal.timeout(10000),
+        cache: 'no-store',
+      });
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok || !data?.ok) {
+        return NextResponse.json(
+          { ok: false, error: data?.error || `Bazaar Eat upstream returned HTTP ${upstream.status}` },
+          { status: upstream.status || 502 }
+        );
+      }
+      return NextResponse.json({
+        ok: true,
+        source: 'bazaar_eat_live',
+        count: Number(data.count || 0),
+        total_dishes: Number(data.total_dishes || 0),
+        zip_matched_count: Number(data.zip_matched_count || 0),
+        kitchens: Array.isArray(data.kitchens) ? data.kitchens : [],
+      });
+    } catch (err: any) {
+      return NextResponse.json(
+        { ok: false, error: err?.message || 'Failed to load Bazaar Eat partner kitchens.' },
+        { status: 502 }
+      );
+    }
+  }
+
   const db = await readDbAsync();
   const marketState = (db as any).marketState || {};
   const customListings = Array.isArray(marketState.sellerListings)
@@ -1101,7 +1140,7 @@ export async function POST(req: NextRequest) {
   // 1c. Store Sync (Live Catalog Sync from Bazaar / Printful POD / Shopify / CSV Feed)
   if (action === 'sync_store') {
     const platform = String(body.platform || 'Bazaar 80 Suppliers').trim();
-    const limit = Math.max(1, Math.min(2000, parseInt(String(body.limit || '100'), 10) || 100));
+    const limit = Math.max(1, Math.min(6000, parseInt(String(body.limit || '100'), 10) || 100));
     const customStoreUrl = String(body.customStoreUrl || '').trim();
     const inStockOnly = body.inStockOnly !== false;
 
@@ -1206,7 +1245,7 @@ export async function POST(req: NextRequest) {
           );
         }
         const csvText = await feedRes.text();
-        let records = parseCsvRecords(csvText, 2500).filter(
+        let records = parseCsvRecords(csvText, 6000).filter(
           (r) => !inStockOnly || (r.stock_qty === '' ? true : Number(r.stock_qty) > 0)
         );
 
@@ -1645,6 +1684,347 @@ export async function POST(req: NextRequest) {
       order: newOrder,
       orders: deduped,
       message: `Order #${orderId} synced across VL Market & VL Business!`,
+    });
+  }
+
+  // 7. Bazaar Eat Native Checkout Bridge -> Bazaar Stripe Hosted Checkout + Order Mirror
+  if (action === 'eats_checkout') {
+    const customerEmail = String(body.customerEmail || '').trim();
+    const shippingAddress = String(body.shippingAddress || '').trim();
+    const customerPhone = String(body.customerPhone || '').trim();
+    const kitchenName = String(body.kitchenName || 'Bazaar Eat Kitchen').trim().slice(0, 120);
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+
+    if (!customerEmail || !customerEmail.includes('@')) {
+      return NextResponse.json({ ok: false, error: 'Enter a valid email address for your Stripe receipt.' }, { status: 400 });
+    }
+    if (!shippingAddress) {
+      return NextResponse.json({ ok: false, error: 'Enter a delivery street address.' }, { status: 400 });
+    }
+    if (!customerPhone) {
+      return NextResponse.json({ ok: false, error: 'Enter a contact phone number for your driver.' }, { status: 400 });
+    }
+
+    const items = rawItems
+      .map((x: any, idx: number) => ({
+        id: String(x?.id || `eat_${idx}`),
+        name: `${kitchenName} — ${String(x?.item || x?.name || 'Dish').trim()}`,
+        qty: Math.max(1, parseInt(String(x?.qty || 1), 10) || 1),
+        price: Number(x?.numPrice ?? x?.price ?? 0) || 0,
+      }))
+      .filter((it: any) => it.price > 0);
+
+    if (!items.length) {
+      return NextResponse.json({ ok: false, error: 'Add at least one dish to your Bazaar Eat order.' }, { status: 400 });
+    }
+
+    const subtotal = items.reduce((sum: number, it: any) => sum + it.qty * it.price, 0);
+    const deliveryFee = subtotal >= 35 ? 0 : 4.99;
+
+    const stripeResp = await fetch('https://bazaar-standalone.vercel.app/api/stripe-checkout', {
+      method: 'POST',
+      signal: AbortSignal.timeout(15000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customerName: hydrated?.profile?.displayName || String(body.customerName || 'Bazaar Eat Diner'),
+        customerEmail,
+        customerPhone,
+        shippingAddress,
+        shippingCost: 0,
+        deliveryFee,
+        shippingLabel: 'Bazaar Eat Local Delivery (30–45 min)',
+        deliveryEstimate: '30–45 min local kitchen delivery',
+        trafficSource: 'VibeLoop Bazaar Eat',
+        sessionId: String(body.sessionId || ''),
+        items,
+      }),
+    });
+
+    const stripeData = await stripeResp.json().catch(() => ({}));
+    if (!stripeResp.ok || !stripeData?.url) {
+      return NextResponse.json(
+        { ok: false, error: stripeData?.error || 'Could not start Stripe checkout for Bazaar Eat.' },
+        { status: stripeResp.status || 502 }
+      );
+    }
+
+    if (!Array.isArray((db as any).marketState.orders)) {
+      (db as any).marketState.orders = [];
+    }
+    const orderId = String(stripeData.orderNumber || `VL-EAT-${Date.now().toString(36).toUpperCase().slice(-6)}`);
+    const newOrder = {
+      id: orderId,
+      title: items.map((i: any) => `${i.name} x${i.qty}`).join(', ').slice(0, 140),
+      retailer: `${kitchenName} · Bazaar Eat`,
+      status: 'Checkout Started · Bazaar Eat 30–45 Min Delivery',
+      date: 'Just now',
+      createdAt: new Date().toISOString(),
+      totalUsd: Number((subtotal + deliveryFee).toFixed(2)),
+      address: shippingAddress,
+      deliveryStep: 1,
+      source: 'bazaar_eat',
+      buyerHandle: hydrated?.profile?.username ? `@${hydrated.profile.username}` : '@bazaar_diner',
+      buyerName: hydrated?.profile?.displayName || 'Bazaar Eat Diner',
+      condition: 'Fresh Kitchen Prep',
+      items,
+    };
+    (db as any).marketState.orders = [newOrder, ...(db as any).marketState.orders].slice(0, 120);
+    // Record live Stripe checkout start into commercial conversion telemetry
+    if (!(db as any).commerceTelemetry || typeof (db as any).commerceTelemetry !== 'object') {
+      (db as any).commerceTelemetry = {};
+    }
+    const telemetryStore: Record<string, any> = (db as any).commerceTelemetry;
+    for (const item of items.slice(0, 5)) {
+      const existingEntry =
+        Object.values(telemetryStore).find((t: any) => t?.productId && t.productId === item.id) ||
+        telemetryStore[item.id];
+      const tKey = existingEntry?.key || item.id;
+      const entry = existingEntry || {
+        key: tKey,
+        videoId: '',
+        productId: item.id,
+        productTitle: item.name,
+        priceUsd: item.price,
+        brand: `${kitchenName} · Bazaar Eat`,
+        impressions: 0,
+        clicks: 0,
+        checkouts: 0,
+        lastEventAt: new Date().toISOString(),
+      };
+      entry.checkouts = Number(entry.checkouts || 0) + 1;
+      entry.lastEventAt = new Date().toISOString();
+      telemetryStore[tKey] = entry;
+    }
+    await writeDbAsync(db).catch(() => {});
+
+    return NextResponse.json({
+      ok: true,
+      url: stripeData.url,
+      orderId,
+      order: newOrder,
+    });
+  }
+
+  // 7b. VL Market Live Stripe Hosted Checkout Bridge -> Bazaar Live Stripe + Resend Receipt & Owner Alert
+  if (action === 'market_stripe_checkout') {
+    const customerEmail = String(body.customerEmail || '').trim();
+    const customerName = String(body.customerName || hydrated?.profile?.displayName || 'VibeLoop Shopper').trim().slice(0, 120);
+    const shippingAddress = String(body.shippingAddress || '').trim().slice(0, 300);
+    const shippingCost = Math.max(0, Number(body.shippingCost ?? 0) || 0);
+    const shippingLabel = String(body.shippingLabel || 'Standard Tracked Shipping (3–5 business days)').trim().slice(0, 100);
+    const couponCode = String(body.couponCode || '').trim();
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+
+    if (!customerEmail || !customerEmail.includes('@')) {
+      return NextResponse.json(
+        { ok: false, error: 'Enter a valid email address for your Stripe receipt & tracking updates.' },
+        { status: 400 }
+      );
+    }
+    if (!shippingAddress) {
+      return NextResponse.json(
+        { ok: false, error: 'Enter your shipping address before continuing to Stripe.' },
+        { status: 400 }
+      );
+    }
+
+    const items = rawItems
+      .map((x: any, idx: number) => ({
+        id: String(x?.id || `vl_sku_${idx}`),
+        name: String(x?.title || x?.name || 'VibeLoop Market Item').trim().slice(0, 140),
+        qty: Math.max(1, parseInt(String(x?.qty || 1), 10) || 1),
+        price: Math.max(0.5, Number(x?.priceUsd ?? x?.price ?? 0) || 0),
+        image: typeof x?.imageUrl === 'string' && x.imageUrl.startsWith('http') ? x.imageUrl : undefined,
+      }))
+      .filter((it: any) => it.price >= 0.5);
+
+    if (!items.length) {
+      return NextResponse.json({ ok: false, error: 'Your VL Market cart is empty.' }, { status: 400 });
+    }
+
+    const subtotal = items.reduce((sum: number, it: any) => sum + it.qty * it.price, 0);
+    const primaryRetailer = String(rawItems[0]?.retailer || 'SPHERA-BAZAAR · VibeLoop Market');
+
+    const stripeResp = await fetch('https://bazaar-standalone.vercel.app/api/stripe-checkout', {
+      method: 'POST',
+      signal: AbortSignal.timeout(15000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customerName,
+        customerEmail,
+        shippingAddress,
+        shippingCost,
+        shippingLabel,
+        deliveryEstimate: '3–5 business days · Tracked Courier',
+        couponCode: couponCode || undefined,
+        trafficSource: 'VibeLoop VL Market',
+        sessionId: String(body.sessionId || ''),
+        items,
+      }),
+    });
+
+    const stripeData = await stripeResp.json().catch(() => ({}));
+    if (!stripeResp.ok || !stripeData?.url) {
+      return NextResponse.json(
+        { ok: false, error: stripeData?.error || 'Could not create live Stripe checkout session.' },
+        { status: stripeResp.status || 502 }
+      );
+    }
+
+    if (!Array.isArray((db as any).marketState.orders)) {
+      (db as any).marketState.orders = [];
+    }
+    const orderId = String(stripeData.orderNumber || `VL-BZR-${Date.now().toString(36).toUpperCase().slice(-6)}`);
+    const firstTitle =
+      items.length > 1
+        ? `${items[0].name} (+${items.length - 1} more)`
+        : items[0].name;
+    const newOrder = {
+      id: orderId,
+      title: firstTitle,
+      retailer: primaryRetailer,
+      status: 'Stripe Checkout Started · Pending Confirmation',
+      date: 'Just now',
+      createdAt: new Date().toISOString(),
+      totalUsd: Number((subtotal + shippingCost).toFixed(2)),
+      address: shippingAddress,
+      deliveryStep: 1,
+      source: 'vl_market_stripe',
+      stripeSessionId: String(stripeData.sessionId || ''),
+      stripeMode: String(stripeData.mode || 'live'),
+      buyerHandle: hydrated?.profile?.username ? `@${hydrated.profile.username}` : '@guest_buyer',
+      buyerName: customerName,
+      buyerEmail: customerEmail,
+      promoCode: couponCode || null,
+      items: rawItems.map((c: any) => ({
+        id: c.id,
+        title: c.title || c.name,
+        priceUsd: Number(c.priceUsd ?? c.price ?? 0),
+        qty: Number(c.qty || 1),
+        retailer: c.retailer || primaryRetailer,
+        imageUrl: c.imageUrl || '',
+      })),
+    };
+    (db as any).marketState.orders = [newOrder, ...(db as any).marketState.orders].slice(0, 120);
+    // Record live Stripe checkout start into commercial conversion telemetry
+    if (!(db as any).commerceTelemetry || typeof (db as any).commerceTelemetry !== 'object') {
+      (db as any).commerceTelemetry = {};
+    }
+    const telemetryStore: Record<string, any> = (db as any).commerceTelemetry;
+    for (const item of items.slice(0, 5)) {
+      const existingEntry =
+        Object.values(telemetryStore).find((t: any) => t?.productId && t.productId === item.id) ||
+        telemetryStore[item.id];
+      const tKey = existingEntry?.key || item.id;
+      const entry = existingEntry || {
+        key: tKey,
+        videoId: '',
+        productId: item.id,
+        productTitle: item.name,
+        priceUsd: item.price,
+        brand: primaryRetailer,
+        impressions: 0,
+        clicks: 0,
+        checkouts: 0,
+        lastEventAt: new Date().toISOString(),
+      };
+      entry.checkouts = Number(entry.checkouts || 0) + 1;
+      entry.lastEventAt = new Date().toISOString();
+      telemetryStore[tKey] = entry;
+    }
+    await writeDbAsync(db).catch(() => {});
+
+    return NextResponse.json({
+      ok: true,
+      url: stripeData.url,
+      orderId,
+      sessionId: stripeData.sessionId || '',
+      mode: stripeData.mode || 'live',
+      order: newOrder,
+    });
+  }
+
+  // 8. Bazaar Eat Partner Kitchen Onboarding & Cleanup (forwarded to Bazaar Live DB)
+  if (action === 'eats_submit_kitchen' || action === 'eats_delete_kitchen') {
+    const resp = await fetch('https://bazaar-standalone.vercel.app/api/order-email', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return NextResponse.json(data, { status: resp.status });
+  }
+
+  // 9. Describe & Sell Proxy -> Bazaar Auto Image Finder + Live Cross-Platform Listing
+  if (action === 'bazaar_find_image') {
+    const resp = await fetch('https://bazaar-standalone.vercel.app/api/order-email', {
+      method: 'POST',
+      signal: AbortSignal.timeout(20000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'find_product_image',
+        description: body.description || '',
+        title: body.title || '',
+        category: body.category || '',
+        generateAi: Boolean(body.generateAi),
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return NextResponse.json(data, { status: resp.status });
+  }
+
+  if (action === 'bazaar_create_listing') {
+    const resp = await fetch('https://bazaar-standalone.vercel.app/api/order-email', {
+      method: 'POST',
+      signal: AbortSignal.timeout(25000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_user_listing',
+        title: body.title || '',
+        description: body.description || '',
+        category: body.category || '',
+        condition: body.condition || '',
+        price: body.price,
+        quantity: body.quantity || 1,
+        imageUrl: body.imageUrl || '',
+        imageSource: body.imageSource || 'auto',
+        gallery: Array.isArray(body.gallery) ? body.gallery : [],
+        sellerName: hydrated?.profile?.displayName || body.sellerName || '',
+        sellerEmail: body.sellerEmail || '',
+        payoutMethod: body.payoutMethod || 'bank_ach',
+        payoutHandle: body.payoutHandle || '',
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok || !data?.listing) {
+      return NextResponse.json(data, { status: resp.status || 400 });
+    }
+    const created = data.listing;
+    const vlItem = {
+      ...buildSellerListingObject(
+        {
+          title: created.title,
+          category: created.cat || 'Studio Gear',
+          priceUsd: Number(created.numeric_price || 49.99),
+          specs: created.description || '',
+          imageUrl: created.img || DEFAULT_MARKET_IMG,
+          productUrl: `https://bazaar-standalone.vercel.app/?product=${encodeURIComponent(created.id)}`,
+          companyPartner: 'Bazaar Marketplace',
+          sku: created.sku || created.id,
+          sellerUsername: hydrated?.profile?.username || String(body.sellerName || 'bazaar_seller').replace(/\s+/g, '_').toLowerCase(),
+          sellerDisplayName: hydrated?.profile?.displayName || String(body.sellerName || 'Bazaar Seller'),
+        },
+        `-${created.id}`
+      ),
+      condition: created.condition === 'New' ? 'Brand New' : 'Open Box',
+    };
+    (db as any).marketState.sellerListings = [vlItem, ...(db as any).marketState.sellerListings].slice(0, 300);
+    await writeDbAsync(db).catch(() => {});
+    return NextResponse.json({
+      ok: true,
+      listing: created,
+      vlItem,
     });
   }
 

@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { BazaarEatPanel } from './BazaarEatPanel';
+import { DescribeAndSellPanel } from './DescribeAndSellPanel';
 
 const VibeLoopImageStudio = dynamic(
   () => import('./VibeLoopImageStudio').then((m) => m.VibeLoopImageStudio),
@@ -12,6 +14,7 @@ const VibeLoopImageStudio = dynamic(
 export type VlViewMode =
   | 'for_you'
   | 'market'
+  | 'bazaar_eat'
   | 'explore'
   | 'following'
   | 'friends'
@@ -1232,6 +1235,19 @@ export function VibeLoopLeftRailAndBlades({
       ),
     },
     {
+      id: 'bazaar_eat',
+      label: 'Bazaar Eat',
+      badge: 'FOOD',
+      isView: 'bazaar_eat',
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+          <path d="M7 2v20" />
+          <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+      ),
+    },
+    {
       id: 'explore',
       label: 'Explore',
       isView: 'explore',
@@ -1522,8 +1538,18 @@ export function VibeLoopLeftRailAndBlades({
                     style={{
                       padding: '1px 7px',
                       borderRadius: 999,
-                      background: item.id === 'market' ? 'rgba(33, 201, 183, 0.2)' : '#0078D4',
-                      color: item.id === 'market' ? '#5EEAD4' : '#FFFFFF',
+                      background:
+                        item.id === 'market'
+                          ? 'rgba(33, 201, 183, 0.2)'
+                          : item.id === 'bazaar_eat'
+                            ? 'rgba(249, 115, 22, 0.22)'
+                            : '#0078D4',
+                      color:
+                        item.id === 'market'
+                          ? '#5EEAD4'
+                          : item.id === 'bazaar_eat'
+                            ? '#FDBA74'
+                            : '#FFFFFF',
                       fontSize: 10.5,
                       fontWeight: 900,
                     }}
@@ -2286,9 +2312,9 @@ export function VibeLoopCenterHubView({
   const [marketSearchHighlightIdx, setMarketSearchHighlightIdx] = useState(0);
   const [marketCategory, setMarketCategory] = useState('All');
   const [retailerFilter, setRetailerFilter] = useState<string>('All Sources');
-  const [marketSubView, setMarketSubView] = useState<'store' | 'new_arrivals' | 'bazaar_live' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
+  const [marketSubView, setMarketSubView] = useState<'store' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
   const marketViewRef = useRef<HTMLDivElement | null>(null);
-  const jumpToMarketView = (nextView: 'store' | 'new_arrivals' | 'bazaar_live' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions') => {
+  const jumpToMarketView = (nextView: 'store' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions') => {
     setMarketSubView(nextView);
     if (typeof window !== 'undefined') {
       requestAnimationFrame(() => {
@@ -2894,6 +2920,62 @@ export function VibeLoopCenterHubView({
     );
   }
 
+  // 0B. BAZAAR EAT TOP-LEVEL VIEW (Launched from "For You" Bar or Left Rail)
+  if (view === 'bazaar_eat') {
+    return (
+      <div style={{ width: '100%', maxWidth: 1380, margin: '0 auto', padding: '16px 20px 64px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <button
+            type="button"
+            onClick={() => onSelectView('for_you')}
+            style={{
+              padding: '8px 14px',
+              borderRadius: 10,
+              border: '1px solid #2A3147',
+              background: '#181D2D',
+              color: '#E2E8F0',
+              fontSize: 12.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ← Back to For You
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onSelectView('market');
+              jumpToMarketView('bazaar_eat');
+            }}
+            style={{
+              padding: '8px 14px',
+              borderRadius: 10,
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              background: '#111522',
+              color: '#38BDF8',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Open in VL Market →
+          </button>
+        </div>
+        <BazaarEatPanel
+          onNotify={onNotify}
+          onOrderCreated={() => {
+            fetch('/api/v1/market')
+              .then((r) => (r.ok ? r.json() : null))
+              .then((d) => {
+                if (d?.orders && Array.isArray(d.orders)) setOrders(d.orders);
+              })
+              .catch(() => {});
+          }}
+        />
+      </div>
+    );
+  }
+
   // 1. VIBELOOP MARKET (Buyer & Seller Marketplace + 55 Bazaar Connected Companies + Retail Stores)
   if (view === 'market') {
     const getEffectivePriceForCondition = (
@@ -3240,32 +3322,84 @@ export function VibeLoopCenterHubView({
       setCheckoutStep(2);
     };
 
-    const handleCompletePurchase = () => {
+    const handleCompletePurchase = async () => {
+      const fullAddr = `${shipAddr.trim()}, ${shipCity.trim()} ${shipState.trim()} ${shipZip.trim()}`.trim();
+      const buyerFullName = `${shipFirst.trim()} ${shipLast.trim()}`.trim() || 'VibeLoop Shopper';
+      const itemsSnapshot = cartItems.map((c) => ({
+        id: c.id,
+        title: c.title,
+        priceUsd: c.priceUsd,
+        qty: c.qty,
+        retailer: c.retailer,
+        imageUrl: c.imageUrl,
+      }));
+      const primaryRetailer = itemsSnapshot[0]?.retailer || 'SPHERA-BAZAAR · VibeLoop Market';
+      const firstTitle =
+        itemsSnapshot.length > 1
+          ? `${itemsSnapshot[0].title} (+${itemsSnapshot.length - 1} more)`
+          : itemsSnapshot[0]?.title || 'Studio Gear Order';
+
       if (!payWithCoins) {
-        const cleanDigits = cardNum.replace(/\D/g, '');
-        if (!cardName.trim() || cleanDigits.length < 12 || !cardExp.trim() || cardCvv.trim().length < 3) {
-          setCheckoutError('⚠️ Please complete Cardholder Name, Card Number, Expiry (MM/YY), and CVV (or switch to VibeLoop Coins).');
+        if (!shipEmail.trim() || !shipEmail.includes('@') || !shipAddr.trim() || !shipCity.trim()) {
+          setCheckoutError('⚠️ Please enter a valid email and shipping address to launch Stripe Checkout.');
+          return;
+        }
+        setCheckoutError(null);
+        setProcessingPayment(true);
+        try {
+          const resp = await fetch('/api/v1/market', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'market_stripe_checkout',
+              customerName: buyerFullName,
+              customerEmail: shipEmail.trim(),
+              shippingAddress: fullAddr,
+              shippingCost: Number(Math.max(0, finalOrderTotalUsd - cartSubtotal).toFixed(2)),
+              shippingLabel:
+                deliverySpeed === 'express'
+                  ? 'VL Express Priority Shipping'
+                  : 'Standard Tracked Shipping (3–5 business days)',
+              couponCode: appliedPromoCode || undefined,
+              items: itemsSnapshot,
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data?.ok || !data?.url) {
+            setCheckoutError(`⚠️ ${data?.error || 'Unable to start live Stripe Checkout. Please try again.'}`);
+            setProcessingPayment(false);
+            return;
+          }
+          const orderId = String(data.orderId || `VL-BZR-${Date.now().toString(36).toUpperCase().slice(-6)}`);
+          setOrders((prev) => [
+            {
+              id: orderId,
+              title: firstTitle,
+              retailer: primaryRetailer,
+              status: 'Stripe Checkout Started · Pending Payment',
+              date: 'Just now',
+              totalUsd: finalOrderTotalUsd,
+              address: fullAddr || 'Tracked Shipping',
+              deliveryStep: 1,
+              items: itemsSnapshot,
+            },
+            ...prev,
+          ]);
+          onNotify(`🔒 Redirecting to live Stripe Checkout for Order #${orderId}…`);
+          window.location.href = data.url;
+          return;
+        } catch (err: any) {
+          setCheckoutError(`⚠️ Network error starting Stripe Checkout: ${err?.message || 'Please retry.'}`);
+          setProcessingPayment(false);
           return;
         }
       }
+
+      // VibeLoop Coins instant in-app settlement
       setCheckoutError(null);
       setProcessingPayment(true);
       setTimeout(() => {
         const orderId = `VL-BZR-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-        const fullAddr = `${shipAddr.trim()}, ${shipCity.trim()} ${shipState.trim()} ${shipZip.trim()}`.trim();
-        const itemsSnapshot = cartItems.map((c) => ({
-          id: c.id,
-          title: c.title,
-          priceUsd: c.priceUsd,
-          qty: c.qty,
-          retailer: c.retailer,
-          imageUrl: c.imageUrl,
-        }));
-        const primaryRetailer = itemsSnapshot[0]?.retailer || 'Bazaar';
-        const firstTitle =
-          itemsSnapshot.length > 1
-            ? `${itemsSnapshot[0].title} (+${itemsSnapshot.length - 1} more)`
-            : itemsSnapshot[0]?.title || 'Studio Gear Order';
 
         setOrders((prev) => [
           {
@@ -3288,13 +3422,13 @@ export function VibeLoopCenterHubView({
           body: JSON.stringify({
             action: 'create_order',
             id: orderId,
-            source: 'vl_market',
+            source: 'vl_market_coins',
             title: firstTitle,
             retailer: primaryRetailer,
             status: 'Order Confirmed · Ready for Courier Dispatch',
             totalUsd: Number(finalOrderTotalUsd.toFixed(2)),
             address: fullAddr || 'Local Studio Delivery',
-            buyerName: `${shipFirst.trim()} ${shipLast.trim()}`.trim() || 'VibeLoop Shopper',
+            buyerName: buyerFullName,
             buyerEmail: shipEmail.trim(),
             items: itemsSnapshot,
           }),
@@ -3310,8 +3444,8 @@ export function VibeLoopCenterHubView({
         setCartItems([]);
         setProcessingPayment(false);
         setCheckoutOpen(false);
-        onNotify(`🎉 Order #${orderId} confirmed inside VibeLoop Market!`);
-      }, 900);
+        onNotify(`🎉 Order #${orderId} confirmed with VibeLoop Coins!`);
+      }, 650);
     };
 
     const handleStartCourierDelivery = (targetOrder?: {
@@ -3742,6 +3876,8 @@ export function VibeLoopCenterHubView({
                   { id: 'auctions', label: `🔨 Live Auctions & Offers (${combinedPool.length})` },
                   { id: 'watchlist', label: `♥ Watchlist (${watchlistIds.length})` },
                   { id: 'bazaar_live', label: 'Bazaar Storefront' },
+                  { id: 'bazaar_eat', label: '🍽️ Bazaar Eat' },
+                  { id: 'describe_sell', label: '✨ Describe & Sell' },
                   { id: 'orders', label: `Orders & Returns (${orders.length})` },
                   { id: 'sell', label: `Bazaar ${bazaarCompanies.length || 80} Companies (${bazaarCompanies.length || 80})` },
                   { id: 'coupons', label: 'Member Perks' },
@@ -4949,6 +5085,25 @@ export function VibeLoopCenterHubView({
               allow="payment; clipboard-write"
             />
           </div>
+        ) : marketSubView === 'bazaar_eat' ? (
+          <BazaarEatPanel
+            onNotify={onNotify}
+            onOrderCreated={() => {
+              fetch('/api/v1/market')
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => {
+                  if (d?.orders && Array.isArray(d.orders)) setOrders(d.orders);
+                })
+                .catch(() => {});
+            }}
+          />
+        ) : marketSubView === 'describe_sell' ? (
+          <DescribeAndSellPanel
+            onNotify={onNotify}
+            onPublished={(vlItem) => {
+              if (vlItem) setSellerListings((prev) => [vlItem, ...prev]);
+            }}
+          />
         ) : marketSubView === 'orders' ? (
           <div style={{ padding: 20, borderRadius: 18, background: '#181D2D', border: '1px solid #2A3147' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
@@ -5779,7 +5934,8 @@ export function VibeLoopCenterHubView({
                   top: 0,
                   right: 0,
                   width: 'min(580px, 100vw)',
-                  height: '100vh',
+                  height: '100dvh',
+                  maxHeight: '100dvh',
                   background: '#141928',
                   borderLeft: '1px solid #2E364F',
                   zIndex: 9991,
@@ -5787,6 +5943,7 @@ export function VibeLoopCenterHubView({
                   flexDirection: 'column',
                   color: '#FAFAFA',
                   boxShadow: '-16px 0 50px rgba(0,0,0,0.65)',
+                  paddingBottom: 'env(safe-area-inset-bottom, 0px)',
                 }}
               >
                 <div
@@ -6884,13 +7041,13 @@ export function VibeLoopCenterHubView({
             <div
               style={{
                 width: 'min(560px, 96vw)',
-                maxHeight: '92vh',
+                maxHeight: '92dvh',
                 overflowY: 'auto',
                 borderRadius: 20,
                 background: '#141928',
                 border: '1px solid #2E364F',
                 color: '#FAFAFA',
-                padding: '24px 26px',
+                padding: 'clamp(16px, 4vw, 24px)',
                 boxShadow: '0 24px 72px rgba(0,0,0,0.75)',
               }}
             >
@@ -7257,82 +7414,63 @@ export function VibeLoopCenterHubView({
                   </div>
 
                   {!payWithCoins ? (
-                    <>
-                      {/* Live Card Preview (matching Bazaar Checkout Step 3) */}
+                    <div
+                      style={{
+                        padding: 18,
+                        borderRadius: 14,
+                        background: 'linear-gradient(135deg, #0F172A 0%, #063724 100%)',
+                        border: '1px solid rgba(52, 211, 153, 0.45)',
+                        color: '#FFFFFF',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 1.4, color: '#6EE7B7' }}>
+                          🔒 LIVE STRIPE SECURE CHECKOUT
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            background: 'rgba(16, 185, 129, 0.22)',
+                            border: '1px solid rgba(52, 211, 153, 0.5)',
+                            color: '#A7F3D0',
+                          }}
+                        >
+                          PCI-DSS Level 1
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
+                        Pay securely on Stripe Hosted Checkout with <strong>Card, Apple Pay, Google Pay, or Link</strong>. Instant receipt & tracking will be emailed to <strong>{shipEmail.trim() || 'your email'}</strong>.
+                      </div>
                       <div
                         style={{
-                          padding: 18,
-                          borderRadius: 14,
-                          background: 'linear-gradient(135deg, #0F172A 0%, #063724 100%)',
-                          border: '1px solid rgba(52, 211, 153, 0.4)',
-                          color: '#FFFFFF',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          background: 'rgba(15, 23, 42, 0.65)',
+                          border: '1px solid rgba(148, 163, 184, 0.25)',
+                          fontSize: 11.5,
+                          color: '#CBD5E1',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
                         }}
                       >
-                        <div style={{ fontSize: 10, letterSpacing: 2, color: '#A7F3D0', marginBottom: 12 }}>
-                          VIBELOOP · BAZAAR DIRECT PAY
-                        </div>
-                        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: 2.5, marginBottom: 14 }}>
-                          {cardNum.trim() || '•••• •••• •••• ••••'}
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5 }}>
-                          <div>
-                            <div style={{ fontSize: 9, color: '#94A3B8' }}>CARD HOLDER</div>
-                            <div style={{ fontWeight: 800 }}>{cardName.trim() || 'YOUR NAME'}</div>
-                          </div>
-                          <div>
-                            <div style={{ fontSize: 9, color: '#94A3B8' }}>EXPIRES</div>
-                            <div style={{ fontWeight: 800 }}>{cardExp.trim() || 'MM/YY'}</div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label style={{ fontSize: 11, fontWeight: 800, color: '#94A3B8' }}>CARDHOLDER NAME</label>
-                        <input
-                          value={cardName}
-                          onChange={(e) => setCardName(e.target.value)}
-                          placeholder="Full name on card"
-                          style={ckInputStyle}
-                        />
-                      </div>
-                      <div>
-                        <label style={{ fontSize: 11, fontWeight: 800, color: '#94A3B8' }}>CARD NUMBER</label>
-                        <input
-                          value={cardNum}
-                          onChange={(e) => {
-                            const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
-                            setCardNum(digits.replace(/(.{4})/g, '$1 ').trim());
-                          }}
-                          placeholder="4242 4242 4242 4242"
-                          style={ckInputStyle}
-                        />
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                         <div>
-                          <label style={{ fontSize: 11, fontWeight: 800, color: '#94A3B8' }}>EXPIRY (MM/YY)</label>
-                          <input
-                            value={cardExp}
-                            onChange={(e) => {
-                              let v = e.target.value.replace(/\D/g, '').slice(0, 4);
-                              if (v.length >= 2) v = `${v.slice(0, 2)}/${v.slice(2, 4)}`;
-                              setCardExp(v);
-                            }}
-                            placeholder="12/28"
-                            style={ckInputStyle}
-                          />
+                          <strong style={{ color: '#F8FAFC' }}>Ship to:</strong>{' '}
+                          {`${shipFirst.trim()} ${shipLast.trim()}`.trim()} · {shipAddr.trim()}, {shipCity.trim()}{' '}
+                          {shipState.trim()} {shipZip.trim()}
                         </div>
                         <div>
-                          <label style={{ fontSize: 11, fontWeight: 800, color: '#94A3B8' }}>CVV</label>
-                          <input
-                            type="password"
-                            value={cardCvv}
-                            onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                            placeholder="•••"
-                            style={ckInputStyle}
-                          />
+                          <strong style={{ color: '#F8FAFC' }}>Items:</strong> {cartItems.reduce((s, i) => s + i.qty, 0)}{' '}
+                          item(s) · <strong style={{ color: '#6EE7B7' }}>${finalOrderTotalUsd.toFixed(2)} USD</strong>
                         </div>
                       </div>
-                    </>
+                    </div>
                   ) : (
                     <div
                       style={{
@@ -7369,8 +7507,12 @@ export function VibeLoopCenterHubView({
                     }}
                   >
                     {processingPayment
-                      ? 'Processing In-App Order…'
-                      : `🔒 Complete Purchase — $${finalOrderTotalUsd.toFixed(2)}`}
+                      ? !payWithCoins
+                        ? 'Connecting to Stripe Checkout…'
+                        : 'Processing Coin Order…'
+                      : !payWithCoins
+                      ? `🔒 Pay Securely with Stripe — $${finalOrderTotalUsd.toFixed(2)}`
+                      : `⚡ Complete Coin Purchase — $${finalOrderTotalUsd.toFixed(2)}`}
                   </button>
                   <button
                     type="button"

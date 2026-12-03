@@ -609,7 +609,65 @@ export default function VibeLoopWebFeedPage() {
       .catch(() => ({ items: [] }));
 
     await authPromise;
-    const loadedVideos = feedRes.items || [];
+    let loadedVideos = feedRes.items || [];
+
+    // Session Feed Personalization: keep unwatched clips fresh & gently boost shopped/clicked product categories
+    const spInitial =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const hasDeepLink = Boolean(spInitial?.get('v') || spInitial?.get('video'));
+    if (
+      typeof window !== 'undefined' &&
+      mode === 'for_you' &&
+      !search &&
+      !pinnedId &&
+      !hasDeepLink &&
+      loadedVideos.length > 6
+    ) {
+      try {
+        const watchedRaw = localStorage.getItem('vl_watched_clips_v1');
+        const watchedIds = new Set<string>(watchedRaw ? JSON.parse(watchedRaw) : []);
+        const affRaw = localStorage.getItem('vl_session_affinity_v1');
+        const affinity: Record<string, number> = affRaw ? JSON.parse(affRaw) : {};
+        const hasAffinity = Object.keys(affinity).length > 0;
+        if (watchedIds.size > 0 || hasAffinity) {
+          const scoreBoost = (v: any) => {
+            if (!hasAffinity) return 0;
+            const hay = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${(v as any)?.linkedProduct?.title || ''} ${(v as any)?.linkedProduct?.brand || ''}`.toLowerCase();
+            let s = 0;
+            for (const [kw, w] of Object.entries(affinity)) {
+              if (kw.length >= 3 && hay.includes(kw)) s += Number(w || 0);
+            }
+            return s;
+          };
+          const unwatched = loadedVideos.filter((v: any) => !watchedIds.has(v.id));
+          const watched = loadedVideos.filter((v: any) => watchedIds.has(v.id));
+          // Keep top-of-feed entertainment/product variety intact while surfacing fresh unwatched clips first
+          if (unwatched.length >= 6) {
+            if (hasAffinity) {
+              // Promote matching shoppable commercials subtly within unwatched product clips without disturbing Clip #1 hero
+              const hero = unwatched[0];
+              const rest: Array<{ v: any; idx: number; boost: number }> = unwatched
+                .slice(1)
+                .map((v: any, idx: number) => ({
+                  v,
+                  idx,
+                  boost: scoreBoost(v),
+                }));
+              rest.sort((a, b) => {
+                // Only reorder significantly when affinity is strong, keeping base pacing otherwise
+                const aScore = a.idx - Math.min(8, a.boost * 2);
+                const bScore = b.idx - Math.min(8, b.boost * 2);
+                return aScore - bScore;
+              });
+              loadedVideos = [hero, ...rest.map((r) => r.v), ...watched];
+            } else {
+              loadedVideos = [...unwatched, ...watched];
+            }
+          }
+        }
+      } catch {}
+    }
+
     setVideos(loadedVideos);
     if (mode === 'for_you' && !search && loadedVideos.length > 0) {
       try {
@@ -791,8 +849,88 @@ export default function VibeLoopWebFeedPage() {
     };
   }, [activeIndex, bizProductLinks, current]);
 
+  const trackedImpressionIdsRef = useRef<Set<string>>(new Set());
+  const trackedWatchedIdsRef = useRef<Set<string>>(new Set());
+
+  // Track commercial impressions (after 1.5s) and watched clips (after 3s) for CTR analytics & session freshness
+  useEffect(() => {
+    if (!current?.id || vlView !== 'for_you') return;
+    const vidId = current.id;
+    const prod = activeStageLinkedProduct;
+
+    const impTimer =
+      prod && !trackedImpressionIdsRef.current.has(vidId)
+        ? window.setTimeout(() => {
+            trackedImpressionIdsRef.current.add(vidId);
+            fetch('/api/v1/analytics', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              keepalive: true,
+              body: JSON.stringify({
+                action: 'track_commerce_event',
+                eventType: 'impression',
+                videoId: vidId,
+                productId: prod.id,
+                productTitle: prod.title,
+                priceUsd: prod.priceUsd,
+                brand: prod.brand,
+              }),
+            }).catch(() => {});
+          }, 1500)
+        : null;
+
+    const watchTimer = !trackedWatchedIdsRef.current.has(vidId)
+      ? window.setTimeout(() => {
+          trackedWatchedIdsRef.current.add(vidId);
+          try {
+            const raw = localStorage.getItem('vl_watched_clips_v1');
+            const list: string[] = raw ? JSON.parse(raw) : [];
+            const next = [vidId, ...list.filter((id) => id !== vidId)].slice(0, 120);
+            localStorage.setItem('vl_watched_clips_v1', JSON.stringify(next));
+          } catch {}
+        }, 3000)
+      : null;
+
+    return () => {
+      if (impTimer !== null) window.clearTimeout(impTimer);
+      if (watchTimer !== null) window.clearTimeout(watchTimer);
+    };
+  }, [current?.id, activeStageLinkedProduct, vlView]);
+
   // Direct customer straight to the specific product in VL Market (opens exact Product Detail & Buy panel)
   const openProductInMarket = useCallback((prod: LinkedStageProduct) => {
+    // Track Quick Buy click CTR & boost clicked product category keywords for session personalization
+    try {
+      fetch('/api/v1/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          action: 'track_commerce_event',
+          eventType: 'quick_buy_click',
+          videoId: activeVideoIdRef.current || '',
+          productId: prod.id || '',
+          productTitle: prod.title || '',
+          priceUsd: prod.priceUsd || 0,
+          brand: prod.brand || 'SPHERA-BAZAAR',
+        }),
+      }).catch(() => {});
+
+      const affRaw = localStorage.getItem('vl_session_affinity_v1');
+      const aff: Record<string, number> = affRaw ? JSON.parse(affRaw) : {};
+      const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'pack', 'set', 'bazaar', 'sphera']);
+      const tokens = `${prod.title || ''} ${prod.brand || ''}`
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 4 && !stopWords.has(w))
+        .slice(0, 6);
+      for (const t of tokens) {
+        aff[t] = Math.min(10, Number(aff[t] || 0) + 2);
+      }
+      localStorage.setItem('vl_session_affinity_v1', JSON.stringify(aff));
+    } catch {}
+
     const focusPayload = {
       productId: prod.id || '',
       productTitle: prod.title || '',
@@ -5892,6 +6030,21 @@ export default function VibeLoopWebFeedPage() {
               >
                 ✨ New Arrivals
               </button>
+              <span aria-hidden="true" className="vl-feed-sep">|</span>
+              <button
+                type="button"
+                role="tab"
+                data-vl-for-you-bazaar-eat="true"
+                aria-selected={false}
+                className="vl-feed-tab"
+                onClick={() => {
+                  setVlBlade(null);
+                  setVlView('bazaar_eat');
+                }}
+                style={{ color: '#FDBA74' }}
+              >
+                🍽️ Bazaar Eat
+              </button>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -6491,6 +6644,7 @@ export default function VibeLoopWebFeedPage() {
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
+                            gap: 8,
                             pointerEvents: 'none',
                             zIndex: 23,
                           }
@@ -6506,20 +6660,22 @@ export default function VibeLoopWebFeedPage() {
                         }}
                         style={{
                           pointerEvents: 'auto',
-                          padding: '5px 12px 5px 6px',
+                          padding: useTvStage ? '5px 12px 5px 6px' : '4px 10px 4px 5px',
                           borderRadius: 999,
                           border: '1.5px solid #34D399',
                           background: 'rgba(11, 18, 32, 0.9)',
                           backdropFilter: 'blur(10px)',
                           boxShadow: '0 6px 20px rgba(16, 185, 129, 0.38)',
                           color: '#F8FAFC',
-                          fontSize: 12,
+                          fontSize: useTvStage ? 12 : 11,
                           fontWeight: 800,
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 8,
-                          maxWidth: 420,
+                          gap: useTvStage ? 8 : 6,
+                          minWidth: 0,
+                          maxWidth: useTvStage ? 420 : '100%',
+                          flexShrink: 1,
                         }}
                         title={`Quick Buy: Open ${activeStageLinkedProduct.title} directly in VL Market`}
                       >
@@ -6529,7 +6685,7 @@ export default function VibeLoopWebFeedPage() {
                             borderRadius: 999,
                             background: 'linear-gradient(135deg, #10B981, #059669)',
                             color: '#041E13',
-                            fontSize: 11.5,
+                            fontSize: useTvStage ? 11.5 : 10.5,
                             fontWeight: 900,
                             letterSpacing: 0.2,
                             whiteSpace: 'nowrap',
@@ -6538,8 +6694,15 @@ export default function VibeLoopWebFeedPage() {
                         >
                           ⚡ Quick Buy
                         </span>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {activeStageLinkedProduct.title.slice(0, 30)}
+                        <span
+                          style={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            minWidth: 0,
+                          }}
+                        >
+                          {activeStageLinkedProduct.title.slice(0, useTvStage ? 30 : 20)}
                         </span>
                         <span style={{ color: '#5EEAD4', fontWeight: 900, whiteSpace: 'nowrap', flexShrink: 0 }}>
                           ${Number(activeStageLinkedProduct.priceUsd).toFixed(2)} →
@@ -6568,6 +6731,7 @@ export default function VibeLoopWebFeedPage() {
                           color: '#E0E7FF',
                           fontSize: 11.5,
                           fontWeight: 800,
+                          flexShrink: 0,
                           cursor: 'pointer',
                           whiteSpace: 'nowrap',
                         }}
@@ -11981,8 +12145,12 @@ export default function VibeLoopWebFeedPage() {
         prefs={feedTunerPrefs}
         onChange={applyFeedTunerRanking}
         onReset={() => {
+          try {
+            localStorage.removeItem('vl_watched_clips_v1');
+            localStorage.removeItem('vl_session_affinity_v1');
+          } catch {}
           applyFeedTunerRanking(DEFAULT_FEED_TUNER_PREFS);
-          notify('🎛️ Feed Tuner reset to balanced defaults');
+          notify('🎛️ Feed Tuner & session personalization reset to defaults');
         }}
         onClose={() => setShowFeedTuner(false)}
       />

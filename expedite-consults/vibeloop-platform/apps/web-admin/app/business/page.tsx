@@ -313,6 +313,39 @@ export default function VibeLoopBusinessSellerCenterPage() {
   const [opportunities, setOpportunities] = useState<OpportunityKeywordItem[]>(INITIAL_TRENDING_OPPORTUNITIES);
   const [selectedOpportunity, setSelectedOpportunity] = useState<OpportunityKeywordItem | null>(null);
 
+  // Live Commercial Conversion & Quick Buy CTR Analytics state
+  const [commerceStats, setCommerceStats] = useState<{
+    summary: {
+      totalImpressions: number;
+      totalQuickBuyClicks: number;
+      totalCheckouts: number;
+      overallCtrPct: number;
+      trackedCommercials: number;
+    };
+    topCommercials: Array<{
+      key: string;
+      videoId: string;
+      productId: string;
+      productTitle: string;
+      priceUsd: number;
+      brand: string;
+      impressions: number;
+      clicks: number;
+      checkouts: number;
+      ctrPct: number;
+    }>;
+  } | null>(null);
+  const loadCommerceStats = async () => {
+    try {
+      const r = await fetch('/api/v1/analytics?scope=commerce', { cache: 'no-store' });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d?.ok) setCommerceStats(d);
+    } catch {}
+  };
+  useEffect(() => {
+    loadCommerceStats();
+  }, []);
+
   // Sales Accelerator & Right-Hand AI Seller Assistant state
   const [showAssistant, setShowAssistant] = useState(false);
   const [assistantInput, setAssistantInput] = useState('');
@@ -4857,6 +4890,125 @@ export default function VibeLoopBusinessSellerCenterPage() {
                     )}
                   </div>
                 )}
+
+                {/* Live In-Video Quick Buy Conversion & Commercial CTR Dashboard */}
+                <div
+                  style={{
+                    padding: 16,
+                    borderRadius: 12,
+                    border: '1px solid #A7F3D0',
+                    background: 'linear-gradient(135deg, #F0FDF4 0%, #ECFEFF 100%)',
+                    marginBottom: 18,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 10,
+                      marginBottom: 12,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 900, color: '#065F46' }}>
+                        ⚡ Live Commercial Conversion &amp; Quick Buy CTR
+                      </div>
+                      <div style={{ fontSize: 12, color: '#047857' }}>
+                        Real-time funnel from For You product commercials → ⚡ Quick Buy clicks → Live Stripe Checkouts
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        loadCommerceStats();
+                        notify('📊 Refreshed live Quick Buy conversion telemetry!');
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 8,
+                        border: '1px solid #059669',
+                        background: '#FFFFFF',
+                        color: '#065F46',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ↻ Refresh Live CTR
+                    </button>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                      gap: 10,
+                      marginBottom: 12,
+                    }}
+                  >
+                    {[
+                      { label: 'Commercial Views', val: (commerceStats?.summary.totalImpressions ?? 0).toLocaleString(), color: '#0F172A' },
+                      { label: '⚡ Quick Buy Clicks', val: (commerceStats?.summary.totalQuickBuyClicks ?? 0).toLocaleString(), color: '#059669' },
+                      { label: 'Overall Quick Buy CTR', val: `${(commerceStats?.summary.overallCtrPct ?? 0).toFixed(1)}%`, color: '#0D9488' },
+                      { label: 'Live Stripe Checkouts', val: (commerceStats?.summary.totalCheckouts ?? 0).toLocaleString(), color: '#2563EB' },
+                    ].map((m) => (
+                      <div
+                        key={m.label}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          background: '#FFFFFF',
+                          border: '1px solid #D1FAE5',
+                        }}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#6B7280' }}>{m.label}</div>
+                        <div style={{ fontSize: 20, fontWeight: 900, color: m.color, marginTop: 2 }}>{m.val}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {commerceStats && commerceStats.topCommercials.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {commerceStats.topCommercials.slice(0, 8).map((row) => (
+                        <div
+                          key={row.key}
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: 9,
+                            background: '#FFFFFF',
+                            border: '1px solid #E5E7EB',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: 8,
+                            fontSize: 12,
+                          }}
+                        >
+                          <div>
+                            <strong style={{ color: '#111827' }}>{row.productTitle}</strong>{' '}
+                            {row.priceUsd > 0 && (
+                              <span style={{ color: '#059669', fontWeight: 800 }}>
+                                ${Number(row.priceUsd).toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ display: 'flex', gap: 12, fontWeight: 700, color: '#374151' }}>
+                            <span>👁 {row.impressions}</span>
+                            <span style={{ color: '#059669' }}>⚡ {row.clicks} ({row.ctrPct}% CTR)</span>
+                            <span style={{ color: '#2563EB' }}>💳 {row.checkouts} checkouts</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 12, color: '#047857', background: '#FFFFFF', padding: '10px 12px', borderRadius: 8, border: '1px dashed #6EE7B7' }}>
+                      Telemetry is armed and live. As shoppers watch For You commercials and tap <strong>⚡ Quick Buy</strong>, top-converting products will rank here in real time.
+                    </div>
+                  )}
+                </div>
 
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>
