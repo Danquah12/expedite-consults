@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { PromptToVideoStudio } from './PromptToVideoStudio';
 import { normalizeTakeawayCard, SOUND_LIBRARY } from '@vibeloop/shared';
 import { uploadMediaFile } from '@/lib/upload-media-client';
 import {
@@ -1253,6 +1254,42 @@ export default function CreateFlowModal({
         ) : step === 'capture' ? (
           /* ================= STEP 1: CAPTURE ================= */
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* Zero-Clutter Collapsible AI Text-to-Video Studio (Gemini Omni 1.2 Flash With Sound) */}
+            <details
+              style={{
+                borderRadius: 14,
+                border: '1px solid rgba(33, 201, 183, 0.45)',
+                background: 'rgba(13, 148, 136, 0.08)',
+                padding: '10px 12px',
+              }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: 900,
+                  color: '#5EEAD4',
+                  listStyle: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span>✨ Generate Real AI Video From Words (1080p + Stereo Sound)</span>
+                <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 700 }}>Tap to open ▾</span>
+              </summary>
+              <div style={{ marginTop: 10 }}>
+                <PromptToVideoStudio
+                  theme="dark"
+                  onNotify={notify}
+                  onPublishedToFeed={async () => {
+                    await onPublished('tv_broadcast');
+                    onClose();
+                  }}
+                />
+              </div>
+            </details>
+
             {/* Saved Drafts Quick Resume */}
             {drafts.length > 0 && (
               <div

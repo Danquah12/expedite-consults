@@ -54,8 +54,8 @@ export async function GET(req: NextRequest) {
   if (onlyVideoId) {
     allItems = allItems.filter((it) => it.id === onlyVideoId);
   } else if (mode === 'for_you' && !q.trim()) {
-    // Surface flagship New Arrival commercial drops at Clip 1 & Clip 2
-    const featuredIds = ['vid-new-arrival-sphera-01', 'vid-new-arrival-kling4-01'];
+    // Surface all 3 flagship New Arrival commercial drops at Clip 1, Clip 2 & Clip 3
+    const featuredIds = ['vid-new-arrival-sphera-01', 'vid-new-arrival-kling4-01', 'vid-new-arrival-4scene-01'];
     const featured: typeof allItems = [];
     const rest: typeof allItems = [];
     for (const fid of featuredIds) {

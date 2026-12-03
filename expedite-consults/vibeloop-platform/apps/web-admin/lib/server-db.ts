@@ -1392,6 +1392,23 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       sharesCount: 640,
       soundTrackId: 'original',
     },
+    {
+      id: 'vid-new-arrival-4scene-01',
+      creatorId: uAlex,
+      caption: 'NEW ARRIVAL (4-Scene Studio Commercial) ✨ Full SPHERA-BAZAAR 2026 Gear Drop — 4K Camera, 32-Bit Mic, LED Aura & Bundle Finale with Original Synth Score 🎬🔊 #newarrival #spherabazaar #creatorgear #vlmarket',
+      hashtags: ['newarrival', 'spherabazaar', 'creatorgear', 'vlmarket'],
+      videoUrl: '/media/new-arrival-4scene-1080p.mp4',
+      coverUrl: '/media/new-arrival-4scene-cover.jpg',
+      duration: 14,
+      hue1: 184,
+      hue2: 256,
+      viewsCount: 16240,
+      completionRate: 0.96,
+      likesCount: 4410,
+      bookmarksCount: 980,
+      sharesCount: 512,
+      soundTrackId: 'original',
+    },
   ];
 
   for (let i = 0; i < STARTER_SHOWCASE_VIDEOS.length; i++) {
@@ -1467,7 +1484,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
           ctaLabel: 'More #culinary Recipes →',
           ctaUrl: '/discover?q=%23culinary',
         };
-      } else if (v.id === 'vid-new-arrival-sphera-01' || v.id === 'vid-new-arrival-kling4-01') {
+      } else if (v.id === 'vid-new-arrival-sphera-01' || v.id === 'vid-new-arrival-kling4-01' || v.id === 'vid-new-arrival-4scene-01') {
         v.takeawayCard = {
           title: 'SPHERA-BAZAAR 2026 New Arrival Bundle',
           bullets: [

@@ -4586,6 +4586,15 @@ export function VibeLoopCenterHubView({
                     poster: '/media/new-arrival-kling4-cover.jpg',
                     phoneSrc: '',
                   },
+                  {
+                    id: 'vid-new-arrival-4scene-01',
+                    badge: '4-Scene 1080p · Original Synth Score',
+                    title: 'SPHERA-BAZAAR 4-Scene Keynote Commercial (14s)',
+                    sub: 'Hero Reveal · 32-Bit Audio · 4K Studio Aura · Full Gear Bundle',
+                    src: '/media/new-arrival-4scene-1080p.mp4',
+                    poster: '/media/new-arrival-4scene-cover.jpg',
+                    phoneSrc: '/media/new-arrival-4scene-vertical-9x16.mp4',
+                  },
                 ].map((clip) => (
                   <div
                     key={clip.id}

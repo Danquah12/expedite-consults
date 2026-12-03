@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { PromptToVideoStudio } from '../components/PromptToVideoStudio';
 
 const FALLBACK_CATALOG = [
   {
@@ -1440,6 +1441,11 @@ export function AiVideoMakerSection({
 
             {activeTool === 'maker' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <PromptToVideoStudio
+                  theme="light"
+                  productTitle={activeProd?.title || 'SPHERA-BAZAAR Creator Studio Gear'}
+                  onNotify={notify}
+                />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <div>
                     <label style={fieldLabel}>VIRAL TEMPLATE</label>
