@@ -1703,12 +1703,31 @@ export function FeedPostCard({
                 preload="metadata"
                 className="w-full aspect-video object-cover bg-black block"
               />
-              {post.media.description && (
-                <div className="px-4 py-2 bg-[#080C15] text-[11px] text-slate-300 flex items-center justify-between gap-2 border-t border-white/10">
-                  <span className="truncate font-semibold text-white">{post.media.description}</span>
-                  <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
-                    KLING 4.0 · HD AUDIO
-                  </span>
+              {(post.media.description || (post.media.takeaways && post.media.takeaways.length > 0)) && (
+                <div className="px-4 py-3 bg-[#080C15] text-slate-200 border-t border-white/10 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-white">
+                      {post.media.description || post.media.title}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2.5 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
+                      KLING 4.0 · HD AUDIO
+                    </span>
+                  </div>
+                  {post.media.takeaways && post.media.takeaways.length > 0 && (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-1.5">
+                      <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+                        Comprehensive Field Breakdown &amp; Standards
+                      </div>
+                      <ul className="space-y-1.5 text-[11.5px] leading-relaxed text-slate-200">
+                        {post.media.takeaways.map((point, idx) => (
+                          <li key={`kling_pt_${post.id}_${idx}`} className="flex items-start gap-2">
+                            <span className="text-sky-400 font-black mt-0.5 shrink-0">▸</span>
+                            <span>{point}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

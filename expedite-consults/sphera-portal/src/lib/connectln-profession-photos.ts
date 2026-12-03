@@ -873,6 +873,7 @@ interface ProfessionKlingVideoShowcaseItem {
   posterUrl: string
   duration: string
   content: string
+  takeaways: string[]
   hashtags: string[]
   likes: number
   reposts: number
@@ -888,16 +889,72 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorHeadline: 'Attending Internal Medicine Physician · Clinical Diagnostics & Patient Care',
     authorAvatar: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=160&q=80',
     title: '🩺 Doctors in Action: Morning Patient Rounds & Digital Chest Scan Review',
-    subtitle: 'Doctors & Attending Physicians · Real-Motion Profession Film with Natural Sound',
+    subtitle: 'Doctors & Attending Physicians · Full Clinical Walkthrough & Diagnostic Standards',
     videoUrl: '/videos/connectln-professions/doctor-rounds-kling.mp4',
     posterUrl: '/videos/connectln-professions/doctor-rounds-kling-poster.jpg',
     duration: '0:05',
     content:
-      'Every diagnosis starts with slowing down and walking the patient clearly through their imaging. Watch our clinical rounds in action — crafted in real motion with natural sound on ConnectLn.',
-    hashtags: ['#DoctorsInAction', '#ClinicalMedicine', '#HealthcareProfessionals', '#ConnectLn'],
+      'In modern internal medicine, the most important clinical moment happens right at the bedside — translating high-resolution chest imaging into clear, reassuring guidance that a patient and family can actually understand.\n\nIn this real-motion field clip, Dr. Holloway demonstrates structured inpatient rounding: reviewing the digital PACS chest radiograph side-by-side with the patient, verifying bilateral lung fields and cardiopulmonary silhouette, confirming symptom progression, and aligning on the next 24-hour treatment and discharge milestones.',
+    takeaways: [
+      'Bedside Imaging Review: Walking patients through PACS chest scans on a point-of-care tablet increases treatment adherence by over 35% and reduces readmission anxiety.',
+      'Clinical Instruments & Stack: Acoustic cardiology stethoscope, HIPAA-encrypted point-of-care PACS tablet, and EHR clinical decision support.',
+      'Standards & Safety Protocol: Follows Joint Commission National Patient Safety Goals (two-identifier verification), Teach-Back communication, and evidence-based ACC/ACP differential checklists.',
+      'Career & Credential Path: MD / DO degree → 3-year Internal Medicine Residency → ABIM Board Certification → Attending Hospitalist or Subspecialty Fellowship.',
+    ],
+    hashtags: ['#DoctorsInAction', '#ClinicalMedicine', '#InternalMedicine', '#HealthcareProfessionals', '#ConnectLn'],
     likes: 1924,
     reposts: 248,
     timestamp: 'Just now',
+  },
+  {
+    id: 'kling_prof_video_nurse_icu',
+    profId: 'registered_nurse',
+    enclaveId: 'healthcare_medicine',
+    authorName: 'Maya Lin-Vasquez, BSN, RN, CCRN',
+    authorHeadline: 'ICU Charge Nurse & Critical Care Clinical Educator · Level-1 Trauma Center',
+    authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=160&q=80',
+    title: '💉 Registered Nurses in Action: Smart IV Titration & ICU Vital Signs Monitoring',
+    subtitle: 'Registered Nurses (RN / CCRN) · Critical Care Bedside Protocol & Infusion Safety',
+    videoUrl: '/videos/connectln-professions/nurse-icu-kling.mp4',
+    posterUrl: '/videos/connectln-professions/nurse-icu-kling-poster.jpg',
+    duration: '0:05',
+    content:
+      'In a critical care bay, split-second precision and calm presence save lives. Registered nurses continuously titrate high-alert vasoactive infusions while interpreting real-time arterial waveforms, oxygen saturation, and ECG trends.\n\nWatch our ICU nursing workflow in action: verifying smart-pump Dose Error Reduction System (DERS) limits, confirming line patency and drip rate calibration, and cross-checking hemodynamic response directly on the multiparameter bedside monitor.',
+    takeaways: [
+      'Smart IV Infusion Guardrails: Barcode Medication Administration (BCMA) paired with DERS smart-pump hard limits prevents titration errors on high-alert pressors and sedatives.',
+      'Clinical Instruments & Stack: Multi-channel smart IV infusion pump, 5-lead continuous telemetry monitor, arterial pressure transducer, and structured SBAR shift handoff.',
+      'Standards & Safety Protocol: Follows AACN Critical Care Standards, Five Rights of Medication Administration, CLABSI sterile line maintenance, and hourly neuro/hemodynamic checks.',
+      'Career & Credential Path: BSN degree → NCLEX-RN Licensure → 1,750+ ICU bedside hours → CCRN Specialty Certification → Charge Nurse, Flight Nurse, or Nurse Practitioner (NP/CRNA).',
+    ],
+    hashtags: ['#RegisteredNurse', '#ICUNurse', '#CriticalCareNursing', '#HealthcareHeroes', '#ConnectLn'],
+    likes: 2140,
+    reposts: 296,
+    timestamp: '12m',
+  },
+  {
+    id: 'kling_prof_video_carpenter_timber',
+    profId: 'carpenter',
+    enclaveId: 'trades_construction',
+    authorName: 'Caleb Vance',
+    authorHeadline: 'Master Carpenter & Heavy Timber Framing Lead · Architectural Millwork & OSHA-30',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80',
+    title: '🔨 Master Carpenters in Action: Hand-Planing Structural Douglas Fir Timber',
+    subtitle: 'Master Carpenters & Timber Framers · Precision Joinery, Grain Alignment & Tool Mastery',
+    videoUrl: '/videos/connectln-professions/carpenter-timber-kling.mp4',
+    posterUrl: '/videos/connectln-professions/carpenter-timber-kling-poster.jpg',
+    duration: '0:05',
+    content:
+      'True finish carpentry and heavy timber framing come down to reading the wood grain with your hands and taking paper-thin shavings until a beam sits dead-flat and square within 1/64th of an inch.\n\nIn this sunlit shop session, Caleb demonstrates tuning a brass-and-steel bench hand plane along a structural Douglas fir timber — setting iron camber and mouth opening to shear continuous translucent curls without tear-out before cutting mortise-and-tenon joinery.',
+    takeaways: [
+      'Hand-Plane Precision: Reading grain direction and honing a 25°–30° bevel iron produces a glass-smooth surface ready for oil finish without sanding dust clogging open timber pores.',
+      'Shop Tools & Equipment: Tuned No. 5 Jack / No. 7 Jointer hand plane, Japanese pull saw, framing slick chisel, precision Starrett combination square, and timber layout gauges.',
+      'Standards & Safety Protocol: Complies with Timber Framers Guild (TFG) structural joinery tolerances, IBC Type IV Mass Timber specs, dust-extraction controls, and OSHA-30 shop safety.',
+      'Career & Credential Path: 4-Year Registered Carpentry Apprenticeship → Journeyman Carpenter → Master Finish Carpenter / Timber Framing Lead / General Contractor (GC).',
+    ],
+    hashtags: ['#MasterCarpenter', '#TimberFraming', '#Woodworking', '#SkilledTrades', '#ConnectLn'],
+    likes: 1875,
+    reposts: 234,
+    timestamp: '25m',
   },
 ]
 
@@ -929,6 +986,7 @@ function toKlingProfessionVideoPost(item: ProfessionKlingVideoShowcaseItem): Pos
       title: item.title,
       description: item.subtitle,
       duration: item.duration,
+      takeaways: item.takeaways,
     },
     stats: {
       likesCount: item.likes,
