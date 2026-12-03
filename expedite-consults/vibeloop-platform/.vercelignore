@@ -6,3 +6,5 @@ turbo.json
 apps/mobile
 apps/api
 supabase
+
+exports
