@@ -149,6 +149,7 @@ import {
   InfiniteCategoryCandidate
 } from "@/lib/connectin-profession-feed"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
+import { buildGeminiOriginalFeedPosts } from "@/lib/connectln-gemini-originals"
 import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
 import {
   loadStoredHarvestedItems,
@@ -2930,7 +2931,8 @@ export default function ConnectLnPage() {
             p.id !== 'post_dstrike_wheel_masterclass' &&
             !p.id.startsWith('post_prof_')))
     )
-    for (const p of [...userCreatedPosts, ...posts, ...followedMemberSyntheticPosts, ...liveHarvestedPosts]) {
+    const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
+    for (const p of [...userCreatedPosts, ...geminiOriginalPosts, ...posts, ...followedMemberSyntheticPosts, ...liveHarvestedPosts]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
       if (seenMediaSigs.has(mediaSig)) continue
@@ -3140,6 +3142,10 @@ export default function ConnectLnPage() {
             (userData?.professionEnclave === p.professionEnclave ||
               selectedEnclaves.includes(p.professionEnclave))
         )
+        // ConnectLn 1080p Gemini Omni 1.2 Flash Originals lead the flagship video slots cleanly
+        if (p.id?.startsWith('gemini_original_post_')) {
+          return 135 + isVideoBonus
+        }
         // Keep auto-synced background videos below initial top posts so background fetches never yank the page up/down
         if (isLiveSynced && matchesUserEnclave) {
           return 55 + isVideoBonus
