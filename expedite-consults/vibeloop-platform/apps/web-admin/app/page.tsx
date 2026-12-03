@@ -759,6 +759,25 @@ export default function VibeLoopWebFeedPage() {
     };
   }, [activeIndex, bizProductLinks, current]);
 
+  // Direct customer straight to the specific product in VL Market (opens exact Product Detail & Buy panel)
+  const openProductInMarket = useCallback((prod: LinkedStageProduct) => {
+    const focusPayload = {
+      productId: prod.id || '',
+      productTitle: prod.title || '',
+      query: prod.title || '',
+    };
+    try {
+      sessionStorage.setItem('vl_pending_market_focus', JSON.stringify(focusPayload));
+    } catch {}
+    setQuickBuyProduct(null);
+    setVlView('market');
+    setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent('vl:market-quick-search', { detail: focusPayload })
+      );
+    }, 80);
+  }, []);
+
   // Auto-Linked Multi-Part Series ("Next Part ▶"): finds the next clip from the same creator
   const creatorNextPartIdx = useMemo(() => {
     if (!current || videos.length < 2) return -1;
@@ -6438,34 +6457,48 @@ export default function VibeLoopWebFeedPage() {
                         data-vl-invideo-quickbuy="true"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setQuickBuyProduct(activeStageLinkedProduct);
+                          openProductInMarket(activeStageLinkedProduct);
                         }}
                         style={{
                           pointerEvents: 'auto',
-                          padding: '5px 11px',
+                          padding: '5px 12px 5px 6px',
                           borderRadius: 999,
-                          border: '1px solid rgba(52, 211, 153, 0.55)',
-                          background: 'rgba(15, 23, 42, 0.76)',
-                          backdropFilter: 'blur(8px)',
+                          border: '1.5px solid #34D399',
+                          background: 'rgba(11, 18, 32, 0.9)',
+                          backdropFilter: 'blur(10px)',
+                          boxShadow: '0 6px 20px rgba(16, 185, 129, 0.38)',
                           color: '#F8FAFC',
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: 800,
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 6,
-                          maxWidth: 320,
+                          gap: 8,
+                          maxWidth: 420,
                         }}
-                        title="2-Tap Quick Buy without pausing this video"
+                        title={`Quick Buy: Open ${activeStageLinkedProduct.title} directly in VL Market`}
                       >
-                        <span>🛍️</span>
+                        <span
+                          style={{
+                            padding: '3px 10px',
+                            borderRadius: 999,
+                            background: 'linear-gradient(135deg, #10B981, #059669)',
+                            color: '#041E13',
+                            fontSize: 11.5,
+                            fontWeight: 900,
+                            letterSpacing: 0.2,
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          ⚡ Quick Buy
+                        </span>
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {activeStageLinkedProduct.title.slice(0, 26)}
+                          {activeStageLinkedProduct.title.slice(0, 30)}
                         </span>
-                        <span style={{ color: '#34D399', fontWeight: 900 }}>
-                          ${activeStageLinkedProduct.priceUsd.toFixed(0)}
+                        <span style={{ color: '#5EEAD4', fontWeight: 900, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                          ${Number(activeStageLinkedProduct.priceUsd).toFixed(2)} →
                         </span>
-                        <span style={{ color: '#5EEAD4', fontSize: 10.5 }}>· Buy</span>
                       </button>
                     ) : (
                       <span />
