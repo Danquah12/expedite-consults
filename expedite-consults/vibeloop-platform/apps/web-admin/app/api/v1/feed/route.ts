@@ -54,8 +54,22 @@ export async function GET(req: NextRequest) {
   if (onlyVideoId) {
     allItems = allItems.filter((it) => it.id === onlyVideoId);
   } else if (mode === 'for_you' && !q.trim()) {
-    // Surface all 3 flagship New Arrival commercial drops at Clip 1, Clip 2 & Clip 3
-    const featuredIds = ['vid-new-arrival-sphera-01', 'vid-new-arrival-kling4-01', 'vid-new-arrival-4scene-01'];
+    // Surface flagship New Arrival drops (Clips 1-3) followed by our 10 brand-new 1080p VibeLoop Originals (Clips 4-13)
+    const featuredIds = [
+      'vid-new-arrival-sphera-01',
+      'vid-new-arrival-kling4-01',
+      'vid-new-arrival-4scene-01',
+      'vid-vl100-01',
+      'vid-vl100-02',
+      'vid-vl100-03',
+      'vid-vl100-04',
+      'vid-vl100-05',
+      'vid-vl100-06',
+      'vid-vl100-07',
+      'vid-vl100-08',
+      'vid-vl100-09',
+      'vid-vl100-10',
+    ];
     const featured: typeof allItems = [];
     const rest: typeof allItems = [];
     for (const fid of featuredIds) {
