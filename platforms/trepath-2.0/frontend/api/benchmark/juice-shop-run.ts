@@ -8,6 +8,8 @@ import { classifyEvidenceScoringTier, evaluateCanonicalRiskProfile } from '../..
 import { evaluateAssessmentDiagnostics } from '../../src/diagnosticEvents.js'
 import { saveCompletedAssessmentRecord } from '../../src/assessmentStore.js'
 import { signAndPersistEvidenceBundle, sha256Hex } from '../../src/evidenceSigner.js'
+import { buildIsolationProbePython, finalizeIsolationVerification } from '../../src/isolationProbe.js'
+import { deduplicateFindingsByRootCause } from '../../src/activeAssuranceHelpers.js'
 
 export const maxDuration = 300
 
@@ -118,7 +120,8 @@ export async function POST(request: Request) {
     await sandbox.writeFiles([
       { path: '/vercel/sandbox/js_nvt.nasl', content: Buffer.from(OPENVAS_JS_NVT, 'utf8') },
       { path: '/vercel/sandbox/http_js.py', content: Buffer.from(HTTP_SEMANTIC_JS_PY, 'utf8') },
-      { path: '/vercel/sandbox/zap_parse.py', content: Buffer.from(ZAP_PARSE_PY, 'utf8') }
+      { path: '/vercel/sandbox/zap_parse.py', content: Buffer.from(ZAP_PARSE_PY, 'utf8') },
+      { path: '/vercel/sandbox/isolation_probe.py', content: Buffer.from(buildIsolationProbePython(3000), 'utf8') }
     ])
 
     const runTimed = async (cmd: string, args: string[], sudo = false) => {
@@ -155,6 +158,10 @@ export async function POST(request: Request) {
     if (readyCheck.exitCode !== 0) {
       return Response.json({ error: 'JUICE_SHOP_FAILED_TO_BOOT', detail: readyCheck.stderr }, { status: 500 })
     }
+
+    // 0. Runtime microVM isolation & active external egress-denial verification
+    const isolationRun = await runTimed('python3', ['/vercel/sandbox/isolation_probe.py'])
+    const runtimeIsolationVerification = finalizeIsolationVerification(isolationRun.stdout, snapshotId, scanId)
 
     // Snapshot OWASP Juice Shop's independent Challenge scoreboard BEFORE any scanner runs
     const chBeforeRun = await runTimed('bash', [
@@ -491,16 +498,19 @@ export async function POST(request: Request) {
       artSha: nmapSha
     })
 
-    const taxonomyAudit = validateAllFindingsTaxonomy(findings)
+    const dedup = deduplicateFindingsByRootCause(findings, [])
+    const canonicalFindings = dedup.deduplicatedFindings
+    const taxonomyAudit = validateAllFindingsTaxonomy(canonicalFindings)
     const detRisk = evaluateCanonicalRiskProfile({
       scanId,
-      verifiedObservationsCount: Math.max(1, findings.length),
-      findings,
+      verifiedObservationsCount: Math.max(1, canonicalFindings.length),
+      findings: canonicalFindings,
       reachableOriginsCount: 1,
       retrieved2xxUrlsCount: 4,
       validatedAttackPathsCount: 0,
       executedRetestsCount: 0,
-      assessmentMode: 'authorized_isolated_active_benchmark'
+      assessmentMode: 'authorized_isolated_active_benchmark',
+      cveIntelEvaluated: true
     })
 
     const completedAt = new Date().toISOString()
@@ -603,11 +613,13 @@ export async function POST(request: Request) {
       release_id: TREPATH_BUILD_MANIFEST.release_id,
       generated_at: completedAt,
       authorization_record: authorizationRecord,
+      runtime_isolation_verification: runtimeIsolationVerification,
       juice_shop_oracle: juiceShopOracle,
       seven_engine_execution_ledger: ledger,
       coverage_metrics: coverage,
       taxonomy_validation: taxonomyAudit,
-      confirmed_findings: findings,
+      confirmed_findings: canonicalFindings,
+      deduplication_summary: { merged_count: dedup.mergedCount, correlated_static_count: dedup.correlatedStaticMatches.length },
       raw_scanner_process_logs: rawScannerProcessLogs
     }
 
@@ -623,7 +635,7 @@ export async function POST(request: Request) {
       requestedTargetsCount: 1,
       recordedSubmittedTargets: 1,
       uniqueAssetsCount: assets.length,
-      verifiedObservationsCount: findings.length,
+      verifiedObservationsCount: canonicalFindings.length,
       verifiedExecutedEnginesCount: coverage.total_executed,
       hasRealCryptoManifest: signed.signatureVerified,
       riskScore100: detRisk.overall_risk_index_100
@@ -640,7 +652,7 @@ export async function POST(request: Request) {
         profile: 'authorized_isolated_active_benchmark',
         status: 'completed',
         lifecycle_status: diag.lifecycle_status,
-        summary: { findings_count: findings.length, mode: 'AUTHORIZED_ISOLATED_JUICESHOP_STANDARD_SCANNERS', engines_executed: coverage.executed_count },
+        summary: { findings_count: canonicalFindings.length, mode: 'AUTHORIZED_ISOLATED_JUICESHOP_STANDARD_SCANNERS', engines_executed: coverage.executed_count },
         started_at: runStartedAt,
         completed_at: completedAt
       },
@@ -651,8 +663,8 @@ export async function POST(request: Request) {
       },
       assets,
       endpoints,
-      findings,
-      security_findings: findings,
+      findings: canonicalFindings,
+      security_findings: canonicalFindings,
       informational_observations: [],
       control_matrix: controlMatrix,
       sensor_execution_ledger: ledger,
@@ -667,7 +679,7 @@ export async function POST(request: Request) {
           not_tested_targets_count: 0,
           open_tcp_ports_count: 1,
           canonical_reachable_endpoints_count: endpoints.length,
-          unique_security_findings: findings.length,
+          unique_security_findings: canonicalFindings.length,
           controls_verified_present: 0,
           tls_partially_verified_count: 0,
           controls_weak_or_misconfigured: controlMatrix.length,

@@ -15,6 +15,7 @@ import {
   computeSafeBenchmarkMetrics,
   deduplicateFindingsByRootCause
 } from '../../src/activeAssuranceHelpers.js'
+import { buildIsolationProbePython, finalizeIsolationVerification } from '../../src/isolationProbe.js'
 
 export const maxDuration = 300
 
@@ -468,7 +469,8 @@ export async function POST(request: Request) {
       { path: '/vercel/sandbox/debug_nvt.nasl', content: Buffer.from(OPENVAS_DEBUG_NVT, 'utf8') },
       { path: '/vercel/sandbox/debug_nvt_hardened.nasl', content: Buffer.from(OPENVAS_HARDENED_NVT, 'utf8') },
       { path: '/vercel/sandbox/eve_verifier.py', content: Buffer.from(EVE_VERIFIER_PY, 'utf8') },
-      { path: '/vercel/sandbox/rtex_functional_check.py', content: Buffer.from(RTEX_FUNCTIONAL_CHECK_PY, 'utf8') }
+      { path: '/vercel/sandbox/rtex_functional_check.py', content: Buffer.from(RTEX_FUNCTIONAL_CHECK_PY, 'utf8') },
+      { path: '/vercel/sandbox/isolation_probe.py', content: Buffer.from(buildIsolationProbePython(8080), 'utf8') }
     ])
 
     const runTimed = async (cmd: string, args: string[], sudo = false) => {
@@ -538,7 +540,7 @@ export async function POST(request: Request) {
       hardenedSlice.includes('401') && hardenedSlice.includes('403') && hardenedSlice.includes('authentication_required')
     const xtrikeParsed = {
       scanner: 'XTRIKE-SAST-SCA-PRODUCTION-ENGINE',
-      production_engine_function: 'analyzeFileContent() (src/xtrikeRepoEngine.ts + src/staticSemantics.ts)',
+      production_engine_function: 'analyzeFileContent() (src/xtrikeRepoEngine.ts + src/staticSemantics.ts + src/dataflowEngine.ts)',
       production_engine_source_sha256: groundTruthResults.engine_source_sha256,
       file_scanned: '/vercel/sandbox/lab_app.py',
       source_sha256: labAppSha256,
@@ -571,6 +573,7 @@ export async function POST(request: Request) {
     // Execute all 7 scanners concurrently in isolated deny-all sandbox (with -disable-update-check to eliminate PDCP DNS hangs)
     const emptyTimed = { exitCode: 1, stdout: '', stderr: '', started_at: new Date().toISOString(), completed_at: new Date().toISOString() }
     const [
+      isolationRun,
       httpRun,
       tlsRun,
       nmapVer,
@@ -582,6 +585,7 @@ export async function POST(request: Request) {
       openvasBundle,
       eveRun
     ] = await Promise.all([
+      runTimed('python3', ['/vercel/sandbox/isolation_probe.py']),
       runTimed('python3', ['/vercel/sandbox/http_semantic_probe.py']),
       runTimed('python3', ['/vercel/sandbox/tls_audit_probe.py']),
       runTimed('bash', ['-c', 'nmap --version | head -n 2']),
@@ -618,6 +622,7 @@ export async function POST(request: Request) {
     const openvasVer = openvasBundle.ver
     const openvasRun = openvasBundle.run1
     const openvasHardenedRun = openvasBundle.run2
+    const runtimeIsolationVerification = finalizeIsolationVerification(isolationRun.stdout, snapshotId, scanId)
 
     let tlsParsed: any = { probed: false }
     try {
@@ -1331,6 +1336,7 @@ export async function POST(request: Request) {
       authorization_record: authorizationRecord,
       firecracker_snapshot_id: snapshotId,
       network_isolation_policy: 'deny-all (loopback 127.0.0.1 only)',
+      runtime_isolation_verification: runtimeIsolationVerification,
       started_at: runStartedAt,
       completed_at: completedAt,
       seven_engine_execution_ledger: ledger,

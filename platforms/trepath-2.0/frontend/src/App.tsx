@@ -752,7 +752,10 @@ export default function App() {
       const enrichedScan = {
         ...data.scan,
         xtrike_workflow_lifecycle: data.xtrike_workflow_lifecycle || null,
-        xtrike_routed_repositories: Array.isArray(data.xtrike_routed_repositories) ? data.xtrike_routed_repositories : []
+        xtrike_routed_repositories: Array.isArray(data.xtrike_routed_repositories) ? data.xtrike_routed_repositories : [],
+        runtime_isolation_verification: data.runtime_isolation_verification || null,
+        external_attestation: data.external_attestation || null,
+        independent_colocated_exposures: Array.isArray(data.independent_colocated_exposures) ? data.independent_colocated_exposures : []
       }
       setScans(prev => [enrichedScan, ...prev.filter(s => s.id !== data.scan.id)])
       setSelectedScan(enrichedScan)
@@ -787,6 +790,8 @@ export default function App() {
       targetCompositionSummary: realTargetComp,
       untrustedContentSignals: realUntrusted,
       cryptographicEvidence: realCrypto,
+      runtimeIsolationVerification: data.runtime_isolation_verification || null,
+      externalAttestation: data.external_attestation || null,
       authorizationRecord: realAuthRec,
       authorizationStatus: data.authorization_status,
       diagnosticEvents: realDiags
@@ -1048,6 +1053,8 @@ export default function App() {
       targetCompositionSummary,
       untrustedContentSignals,
       cryptographicEvidence,
+      runtimeIsolationVerification: (selectedScan as any)?.runtime_isolation_verification || null,
+      externalAttestation: (selectedScan as any)?.external_attestation || null,
       authorizationRecord,
       authorizationStatus,
       diagnosticEvents: assessmentDiagnostics,

@@ -18,6 +18,7 @@ import {
   parseDeclaredVersion,
   versionInRanges
 } from './staticSemantics.js'
+import { analyzeDataflow } from './dataflowEngine.js'
 
 /**
  * TrePath 2.27.0 (TP227.0) — XTRIKE Deep GitHub Tarball Acquisition, TypeScript Compiler AST & Multi-Mode SAST/SCA/IaC/Secret Engine.
@@ -81,6 +82,8 @@ export interface SastScaFinding {
   finding_class?:
     | 'PATTERN_CANDIDATE'
     | 'SAME_LINE_TAINT_SOURCE'
+    | 'DATAFLOW_TAINT_CONFIRMED'
+    | 'INTERPROCEDURAL_TAINT_CONFIRMED'
     | 'DANGEROUS_API_OBSERVATION'
     | 'FIXTURE_CREDENTIAL'
     | 'DEPENDENCY_POLICY_OBSERVATION'
@@ -282,6 +285,7 @@ export function analyzeFileContent(
   const commitSha = ctx.commitSha || 'HEAD_UNRESOLVED'
   const jobId = ctx.xtrikeJobId || 'XTRIKE-STATIC'
   const seenKey = new Set<string>()
+  const suppressedSinkKeys = new Set<string>()
 
   const add = (
     rule_id: string,
@@ -301,9 +305,11 @@ export function analyzeFileContent(
       /** Display line override (e.g. secret value redacted). The evidence hash is still computed from the RAW line. */
       displayLine?: string
       evidence_redacted?: boolean
+      bypassSuppressionCheck?: boolean
     }
   ) => {
     if (out.length >= maxFindingsHere) return
+    if (!opts?.bypassSuppressionCheck && suppressedSinkKeys.has(`${cwe_id}:${lineNumber}`)) return
     const rawTrimmed = line.trim().slice(0, 140)
     const trimmed = (opts?.displayLine ?? line).trim().slice(0, 140)
     if (rawTrimmed.length > 300) return
@@ -312,7 +318,11 @@ export function analyzeFileContent(
     seenKey.add(key)
     out.push({
       rule_id,
-      scanner_name: rule_id.startsWith('XTRIKE-AST-') ? 'XTRIKE-Compiler-AST' : 'XTRIKE-SAST-SCA',
+      scanner_name: rule_id.startsWith('XTRIKE-DF-')
+        ? 'XTRIKE-Dataflow-AST'
+        : rule_id.startsWith('XTRIKE-AST-')
+        ? 'XTRIKE-Compiler-AST'
+        : 'XTRIKE-SAST-SCA',
       scanner_version: TREPATH_BUILD_MANIFEST.platform_version,
       category,
       severity,
@@ -347,6 +357,43 @@ export function analyzeFileContent(
 
   const lowerPath = filePath.toLowerCase()
   const isDocOrTest = lowerPath.endsWith('.md') || lowerPath.endsWith('.txt')
+
+  if (!isDocOrTest) {
+    const df = analyzeDataflow(filePath, content)
+    for (const sk of df.suppressedSinkLines) {
+      suppressedSinkKeys.add(sk)
+    }
+    for (const sup of df.suppressions) {
+      ctx.onSemanticSuppression?.({
+        rule_id: sup.rule_id,
+        file_path: sup.file_path,
+        line_number: sup.line_number,
+        reason: sup.reason,
+        evidence_line: sup.evidence_line
+      })
+    }
+    for (const dfFinding of df.findings) {
+      suppressedSinkKeys.add(`${dfFinding.cwe_id}:${dfFinding.line_number}`)
+      add(
+        dfFinding.rule_id,
+        'SAST',
+        dfFinding.severity,
+        dfFinding.cwe_id,
+        dfFinding.cwe_name,
+        dfFinding.line_number,
+        dfFinding.evidence_line,
+        dfFinding.source_to_sink_trace,
+        'Sanitize or strictly validate tainted input along all paths before reaching the sink (parameterized queries / allowlists / escaping).',
+        undefined,
+        {
+          finding_class: dfFinding.finding_class,
+          semantic_basis: dfFinding.semantic_basis,
+          confidence: 'HIGH',
+          bypassSuppressionCheck: true
+        }
+      )
+    }
+  }
 
   const chunks = partitionLargeTextSyntaxAware(content, 90000)
   for (const chunk of chunks) {

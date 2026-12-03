@@ -1,8 +1,9 @@
 import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
+import externalBenchmark from './externalBenchmarkResults.json' with { type: 'json' }
 
 /**
  * TrePath — Independent Benchmark Ground Truth Specification
- * (P0-09, P0-10, P1-06, P1-10 / TP222-AT-007, TP222-AT-008, TP224-AT-015).
+ * (P0-09, P0-10, P1-06, P1-10 / TP222-AT-007, TP222-AT-008, TP224-AT-015, TP227-A18).
  */
 
 export const BENCHMARK_GROUND_TRUTH = {
@@ -130,5 +131,6 @@ export const BENCHMARK_GROUND_TRUTH = {
       expected_result: 'NO_DEFECT_CONFIRMED'
     }
   ],
-  rtex_remediation_targets: ['GT-TP-002', 'GT-TP-004', 'GT-TP-005']
+  rtex_remediation_targets: ['GT-TP-002', 'GT-TP-004', 'GT-TP-005'],
+  external_sast_benchmark: externalBenchmark
 } as const

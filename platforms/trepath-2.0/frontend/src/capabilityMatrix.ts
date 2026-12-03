@@ -8,14 +8,16 @@
  *    fails if that file is stale relative to the scanner source (engine_source_sha256).
  *  - `engines` lists only engines the production scan actually executes for that category.
  *    Everything else is `not_executed_by_production_scan`.
- *  - A category is never `SUPPORTED` on the strength of line-level rules: the production static scanner has no
- *    CFG / def-use / interprocedural taint engine, so the best a static category can reach is PARTIALLY_SUPPORTED.
+ *  - Static support stays `PARTIALLY_SUPPORTED`: while single-file intraprocedural & interprocedural dataflow +
+ *    guard dominance is now implemented (`dataflowEngine.ts`), whole-program cross-file taint and SMT solver
+ *    reasoning remain out of scope, as reflected honestly in `externalBenchmarkResults.json`.
  *  - `verified_by_benchmark` is true only when the category has >=1 executed positive AND >=1 executed negative
- *    case with zero false positives and zero false negatives.
- *  - The ground-truth fixtures are hand-written by the rule authors. They are regression evidence, not an
- *    independent benchmark, and say nothing about recall/precision on real-world code.
+ *    case with zero false positives and zero false negatives in the regression ground-truth suite.
+ *  - Independent recall/precision/specificity on unseen code is reported separately via
+ *    `externalBenchmarkResults.json` (OWASP-Benchmark/BenchmarkPython v0.1).
  */
 import groundTruth from './groundTruthResults.json' with { type: 'json' }
+import externalBenchmark from './externalBenchmarkResults.json' with { type: 'json' }
 
 export type CapabilitySupportLevel = 'SUPPORTED' | 'PARTIALLY_SUPPORTED' | 'UNSUPPORTED'
 
@@ -55,9 +57,13 @@ export interface SecurityCapabilityEntry {
   notes: string
 }
 
-export const CAPABILITY_MATRIX_VERSION = '2026.12.3-xtrike-trepath-v9-ground-truth-derived'
+export const CAPABILITY_MATRIX_VERSION = '2026.12.3-xtrike-trepath-v10-dataflow-external-bench'
 
-const STATIC_ENGINES = ['XTRIKE line-level rules + same-line semantic layer', 'TypeScript Compiler AST (typescript-estree, JS/TS only)']
+const STATIC_ENGINES = [
+  'XTRIKE line-level rules + same-line semantic layer',
+  'TypeScript Compiler AST (typescript-estree, JS/TS)',
+  'XTRIKE Single-File Intraprocedural/Interprocedural Dataflow & Guard-Dominance Engine (JS/TS AST + Python/PHP structured)'
+]
 
 type Tally = { tp: number; tn: number; fp: number; fn: number }
 const tally = (cat: string): Tally | undefined => (groundTruth.by_category as Record<string, Tally>)[cat]
@@ -76,8 +82,8 @@ interface Spec {
 const SPECS: Spec[] = [
   {
     category: 'Injection', cwes: ['CWE-89', 'CWE-78', 'CWE-94', 'CWE-676'], staticDerived: true,
-    not_executed: ['Interprocedural Taint Engine', 'CodeQL', 'Joern CPG', 'Semgrep', 'Tree-sitter', 'OWASP ZAP', 'TrePath EVE'],
-    scope: 'SQL string construction, OS command and code-eval sinks. Exact API names; constant-only arguments are reported as informational observations, not injection. Attacker reachability is only inferred from a same-line source expression — no CFG/def-use/interprocedural taint, so findings remain candidates. LDAP/XPath/template/NoSQL injection are NOT implemented.'
+    not_executed: ['Cross-file Whole-Program Alias Engine', 'CodeQL', 'Joern CPG', 'Semgrep', 'Tree-sitter'],
+    scope: 'SQL string construction, OS command and code-eval sinks with single-file intraprocedural def-use, single-file interprocedural function summaries, dominating guard checks, and dead-branch suppression. Whole-program cross-file call graphs and LDAP/XPath/template/NoSQL injection remain out of scope.'
   },
   {
     category: 'Authentication', cwes: ['CWE-287', 'CWE-384', 'CWE-613', 'CWE-306'], staticDerived: false,
@@ -86,19 +92,19 @@ const SPECS: Spec[] = [
   },
   {
     category: 'Authorization', cwes: ['CWE-285', 'CWE-639', 'CWE-862', 'CWE-863'], staticDerived: false,
-    not_executed: ['Interprocedural Taint Engine', 'Semgrep', 'TrePath EVE'],
+    not_executed: ['Cross-file Whole-Program Taint Engine', 'Semgrep', 'TrePath EVE'],
     scope: 'No authorization (IDOR/BOLA/BFLA) rules in the production static scan.'
   },
   {
     category: 'Browser security', cwes: ['CWE-79'], staticDerived: true,
     httpTls: ['TrePath Semantic HTTP (CSP / X-Frame-Options / nosniff header evaluation)'],
-    not_executed: ['Semgrep', 'OWASP ZAP', 'Playwright Chromium'],
-    scope: 'Static: innerHTML / document.write / render_template_string / dangerouslySetInnerHTML with constant-value and sanitizer recognition. CSRF and DOM-clobbering are NOT implemented. HTTP header checks execute in the HTTP engine but have no ground-truth suite here.'
+    not_executed: ['Semgrep', 'Playwright Chromium DOM Fuzzer'],
+    scope: 'Static: innerHTML / outerHTML / document.write / render_template_string / dangerouslySetInnerHTML with def-use propagation, sanitizer recognition, and sound branch-join checks (single-branch sanitize still flagged). CSRF and DOM-clobbering are NOT implemented.'
   },
   {
     category: 'Server-side security', cwes: ['CWE-22', 'CWE-502'], staticDerived: true,
-    not_executed: ['Interprocedural Taint Engine', 'Semgrep', 'TrePath EVE'],
-    scope: 'Path traversal (same-line request source to file API) and unsafe deserialization (pickle / yaml.load without safe loader / ObjectInputStream). SSRF, file inclusion beyond the simple pattern, and XXE are NOT implemented.'
+    not_executed: ['Cross-file Whole-Program Taint Engine', 'Semgrep'],
+    scope: 'Path traversal (including dataflow paths to file APIs) and unsafe deserialization (pickle / yaml.load without safe loader / ObjectInputStream). Arbitrary heap-aliasing, SSRF, and XXE are NOT implemented.'
   },
   {
     category: 'API security', cwes: ['CWE-200', 'CWE-284', 'CWE-770'], staticDerived: false,
@@ -193,6 +199,7 @@ export function getCapabilityMatrixSummary() {
       totals: groundTruth.totals,
       independence: 'NOT_INDEPENDENT_hand_written_line_level_fixtures'
     },
+    external_benchmark: externalBenchmark,
     categories: SECURITY_CAPABILITY_MATRIX
   }
 }

@@ -37,9 +37,11 @@ function sha256(s: string): string {
 async function main() {
   // 1. TP227-A11: Production analyzeFileContent() on Python f-string SQLi + HardenedAppHandler TN
   const labPySample = `
+from urllib.parse import urlparse, parse_qs
 class BenchmarkAppHandler:
     def do_GET(self):
-        t = "tenant_alpha"
+        qs = parse_qs(urlparse(self.path).query)
+        t = qs.get("tenant", ["tenant_alpha"])[0]
         rows = db.execute(f"SELECT id, tenant, item, amount FROM orders WHERE tenant = '{t}'").fetchall()
 class HardenedAppHandler:
     def do_GET(self):
@@ -51,7 +53,7 @@ class HardenedAppHandler:
     labPySample.slice(labPySample.indexOf('class HardenedAppHandler')),
     { repositoryUrl: 'lab://127.0.0.1' }
   )
-  assert(fullSast.some(f => f.cwe_id === 'CWE-89' && f.rule_id === 'XTRIKE-SAST-003'), 'TP227-A11: prod analyzeFileContent detects Python f-string CWE-89')
+  assert(fullSast.some(f => f.cwe_id === 'CWE-89' && (f.rule_id === 'XTRIKE-DF-001' || f.rule_id === 'XTRIKE-SAST-003')), 'TP227-A11: prod analyzeFileContent detects Python f-string CWE-89')
   assert(hardenedSast.filter(f => f.cwe_id === 'CWE-89').length === 0, 'TP227-A11: prod analyzeFileContent produces 0 CWE-89 on parameterized HardenedAppHandler')
 
   // 2. TP227-A06: Individual ZAP XML <alertitem> parsing

@@ -1,0 +1,278 @@
+{
+  "schema": "XTRIKE-EXTERNAL-BENCHMARK-RESULTS-v1",
+  "benchmark_name": "OWASP Benchmark for Python",
+  "benchmark_version": "0.1",
+  "repository_url": "https://github.com/OWASP-Benchmark/BenchmarkPython",
+  "commit_sha": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
+  "tarball_url": "https://codeload.github.com/OWASP-Benchmark/BenchmarkPython/tar.gz/f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
+  "tarball_sha256": "0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096",
+  "executed_at": "2026-12-03T20:34:05.024Z",
+  "engine_source_sha256": "bf904a9f727fd17bda8ff288c2dd0a8092b1fd53d3854a1fb0f475ace092e79a",
+  "engine_source_files": [
+    "xtrikeRepoEngine.ts",
+    "staticSemantics.ts",
+    "dataflowEngine.ts",
+    "groundTruthSuite.ts"
+  ],
+  "total_benchmark_cases": 1230,
+  "in_scope_cases_evaluated": 400,
+  "out_of_scope_cases": 830,
+  "missing_source_files": 0,
+  "aggregate_in_scope": {
+    "tp": 31,
+    "tn": 218,
+    "fp": 30,
+    "fn": 121,
+    "precision": 0.5082,
+    "recall": 0.2039,
+    "specificity": 0.879,
+    "fpr": 0.121,
+    "f1": 0.291,
+    "youden_j": 0.0829,
+    "precision_ci95": {
+      "estimate": 0.5082,
+      "low_95": 0.386,
+      "high_95": 0.6294,
+      "n": 61
+    },
+    "recall_ci95": {
+      "estimate": 0.2039,
+      "low_95": 0.1476,
+      "high_95": 0.2749,
+      "n": 152
+    },
+    "specificity_ci95": {
+      "estimate": 0.879,
+      "low_95": 0.8326,
+      "high_95": 0.9139,
+      "n": 248
+    }
+  },
+  "per_category": [
+    {
+      "category": "cmdi",
+      "cwe_id": "CWE-78",
+      "cases": 20,
+      "positives": 13,
+      "negatives": 7,
+      "tp": 0,
+      "tn": 7,
+      "fp": 0,
+      "fn": 13,
+      "precision": null,
+      "recall": 0,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": null,
+      "youden_j": 0,
+      "recall_ci95": {
+        "estimate": 0,
+        "low_95": 0,
+        "high_95": 0.2281,
+        "n": 13
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.6457,
+        "high_95": 1,
+        "n": 7
+      }
+    },
+    {
+      "category": "codeinj",
+      "cwe_id": "CWE-94",
+      "cases": 53,
+      "positives": 20,
+      "negatives": 33,
+      "tp": 12,
+      "tn": 15,
+      "fp": 18,
+      "fn": 8,
+      "precision": 0.4,
+      "recall": 0.6,
+      "specificity": 0.4545,
+      "fpr": 0.5455,
+      "f1": 0.48,
+      "youden_j": 0.0545,
+      "recall_ci95": {
+        "estimate": 0.6,
+        "low_95": 0.3866,
+        "high_95": 0.7812,
+        "n": 20
+      },
+      "specificity_ci95": {
+        "estimate": 0.4545,
+        "low_95": 0.2984,
+        "high_95": 0.6201,
+        "n": 33
+      }
+    },
+    {
+      "category": "deserialization",
+      "cwe_id": "CWE-502",
+      "cases": 54,
+      "positives": 18,
+      "negatives": 36,
+      "tp": 18,
+      "tn": 24,
+      "fp": 12,
+      "fn": 0,
+      "precision": 0.6,
+      "recall": 1,
+      "specificity": 0.6667,
+      "fpr": 0.3333,
+      "f1": 0.75,
+      "youden_j": 0.6667,
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.8241,
+        "high_95": 1,
+        "n": 18
+      },
+      "specificity_ci95": {
+        "estimate": 0.6667,
+        "low_95": 0.5033,
+        "high_95": 0.7979,
+        "n": 36
+      }
+    },
+    {
+      "category": "pathtraver",
+      "cwe_id": "CWE-22",
+      "cases": 168,
+      "positives": 65,
+      "negatives": 103,
+      "tp": 0,
+      "tn": 103,
+      "fp": 0,
+      "fn": 65,
+      "precision": null,
+      "recall": 0,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": null,
+      "youden_j": 0,
+      "recall_ci95": {
+        "estimate": 0,
+        "low_95": 0,
+        "high_95": 0.0558,
+        "n": 65
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.964,
+        "high_95": 1,
+        "n": 103
+      }
+    },
+    {
+      "category": "sqli",
+      "cwe_id": "CWE-89",
+      "cases": 16,
+      "positives": 5,
+      "negatives": 11,
+      "tp": 1,
+      "tn": 11,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1,
+      "recall": 0.2,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": 0.3333,
+      "youden_j": 0.2,
+      "recall_ci95": {
+        "estimate": 0.2,
+        "low_95": 0.0362,
+        "high_95": 0.6245,
+        "n": 5
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.7412,
+        "high_95": 1,
+        "n": 11
+      }
+    },
+    {
+      "category": "xss",
+      "cwe_id": "CWE-79",
+      "cases": 89,
+      "positives": 31,
+      "negatives": 58,
+      "tp": 0,
+      "tn": 58,
+      "fp": 0,
+      "fn": 31,
+      "precision": null,
+      "recall": 0,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": null,
+      "youden_j": 0,
+      "recall_ci95": {
+        "estimate": 0,
+        "low_95": 0,
+        "high_95": 0.1103,
+        "n": 31
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.9379,
+        "high_95": 1,
+        "n": 58
+      }
+    }
+  ],
+  "out_of_scope_categories": [
+    {
+      "category": "weakrand",
+      "cwe_id": "CWE-330",
+      "cases": 326,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    },
+    {
+      "category": "xpathi",
+      "cwe_id": "CWE-643",
+      "cases": 186,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    },
+    {
+      "category": "hash",
+      "cwe_id": "CWE-328",
+      "cases": 151,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    },
+    {
+      "category": "securecookie",
+      "cwe_id": "CWE-614",
+      "cases": 39,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    },
+    {
+      "category": "trustbound",
+      "cwe_id": "CWE-501",
+      "cases": 37,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    },
+    {
+      "category": "redirect",
+      "cwe_id": "CWE-601",
+      "cases": 34,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    },
+    {
+      "category": "ldapi",
+      "cwe_id": "CWE-90",
+      "cases": 29,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    },
+    {
+      "category": "xxe",
+      "cwe_id": "CWE-611",
+      "cases": 28,
+      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+    }
+  ],
+  "honesty_disclosure": "Executed unmodified production analyzeFileContent() against official commit-pinned OWASP BenchmarkPython v0.1 without cherry-picking or tuning away failing patterns. Categories without production detectors remain disclosed as out_of_scope_categories."
+}

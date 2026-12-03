@@ -369,6 +369,119 @@ export const GROUND_TRUTH_CASES: GtCase[] = [
     filePath: 'src/empty.js',
     content: '',
     expect: { kind: 'NO_FINDING', cwes: ['CWE-78', 'CWE-94', 'CWE-89', 'CWE-79', 'CWE-798'] }
+  },
+  // ---- Dataflow, Interprocedural & Guard Dominance (TP227-A19 & TP227-A20) ---------------------------------
+  {
+    id: 'DF-POS-JS-DEFUSE-SQLI', category: 'Injection',
+    description: 'JS intraprocedural def-use variable propagation from req.query to db.query SQLi',
+    filePath: 'src/orders.js',
+    content: 'function getOrder(req, db) {\n  const { tenant } = req.query;\n  const q = `SELECT * FROM orders WHERE tenant = \'${tenant}\'`;\n  return db.query(q);\n}\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED', minSeverity: 'HIGH' }
+  },
+  {
+    id: 'DF-NEG-JS-REASSIGN-KILL-SQLI', category: 'Injection',
+    description: 'JS variable reassigned to a constant literal kills taint before db.query',
+    filePath: 'src/orders.js',
+    content: 'function getSafeOrder(req, db) {\n  let t = req.query.tenant;\n  t = "tenant_alpha";\n  return db.query("SELECT * FROM orders WHERE tenant = \'" + t + "\'");\n}\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'DF-NEG-JS-PARSEINT-SANITIZE-SQLI', category: 'Injection',
+    description: 'JS parseInt coercion kills taint before SQL sink',
+    filePath: 'src/orders.js',
+    content: 'function getById(req, db) {\n  const id = parseInt(req.params.id, 10);\n  return db.query("SELECT * FROM orders WHERE id = " + id);\n}\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'DF-POS-JS-INTERPROC-SQLI', category: 'Injection',
+    description: 'JS interprocedural call passes tainted argument from controller into helper db.query sink',
+    filePath: 'src/repo.js',
+    content: 'function runSql(db, rawId) {\n  return db.query("SELECT * FROM users WHERE id = \'" + rawId + "\'");\n}\nfunction handler(req, db) {\n  const uid = req.query.id;\n  return runSql(db, uid);\n}\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'INTERPROCEDURAL_TAINT_CONFIRMED', minSeverity: 'HIGH' }
+  },
+  {
+    id: 'DF-POS-JS-INTERPROC-RETURN-CMD', category: 'Injection',
+    description: 'JS interprocedural return-value taint from helper function flows into child_process.exec',
+    filePath: 'src/runner.js',
+    content: 'const cp = require("child_process");\nfunction readHost(req) {\n  return req.query.host;\n}\nfunction pingHost(req) {\n  const h = readHost(req);\n  cp.exec("ping -c 1 " + h);\n}\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'INTERPROCEDURAL_TAINT_CONFIRMED', minSeverity: 'HIGH' }
+  },
+  {
+    id: 'DF-NEG-JS-EARLY-RETURN-GUARD-CMD', category: 'Injection',
+    description: 'JS dominating early-return allowlist guard prevents tainted exec call',
+    filePath: 'src/runner.js',
+    content: 'const ALLOWED = ["alpha", "beta"];\nfunction runTask(req) {\n  const target = req.query.target;\n  if (!ALLOWED.includes(target)) {\n    return;\n  }\n  exec("ping " + target);\n}\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'DF-NEG-JS-DOMINATING-IF-GUARD-SQLI', category: 'Injection',
+    description: 'JS positive allowlist check dominates inner SQL sink',
+    filePath: 'src/orders.js',
+    content: 'const ALLOWED = ["asc", "desc"];\nfunction listOrders(req, db) {\n  const dir = req.query.dir;\n  if (ALLOWED.includes(dir)) {\n    db.query("SELECT * FROM orders ORDER BY id " + dir);\n  }\n}\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'DF-POS-JS-NONDOM-SINGLE-BRANCH-XSS', category: 'Browser security',
+    description: 'JS non-dominating single-branch sanitization leaves XSS path exploitable after join',
+    filePath: 'src/view.js',
+    content: 'function renderName(el, req) {\n  let name = req.query.name;\n  if (req.query.safeMode) {\n    name = DOMPurify.sanitize(name);\n  }\n  el.innerHTML = name;\n}\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-79'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'DF-NEG-JS-BOTH-BRANCH-SANITIZED-XSS', category: 'Browser security',
+    description: 'JS both-branch sanitization makes variable clean after join',
+    filePath: 'src/view.js',
+    content: 'function renderSafe(el, req) {\n  let name = req.query.name;\n  if (req.query.safeMode) {\n    name = DOMPurify.sanitize(name);\n  } else {\n    name = "guest";\n  }\n  el.innerHTML = name;\n}\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'DF-NEG-JS-DEAD-BRANCH-EVAL', category: 'Injection',
+    description: 'JS unreachable dead branch if (false) suppresses eval sink',
+    filePath: 'src/dead.js',
+    content: 'function debugOnly(req) {\n  if (false) {\n    eval(req.query.code);\n  }\n}\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-94'] }
+  },
+  {
+    id: 'DF-POS-PY-LABAPP-SQLI', category: 'Injection',
+    description: 'Python multi-line parse_qs def-use flow into db.execute f-string SQLi (lab_app pattern)',
+    filePath: 'lab_app_orders.py',
+    content: 'from urllib.parse import parse_qs\ndef handle_orders(query, db):\n    qs = parse_qs(query)\n    t = qs.get("tenant", ["tenant_alpha"])[0]\n    sql = f"SELECT id, tenant FROM orders WHERE tenant = \'{t}\'"\n    return db.execute(sql).fetchall()\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED', minSeverity: 'HIGH' }
+  },
+  {
+    id: 'DF-NEG-PY-EARLY-RETURN-GUARD-SQLI', category: 'Injection',
+    description: 'Python dominating early-return allowlist guard suppresses SQLi',
+    filePath: 'app/safe_orders.py',
+    content: 'ALLOWED = {"tenant_alpha", "tenant_beta"}\ndef handle_orders(request, db):\n    t = request.args.get("tenant", "tenant_alpha")\n    if t not in ALLOWED:\n        return None\n    return db.execute(f"SELECT id FROM orders WHERE tenant = \'{t}\'")\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'DF-POS-PY-INTERPROC-CMDI', category: 'Injection',
+    description: 'Python interprocedural flow passes request param into helper running os.system',
+    filePath: 'app/tools.py',
+    content: 'import os\ndef run_ping(host):\n    os.system("ping -c 1 " + host)\ndef endpoint(request):\n    h = request.args.get("host")\n    run_ping(h)\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'INTERPROCEDURAL_TAINT_CONFIRMED', minSeverity: 'HIGH' }
+  },
+  {
+    id: 'DF-POS-PHP-DEFUSE-SQLI', category: 'Injection',
+    description: 'PHP multi-line $_GET assignment flows into mysqli_query SQLi',
+    filePath: 'app/orders.php',
+    content: '<?php\n$id = $_GET[\'id\'];\n$sql = "SELECT * FROM orders WHERE id = \'" . $id . "\'";\nmysqli_query($conn, $sql);\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED', minSeverity: 'HIGH' }
+  },
+  {
+    id: 'DF-NEG-PHP-INTVAL-KILL-SQLI', category: 'Injection',
+    description: 'PHP intval() kills taint before mysqli_query',
+    filePath: 'app/orders.php',
+    content: '<?php\n$id = intval($_GET[\'id\']);\n$sql = "SELECT * FROM orders WHERE id = " . $id;\nmysqli_query($conn, $sql);\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'DF-POS-PHP-NONDOM-GUARD-CMD', category: 'Injection',
+    description: 'PHP non-dominating single-branch escapeshellarg still leaves OS command injection reachable',
+    filePath: 'app/ping.php',
+    content: '<?php\n$ip = $_GET[\'ip\'];\nif (isset($_GET[\'strict\'])) {\n  $ip = escapeshellarg($ip);\n}\nshell_exec("ping -c 1 " . $ip);\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED', minSeverity: 'HIGH' }
   }
 ]
 
