@@ -2010,7 +2010,16 @@ export function NoctisVideoInterpreterPopup({
         return
       }
 
-      // Wait for real verbatim transcript fetch in `runInterpretation`, then sync-restart video at 0:00 and voice sentence 0
+      // For non-YouTube AI/native videos, we already have the exact spoken lines locally and `/api/connectin/tts?translate=1`
+      // translates + voices Sentence 0 in ~1.1s — start speaking IMMEDIATELY without blocking on full-page translate queues!
+      if (!hasYoutubeToFetch) {
+        needsRestartOnTranscriptReadyRef.current = false
+        spokenLangAndTitleRef.current = cacheKey
+        startContinuousInterpretation(0)
+        return
+      }
+
+      // Wait for real verbatim YouTube transcript fetch in `runInterpretation`, then sync-restart video at 0:00 and voice sentence 0
       needsRestartOnTranscriptReadyRef.current = true
       spokenLangAndTitleRef.current = ""
       readyScriptKeyRef.current = ""
@@ -2387,7 +2396,8 @@ export function NoctisVideoInterpreterPopup({
             audioLangRef.current === targetLang &&
             (targetLang !== sourceLangRef.current || forceSpeakRef.current) &&
             (isPlayingRef.current || isPopupOpenRef.current) &&
-            !userManuallyPausedDubRef.current
+            !userManuallyPausedDubRef.current &&
+            (!isSpeakingRef.current || spokenLangAndTitleRef.current !== cacheKey)
           ) {
             if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
               needsRestartOnTranscriptReadyRef.current = false
@@ -2419,11 +2429,12 @@ export function NoctisVideoInterpreterPopup({
     }
 
     const sessionKey = `${audioLang}::${scriptIdKey}`
+    const hasYoutubeToFetch = Boolean(youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId))
     if (isPlaying && !userManuallyPausedDubRef.current) {
       if (typeof window !== "undefined" && (window as any).__noctisPopupOpenGlobal) {
         setIsPopupOpen(true)
       }
-      if (readyScriptKeyRef.current === sessionKey) {
+      if (readyScriptKeyRef.current === sessionKey || !hasYoutubeToFetch) {
         if (!isSpeakingRef.current || spokenLangAndTitleRef.current !== sessionKey) {
           spokenLangAndTitleRef.current = sessionKey
           startContinuousInterpretation(0)
