@@ -16,6 +16,14 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  outputFileTracingExcludes: {
+    "/*": [
+      "./public/videos/**/*",
+      "public/videos/**/*",
+      "./public/uploads/**/*",
+      "public/uploads/**/*",
+    ],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",
