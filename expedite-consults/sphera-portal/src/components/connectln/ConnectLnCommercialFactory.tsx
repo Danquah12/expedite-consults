@@ -20,7 +20,9 @@ import {
   Clapperboard,
   Sliders,
   Loader2,
+  Bot,
 } from "lucide-react"
+import { NoctisVideoHelperPanel } from "@/components/connectln/NoctisVideoHelperPanel"
 import {
   COMMERCIAL_THEMES,
   KLING_BROLL_LIBRARY,
@@ -141,6 +143,7 @@ export function ConnectLnCommercialFactory({
   const [playheadSec, setPlayheadSec] = useState(0)
   const [statusBanner, setStatusBanner] = useState<string | null>(null)
   const [publishedToast, setPublishedToast] = useState(false)
+  const [showNoctisHelper, setShowNoctisHelper] = useState(false)
 
   const activeReel: PrebuiltInVideoCommercial =
     PREBUILT_INVIDEO_COMMERCIALS.find((c) => c.id === activeReelId) || PREBUILT_INVIDEO_COMMERCIALS[0]
@@ -793,6 +796,19 @@ export function ConnectLnCommercialFactory({
           >
             🎬 Build & Export Commercial
           </button>
+          <button
+            type="button"
+            data-testid="commercial-noctis-helper-toggle"
+            onClick={() => setShowNoctisHelper((prev) => !prev)}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold border transition cursor-pointer ${
+              showNoctisHelper
+                ? "border-sky-400 bg-sky-500/25 text-sky-100"
+                : "border-sky-400/35 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20"
+            }`}
+          >
+            <Bot className="h-3.5 w-3.5" />
+            <span>Noctis Helper</span>
+          </button>
           {compactPreview && onExpandFullScreen && (
             <button
               type="button"
@@ -806,6 +822,28 @@ export function ConnectLnCommercialFactory({
           )}
         </div>
       </div>
+
+      {/* Optional Collapsible Noctis Commercial Script & Hook Helper (dstrike.app/noctis) */}
+      {showNoctisHelper && (
+        <div className="px-3 sm:px-4 pt-3">
+          <NoctisVideoHelperPanel
+            variant="dark"
+            context={{
+              surface: "commercial_factory",
+              videoTitle: project.title,
+              professionOrTopic: project.targetProfession,
+              stepTitle: currentScene.beatLabel,
+              specSummary: project.salaryOrValueHook,
+            }}
+            onApplyScriptSuggestion={(text) => {
+              const cleaned = text.replace(/[#*_>`-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 240)
+              updateCurrentScene({ narration: cleaned })
+              setActiveMode("builder")
+              setStatusBanner(`Applied Noctis script suggestion into Scene ${selectedSceneIdx + 1} (${currentScene.beatLabel}).`)
+            }}
+          />
+        </div>
+      )}
 
       {/* MODE 1: PRE-RENDERED HD INVIDEO COMMERCIAL REEL */}
       {activeMode === "reel" && (

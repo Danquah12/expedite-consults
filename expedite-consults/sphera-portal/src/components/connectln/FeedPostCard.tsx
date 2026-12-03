@@ -37,6 +37,7 @@ import {
   X
 } from "lucide-react"
 import { Post, ReactionType, Comment, UserProfile, PollData } from "@/lib/connectln-data"
+import { NoctisVideoHelperPanel } from "@/components/connectln/NoctisVideoHelperPanel"
 import {
   Dialog,
   DialogContent,
@@ -157,6 +158,7 @@ export function FeedPostCard({
   const [watchCompanionVideo, setWatchCompanionVideo] = useState(false)
   const [companion3DMode, setCompanion3DMode] = useState(false)
   const [video3DMode, setVideo3DMode] = useState(false)
+  const [showNoctisVideoHelper, setShowNoctisVideoHelper] = useState(false)
   const isCurrentUserPost = post.author.connectionDegree === 'You'
   const resolvedAuthorName = isCurrentUserPost
     ? (currentUser.name || post.author.name)
@@ -1720,10 +1722,32 @@ export function FeedPostCard({
                     <span className="text-xs font-extrabold text-white">
                       {post.media.description || post.media.title}
                     </span>
-                    <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2.5 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
-                      KLING 4.0 · HD AUDIO
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        data-testid={`home-video-ask-noctis-${post.id}`}
+                        onClick={() => setShowNoctisVideoHelper((prev) => !prev)}
+                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500/20 to-indigo-500/20 hover:from-sky-500/30 hover:to-indigo-500/30 border border-sky-400/45 px-2.5 py-0.5 text-[10px] font-bold text-sky-200 transition cursor-pointer"
+                      >
+                        <Sparkles className="h-3 w-3 text-sky-300" />
+                        <span>{showNoctisVideoHelper ? "Hide Noctis" : "Ask Noctis"}</span>
+                      </button>
+                      <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2.5 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
+                        KLING 4.0 · HD AUDIO
+                      </span>
+                    </div>
                   </div>
+                  {showNoctisVideoHelper && (
+                    <NoctisVideoHelperPanel
+                      variant="dark"
+                      context={{
+                        surface: "home_video",
+                        videoTitle: post.media.title || post.media.description || "ConnectLn Field Video",
+                        professionOrTopic: resolvedAuthorHeadline || post.professionId || "Skilled Profession",
+                        specSummary: post.media.takeaways?.[0],
+                      }}
+                    />
+                  )}
                   {post.media.takeaways && post.media.takeaways.length > 0 && (
                     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-1.5">
                       <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">

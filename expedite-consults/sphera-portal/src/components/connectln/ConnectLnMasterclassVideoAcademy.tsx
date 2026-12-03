@@ -21,7 +21,9 @@ import {
   ChevronRight,
   LayoutGrid,
   Check,
+  Bot,
 } from "lucide-react"
+import { NoctisVideoHelperPanel } from "@/components/connectln/NoctisVideoHelperPanel"
 import {
   MASTERCLASS_CATEGORY_GROUPS,
   PROFESSION_MASTERCLASS_COURSES,
@@ -113,7 +115,7 @@ export function ConnectLnMasterclassVideoAcademy({
     return pickDefaultMasterclassForUser(userProfessionId, userEnclaveId, userHeadline).id
   })
   const [playerMode, setPlayerMode] = useState<"masterclass" | "doc_mp4">("masterclass")
-  const [workspaceTab, setWorkspaceTab] = useState<"steps" | "practice" | "quiz" | "catalog">("steps")
+  const [workspaceTab, setWorkspaceTab] = useState<"steps" | "practice" | "quiz" | "noctis" | "catalog">("steps")
   const [activeModuleIdx, setActiveModuleIdx] = useState(0)
   const [activeStepIdx, setActiveStepIdx] = useState(0)
   const [stepElapsedSec, setStepElapsedSec] = useState(0)
@@ -948,6 +950,16 @@ export function ConnectLnMasterclassVideoAcademy({
 
           <button
             type="button"
+            data-testid="masterclass-ask-noctis-btn"
+            onClick={() => setWorkspaceTab("noctis")}
+            className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 px-3.5 py-1.5 text-xs font-semibold text-[#0A66C2] dark:text-sky-300 transition cursor-pointer"
+          >
+            <Bot className="h-3.5 w-3.5" />
+            <span>Ask Noctis</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setWorkspaceTab("catalog")}
             className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-[#0A66C2] px-3.5 py-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 transition cursor-pointer"
           >
@@ -1168,6 +1180,7 @@ export function ConnectLnMasterclassVideoAcademy({
                 { id: "steps", label: "Overview & Steps", icon: BookOpen },
                 { id: "practice", label: "Practice Lab", icon: Sparkles },
                 { id: "quiz", label: "Knowledge Check", icon: CheckCircle2 },
+                { id: "noctis", label: "Noctis Helper", icon: Bot },
                 { id: "catalog", label: `All ${PROFESSION_MASTERCLASS_COURSES.length} Courses`, icon: LayoutGrid },
               ].map((tab) => {
                 const Icon = tab.icon
@@ -1373,7 +1386,24 @@ export function ConnectLnMasterclassVideoAcademy({
                 </div>
               )}
 
-              {/* TAB 4: CLEAN COURSE CATALOG (ALL 12 COURSES) */}
+              {/* TAB 4: NOCTIS LIVE VIDEO HELPER (dstrike.app/noctis) */}
+              {workspaceTab === "noctis" && (
+                <NoctisVideoHelperPanel
+                  variant="light"
+                  context={{
+                    surface: "masterclass",
+                    videoTitle: activeCourse.title,
+                    professionOrTopic: activeCourse.categoryGroup,
+                    moduleTitle: `Module ${activeModule.moduleNumber}: ${activeModule.title}`,
+                    stepTitle: `Step ${activeStep.stepNumber}: ${activeStep.title}`,
+                    specSummary: `${activeStep.specLabel}: ${activeStep.specValue}`,
+                    safetyRule: activeStep.safetyRule,
+                    toolsRequired: activeStep.toolsRequired,
+                  }}
+                />
+              )}
+
+              {/* TAB 5: CLEAN COURSE CATALOG (ALL 12 COURSES) */}
               {workspaceTab === "catalog" && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
