@@ -167,7 +167,7 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
       'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=1200&auto=format&fit=crop&q=85',
     ],
     authorName: 'Derrick Coleman',
-    authorHeadline: 'Licensed Master Electrician · Commercial 480V Switchgear & NEC 2026',
+    authorHeadline: 'Licensed Master Electrician · Commercial 480V Switchgear & NEC Code',
     authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
     followersText: '43,800 followers',
     caption:
@@ -244,8 +244,8 @@ export const PROFESSION_EDITORIAL_PHOTO_SHOWCASE: ProfessionPhotoShowcaseItem[] 
     authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=300&auto=format&fit=crop&q=80',
     followersText: '118,400 followers',
     caption:
-      'Physicians & ICU Registered Nurses paired with bedside early-warning telemetry cut critical sepsis response time by 41% across 2026 pilot hospitals.',
-    photoTitle: 'Doctors & ICU Nurses Cut Critical Response Time by 41% With Real-Time Bedside Triage',
+      'Physicians & ICU Registered Nurses pairing bedside early-warning telemetry (NEWS2/MEWS) with structured Surviving Sepsis 1-Hour Bundles accelerate time-to-antibiotic and clinical intervention.',
+    photoTitle: 'Doctors & ICU Nurses Accelerate Critical Sepsis Response With Real-Time Bedside Triage',
     domainLabel: 'CONNECTLN CLINICAL DESK · VERIFIED BRIEFING',
     hashtags: ['#Doctors', '#RegisteredNurses', '#ClinicalAI', '#ConnectLnHealth'],
     likesBase: 695,
@@ -896,7 +896,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     content:
       'In modern internal medicine, the most important clinical moment happens right at the bedside — translating high-resolution chest imaging into clear, reassuring guidance that a patient and family can actually understand.\n\nIn this real-motion field clip, Dr. Holloway demonstrates structured inpatient rounding: reviewing the digital PACS chest radiograph side-by-side with the patient, verifying bilateral lung fields and cardiopulmonary silhouette, confirming symptom progression, and aligning on the next 24-hour treatment and discharge milestones.',
     takeaways: [
-      'Bedside Imaging Review: Walking patients through PACS chest scans on a point-of-care tablet increases treatment adherence by over 35% and reduces readmission anxiety.',
+      'Bedside Imaging Review: Walking patients through PACS chest scans on a point-of-care tablet builds shared clinical understanding, strengthens treatment adherence, and lowers discharge anxiety.',
       'Clinical Instruments & Stack: Acoustic cardiology stethoscope, HIPAA-encrypted point-of-care PACS tablet, and EHR clinical decision support.',
       'Standards & Safety Protocol: Follows Joint Commission National Patient Safety Goals (two-identifier verification), Teach-Back communication, and evidence-based ACC/ACP differential checklists.',
       'Career & Credential Path: MD / DO degree → 3-year Internal Medicine Residency → ABIM Board Certification → Attending Hospitalist or Subspecialty Fellowship.',
@@ -998,7 +998,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     takeaways: [
       'NEC 110.14(D) Torque Verification: Every power termination is tightened with a NIST-traceable calibrated torque wrench and torque-striped for inspection sign-off.',
       'Field Tools & Gear: Insulated 1000V calibrated torque wrench, Fluke thermal imaging camera, phase-rotation meter, personal LOTO padlock, and NFPA 70E arc-flash PPE.',
-      'Standards & Safety Protocol: Strictly complies with NEC 2026 (NFPA 70), NFPA 70E Electrical Safety in the Workplace, Lockout/Tagout (OSHA 1910.147), and NETA acceptance testing.',
+      'Standards & Safety Protocol: Strictly complies with NEC 2023 / 2026 (NFPA 70), NFPA 70E Electrical Safety in the Workplace, Lockout/Tagout (OSHA 1910.147), and NETA acceptance testing.',
       'Career & Credential Path: 4–5 Year IBEW/JATC or State Electrical Apprenticeship (8,000 hrs) → Journeyman Electrician → State Licensed Master Electrician / Electrical Contractor.',
     ],
     hashtags: ['#MasterElectrician', '#Switchgear', '#NEC2026', '#ElectricalTrades', '#ConnectLn'],

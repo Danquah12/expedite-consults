@@ -616,7 +616,7 @@ async function synthesizeStudioHumanVoiceAttempt(text: string, voiceName: string
     const timeout = setTimeout(() => {
       req.destroy()
       finish(new Error("WS timeout"))
-    }, 5500)
+    }, 2200)
 
     req.on("response", (res) => {
       const dateHdr = res.headers["date"]
@@ -731,32 +731,88 @@ async function synthesizeStudioHumanVoiceAttempt(text: string, voiceName: string
   })
 }
 
+let wsCircuitOpenUntilMs = 0
+
 async function synthesizeStudioHumanVoice(
   text: string,
   primaryVoiceName: string,
   backupVoiceName: string
 ): Promise<{ buffer: Buffer; actor: string } | null> {
-  const candidates = [primaryVoiceName, backupVoiceName, "en-US-AndrewMultilingualNeural"]
+  if (Date.now() < wsCircuitOpenUntilMs) {
+    return null
+  }
+  const candidates = Array.from(new Set([primaryVoiceName, backupVoiceName]))
+  let consecutiveFailures = 0
   for (const voice of candidates) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const buf = await synthesizeStudioHumanVoiceAttempt(text, voice)
-        if (buf && buf.byteLength > 200) {
-          return { buffer: buf, actor: voice }
-        }
-      } catch {
-        // Retry on transient socket/clock-skew error, then try next studio human actor
+    try {
+      const buf = await synthesizeStudioHumanVoiceAttempt(text, voice)
+      if (buf && buf.byteLength > 200) {
+        wsCircuitOpenUntilMs = 0
+        return { buffer: buf, actor: voice }
       }
+    } catch (err: any) {
+      consecutiveFailures += 1
+      const msg = String(err?.message || "")
+      // Retry once ONLY on 403 clock-skew after date header sync
+      if (msg.includes("403") && consecutiveFailures === 1) {
+        try {
+          const retryBuf = await synthesizeStudioHumanVoiceAttempt(text, voice)
+          if (retryBuf && retryBuf.byteLength > 200) {
+            wsCircuitOpenUntilMs = 0
+            return { buffer: retryBuf, actor: voice }
+          }
+        } catch {
+          // fall through to circuit breaker
+        }
+      }
+      // Open short 60s circuit breaker so subsequent TTS chunks start in ~250ms instead of hanging 10s+
+      wsCircuitOpenUntilMs = Date.now() + 60_000
+      return null
     }
   }
   return null
+}
+
+function splitIntoFastTtsChunks(text: string, maxLen = 185): string[] {
+  const cleaned = (text || "").replace(/\s+/g, " ").trim()
+  if (!cleaned) return []
+  if (cleaned.length <= maxLen) return [cleaned]
+  const sentences = cleaned.match(/[^.!?]+[.!?]*\s*/g) || [cleaned]
+  const chunks: string[] = []
+  let cur = ""
+  for (const s of sentences) {
+    const piece = s.trim()
+    if (!piece) continue
+    if ((cur ? cur + " " + piece : piece).length <= maxLen) {
+      cur = cur ? `${cur} ${piece}` : piece
+    } else {
+      if (cur) chunks.push(cur)
+      if (piece.length <= maxLen) {
+        cur = piece
+      } else {
+        // Hard wrap very long clauses at word boundaries
+        const words = piece.split(/\s+/)
+        cur = ""
+        for (const w of words) {
+          if ((cur ? cur + " " + w : w).length <= maxLen) {
+            cur = cur ? `${cur} ${w}` : w
+          } else {
+            if (cur) chunks.push(cur)
+            cur = w
+          }
+        }
+      }
+    }
+  }
+  if (cur) chunks.push(cur)
+  return chunks.slice(0, 5)
 }
 
 function isFemaleSpeakerName(speaker: string, genderParam: string): boolean {
   if (genderParam === "female") return true
   if (genderParam === "male") return false
   const s = (speaker || "").toLowerCase()
-  return /\b(sarah|elena|maria|sophie|claire|anna|priya|fatima|amina|grace|hannah|rachel|jessica|emily|laura|natalie|hiroko|lisa|karla|destiny|clara|rhoda|maya|nina|diana|victoria)\b/.test(
+  return /\b(sarah|elena|maria|sophie|claire|anna|priya|fatima|amina|grace|hannah|rachel|jessica|emily|laura|natalie|hiroko|lisa|karla|destiny|clara|rhoda|maya|nina|diana|victoria|amara)\b/.test(
     s
   )
 }
@@ -887,15 +943,18 @@ export async function GET(req: NextRequest) {
 
   for (let i = 0; i < candidates.length; i++) {
     const tl = candidates[i]
-    const shaped = reshapeForAuthenticSpokenPronunciation(rawText, rawLang, i > 0).slice(0, 200)
-    const buf = await fetchStreamAudioBackup(shaped, tl)
-    if (buf) {
-      return new NextResponse(buf, {
+    const shapedFull = reshapeForAuthenticSpokenPronunciation(rawText, rawLang, i > 0)
+    const parts = splitIntoFastTtsChunks(shapedFull, 185)
+    const buffers = await Promise.all(parts.map((p) => fetchStreamAudioBackup(p, tl)))
+    const valid = buffers.filter((b): b is ArrayBuffer => Boolean(b && b.byteLength > 200))
+    if (valid.length > 0) {
+      const merged = Buffer.concat(valid.map((ab) => Buffer.from(ab)))
+      return new NextResponse(new Uint8Array(merged), {
         status: 200,
         headers: {
           "Content-Type": "audio/mpeg",
           "X-Voice-Actor": `backup-${tl}`,
-          "Cache-Control": "public, max-age=3600",
+          "Cache-Control": "public, max-age=86400, s-maxage=86400",
         },
       })
     }

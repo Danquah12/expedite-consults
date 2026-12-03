@@ -169,7 +169,8 @@ export function ConnectInVideoWheel({
   const autoplayPrefRef = useRef(autoplayPref)
   autoplayPrefRef.current = autoplayPref
   const [visibleWheelCardsLimit, setVisibleWheelCardsLimit] = useState(12)
-  const [showAnimatedProfessionStudio, setShowAnimatedProfessionStudio] = useState(true)
+  const [showAnimatedProfessionStudio, setShowAnimatedProfessionStudio] = useState(false)
+  const [showWheelFilters, setShowWheelFilters] = useState(false)
   const heroUserManuallyStoppedRef = useRef<boolean>(false)
   const wheelHeroPlayerIdRef = useRef<string>(`wheel-hero-${Math.random().toString(36).slice(2, 10)}`)
   const wheelModalPlayerIdRef = useRef<string>(`wheel-modal-${Math.random().toString(36).slice(2, 10)}`)
@@ -549,86 +550,69 @@ export function ConnectInVideoWheel({
   ]
 
   return (
-    <section className={`overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[#1C1916] text-[#EFE8DC] p-4 sm:p-5 shadow-lg relative ${className}`}>
-      {/* Header Bar */}
-      <div className="flex flex-col gap-3 border-b border-[#35302B] pb-3.5">
-        <div>
+    <section
+      data-testid="connectln-clean-video-wheel"
+      className={`overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 p-4 shadow-xs relative ${className}`}
+    >
+      {/* Clean Single-Row Editorial Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#12100E] text-amber-300 text-[11px] font-black border border-amber-500/40">
-              C · CONNECTLN STUDIO · 🎡
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500 text-zinc-950 text-[10px] font-black uppercase tracking-wider shadow-xs">
-              ConnectLn Studio · Curated Stream
-            </span>
-            <h2 className="font-bold text-sm sm:text-base text-white tracking-wide flex items-center gap-2 flex-wrap">
-              <span>{title}</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-600/40 font-semibold">
-                {allTalks.length} Videos Active · {ALL_PROFESSIONS.length} Professions Covered
-              </span>
+            <h2 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 truncate">
+              {title}
             </h2>
+            <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-600 dark:text-zinc-300">
+              {allTalks.length} videos · {ALL_PROFESSIONS.length} professions
+            </span>
           </div>
-          <p className="text-xs text-[#EFE8DC]/80 mt-1 w-full leading-relaxed">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
             {subtitle}
           </p>
         </div>
 
-        {/* Carousel & Action Controls */}
-        <div className="flex items-center justify-between gap-2 w-full pt-1 flex-wrap">
-          {/* Submit New Video to Wheel Button */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setShowAnimatedProfessionStudio(prev => !prev)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-extrabold text-xs shadow-md transition-all cursor-pointer border ${
-                showAnimatedProfessionStudio
-                  ? "bg-[#A64532] text-white border-amber-400/60"
-                  : "bg-white/10 hover:bg-white/15 text-amber-300 border-amber-500/40"
-              }`}
-              title="Toggle ConnectLn Original 60fps Animated Workflow Videos for all professions"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>{showAnimatedProfessionStudio ? "🎬 Animated Profession Videos: ON" : "🎬 Watch Animated Profession Videos"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsSubmitModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs shadow-md transition-all cursor-pointer hover:scale-105 active:scale-95"
-              title="Submit a masterclass video for any profession"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Video to Wheel</span>
-            </button>
-          </div>
-
-          {onOpenVideoGuide && (
-            <button
-              type="button"
-              onClick={onOpenVideoGuide}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white border border-white/20 text-xs font-semibold transition-all cursor-pointer"
-            >
-              <GraduationCap className="h-3.5 w-3.5 text-amber-300" />
-              <span>Platform Guide</span>
-            </button>
-          )}
+        {/* Clean Minimal Controls */}
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            data-testid="wheel-toggle-filters-btn"
+            onClick={() => setShowWheelFilters((prev) => !prev)}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+              showWheelFilters
+                ? "border-[#0A66C2] bg-blue-50 text-[#0A66C2] dark:bg-blue-950/40 dark:text-sky-300"
+                : "border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-[#0A66C2]"
+            }`}
+          >
+            <span>{showWheelFilters ? "Hide Filters" : "Filter & Search"}</span>
+          </button>
 
           <button
             type="button"
-            onClick={() => setIsPlayingAuto(!isPlayingAuto)}
-            className={`h-8 px-2.5 rounded-full text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer border ${
-              isPlayingAuto
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-white/10 border-white/20 text-[#EFE8DC]/80 hover:bg-white/15"
+            onClick={() => setShowAnimatedProfessionStudio(prev => !prev)}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+              showAnimatedProfessionStudio
+                ? "border-[#0A66C2] bg-[#0A66C2] text-white"
+                : "border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-[#0A66C2]"
             }`}
-            title={isPlayingAuto ? "Pause rotation" : "Resume auto-rotation"}
+            title="Toggle ConnectLn Deep Subject Briefings"
           >
-            {isPlayingAuto ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            <span className="text-[11px]">{isPlayingAuto ? "Rotation: On" : "Paused"}</span>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{showAnimatedProfessionStudio ? "Briefings On" : "Deep Briefings"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsSubmitModalOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white px-3 py-1.5 text-xs font-semibold text-white dark:text-zinc-900 transition cursor-pointer"
+            title="Submit a masterclass video for any profession"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Add Video</span>
           </button>
 
           <button
             type="button"
             onClick={() => scrollWheel('left')}
-            className="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center transition cursor-pointer"
             aria-label="Previous plate"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -636,7 +620,7 @@ export function ConnectInVideoWheel({
           <button
             type="button"
             onClick={() => scrollWheel('right')}
-            className="h-8 w-8 rounded-full bg-white text-zinc-950 flex items-center justify-center hover:bg-zinc-200 transition-colors cursor-pointer font-bold"
+            className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center transition cursor-pointer"
             aria-label="Next plate"
           >
             <ChevronRight className="h-4 w-4" />
@@ -644,24 +628,13 @@ export function ConnectInVideoWheel({
         </div>
       </div>
 
-      {/* Multi-Profession Enclave Filter Chips — Slow Left-to-Right Auto-Scroll with Clean Scroll Arrows */}
-      <div className="flex items-center gap-1.5 py-2.5 text-xs">
-        <span className="text-[10px] uppercase font-bold tracking-wider text-[#EFE8DC]/60 shrink-0 mr-0.5">
-          Disciplines ({PROFESSION_ENCLAVES.length}):
+      {/* Collapsible Disciplines & Profession Search Drawer (Hidden by Default for Clean Home Feed) */}
+      {showWheelFilters && (
+      <div className="pt-2.5 pb-3 mb-2 border-b border-zinc-100 dark:border-zinc-800 space-y-2.5 bg-zinc-50/70 dark:bg-zinc-950/40 -mx-4 px-4">
+      <div className="flex items-center gap-1.5 text-xs">
+        <span className="text-[10.5px] font-semibold text-zinc-500 shrink-0">
+          Disciplines:
         </span>
-        <button
-          type="button"
-          aria-label="Scroll disciplines left"
-          onClick={() => {
-            if (disciplinesRef.current) {
-              disciplinesPausedRef.current = true
-              disciplinesRef.current.scrollBy({ left: -240, behavior: "smooth" })
-            }
-          }}
-          className="h-6 w-6 shrink-0 rounded-full bg-white/10 hover:bg-white/20 text-[#EFE8DC] flex items-center justify-center text-xs font-bold cursor-pointer border border-white/10"
-        >
-          ‹
-        </button>
         <div
           ref={disciplinesRef}
           onMouseEnter={() => {
@@ -674,94 +647,47 @@ export function ConnectInVideoWheel({
               disciplinesPausedRef.current = false
             }, 600)
           }}
-          onTouchStart={() => {
-            disciplinesPausedRef.current = true
-            if (disciplinesResumeTimer.current) clearTimeout(disciplinesResumeTimer.current)
-          }}
-          onTouchEnd={() => {
-            if (disciplinesResumeTimer.current) clearTimeout(disciplinesResumeTimer.current)
-            disciplinesResumeTimer.current = setTimeout(() => {
-              disciplinesPausedRef.current = false
-            }, 2500)
-          }}
-          onWheel={() => {
-            disciplinesPausedRef.current = true
-            if (disciplinesResumeTimer.current) clearTimeout(disciplinesResumeTimer.current)
-            disciplinesResumeTimer.current = setTimeout(() => {
-              disciplinesPausedRef.current = false
-            }, 2000)
-          }}
           className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {[0, 1].map(copyIdx =>
-            filterChips.map(chip => (
-              <button
-                key={`${copyIdx}-${chip.id}`}
-                type="button"
-                onClick={() => {
-                  setSelectedFilter(chip.id)
-                  setSelectedProfessionId("all")
-                  setSelectedStageVideo(null)
-                  heroUserManuallyStoppedRef.current = false
-                  if (autoplayPrefRef.current) {
-                    setHeroStartedByScroll(true)
-                    notifyExclusiveVideoPlay(wheelHeroPlayerIdRef.current)
-                    setIsPlayingHeroInline(true)
-                  } else {
-                    setIsPlayingHeroInline(false)
-                  }
-                }}
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                  selectedFilter === chip.id
-                    ? "bg-amber-500 text-zinc-950 font-bold shadow-xs scale-102"
-                    : "bg-white/5 text-[#EFE8DC]/70 hover:bg-white/10 border border-white/10"
-                }`}
-              >
-                <span>{chip.icon}</span>
-                <span>{chip.label}</span>
-              </button>
-            ))
-          )}
+          {filterChips.map(chip => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => {
+                setSelectedFilter(chip.id)
+                setSelectedProfessionId("all")
+                setSelectedStageVideo(null)
+                heroUserManuallyStoppedRef.current = false
+                setIsPlayingHeroInline(false)
+              }}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition shrink-0 cursor-pointer flex items-center gap-1.5 border ${
+                selectedFilter === chip.id
+                  ? "bg-[#0A66C2] text-white border-[#0A66C2]"
+                  : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-[#0A66C2]"
+              }`}
+            >
+              <span>{chip.icon}</span>
+              <span>{chip.label}</span>
+            </button>
+          ))}
         </div>
-        <button
-          type="button"
-          aria-label="Scroll disciplines right"
-          onClick={() => {
-            if (disciplinesRef.current) {
-              disciplinesPausedRef.current = true
-              disciplinesRef.current.scrollBy({ left: 240, behavior: "smooth" })
-            }
-          }}
-          className="h-6 w-6 shrink-0 rounded-full bg-white/10 hover:bg-white/20 text-[#EFE8DC] flex items-center justify-center text-xs font-bold cursor-pointer border border-white/10"
-        >
-          ›
-        </button>
       </div>
 
-      {/* Profession Selector & Search Bar across All Professions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-1 border-b border-[#35302B] text-xs">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-amber-300/90 shrink-0">
-            Profession Filter:
-          </span>
+      {/* Profession Selector & Search Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
           <select
             value={selectedProfessionId}
             onChange={(e) => {
               setSelectedProfessionId(e.target.value)
               setSelectedStageVideo(null)
               heroUserManuallyStoppedRef.current = false
-              if (autoplayPrefRef.current) {
-                setHeroStartedByScroll(true)
-                notifyExclusiveVideoPlay(wheelHeroPlayerIdRef.current)
-                setIsPlayingHeroInline(true)
-              } else {
-                setIsPlayingHeroInline(false)
-              }
+              setIsPlayingHeroInline(false)
             }}
-            className="rounded-xl bg-[#25211D] border border-amber-500/30 px-3 py-1.5 text-[11px] font-semibold text-white focus:border-amber-400 focus:outline-none max-w-xs sm:max-w-sm cursor-pointer"
+            className="rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-100 focus:border-[#0A66C2] focus:outline-none max-w-xs cursor-pointer"
           >
             <option value="all">
-              All Professions in View ({availableProfessions.length} Professions · {filteredTalks.length} Videos)
+              All Professions ({availableProfessions.length})
             </option>
             {availableProfessions.map((prof) => (
               <option key={prof.id} value={prof.id}>
@@ -774,9 +700,29 @@ export function ConnectInVideoWheel({
             type="text"
             value={professionSearchQuery}
             onChange={(e) => setProfessionSearchQuery(e.target.value)}
-            placeholder="Search any profession, trade, or skill (e.g. Plumber, Nurse, CNC, Pilot, Chef)..."
-            className="flex-1 min-w-[180px] rounded-xl bg-[#25211D] border border-white/15 px-3 py-1.5 text-[11px] text-white placeholder:text-[#EFE8DC]/40 focus:border-amber-400 focus:outline-none"
+            placeholder="Search profession, trade, or skill..."
+            className="flex-1 min-w-[160px] rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-[#0A66C2] focus:outline-none"
           />
+
+          <button
+            type="button"
+            onClick={() => setIsPlayingAuto(!isPlayingAuto)}
+            className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-1 cursor-pointer"
+          >
+            {isPlayingAuto ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+            <span>{isPlayingAuto ? "Auto-Scroll On" : "Paused"}</span>
+          </button>
+
+          {onOpenVideoGuide && (
+            <button
+              type="button"
+              onClick={onOpenVideoGuide}
+              className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-1 cursor-pointer"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-[#0A66C2]" />
+              <span>Guide</span>
+            </button>
+          )}
 
           {(selectedFilter !== "all" || selectedProfessionId !== "all" || professionSearchQuery) && (
             <button
@@ -786,29 +732,24 @@ export function ConnectInVideoWheel({
                 setSelectedProfessionId("all")
                 setProfessionSearchQuery("")
                 setSelectedStageVideo(null)
-                heroUserManuallyStoppedRef.current = false
-                if (autoplayPrefRef.current) {
-                  setHeroStartedByScroll(true)
-                  notifyExclusiveVideoPlay(wheelHeroPlayerIdRef.current)
-                  setIsPlayingHeroInline(true)
-                } else {
-                  setIsPlayingHeroInline(false)
-                }
+                setIsPlayingHeroInline(false)
               }}
-              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-amber-300 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#0A66C2] hover:underline cursor-pointer"
             >
-              Reset Filters
+              Reset
             </button>
           )}
         </div>
-        <span className="text-[10px] font-mono text-[#EFE8DC]/60 shrink-0">
-          Showing {filteredTalks.length} Masterclass{filteredTalks.length === 1 ? "" : "es"}
+        <span className="text-[11px] text-zinc-500 shrink-0">
+          {filteredTalks.length} masterclass{filteredTalks.length === 1 ? "" : "es"}
         </span>
       </div>
+      </div>
+      )}
 
-      {/* Clean Toggle: Either ConnectLn Learn Animated Courses (with Voice) OR Studio Video Stage — Zero Double-Stacking Clutter */}
+      {/* Clean Toggle: Only Show Deep Briefings OR Active Inline Player When Requested (No Stacked Clutter!) */}
       {showAnimatedProfessionStudio ? (
-        <div className="mb-3">
+        <div className="my-3">
           <ConnectLnProfessionAnimatedVideo
             mode="home_compact"
             userName={user?.name || "Kwesi"}
@@ -829,7 +770,7 @@ export function ConnectInVideoWheel({
             }
           />
         </div>
-      ) : assignedUserVideo && (
+      ) : (isPlayingHeroInline || selectedStageVideo) && assignedUserVideo && (
         <div ref={heroStageRef} className="mb-3 rounded-2xl border border-amber-500/50 bg-[#141210] overflow-hidden shadow-lg">
           <div className="p-2.5 sm:px-3.5 sm:py-2.5 bg-gradient-to-r from-[#26201A] via-[#2B241D] to-[#1F1B18] border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -998,47 +939,53 @@ export function ConnectInVideoWheel({
                   setIsPlayingHeroInline(true)
                   heroStageRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
                 }}
-                className={`group relative h-[20.5rem] w-[16.5rem] sm:w-[18.5rem] shrink-0 snap-center rounded-2xl overflow-hidden border bg-[#25211D] hover:border-[#0066FF] transition-all duration-300 hover:scale-[1.02] cursor-pointer flex flex-col justify-between shadow-md ${
-                  isAssignedToUser ? "border-amber-400 ring-1 ring-amber-400/50" : "border-[#3E3832]"
+                className={`group relative w-[16rem] sm:w-[17.5rem] shrink-0 snap-center rounded-xl overflow-hidden border bg-zinc-50/70 dark:bg-zinc-950/60 hover:border-[#0A66C2] transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-2xs hover:shadow-md ${
+                  isAssignedToUser ? "border-[#0A66C2]/60" : "border-zinc-200 dark:border-zinc-800"
                 }`}
               >
-                {/* Top Serial Plate Badge */}
-                <div className="p-2.5 flex items-center justify-between border-b border-[#35302B] bg-[#1F1B18]/90 z-10">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="font-mono text-[10px] font-bold tracking-wider px-2 py-0.5 rounded border"
-                      style={{ backgroundColor: '#0F172A', color: '#FBBF24', borderColor: '#F59E0B' }}
-                    >
-                      {talk.serialPlate}
+                {/* Clean 16:9 Video Thumbnail with Minimal Play & Duration Pill */}
+                <div className="relative aspect-video overflow-hidden bg-zinc-900">
+                  {talk.thumbnailUrl ? (
+                    <img
+                      src={talk.thumbnailUrl}
+                      alt={talk.title}
+                      className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="h-full w-full flex flex-col items-center justify-center gap-1 bg-zinc-900 text-zinc-400">
+                      <span className="text-3xl">{talkEnclave?.icon || "🎓"}</span>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition flex items-center justify-center">
+                    <span className="h-10 w-10 rounded-full bg-white/95 text-zinc-900 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                      {talk.searchUrl ? <span className="text-sm">🔎</span> : <Play className="h-4 w-4 fill-current ml-0.5" />}
                     </span>
-                    {talk.isCommunitySubmission && (
-                      <span
-                        className="text-[8px] font-mono px-1 py-0.2 rounded border"
-                        style={{ backgroundColor: '#1E1B4B', color: '#A5B4FC', borderColor: '#4338CA' }}
-                        title="Submitted by verified member"
-                      >
-                        Guild
-                      </span>
-                    )}
                   </div>
+                  <span className="absolute top-2 left-2 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white">
+                    {talk.serialPlate}
+                  </span>
+                  {talk.duration && (
+                    <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      {talk.duration}
+                    </span>
+                  )}
+                </div>
 
-                  <div className="flex items-center gap-1">
-                    {/* Direct 1-Click WhatsApp Share on Card */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleShareToWhatsApp(talk)
-                      }}
-                      style={{ backgroundColor: '#25D366', color: '#FFFFFF' }}
-                      className="px-1.5 py-0.5 rounded-full hover:opacity-90 text-[9px] font-bold flex items-center gap-1 transition-opacity shadow-xs cursor-pointer"
-                      title="Share directly to WhatsApp"
-                    >
-                      <svg className="w-2.5 h-2.5 fill-current shrink-0" viewBox="0 0 24 24">
-                        <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.303-.058.116-.087.188-.173.289l-.26.303c-.087.087-.177.181-.076.354.101.173.449.741.964 1.201.662.591 1.221.774 1.394.86.173.086.275.072.376-.043.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.072.043.419-.101.824z" />
-                        <path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2.348 21.652l4.636-1.04A9.957 9.957 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18.25c-1.63 0-3.14-.492-4.404-1.336l-.315-.21-2.753.618.63-2.683-.231-.328A8.212 8.212 0 013.75 12c0-4.549 3.701-8.25 8.25-8.25s8.25 3.701 8.25 8.25-3.701 8.25-8.25 8.25z" />
-                      </svg>
-                    </button>
+                {/* Clean Light Card Meta Footer */}
+                <div className="p-3 bg-white dark:bg-zinc-900 flex-1 flex flex-col justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-xs text-zinc-900 dark:text-zinc-100 group-hover:text-[#0A66C2] transition-colors line-clamp-2 leading-snug">
+                      {talk.title}
+                    </h3>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                      {talk.speaker}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-zinc-100 dark:border-zinc-800">
+                    <span className="text-[10px] font-semibold text-zinc-500 truncate">
+                      {talk.categoryLabel}
+                    </span>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1046,82 +993,12 @@ export function ConnectInVideoWheel({
                         setVideoToShare(talk)
                         setIsShareModalOpen(true)
                       }}
-                      style={{ backgroundColor: '#0066FF', color: '#FFFFFF' }}
-                      className="px-2 py-0.5 rounded-full hover:opacity-90 text-[9px] font-bold flex items-center gap-1 transition-opacity shadow-xs cursor-pointer"
-                      title="Share with your Profile Picture + ConnectLn Logo Card"
+                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#0A66C2] hover:underline cursor-pointer shrink-0"
                     >
-                      <Share2 className="h-2.5 w-2.5" />
+                      <Share2 className="h-3 w-3" />
                       <span>Share</span>
                     </button>
-                    {talk.duration ? (
-                      <span className="text-[10px] font-bold text-[#EFE8DC]/75 px-1.5 py-0.5 rounded bg-white/5">
-                        ⏱ {talk.duration}
-                      </span>
-                    ) : null}
                   </div>
-                </div>
-
-                {/* Video Thumbnail with Play Button Overlay + Circular Blue-Ringed Profile Picture */}
-                <div className="relative flex-1 overflow-hidden bg-black/40">
-                  {talk.thumbnailUrl ? (
-                    <img
-                      src={talk.thumbnailUrl}
-                      alt={talk.title}
-                      className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-500 opacity-90 group-hover:opacity-100"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="h-full w-full flex flex-col items-center justify-center gap-1 bg-linear-to-br from-[#2a2420] to-[#3a1f19]">
-                      <span className="text-4xl">{talkEnclave?.icon || "🎓"}</span>
-                      <span className="text-[10px] text-[#EFE8DC]/70">No verified video yet</span>
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-linear-to-t from-[#1C1916] via-[#1C1916]/40 to-transparent" />
-
-                  {/* Signature Left Circular Profile Picture with ConnectLn Logo Pill */}
-                  <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 rounded-full bg-[#171513]/95 pr-2.5 p-0.5 border border-[#A64532]/80 backdrop-blur-xs shadow-md">
-                    <img
-                      src={userProfilePic}
-                      alt={user?.name || "Kwesi Asiedu"}
-                      onError={(e) => {
-                        e.currentTarget.src = "/brand/kwesi-avatar.png"
-                      }}
-                      className="h-7 w-7 rounded-full object-cover ring-2 ring-[#0066FF]"
-                    />
-                    <img
-                      src="/brand/connectln-icon.png"
-                      alt="ConnectLn"
-                      className="h-4 w-4 rounded-xs object-contain"
-                    />
-                    <span className="text-[9px] font-extrabold tracking-tight text-amber-300">
-                      ConnectLn Studio
-                    </span>
-                  </div>
-
-                  {/* Centered Play Button */}
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="h-11 w-11 rounded-full bg-amber-500/90 text-zinc-950 flex items-center justify-center shadow-lg group-hover:scale-115 transition-transform group-hover:bg-amber-400">
-                      {talk.searchUrl ? <span className="text-base">🔎</span> : <Play className="h-5 w-5 fill-current ml-0.5" />}
-                    </div>
-                  </div>
-
-                  {/* Category & Enclave Pill Over Thumbnail */}
-                  <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-amber-300 bg-black/75 px-2 py-0.5 rounded border border-amber-500/30 backdrop-blur-xs truncate">
-                      <span>{talkEnclave?.icon || "🎓"}</span>
-                      <span className="truncate">{talk.categoryLabel}</span>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Bottom Meta & Card Title */}
-                <div className="p-3 bg-[#1C1916] border-t border-[#35302B] space-y-1">
-                  <h3 className="font-bold text-xs text-white group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
-                    {talk.title}
-                  </h3>
-                  <p className="text-[10px] text-[#EFE8DC]/60 truncate">
-                    {talk.speaker}
-                  </p>
                 </div>
               </div>
             )

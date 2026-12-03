@@ -584,6 +584,7 @@ export default function ConnectLnPage() {
   const [posts, setPosts] = useState<Post[]>(initialPosts)
   const [suggestedPeople, setSuggestedPeople] = useState<SuggestedConnection[]>(suggestedConnections)
   const [feedSort, setFeedSort] = useState<'top' | 'recent'>('top')
+  const [homeStudioTab, setHomeStudioTab] = useState<'films' | 'commercials' | 'studio3d'>('films')
   const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | 'saved' | 'polls' | 'documents'>('all')
   const [activeFeedCategory, setActiveFeedCategory] = useState<'for_you' | 'products' | 'research' | 'following'>('for_you')
   const [activeFeedSubCategory, setActiveFeedSubCategory] = useState<string>('All')
@@ -4438,71 +4439,128 @@ export default function ConnectLnPage() {
                 </div>
               </div>
 
-              {/* Official ConnectLn Narrated Manifesto & Brand Films (All 25 Lines · HD Voice + Score) */}
-              <ConnectLnAnthemVideoShowcase />
+              {/* Unified ConnectLn Studio Showcase (replaces 3 stacked studio slabs with 1 clean tabbed card) */}
+              <div className="rounded-2xl border border-zinc-200/90 bg-white shadow-sm overflow-hidden dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#8D4E28] text-white text-[11px] font-black shrink-0">
+                      C
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-[13px] font-bold text-zinc-900 dark:text-zinc-100 leading-tight truncate">
+                        ConnectLn Studio Showcase
+                      </h3>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        Brand films, Commercial Factory &amp; 3D Blueprints — neatly organized in one place.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setHomeStudioTab('films')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        homeStudioTab === 'films'
+                          ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      Official Films
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHomeStudioTab('commercials')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        homeStudioTab === 'commercials'
+                          ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      Commercial Factory
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHomeStudioTab('studio3d')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        homeStudioTab === 'studio3d'
+                          ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      3D Blueprints
+                    </button>
+                  </div>
+                </div>
 
-              {/* InVideo-Style Commercial Factory (YouTube-Mimic Spots + Live Commercial Builder & Exporter) */}
-              <ConnectLnCommercialFactory
-                compactPreview={true}
-                onExpandFullScreen={() => {
-                  setActiveTab('commercialfactory')
-                  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
-                }}
-                onPublishCommercialToFeed={(comm) => {
-                  handleAddPost({
-                    author: {
-                      id: userData.id || 'user_self',
-                      name: userData.name || 'ConnectLn Member',
-                      headline: userData.headline || 'Verified Member on ConnectLn',
-                      avatar: userData.avatar || '',
-                      email: userData.email,
-                      connectionDegree: 'You',
-                    },
-                    visibility: 'Public',
-                    content: `${comm.title}\n\n${comm.summary}\n\n${comm.tags.map((t) => `#${t}`).join(' ')}`,
-                    media: {
-                      type: 'video',
-                      url: comm.videoUrl,
-                      thumbnailUrl: comm.posterUrl,
-                      title: comm.title,
-                      domain: `CONNECTLN INVIDEO COMMERCIAL FACTORY · ${comm.serialPlate}`,
-                      takeaways: comm.takeaways,
-                    },
-                    postType: 'standard',
-                  } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
-                }}
-              />
+                <div className="p-2.5 sm:p-3">
+                  {homeStudioTab === 'films' && <ConnectLnAnthemVideoShowcase />}
 
-              {/* Live Interactive 7-Agent 3D Isometric MEP Blueprint & Video-to-3D Studio Card */}
-              <ConnectLnMepSwarmStudio
-                compactPreview={true}
-                onExpandFullScreen={() => {
-                  setActiveTab('blueprint3d')
-                  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
-                }}
-                onPublishSnapshotToFeed={(snap) => {
-                  handleAddPost({
-                    author: {
-                      id: userData.id || 'user_self',
-                      name: userData.name || 'ConnectLn Member',
-                      headline: userData.headline || 'Verified Member on ConnectLn',
-                      avatar: userData.avatar || '',
-                      email: userData.email,
-                      connectionDegree: 'You',
-                    },
-                    visibility: 'Public',
-                    content: `🧊 ${snap.title}\n\n${snap.summary}\n\n#VideoTo3D #ConnectLn3DStudio #SpatialEngineering`,
-                    media: {
-                      type: 'image',
-                      url: snap.imageDataUrl,
-                      title: snap.title,
-                      domain: 'CONNECTLN 3D STUDIO · VIDEO-TO-3D RECONSTRUCTION',
-                      aspectRatio: '16/10',
-                    },
-                    postType: 'standard',
-                  } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
-                }}
-              />
+                  {homeStudioTab === 'commercials' && (
+                    <ConnectLnCommercialFactory
+                      compactPreview={true}
+                      onExpandFullScreen={() => {
+                        setActiveTab('commercialfactory')
+                        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      onPublishCommercialToFeed={(comm) => {
+                        handleAddPost({
+                          author: {
+                            id: userData.id || 'user_self',
+                            name: userData.name || 'ConnectLn Member',
+                            headline: userData.headline || 'Verified Member on ConnectLn',
+                            avatar: userData.avatar || '',
+                            email: userData.email,
+                            connectionDegree: 'You',
+                          },
+                          visibility: 'Public',
+                          content: `${comm.title}\n\n${comm.summary}\n\n${comm.tags.map((t) => `#${t}`).join(' ')}`,
+                          media: {
+                            type: 'video',
+                            url: comm.videoUrl,
+                            thumbnailUrl: comm.posterUrl,
+                            title: comm.title,
+                            domain: `CONNECTLN INVIDEO COMMERCIAL FACTORY · ${comm.serialPlate}`,
+                            takeaways: comm.takeaways,
+                          },
+                          postType: 'standard',
+                        } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
+                      }}
+                    />
+                  )}
+
+                  {homeStudioTab === 'studio3d' && (
+                    <ConnectLnMepSwarmStudio
+                      compactPreview={true}
+                      onExpandFullScreen={() => {
+                        setActiveTab('blueprint3d')
+                        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      onPublishSnapshotToFeed={(snap) => {
+                        handleAddPost({
+                          author: {
+                            id: userData.id || 'user_self',
+                            name: userData.name || 'ConnectLn Member',
+                            headline: userData.headline || 'Verified Member on ConnectLn',
+                            avatar: userData.avatar || '',
+                            email: userData.email,
+                            connectionDegree: 'You',
+                          },
+                          visibility: 'Public',
+                          content: `🧊 ${snap.title}\n\n${snap.summary}\n\n#VideoTo3D #ConnectLn3DStudio #SpatialEngineering`,
+                          media: {
+                            type: 'image',
+                            url: snap.imageDataUrl,
+                            title: snap.title,
+                            domain: 'CONNECTLN 3D STUDIO · VIDEO-TO-3D RECONSTRUCTION',
+                            aspectRatio: '16/10',
+                          },
+                          postType: 'standard',
+                        } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
 
               {/* Feed Posts (Windowed Progressive Stream) */}
               <div className="space-y-3">

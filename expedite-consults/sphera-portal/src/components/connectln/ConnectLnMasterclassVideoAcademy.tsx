@@ -134,6 +134,9 @@ export function ConnectLnMasterclassVideoAcademy({
   const brollVideoRef = useRef<HTMLVideoElement | null>(null)
   const humanAudioRef = useRef<HTMLAudioElement | null>(null)
   const audioBlobCacheRef = useRef<Map<string, string>>(new Map())
+  const inFlightVoiceFetchRef = useRef<Map<string, Promise<string>>>(new Map())
+  const speechTokenRef = useRef<number>(0)
+  const audioWaitingRef = useRef<boolean>(false)
   const rafRef = useRef<number | null>(null)
   const lastFrameMsRef = useRef<number>(0)
   const lastDrawMsRef = useRef<number>(0)
@@ -225,38 +228,98 @@ export function ConnectLnMasterclassVideoAcademy({
     }
   }, [])
 
-  const buildHumanVoiceUrl = useCallback(
-    (step: MasterclassTeachingStep, instructorName: string) => {
-      const spoken = `Step ${step.stepNumber}. ${step.title}. ${step.lectureScript} Key standard: ${step.specLabel}, ${step.specValue}. Safety check: ${step.safetyRule}.`
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 880)
-      return `/api/connectin/tts?text=${encodeURIComponent(spoken)}&lang=en&speaker=${encodeURIComponent(instructorName)}`
+  const buildStepVoiceChunks = useCallback((step: MasterclassTeachingStep): string[] => {
+    const fullText = `Step ${step.stepNumber}. ${step.title}. ${step.lectureScript} Key standard: ${step.specLabel}, ${step.specValue}. Safety check: ${step.safetyRule}.`
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 880)
+
+    const rawSentences = fullText
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    const chunks: string[] = []
+    let buf = ""
+    // Keep Chunk 0 extra short (<= 165 chars) so first audio starts in < 400ms!
+    for (const s of rawSentences) {
+      const limit = chunks.length === 0 ? 165 : 220
+      if (!buf) {
+        if (s.length <= limit) {
+          buf = s
+        } else {
+          // Split long single sentence on clause punctuation or word boundary
+          const words = s.split(" ")
+          let part = ""
+          for (const w of words) {
+            if ((part ? `${part} ${w}` : w).length <= limit) {
+              part = part ? `${part} ${w}` : w
+            } else {
+              if (part) chunks.push(part)
+              part = w
+            }
+          }
+          if (part) buf = part
+        }
+      } else if (`${buf} ${s}`.length <= limit) {
+        buf = `${buf} ${s}`
+      } else {
+        chunks.push(buf)
+        buf = s.length <= 220 ? s : s.slice(0, 220)
+      }
+    }
+    if (buf) chunks.push(buf)
+    return chunks.length > 0 ? chunks : [fullText.slice(0, 165)]
+  }, [])
+
+  const buildChunkVoiceUrl = useCallback((chunkText: string, instructorName: string) => {
+    return `/api/connectin/tts?text=${encodeURIComponent(chunkText)}&lang=en&speaker=${encodeURIComponent(instructorName)}`
+  }, [])
+
+  const fetchVoiceChunkObjUrl = useCallback(
+    async (chunkText: string, instructorName: string): Promise<string> => {
+      const url = buildChunkVoiceUrl(chunkText, instructorName)
+      const cached = audioBlobCacheRef.current.get(url)
+      if (cached) return cached
+      const existing = inFlightVoiceFetchRef.current.get(url)
+      if (existing) return existing
+
+      const promise = (async () => {
+        try {
+          const res = await fetch(url)
+          if (res.ok) {
+            const blob = await res.blob()
+            if (blob.size > 400) {
+              const objUrl = URL.createObjectURL(blob)
+              audioBlobCacheRef.current.set(url, objUrl)
+              return objUrl
+            }
+          }
+        } catch {
+          // fallback to direct streaming URL
+        } finally {
+          inFlightVoiceFetchRef.current.delete(url)
+        }
+        return url
+      })()
+
+      inFlightVoiceFetchRef.current.set(url, promise)
+      return promise
     },
-    []
+    [buildChunkVoiceUrl]
   )
 
   const prefetchHumanVoiceBlob = useCallback(
     async (step: MasterclassTeachingStep, instructorName: string): Promise<string> => {
-      const url = buildHumanVoiceUrl(step, instructorName)
-      const cached = audioBlobCacheRef.current.get(url)
-      if (cached) return cached
-      try {
-        const res = await fetch(url)
-        if (res.ok) {
-          const blob = await res.blob()
-          if (blob.size > 500) {
-            const objUrl = URL.createObjectURL(blob)
-            audioBlobCacheRef.current.set(url, objUrl)
-            return objUrl
-          }
-        }
-      } catch {
-        // fallback to direct streaming URL
+      const chunks = buildStepVoiceChunks(step)
+      // Always pre-warm Chunk 0 first (instant Play), then Chunk 1 right behind it
+      const firstUrl = await fetchVoiceChunkObjUrl(chunks[0], instructorName)
+      if (chunks[1]) {
+        fetchVoiceChunkObjUrl(chunks[1], instructorName).catch(() => {})
       }
-      return url
+      return firstUrl
     },
-    [buildHumanVoiceUrl]
+    [buildStepVoiceChunks, fetchVoiceChunkObjUrl]
   )
 
   const speakSingleInstructorStep = useCallback(
@@ -273,29 +336,83 @@ export function ConnectLnMasterclassVideoAcademy({
       }
       const audioEl = humanAudioRef.current
       if (!audioEl) return
-      const directUrl = buildHumanVoiceUrl(step, instructorName)
-      const cachedObjUrl = audioBlobCacheRef.current.get(directUrl)
-      const startAudio = (srcToPlay: string) => {
+
+      const token = ++speechTokenRef.current
+      const chunks = buildStepVoiceChunks(step)
+      audioEl.onended = null
+      try {
+        audioEl.pause()
+      } catch {}
+
+      const playChunkIndex = async (idx: number) => {
+        if (token !== speechTokenRef.current || idx >= chunks.length) {
+          audioWaitingRef.current = false
+          return
+        }
+        const chunkText = chunks[idx]
+        const directUrl = buildChunkVoiceUrl(chunkText, instructorName)
+        const cached = audioBlobCacheRef.current.get(directUrl)
+
+        // Pre-warm next chunk(s) in parallel so transitions have 0ms gap
+        if (chunks[idx + 1]) {
+          fetchVoiceChunkObjUrl(chunks[idx + 1], instructorName).catch(() => {})
+        }
+        if (idx === chunks.length - 1 && nextStep) {
+          prefetchHumanVoiceBlob(nextStep, instructorName).catch(() => {})
+        }
+
+        if (idx === 0 && !cached) {
+          audioWaitingRef.current = true
+          // Never hold video timer longer than 1.2s even on slow mobile networks
+          window.setTimeout(() => {
+            if (token === speechTokenRef.current) audioWaitingRef.current = false
+          }, 1200)
+        }
+
+        const srcToPlay = cached || (await fetchVoiceChunkObjUrl(chunkText, instructorName))
+        if (token !== speechTokenRef.current) {
+          audioWaitingRef.current = false
+          return
+        }
+
         try {
-          audioEl.pause()
+          audioEl.onended = () => {
+            if (token === speechTokenRef.current) {
+              playChunkIndex(idx + 1).catch(() => {})
+            }
+          }
+          audioEl.onplaying = () => {
+            if (token === speechTokenRef.current) audioWaitingRef.current = false
+          }
+          audioEl.onerror = () => {
+            if (token === speechTokenRef.current) {
+              audioWaitingRef.current = false
+              playChunkIndex(idx + 1).catch(() => {})
+            }
+          }
           audioEl.src = srcToPlay
           audioEl.playbackRate = Math.min(1.5, Math.max(0.75, playbackSpeed))
           audioEl.volume = 1.0
           audioEl.currentTime = 0
-          audioEl.play().catch(() => {})
-        } catch {}
+          await audioEl.play()
+          audioWaitingRef.current = false
+        } catch {
+          audioWaitingRef.current = false
+        }
       }
-      if (cachedObjUrl) {
-        startAudio(cachedObjUrl)
-      } else {
-        startAudio(directUrl)
-        prefetchHumanVoiceBlob(step, instructorName).catch(() => {})
-      }
-      if (nextStep) {
-        prefetchHumanVoiceBlob(nextStep, instructorName).catch(() => {})
-      }
+
+      playChunkIndex(0).catch(() => {
+        audioWaitingRef.current = false
+      })
     },
-    [voiceEnabled, playbackSpeed, buildHumanVoiceUrl, prefetchHumanVoiceBlob]
+    [
+      voiceEnabled,
+      playbackSpeed,
+      buildStepVoiceChunks,
+      buildChunkVoiceUrl,
+      fetchVoiceChunkObjUrl,
+      prefetchHumanVoiceBlob,
+    ]
   )
 
   // Clean, cinematic, ZERO-COLLISION 16:9 canvas frame renderer
@@ -539,8 +656,11 @@ export function ConnectLnMasterclassVideoAcademy({
         // ignore
       }
     }
+    speechTokenRef.current += 1
+    audioWaitingRef.current = false
     if (humanAudioRef.current) {
       try {
+        humanAudioRef.current.onended = null
         humanAudioRef.current.pause()
       } catch {
         // ignore
@@ -601,8 +721,10 @@ export function ConnectLnMasterclassVideoAcademy({
     if (brollVideoRef.current) brollVideoRef.current.play().catch(() => {})
 
     const tick = (nowMs: number) => {
-      const dt = Math.min(0.25, (nowMs - lastFrameMsRef.current) / 1000) * playbackSpeed
+      const rawDt = Math.min(0.25, (nowMs - lastFrameMsRef.current) / 1000) * playbackSpeed
       lastFrameMsRef.current = nowMs
+      // Briefly hold step clock while first voice chunk resolves (<= 1.2s cap) so voice & captions start together
+      const dt = audioWaitingRef.current ? 0 : rawDt
       const next = stepElapsedRef.current + dt
 
       if (next >= activeStep.durationSec) {
