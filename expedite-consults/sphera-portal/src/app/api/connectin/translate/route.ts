@@ -28,6 +28,26 @@ async function translateSingleText(text: string, targetLang: string): Promise<st
 
   const tl = TRANSLATE_TARGET_MAP[targetLang] || targetLang
 
+  // Split very long paragraphs (>1100 chars) on sentence boundaries so Google Translate GET never truncates
+  if (trimmed.length > 1100) {
+    const sentences = trimmed.split(/(?<=[.!?])\s+/).filter(Boolean)
+    if (sentences.length > 1) {
+      const chunks: string[] = []
+      let cur = ""
+      for (const s of sentences) {
+        if ((cur ? `${cur} ${s}` : s).length <= 950) {
+          cur = cur ? `${cur} ${s}` : s
+        } else {
+          if (cur) chunks.push(cur)
+          cur = s.slice(0, 1050)
+        }
+      }
+      if (cur) chunks.push(cur)
+      const parts = await Promise.all(chunks.map((c) => translateSingleText(c, targetLang)))
+      return parts.join(" ").trim() || text
+    }
+  }
+
   try {
     // Use sl=auto so any source language (English or previously translated DOM text) translates cleanly to targetLang (including "en"!)
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
@@ -53,22 +73,23 @@ async function translateSingleText(text: string, targetLang: string): Promise<st
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const texts: string[] = Array.isArray(body?.texts) ? body.texts.slice(0, 40) : []
+    const texts: string[] = Array.isArray(body?.texts) ? body.texts.slice(0, 50) : []
     const targetLang = String(body?.targetLang || "en").trim()
 
     if (!texts.length) {
       return NextResponse.json({ translations: texts })
     }
 
-    // Batch with separator first for speed, fallback to individual if count mismatches
+    // Batch with separator only when total URL payload is safely under GET limits; otherwise parallelize cleanly
     const joined = texts.join("\n ||| \n")
-    const batchResult = await translateSingleText(joined, targetLang)
-    const splitParts = batchResult.split(/\s*\|\|\|\s*/)
-
-    if (splitParts.length === texts.length) {
-      return NextResponse.json({
-        translations: splitParts.map((p, idx) => p.trim() || texts[idx]),
-      })
+    if (joined.length <= 2200 && texts.every((t) => (t || "").length <= 600)) {
+      const batchResult = await translateSingleText(joined, targetLang)
+      const splitParts = batchResult.split(/\s*\|\|\|\s*/)
+      if (splitParts.length === texts.length) {
+        return NextResponse.json({
+          translations: splitParts.map((p, idx) => p.trim() || texts[idx]),
+        })
+      }
     }
 
     const individual = await Promise.all(texts.map((t) => translateSingleText(t, targetLang)))

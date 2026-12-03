@@ -1096,20 +1096,70 @@ function containsForeignScriptOrKnownTranslation(str: string): boolean {
 }
 
 let pendingQueue: Map<string, Set<Text>> = new Map()
+let inFlightNodesByKey: Map<string, Set<Text>> = new Map()
 let flushTimer: ReturnType<typeof setTimeout> | null = null
 let activeTargetLang: LanguageCode = "en"
+let translationGeneration = 0
+let applyingDomMutationCount = 0
 
-async function flushTranslationQueue(lang: LanguageCode) {
-  if (activeTargetLang !== lang || pendingQueue.size === 0) return
-  const entries = Array.from(pendingQueue.entries())
+export function isTranslatorMutatingDom(): boolean {
+  return applyingDomMutationCount > 0
+}
+
+function writeTranslatedNodeValue(node: Text, value: string) {
+  if (node.nodeValue === value) return
+  applyingDomMutationCount += 1
+  try {
+    node.nodeValue = value
+  } finally {
+    applyingDomMutationCount = Math.max(0, applyingDomMutationCount - 1)
+  }
+}
+
+function isNodeNearViewport(node: Text): boolean {
+  try {
+    const el = node.parentElement
+    if (!el) return false
+    const rect = el.getBoundingClientRect()
+    if (rect.width === 0 && rect.height === 0) return false
+    const vh = window.innerHeight || 900
+    return rect.bottom >= -250 && rect.top <= vh + 450
+  } catch {
+    return false
+  }
+}
+
+async function flushTranslationQueue(lang: LanguageCode, gen: number) {
+  if (activeTargetLang !== lang || gen !== translationGeneration || pendingQueue.size === 0) return
+  const allEntries = Array.from(pendingQueue.entries())
   pendingQueue = new Map()
+
+  // Prioritize visible viewport text nodes FIRST so what the user sees translates in <0.7s!
+  allEntries.sort((a, b) => {
+    const aVis = Array.from(a[1]).some(isNodeNearViewport) ? 0 : 1
+    const bVis = Array.from(b[1]).some(isNodeNearViewport) ? 0 : 1
+    return aVis - bVis
+  })
+
+  // Move entries into inFlightNodesByKey so concurrent MutationObserver ticks merge cleanly instead of losing work
+  for (const [key, nodes] of allEntries) {
+    const existing = inFlightNodesByKey.get(key)
+    if (existing) {
+      nodes.forEach((n) => existing.add(n))
+    } else {
+      inFlightNodesByKey.set(key, new Set(nodes))
+    }
+  }
 
   const cache = loadPersistentCache(lang)
   const batchSize = 18
+  const slices: Array<Array<[string, Set<Text>]>> = []
+  for (let i = 0; i < allEntries.length; i += batchSize) {
+    slices.push(allEntries.slice(i, i + batchSize))
+  }
 
-  for (let i = 0; i < entries.length; i += batchSize) {
-    if (activeTargetLang !== lang) return
-    const slice = entries.slice(i, i + batchSize)
+  const processSlice = async (slice: Array<[string, Set<Text>]>) => {
+    if (activeTargetLang !== lang || gen !== translationGeneration) return
     const joined = slice.map(([str]) => str.replace(/\n/g, " ")).join("\n ||| \n")
 
     try {
@@ -1129,39 +1179,44 @@ async function flushTranslationQueue(lang: LanguageCode) {
         }
       }
 
-      if (!splitParts.length) {
+      if (!splitParts.length && joined.length <= 2400) {
         const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
           lang
         )}&dt=t&q=${encodeURIComponent(joined)}`
         const res = await fetch(url)
-        if (!res.ok) continue
-        const data = await res.json()
-        if (!Array.isArray(data) || !Array.isArray(data[0])) continue
-        const fullTranslated = data[0].map((part: any) => part?.[0] || "").join("")
-        splitParts = fullTranslated.split(/\s*\|\|\|\s*/)
+        if (res.ok) {
+          const data = await res.json()
+          if (Array.isArray(data) && Array.isArray(data[0])) {
+            const fullTranslated = data[0].map((part: any) => part?.[0] || "").join("")
+            splitParts = fullTranslated.split(/\s*\|\|\|\s*/)
+          }
+        }
       }
 
-      if (activeTargetLang !== lang) return
+      if (activeTargetLang !== lang || gen !== translationGeneration) return
 
-      slice.forEach(([origTrimmed, textNodes], idx) => {
+      slice.forEach(([origTrimmed, sliceNodes], idx) => {
+        const mergedNodes = inFlightNodesByKey.get(origTrimmed) || sliceNodes
+        inFlightNodesByKey.delete(origTrimmed)
+
         const translatedPiece = (splitParts[idx] || "").trim()
         if (translatedPiece && translatedPiece !== origTrimmed) {
           if (lang === "en") {
             reverseTranslatedToEnglishMap[origTrimmed] = translatedPiece
-            textNodes.forEach((node) => {
+            mergedNodes.forEach((node) => {
               if (activeTargetLang === "en" && node.isConnected) {
                 originalTextMap.set(node, translatedPiece)
-                node.nodeValue = translatedPiece
+                writeTranslatedNodeValue(node, translatedPiece)
               }
             })
           } else {
             cache[origTrimmed] = translatedPiece
             reverseTranslatedToEnglishMap[translatedPiece] = origTrimmed
-            textNodes.forEach((node) => {
+            mergedNodes.forEach((node) => {
               if (activeTargetLang === lang && node.isConnected) {
                 const origFull = toCanonicalEnglish(originalTextMap.get(node) || origTrimmed)
                 originalTextMap.set(node, origFull)
-                node.nodeValue = origFull.replace(origTrimmed, translatedPiece)
+                writeTranslatedNodeValue(node, origFull.replace(origTrimmed, translatedPiece))
               }
             })
           }
@@ -1169,8 +1224,23 @@ async function flushTranslationQueue(lang: LanguageCode) {
       })
       if (lang !== "en") savePersistentCache(lang)
     } catch {
-      // Network or CORS fallback: leave static dictionary translations intact
+      slice.forEach(([origTrimmed]) => inFlightNodesByKey.delete(origTrimmed))
     }
+  }
+
+  // Run up to 3 translation batches concurrently for rapid full-page translation
+  const CONCURRENCY = 3
+  for (let i = 0; i < slices.length; i += CONCURRENCY) {
+    if (activeTargetLang !== lang || gen !== translationGeneration) return
+    await Promise.all(slices.slice(i, i + CONCURRENCY).map(processSlice))
+  }
+
+  // If new nodes arrived while batches were in flight, flush them immediately
+  if (activeTargetLang === lang && gen === translationGeneration && pendingQueue.size > 0 && !flushTimer) {
+    flushTimer = setTimeout(() => {
+      flushTimer = null
+      flushTranslationQueue(lang, gen)
+    }, 60)
   }
 }
 
@@ -1196,14 +1266,21 @@ function shouldSkipElement(el: Element | null): boolean {
 
 export function applyLivePageTranslation(lang: LanguageCode) {
   if (typeof document === "undefined" || !document.body) return
+  const isLanguageSwitch = activeTargetLang !== lang
   activeTargetLang = lang
 
-  // Always clear any pending queue/timer from a previous language so translations never mix!
-  if (flushTimer) {
-    clearTimeout(flushTimer)
-    flushTimer = null
+  // ONLY reset pending/in-flight queues when actually switching to a DIFFERENT language!
+  // Never wipe queued translations on routine DOM mutations for the same active language!
+  if (isLanguageSwitch) {
+    translationGeneration += 1
+    if (flushTimer) {
+      clearTimeout(flushTimer)
+      flushTimer = null
+    }
+    pendingQueue = new Map()
+    inFlightNodesByKey = new Map()
   }
-  pendingQueue = new Map()
+  const currentGen = translationGeneration
   ensureAllPersistentCachesInReverseMap()
 
   // 1. Translate or restore input placeholders
@@ -1283,18 +1360,23 @@ export function applyLivePageTranslation(lang: LanguageCode) {
       if (isNodeForeign) {
         if (canonicalCurrent !== currentVal) {
           // Direct match in reverseTranslatedToEnglishMap (e.g. "首页" -> "Home", "Demander à Noctis" -> "Ask Noctis")
-          currentNode.nodeValue = canonicalCurrent
+          writeTranslatedNodeValue(currentNode, canonicalCurrent)
           originalTextMap.set(currentNode, canonicalCurrent)
         } else if (!containsForeignScriptOrKnownTranslation(origVal) && currentNode.nodeValue !== origVal) {
-          currentNode.nodeValue = origVal
+          writeTranslatedNodeValue(currentNode, origVal)
         } else {
           // Still foreign — queue for automatic English recovery via /api/connectin/translate (sl=auto&tl=en)
           const foreignTrimmed = currentVal.trim()
-          if (foreignTrimmed.length >= 2 && foreignTrimmed.length <= 420) {
-            if (!pendingQueue.has(foreignTrimmed)) {
-              pendingQueue.set(foreignTrimmed, new Set())
+          if (foreignTrimmed.length >= 2 && foreignTrimmed.length <= 2400) {
+            const inFlightSet = inFlightNodesByKey.get(foreignTrimmed)
+            if (inFlightSet) {
+              inFlightSet.add(currentNode)
+            } else {
+              if (!pendingQueue.has(foreignTrimmed)) {
+                pendingQueue.set(foreignTrimmed, new Set())
+              }
+              pendingQueue.get(foreignTrimmed)!.add(currentNode)
             }
-            pendingQueue.get(foreignTrimmed)!.add(currentNode)
           }
         }
       }
@@ -1302,23 +1384,29 @@ export function applyLivePageTranslation(lang: LanguageCode) {
       const instant = lookupInstantTranslation(origVal, lang)
       if (instant) {
         if (currentNode.nodeValue !== instant) {
-          currentNode.nodeValue = instant
+          writeTranslatedNodeValue(currentNode, instant)
         }
-      } else if (origTrimmed.length >= 2 && origTrimmed.length <= 420) {
-        if (!pendingQueue.has(origTrimmed)) {
-          pendingQueue.set(origTrimmed, new Set())
+      } else if (origTrimmed.length >= 2 && origTrimmed.length <= 2400) {
+        const inFlightSet = inFlightNodesByKey.get(origTrimmed)
+        if (inFlightSet) {
+          inFlightSet.add(currentNode)
+        } else {
+          if (!pendingQueue.has(origTrimmed)) {
+            pendingQueue.set(origTrimmed, new Set())
+          }
+          pendingQueue.get(origTrimmed)!.add(currentNode)
         }
-        pendingQueue.get(origTrimmed)!.add(currentNode)
       }
     }
 
     currentNode = walker.nextNode() as Text | null
   }
 
-  if (pendingQueue.size > 0) {
+  if (pendingQueue.size > 0 && !flushTimer) {
     flushTimer = setTimeout(() => {
-      flushTranslationQueue(lang)
-    }, 80)
+      flushTimer = null
+      flushTranslationQueue(lang, currentGen)
+    }, 60)
   }
 }
 

@@ -9,6 +9,7 @@ import {
 } from "@/lib/translations";
 import {
   applyLivePageTranslation,
+  isTranslatorMutatingDom,
   lookupInstantTranslation
 } from "@/lib/live-page-translator";
 
@@ -162,27 +163,44 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // Translate or restore to English immediately on language switch and after React commits
     triggerTranslate();
     const initialTimer = setTimeout(triggerTranslate, 120);
-    const secondTimer = setTimeout(triggerTranslate, 350);
+    const secondTimer = setTimeout(triggerTranslate, 450);
+    const thirdTimer = setTimeout(triggerTranslate, 1200);
 
-    // Observe DOM mutations (tab switches, modal opens, async job/feed loads)
+    // Observe DOM mutations (tab switches, modal opens, expanded "...see more" posts, async loads)
     const observer = new MutationObserver(() => {
+      if (isTranslatorMutatingDom()) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         applyLivePageTranslation(language);
-      }, 120);
+      }, 160);
     });
+
+    // Also re-scan gently on scroll when a non-English language is active so newly revealed cards translate right away
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const onScroll = () => {
+      if (language === "en") return;
+      if (scrollTimer) clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        applyLivePageTranslation(language);
+      }, 220);
+    };
 
     if (document.body) {
       observer.observe(document.body, {
         childList: true,
         subtree: true,
+        characterData: true,
       });
     }
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     return () => {
       clearTimeout(initialTimer);
       clearTimeout(secondTimer);
+      clearTimeout(thirdTimer);
       if (timer) clearTimeout(timer);
+      if (scrollTimer) clearTimeout(scrollTimer);
+      window.removeEventListener("scroll", onScroll);
       observer.disconnect();
     };
   }, [language]);

@@ -2612,7 +2612,7 @@ export function NoctisVideoInterpreterPopup({
                 value={audioLang}
                 onChange={(e) => {
                   const newTarget = e.target.value as LanguageCode
-                  selectSpokenAudioLanguage(newTarget, false)
+                  selectSpokenAudioLanguage(newTarget, true)
                 }}
                 aria-label="Select target audio language"
                 style={{
@@ -2680,10 +2680,10 @@ export function NoctisVideoInterpreterPopup({
                 ) : (
                   <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                 )}
-                <span style={{ color: "#FFFFFF" }}>{labels.noctisAudioBtn}</span>
+                <span style={{ color: "#FFFFFF" }} className="whitespace-nowrap">{labels.noctisAudioBtn}</span>
                 <span
                   style={{ backgroundColor: "#0F172A", color: "#FDE68A" }}
-                  className="rounded px-1.5 py-0.2 text-[10px] font-mono font-black border border-white/20"
+                  className="rounded px-1.5 py-0.5 text-[10px] font-mono font-black border border-white/20 whitespace-nowrap shrink-0"
                 >
                   {sourceLanguageMeta.code.toUpperCase()} → 🔊 {targetAudioLanguageMeta.code.toUpperCase()}
                 </span>
@@ -2700,7 +2700,7 @@ export function NoctisVideoInterpreterPopup({
                 value={audioLang}
                 onChange={(e) => {
                   const newTarget = e.target.value as LanguageCode
-                  selectSpokenAudioLanguage(newTarget, false)
+                  selectSpokenAudioLanguage(newTarget, true)
                 }}
                 aria-label="Select target audio language"
                 style={{

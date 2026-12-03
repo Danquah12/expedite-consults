@@ -170,9 +170,11 @@ export function AutoPlayInViewVideo({
       const detail = (e as CustomEvent<{ duck?: boolean }>).detail
       syncLanguageMute(Boolean(detail?.duck))
     }
+    window.addEventListener("sphera-lang-changed", onLangEvt)
     window.addEventListener("connectln:language-change", onLangEvt)
     window.addEventListener("connectln:voice-duck", onDuckEvt)
     return () => {
+      window.removeEventListener("sphera-lang-changed", onLangEvt)
       window.removeEventListener("connectln:language-change", onLangEvt)
       window.removeEventListener("connectln:voice-duck", onDuckEvt)
     }
