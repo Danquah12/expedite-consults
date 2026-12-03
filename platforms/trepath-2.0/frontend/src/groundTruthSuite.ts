@@ -153,6 +153,20 @@ export const GROUND_TRUTH_CASES: GtCase[] = [
     content: '<?php\n$r = mysqli_query($c, "SELECT * FROM users WHERE id = " . $_GET[\'id\']);\n',
     expect: { kind: 'DETECT', cwes: ['CWE-89'] }
   },
+  {
+    id: 'INJ-POS-SQL-FSTRING-PY', reviewerRef: 'GT-TP-007', category: 'Injection',
+    description: 'Python f-string SQL with single-quoted interpolated variable is detected',
+    filePath: 'lab_app.py',
+    content: 'rows = db.execute(f"SELECT id, tenant, item, amount FROM orders WHERE tenant = \'{t}\'").fetchall()\n',
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'PATTERN_CANDIDATE' }
+  },
+  {
+    id: 'INJ-NEG-SQL-PARAM-SQLITE-PY', reviewerRef: 'GT-TN-006', category: 'Injection',
+    description: 'Python SQLite parameterized query (? placeholder) is not SQLi',
+    filePath: 'lab_app.py',
+    content: 'rows = db.execute("SELECT id, tenant, item, amount FROM orders WHERE tenant = ?", (t,)).fetchall()\n',
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
   // ---- Browser security ------------------------------------------------------------------------------------
   {
     id: 'XSS-NEG-CONST-INNERHTML', reviewerRef: 'GT-04', category: 'Browser security',

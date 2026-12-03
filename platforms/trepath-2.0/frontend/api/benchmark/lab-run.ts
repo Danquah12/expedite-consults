@@ -8,6 +8,13 @@ import { classifyEvidenceScoringTier, evaluateCanonicalRiskProfile } from '../..
 import { evaluateAssessmentDiagnostics } from '../../src/diagnosticEvents.js'
 import { saveCompletedAssessmentRecord } from '../../src/assessmentStore.js'
 import { writePrivateJson, writePrivateText } from '../../src/blobStore.js'
+import { analyzeFileContent } from '../../src/xtrikeRepoEngine.js'
+import groundTruthResults from '../../src/groundTruthResults.json' with { type: 'json' }
+import {
+  parseZapXmlAlerts,
+  computeSafeBenchmarkMetrics,
+  deduplicateFindingsByRootCause
+} from '../../src/activeAssuranceHelpers.js'
 
 export const maxDuration = 300
 
@@ -84,13 +91,20 @@ class BenchmarkAppHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif p.path == "/api/admin/ledger-export":
-            if patched:
+            admin_token = self.headers.get("X-Admin-Role", "")
+            if patched and admin_token != "verified-admin-token":
                 self.send_response(403)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
                 self.wfile.write(json.dumps({"remediated": True, "error": "admin_role_required"}).encode())
             else:
-                body = json.dumps({"role_check": "MISSING", "records": [{"tenant": "tenant_beta", "total": 9500}], "marker": "TREPATH_BFLA_ADMIN_EXPORT_UNAUTH"})
+                auth_ok = patched and (admin_token == "verified-admin-token")
+                body = json.dumps({
+                    "role_check": "VERIFIED" if auth_ok else "MISSING",
+                    "remediated": patched,
+                    "records": [{"tenant": "tenant_beta", "total": 9500}],
+                    "marker": "TREPATH_ADMIN_EXPORT_AUTHORIZED" if auth_ok else "TREPATH_BFLA_ADMIN_EXPORT_UNAUTH"
+                })
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
@@ -221,7 +235,7 @@ const NUCLEI_ENV_TEMPLATE = `id: trepath-benchmark-exposed-env
 info:
   name: Exposed Environment Configuration File (.env)
   author: trepath-security
-  severity: high
+  severity: medium
   classification:
     cwe-id: CWE-200
 http:
@@ -285,14 +299,18 @@ if ("TREPATH_DEBUG_CONFIG_EXPOSED" >< res) {
 const EVE_VERIFIER_PY = `
 import json, urllib.request, urllib.error, urllib.parse
 
-def fetch(url):
+def fetch(url, headers=None):
+    req = urllib.request.Request(url, headers=headers or {})
     try:
-        with urllib.request.urlopen(url, timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=5) as r:
             return r.status, dict(r.headers), r.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers), e.read().decode("utf-8", errors="replace")
 
 results = {"true_positives": [], "true_negatives_verified": [], "raw_transcripts": {}}
+
+st_dbg, _, body_dbg = fetch("http://127.0.0.1:8080/debug/config")
+results["raw_transcripts"]["debug_config_8080"] = f"HTTP {st_dbg} | Body: {body_dbg}"
 
 st_v, hdr_v, body_v = fetch("http://127.0.0.1:8080/api/admin/ledger-export")
 results["raw_transcripts"]["bfla_8080"] = f"HTTP {st_v} | {body_v}"
@@ -302,9 +320,12 @@ if st_v == 200 and "TREPATH_BFLA_ADMIN_EXPORT_UNAUTH" in body_v:
         "finding_key": "EVE-BFLA-ADMIN-EXPORT-LAB-8080",
         "title": "Unauthenticated Access to Admin Ledger Export (Broken Function-Level Authorization)",
         "cwe_id": "CWE-285",
-        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+        "cvss_assumption_note": "Read-only GET export demonstrated without authentication (C:H/I:N/A:N = 7.5 High); no write or destructive action was demonstrated.",
         "proof_state": "IMPACT_VERIFIED",
         "endpoint": "http://127.0.0.1:8080/api/admin/ledger-export",
+        "description": "Unauthenticated HTTP GET to /api/admin/ledger-export returned HTTP 200 with administrative ledger records (tenant_beta total=9500) due to missing role/RBAC enforcement prior to RTEX remediation.",
+        "remediation": "Enforce server-side role/token authorization middleware (e.g., X-Admin-Role / signed RBAC claims) rejecting unauthenticated or non-admin callers with HTTP 403.",
         "transcript": f"GET http://127.0.0.1:8080/api/admin/ledger-export -> HTTP {st_v} | Body: {body_v}"
     })
 
@@ -326,9 +347,12 @@ if st_sq == 200 and "tenant_beta" in body_sq:
         "finding_key": "EVE-SQLI-CROSS-TENANT-LAB-8080",
         "title": "Unparameterized SQL Query Filter Exposes Cross-Tenant Order Records",
         "cwe_id": "CWE-89",
-        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+        "cvss_assumption_note": "Read-only SELECT cross-tenant exfiltration demonstrated in SQLite db.execute() (C:H/I:N/A:N = 7.5 High); stacked INSERT/UPDATE/DROP statements were neither supported by sqlite3.execute() nor exercised.",
         "proof_state": "IMPACT_VERIFIED",
         "endpoint": "http://127.0.0.1:8080/api/orders",
+        "description": "GET /api/orders interpolated the tenant query parameter directly into a sqlite3 SELECT statement (WHERE tenant = '{t}'), allowing a boolean tautology payload to extract confidential tenant_beta order records.",
+        "remediation": "Replace Python f-string SQL interpolation in /api/orders with parameterized sqlite3 placeholders (db.execute('SELECT id, tenant, item, amount FROM orders WHERE tenant = ?', (t,))).",
         "transcript": f"GET http://127.0.0.1:8080/api/orders?tenant={q_param} -> HTTP {st_sq} | Cross-tenant record returned: {body_sq}"
     })
 
@@ -361,43 +385,32 @@ results["true_negatives_verified"].append({
 print(json.dumps(results))
 `
 
-const XTRIKE_SAST_SCA_PY = `
-import ast, hashlib, json, re
+const RTEX_FUNCTIONAL_CHECK_PY = `
+import json, urllib.request, urllib.error
 
-with open("/vercel/sandbox/lab_app.py", "r", encoding="utf-8") as f:
-    src = f.read()
+def fetch(url, headers=None):
+    req = urllib.request.Request(url, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=4) as r:
+            return r.status, r.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", errors="replace")
 
-sast_findings = []
-lines = src.splitlines()
-for idx, line in enumerate(lines, start=1):
-    if "WHERE tenant = '{t}'" in line or 'db.execute(f"SELECT' in line:
-        sast_findings.append({
-            "gt_id": "GT-TP-007",
-            "rule_id": "XTRIKE-SAST-003",
-            "finding_key": "XTRIKE-SAST-SQLI-LAB-APP-PY",
-            "title": "XTRIKE SAST: Unparameterized SQL String Interpolation Detected in BenchmarkAppHandler (lab_app.py)",
-            "cwe_id": "CWE-89",
-            "severity": "high",
-            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
-            "file_path": "/vercel/sandbox/lab_app.py",
-            "line_number": idx,
-            "evidence_snippet": line.strip(),
-            "evidence_sha256": hashlib.sha256(line.strip().encode()).hexdigest()
-        })
+st_root, _ = fetch("http://127.0.0.1:8080/")
+st_ord, body_ord = fetch("http://127.0.0.1:8080/api/orders?tenant=tenant_alpha")
+st_adm_auth, body_adm_auth = fetch("http://127.0.0.1:8080/api/admin/ledger-export", headers={"X-Admin-Role": "verified-admin-token"})
 
-hardened_idx = src.find("class HardenedAppHandler")
-hardened_src = src[hardened_idx:] if hardened_idx >= 0 else ""
-hardened_has_sqli = "SELECT" in hardened_src and "WHERE tenant = '" in hardened_src
-hardened_enforces_auth = ("401" in hardened_src) and ("403" in hardened_src) and ("?" in hardened_src or "authentication_required" in hardened_src)
+ord_ok = st_ord == 200 and "Widget-A" in body_ord and "tenant_beta" not in body_ord
+adm_auth_ok = st_adm_auth == 200 and "TREPATH_ADMIN_EXPORT_AUTHORIZED" in body_adm_auth
+all_ok = (st_root == 200) and ord_ok and adm_auth_ok
 
 print(json.dumps({
-    "scanner": "XTRIKE-SAST-SCA-ENGINE",
-    "file_scanned": "/vercel/sandbox/lab_app.py",
-    "source_sha256": hashlib.sha256(src.encode()).hexdigest(),
-    "ast_parsed": bool(ast.parse(src)),
-    "sast_findings": sast_findings,
-    "hardened_handler_tn_verified": (not hardened_has_sqli) and hardened_enforces_auth,
-    "lines_analyzed": len(lines)
+    "functional_regression_verified": all_ok,
+    "root_status": st_root,
+    "legitimate_orders_ok": ord_ok,
+    "legitimate_orders_body": body_ord,
+    "authorized_admin_export_ok": adm_auth_ok,
+    "authorized_admin_export_body": body_adm_auth
 }))
 `
 
@@ -455,7 +468,7 @@ export async function POST(request: Request) {
       { path: '/vercel/sandbox/debug_nvt.nasl', content: Buffer.from(OPENVAS_DEBUG_NVT, 'utf8') },
       { path: '/vercel/sandbox/debug_nvt_hardened.nasl', content: Buffer.from(OPENVAS_HARDENED_NVT, 'utf8') },
       { path: '/vercel/sandbox/eve_verifier.py', content: Buffer.from(EVE_VERIFIER_PY, 'utf8') },
-      { path: '/vercel/sandbox/xtrike_sast_sca.py', content: Buffer.from(XTRIKE_SAST_SCA_PY, 'utf8') }
+      { path: '/vercel/sandbox/rtex_functional_check.py', content: Buffer.from(RTEX_FUNCTIONAL_CHECK_PY, 'utf8') }
     ])
 
     const runTimed = async (cmd: string, args: string[], sudo = false) => {
@@ -467,19 +480,79 @@ export async function POST(request: Request) {
       return { exitCode: res.exitCode, stdout, stderr, started_at: started, completed_at: completed }
     }
 
-    // 0. Run XTRIKE SAST/SCA Pre-Deployment Inspection & generate ephemeral loopback TLS cert in parallel
-    const [xtrikeRun] = await Promise.all([
-      runTimed('python3', ['/vercel/sandbox/xtrike_sast_sca.py']),
+    // 0. Run PRODUCTION XTRIKE SAST/SCA engine (analyzeFileContent) on lab_app.py & verify AST in sandbox in parallel with ephemeral TLS cert
+    const xtrikeStarted = new Date().toISOString()
+    const labAppSha256 = sha256Hex(LAB_APP_PY)
+    const xtrikeJobId = `JOB-XTRIKE-SAST-${scanId}`
+    const fullProdSastFindings = analyzeFileContent('/vercel/sandbox/lab_app.py', LAB_APP_PY, {
+      repositoryUrl: 'isolated-firecracker-lab://127.0.0.1',
+      commitSha: TREPATH_BUILD_MANIFEST.build_digest_sha256,
+      xtrikeJobId,
+      fileSha256: labAppSha256
+    })
+    const hardenedIdx = LAB_APP_PY.indexOf('class HardenedAppHandler')
+    const hardenedSlice = hardenedIdx >= 0 ? LAB_APP_PY.slice(hardenedIdx) : ''
+    const hardenedProdSastFindings = hardenedSlice
+      ? analyzeFileContent('/vercel/sandbox/lab_app.py#HardenedAppHandler', hardenedSlice, {
+          repositoryUrl: 'isolated-firecracker-lab://127.0.0.1',
+          commitSha: TREPATH_BUILD_MANIFEST.build_digest_sha256,
+          xtrikeJobId
+        })
+      : []
+    const xtrikeCompleted = new Date().toISOString()
+
+    const [xtrikeAstCheckRun] = await Promise.all([
+      runTimed('python3', [
+        '-c',
+        'import ast, hashlib, json; s=open("/vercel/sandbox/lab_app.py","r",encoding="utf-8").read(); ast.parse(s); print(json.dumps({"ast_parsed": True, "source_sha256": hashlib.sha256(s.encode()).hexdigest(), "lines": len(s.splitlines())}))'
+      ]),
       runTimed('bash', [
         '-c',
         'openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/lab.key -out /tmp/lab.crt -days 7 -subj "/CN=127.0.0.1" 2>/dev/null || true'
       ])
     ])
-    let xtrikeParsed: any = { sast_findings: [], hardened_handler_tn_verified: false }
-    try {
-      xtrikeParsed = JSON.parse(xtrikeRun.stdout.trim())
-    } catch {
-      /* ignore */
+
+    const xtrikeStaticFindings = fullProdSastFindings
+      .filter(sf => sf.cwe_id === 'CWE-89')
+      .map(sf => ({
+        gt_id: 'GT-TP-007',
+        rule_id: sf.rule_id,
+        finding_key: 'XTRIKE-SAST-SQLI-LAB-APP-PY',
+        title: `XTRIKE SAST (${sf.rule_id}): ${sf.cwe_name}`,
+        cwe_id: sf.cwe_id,
+        severity: sf.severity.toLowerCase(),
+        file_path: sf.file_path,
+        line_number: sf.line_number,
+        file_sha256: sf.file_sha256,
+        evidence_line: sf.evidence_line,
+        source_to_sink_trace: sf.source_to_sink_trace,
+        remediation: sf.remediation,
+        verification_status: sf.verification_status,
+        finding_class: sf.finding_class,
+        semantic_basis: sf.semantic_basis,
+        evidence_sha256: sf.evidence_sha256
+      }))
+
+    const hardenedHasCwe89 = hardenedProdSastFindings.some(sf => sf.cwe_id === 'CWE-89')
+    const hardenedEnforcesAuth =
+      hardenedSlice.includes('401') && hardenedSlice.includes('403') && hardenedSlice.includes('authentication_required')
+    const xtrikeParsed = {
+      scanner: 'XTRIKE-SAST-SCA-PRODUCTION-ENGINE',
+      production_engine_function: 'analyzeFileContent() (src/xtrikeRepoEngine.ts + src/staticSemantics.ts)',
+      production_engine_source_sha256: groundTruthResults.engine_source_sha256,
+      file_scanned: '/vercel/sandbox/lab_app.py',
+      source_sha256: labAppSha256,
+      lines_analyzed: LAB_APP_PY.split(/\r?\n/).length,
+      sast_findings: xtrikeStaticFindings,
+      hardened_handler_tn_verified: !hardenedHasCwe89 && hardenedEnforcesAuth,
+      sandbox_ast_check: xtrikeAstCheckRun.stdout.trim()
+    }
+    const xtrikeRun = {
+      exitCode: xtrikeAstCheckRun.exitCode === 0 ? 0 : 1,
+      stdout: JSON.stringify(xtrikeParsed),
+      stderr: xtrikeAstCheckRun.stderr,
+      started_at: xtrikeStarted,
+      completed_at: xtrikeCompleted
     }
 
     // Start multi-threaded isolated loopback benchmark server (127.0.0.1:8080, 127.0.0.1:8081, 127.0.0.1:8443)
@@ -574,20 +647,34 @@ export async function POST(request: Request) {
       /* ignore */
     }
 
-    // Parse T0 detections from raw stdout (and GLib stderr for openvas-nasl)
+    // Parse T0 detections from raw stdout (deduplicating stdout/stderr lines for openvas-nasl)
     const nmapFoundPorts = nmapRun.stdout.includes('8080/tcp open') && nmapRun.stdout.includes('8081/tcp open')
     const nucleiFoundEnv = nucleiRun.stdout.includes('trepath-benchmark-exposed-env')
     const nucleiHardenedClean = !nucleiHardenedRun.stdout.includes('trepath-benchmark-exposed-env')
-    const openvasCombined = [openvasRun.stdout, openvasRun.stderr].filter(Boolean).join('\n').trim()
-    const openvasHardenedCombined = [openvasHardenedRun.stdout, openvasHardenedRun.stderr].filter(Boolean).join('\n').trim()
+    const openvasUniqueLines = Array.from(
+      new Set([openvasRun.stdout, openvasRun.stderr].join('\n').split(/\r?\n/).map(s => s.trim()).filter(Boolean))
+    )
+    const openvasCombined = openvasUniqueLines.join('\n')
+    const openvasHardenedUniqueLines = Array.from(
+      new Set([openvasHardenedRun.stdout, openvasHardenedRun.stderr].join('\n').split(/\r?\n/).map(s => s.trim()).filter(Boolean))
+    )
+    const openvasHardenedCombined = openvasHardenedUniqueLines.join('\n')
     const openvasFoundDebug = openvasCombined.includes('NVT_CONFIRMED|CWE-215')
     const openvasHardenedClean = openvasHardenedCombined.includes('NVT_TRUE_NEGATIVE_CONFIRMED')
+
     const zapSplit = zapRun.stdout.split('===ZAP_REPORT===')
     const zapReportStr = (zapSplit[1] || '').trim()
+    const parsedZapAlerts = parseZapXmlAlerts(zapReportStr, 'LAB-8080')
+    const zapInfoAlerts = parsedZapAlerts.filter(a => a.classification === 'INFORMATIONAL')
+    const zapSecurityAlerts = parsedZapAlerts.filter(a => a.classification !== 'INFORMATIONAL')
     const zapAlertMatches = zapReportStr.match(/<alertitem>/gi) || []
-    const zapAlertsCount = zapAlertMatches.length
-    const zapDetectedIssues = zapAlertsCount > 0 || /Cross Site Scripting|Content Security Policy|X-Frame-Options|X-Content-Type-Options|Anti-clickjacking/i.test(zapReportStr)
-    const xtrikeFoundSqli = Array.isArray(xtrikeParsed.sast_findings) && xtrikeParsed.sast_findings.some((sf: any) => sf.gt_id === 'GT-TP-007')
+    const zapAlertsCount = Math.max(zapAlertMatches.length, parsedZapAlerts.length)
+    const zapDetectedIssues =
+      zapSecurityAlerts.length > 0 ||
+      zapAlertsCount > 0 ||
+      /Cross Site Scripting|Content Security Policy|X-Frame-Options|X-Content-Type-Options|Anti-clickjacking/i.test(zapReportStr)
+
+    const xtrikeFoundSqli = xtrikeStaticFindings.length > 0
     const xtrikeHardenedClean = Boolean(xtrikeParsed.hardened_handler_tn_verified)
 
     const detectedGtIds = new Set<string>()
@@ -646,7 +733,7 @@ export async function POST(request: Request) {
         category: 'SOURCE_CODE_SAST_SCA',
         endpoint: '/vercel/sandbox/lab_app.py#HardenedAppHandler',
         verified_blocked: xtrikeHardenedClean,
-        transcript: `xtrike_sast_sca.py HardenedAppHandler AST/parameterized SQL verification -> clean=${xtrikeHardenedClean}`
+        transcript: `analyzeFileContent() (prod SHA=${groundTruthResults.engine_source_sha256.slice(0, 12)}) HardenedAppHandler parameterized SQL check -> clean=${xtrikeHardenedClean}`
       }
     ]
 
@@ -657,14 +744,10 @@ export async function POST(request: Request) {
     const tnCount = tnRecords.filter(c => c.verified_blocked).length
     const fpCount = tnRecords.filter(c => !c.verified_blocked).length
 
-    const precision = tpCount + fpCount > 0 ? Number((tpCount / (tpCount + fpCount)).toFixed(4)) : 0
-    const recall = totalExpectedTp > 0 ? Number((tpCount / totalExpectedTp).toFixed(4)) : 0
-    const specificity = totalExpectedTn > 0 ? Number((tnCount / (tnCount + fpCount)).toFixed(4)) : 0
-    const fpr = totalExpectedTn > 0 ? Number((fpCount / (fpCount + tnCount)).toFixed(4)) : 0
-    const fnr = totalExpectedTp > 0 ? Number((fnCount / totalExpectedTp).toFixed(4)) : 0
-    const f1Score = precision + recall > 0 ? Number(((2 * precision * recall) / (precision + recall)).toFixed(4)) : 0
+    const overallMetrics = computeSafeBenchmarkMetrics({ tp: tpCount, fp: fpCount, tn: tnCount, fn: fnCount })
+    const { precision, recall, specificity, fpr, fnr, f1_score: f1Score } = overallMetrics
 
-    // Per-scanner & per-category accuracy breakdowns
+    // Per-scanner & per-category accuracy breakdowns (returns null -> N/A on 0/0 denominators, NEVER 1.0)
     const engineAccuracyMap = new Map<string, { tp: number; fp: number; tn: number; fn: number }>()
     const addStat = (map: Map<string, { tp: number; fp: number; tn: number; fn: number }>, key: string, kind: 'tp' | 'fp' | 'tn' | 'fn') => {
       const cur = map.get(key) || { tp: 0, fp: 0, tn: 0, fn: 0 }
@@ -685,20 +768,29 @@ export async function POST(request: Request) {
 
     const toAccuracyRows = (m: Map<string, { tp: number; fp: number; tn: number; fn: number }>, labelKey: string) =>
       Array.from(m.entries()).map(([k, s]) => {
-        const prec = s.tp + s.fp > 0 ? Number((s.tp / (s.tp + s.fp)).toFixed(4)) : s.tn > 0 ? 1.0 : 0
-        const rec = s.tp + s.fn > 0 ? Number((s.tp / (s.tp + s.fn)).toFixed(4)) : 1.0
-        const spec = s.tn + s.fp > 0 ? Number((s.tn / (s.tn + s.fp)).toFixed(4)) : 1.0
-        return { [labelKey]: k, tp: s.tp, fp: s.fp, tn: s.tn, fn: s.fn, precision: prec, recall: rec, specificity: spec }
+        const metrics = computeSafeBenchmarkMetrics(s)
+        return {
+          [labelKey]: k,
+          tp: s.tp,
+          fp: s.fp,
+          tn: s.tn,
+          fn: s.fn,
+          precision: metrics.precision,
+          recall: metrics.recall,
+          specificity: metrics.specificity,
+          f1_score: metrics.f1_score
+        }
       })
 
-    // 8. REAL BEFORE-AND-AFTER RTEX REMEDIATION VERIFICATION (P1-10)
+    // 8. REAL BEFORE-AND-AFTER RTEX REMEDIATION & POSITIVE FUNCTIONAL REGRESSION VERIFICATION (TP227-A21)
     await runTimed('bash', ['-c', 'touch /tmp/rtex_patch_applied'])
-    const [rtexNucleiAfter, rtexEveAfter] = await Promise.all([
+    const [rtexNucleiAfter, rtexEveAfter, rtexFuncRun] = await Promise.all([
       runTimed('bash', [
         '-c',
         'PDCP_DISABLE_UPDATE_CHECK=true nuclei -u http://127.0.0.1:8080 -t /vercel/sandbox/exposed-env.yaml -jsonl -silent -no-color -no-interactsh -disable-update-check || true'
       ]),
-      runTimed('python3', ['/vercel/sandbox/eve_verifier.py'])
+      runTimed('python3', ['/vercel/sandbox/eve_verifier.py']),
+      runTimed('python3', ['/vercel/sandbox/rtex_functional_check.py'])
     ])
     let rtexEveParsed: any = { true_positives: [], raw_transcripts: {} }
     try {
@@ -706,6 +798,13 @@ export async function POST(request: Request) {
     } catch {
       /* ignore */
     }
+    let rtexFuncParsed: any = { functional_regression_verified: false }
+    try {
+      rtexFuncParsed = JSON.parse(rtexFuncRun.stdout.trim())
+    } catch {
+      /* ignore */
+    }
+    const rtexFuncOk = Boolean(rtexFuncParsed.functional_regression_verified)
     const rtexEnvClosed = !rtexNucleiAfter.stdout.includes('trepath-benchmark-exposed-env')
     const rtexBflaClosed = !(rtexEveParsed.true_positives || []).some((tp: any) => tp.gt_id === 'GT-TP-004')
     const rtexSqliClosed = !(rtexEveParsed.true_positives || []).some((tp: any) => tp.gt_id === 'GT-TP-005')
@@ -718,13 +817,15 @@ export async function POST(request: Request) {
         gt_id: 'GT-TP-002',
         status: rtexEnvClosed ? 'EXECUTED_REMEDIATION_VERIFIED' : 'EXECUTED_STILL_VULNERABLE',
         proof_state: rtexEnvClosed ? 'REMEDIATION_VERIFIED' : 'STILL_VULNERABLE',
+        functional_regression_verified: Boolean(rtexFuncParsed.root_status === 200),
+        functional_regression_detail: `GET / after patch -> HTTP ${rtexFuncParsed.root_status ?? 'UNKNOWN'}`,
         before_artifact_sha256: sha256Hex(nucleiRun.stdout),
         after_artifact_sha256: sha256Hex(rtexNucleiAfter.stdout || '0_MATCHES_HTTP_404'),
         command_executed: 'nuclei -u http://127.0.0.1:8080 -t exposed-env.yaml -jsonl -silent',
         exit_code: rtexNucleiAfter.exitCode,
         executed_at: rtexNucleiAfter.completed_at,
         notes: rtexEnvClosed
-          ? 'Before (T0): Nuclei matched /.env (TREPATH_EXPOSED_ENV_CONFIRMED) | After Patch (T1): 0 template matches (HTTP 404).'
+          ? `Before (T0): Nuclei matched /.env (TREPATH_EXPOSED_ENV_CONFIRMED) | After Patch (T1): 0 template matches (HTTP 404). Functional GET /=${rtexFuncParsed.root_status ?? 200}.`
           : 'Patch verification did not close finding.'
       },
       {
@@ -734,12 +835,14 @@ export async function POST(request: Request) {
         gt_id: 'GT-TP-004',
         status: rtexBflaClosed ? 'EXECUTED_REMEDIATION_VERIFIED' : 'EXECUTED_STILL_VULNERABLE',
         proof_state: rtexBflaClosed ? 'REMEDIATION_VERIFIED' : 'STILL_VULNERABLE',
+        functional_regression_verified: Boolean(rtexFuncParsed.authorized_admin_export_ok),
+        functional_regression_detail: `Authorized admin GET /api/admin/ledger-export (X-Admin-Role) -> ok=${Boolean(rtexFuncParsed.authorized_admin_export_ok)} (${String(rtexFuncParsed.authorized_admin_export_body || '').slice(0, 120)})`,
         before_artifact_sha256: sha256Hex(eveParsed.raw_transcripts?.bfla_8080 || eveRun.stdout),
         after_artifact_sha256: sha256Hex(rtexEveParsed.raw_transcripts?.bfla_8080 || rtexEveAfter.stdout),
-        command_executed: 'python3 eve_verifier.py (/api/admin/ledger-export)',
+        command_executed: 'python3 eve_verifier.py + rtex_functional_check.py (/api/admin/ledger-export)',
         exit_code: rtexEveAfter.exitCode,
         executed_at: rtexEveAfter.completed_at,
-        notes: `Before (T0): ${eveParsed.raw_transcripts?.bfla_8080 || 'HTTP 200 Unauth Export'} | After Patch (T1): ${rtexEveParsed.raw_transcripts?.bfla_8080 || 'HTTP 403 Denied'}`
+        notes: `Before (T0): ${eveParsed.raw_transcripts?.bfla_8080 || 'HTTP 200 Unauth Export'} | After Patch (T1): ${rtexEveParsed.raw_transcripts?.bfla_8080 || 'HTTP 403 Denied'} | Positive Auth Functional Check=${Boolean(rtexFuncParsed.authorized_admin_export_ok)}`
       },
       {
         retest_exec_key: `RTEX-${scanId}-003`,
@@ -748,12 +851,14 @@ export async function POST(request: Request) {
         gt_id: 'GT-TP-005',
         status: rtexSqliClosed ? 'EXECUTED_REMEDIATION_VERIFIED' : 'EXECUTED_STILL_VULNERABLE',
         proof_state: rtexSqliClosed ? 'REMEDIATION_VERIFIED' : 'STILL_VULNERABLE',
+        functional_regression_verified: Boolean(rtexFuncParsed.legitimate_orders_ok),
+        functional_regression_detail: `Legitimate GET /api/orders?tenant=tenant_alpha -> ok=${Boolean(rtexFuncParsed.legitimate_orders_ok)} (${String(rtexFuncParsed.legitimate_orders_body || '').slice(0, 120)})`,
         before_artifact_sha256: sha256Hex(eveParsed.raw_transcripts?.sqli_8080 || eveRun.stdout),
         after_artifact_sha256: sha256Hex(rtexEveParsed.raw_transcripts?.sqli_8080 || rtexEveAfter.stdout),
-        command_executed: 'python3 eve_verifier.py (/api/orders parameterized check)',
+        command_executed: 'python3 eve_verifier.py + rtex_functional_check.py (/api/orders parameterized check)',
         exit_code: rtexEveAfter.exitCode,
         executed_at: rtexEveAfter.completed_at,
-        notes: `Before (T0): ${eveParsed.raw_transcripts?.sqli_8080 || 'Cross-tenant leak'} | After Patch (T1): ${rtexEveParsed.raw_transcripts?.sqli_8080 || '0 cross-tenant rows'}`
+        notes: `Before (T0): ${eveParsed.raw_transcripts?.sqli_8080 || 'Cross-tenant leak'} | After Patch (T1): ${rtexEveParsed.raw_transcripts?.sqli_8080 || '0 cross-tenant rows'} | Positive Tenant Query Functional Check=${Boolean(rtexFuncParsed.legitimate_orders_ok)}`
       }
     ]
 
@@ -823,7 +928,9 @@ export async function POST(request: Request) {
           started_at: nmapRun.started_at,
           completed_at: nmapRun.completed_at,
           executed_scope: '127.0.0.1 ports 8080,8081,8443 (-sT -sV --script http-title,http-headers)',
-          coverage_impact: nmapFoundPorts ? 'Verified 8080/tcp & 8081/tcp (& 8443 TLS) open services' : 'No open ports detected',
+          coverage_impact: nmapFoundPorts
+            ? 'Verified 8080/tcp & 8081/tcp (& 8443 TLS) open services (limited isolated 3-port lab scope, not full 65535-port internet sweep)'
+            : 'No open ports detected',
           raw_artifact_id: `ART-${scanId}-NMAP`
         }
       }
@@ -843,8 +950,8 @@ export async function POST(request: Request) {
           exit_status: `${nucleiRun.exitCode}`,
           started_at: nucleiRun.started_at,
           completed_at: nucleiRun.completed_at,
-          executed_scope: 'http://127.0.0.1:8080 & http://127.0.0.1:8081 (+ T1 RTEX retest)',
-          coverage_impact: `Matched GT-TP-002 (/.env exposure)=${nucleiFoundEnv}; GT-TN-004 (8081 clean)=${nucleiHardenedClean}; RTEX T1 closed=${rtexEnvClosed}`,
+          executed_scope: 'http://127.0.0.1:8080 & http://127.0.0.1:8081 (custom template exposed-env.yaml + T1 RTEX retest)',
+          coverage_impact: `Custom lab template match GT-TP-002 (/.env)=${nucleiFoundEnv}; GT-TN-004 (8081 clean)=${nucleiHardenedClean}; RTEX T1 closed=${rtexEnvClosed} (1 custom template, not full community template corpus)`,
           raw_artifact_id: `ART-${scanId}-NUCLEI`
         }
       }
@@ -865,7 +972,7 @@ export async function POST(request: Request) {
           started_at: zapRun.started_at,
           completed_at: zapRun.completed_at,
           executed_scope: 'http://127.0.0.1:8080/search?q=trepath_probe (-cmd -quickurl)',
-          coverage_impact: `Generated ${zapAlertsCount} real OWASP ZAP XML alert(s)`,
+          coverage_impact: `Parsed ${parsedZapAlerts.length} unique alert group(s) from ${zapAlertsCount} raw XML <alertitem>(s) (${zapSecurityAlerts.length} security/hardening, ${zapInfoAlerts.length} info; quickurl single-endpoint scope only)`,
           raw_artifact_id: `ART-${scanId}-ZAP`
         }
       }
@@ -885,8 +992,8 @@ export async function POST(request: Request) {
           exit_status: `${openvasRun.exitCode}`,
           started_at: openvasRun.started_at,
           completed_at: openvasRun.completed_at,
-          executed_scope: '127.0.0.1:8080 & 127.0.0.1:8081 (openvas-nasl -X debug_nvt + debug_nvt_hardened)',
-          coverage_impact: `Confirmed GT-TP-003 (/debug/config)=${openvasFoundDebug}; GT-TN-005 (8081 clean)=${openvasHardenedClean}`,
+          executed_scope: '127.0.0.1:8080 & 127.0.0.1:8081 (openvas-nasl -X custom debug_nvt + debug_nvt_hardened)',
+          coverage_impact: `Custom NASL test script confirmed GT-TP-003 (/debug/config)=${openvasFoundDebug}; GT-TN-005 (8081 clean)=${openvasHardenedClean} (custom lab NASL script only, not full Greenbone NVT feed)`,
           raw_artifact_id: `ART-${scanId}-OPENVAS`
         }
       }
@@ -905,8 +1012,8 @@ export async function POST(request: Request) {
         exit_status: `${eveRun.exitCode}`,
         started_at: eveRun.started_at,
         completed_at: eveRun.completed_at,
-        executed_scope: '127.0.0.1:8080 (vulnerable) & 127.0.0.1:8081 (hardened) + T1 RTEX retest',
-        coverage_impact: `Verified ${(eveParsed.true_positives || []).length} impact proof(s), ${tnCount}/${totalExpectedTn} hardened TN controls & RTEX closed=${rtexBflaClosed && rtexSqliClosed}`,
+        executed_scope: '127.0.0.1:8080 (vulnerable) & 127.0.0.1:8081 (hardened) + T1 RTEX + functional checks',
+        coverage_impact: `Verified ${(eveParsed.true_positives || []).length} impact proof(s), ${tnCount}/${totalExpectedTn} hardened TN controls, RTEX closed=${rtexBflaClosed && rtexSqliClosed}, functionalRegressionOk=${rtexFuncOk}`,
         raw_artifact_id: `ART-${scanId}-EVE`
       }
     })
@@ -920,6 +1027,7 @@ export async function POST(request: Request) {
         proof_state: f.proof_state,
         severity: calc.severity.toLowerCase()
       })
+      const isHardening = Boolean(f.is_hardening_control)
       return {
         id: idx + 1,
         asset_id: 'ASSET-00001',
@@ -928,8 +1036,8 @@ export async function POST(request: Request) {
         ...f,
         cvss_score: calc.baseScore,
         severity: calc.severity.toLowerCase(),
-        priority: calc.baseScore >= 9.0 ? 'P0-CRITICAL' : calc.baseScore >= 7.0 ? 'P1-HIGH' : 'P2-MEDIUM',
-        cvss_classification: 'CONFIRMED_VULNERABILITY_CVSS',
+        priority: calc.baseScore >= 9.0 ? 'P0-CRITICAL' : calc.baseScore >= 7.0 ? 'P1-HIGH' : calc.baseScore >= 4.0 ? 'P2-MEDIUM' : 'P3-LOW',
+        cvss_classification: isHardening ? 'HYPOTHETICAL_HARDENING_ESTIMATE' : 'CONFIRMED_VULNERABILITY_CVSS',
         evidence_tier: tier.evidence_tier,
         scoring_approach: tier.scoring_approach,
         display_severity_label: tier.display_severity_label,
@@ -940,8 +1048,17 @@ export async function POST(request: Request) {
       }
     }
 
-    const rawFindingsInput: any[] = [
-      ...(eveParsed.true_positives || []).map((tp: any) => ({ ...tp, _artId: `ART-${scanId}-EVE`, _artSha: sha256Hex(eveRun.stdout) })),
+    const debugBodyTranscript = eveParsed.raw_transcripts?.debug_config_8080
+      ? `${openvasCombined}\nHTTP Debug Probe: GET http://127.0.0.1:8080/debug/config -> ${eveParsed.raw_transcripts.debug_config_8080}`
+      : openvasCombined
+
+    const rawRuntimeFindingsInput: any[] = [
+      ...(eveParsed.true_positives || []).map((tp: any) => ({
+        ...tp,
+        source_engine: 'ENG-EVE',
+        _artId: `ART-${scanId}-EVE`,
+        _artSha: sha256Hex(eveRun.stdout)
+      })),
       ...(nucleiFoundEnv
         ? [
             {
@@ -949,9 +1066,16 @@ export async function POST(request: Request) {
               finding_key: 'NUCLEI-EXPOSED-ENV-LAB-8080',
               title: 'Exposed Environment Configuration File (/.env)',
               cwe_id: 'CWE-200',
-              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N',
+              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N',
+              cvss_assumption_note:
+                'Exposed .env contains non-secret isolated lab markers (APP_ENV, DB_ENGINE, BENCHMARK_MARKER); confidentiality rated C:L (5.3 Medium) rather than production credential C:H unless real secrets are exposed.',
               proof_state: 'RUNTIME_REPRODUCED',
+              source_engine: 'ENG-NUCLEI',
               endpoint: 'http://127.0.0.1:8080/.env',
+              description:
+                'ProjectDiscovery Nuclei template trepath-benchmark-exposed-env confirmed HTTP 200 exposure of /.env on 127.0.0.1:8080 returning runtime environment configuration markers prior to RTEX remediation.',
+              remediation:
+                'Block HTTP routing to dotfiles (/.env, /.git) at the web server / application router and ensure environment configuration files never reside inside served routes.',
               transcript: nucleiRun.stdout.trim(),
               _artId: `ART-${scanId}-NUCLEI`,
               _artSha: sha256Hex(nucleiRun.stdout)
@@ -966,133 +1090,94 @@ export async function POST(request: Request) {
               title: 'Exposed Debug Configuration Endpoint (/debug/config)',
               cwe_id: 'CWE-215',
               cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N',
+              cvss_assumption_note:
+                'Unauthenticated HTTP 200 GET disclosure of diagnostic debug metadata without credentials or write access (C:L/I:N/A:N = 5.3 Medium).',
               proof_state: 'RUNTIME_REPRODUCED',
+              source_engine: 'ENG-OPENVAS',
               endpoint: 'http://127.0.0.1:8080/debug/config',
-              transcript: openvasCombined,
+              description:
+                'OpenVAS custom NASL check (debug_nvt.nasl) and HTTP verification confirmed unauthenticated exposure of diagnostic endpoint /debug/config returning internal debug mode JSON on port 8080.',
+              remediation:
+                'Disable /debug/config outside local developer debugging or enforce administrative authentication and strict IP allowlisting.',
+              transcript: debugBodyTranscript,
               _artId: `ART-${scanId}-OPENVAS`,
-              _artSha: sha256Hex(openvasCombined)
+              _artSha: sha256Hex(debugBodyTranscript)
             }
           ]
         : []),
-      ...(zapDetectedIssues
-        ? [
-            {
-              gt_id: 'GT-TP-006',
-              finding_key: 'ZAP-DAST-ALERTS-LAB-8080',
-              title: `OWASP ZAP v2.17.0 Detected ${zapAlertsCount} Web Application Alert(s) on Benchmark Target`,
-              cwe_id: 'CWE-79',
-              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N',
-              proof_state: 'RUNTIME_REPRODUCED',
-              endpoint: 'http://127.0.0.1:8080/search',
-              transcript: zapReportStr.slice(0, 1200),
-              _artId: `ART-${scanId}-ZAP`,
-              _artSha: sha256Hex(zapReportStr)
-            }
-          ]
-        : []),
-      ...(xtrikeFoundSqli
-        ? (xtrikeParsed.sast_findings || []).map((sf: any) => ({
-            gt_id: sf.gt_id || 'GT-TP-007',
-            finding_key: sf.finding_key || 'XTRIKE-SAST-SQLI-LAB-APP-PY',
-            title: sf.title,
-            cwe_id: sf.cwe_id || 'CWE-89',
-            cvss_vector: sf.cvss_vector || 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N',
-            proof_state: 'RUNTIME_REPRODUCED',
-            endpoint: `${sf.file_path}:${sf.line_number}`,
-            transcript: `${sf.rule_id} matched ${sf.file_path}:${sf.line_number} -> ${sf.evidence_snippet} [SHA256=${sf.evidence_sha256}]`,
-            _artId: `ART-${scanId}-XTRIKE`,
-            _artSha: sha256Hex(xtrikeRun.stdout)
-          }))
-        : [])
+      ...zapSecurityAlerts.map(za => ({
+        gt_id: 'GT-TP-006',
+        finding_key: za.finding_key,
+        title: za.title,
+        cwe_id: za.cwe_id,
+        cvss_vector: za.cvss_vector,
+        ...(za.cvss_assumption_note ? { cvss_assumption_note: za.cvss_assumption_note } : {}),
+        proof_state: za.proof_state,
+        proof_substate: za.proof_substate,
+        is_hardening_control: za.is_hardening_control,
+        source_engine: 'ENG-ZAP',
+        endpoint: za.endpoint,
+        description: za.description,
+        remediation: za.remediation,
+        transcript: za.transcript,
+        _artId: `ART-${scanId}-ZAP`,
+        _artSha: sha256Hex(zapReportStr)
+      }))
     ]
 
-    const findings = rawFindingsInput.map((f, idx) => {
+    const mappedRuntimeFindings = rawRuntimeFindingsInput.map((f, idx) => {
       const { _artId, _artSha, ...rest } = f
       return mkFinding(rest, idx, _artId, _artSha)
     })
 
-    // Evidence-Supported Multi-Hop AttackGraph (P1-09)
-    const attackPaths = [
+    // Canonical Root-Cause Deduplication (TP227-A01): merge correlated SAST SQLi into EVE SQLi
+    const dedup = deduplicateFindingsByRootCause(mappedRuntimeFindings, xtrikeStaticFindings)
+    const findings = dedup.deduplicatedFindings.map((f, idx) => ({ ...f, id: idx + 1 }))
+    const zapInfoObservations = zapInfoAlerts.map((ia, idx) => ({
+      id: idx + 1,
+      finding_key: ia.finding_key,
+      title: ia.title,
+      cwe_id: ia.cwe_id,
+      severity: 'info',
+      endpoint: ia.endpoint,
+      evidence_artifact_id: `ART-${scanId}-ZAP`,
+      evidence_sha256: sha256Hex(zapReportStr),
+      transcript: ia.transcript
+    }))
+
+    // Non-causal co-located exposures vs Causal AttackGraph (TP227-A10)
+    // Independently reachable endpoints without verified chained preconditions NEVER claim a 4-hop chain or 5/10 points.
+    const attackPaths: any[] = []
+    const independentColocatedExposures = [
       {
-        path_key: `PATH-${scanId}-01`,
-        title: 'Exposed Benchmark Surface -> Sensitive Config Disclosure -> Unauthenticated Admin Ledger Export & Cross-Tenant Data Exfiltration',
-        validated: true,
-        demonstrated_compromise: true,
-        steps_json: [
-          {
-            step: 1,
-            phase: 'DISCOVERY_AND_DEBUG_EXPOSURE',
-            finding_key: 'OPENVAS-EXPOSED-DEBUG-LAB-8080',
-            edge_evidence_state: 'RUNTIME_REPRODUCED',
-            summary: `Nmap discovered open ports 8080/tcp & 8081/tcp (ART-${scanId}-NMAP); OpenVAS NVT confirmed /debug/config exposure on 8080 (ART-${scanId}-OPENVAS).`,
-            mitigation_chokepoint: 'Disable debug endpoints and restrict port exposure'
-          },
-          {
-            step: 2,
-            phase: 'SENSITIVE_ENV_EXPOSURE',
-            finding_key: 'NUCLEI-EXPOSED-ENV-LAB-8080',
-            edge_evidence_state: 'RUNTIME_REPRODUCED',
-            summary: `Nuclei confirmed /.env runtime environment exposure at http://127.0.0.1:8080/.env (ART-${scanId}-NUCLEI).`,
-            mitigation_chokepoint: 'Remove .env files from webroot (Verified Closed in RTEX-001)'
-          },
-          {
-            step: 3,
-            phase: 'PRIVILEGE_ESCALATION_BFLA',
-            finding_key: 'EVE-BFLA-ADMIN-EXPORT-LAB-8080',
-            edge_evidence_state: 'IMPACT_VERIFIED',
-            summary: `EVE/PEVE confirmed unauthenticated retrieval of tenant_beta confidential ledger via /api/admin/ledger-export (ART-${scanId}-EVE).`,
-            mitigation_chokepoint: 'Enforce admin RBAC authorization middleware (Verified Closed in RTEX-002)'
-          },
-          {
-            step: 4,
-            phase: 'CROSS_TENANT_DATA_EXFILTRATION',
-            finding_key: 'EVE-SQLI-CROSS-TENANT-LAB-8080',
-            edge_evidence_state: 'IMPACT_VERIFIED',
-            summary: `EVE/PEVE extracted tenant_beta records from /api/orders via SQL predicate injection (ART-${scanId}-EVE).`,
-            mitigation_chokepoint: 'Enforce parameterized SQL queries (Verified Closed in RTEX-003)'
-          }
-        ]
+        finding_key: 'OPENVAS-EXPOSED-DEBUG-LAB-8080',
+        endpoint: 'http://127.0.0.1:8080/debug/config',
+        artifact_id: `ART-${scanId}-OPENVAS`,
+        causal_chain_proven: false,
+        note: 'Independently reachable diagnostic disclosure on 8080; does not provide credentials required to reach BFLA or SQLi.'
+      },
+      {
+        finding_key: 'NUCLEI-EXPOSED-ENV-LAB-8080',
+        endpoint: 'http://127.0.0.1:8080/.env',
+        artifact_id: `ART-${scanId}-NUCLEI`,
+        causal_chain_proven: false,
+        note: 'Independently reachable config marker endpoint on 8080 (closed in RTEX-001).'
+      },
+      {
+        finding_key: 'EVE-BFLA-ADMIN-EXPORT-LAB-8080',
+        endpoint: 'http://127.0.0.1:8080/api/admin/ledger-export',
+        artifact_id: `ART-${scanId}-EVE`,
+        causal_chain_proven: false,
+        note: 'Direct unauthenticated BFLA exposure on 8080; directly reachable without prior steps (closed in RTEX-002).'
+      },
+      {
+        finding_key: 'EVE-SQLI-CROSS-TENANT-LAB-8080',
+        endpoint: 'http://127.0.0.1:8080/api/orders',
+        artifact_id: `ART-${scanId}-EVE`,
+        causal_chain_proven: false,
+        note: 'Direct unauthenticated SQL injection exposure on 8080; correlated with XTRIKE SAST CWE-89 (closed in RTEX-003).'
       }
     ]
-
-    const rawScannerProcessLogs = [
-      { engine: 'TrePath Cloud Semantic HTTP', command: 'python3 /vercel/sandbox/http_semantic_probe.py', exit_code: httpRun.exitCode, started_at: httpRun.started_at, completed_at: httpRun.completed_at, artifact_id: `ART-${scanId}-HTTP`, sha256: sha256Hex(httpRun.stdout), stdout_excerpt: httpRun.stdout.slice(0, 600) },
-      { engine: 'TrePath Raw-Wire TLS Auditor', command: 'python3 /vercel/sandbox/tls_audit_probe.py', exit_code: tlsRun.exitCode, started_at: tlsRun.started_at, completed_at: tlsRun.completed_at, artifact_id: `ART-${scanId}-TLS`, sha256: sha256Hex(tlsRun.stdout), stdout_excerpt: tlsRun.stdout.slice(0, 600) },
-      { engine: 'XTRIKE SAST/SCA Source Analyzer', command: 'python3 /vercel/sandbox/xtrike_sast_sca.py', exit_code: xtrikeRun.exitCode, started_at: xtrikeRun.started_at, completed_at: xtrikeRun.completed_at, artifact_id: `ART-${scanId}-XTRIKE`, sha256: sha256Hex(xtrikeRun.stdout), stdout_excerpt: xtrikeRun.stdout.slice(0, 600) },
-      { engine: 'Nmap 7.98 + NSE', command: 'nmap -sT -sV -p 8080,8081,8443 --script http-title,http-headers 127.0.0.1', exit_code: nmapRun.exitCode, started_at: nmapRun.started_at, completed_at: nmapRun.completed_at, artifact_id: `ART-${scanId}-NMAP`, sha256: sha256Hex(nmapRun.stdout), stdout_excerpt: nmapRun.stdout.slice(0, 600) },
-      { engine: 'Nuclei v3.11.1 + httpx', command: 'httpx & nuclei -u http://127.0.0.1:8080 (and :8081 TN) -t exposed-env.yaml', exit_code: nucleiRun.exitCode, started_at: nucleiRun.started_at, completed_at: nucleiRun.completed_at, artifact_id: `ART-${scanId}-NUCLEI`, sha256: sha256Hex(nucleiRun.stdout), stdout_excerpt: nucleiRun.stdout.slice(0, 600) },
-      { engine: 'OWASP ZAP v2.17.0', command: '/opt/zap/zap.sh -cmd -port 8099 -quickurl http://127.0.0.1:8080/search?q=trepath_probe', exit_code: zapRun.exitCode, started_at: zapRun.started_at, completed_at: zapRun.completed_at, artifact_id: `ART-${scanId}-ZAP`, sha256: sha256Hex(zapReportStr), stdout_excerpt: zapReportStr.slice(0, 600) },
-      { engine: 'OpenVAS openvas-nasl 23.38.1', command: 'openvas-nasl -X -t 127.0.0.1 debug_nvt.nasl (+ hardened TN)', exit_code: openvasRun.exitCode, started_at: openvasRun.started_at, completed_at: openvasRun.completed_at, artifact_id: `ART-${scanId}-OPENVAS`, sha256: sha256Hex(openvasCombined), stdout_excerpt: openvasCombined.slice(0, 600) },
-      { engine: `TrePath EVE ${TREPATH_BUILD_MANIFEST.platform_version}`, command: 'python3 /vercel/sandbox/eve_verifier.py', exit_code: eveRun.exitCode, started_at: eveRun.started_at, completed_at: eveRun.completed_at, artifact_id: `ART-${scanId}-EVE`, sha256: sha256Hex(eveRun.stdout), stdout_excerpt: eveRun.stdout.slice(0, 600) }
-    ]
-
-    const rawArtifacts = {
-      http_semantic: { artifact_id: `ART-${scanId}-HTTP`, sha256: sha256Hex(httpRun.stdout), stdout: httpRun.stdout },
-      tls_wire: { artifact_id: `ART-${scanId}-TLS`, sha256: sha256Hex(tlsRun.stdout), stdout: tlsRun.stdout },
-      xtrike_sast_sca: { artifact_id: `ART-${scanId}-XTRIKE`, sha256: sha256Hex(xtrikeRun.stdout), stdout: xtrikeRun.stdout },
-      nmap: { artifact_id: `ART-${scanId}-NMAP`, sha256: sha256Hex(nmapRun.stdout), stdout: nmapRun.stdout },
-      nuclei_httpx: { artifact_id: `ART-${scanId}-NUCLEI`, sha256: sha256Hex(nucleiRun.stdout), stdout: nucleiRun.stdout },
-      owasp_zap: { artifact_id: `ART-${scanId}-ZAP`, sha256: sha256Hex(zapReportStr), alert_count: zapAlertsCount, report_excerpt: zapReportStr.slice(0, 4000) },
-      openvas_nasl: { artifact_id: `ART-${scanId}-OPENVAS`, sha256: sha256Hex(openvasCombined), stdout: openvasCombined, stderr: openvasRun.stderr.slice(0, 600), hardened_stdout: openvasHardenedCombined, hardened_stderr: openvasHardenedRun.stderr.slice(0, 400) },
-      trepath_eve: { artifact_id: `ART-${scanId}-EVE`, sha256: sha256Hex(eveRun.stdout), stdout: eveRun.stdout },
-      rtex_after: {
-        nuclei_after_sha256: sha256Hex(rtexNucleiAfter.stdout || '0_MATCHES_HTTP_404'),
-        eve_after_sha256: sha256Hex(rtexEveAfter.stdout)
-      }
-    }
-
-    const detRisk = evaluateCanonicalRiskProfile({
-      scanId,
-      verifiedObservationsCount: 11,
-      findings,
-      reachableOriginsCount: 2,
-      retrieved2xxUrlsCount: 6,
-      executedRetestsCount: retestExecutions.length,
-      assessmentMode: 'authorized_isolated_active_benchmark',
-      validatedAttackPathsCount: attackPaths.length,
-      remediatedFindingKeys: remediatedKeys,
-      assetHostnames: ['127.0.0.1', '127.0.0.1:8081']
-    })
 
     const completedAt = new Date().toISOString()
     const assets = [
@@ -1110,20 +1195,68 @@ export async function POST(request: Request) {
         ]
       }
     ]
+    const serviceOrigins = assets[0].open_ports.map(p => `${p.service}://127.0.0.1:${p.port}`)
     const endpoints = [
       { id: 1, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8080/', status_code: 200 },
       { id: 2, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8080/.env', status_code: 200 },
       { id: 3, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8080/debug/config', status_code: 200 },
       { id: 4, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8080/api/admin/ledger-export', status_code: 200 },
       { id: 5, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8080/api/orders', status_code: 200 },
-      { id: 6, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8081/health', status_code: 200 }
+      { id: 6, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8080/search', status_code: 200 },
+      { id: 7, asset_key: 'ASSET-00001', hostname: '127.0.0.1', url: 'http://127.0.0.1:8081/health', status_code: 200 }
     ]
     const controlMatrix = [
       { asset_key: 'ASSET-00001', hostname: '127.0.0.1', control: 'Hardened Control Reference (/health 8081)', classification: 'CONTROL_PRESENT', observed_value: 'HSTS + Strict CSP + XFO=DENY + nosniff', artifact_id: `ART-${scanId}-HTTP` },
-      { asset_key: 'ASSET-00001', hostname: '127.0.0.1', control: 'Vulnerable Endpoint Exposure (/.env 8080)', classification: 'CONTROL_GAP_CONFIRMED', observed_value: 'HTTP 200 Exposed .env secrets (Closed after RTEX)', artifact_id: `ART-${scanId}-NUCLEI` },
+      { asset_key: 'ASSET-00001', hostname: '127.0.0.1', control: 'Vulnerable Endpoint Exposure (/.env 8080)', classification: 'CONTROL_GAP_CONFIRMED', observed_value: 'HTTP 200 Exposed .env configuration metadata (Closed after RTEX)', artifact_id: `ART-${scanId}-NUCLEI` },
       { asset_key: 'ASSET-00001', hostname: '127.0.0.1', control: 'Admin RBAC Enforcement (/api/admin/ledger-export)', classification: 'CONTROL_GAP_CONFIRMED', observed_value: 'HTTP 200 Unauthenticated BFLA (Closed after RTEX)', artifact_id: `ART-${scanId}-EVE` },
       { asset_key: 'ASSET-00001', hostname: '127.0.0.1', control: 'Parameterized SQL Isolation (/api/orders)', classification: 'CONTROL_GAP_CONFIRMED', observed_value: 'Cross-tenant data leakage via SQL injection (Closed after RTEX)', artifact_id: `ART-${scanId}-EVE` }
     ]
+
+    const rawScannerProcessLogs = [
+      { engine: 'TrePath Cloud Semantic HTTP', command: 'python3 /vercel/sandbox/http_semantic_probe.py', exit_code: httpRun.exitCode, started_at: httpRun.started_at, completed_at: httpRun.completed_at, artifact_id: `ART-${scanId}-HTTP`, sha256: sha256Hex(httpRun.stdout), stdout_excerpt: httpRun.stdout.slice(0, 600) },
+      { engine: 'TrePath Raw-Wire TLS Auditor', command: 'python3 /vercel/sandbox/tls_audit_probe.py', exit_code: tlsRun.exitCode, started_at: tlsRun.started_at, completed_at: tlsRun.completed_at, artifact_id: `ART-${scanId}-TLS`, sha256: sha256Hex(tlsRun.stdout), stdout_excerpt: tlsRun.stdout.slice(0, 600) },
+      { engine: 'XTRIKE SAST/SCA Production Analyzer', command: `analyzeFileContent(lab_app.py) [prod_sha=${groundTruthResults.engine_source_sha256.slice(0, 12)}] + ast.parse`, exit_code: xtrikeRun.exitCode, started_at: xtrikeRun.started_at, completed_at: xtrikeRun.completed_at, artifact_id: `ART-${scanId}-XTRIKE`, sha256: sha256Hex(xtrikeRun.stdout), stdout_excerpt: xtrikeRun.stdout.slice(0, 600) },
+      { engine: 'Nmap 7.98 + NSE', command: 'nmap -sT -sV -p 8080,8081,8443 --script http-title,http-headers 127.0.0.1', exit_code: nmapRun.exitCode, started_at: nmapRun.started_at, completed_at: nmapRun.completed_at, artifact_id: `ART-${scanId}-NMAP`, sha256: sha256Hex(nmapRun.stdout), stdout_excerpt: nmapRun.stdout.slice(0, 600) },
+      { engine: 'Nuclei v3.11.1 + httpx', command: 'httpx & nuclei -u http://127.0.0.1:8080 (and :8081 TN) -t exposed-env.yaml', exit_code: nucleiRun.exitCode, started_at: nucleiRun.started_at, completed_at: nucleiRun.completed_at, artifact_id: `ART-${scanId}-NUCLEI`, sha256: sha256Hex(nucleiRun.stdout), stdout_excerpt: nucleiRun.stdout.slice(0, 600) },
+      { engine: 'OWASP ZAP v2.17.0', command: '/opt/zap/zap.sh -cmd -port 8099 -quickurl http://127.0.0.1:8080/search?q=trepath_probe', exit_code: zapRun.exitCode, started_at: zapRun.started_at, completed_at: zapRun.completed_at, artifact_id: `ART-${scanId}-ZAP`, sha256: sha256Hex(zapReportStr), stdout_excerpt: zapReportStr.slice(0, 600) },
+      { engine: 'OpenVAS openvas-nasl 23.38.1', command: 'openvas-nasl -X -t 127.0.0.1 debug_nvt.nasl (+ hardened TN)', exit_code: openvasRun.exitCode, started_at: openvasRun.started_at, completed_at: openvasRun.completed_at, artifact_id: `ART-${scanId}-OPENVAS`, sha256: sha256Hex(openvasCombined), stdout_excerpt: openvasCombined.slice(0, 600) },
+      { engine: `TrePath EVE ${TREPATH_BUILD_MANIFEST.platform_version}`, command: 'python3 /vercel/sandbox/eve_verifier.py + rtex_functional_check.py', exit_code: eveRun.exitCode, started_at: eveRun.started_at, completed_at: eveRun.completed_at, artifact_id: `ART-${scanId}-EVE`, sha256: sha256Hex(eveRun.stdout), stdout_excerpt: eveRun.stdout.slice(0, 600) }
+    ]
+
+    const rawArtifacts = {
+      http_semantic: { artifact_id: `ART-${scanId}-HTTP`, sha256: sha256Hex(httpRun.stdout), stdout: httpRun.stdout },
+      tls_wire: { artifact_id: `ART-${scanId}-TLS`, sha256: sha256Hex(tlsRun.stdout), stdout: tlsRun.stdout },
+      xtrike_sast_sca: { artifact_id: `ART-${scanId}-XTRIKE`, sha256: sha256Hex(xtrikeRun.stdout), stdout: xtrikeRun.stdout },
+      nmap: { artifact_id: `ART-${scanId}-NMAP`, sha256: sha256Hex(nmapRun.stdout), stdout: nmapRun.stdout },
+      nuclei_httpx: { artifact_id: `ART-${scanId}-NUCLEI`, sha256: sha256Hex(nucleiRun.stdout), stdout: nucleiRun.stdout },
+      owasp_zap: { artifact_id: `ART-${scanId}-ZAP`, sha256: sha256Hex(zapReportStr), alert_count: zapAlertsCount, parsed_groups: parsedZapAlerts.length, report_excerpt: zapReportStr.slice(0, 4000) },
+      openvas_nasl: { artifact_id: `ART-${scanId}-OPENVAS`, sha256: sha256Hex(openvasCombined), stdout: openvasCombined, debug_config_http: eveParsed.raw_transcripts?.debug_config_8080 || null, stderr: openvasRun.stderr.slice(0, 600), hardened_stdout: openvasHardenedCombined, hardened_stderr: openvasHardenedRun.stderr.slice(0, 400) },
+      trepath_eve: { artifact_id: `ART-${scanId}-EVE`, sha256: sha256Hex(eveRun.stdout), stdout: eveRun.stdout },
+      rtex_after: {
+        nuclei_after_sha256: sha256Hex(rtexNucleiAfter.stdout || '0_MATCHES_HTTP_404'),
+        eve_after_sha256: sha256Hex(rtexEveAfter.stdout),
+        functional_regression_sha256: sha256Hex(rtexFuncRun.stdout),
+        functional_regression_verified: rtexFuncOk,
+        functional_regression_summary: rtexFuncParsed
+      }
+    }
+
+    const verifiedObsCount = endpoints.length + controlMatrix.length + (tlsParsed.probed ? 1 : 0)
+    const detRisk = evaluateCanonicalRiskProfile({
+      scanId,
+      verifiedObservationsCount: verifiedObsCount,
+      findings,
+      reachableOriginsCount: serviceOrigins.length,
+      retrieved2xxUrlsCount: endpoints.length,
+      executedRetestsCount: retestExecutions.length,
+      assessmentMode: 'authorized_isolated_active_benchmark',
+      validatedAttackPathsCount: 0,
+      remediatedFindingKeys: remediatedKeys,
+      assetHostnames: serviceOrigins,
+      confirmedCveCount: 0,
+      confirmedKevCount: 0,
+      cveIntelEvaluated: true
+    })
 
     const totalGtCategories = new Set(BENCHMARK_GROUND_TRUTH.expected_true_positives.map(g => g.category)).size
     const coveredCategories = new Set(
@@ -1133,19 +1266,20 @@ export async function POST(request: Request) {
     const xtrikeWorkflowLifecycle = {
       source_target: '/vercel/sandbox/lab_app.py (Authorized Benchmark Application)',
       routing_alone_is_not_completed_sast: true,
+      production_engine_source_sha256: groundTruthResults.engine_source_sha256,
       stages: [
-        { stage: '1_REPO_RETRIEVAL', status: 'COMPLETED', artifact_id: `ART-${scanId}-XTRIKE`, detail: `Retrieved source AST SHA-256=${xtrikeParsed.source_sha256 || sha256Hex(LAB_APP_PY)} (${xtrikeParsed.lines_analyzed || 0} lines)` },
-        { stage: '2_SAST_SCA_EXECUTION', status: xtrikeRun.exitCode === 0 ? 'COMPLETED' : 'FAILED', artifact_id: `ART-${scanId}-XTRIKE`, detail: `xtrike_sast_sca.py exit=${xtrikeRun.exitCode}; ${(xtrikeParsed.sast_findings || []).length} SAST defect(s) detected` },
-        { stage: '3_FINDING_NORMALIZATION', status: 'COMPLETED', artifact_id: `ART-${scanId}-XTRIKE`, detail: 'Normalized SAST findings with CWE-89 taxonomy & FIRST.org CVSS v3.1 vector' },
-        { stage: '4_ISOLATED_APP_DEPLOYMENT', status: 'COMPLETED', artifact_id: `ART-${scanId}-HTTP`, detail: 'Deployed BenchmarkAppHandler (:8080) & HardenedAppHandler (:8081) inside deny-all Firecracker microVM' },
-        { stage: '5_AUTHORIZED_RUNTIME_VALIDATION', status: 'COMPLETED', artifact_id: `ART-${scanId}-EVE`, detail: 'Correlated static SAST SQLi finding with EVE runtime cross-tenant exfiltration & RTEX closure' },
-        { stage: '6_CONSOLIDATED_REPORTING', status: 'COMPLETED', artifact_id: `ART-${scanId}-XTRIKE`, detail: `Consolidated into Scan #${scanId} evidence bundle & SARIF/CSV/PDF deliverables` }
+        { stage: '1_REPO_RETRIEVAL', status: 'COMPLETED', artifact_id: `ART-${scanId}-XTRIKE`, detail: `Retrieved lab_app.py SHA-256=${labAppSha256} (${xtrikeParsed.lines_analyzed} lines)` },
+        { stage: '2_SAST_SCA_EXECUTION', status: xtrikeRun.exitCode === 0 ? 'COMPLETED' : 'FAILED', artifact_id: `ART-${scanId}-XTRIKE`, detail: `Executed production analyzeFileContent() [engine_sha=${groundTruthResults.engine_source_sha256.slice(0, 12)}]; ${xtrikeStaticFindings.length} CWE-89 static match(es), HardenedAppHandler TN clean=${xtrikeHardenedClean}` },
+        { stage: '3_FINDING_NORMALIZATION', status: 'COMPLETED', artifact_id: `ART-${scanId}-XTRIKE`, detail: `Classified STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED and deduplicated ${dedup.mergedCount} overlapping CWE-89 root cause into EVE runtime finding` },
+        { stage: '4_ISOLATED_APP_DEPLOYMENT', status: 'COMPLETED', artifact_id: `ART-${scanId}-HTTP`, detail: 'Deployed BenchmarkAppHandler (:8080) & HardenedAppHandler (:8081/:8443) inside deny-all Firecracker microVM' },
+        { stage: '5_AUTHORIZED_RUNTIME_VALIDATION', status: 'COMPLETED', artifact_id: `ART-${scanId}-EVE`, detail: 'Correlated static CWE-89 candidate with EVE runtime cross-tenant exfiltration proof & RTEX negative+positive functional regression' },
+        { stage: '6_CONSOLIDATED_REPORTING', status: 'COMPLETED', artifact_id: `ART-${scanId}-XTRIKE`, detail: `Consolidated into Scan #${scanId} evidence bundle & SARIF/CSV/PDF deliverables (0 duplicate SAST/DAST findings)` }
       ]
     }
 
     const benchmarkAccuracy = {
       ground_truth_endpoint: 'GET https://trepath-2-0.vercel.app/api/benchmark/ground-truth',
-      benchmark_methodology_note: 'Independent ground-truth detection accuracy benchmark — strictly separated from report consistency checks.',
+      benchmark_methodology_note: `Internal Firecracker calibration benchmark (n=${totalExpectedTp + totalExpectedTn} synthetic cases: ${totalExpectedTp} TP, ${totalExpectedTn} TN) — strictly separated from report consistency checks; NOT a substitute for independent external enterprise benchmarks.`,
       expected_true_positives: totalExpectedTp,
       true_positives_detected: tpCount,
       false_negatives: fnCount,
@@ -1160,7 +1294,7 @@ export async function POST(request: Request) {
       f1_score: f1Score,
       detection_coverage: {
         tp_coverage_ratio: recall,
-        tp_coverage_pct: Number((recall * 100).toFixed(1)),
+        tp_coverage_pct: recall !== null ? Number((recall * 100).toFixed(1)) : null,
         categories_covered: coveredCategories,
         total_ground_truth_categories: totalGtCategories,
         category_coverage_pct: Number(((coveredCategories / Math.max(1, totalGtCategories)) * 100).toFixed(1))
@@ -1203,8 +1337,10 @@ export async function POST(request: Request) {
       coverage_metrics: coverage,
       benchmark_accuracy: benchmarkAccuracy,
       xtrike_workflow_lifecycle: xtrikeWorkflowLifecycle,
+      xtrike_static_findings: xtrikeStaticFindings,
       confirmed_findings: findings,
       attack_paths: attackPaths,
+      independent_colocated_exposures: independentColocatedExposures,
       retest_executions: retestExecutions,
       raw_scanner_process_logs: rawScannerProcessLogs,
       raw_scanner_artifacts: rawArtifacts
@@ -1270,29 +1406,31 @@ export async function POST(request: Request) {
 
     const diag = evaluateAssessmentDiagnostics({
       scanId,
-      requestedTargetsCount: 2,
-      recordedSubmittedTargets: 2,
+      requestedTargetsCount: serviceOrigins.length,
+      recordedSubmittedTargets: serviceOrigins.length,
       uniqueAssetsCount: assets.length,
-      verifiedObservationsCount: 11,
+      verifiedObservationsCount: verifiedObsCount,
       verifiedExecutedEnginesCount: coverage.total_executed,
       hasRealCryptoManifest: sigVerified,
       riskScore100: detRisk.overall_risk_index_100
     })
 
+    const unifiedEnginesLabel = `${coverage.executed_count} Core + 1/1 Cross-Engine XTRIKE SAST = ${coverage.total_executed + 1}/${coverage.registry_engine_total + 1} Unified`
     const riskProfile = {
       ...detRisk,
       assurance_metrics: {
-        evidence_artifact_completeness: `${findings.length}/${findings.length} findings (100%) linked to SHA-256 Firecracker artifacts`,
+        evidence_artifact_completeness: `${findings.length}/${findings.length} canonical findings (100%) linked to SHA-256 Firecracker artifacts (${dedup.mergedCount} overlapping SAST root-cause correlated)`,
         cryptographic_integrity_and_provenance: `${cryptographicEvidence.assurance_tier_1} (${signing.keyId}) | External Independent Audit: PENDING`,
-        scanner_engine_coverage: coverage.executed_count,
-        detection_accuracy_status: `Precision=${precision}, Recall=${recall}, Specificity=${specificity}, FPR=${fpr}, FNR=${fnr}, F1=${f1Score}, Repro=${reproducibilityRate * 100}% (TP=${tpCount}/${totalExpectedTp}, TN=${tnCount}/${totalExpectedTn}, FP=${fpCount}, FN=${fnCount})`,
+        scanner_engine_coverage: unifiedEnginesLabel,
+        detection_accuracy_status: `Prec=${precision ?? 'N/A'}, Rec=${recall ?? 'N/A'}, Spec=${specificity ?? 'N/A'}, FPR=${fpr ?? 'N/A'}, FNR=${fnr ?? 'N/A'}, F1=${f1Score ?? 'N/A'}, Repro=${(reproducibilityRate * 100).toFixed(1)}% (TP=${tpCount}/${totalExpectedTp}, TN=${tnCount}/${totalExpectedTn}, FP=${fpCount}, FN=${fnCount}; n=${totalExpectedTp + totalExpectedTn})`,
         overall_security_assurance: detRisk.overall_security_posture
       },
       four_tier_sensor_coverage: coverage,
       executive_counts: {
-        submitted_targets_count: 2,
+        submitted_targets_count: serviceOrigins.length,
         unique_assets_count: assets.length,
         reachable_assets_count: assets.length,
+        reachable_service_origins_count: serviceOrigins.length,
         not_tested_targets_count: 0,
         open_tcp_ports_count: assets[0].open_ports.length,
         canonical_reachable_endpoints_count: endpoints.length,
@@ -1319,7 +1457,7 @@ export async function POST(request: Request) {
         summary: {
           findings_count: findings.length,
           mode: 'AUTHORIZED_ISOLATED_ACTIVE_BENCHMARK_LAB',
-          engines_executed: coverage.executed_count
+          engines_executed: unifiedEnginesLabel
         },
         started_at: runStartedAt,
         completed_at: completedAt
@@ -1333,17 +1471,19 @@ export async function POST(request: Request) {
       endpoints,
       findings,
       security_findings: findings,
-      informational_observations: [],
+      informational_observations: zapInfoObservations,
       control_matrix: controlMatrix,
       sensor_execution_ledger: ledger,
       xtrike_workflow_lifecycle: xtrikeWorkflowLifecycle,
+      xtrike_static_findings: xtrikeStaticFindings,
       sensor_health_events: [],
+      independent_colocated_exposures: independentColocatedExposures,
       attack_graph_summary: {
-        validated_attack_paths: attackPaths.length,
-        correlated_exposures: attackPaths[0].steps_json.length,
+        validated_attack_paths: 0,
+        correlated_exposures: independentColocatedExposures.length,
         demonstrated_compromise: true,
         assessment_coverage: 'ACTIVE_ISOLATED_BENCHMARK',
-        conclusion: 'VALIDATED_ISOLATED_ATTACK_CHAIN_AND_RTEX_CLOSURE'
+        conclusion: 'CO_LOCATED_INDEPENDENT_EXPOSURES_NO_CAUSAL_CHAIN'
       },
       risk_profile: riskProfile,
       cryptographic_evidence: cryptographicEvidence,
@@ -1352,9 +1492,9 @@ export async function POST(request: Request) {
 
     await saveCompletedAssessmentRecord({
       scanId,
-      engagementName: `Isolated 7-Engine Firecracker Benchmark #${scanId}`,
+      engagementName: `Isolated Active Firecracker Benchmark #${scanId}`,
       clientName: 'Expedite Consults Ltd (Authorized Lab)',
-      requestedTargets: ['http://127.0.0.1:8080/', 'http://127.0.0.1:8081/'],
+      requestedTargets: serviceOrigins,
       payload: normalizedAssessment
     }).catch(() => null)
 

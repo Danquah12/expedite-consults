@@ -767,6 +767,7 @@ export default function App() {
       intelMatches: Array.isArray(data.intel_matches) ? data.intel_matches : [],
       findings: secFindings,
       attackPaths: realAttackPaths,
+      independentColocatedExposures: Array.isArray(data.independent_colocated_exposures) ? data.independent_colocated_exposures : [],
       remediations: Array.isArray(data.remediations) ? data.remediations : [],
       retestExecutions: realRetests,
       riskProfile: data.risk_profile,
@@ -1056,7 +1057,10 @@ export default function App() {
           : Array.isArray((selectedScan as any)?.xtrike_routed_repositories)
           ? (selectedScan as any).xtrike_routed_repositories
           : [],
-      xtrikeWorkflowLifecycle: (selectedScan as any)?.xtrike_workflow_lifecycle || null
+      xtrikeWorkflowLifecycle: (selectedScan as any)?.xtrike_workflow_lifecycle || null,
+      independentColocatedExposures: Array.isArray((selectedScan as any)?.independent_colocated_exposures)
+        ? (selectedScan as any).independent_colocated_exposures
+        : []
     })
     setLastGateReport(gateReport)
     triggerBlobDownload(blob, `trepath-assessment-report-scan-${scanId}.pdf`, 'application/pdf')

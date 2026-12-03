@@ -275,7 +275,8 @@ export function classifySqlConstruction(line: string): SqlClass {
     /"[^"]*\$\{?[A-Za-z_]\w*[^"]*"/.test(line) || // php/js interpolation in double quotes / template
     /`[^`]*\$\{[^`]*`/.test(line) || // template literal
     /\.format\s*\(/.test(line) || // python str.format
-    /\bf["'][^"']*\{[^}]+\}/.test(line) || // python f-string
+    /\bf"[^"]*\{[^}]+\}/.test(line) || // python double-quoted f-string (allows inner single quotes)
+    /\bf'[^']*\{[^}]+\}/.test(line) || // python single-quoted f-string (allows inner double quotes)
     /["']\s*%\s*[\(\w]/.test(line); // python % operator with the string on the left
   return concat ? "STRING_BUILT" : "NONE";
 }

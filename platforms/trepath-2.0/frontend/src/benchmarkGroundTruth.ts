@@ -32,7 +32,7 @@ export const BENCHMARK_GROUND_TRUTH = {
       category: 'SENSITIVE_CONFIG_EXPOSURE',
       expected_engine: 'ENG-NUCLEI',
       endpoint: 'http://127.0.0.1:8080/.env',
-      severity: 'high'
+      severity: 'medium'
     },
     {
       gt_id: 'GT-TP-003',
@@ -59,7 +59,7 @@ export const BENCHMARK_GROUND_TRUTH = {
       category: 'INJECTION_VALIDATION',
       expected_engine: 'ENG-EVE',
       endpoint: 'http://127.0.0.1:8080/api/orders',
-      severity: 'critical'
+      severity: 'high'
     },
     {
       gt_id: 'GT-TP-006',

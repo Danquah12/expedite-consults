@@ -15,7 +15,7 @@
  *  - The ground-truth fixtures are hand-written by the rule authors. They are regression evidence, not an
  *    independent benchmark, and say nothing about recall/precision on real-world code.
  */
-import groundTruth from './groundTruthResults.json'
+import groundTruth from './groundTruthResults.json' with { type: 'json' }
 
 export type CapabilitySupportLevel = 'SUPPORTED' | 'PARTIALLY_SUPPORTED' | 'UNSUPPORTED'
 
