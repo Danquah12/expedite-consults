@@ -11,7 +11,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { put } from "@vercel/blob";
+import { get, put } from "@vercel/blob";
 import { send as sendQueueMessage } from "@vercel/queue";
 import {
   evaluateAssessmentCompletionGate,
@@ -201,6 +201,27 @@ export async function publishScanJobStepToQueue(job: PersistentScanJob): Promise
   }
 }
 
+async function hydrateJobFromVercelBlobIfMissingFullResult(
+  job: PersistentScanJob
+): Promise<PersistentScanJob> {
+  if (job.fullResult || !job.blobUrl || !process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+    return job;
+  }
+  try {
+    const res = await get(job.blobUrl, { access: "private", useCache: false });
+    if (res && res.statusCode === 200 && res.stream) {
+      const text = await new Response(res.stream).text();
+      const parsed = JSON.parse(text) as PersistentScanJob;
+      if (parsed?.fullResult) {
+        return { ...job, fullResult: parsed.fullResult };
+      }
+    }
+  } catch {
+    // non-fatal fallback if blob unavailable
+  }
+  return job;
+}
+
 export function saveScanJobLocal(job: PersistentScanJob): void {
   ensureJobStoreDir();
   const fp = safeJobFilePath(job.jobId);
@@ -208,6 +229,15 @@ export function saveScanJobLocal(job: PersistentScanJob): void {
 }
 
 export async function saveScanJob(job: PersistentScanJob): Promise<void> {
+  // Always persist large intermediate/final fullResult payloads to Private Vercel Blob
+  // before compact Postgres JSONB persistence so stateless batch steps never lose history.
+  if (job.fullResult && process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+    const mirroredUrl = await mirrorJobToVercelBlobIfConfigured(job);
+    if (mirroredUrl) {
+      job.blobUrl = mirroredUrl;
+      job.persistenceMode = determinePersistenceMode();
+    }
+  }
   saveScanJobLocal(job);
   if (isPostgresConfigured()) {
     await upsertScanJobInPostgres(job);
@@ -217,10 +247,11 @@ export async function saveScanJob(job: PersistentScanJob): Promise<void> {
 export async function getScanJob(jobId: string): Promise<PersistentScanJob | null> {
   try {
     if (isPostgresConfigured()) {
-      const fromPg = await getScanJobFromPostgres(jobId);
-      if (fromPg) {
-        saveScanJobLocal(fromPg);
-        return fromPg;
+      const rawPg = await getScanJobFromPostgres(jobId);
+      if (rawPg) {
+        const hydrated = await hydrateJobFromVercelBlobIfMissingFullResult(rawPg);
+        saveScanJobLocal(hydrated);
+        return hydrated;
       }
     }
     ensureJobStoreDir();
@@ -455,12 +486,25 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
         ? [...(prevResult.logs || []), `--- Checkpoint Batch #${job.progress.currentBatchNumber} (offset=${cursorOffset}) ---`, ...(batchResult.logs || [])]
         : batchResult.logs || [];
 
-      const cumulativeAcquired = (prevResult?.executionLedger.filesAcquired || 0) + batchResult.executionLedger.filesAcquired;
-      const cumulativeParsed = (prevResult?.executionLedger.filesParsed || 0) + batchResult.executionLedger.filesParsed;
-      const cumulativeAnalyzed = (prevResult?.filesScanned || 0) + batchResult.filesScanned;
+      const priorAcquired = Math.max(
+        prevResult?.executionLedger.filesAcquired || 0,
+        cursorOffset > 0 ? job.progress?.filesAcquired || 0 : 0
+      );
+      const priorAnalyzed = Math.max(
+        prevResult?.filesScanned || 0,
+        cursorOffset > 0 ? job.progress?.filesAnalyzed || 0 : 0
+      );
+      const priorLines = Math.max(
+        prevResult?.linesScanned || 0,
+        cursorOffset > 0 ? job.resultSummary?.linesScanned || 0 : 0
+      );
+
+      const cumulativeAcquired = priorAcquired + batchResult.executionLedger.filesAcquired;
+      const cumulativeParsed = Math.max(prevResult?.executionLedger.filesParsed || 0, priorAcquired) + batchResult.executionLedger.filesParsed;
+      const cumulativeAnalyzed = priorAnalyzed + batchResult.filesScanned;
       const cumulativeFailed = (prevResult?.executionLedger.filesFailed || 0) + batchResult.executionLedger.filesFailed;
       const cumulativeTruncated = (prevResult?.executionLedger.filesTruncated || 0) + batchResult.executionLedger.filesTruncated;
-      const cumulativeLines = (prevResult?.linesScanned || 0) + batchResult.linesScanned;
+      const cumulativeLines = priorLines + batchResult.linesScanned;
       const cumulativeRetries = (job.progress.retries || 0) + batchResult.executionLedger.retriesExecuted;
 
       const totalEligible = batchResult.executionLedger.totalEligibleFiles;
@@ -492,6 +536,7 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
         syntheticFallbackUsed: batchResult.executionLedger.syntheticFallbackUsed,
         dastRequired: job.executionCategory === "AUTHORIZED_DAST" || Boolean(job.request.dastTargetUrl),
         dastExecuted: batchResult.executionLedger.dastExecuted,
+        dastStatus: batchResult.executionLedger.dastStatus,
         runtimeRequired: job.executionCategory === "DEEP_SECURITY_ASSESSMENT" || job.executionCategory === "ISOLATED_RUNTIME_VALIDATION",
         runtimeJobsExecuted: batchResult.executionLedger.runtimeJobsExecuted,
       });
@@ -602,11 +647,6 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
           timestampIso: endIso,
           detail: `Finished with gate=${mergedLedger.completionGatePassed}, files=${cumulativeAcquired}/${totalEligible}, findings=${mergedFindings.length}, duration=${totalDurationSeconds}s.`,
         });
-        const mirroredUrl = await mirrorJobToVercelBlobIfConfigured(job);
-        if (mirroredUrl) {
-          job.blobUrl = mirroredUrl;
-          job.persistenceMode = determinePersistenceMode();
-        }
       }
 
       await saveScanJob(job);

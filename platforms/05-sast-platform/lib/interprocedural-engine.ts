@@ -101,7 +101,7 @@ const SOURCE_PATTERNS: Record<EngineLanguage, RegExp[]> = {
     /\bctx\.(?:query|request\.body|params)\b/,
   ],
   java: [
-    /\b(?:request|req|httpRequest|servletRequest)\.(?:getParameter|getParameterValues|getParameterNames|getParameterMap|getHeader|getHeaders|getQueryString|getInputStream|getReader|getCookies|getPathInfo|getRequestURI|getRequestURL|getParts|getPart)\s*\(/,
+    /\b(?:request|req|httpRequest|servletRequest)\.(?:getParameter|getParameterValues|getParameterNames|getParameterMap|getHeader|getHeaderNames|getHeaders|getQueryString|getInputStream|getReader|getCookies|getPathInfo|getRequestURI|getRequestURL|getParts|getPart)\s*\(/,
     /\b(?:HttpServletRequest\s+\w+)\b.*\.get(?:Parameter|Header|Cookies|QueryString)/,
     /\b(?:SeparateClassRequest|ServletHelper|\w*scr\w*)\.(?:getTheParameter|getTheValue|getTheCookie|getTheHeader)\s*\(/i,
   ],
@@ -134,15 +134,16 @@ interface SinkDef {
 
 const SINKS: SinkDef[] = [
   { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|query|queryForObject|queryForList|queryForMap|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar|Query|QueryRow|QueryContext|QueryRowContext|Exec|ExecContext|Raw|Where)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
-  { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder)$|(?:^|\.)(?:Process\.Start|exec\.Command|exec\.CommandContext)$/, args: [0, 1, 2] },
+  { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder|command)$|(?:^|\.)(?:Process\.Start|exec\.Command|exec\.CommandContext)$/, args: [0, 1, 2] },
   { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string|Fprintf|Fprint|Fprintln)$|(?:^|\.)(?:Response\.Write|template\.HTML|template\.JS|template\.URL)$/, args: [0, 1, 2] },
   { cwe: "CWE-502", name: "Native deserialization", callee: /(?:^|\.)(?:loads?|unserialize|readObject|unsafe_load|Unmarshal|Decode)$|(?:^|\.)(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|formatter|bf|binaryFormatter)\.Deserialize$/i },
   { cwe: "CWE-611", name: "XML external entity parsing", callee: /(?:^|\.)(?:parse|fromstring|XML)$|(?:^|\.)XmlReader\.Create$/ },
   { cwe: "CWE-90", name: "LDAP directory query", callee: /(?:^|\.)(?:search|search_s)$/, args: [0, 1, 2] },
-  { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode)$/, args: [0, 1] },
+  { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode)$|(?:^|\.)(?:xPath|xpath|xp|xPathExpression)\.compile$/i, args: [0, 1] },
+  { cwe: "CWE-501", name: "Session trust boundary", callee: /(?:^|\.)setAttribute$/, args: [0, 1] },
   { cwe: "CWE-918", name: "Outbound HTTP request", callee: /(?:^|\.)(?:get|post|put|delete|head|request|urlopen|fetch|openConnection|openStream|GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|DeleteAsync|DownloadString|DownloadStringAsync|DownloadData|DownloadFile|Get|Post|Head|NewRequest|NewRequestWithContext|Do)$|(?:^|\.)(?:WebRequest|HttpWebRequest)\.Create$/, args: [0, 1] },
   { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect)$/, args: [0, 1, 2] },
-  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|readAllBytes|readAllLines|FileInputStream|FileOutputStream|FileReader|FileWriter|File|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
+  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|newInputStream|newOutputStream|readAllBytes|readAllLines|readString|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|File|Paths\.get|Path\.of|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
   { cwe: "CWE-94", name: "Dynamic code evaluation", callee: /(?:^|\.)(?:eval|Function|compile)$|(?:^|\.)CSharpScript\.(?:EvaluateAsync|RunAsync)$/ },
 ];
 
@@ -153,6 +154,7 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-78:system": /(?:^|\.)os\.system$/,
   "CWE-78:popen": /(?:^|\.)os\.popen$/,
   "CWE-78:exec": /(?:^|\.)(?:child_process\.exec|cp\.exec|Runtime\.getRuntime\(\)\.exec|r\.exec|runtime\.exec|exec)$/,
+  "CWE-78:command": /(?:^|\.)(?:pb|processBuilder|cmdBuilder|builder)\.command$/i,
   "CWE-78:Command": /^exec\.Command(?:Context)?$/,
   "CWE-78:CommandContext": /^exec\.CommandContext$/,
   "CWE-79:println": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|PrintWriter)\.println$/,
@@ -165,13 +167,15 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-79:Fprint": /^fmt\.Fprint$/,
   "CWE-79:Fprintln": /^fmt\.Fprintln$/,
   "CWE-79:HTML": /^template\.HTML$/,
+  "CWE-501:setAttribute": /(?:^|\.)(?:session|getSession\(\)|httpSession)\.setAttribute$/i,
   "CWE-502:load": /(?:^|\.)(?:pickle|cPickle|marshal|yaml|dill|jsonpickle)\.load$/,
   "CWE-502:loads": /(?:^|\.)(?:pickle|cPickle|marshal|dill|jsonpickle)\.loads$/,
   "CWE-502:Unmarshal": /(?:^|\.)yaml\.Unmarshal$/,
   "CWE-502:Decode": /(?:^|\.)gob\.NewDecoder/,
   "CWE-611:parse": /(?:^|\.)(?:builder|db|docBuilder|documentBuilder|saxParser|parser|xmlReader|etree|DocumentBuilder|SAXParser)\.parse$/i,
-  "CWE-90:search": /(?:^|\.)(?:ctx|dirContext|initialDirContext|ldap|conn|connection)\.search$/i,
-  "CWE-643:evaluate": /(?:^|\.)(?:xpath|xp|expr|xPathExpression)\.evaluate$/i,
+  "CWE-90:search": /(?:^|\.)(?:ctx|idc|dirContext|initialDirContext|ads|ldap|conn|connection)\w*\.search$/i,
+  "CWE-643:evaluate": /(?:^|\.)(?:xpath|xPath|xp|expr|xPathExpression)\w*\.evaluate$/i,
+  "CWE-643:compile": /(?:^|\.)(?:xpath|xPath|xp)\w*\.compile$/i,
   "CWE-918:get": /(?:^|\.)(?:requests|httpx|axios|http|https|session|client|urllib3)\.get$/,
   "CWE-918:post": /(?:^|\.)(?:requests|httpx|axios|http|https|session|client)\.post$/,
   "CWE-918:put": /(?:^|\.)(?:requests|httpx|axios|session|client)\.put$/,
@@ -205,13 +209,13 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-22:Rename": /^os\.Rename$/,
   "CWE-22:ServeFile": /^http\.ServeFile$/,
   "CWE-22:OpenReader": /^zip\.OpenReader$/,
-  "CWE-22:File": /^(?:new)?File$/,
+  "CWE-22:File": /^(?:java\.io\.)?File$/,
   "CWE-94:compile": /^compile$/,
   "CWE-94:Function": /^(?:new)?Function$/,
 };
 
 const SANITIZER_CALLEES =
-  /^(?:int|float|bool|len|str\.isdigit|shlex\.quote|shlex\.join|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP)$/;
+  /^(?:int|float|bool|len|str\.isdigit|shlex\.quote|shlex\.join|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP|.*(?:htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|encodeForLDAP|encodeForDN|encodeForXPath|encodeForSQL|encodeForOS|escapeHtml4?|escapeHtml|forHtml|forHtmlAttribute))$/;
 
 const GUARD_NAME = /(?:valid|allow|whitelist|safe|sanitiz|authoriz|permit|check|verify|is_private|isprivate|ipaddress|startswith|startsWith|resolve|owner|tenant)/i;
 
@@ -396,7 +400,7 @@ function findCalls(expr: string): ParsedCall[] {
       }
     }
     if (depth !== 0) continue;
-    const callee = m[1].replace(/\s+/g, "");
+    const callee = m[1].replace(/^new\s+/, "").replace(/\s+/g, "");
     const inner = expr.slice(open + 1, j);
     calls.push({ callee, args: splitTopLevel(inner), start: m.index, end: j + 1 });
     skipUntil = j + 1;
@@ -801,10 +805,333 @@ function sinkFor(callee: string, lang: EngineLanguage): SinkDef | null {
   return null;
 }
 
+type ConstVal = number | string | boolean;
+
+function splitTernaryTopLevel(expr: string): { cond: string; whenTrue: string; whenFalse: string } | null {
+  let depth = 0;
+  let quote: string | null = null;
+  let qMark = -1;
+  let ternDepth = 0;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch)) depth--;
+    else if (depth === 0 && ch === "?") {
+      if (qMark < 0) qMark = i;
+      ternDepth++;
+    } else if (depth === 0 && ch === ":" && qMark >= 0) {
+      ternDepth--;
+      if (ternDepth === 0) {
+        return {
+          cond: expr.slice(0, qMark).trim(),
+          whenTrue: expr.slice(qMark + 1, i).trim(),
+          whenFalse: expr.slice(i + 1).trim(),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function splitLeadingParen(text: string): { head: string; cond: string; tail: string } | null {
+  const m = text.match(/^((?:}\s*)?(?:else\s+if|if|else|switch|while)\b)/);
+  if (!m) return null;
+  const kw = m[1].replace(/^}\s*/, "").trim();
+  const afterKw = text.slice(m[0].length).trim();
+  if (kw === "else") {
+    return { head: "else", cond: "", tail: afterKw.replace(/^\{?\s*/, "").trim() };
+  }
+  if (!afterKw.startsWith("(")) return null;
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < afterKw.length; i++) {
+    const ch = afterKw[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) {
+        return {
+          head: kw,
+          cond: afterKw.slice(1, i).trim(),
+          tail: afterKw.slice(i + 1).replace(/^\{?\s*/, "").trim(),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Safe zero-eval constant evaluator for arithmetic, comparisons, boolean logic,
+ * string literals, and basic Java string constant helpers (charAt/length).
+ */
+function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | undefined {
+  const src = exprRaw.trim();
+  if (!src) return undefined;
+
+  const tern = splitTernaryTopLevel(src);
+  if (tern) {
+    const c = evalConstExpr(tern.cond, env);
+    if (typeof c === "boolean") {
+      return evalConstExpr(c ? tern.whenTrue : tern.whenFalse, env);
+    }
+    return undefined;
+  }
+
+  let pos = 0;
+  const skipWs = () => {
+    while (pos < src.length && /\s/.test(src[pos])) pos++;
+  };
+
+  const parseOr = (): ConstVal | undefined => {
+    let left = parseAnd();
+    while (true) {
+      skipWs();
+      if (src.slice(pos, pos + 2) === "||") {
+        pos += 2;
+        const right = parseAnd();
+        if (typeof left === "boolean" && typeof right === "boolean") left = left || right;
+        else return undefined;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseAnd = (): ConstVal | undefined => {
+    let left = parseEq();
+    while (true) {
+      skipWs();
+      if (src.slice(pos, pos + 2) === "&&") {
+        pos += 2;
+        const right = parseEq();
+        if (typeof left === "boolean" && typeof right === "boolean") left = left && right;
+        else return undefined;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseEq = (): ConstVal | undefined => {
+    let left = parseRel();
+    while (true) {
+      skipWs();
+      const op2 = src.slice(pos, pos + 2);
+      if (op2 === "==" || op2 === "!=") {
+        pos += 2;
+        const right = parseRel();
+        if (left === undefined || right === undefined) return undefined;
+        left = op2 === "==" ? left === right : left !== right;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseRel = (): ConstVal | undefined => {
+    let left = parseAdd();
+    while (true) {
+      skipWs();
+      const op2 = src.slice(pos, pos + 2);
+      const op1 = src[pos];
+      if (op2 === "<=" || op2 === ">=") {
+        pos += 2;
+        const right = parseAdd();
+        if (typeof left === "number" && typeof right === "number") {
+          left = op2 === "<=" ? left <= right : left >= right;
+        } else return undefined;
+      } else if (op1 === "<" || op1 === ">") {
+        pos += 1;
+        const right = parseAdd();
+        if (typeof left === "number" && typeof right === "number") {
+          left = op1 === "<" ? left < right : left > right;
+        } else return undefined;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseAdd = (): ConstVal | undefined => {
+    let left = parseMul();
+    while (true) {
+      skipWs();
+      const ch = src[pos];
+      if (ch === "+" || ch === "-") {
+        pos++;
+        const right = parseMul();
+        if (typeof left === "number" && typeof right === "number") {
+          left = ch === "+" ? left + right : left - right;
+        } else if (ch === "+" && typeof left === "string" && right !== undefined) {
+          left = left + String(right);
+        } else if (ch === "+" && left !== undefined && typeof right === "string") {
+          left = String(left) + right;
+        } else return undefined;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseMul = (): ConstVal | undefined => {
+    let left = parseUnary();
+    while (true) {
+      skipWs();
+      const ch = src[pos];
+      if (ch === "*" || ch === "/" || ch === "%") {
+        pos++;
+        const right = parseUnary();
+        if (typeof left === "number" && typeof right === "number" && right !== 0) {
+          if (ch === "*") left = left * right;
+          else if (ch === "/") left = Number.isInteger(left) && Number.isInteger(right) ? Math.trunc(left / right) : left / right;
+          else left = left % right;
+        } else return undefined;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseUnary = (): ConstVal | undefined => {
+    skipWs();
+    if (src[pos] === "!") {
+      pos++;
+      const v = parseUnary();
+      return typeof v === "boolean" ? !v : undefined;
+    }
+    if (src[pos] === "-") {
+      pos++;
+      const v = parseUnary();
+      return typeof v === "number" ? -v : undefined;
+    }
+    if (src[pos] === "+") {
+      pos++;
+      return parseUnary();
+    }
+    return parsePrimary();
+  };
+
+  const parsePrimary = (): ConstVal | undefined => {
+    skipWs();
+    if (src[pos] === "(") {
+      pos++;
+      const v = parseOr();
+      skipWs();
+      if (src[pos] === ")") pos++;
+      return applyPostfix(v);
+    }
+    const q = src[pos];
+    if (q === '"' || q === "'") {
+      pos++;
+      let out = "";
+      while (pos < src.length && src[pos] !== q) {
+        if (src[pos] === "\\" && pos + 1 < src.length) {
+          out += src[pos + 1];
+          pos += 2;
+        } else {
+          out += src[pos];
+          pos++;
+        }
+      }
+      if (src[pos] === q) pos++;
+      return applyPostfix(out);
+    }
+    const numM = src.slice(pos).match(/^\d+(?:\.\d+)?[fFdDlL]?/);
+    if (numM) {
+      pos += numM[0].length;
+      return Number(numM[0].replace(/[fFdDlL]$/, ""));
+    }
+    const idM = src.slice(pos).match(/^[A-Za-z_$][\w$.]*/);
+    if (idM) {
+      pos += idM[0].length;
+      const ident = idM[0];
+      if (ident === "true") return true;
+      if (ident === "false") return false;
+      // Handle inline string helper like s.charAt(1) or s.length()
+      const charAtMatch = ident.match(/^([A-Za-z_$][\w$]*)\.charAt$/);
+      if (charAtMatch) {
+        skipWs();
+        if (src[pos] === "(") {
+          pos++;
+          const idxVal = parseOr();
+          skipWs();
+          if (src[pos] === ")") pos++;
+          const strVal = env.get(charAtMatch[1]);
+          if (typeof strVal === "string" && typeof idxVal === "number" && idxVal >= 0 && idxVal < strVal.length) {
+            return applyPostfix(strVal.charAt(Math.trunc(idxVal)));
+          }
+        }
+        return undefined;
+      }
+      const lenMatch = ident.match(/^([A-Za-z_$][\w$]*)\.length$/);
+      if (lenMatch) {
+        skipWs();
+        if (src.slice(pos, pos + 2) === "()") {
+          pos += 2;
+          const strVal = env.get(lenMatch[1]);
+          if (typeof strVal === "string") return strVal.length;
+        }
+        return undefined;
+      }
+      return applyPostfix(env.get(ident));
+    }
+    return undefined;
+  };
+
+  const applyPostfix = (base: ConstVal | undefined): ConstVal | undefined => {
+    let cur = base;
+    while (cur !== undefined) {
+      skipWs();
+      if (src.slice(pos).startsWith(".charAt(")) {
+        pos += 8;
+        const idx = parseOr();
+        skipWs();
+        if (src[pos] === ")") pos++;
+        if (typeof cur === "string" && typeof idx === "number" && idx >= 0 && idx < cur.length) {
+          cur = cur.charAt(Math.trunc(idx));
+          continue;
+        }
+        return undefined;
+      }
+      if (src.slice(pos).startsWith(".length()")) {
+        pos += 9;
+        if (typeof cur === "string") {
+          cur = cur.length;
+          continue;
+        }
+        return undefined;
+      }
+      break;
+    }
+    return cur;
+  };
+
+  const result = parseOr();
+  skipWs();
+  return pos === src.length ? result : undefined;
+}
+
 class FunctionAnalyzer {
   vars = new Map<string, Taint>();
+  constEnv = new Map<string, ConstVal>();
+  varMaps = new Map<string, Map<string, Taint>>();
+  varLists = new Map<string, Taint[]>();
   hits: SinkHit[] = [];
   returnLabels: Taint = emptyTaint();
+  private inUnknownBranch = false;
 
   constructor(
     private fn: FunctionInfo,
@@ -844,6 +1171,19 @@ class FunctionAnalyzer {
     const expr = reduceStrings(exprRaw);
     const result = emptyTaint();
 
+    // Handle ternary conditional selection before splitting all nested terms
+    const tern = splitTernaryTopLevel(expr);
+    if (tern) {
+      const condVal = evalConstExpr(tern.cond, this.constEnv);
+      if (condVal === true) return this.exprTaint(tern.whenTrue, line);
+      if (condVal === false) return this.exprTaint(tern.whenFalse, line);
+      const tb = this.exprTaint(tern.whenTrue, line);
+      const fb = this.exprTaint(tern.whenFalse, line);
+      mergeTaint(result, tb);
+      mergeTaint(result, fb);
+      return result;
+    }
+
     const calls = findCalls(expr);
     let rest = expr;
     // Blank out call spans (processed separately) from the text used for plain identifier lookup.
@@ -853,8 +1193,36 @@ class FunctionAnalyzer {
 
     for (const call of calls) {
       const last = call.callee.split(".").pop() || call.callee;
-      if (SANITIZER_CALLEES.test(call.callee) || SANITIZER_CALLEES.test(last) && /^(?:int|float|bool|len|parseInt|parseFloat|Number|Boolean|escape|quote|basename|secure_filename)$/.test(last)) {
+      if (
+        SANITIZER_CALLEES.test(call.callee) ||
+        (SANITIZER_CALLEES.test(last) &&
+          /^(?:int|float|bool|len|parseInt|parseFloat|Number|Boolean|escape|quote|basename|secure_filename|htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|encodeForLDAP|encodeForDN|encodeForXPath|encodeForOS|encodeForSQL|escapeHtml4?|escapeHtml|forHtml|forHtmlAttribute)$/.test(
+            last
+          ))
+      ) {
         continue; // sanitizer: result carries no taint from args
+      }
+      // Track exact container key/index reads (`map.get(k)` and `list.get(i)`)
+      const containerDot = call.callee.match(/^([A-Za-z_$][\w$]*)\.get$/);
+      if (containerDot && call.args.length === 1) {
+        const cname = containerDot[1];
+        const mapStore = this.varMaps.get(cname);
+        if (mapStore) {
+          const kv = evalConstExpr(call.args[0], this.constEnv);
+          const key = kv !== undefined ? String(kv) : call.args[0].trim().replace(/^["']|["']$/g, "");
+          const entryTaint = mapStore.get(key);
+          if (entryTaint) mergeTaint(result, entryTaint);
+          continue;
+        }
+        const listStore = this.varLists.get(cname);
+        if (listStore) {
+          const idxVal = evalConstExpr(call.args[0], this.constEnv);
+          if (typeof idxVal === "number" && Number.isFinite(idxVal)) {
+            const slot = listStore[Math.trunc(idxVal)];
+            if (slot) mergeTaint(result, slot);
+            continue;
+          }
+        }
       }
       mergeTaint(result, this.sourceTaint(`${call.callee}(`, line, exprRaw));
       const argTaints = call.args.map((a) => this.exprTaint(a, line));
@@ -981,11 +1349,177 @@ class FunctionAnalyzer {
       this.vars.set(p, t);
     });
 
-    // Two passes so assignments appearing after loops/branches still settle.
+    const stmts = logicalStatements(fn.body, fn.bodyStartLine, fn.language);
+
+    // Two passes so backward/loop propagation settles while container/constant state resets per pass.
     for (let pass = 0; pass < 2; pass++) {
-      const stmts = logicalStatements(fn.body, fn.bodyStartLine, fn.language);
+      this.constEnv.clear();
+      this.varMaps.clear();
+      this.varLists.clear();
+      const finalPass = pass === 1;
+
+      if (fn.language === "python") {
+        this.inUnknownBranch = false;
+        for (const st of stmts) {
+          this.processStatement(st.text, st.line, finalPass);
+        }
+        continue;
+      }
+
+      let braceDepth = 0;
+      const skipDepths: number[] = [];
+      const branchFrames: Array<{ depth: number; outcome: boolean | "unknown" }> = [];
+      const switchFrames: Array<{
+        depth: number;
+        target: ConstVal | undefined;
+        matched: boolean;
+        active: boolean;
+        finished: boolean;
+      }> = [];
+      let pendingIfOutcome: boolean | "unknown" | null = null;
+
       for (const st of stmts) {
-        this.processStatement(st.text, st.line, pass === 1);
+        const rawTrim = st.text.trim();
+        const leadingCloses = rawTrim.match(/^\}+/)?.[0].length || 0;
+        for (let c = 0; c < leadingCloses; c++) {
+          braceDepth = Math.max(0, braceDepth - 1);
+          while (skipDepths.length && skipDepths[skipDepths.length - 1] > braceDepth) skipDepths.pop();
+          while (branchFrames.length && branchFrames[branchFrames.length - 1].depth > braceDepth) {
+            const popped = branchFrames.pop()!;
+            pendingIfOutcome = popped.outcome;
+          }
+          while (switchFrames.length && switchFrames[switchFrames.length - 1].depth > braceDepth) {
+            switchFrames.pop();
+          }
+        }
+
+        const isOuterSkipped = skipDepths.length > 0;
+        const activeSwitch = switchFrames[switchFrames.length - 1];
+        const strippedForSwitch = rawTrim.replace(/^\}+/, "").trim();
+
+        // Handle switch `case X:` / `default:` labels inside deterministic constant switches
+        if (!isOuterSkipped && activeSwitch && activeSwitch.target !== undefined) {
+          const caseMatch = strippedForSwitch.match(/^(?:case\s+([^:]+)|default)\s*:\s*(.*)$/);
+          if (caseMatch) {
+            if (!activeSwitch.finished) {
+              if (caseMatch[1] !== undefined) {
+                const cv = evalConstExpr(caseMatch[1].trim(), this.constEnv);
+                if (cv !== undefined && cv === activeSwitch.target) {
+                  activeSwitch.active = true;
+                  activeSwitch.matched = true;
+                }
+              } else if (!activeSwitch.matched) {
+                activeSwitch.active = true;
+                activeSwitch.matched = true;
+              }
+            }
+            const restCase = (caseMatch[2] || "").trim();
+            if (restCase && activeSwitch.active && !activeSwitch.finished) {
+              if (/^break\b/.test(restCase)) {
+                activeSwitch.active = false;
+                activeSwitch.finished = true;
+              } else {
+                this.inUnknownBranch = branchFrames.some((b) => b.outcome === "unknown");
+                this.processStatement(restCase, st.line, finalPass);
+              }
+            }
+            const netAfterCase = countBraceDelta(strippedForSwitch);
+            braceDepth = Math.max(0, braceDepth + netAfterCase);
+            continue;
+          }
+          if (/^break\b/.test(strippedForSwitch)) {
+            if (activeSwitch.active) {
+              activeSwitch.active = false;
+              activeSwitch.finished = true;
+            }
+            braceDepth = Math.max(0, braceDepth + countBraceDelta(strippedForSwitch));
+            continue;
+          }
+          if (!activeSwitch.active || activeSwitch.finished) {
+            braceDepth = Math.max(0, braceDepth + countBraceDelta(strippedForSwitch));
+            continue;
+          }
+        }
+
+        // Parse control headers: if / else if / else / switch
+        const ctrl = splitLeadingParen(rawTrim);
+        if (ctrl && !isOuterSkipped) {
+          if (ctrl.head === "switch") {
+            const swTarget = evalConstExpr(ctrl.cond, this.constEnv);
+            const hasBrace = /\{\s*$/.test(rawTrim) || ctrl.tail.includes("{");
+            const newDepth = braceDepth + countBraceDelta(strippedForSwitch);
+            if (hasBrace) {
+              switchFrames.push({
+                depth: braceDepth + 1,
+                target: swTarget,
+                matched: false,
+                active: swTarget === undefined,
+                finished: false,
+              });
+            }
+            braceDepth = Math.max(0, newDepth);
+            pendingIfOutcome = null;
+            continue;
+          }
+
+          let branchOutcome: boolean | "unknown" = "unknown";
+          if (ctrl.head === "if") {
+            const cv = evalConstExpr(ctrl.cond, this.constEnv);
+            branchOutcome = typeof cv === "boolean" ? cv : "unknown";
+          } else if (ctrl.head === "else if") {
+            if (pendingIfOutcome === true) {
+              branchOutcome = false;
+            } else {
+              const cv = evalConstExpr(ctrl.cond, this.constEnv);
+              branchOutcome =
+                pendingIfOutcome === false ? (typeof cv === "boolean" ? cv : "unknown") : "unknown";
+            }
+          } else if (ctrl.head === "else") {
+            branchOutcome = pendingIfOutcome === true ? false : pendingIfOutcome === false ? true : "unknown";
+          }
+
+          const opensBrace = /\)\s*\{/.test(rawTrim) || /^else\s*\{/.test(strippedForSwitch) || ctrl.tail === "{";
+          if (opensBrace) {
+            branchFrames.push({ depth: braceDepth + 1, outcome: branchOutcome });
+            if (branchOutcome === false) {
+              skipDepths.push(braceDepth + 1);
+            }
+            const inlineInBrace = ctrl.tail.replace(/^\{?\s*/, "").trim();
+            if (inlineInBrace && inlineInBrace !== "{" && branchOutcome !== false) {
+              this.inUnknownBranch = branchOutcome === "unknown" || branchFrames.some((b) => b.outcome === "unknown");
+              this.processStatement(inlineInBrace.replace(/\}\s*$/, ""), st.line, finalPass);
+            }
+            braceDepth = Math.max(0, braceDepth + countBraceDelta(strippedForSwitch));
+            continue;
+          } else {
+            // Single-statement `if (cond) stmt;` or `else stmt;`
+            if (ctrl.tail && branchOutcome !== false) {
+              this.inUnknownBranch = branchOutcome === "unknown" || branchFrames.some((b) => b.outcome === "unknown");
+              this.processStatement(ctrl.tail, st.line, finalPass);
+            }
+            pendingIfOutcome = branchOutcome;
+            braceDepth = Math.max(0, braceDepth + countBraceDelta(strippedForSwitch));
+            continue;
+          }
+        }
+
+        const netDelta = countBraceDelta(strippedForSwitch);
+        if (!isOuterSkipped && strippedForSwitch && strippedForSwitch !== "}" && strippedForSwitch !== "{") {
+          pendingIfOutcome = null;
+          this.inUnknownBranch =
+            branchFrames.some((b) => b.outcome === "unknown") ||
+            switchFrames.some((s) => s.target === undefined);
+          this.processStatement(strippedForSwitch, st.line, finalPass);
+        }
+        braceDepth = Math.max(0, braceDepth + netDelta);
+        while (skipDepths.length && skipDepths[skipDepths.length - 1] > braceDepth) skipDepths.pop();
+        while (branchFrames.length && branchFrames[branchFrames.length - 1].depth > braceDepth) {
+          const popped = branchFrames.pop()!;
+          pendingIfOutcome = popped.outcome;
+        }
+        while (switchFrames.length && switchFrames[switchFrames.length - 1].depth > braceDepth) {
+          switchFrames.pop();
+        }
       }
     }
     const seenHit = new Set<string>();
@@ -999,7 +1533,7 @@ class FunctionAnalyzer {
   }
 
   private processStatement(textRaw: string, line: number, finalPass: boolean): void {
-    let text = textRaw.trim().replace(/;\s*$/, "");
+    let text = textRaw.trim().replace(/;\s*$/, "").replace(/^\}+/, "").trim();
     if (!text) return;
     if (this.fn.language === "csharp") {
       // `using var x = ...` / `await expr` / `var x = await expr` are statement prefixes, not part of the value
@@ -1041,10 +1575,9 @@ class FunctionAnalyzer {
       return;
     }
 
-    // strip control-flow prefixes that wrap an expression: if (...), while (...), } else {, try {
+    // strip remaining simple block prefixes
     text = text
-      .replace(/^(?:}\s*)?(?:else\s+)?(?:if|elif|while)\s*\(?/, "")
-      .replace(/^}\s*else\s*\{?\s*/, "")
+      .replace(/^(?:}\s*)?(?:while)\s*\(?/, "")
       .replace(/^try\s*\{?\s*/, "");
 
     // return
@@ -1083,18 +1616,73 @@ class FunctionAnalyzer {
     );
     if (m && !KEYWORDS.has(m[1])) {
       const [, lhs, rhs] = m;
+      const isCompound = /^(?:[\w<>\[\],.?]+\s+)?[A-Za-z_$][\w$]*\s*[+\-*/%|&]=/.test(text);
+      if (!isCompound && !this.inUnknownBranch) {
+        if (/\bnew\s+(?:java\.util\.)?(?:HashMap|LinkedHashMap|ConcurrentHashMap|Map)\b/.test(rhs)) {
+          this.varMaps.set(lhs, new Map());
+        } else if (/\bnew\s+(?:java\.util\.)?(?:ArrayList|LinkedList|List|Vector)\b/.test(rhs)) {
+          this.varLists.set(lhs, []);
+        }
+      }
+      const constVal = evalConstExpr(rhs, this.constEnv);
+      if (!isCompound && !this.inUnknownBranch && constVal !== undefined) {
+        this.constEnv.set(lhs, constVal);
+      } else {
+        this.constEnv.delete(lhs);
+      }
       if (finalPass) this.checkSinks(rhs, line);
       const t = this.exprTaint(rhs, line);
       if (t.size) {
         const existing = this.vars.get(lhs);
-        const merged = existing ? new Map(existing) : emptyTaint();
+        const merged = isCompound && existing ? new Map(existing) : !this.inUnknownBranch ? emptyTaint() : existing ? new Map(existing) : emptyTaint();
         mergeTaint(merged, withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
         this.vars.set(lhs, merged);
-      } else if (/^\s*[^+\-*/%|&]?=/.test(text.slice(lhs.length)) || true) {
-        // plain reassignment with an untainted value clears taint (strong update); augmented assignment does not.
-        if (!/^(?:[\w<>\[\],.?]+\s+)?[A-Za-z_$][\w$]*\s*[+\-*/%|&]=/.test(text)) this.vars.delete(lhs);
+      } else {
+        // Plain unconditional reassignment with an untainted value clears taint (strong update).
+        if (!isCompound && !this.inUnknownBranch) {
+          this.vars.delete(lhs);
+        }
       }
       return;
+    }
+
+    // Track exact container mutations (`map.put(k, v)`, `list.add(v)`, `list.add(i, v)`, `list.remove(i)`)
+    const putM = text.match(/^([A-Za-z_$][\w$]*)\.put\s*\((.+)\)$/);
+    if (putM) {
+      const args = splitTopLevel(putM[2]);
+      if (args.length >= 2) {
+        const kv = evalConstExpr(args[0], this.constEnv);
+        const key = kv !== undefined ? String(kv) : args[0].trim().replace(/^["']|["']$/g, "");
+        const vt = this.exprTaint(args[1], line);
+        const mapStore = this.varMaps.get(putM[1]) || new Map<string, Taint>();
+        this.varMaps.set(putM[1], mapStore);
+        mapStore.set(key, vt);
+      }
+    }
+    const listAddM = text.match(/^([A-Za-z_$][\w$]*)\.add\s*\((.+)\)$/);
+    if (listAddM) {
+      const args = splitTopLevel(listAddM[2]);
+      const listStore = this.varLists.get(listAddM[1]) || [];
+      this.varLists.set(listAddM[1], listStore);
+      if (args.length === 1) {
+        listStore.push(this.exprTaint(args[0], line));
+      } else if (args.length >= 2) {
+        const idxVal = evalConstExpr(args[0], this.constEnv);
+        const vt = this.exprTaint(args[1], line);
+        if (typeof idxVal === "number" && idxVal >= 0 && idxVal <= listStore.length) {
+          listStore.splice(Math.trunc(idxVal), 0, vt);
+        } else {
+          listStore.push(vt);
+        }
+      }
+    }
+    const listRemM = text.match(/^([A-Za-z_$][\w$]*)\.remove\s*\(([^)]+)\)$/);
+    if (listRemM) {
+      const listStore = this.varLists.get(listRemM[1]);
+      const idxVal = evalConstExpr(listRemM[2], this.constEnv);
+      if (listStore && typeof idxVal === "number" && idxVal >= 0 && idxVal < listStore.length) {
+        listStore.splice(Math.trunc(idxVal), 1);
+      }
     }
 
     // bare expression statement / call
@@ -1113,6 +1701,23 @@ class FunctionAnalyzer {
       }
     }
   }
+}
+
+function countBraceDelta(stmt: string): number {
+  let d = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < stmt.length; i++) {
+    const ch = stmt[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "{") d++;
+    else if (ch === "}") d--;
+  }
+  return d;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1491,6 +2096,7 @@ export const ENGINE_SUPPORTED_CWES = new Set([
   "CWE-89",
   "CWE-78",
   "CWE-79",
+  "CWE-501",
   "CWE-502",
   "CWE-611",
   "CWE-90",

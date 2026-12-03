@@ -3,6 +3,7 @@ import { SAST_400_PLUGINS, SAST_400_CATEGORIES } from "@/lib/sast-400-plugins";
 import { detectAvailableWorkerToolchains } from "@/lib/server-worker-runner";
 import { createAndStartScanJob } from "@/lib/scan-job-store";
 import { getCapabilityMatrixSummary } from "@/lib/capability-matrix";
+import { evaluateScanIntegrity, buildScanContract } from "@/lib/scan-integrity-gate";
 import {
   normalizeExecutionCategory,
   runScanAssessmentPipeline,
@@ -145,9 +146,24 @@ export async function POST(req: NextRequest) {
 
     const result = await runScanAssessmentPipeline(effectiveRequest);
     const statusCode = result.completionStatus === "NOT_AUTHORIZED" ? 403 : 200;
+    // Fail-closed integrity gate (XT-631): bind findings to verified acquired source and expose the verdict,
+    // quarantine list and canonical scan contract to every API consumer (TrePath, Noctis, scripts).
+    const integrity = evaluateScanIntegrity({
+      repoUrl: result.repoUrl,
+      scanMode: "github-live",
+      sastFindings: result.findings,
+      executionLedger: result.executionLedger,
+      completionStatus: result.completionStatus,
+    });
+    const { acceptedFindings, ...integritySummary } = integrity;
     return NextResponse.json(
       {
         ...result,
+        scanIntegrity: {
+          ...integritySummary,
+          acceptedFindingIds: acceptedFindings.map((f) => f.id),
+          contract: buildScanContract(integrity),
+        },
         capabilityMatrix: getCapabilityMatrixSummary(),
       },
       { status: statusCode }

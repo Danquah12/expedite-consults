@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { loadActiveScanSession } from "@/lib/live-sast-scanner";
+import { evaluateScanIntegrity } from "@/lib/scan-integrity-gate";
 
 export function openAskNoctisPopup(initialQuestion?: string) {
   if (typeof window !== "undefined") {
@@ -56,7 +57,7 @@ export function DeveloperAssistAgent() {
   const [loading, setLoading] = useState(false);
   const [assetsSummary, setAssetsSummary] = useState({
     plugins: 401,
-    findings: 27,
+    findings: 0,
     benchmarks: 58,
     modules: 12,
   });
@@ -96,8 +97,10 @@ export function DeveloperAssistAgent() {
               const activeSession = loadActiveScanSession();
               if (activeSession) {
                 scanRepoName = activeSession.repoUrl;
-                if (Array.isArray(activeSession.sastFindings) && activeSession.sastFindings.length > 0) {
-                  findings = activeSession.sastFindings.slice(0, 35);
+                // Only gate-accepted (source-verified) findings are ever shared with Noctis.
+                const accepted = evaluateScanIntegrity(activeSession).acceptedFindings;
+                if (accepted.length > 0) {
+                  findings = accepted.slice(0, 35);
                 }
               }
             }

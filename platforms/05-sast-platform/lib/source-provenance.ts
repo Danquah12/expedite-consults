@@ -3,7 +3,13 @@
  * repository, and that the snippet's syntax / APIs belong to the file's language.
  * Self-contained (no imports) so it can be unit-tested directly.
  */
-export type ProvenanceStatus = "VERIFIED" | "LINE_MISMATCH" | "FILE_NOT_FOUND" | "LANGUAGE_MISMATCH";
+export type ProvenanceStatus =
+  | "VERIFIED"
+  | "LINE_MISMATCH"
+  | "FILE_NOT_FOUND"
+  | "LANGUAGE_MISMATCH"
+  /** No validation was ever recorded for this finding. Never promoted to VERIFIED implicitly. */
+  | "UNVERIFIED_NO_PROVENANCE";
 
 export interface ProvenanceResult {
   status: ProvenanceStatus;

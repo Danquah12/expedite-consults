@@ -188,18 +188,26 @@ function buildLocalSastAnswer(
   clientFindings?: ClientFindingSummary[]
 ): string {
   const q = question.toLowerCase().trim();
+  // Fail-closed (XT-631-01): the bundled fixture corpus is NEVER presented as the user's scan findings.
+  // Only findings the client sends (already gate-accepted) are treated as "current scan" findings.
   const activeFindings: ClientFindingSummary[] =
-    Array.isArray(clientFindings) && clientFindings.length > 0 ? clientFindings : FINDINGS;
+    Array.isArray(clientFindings) && clientFindings.length > 0 ? clientFindings : [];
 
   // 1. Direct match on Finding ID (e.g., F-001 .. F-027)
   const findingIdMatch = question.match(/\b(F-0\d{2})\b/i);
   if (findingIdMatch) {
     const targetId = findingIdMatch[1].toUpperCase();
-    const found =
-      activeFindings.find((f) => String(f.id).toUpperCase() === targetId) ||
-      FINDINGS.find((f) => f.id.toUpperCase() === targetId);
-    if (found) {
-      return formatFindingDossier(found);
+    const inScan = activeFindings.find((f) => String(f.id).toUpperCase() === targetId);
+    if (inScan) {
+      return formatFindingDossier(inScan);
+    }
+    const fixture = FINDINGS.find((f) => f.id.toUpperCase() === targetId);
+    if (fixture) {
+      return [
+        "> **REFERENCE FIXTURE ENTRY** — this finding belongs to the bundled demonstration corpus and was **not** produced by your scan. Do not treat it as an assessment result.",
+        "",
+        formatFindingDossier(fixture),
+      ].join("\n");
     }
   }
 
@@ -262,6 +270,15 @@ function buildLocalSastAnswer(
       q
     )
   ) {
+    if (activeFindings.length === 0) {
+      return [
+        `### Noctis Live SAST Scan Intelligence${scanRepoName ? ` — \`${scanRepoName}\`` : ""}`,
+        "- **Verified findings in the current scan workspace:** **0** (none supplied).",
+        "- Either no scan has been run, the scan produced no source-verified findings, or the scan integrity gate quarantined/blocked its results.",
+        "- Noctis never substitutes the bundled demonstration corpus for scan results and holds no proof-promotion authority.",
+        "\nRun a scan from `/scan`, then open `/reports` to see the integrity-gate verdict and any quarantined candidates.",
+      ].join("\n");
+    }
     const critCount = activeFindings.filter((f) => String(f.severity).toLowerCase() === "critical").length;
     const highCount = activeFindings.filter((f) => String(f.severity).toLowerCase() === "high").length;
     const medCount = activeFindings.filter((f) => String(f.severity).toLowerCase() === "medium").length;
@@ -291,7 +308,7 @@ function buildLocalSastAnswer(
     const repoList = SAST_REPO_FILES.map((f) => `- \`${f.path}\` — ${f.role}`).join("\n");
     return [
       `### Noctis — Complete XTRIKE SAST Platform Apps, Modules & Assets`,
-      `All **${SAST_PLATFORM_APPS_AND_MODULES.length} SAST Platform Modules**, **${SAST_400_PLUGINS.length} Detection Plugins**, **${FINDINGS.length} Built-in Findings**, and **${BENCHMARK_32_REPOS.length} Benchmark Repositories** are synced directly with Noctis:`,
+      `All **${SAST_PLATFORM_APPS_AND_MODULES.length} SAST Platform Modules**, **${SAST_400_PLUGINS.length} Detection Plugins**, **${FINDINGS.length} Built-in Reference-Fixture Findings (demonstration corpus — not scan results)**, and **${BENCHMARK_32_REPOS.length} Benchmark Repositories** are synced directly with Noctis:`,
       `\n#### 1. SAST Platform Applications & Workspaces\n${appList}`,
       `\n#### 2. Core SAST Repository Architecture Indexed in Noctis\n${repoList}`,
     ].join("\n");
@@ -336,7 +353,7 @@ function buildLocalSastAnswer(
       .join("\n");
     return [
       `### Noctis Audit Intelligence — XTRIKE SAST Desk Security Assessment Review & 10-Gate Verification`,
-      `- **Release Gate Status:** \`BLOCKED\` (${FINDINGS.length} Total Findings · 2 Critical · 5 High · 18 Medium · 2 Low · 0 Runtime-Reproduced in \`STATIC_ONLY\` mode)`,
+      `- **Reference-Fixture Catalog Status (NOT your scan; no release decision):** \`BLOCKED\` (${FINDINGS.length} Total Findings · 2 Critical · 5 High · 18 Medium · 2 Low · 0 Runtime-Reproduced in \`STATIC_ONLY\` mode)`,
       `- **FIRST.org CVSS v3.1 Vector-to-Score Parity (\`AT-CVSS-01\`):** \`27/27\` exact matches (\`0.0\` delta between vector equation and displayed score/severity)`,
       `- **Reproducible Composite Risk Worksheet:** Composite Index **\`${worksheet.compositeRiskScore}/100\`** (Raw Weighted Sum \`${worksheet.rawWeightedSum}\` / Ceiling \`${worksheet.normalizationCeiling}\`) · Calibrated 4-Engine Concordance Confidence **\`${worksheet.calibratedConfidencePercent}%\`** (\`XTRIKE XQL ${worksheet.engineConcordance.xql}%\`, \`XTRIKE DeepFlow ${worksheet.engineConcordance.deepFlow}%\`, \`XTRIKE StructSCA ${worksheet.engineConcordance.structSca}%\`, \`XTRIKE AST-Query ${worksheet.engineConcordance.astQuery}%\`)`,
       `- **7-State Typed Proof Model Distribution (\`AT-PROOF-06\`):** \`DATAFLOW_CONFIRMED: 5\` (\`F-001, F-002, F-004, F-009, F-011\`) · \`GUARD_ANALYZED: 14\` (\`F-003, F-005, F-006, F-008, F-012..F-015, F-018, F-020, F-021, F-023, F-025, F-027\`) · \`PATH_FEASIBLE: 1\` (\`F-026\`) · \`DETECTED_STATIC: 2\` (\`F-010, F-017\`) · \`NEEDS_MANUAL_VALIDATION: 5\` (\`F-007, F-016, F-019, F-022, F-024\`) · \`RUNTIME_REPRODUCED: 0\``,
@@ -469,8 +486,8 @@ export async function POST(request: Request) {
           context: `XTRIKE SAST Platform In-App Noctis Pop-up. Active scan repository: ${
             body.scanRepoName || "Workspace Default"
           }. Synced Assets: 401 Plugins (PLG-001..PLG-401), ${
-            Array.isArray(body.findings) ? body.findings.length : FINDINGS.length
-          } Findings, ${BENCHMARK_32_REPOS.length} Benchmark Repos, ${
+            Array.isArray(body.findings) ? body.findings.length : 0
+          } Verified Scan Findings, ${BENCHMARK_32_REPOS.length} Benchmark Repos, ${
             SAST_PLATFORM_APPS_AND_MODULES.length
           } Platform Modules. Exact SAST Repository Match: ${localSastSynthesis.slice(0, 2200)}`,
         }),
@@ -506,7 +523,7 @@ export async function POST(request: Request) {
             },
             assetsSynced: {
               plugins: SAST_400_PLUGINS.length,
-              findings: Array.isArray(body.findings) ? body.findings.length : FINDINGS.length,
+              findings: Array.isArray(body.findings) ? body.findings.length : 0,
               benchmarks: BENCHMARK_32_REPOS.length,
               modules: SAST_PLATFORM_APPS_AND_MODULES.length,
             },
@@ -531,7 +548,7 @@ export async function POST(request: Request) {
       },
       assetsSynced: {
         plugins: SAST_400_PLUGINS.length,
-        findings: Array.isArray(body.findings) ? body.findings.length : FINDINGS.length,
+        findings: Array.isArray(body.findings) ? body.findings.length : 0,
         benchmarks: BENCHMARK_32_REPOS.length,
         modules: SAST_PLATFORM_APPS_AND_MODULES.length,
       },

@@ -283,6 +283,11 @@ export function evaluateAssessmentCompletionGate(input: {
   if (input.treeTruncated) {
     failures.push("GitHub repository tree response was truncated without full recursive subtree resolution.");
   }
+  if (input.executionCategory !== "RAPID_SECURITY_SCAN" && input.filesAcquired < input.totalEligibleFiles) {
+    failures.push(
+      `Incomplete source acquisition: acquired ${input.filesAcquired}/${input.totalEligibleFiles} eligible file(s).`
+    );
+  }
   if (input.filesSkippedDueToCapOrBudget > 0) {
     failures.push(
       `${input.filesSkippedDueToCapOrBudget} eligible source file(s) skipped due to cap or HTTP execution budget (acquired ${input.filesAcquired}/${input.totalEligibleFiles}).`

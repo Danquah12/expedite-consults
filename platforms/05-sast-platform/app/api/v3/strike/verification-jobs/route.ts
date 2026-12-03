@@ -92,14 +92,32 @@ export async function POST(req: Request) {
       });
     }
 
+    // XT-631-01: never fall back to an arbitrary fixture finding (previously FINDINGS[0]) for an unknown id.
     const matchedFinding =
-      body.finding ||
-      FINDINGS.find((f) => f.id === jobRequest.finding_id) ||
-      FINDINGS[0];
+      body.finding || FINDINGS.find((f) => f.id === jobRequest.finding_id);
+    if (!matchedFinding) {
+      return NextResponse.json(
+        {
+          job_id: jobId,
+          assessment_id: jobRequest.assessment_id,
+          finding_id: jobRequest.finding_id,
+          authorization_status: "AUTHORIZED",
+          verdict: "FINDING_NOT_FOUND",
+          remediation_certified_by_runtime: false,
+          worker_events: [],
+          stage_summary: summarizeWorkerEventsByStage([]),
+          policy_checks: policyChecks,
+          audit_note:
+            "No finding object supplied and finding_id does not match any known finding; no verification was executed and nothing is certified.",
+          executed_at: executedAt,
+        },
+        { status: 404 }
+      );
+    }
     const commitSha =
       body.commit_sha ||
       matchedFinding.evidenceRecord?.repositoryCommitSha ||
-      "9f4c2a1b8e7d0312a4f5c6d7a1b2c3d4e5f60718";
+      "UNVERIFIED_COMMIT_NOT_SUPPLIED";
 
     const workerEvents = runRealVerificationWorkerForFinding({
       finding: matchedFinding,

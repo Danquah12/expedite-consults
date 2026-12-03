@@ -1501,8 +1501,12 @@ return res.redirect(302, safePath);`,
       verificationMode: "7-Stage Manifest -> Lockfile -> Advisory -> AST Reachability Pipeline",
       telemetrySignature: "Correlates declared semver range, resolved lockfile version, and AST symbol call sites.",
     },
-    remediationCode: `// ✅ REMEDIATED (Pin patched version in package.json and regenerate lockfile)
-// Run: npm install --save-exact <package>@<patched-version> && npm audit --omit=dev`,
+    remediationCode: `// ✅ REMEDIATED (Pin the patched release in the ecosystem's dependency manifest and regenerate its lock/resolution data)
+// npm:    npm install --save-exact <package>@<patched-version> && npm audit --omit=dev
+// Maven:  set <version> (or <dependencyManagement>) to <patched-version> in pom.xml && mvn dependency:tree && mvn test
+// Gradle: raise the version constraint to <patched-version> && ./gradlew dependencies --write-locks && ./gradlew test
+// Python: pin <package>==<patched-version> && pip-audit
+// Go:     go get <module>@<patched-version> && go mod tidy && govulncheck ./...`,
     remediationExplanation: "Upgrade the dependency to the minimum non-vulnerable patched release, commit the updated lockfile, and verify AST symbol compatibility.",
   },
 };
@@ -2620,8 +2624,9 @@ export function consolidateAdjacentRootCauseFindings(
               detail: `${f.file} is an architectural candidate hypothesis template and is not present in the scanned source tree.`,
             }
           : {
-              status: "VERIFIED",
-              detail: `Verified against scanned source file ${f.file}:${f.line}.`,
+              // XT-631-04: a finding with no recorded validation must NEVER be auto-labelled VERIFIED.
+              status: "UNVERIFIED_NO_PROVENANCE",
+              detail: `No source-provenance validation was recorded for ${f.file}:${f.line}; finding is not bound to acquired source bytes.`,
             }),
       interprocedural:
         !isSyntheticReEnum &&

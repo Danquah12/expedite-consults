@@ -1,4 +1,5 @@
 import type { SASTFinding } from "@/types/sast";
+import { classifyCryptoPurpose, buildJavaWeakDigestPatch } from "@/lib/crypto-purpose";
 import { analyzeInterprocedural } from "./interprocedural-engine";
 import {
   isRealExecutedWorkerEvent,
@@ -406,6 +407,27 @@ public static org.apache.http.conn.ssl.SSLConnectionSocketFactory getSSLFactory(
       };
     }
 
+    // XT-631-07: classify the cryptographic PURPOSE before choosing a template. MD5/SHA-1 over a password must
+    // become an adaptive one-way password hash — never reversible AES encryption.
+    if (cwe === "CWE-327" || cwe === "CWE-328") {
+      const purpose = classifyCryptoPurpose({
+        cwe,
+        title: f.title,
+        sink: f.sink,
+        source: f.source,
+        codeSnippet: snippet,
+        rootCause: f.rootCause,
+      });
+      const digestPatch = buildJavaWeakDigestPatch(
+        { cwe, title: f.title, sink: f.sink, source: f.source, codeSnippet: snippet, rootCause: f.rootCause, line: f.line },
+        purpose,
+        shortFile
+      );
+      if (digestPatch) {
+        return { platform: "Java", ...digestPatch };
+      }
+    }
+
     if (cwe === "CWE-327") {
       return {
         platform: "Java",
@@ -425,10 +447,19 @@ public static org.apache.http.conn.ssl.SSLConnectionSocketFactory getSSLFactory(
     }
 
     if (cwe === "CWE-502") {
+      // XT-631-15/16: allowlist the type the VULNERABLE method actually deserializes (cast target / declared
+      // return type) — never a hardcoded demo class — and keep the ObjectInputFilter limits in ONE place so the
+      // patch and its regression test cannot disagree.
+      const castType = snippet.match(/\(\s*([A-Z][\w.]*)\s*\)\s*\w+\s*\.\s*readObject\s*\(/)?.[1];
+      const allowedType = castType || "REPLACE_WITH_EXPECTED_DTO_CLASS";
+      const MAX_DEPTH = 2;
+      const MAX_ARRAY = 32;
+      const filterSpec = `maxdepth=${MAX_DEPTH};maxarray=${MAX_ARRAY};${allowedType};!*`;
+      const assignTarget = castType ? `${castType} obj = (${castType}) ois.readObject();` : "Object obj = ois.readObject();";
       return {
         platform: "Java",
-        explanation: `Enforce a strict JEP 290 ObjectInputFilter class allowlist on ObjectInputStream in ${shortFile}:${f.line} before invoking readObject().`,
-        code: `// ❌ VULNERABLE (${shortFile}:${f.line} — Unfiltered ObjectInputStream.readObject() — CWE-502)\n// ${f.sink || "Object obj = ois.readObject();"}\n\n// ✅ REMEDIATED (Context-Exact ${shortFile}:${f.line} Patch — JEP 290 ObjectInputFilter Class Allowlist)\njava.io.ObjectInputFilter filter_${f.line} = java.io.ObjectInputFilter.Config.createFilter(\n    "maxdepth=2;maxarray=100;org.owasp.benchmark.dto.SafeAccountDto;!*"\n);\nois.setObjectInputFilter(filter_${f.line});\nObject obj = ois.readObject();`,
+        explanation: `Enforce a strict JEP 290 ObjectInputFilter class allowlist (${castType ? `type '${allowedType}' taken from the original cast` : "expected DTO class must be set explicitly — it could not be derived from the source"}; maxdepth=${MAX_DEPTH}, maxarray=${MAX_ARRAY}) on ObjectInputStream in ${shortFile}:${f.line} before invoking readObject(). Prefer replacing native Java serialization with schema-bound JSON where the wire contract allows.`,
+        code: `// ❌ VULNERABLE (${shortFile}:${f.line} — Unfiltered ObjectInputStream.readObject() — CWE-502)\n// ${f.sink || "Object obj = ois.readObject();"}\n\n// ✅ REMEDIATED (Context-Exact ${shortFile}:${f.line} Patch — JEP 290 ObjectInputFilter Class Allowlist)\njava.io.ObjectInputFilter filter_${f.line} = java.io.ObjectInputFilter.Config.createFilter(\n    "${filterSpec}"\n);\nois.setObjectInputFilter(filter_${f.line});\n${assignTarget}`,
         symbolBindings: ["ois", `filter_${f.line}`, "ObjectInputFilter", "obj"],
       };
     }

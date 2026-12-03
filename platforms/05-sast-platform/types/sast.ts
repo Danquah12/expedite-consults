@@ -222,7 +222,13 @@ export type SASTFinding = {
    * SYNTHETIC_TEMPLATE = an illustrative hypothesis pattern that was NOT located in the repository.
    */
   sourceProvenance?: {
-    status: "VERIFIED" | "LINE_MISMATCH" | "FILE_NOT_FOUND" | "LANGUAGE_MISMATCH" | "SYNTHETIC_TEMPLATE";
+    status:
+      | "VERIFIED"
+      | "LINE_MISMATCH"
+      | "FILE_NOT_FOUND"
+      | "LANGUAGE_MISMATCH"
+      | "SYNTHETIC_TEMPLATE"
+      | "UNVERIFIED_NO_PROVENANCE";
     detail: string;
   };
 

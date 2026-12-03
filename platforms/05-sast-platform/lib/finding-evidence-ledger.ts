@@ -1,4 +1,5 @@
 import type { SASTFinding, CanonicalProofState, DeepExploitabilityDossier } from "@/types/sast";
+import { scaProtocolForManifest } from "@/lib/sca-verification";
 import {
   verifyRemediationPatch,
   type PatchVerificationResult,
@@ -122,7 +123,13 @@ export const XTRIKE_VERSION_MANIFEST = {
  */
 export interface CanonicalFindingRegistryEntry {
   finding_id: string;
-  source_provenance: "VERIFIED" | "LINE_MISMATCH" | "FILE_NOT_FOUND" | "LANGUAGE_MISMATCH" | "SYNTHETIC_TEMPLATE";
+  source_provenance:
+    | "VERIFIED"
+    | "LINE_MISMATCH"
+    | "FILE_NOT_FOUND"
+    | "LANGUAGE_MISMATCH"
+    | "SYNTHETIC_TEMPLATE"
+    | "UNVERIFIED_NO_PROVENANCE";
   dataflow_state: CanonicalProofState;
   guard_state: "DOMINATING_GUARD_PRESENT" | "GUARD_INSPECTED" | "NO_DOMINATING_GUARD";
   path_feasibility: "FEASIBLE" | "INFEASIBLE" | "GUARDED" | "NOT_ESTABLISHED";
@@ -1081,12 +1088,10 @@ export function buildFindingEvidenceRecord(
             candidateSource: `Dependency manifest declaration in ${f.file}:${f.line} (${(f.sink || f.title).trim()})`,
             propagationPathSummary: `1. Manifest (${f.file}:${f.line}) → 2. Lockfile Resolution → 3. Resolved Package → 4. Advisory Match → 5. Affected Version Range → 6. Call-Graph Reachability → 7. Patched Version Pin → 8. Upgrade Regression Test`,
             vulnerableSink: `Dependency manifest entry ${(f.sink || f.codeSnippet?.trim() || f.cwe).trim()} at ${f.file}:${f.line}`,
-            missingFunctionOrModuleRelationship: `Resolved transitive version in package-lock.json / yarn.lock and first-party import/call-site reachability of the vulnerable package export.`,
-            requiredVerificationProtocol: [
-              `1. Verify the resolved package version in package-lock.json / yarn.lock against the advisory's affected SemVer range.`,
-              `2. Inspect first-party import statements and call sites to verify whether the vulnerable package API is invoked with untrusted input.`,
-              `3. Pin the concrete patched SemVer release in ${f.file}, regenerate the lockfile, and execute npm audit --omit=dev + unit regression tests.`,
-            ],
+            missingFunctionOrModuleRelationship: `[${scaProtocolForManifest(f.file).ecosystem}] ${scaProtocolForManifest(f.file).resolutionNote}`,
+            requiredVerificationProtocol: scaProtocolForManifest(f.file).steps(
+              `the concrete patched release recorded in ${f.file}`
+            ),
             promotionGatePolicy:
               "STRICT_P0_SCA_GATE: Dependency advisory findings (CWE-1395) use the 8-stage SCA verification pipeline and are never promoted to first-party code-sink taint reproduction.",
           }

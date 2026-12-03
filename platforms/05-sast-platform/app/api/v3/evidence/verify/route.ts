@@ -17,6 +17,9 @@ export async function GET() {
   const canonicalRegistry = FINDINGS.map((f) => buildCanonicalFindingV53Record(f));
 
   return NextResponse.json({
+    dataSource: "REFERENCE_FIXTURE",
+    dataSourceNotice:
+      "GET verifies the bundled demonstration corpus only. It is NOT the result of any repository scan.",
     specVersion: "XTRIKE-SAST-DESK-v5.3.0",
     verification,
     fiveDimensionRisk: risk5D,
@@ -49,8 +52,20 @@ export async function POST(req: Request) {
     }
 
     const body = rawBody as { findings?: SASTFinding[] };
-    const targetFindings =
-      Array.isArray(body?.findings) && body.findings.length > 0 ? body.findings : FINDINGS;
+    // XT-631-01: never substitute the bundled fixture corpus for a caller's (empty) findings. A POST without
+    // findings is rejected; the labelled fixture is only available via GET.
+    if (!Array.isArray(body?.findings) || body.findings.length === 0) {
+      return NextResponse.json(
+        {
+          valid: false,
+          error: "NO_FINDINGS_SUPPLIED",
+          detail:
+            "POST body must contain a non-empty `findings` array or an exported evidence bundle. The bundled reference fixture is never used as a fallback.",
+        },
+        { status: 400 }
+      );
+    }
+    const targetFindings = body.findings;
 
     const verification = verifyAssessmentV53(targetFindings);
     const risk5D = computeV53FiveDimensionRisk(targetFindings);

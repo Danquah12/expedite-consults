@@ -78,6 +78,10 @@ export interface ScanAssessmentRequest {
   dastAuthorized?: boolean;
   dastAllowedHosts?: string[];
   dastMaxPages?: number;
+  dastActiveProbing?: boolean;
+  dastAuthCookie?: string;
+  dastBearerToken?: string;
+  dastAuthHeaders?: Record<string, string>;
   bypassCache?: boolean;
   maxWallClockMs?: number;
   cursorOffset?: number;
@@ -825,7 +829,14 @@ export async function runScanAssessmentPipeline(
   };
 
   scanOutput.findings.forEach((f, idx) => pushDeduped(f, scanOutput.validationFindings[idx]));
-  compilerAst.findings.forEach((f, idx) => pushDeduped(f, compilerAst.validationFindings[idx]));
+  // Bind every compiler-AST finding to the actual acquired bytes (AT-TRACE-02) before it can be reported.
+  const acquiredTextByPath = new Map(acquiredSourceFiles.map((sf) => [sf.path, sf.content] as const));
+  compilerAst.findings.forEach((f, idx) => {
+    if (!f.sourceProvenance) {
+      f.sourceProvenance = validateSourceProvenance(f, acquiredTextByPath.get(f.file));
+    }
+    pushDeduped(f, compilerAst.validationFindings[idx]);
+  });
   osvRes.vulns.forEach((f, idx) => pushDeduped(f, osvRes.validationFindings[idx]));
 
   const pass1Findings = Array.from(dedupPass1.values());
@@ -1007,6 +1018,15 @@ export async function runScanAssessmentPipeline(
       dastAuthorized: Boolean(request.dastAuthorized),
       allowedHosts: request.dastAllowedHosts,
       maxPages: request.dastMaxPages,
+      activeProbing: request.dastActiveProbing,
+      authContext:
+        request.dastAuthCookie || request.dastBearerToken || request.dastAuthHeaders
+          ? {
+              cookie: request.dastAuthCookie,
+              bearerToken: request.dastBearerToken,
+              headers: request.dastAuthHeaders,
+            }
+          : undefined,
     });
     dastStatus = dastRes.status;
     dastExecuted = dastRes.executed;

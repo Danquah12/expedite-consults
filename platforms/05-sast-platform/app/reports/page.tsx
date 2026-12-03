@@ -13,6 +13,8 @@ import {
   Building2,
 } from "lucide-react";
 import FINDINGS from "@/data/findings";
+import { evaluateScanIntegrity, type ScanIntegrityReport } from "@/lib/scan-integrity-gate";
+import ScanIntegrityBlockedPanel from "@/components/report/ScanIntegrityBlockedPanel";
 import {
   CANONICAL_VALIDATION_FINDINGS,
   type CanonicalValidationFinding,
@@ -144,8 +146,19 @@ function formatValidIsoUtcTimestamp(raw?: string): string {
   return "2026-10-26T11:00:00Z";
 }
 
-export default function ReportEnginePage() {
-  const [activeSession, setActiveSession] = useState<ActiveScanSession | null>(null);
+/**
+ * Report body. Receives ONLY gate-approved input: `integrity.acceptedFindings` are the sole findings that
+ * may feed risk, SARIF, dossiers or evidence bundles. It never falls back to the bundled fixture corpus
+ * unless the caller explicitly passed a REFERENCE_FIXTURE integrity report.
+ */
+function ReportEngineBody({
+  activeSession,
+  integrity,
+}: {
+  activeSession: ActiveScanSession | null;
+  integrity: ScanIntegrityReport;
+}) {
+  const isReferenceFixture = integrity.verdict === "REFERENCE_FIXTURE";
   const [template, setTemplate] = useState<ReportTemplate>("full_technical");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
 
@@ -169,25 +182,8 @@ export default function ReportEnginePage() {
   const [showLegacyMatrices, setShowLegacyMatrices] = useState(false);
 
   useEffect(() => {
-    const sync = () => {
-      const session = loadActiveScanSession();
-      setActiveSession(session);
-      setSeverityFilter("all");
-    };
-    const handleCleared = () => {
-      setActiveSession(null);
-      setSeverityFilter("all");
-    };
-    sync();
-    window.addEventListener("storage", sync);
-    window.addEventListener("xtrike-scan-updated", sync);
-    window.addEventListener("xtrike-scan-cleared", handleCleared);
-    return () => {
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("xtrike-scan-updated", sync);
-      window.removeEventListener("xtrike-scan-cleared", handleCleared);
-    };
-  }, []);
+    setSeverityFilter("all");
+  }, [activeSession]);
 
   const handleSelectTemplate = (next: ReportTemplate) => {
     setTemplate(next);
@@ -215,13 +211,12 @@ export default function ReportEnginePage() {
     }
   };
 
-  const rawValidationFindings: CanonicalValidationFinding[] = useMemo(
-    () =>
-      activeSession?.validationFindings?.length
-        ? activeSession.validationFindings
-        : CANONICAL_VALIDATION_FINDINGS,
-    [activeSession]
-  );
+  const rawValidationFindings: CanonicalValidationFinding[] = useMemo(() => {
+    if (isReferenceFixture) return CANONICAL_VALIDATION_FINDINGS;
+    // Only validation records belonging to gate-accepted findings; quarantined findings leave no residue.
+    const acceptedIds = new Set(integrity.acceptedFindings.map((f) => f.id));
+    return (activeSession?.validationFindings || []).filter((vf) => acceptedIds.has(vf.findingId));
+  }, [activeSession, integrity, isReferenceFixture]);
 
   const validationById = useMemo(() => {
     const map = new Map<string, CanonicalValidationFinding>();
@@ -229,7 +224,10 @@ export default function ReportEnginePage() {
     return map;
   }, [rawValidationFindings]);
 
-  const targetName = activeSession?.repoUrl || "xtrike-core/enterprise-banking-api";
+  // No demo-banking default: the target is always the repository that was actually scanned.
+  const targetName = isReferenceFixture
+    ? "REFERENCE_FIXTURE/not-a-repository-scan"
+    : activeSession?.repoUrl || "UNKNOWN_TARGET";
   const normalizedTargetSlug = targetName
     .trim()
     .replace(/^https?:\/\/github\.com\//i, "")
@@ -238,7 +236,15 @@ export default function ReportEnginePage() {
   const normalizedGitRemoteUrl = /^https?:\/\//i.test(targetName.trim())
     ? targetName.trim().replace(/\/+$/, "")
     : `https://github.com/${normalizedTargetSlug}`;
-  const commitSha = activeSession?.commitSha || "9f4c2a1b8e7d0312a4f5c6d7";
+  // Commit provenance: only an immutable ledger-verified 40-hex SHA is reported as verified. Any other value is
+  // flagged UNVERIFIED so a padded/derived placeholder can never masquerade as an upstream commit (XT-630-01).
+  const ledgerCommit =
+    activeSession?.executionLedger?.commitImmutable &&
+    /^[0-9a-f]{40}$/i.test(activeSession.executionLedger.repositoryCommitSha || "")
+      ? activeSession.executionLedger.repositoryCommitSha
+      : undefined;
+  const commitIsVerified = Boolean(ledgerCommit);
+  const commitSha = ledgerCommit || activeSession?.commitSha || (isReferenceFixture ? "9f4c2a1b8e7d0312a4f5c6d7" : "");
   const fullCommitSha = normalizeManifestCommitSha(commitSha);
   const scanCompletedTimestamp = formatValidIsoUtcTimestamp(
     activeSession?.completedAt || activeSession?.scannedAt
@@ -249,7 +255,8 @@ export default function ReportEnginePage() {
   const scanTimestamp = scanCompletedTimestamp;
 
   const rawFindings: SASTFinding[] = useMemo(() => {
-    const base = activeSession?.sastFindings?.length ? activeSession.sastFindings : FINDINGS;
+    // Gate-approved findings only. `FINDINGS` (fixture corpus) enters solely via the explicit REFERENCE_FIXTURE report.
+    const base = integrity.acceptedFindings;
     return base.map((f, idx) => {
       const lang = f.language || activeSession?.language || "Java";
       const languageMatched: SASTFinding = {
@@ -264,7 +271,7 @@ export default function ReportEnginePage() {
       };
       return synchronizeFindingWithEvidenceLedger(withDossier, fullCommitSha, targetName);
     });
-  }, [activeSession, validationById, fullCommitSha, targetName]);
+  }, [activeSession, integrity, validationById, fullCommitSha, targetName]);
 
   const pluginEvalById = useMemo(() => {
     const map = new Map<string, MultiStandardPluginEvaluation>();
@@ -692,7 +699,7 @@ export default function ReportEnginePage() {
         ];
       }),
       `---`,
-      `*Signed and attested by XTRIKE SAST Desk Printable Report Engine · SHA-256 of canonical findings ledger (JSON): ${ledgerDigest} · Integrity validator: ${integrityIssues.length === 0 && reconciliationReportV541.allReconciled ? `0 issues — REPORT VALID & 100% RECONCILED (${reconciliationReportV541.reconciledFindingsCount}/${reconciliationReportV541.totalFindings} findings verified across all 7 dimensions)` : `${integrityIssues.length} ISSUES — REPORT INVALID`}*`,
+      `*Signed and attested by XTRIKE SAST Desk Printable Report Engine · SHA-256 of canonical findings ledger (JSON): ${ledgerDigest} · Integrity validator: ${integrityIssues.length === 0 && reconciliationReportV541.allReconciled && integrity.verdict === "VALID" ? `0 issues — REPORT VALID & 100% RECONCILED (${reconciliationReportV541.reconciledFindingsCount}/${reconciliationReportV541.totalFindings} findings verified across all 7 dimensions)` : `${integrityIssues.length} ISSUES · GATE ${integrity.verdict} (${integrity.quarantined.length} QUARANTINED) — REPORT NOT VALID`}*`,
     ];
 
     const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
@@ -793,15 +800,16 @@ export default function ReportEnginePage() {
           "commit.json": {
             repositoryUrl: normalizedGitRemoteUrl,
             commitSha40: fullCommitSha,
-            acquisitionMode: (activeSession?.filesScanned || 0) > 2
-              ? "LIVE_GITHUB_GIT_TREE_ACQUISITION"
-              : "VERIFIED_BENCHMARK_CALIBRATION_SLICE",
+            commitProvenance: commitIsVerified ? "IMMUTABLE_COMMIT_VERIFIED_BY_ACQUISITION_LEDGER" : "UNVERIFIED_COMMIT_NOT_ESTABLISHED",
+            acquisitionMode: integrity.acquisitionMode,
           },
           "tree.json": {
-            totalFilesInAssessmentScope: Math.max(1, activeSession?.filesScanned || new Set(primaryRepoFindings.map((f) => f.file)).size),
-            filesScanned: Math.max(1, activeSession?.filesScanned || new Set(primaryRepoFindings.map((f) => f.file)).size),
-            filesSkipped: 0,
-            linesOfCodeAnalyzed: Math.max(1, activeSession?.linesScanned || primaryRepoFindings.length * 40),
+            // Taken verbatim from the execution ledger; never derived from the findings themselves.
+            totalEligibleFiles: integrity.execution.eligibleSourceFiles,
+            filesAcquired: integrity.execution.acquiredSourceFiles,
+            filesAnalyzed: integrity.execution.analyzedSourceFiles,
+            coveragePercent: integrity.execution.coveragePercent,
+            linesOfCodeAnalyzed: integrity.execution.linesAnalyzed,
           },
           "source-hashes.json": primaryRepoFindings.map((f) => ({
             file: f.file,
@@ -1052,6 +1060,25 @@ export default function ReportEnginePage() {
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--background)", paddingBottom: 80 }}>
+      {(isReferenceFixture || integrity.verdict !== "VALID") && (
+        <div
+          role="alert"
+          data-testid="scan-integrity-banner"
+          className="no-print"
+          style={{
+            background: isReferenceFixture ? "#fff7ed" : "#fef2f2",
+            borderBottom: `2px solid ${isReferenceFixture ? "#c2410c" : "#9e2a2b"}`,
+            color: isReferenceFixture ? "#7c2d12" : "#7f1d1d",
+            padding: "10px 20px",
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          {isReferenceFixture
+            ? "REFERENCE FIXTURE — bundled demonstration corpus. These findings are NOT the result of any repository scan and must not be used as an assessment."
+            : `GATE ${integrity.verdict}: ${integrity.releaseDecisionReason} Quarantined findings are excluded from risk, SARIF and release decisions. Release decision: ${integrity.releaseDecision}. Production risk: ${integrity.risk.productionRisk}.`}
+        </div>
+      )}
       {/* =====================================================================
        * INTERACTIVE REPORT STUDIO HEADER & CONTROLS (Hidden when printing)
        * ===================================================================== */}
@@ -2074,12 +2101,12 @@ export default function ReportEnginePage() {
                     gridColumn: "1 / -1",
                     padding: "12px 14px",
                     borderRadius: 10,
-                    background: reconciliationReportV541.allReconciled && integrityIssues.length === 0 ? "#f0fdf4" : "#fef2f2",
-                    border: `1.5px solid ${reconciliationReportV541.allReconciled && integrityIssues.length === 0 ? "#2d6a4f" : "#9e2a2b"}`,
+                    background: reconciliationReportV541.allReconciled && integrityIssues.length === 0 && integrity.verdict === "VALID" ? "#f0fdf4" : "#fef2f2",
+                    border: `1.5px solid ${reconciliationReportV541.allReconciled && integrityIssues.length === 0 && integrity.verdict === "VALID" ? "#2d6a4f" : "#9e2a2b"}`,
                   }}
                 >
                   <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", color: reconciliationReportV541.allReconciled && integrityIssues.length === 0 ? "#1b4332" : "#9e2a2b" }}>
+                    <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", color: reconciliationReportV541.allReconciled && integrityIssues.length === 0 && integrity.verdict === "VALID" ? "#1b4332" : "#9e2a2b" }}>
                       1.2B XTRIKE v5.4.1 Per-Finding 7-Dimension Independent Reconciliation Ledger ({reconciliationReportV541.version})
                     </div>
                     <span
@@ -2089,13 +2116,13 @@ export default function ReportEnginePage() {
                         fontSize: 10,
                         fontWeight: 800,
                         fontFamily: "monospace",
-                        background: reconciliationReportV541.allReconciled && integrityIssues.length === 0 ? "#1b4332" : "#9e2a2b",
+                        background: reconciliationReportV541.allReconciled && integrityIssues.length === 0 && integrity.verdict === "VALID" ? "#1b4332" : "#9e2a2b",
                         color: "#ffffff",
                       }}
                     >
-                      {reconciliationReportV541.allReconciled && integrityIssues.length === 0
+                      {reconciliationReportV541.allReconciled && integrityIssues.length === 0 && integrity.verdict === "VALID"
                         ? `RECONCILED (${reconciliationReportV541.reconciledFindingsCount}/${reconciliationReportV541.totalFindings} Findings · 0 Integrity Issues — REPORT VALID)`
-                        : `UNRECONCILED (${reconciliationReportV541.unreconciledFindingsCount + integrityIssues.length} Blocking Issue(s) — REPORT INVALID)`}
+                        : `UNRECONCILED (${reconciliationReportV541.unreconciledFindingsCount + integrityIssues.length + integrity.quarantined.length} Blocking Issue(s) · gate verdict ${integrity.verdict} — REPORT NOT VALID)`}
                     </span>
                   </div>
                   <div style={{ fontSize: 10.6, color: "#334155", marginBottom: 8 }}>
@@ -2862,7 +2889,7 @@ export default function ReportEnginePage() {
                               P0-01 &amp; P0-02 — Repository Acquisition, Git Verification &amp; Coverage Accounting (XTRIKE-AUDIT-001)
                             </div>
                             <div style={{ fontFamily: "monospace", fontSize: 9.1, color: "#334155", lineHeight: 1.45 }}>
-                              <div><strong>Acquisition Mode:</strong> {(activeSession?.filesScanned || 0) > 4 ? "LIVE_GITHUB_GIT_TREE_AND_BENCHMARK_SLICE_ACQUISITION" : "VERIFIED_BENCHMARK_CALIBRATION_SLICE (Deterministic Repository Seed Corpus)"}</div>
+                              <div><strong>Acquisition Mode:</strong> {integrity.acquisitionMode} ({integrity.execution.acquiredSourceFiles}/{integrity.execution.eligibleSourceFiles} eligible files acquired · {integrity.execution.coveragePercent}% coverage · commit {commitIsVerified ? "verified immutable" : "UNVERIFIED"})</div>
                               <div><strong>$ git remote -v:</strong> origin {normalizedGitRemoteUrl} (fetch)</div>
                               <div><strong>$ git rev-parse HEAD:</strong> {fullCommitSha}</div>
                               <div><strong>$ git status --porcelain:</strong> clean working tree (0 uncommitted diffs)</div>
@@ -5098,7 +5125,7 @@ export default function ReportEnginePage() {
                   LEDGER-SHA256 (canonical findings JSON, UTF-8): {ledgerDigest}
                 </span>
                 <span>
-                  INTEGRITY VALIDATOR: {integrityIssues.length === 0 && reconciliationReportV541.allReconciled ? `0 issues — REPORT VALID & 100% RECONCILED (${reconciliationReportV541.reconciledFindingsCount}/${reconciliationReportV541.totalFindings} findings verified across all 7 dimensions)` : `${integrityIssues.length} issues — REPORT INVALID`} &middot;{" "}
+                  INTEGRITY VALIDATOR: {integrityIssues.length === 0 && reconciliationReportV541.allReconciled && integrity.verdict === "VALID" ? `0 issues — REPORT VALID & 100% RECONCILED (${reconciliationReportV541.reconciledFindingsCount}/${reconciliationReportV541.totalFindings} findings verified across all 7 dimensions)` : `${integrityIssues.length} issues · gate verdict ${integrity.verdict} (${integrity.quarantined.length} quarantined) — REPORT NOT VALID`} &middot;{" "}
                   {controlledVerifiedPrimaryCount > 0
                     ? `CONTROLLED_VERIFICATION_STAGE · ${controlledVerifiedPrimaryCount}/${riskWorksheet.primaryFindingsCount} primary patches compiled, reproduced & verified`
                     : "STATIC_ONLY · no patch compiled or executed"}
@@ -5118,5 +5145,56 @@ export default function ReportEnginePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Fail-closed entry point. The report body is rendered ONLY when the scan integrity gate approves the active
+ * scan session. A failed acquisition, a zero-file ledger or unverifiable findings produce a blocked notice —
+ * never a risk score, never a fixture corpus (XT-631-01..04, XT-631-25).
+ */
+export default function ReportEnginePage() {
+  const [activeSession, setActiveSession] = useState<ActiveScanSession | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [fixtureMode, setFixtureMode] = useState(false);
+
+  useEffect(() => {
+    const sync = () => {
+      setActiveSession(loadActiveScanSession());
+      setLoaded(true);
+    };
+    const handleCleared = () => {
+      setActiveSession(null);
+      setFixtureMode(false);
+      setLoaded(true);
+    };
+    sync();
+    window.addEventListener("storage", sync);
+    window.addEventListener("xtrike-scan-updated", sync);
+    window.addEventListener("xtrike-scan-cleared", handleCleared);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("xtrike-scan-updated", sync);
+      window.removeEventListener("xtrike-scan-cleared", handleCleared);
+    };
+  }, []);
+
+  const integrity = useMemo(
+    () => evaluateScanIntegrity(activeSession, { referenceFixtureMode: fixtureMode }),
+    [activeSession, fixtureMode]
+  );
+
+  if (!loaded) {
+    return <div style={{ padding: 40, fontFamily: "system-ui, sans-serif" }}>Loading scan session…</div>;
+  }
+  if (integrity.blocked) {
+    return <ScanIntegrityBlockedPanel integrity={integrity} onLoadReferenceFixture={() => setFixtureMode(true)} />;
+  }
+  return (
+    <ReportEngineBody
+      key={`${integrity.verdict}:${activeSession?.sessionId ?? "fixture"}`}
+      activeSession={fixtureMode ? null : activeSession}
+      integrity={integrity}
+    />
   );
 }

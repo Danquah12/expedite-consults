@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import FindingsFilter from "@/components/dashboard/FindingsFilter";
@@ -8,6 +8,7 @@ import FindingsGrid from "@/components/dashboard/FindingsGrid";
 import RiskTrendChart from "@/components/dashboard/RiskTrendChart";
 import RiskGauge from "@/components/dashboard/RiskGauge";
 import FINDINGS from "@/data/findings";
+import { evaluateScanIntegrity } from "@/lib/scan-integrity-gate";
 import { calculateRiskScore, severityCounts, averageConfidence } from "@/lib/risk";
 import {
   loadActiveScanSession,
@@ -283,10 +284,15 @@ export default function DashboardContent() {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  const activeFindingsSource =
-    activeSession && !useBenchmarkDataset
-      ? activeSession.sastFindings
-      : FINDINGS;
+  // Fail-closed source selection: a real scan session ONLY ever shows gate-accepted findings. The bundled
+  // fixture corpus is shown solely when there is no session or the user explicitly toggles it, and is labelled.
+  const showingFixture = !activeSession || useBenchmarkDataset;
+  const integrity = useMemo(
+    () => evaluateScanIntegrity(activeSession, { referenceFixtureMode: showingFixture }),
+    [activeSession, showingFixture]
+  );
+  const riskNotAssessed = integrity.risk.status === "NOT_ASSESSED" && !showingFixture;
+  const activeFindingsSource = integrity.acceptedFindings;
 
   const activeLedger = !useBenchmarkDataset ? activeSession?.executionLedger : undefined;
   const computedGates = activeSession && !useBenchmarkDataset
@@ -599,6 +605,27 @@ export default function DashboardContent() {
         </div>
       )}
 
+      {(showingFixture || integrity.verdict !== "VALID") && (
+        <div
+          role="alert"
+          data-testid="dashboard-integrity-banner"
+          style={{
+            marginBottom: 14,
+            padding: "10px 14px",
+            borderRadius: 10,
+            fontSize: 12,
+            fontWeight: 700,
+            border: `1.5px solid ${showingFixture ? "#c2410c" : "#9e2a2b"}`,
+            background: showingFixture ? "#fff7ed" : "#fef2f2",
+            color: showingFixture ? "#7c2d12" : "#7f1d1d",
+          }}
+        >
+          {showingFixture
+            ? "REFERENCE FIXTURE — bundled demonstration corpus, NOT a repository scan result. Run a scan from /scan for a real assessment."
+            : `SCAN INTEGRITY GATE ${integrity.verdict}: ${integrity.releaseDecisionReason} (${integrity.quarantined.length} finding(s) quarantined; production risk ${integrity.risk.productionRisk}; release ${integrity.releaseDecision}).`}
+        </div>
+      )}
+
       {/* 2. Unified Executive KPI Strip (5 Organized Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5" style={{ marginBottom: 20 }}>
         {/* Card 1: Composite Risk Score */}
@@ -622,13 +649,19 @@ export default function DashboardContent() {
             <Info className="w-3.5 h-3.5" style={{ color: "var(--muted)" }} />
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-            <span style={{ fontSize: 30, fontWeight: 800, color: riskScore >= 75 ? "var(--critical)" : "var(--high)" }}>
-              {riskScore}
+            <span style={{ fontSize: 30, fontWeight: 800, color: riskNotAssessed ? "var(--muted)" : riskScore >= 75 ? "var(--critical)" : "var(--high)" }}>
+              {riskNotAssessed ? "N/A" : riskScore}
             </span>
-            <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>/ 100</span>
+            <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>
+              {riskNotAssessed ? "NOT ASSESSED" : "/ 100"}
+            </span>
           </div>
           <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 6 }}>
-            Target SLA: <span style={{ color: "var(--foreground)" }}>&lt; 25.0</span>
+            {riskNotAssessed ? (
+              <span data-testid="risk-not-assessed">{integrity.verdict} — no reliable score</span>
+            ) : (
+              <>Target SLA: <span style={{ color: "var(--foreground)" }}>&lt; 25.0</span></>
+            )}
           </div>
         </div>
 

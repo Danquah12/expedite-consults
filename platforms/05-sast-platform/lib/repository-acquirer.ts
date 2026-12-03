@@ -730,6 +730,8 @@ export async function acquireGitHubRepositoryFull(params: {
     ghHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   }
 
+  let effectiveOwner = owner;
+  let effectiveRepo = repo;
   let resolvedBranch = branch || "main";
   let resolvedCommit = requestedCommitSha && /^[0-9a-f]{40}$/i.test(requestedCommitSha)
     ? requestedCommitSha.toLowerCase()
@@ -737,10 +739,24 @@ export async function acquireGitHubRepositoryFull(params: {
   let commitImmutable = Boolean(resolvedCommit);
 
   // Use both GitHub REST API AND rate-limit-free git-upload-pack smart HTTP discovery
-  const [metaRes, smartHead] = await Promise.all([
+  const [metaRes, smartHeadInitial] = await Promise.all([
     fetchJsonWithRetries(`https://api.github.com/repos/${owner}/${repo}`, ghHeaders, 7000, 2, counters),
     resolvedCommit ? Promise.resolve({ ok: false, commitSha: "", defaultBranch: "" }) : resolveGitHeadSmartHttp(owner, repo, counters),
   ]);
+
+  if (metaRes.ok && typeof metaRes.data?.full_name === "string" && metaRes.data.full_name.includes("/")) {
+    const [canonOwner, canonRepo] = metaRes.data.full_name.split("/");
+    if (canonOwner && canonRepo && (canonOwner !== owner || canonRepo !== repo)) {
+      effectiveOwner = canonOwner;
+      effectiveRepo = canonRepo;
+      logs.push(`[GIT-REDIR] Canonicalized repository ${owner}/${repo} -> ${effectiveOwner}/${effectiveRepo}`);
+    }
+  }
+
+  const smartHead =
+    !smartHeadInitial.ok && (effectiveOwner !== owner || effectiveRepo !== repo) && !resolvedCommit
+      ? await resolveGitHeadSmartHttp(effectiveOwner, effectiveRepo, counters)
+      : smartHeadInitial;
 
   if (metaRes.ok && metaRes.data?.default_branch && (!branch || branch === "main")) {
     resolvedBranch = metaRes.data.default_branch;
@@ -756,7 +772,7 @@ export async function acquireGitHubRepositoryFull(params: {
 
   if (!resolvedCommit) {
     const commitRes = await fetchJsonWithRetries(
-      `https://api.github.com/repos/${owner}/${repo}/commits/${encodeURIComponent(resolvedBranch)}`,
+      `https://api.github.com/repos/${effectiveOwner}/${effectiveRepo}/commits/${encodeURIComponent(resolvedBranch)}`,
       ghHeaders,
       7000,
       2,
@@ -765,9 +781,9 @@ export async function acquireGitHubRepositoryFull(params: {
     if (commitRes.ok && commitRes.data?.sha) {
       resolvedCommit = String(commitRes.data.sha).trim().toLowerCase();
       commitImmutable = /^[0-9a-f]{40}$/i.test(resolvedCommit);
-      logs.push(`[GIT-LOCK]  Pinned immutable commit SHA ${resolvedCommit} on ${owner}/${repo}@${resolvedBranch}`);
+      logs.push(`[GIT-LOCK]  Pinned immutable commit SHA ${resolvedCommit} on ${effectiveOwner}/${effectiveRepo}@${resolvedBranch}`);
     } else {
-      logs.push(`[GIT-ERR]   Failed to resolve commit SHA for ${owner}/${repo}@${resolvedBranch} (${commitRes.error || commitRes.status})`);
+      logs.push(`[GIT-ERR]   Failed to resolve commit SHA for ${effectiveOwner}/${effectiveRepo}@${resolvedBranch} (${commitRes.error || commitRes.status})`);
     }
   }
 
@@ -776,8 +792,8 @@ export async function acquireGitHubRepositoryFull(params: {
   // Prefer streaming commit-pinned tar.gz archive in COMPREHENSIVE/DEEP modes (bypasses 60/hr REST rate limit & truncated trees)
   counters.http++;
   const tarStreamRes = await acquireRepoViaTarballStream({
-    owner,
-    repo,
+    owner: effectiveOwner,
+    repo: effectiveRepo,
     treeRef,
     languageHint,
     executionCategory,
@@ -827,7 +843,7 @@ export async function acquireGitHubRepositoryFull(params: {
 
   // Fallback to Git Trees API if codeload tarball unavailable
   const treeRes = await fetchJsonWithRetries(
-    `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(treeRef)}?recursive=1`,
+    `https://api.github.com/repos/${effectiveOwner}/${effectiveRepo}/git/trees/${encodeURIComponent(treeRef)}?recursive=1`,
     ghHeaders,
     10000,
     3,
@@ -835,7 +851,7 @@ export async function acquireGitHubRepositoryFull(params: {
   );
 
   if (!treeRes.ok || !Array.isArray(treeRes.data?.tree)) {
-    logs.push(`[TREE-ERR]  Failed to list repository tree for ${owner}/${repo}@${treeRef}: ${treeRes.error || treeRes.status}`);
+    logs.push(`[TREE-ERR]  Failed to list repository tree for ${effectiveOwner}/${effectiveRepo}@${treeRef}: ${treeRes.error || treeRes.status}`);
     return {
       commitSha: resolvedCommit || requestedCommitSha || "UNRESOLVED",
       commitImmutable,
@@ -978,14 +994,14 @@ export async function acquireGitHubRepositoryFull(params: {
 
     const results = await Promise.all(
       batch.map(async (item) => {
-        const cacheKey = `${resolvedCommit || resolvedBranch}:${owner}/${repo}/${item.path}`;
+        const cacheKey = `${resolvedCommit || resolvedBranch}:${effectiveOwner}/${effectiveRepo}/${item.path}`;
         const cached = !bypassCache ? BLOB_CACHE.get(cacheKey) : undefined;
         if (cached && Date.now() - cached.cachedAt < BLOB_CACHE_TTL_MS) {
           cacheHits++;
           return { item, ok: true, content: cached.content, byteLength: cached.byteLength, sha256: cached.sha256, attempts: 0 };
         }
         cacheMisses++;
-        const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(treeRef)}/${item.path}`;
+        const rawUrl = `https://raw.githubusercontent.com/${effectiveOwner}/${effectiveRepo}/${encodeURIComponent(treeRef)}/${item.path}`;
         const fetched = await fetchTextWithRetries(rawUrl, 6000, 3, counters);
         if (!fetched.ok) {
           return { item, ok: false, error: fetched.error || "fetch failed", attempts: fetched.attempts };

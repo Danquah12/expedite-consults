@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --tsconfig tsconfig.json scripts/test-interprocedural.ts && tsx --tsconfig tsconfig.json scripts/test-context-checks.ts",
+    "test": "tsx --tsconfig tsconfig.json scripts/test-interprocedural.ts && tsx --tsconfig tsconfig.json scripts/test-context-checks.ts && tsx --tsconfig tsconfig.json scripts/test-authorized-dast.ts && tsx --tsconfig tsconfig.json scripts/test-scanner-integrity.ts",
+    "test:integrity": "tsx --tsconfig tsconfig.json scripts/test-scanner-integrity.ts",
     "benchmark": "tsx --tsconfig tsconfig.json scripts/run-benchmark.ts"
   },
   "dependencies": {
