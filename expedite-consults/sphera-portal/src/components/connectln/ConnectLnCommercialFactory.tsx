@@ -775,6 +775,17 @@ export function ConnectLnCommercialFactory({
               controls
               playsInline
               preload="metadata"
+              onPlay={(e) => {
+                if (typeof document !== "undefined") {
+                  const current = e.currentTarget
+                  document.querySelectorAll("video").forEach((v) => {
+                    if (v !== current && !v.paused) v.pause()
+                  })
+                }
+                if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                  try { window.speechSynthesis.cancel() } catch {}
+                }
+              }}
               className="w-full h-full object-contain bg-black block"
             />
             <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-md bg-black/75 border border-amber-400/40 px-2 py-0.5 text-[10px] font-mono font-bold text-amber-300">

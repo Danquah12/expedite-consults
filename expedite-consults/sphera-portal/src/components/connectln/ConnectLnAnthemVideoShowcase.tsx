@@ -154,6 +154,17 @@ export function ConnectLnAnthemVideoShowcase() {
           controls
           playsInline
           preload="metadata"
+          onPlay={(e) => {
+            if (typeof document !== "undefined") {
+              const current = e.currentTarget
+              document.querySelectorAll("video").forEach((v) => {
+                if (v !== current && !v.paused) v.pause()
+              })
+            }
+            if (typeof window !== "undefined" && "speechSynthesis" in window) {
+              try { window.speechSynthesis.cancel() } catch {}
+            }
+          }}
           className="w-full h-full object-contain bg-black block"
         />
       </div>

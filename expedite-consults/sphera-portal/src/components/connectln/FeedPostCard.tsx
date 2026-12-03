@@ -1701,6 +1701,17 @@ export function FeedPostCard({
                 controls
                 playsInline
                 preload="metadata"
+                onPlay={(e) => {
+                  if (typeof document !== "undefined") {
+                    const current = e.currentTarget
+                    document.querySelectorAll("video").forEach((v) => {
+                      if (v !== current && !v.paused) v.pause()
+                    })
+                  }
+                  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                    try { window.speechSynthesis.cancel() } catch {}
+                  }
+                }}
                 className="w-full aspect-video object-cover bg-black block"
               />
               {(post.media.description || (post.media.takeaways && post.media.takeaways.length > 0)) && (

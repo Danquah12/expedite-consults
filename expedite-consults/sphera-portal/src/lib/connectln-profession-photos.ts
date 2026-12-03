@@ -890,7 +890,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=160&q=80',
     title: '🩺 Doctors in Action: Morning Patient Rounds & Digital Chest Scan Review',
     subtitle: 'Doctors & Attending Physicians · Full Clinical Walkthrough & Diagnostic Standards',
-    videoUrl: '/videos/connectln-professions/doctor-rounds-kling.mp4',
+    videoUrl: '/videos/connectln-professions/doctor-rounds-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/doctor-rounds-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -915,7 +915,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=160&q=80',
     title: '💉 Registered Nurses in Action: Smart IV Titration & ICU Vital Signs Monitoring',
     subtitle: 'Registered Nurses (RN / CCRN) · Critical Care Bedside Protocol & Infusion Safety',
-    videoUrl: '/videos/connectln-professions/nurse-icu-kling.mp4',
+    videoUrl: '/videos/connectln-professions/nurse-icu-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/nurse-icu-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -940,7 +940,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80',
     title: '🔨 Master Carpenters in Action: Hand-Planing Structural Douglas Fir Timber',
     subtitle: 'Master Carpenters & Timber Framers · Precision Joinery, Grain Alignment & Tool Mastery',
-    videoUrl: '/videos/connectln-professions/carpenter-timber-kling.mp4',
+    videoUrl: '/videos/connectln-professions/carpenter-timber-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/carpenter-timber-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -965,7 +965,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80',
     title: '⚡ Auto & EV Mechanics in Action: 800V High-Voltage Diagnostics & Oscilloscope Testing',
     subtitle: 'Auto Mechanics & EV Technicians · HV Isolation Testing, CAN-Bus Waveforms & Safety',
-    videoUrl: '/videos/connectln-professions/mechanic-ev-kling.mp4',
+    videoUrl: '/videos/connectln-professions/mechanic-ev-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/mechanic-ev-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -990,7 +990,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=160&q=80',
     title: '🔌 Master Electricians in Action: Calibrated Torque Commissioning on 480V Copper Busbars',
     subtitle: 'Master Electricians · Commercial Switchgear Termination, NEC 110.14(D) & Arc-Flash Safety',
-    videoUrl: '/videos/connectln-professions/electrician-switchgear-kling.mp4',
+    videoUrl: '/videos/connectln-professions/electrician-switchgear-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/electrician-switchgear-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -1015,7 +1015,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=160&q=80',
     title: '🔥 Structural Welders in Action: Precision TIG Arc Pass on Heavy Steel I-Beam',
     subtitle: 'Structural Welders & Fabricators · AWS D1.1 Metallurgy, Arc Control & Shielding Gas',
-    videoUrl: '/videos/connectln-professions/welder-tig-kling.mp4',
+    videoUrl: '/videos/connectln-professions/welder-tig-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/welder-tig-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -1040,7 +1040,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=160&q=80',
     title: '🩺 Surgeons in Action: Precision Laparoscopic Operating Room Coordination',
     subtitle: 'Lead Surgeons & OR Teams · WHO Time-Out, Hemostasis & High-Definition Visualization',
-    videoUrl: '/videos/connectln-professions/surgeon-or-kling.mp4',
+    videoUrl: '/videos/connectln-professions/surgeon-or-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/surgeon-or-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -1065,7 +1065,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80',
     title: '🔧 Master Plumbers in Action: Nitrogen-Purged Copper Brazing on Commercial Hydronics',
     subtitle: 'Master Plumbers & Pipefitters · IPC Code, Silver Brazing & Hydrostatic Pressure QA',
-    videoUrl: '/videos/connectln-professions/plumber-copper-kling.mp4',
+    videoUrl: '/videos/connectln-professions/plumber-copper-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/plumber-copper-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -1090,7 +1090,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=160&q=80',
     title: '✈️ Commercial Pilots in Action: Glass-Cockpit FMS & Crew Resource Management',
     subtitle: 'Commercial Airline Pilots · FAA ATP, Instrument Cross-Check & Global Airspace Command',
-    videoUrl: '/videos/connectln-professions/pilot-cockpit-kling.mp4',
+    videoUrl: '/videos/connectln-professions/pilot-cockpit-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/pilot-cockpit-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -1115,7 +1115,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=160&q=80',
     title: '👨‍🍳 Executive Chefs in Action: Peak-Service Brigade Timing & Precision Plating',
     subtitle: 'Executive Chefs & Culinary Craft · Sear Chemistry, HACCP Controls & Kitchen Leadership',
-    videoUrl: '/videos/connectln-professions/chef-kitchen-kling.mp4',
+    videoUrl: '/videos/connectln-professions/chef-kitchen-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/chef-kitchen-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -1140,7 +1140,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80',
     title: '🏗️ Civil & Structural Engineers in Action: Elevated Deck & Rebar QA Inspection',
     subtitle: 'Civil & Structural Engineers (PE/SE) · AISC/ACI Codes, Load Paths & Field Verification',
-    videoUrl: '/videos/connectln-professions/civil-engineer-kling.mp4',
+    videoUrl: '/videos/connectln-professions/civil-engineer-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/civil-engineer-kling-poster.jpg',
     duration: '0:35',
     content:
@@ -1165,7 +1165,7 @@ export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseI
     authorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=160&q=80',
     title: '🛡️ Cybersecurity Architects in Action: Real-Time Zero-Trust SOC Threat Hunting',
     subtitle: 'Cybersecurity Architects · SIEM Telemetry, Lateral Movement Containment & NIST 800-53',
-    videoUrl: '/videos/connectln-professions/cyber-architect-kling.mp4',
+    videoUrl: '/videos/connectln-professions/cyber-architect-kling.mp4?v=2',
     posterUrl: '/videos/connectln-professions/cyber-architect-kling-poster.jpg',
     duration: '0:35',
     content:
