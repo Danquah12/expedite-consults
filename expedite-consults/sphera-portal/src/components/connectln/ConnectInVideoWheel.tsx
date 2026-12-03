@@ -46,6 +46,7 @@ import { VideoShareBanner } from "./VideoShareBanner"
 import { ConnectLnStudioPlayer, CONNECTLN_VIDEO_PLAY_EVENT, notifyExclusiveVideoPlay } from "./ConnectLnStudioPlayer"
 import { ConnectLnProfessionAnimatedVideo } from "./ConnectLnProfessionAnimatedVideo"
 import { ConnectLnVideoTo3DStudio } from "./ConnectLnVideoTo3DStudio"
+import { AutoPlayInViewVideo } from "./AutoPlayInViewVideo"
 import {
   PROFESSION_KLING_VIDEO_FEED_SHOWCASE,
   PROFESSION_3D_FEED_SHOWCASE,
@@ -972,23 +973,13 @@ export function ConnectInVideoWheel({
                 />
               </div>
             ) : isPlayingHeroInline && assignedUserVideo.mediaKind === "ai_film" && assignedUserVideo.mp4Url ? (
-              <video
+              <AutoPlayInViewVideo
                 key={`wheel-ai-${assignedUserVideo.id}`}
+                slotId={`wheel-ai-film-${assignedUserVideo.id}`}
+                testId={`wheel-ai-autoplay-${assignedUserVideo.id}`}
                 src={assignedUserVideo.mp4Url}
                 poster={assignedUserVideo.thumbnailUrl}
-                controls
-                autoPlay
-                playsInline
-                onPlay={(e) => {
-                  const currentEl = e.currentTarget
-                  document.querySelectorAll("video").forEach((v) => {
-                    if (v !== currentEl && !v.paused) v.pause()
-                  })
-                  document.querySelectorAll("audio").forEach((a) => {
-                    if (!a.paused) a.pause()
-                  })
-                }}
-                className="w-full aspect-video bg-black object-contain"
+                className="w-full aspect-video bg-black object-contain block"
               />
             ) : isPlayingHeroInline ? (
               <ConnectLnStudioPlayer

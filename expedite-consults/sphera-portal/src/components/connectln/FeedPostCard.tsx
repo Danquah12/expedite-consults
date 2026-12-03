@@ -51,6 +51,7 @@ import { buildSharePreviewUrl, useSharePic } from "@/lib/connectin-share"
 import { VideoShareBanner } from "./VideoShareBanner"
 import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
 import { ConnectLnVideoTo3DStudio, matchProfession3DPresetId } from "./ConnectLnVideoTo3DStudio"
+import { AutoPlayInViewVideo } from "./AutoPlayInViewVideo"
 import {
   loadMembers,
   sendSharedItemToConnectLnMember,
@@ -1697,23 +1698,11 @@ export function FeedPostCard({
             />
           ) : !post.media.youtubeId && post.media.url && /\.mp4(\?|$)/i.test(post.media.url) ? (
             <div data-testid={`kling-native-video-player-${post.id}`} className="w-full bg-black">
-              <video
+              <AutoPlayInViewVideo
                 src={post.media.url}
                 poster={post.media.thumbnailUrl}
-                controls
-                playsInline
-                preload="metadata"
-                onPlay={(e) => {
-                  if (typeof document !== "undefined") {
-                    const current = e.currentTarget
-                    document.querySelectorAll("video").forEach((v) => {
-                      if (v !== current && !v.paused) v.pause()
-                    })
-                  }
-                  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-                    try { window.speechSynthesis.cancel() } catch {}
-                  }
-                }}
+                slotId={`feed-ai-video-${post.id}`}
+                testId={`ai-autoplay-video-${post.id}`}
                 className="w-full aspect-video object-cover bg-black block"
               />
               {(post.media.description || (post.media.takeaways && post.media.takeaways.length > 0)) && (

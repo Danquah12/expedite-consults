@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from "react"
 import { Play, Volume2, Download, Sparkles, Film, CheckCircle2 } from "lucide-react"
+import { AutoPlayInViewVideo } from "./AutoPlayInViewVideo"
 
 export interface ConnectLnAnthemFilm {
   id: string
@@ -143,28 +144,15 @@ export function ConnectLnAnthemVideoShowcase() {
         </div>
       </div>
 
-      {/* Native HD MP4 Player with Full Sound Controls */}
+      {/* Native HD MP4 Player with Automatic In-View Playback & Full Sound Controls */}
       <div className="relative w-full bg-black aspect-video">
-        <video
-          ref={videoRef}
+        <AutoPlayInViewVideo
           key={activeFilm.videoUrl}
-          data-testid="anthem-hd-video-player"
+          videoRefExternal={videoRef}
+          slotId={`anthem-film-${activeFilm.id}`}
+          testId="anthem-hd-video-player"
           src={activeFilm.videoUrl}
           poster={activeFilm.posterUrl}
-          controls
-          playsInline
-          preload="metadata"
-          onPlay={(e) => {
-            if (typeof document !== "undefined") {
-              const current = e.currentTarget
-              document.querySelectorAll("video").forEach((v) => {
-                if (v !== current && !v.paused) v.pause()
-              })
-            }
-            if (typeof window !== "undefined" && "speechSynthesis" in window) {
-              try { window.speechSynthesis.cancel() } catch {}
-            }
-          }}
           className="w-full h-full object-contain bg-black block"
         />
       </div>
