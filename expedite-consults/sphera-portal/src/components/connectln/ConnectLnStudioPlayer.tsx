@@ -310,7 +310,6 @@ export function ConnectLnStudioPlayer({
   const activeSourceLangRaw = inlineVideoOverride?.sourceLanguage || sourceLanguage
   const activeSourceLangLabel = inlineVideoOverride?.sourceLanguageLabel || sourceLanguageLabel
   const effectiveAutoPlay = isExternallyPaused ? false : (inlineVideoOverride ? true : autoPlay)
-  const effectiveStopped = isStoppedByOther || isExternallyPaused
 
   const effectiveProvider = inferProviderFromUrls(
     inlineVideoOverride?.sourceProvider ?? sourceProvider,
@@ -371,6 +370,7 @@ export function ConnectLnStudioPlayer({
 
   const [isPlaying, setIsPlaying] = useState<boolean>(effectiveAutoPlay)
   const [isStoppedByOther, setIsStoppedByOther] = useState<boolean>(false)
+  const effectiveStopped = isStoppedByOther || isExternallyPaused
   const [playbackPhase, setPlaybackPhase] = useState<"playing" | "paused" | "ended">(
     effectiveAutoPlay ? "playing" : "paused"
   )
