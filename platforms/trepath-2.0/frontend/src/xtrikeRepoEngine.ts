@@ -6,6 +6,18 @@ import { classifySubmittedTarget } from './targetClassifier.js'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
 import { writePrivateJson } from './blobStore.js'
 import { validateFindingCweSemantics } from './cweTaxonomyValidator.js'
+import {
+  findExecSink,
+  findHtmlSink,
+  classifySqlConstruction,
+  classifySecretLine,
+  redactSecretValue,
+  TAINT_SOURCE_RE,
+  VERIFIED_NPM_ADVISORIES,
+  VERIFIED_PYPI_ADVISORIES,
+  parseDeclaredVersion,
+  versionInRanges
+} from './staticSemantics.js'
 
 /**
  * TrePath 2.27.0 (TP227.0) — XTRIKE Deep GitHub Tarball Acquisition, TypeScript Compiler AST & Multi-Mode SAST/SCA/IaC/Secret Engine.
@@ -61,6 +73,21 @@ export interface SastScaFinding {
   installed_version: string | null
   advisory_ref: string | null
   verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED'
+  /**
+   * Semantic classification (TrePath 2.28.0). A PATTERN_CANDIDATE is a sink/literal match whose attacker
+   * reachability is NOT established; DANGEROUS_API_OBSERVATION is a sink with constant-only input (informational);
+   * FIXTURE_CREDENTIAL is a literal credential located in a test/fixture/sample path.
+   */
+  finding_class?:
+    | 'PATTERN_CANDIDATE'
+    | 'SAME_LINE_TAINT_SOURCE'
+    | 'DANGEROUS_API_OBSERVATION'
+    | 'FIXTURE_CREDENTIAL'
+    | 'DEPENDENCY_POLICY_OBSERVATION'
+  /** Human-readable basis for the classification (what was and was not established). */
+  semantic_basis?: string
+  /** True when a secret literal was replaced by a redaction marker in `evidence_line`. */
+  evidence_redacted?: boolean
   remediation: string
   xtrike_job_id: string
   evidence_sha256: string
@@ -95,6 +122,14 @@ export interface AnalyzeFileContext {
   xtrikeJobId?: string
   fileSha256?: string
   maxFindingsPerFile?: number
+  /** Called for every candidate the semantic layer suppressed (constant HTML, guarded sink, masked/variable secret...). */
+  onSemanticSuppression?: (rec: {
+    rule_id: string
+    file_path: string
+    line_number: number
+    reason: string
+    evidence_line: string
+  }) => void
 }
 
 function partitionLargeTextSyntaxAware(content: string, maxChunkChars = 90000): Array<{ text: string; baseLineOffset: number }> {
@@ -177,11 +212,13 @@ function analyzeJsTsCompilerAst(
         const srcLine = lines[ln - 1] || exprTxt
         const args: any[] = Array.isArray(node.arguments) ? node.arguments : []
         if (/^(eval|Function)$/i.test(exprTxt) || exprTxt.endsWith('.eval')) {
+          // eval("literal") / Function("literal") has no attacker-controlled input: observation only.
+          const constEval = args.length > 0 && args.every((a) => a?.type === 'Literal' && typeof a.value === 'string')
           add(
-            'XTRIKE-AST-JS-001',
+            constEval ? 'XTRIKE-AST-JS-001-OBS' : 'XTRIKE-AST-JS-001',
             'SAST',
-            'HIGH',
-            'CWE-94',
+            constEval ? 'INFO' : TAINT_SOURCE_RE.test(srcLine) ? 'HIGH' : 'MEDIUM',
+            constEval ? 'CWE-676' : 'CWE-94',
             'Improper Control of Generation of Code (AST Verified Call)',
             ln,
             srcLine,
@@ -256,12 +293,21 @@ export function analyzeFileContent(
     line: string,
     trace: string,
     remediation: string,
-    dep?: { name: string; version: string; advisory: string }
+    dep?: { name: string; version: string; advisory: string | null },
+    opts?: {
+      finding_class?: SastScaFinding['finding_class']
+      semantic_basis?: string
+      confidence?: SastScaFinding['confidence']
+      /** Display line override (e.g. secret value redacted). The evidence hash is still computed from the RAW line. */
+      displayLine?: string
+      evidence_redacted?: boolean
+    }
   ) => {
     if (out.length >= maxFindingsHere) return
-    const trimmed = line.trim().slice(0, 140)
-    if (trimmed.length > 300) return
-    const key = `${cwe_id}:${lineNumber}:${trimmed.slice(0, 48)}`
+    const rawTrimmed = line.trim().slice(0, 140)
+    const trimmed = (opts?.displayLine ?? line).trim().slice(0, 140)
+    if (rawTrimmed.length > 300) return
+    const key = `${cwe_id}:${lineNumber}:${rawTrimmed.slice(0, 48)}`
     if (seenKey.has(key)) return
     seenKey.add(key)
     out.push({
@@ -270,7 +316,11 @@ export function analyzeFileContent(
       scanner_version: TREPATH_BUILD_MANIFEST.platform_version,
       category,
       severity,
-      confidence: dep || category === 'SECRET_SCAN' || rule_id.startsWith('XTRIKE-AST-') || /_GET|_POST|shell=True|innerHTML/i.test(trimmed) ? 'HIGH' : 'MEDIUM',
+      // Confidence is decided by the rule that matched (opts.confidence). The old line-text heuristic
+      // (`/_GET|_POST|shell=True|innerHTML/`) promoted constant `innerHTML = '...'` assignments to HIGH.
+      confidence:
+        opts?.confidence ??
+        (dep || category === 'SECRET_SCAN' || rule_id.startsWith('XTRIKE-AST-') ? 'HIGH' : 'MEDIUM'),
       cwe_id,
       cwe_name,
       repository_url: repoUrl,
@@ -284,9 +334,14 @@ export function analyzeFileContent(
       installed_version: dep?.version ?? null,
       advisory_ref: dep?.advisory ?? null,
       verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED',
+      finding_class: opts?.finding_class ?? 'PATTERN_CANDIDATE',
+      semantic_basis:
+        opts?.semantic_basis ??
+        'Line-level pattern match; attacker reachability and guards were NOT verified (no CFG/def-use/interprocedural dataflow).',
+      evidence_redacted: opts?.evidence_redacted,
       remediation,
       xtrike_job_id: jobId,
-      evidence_sha256: sha256(`${repoUrl}@${commitSha}:${filePath}:${lineNumber}:${trimmed}`)
+      evidence_sha256: sha256(`${repoUrl}@${commitSha}:${filePath}:${lineNumber}:${rawTrimmed}`)
     })
   }
 
@@ -297,7 +352,25 @@ export function analyzeFileContent(
   for (const chunk of chunks) {
     if (!isDocOrTest) {
       analyzeJsTsCompilerAst(filePath, chunk.text, (r, cat, sev, cwe, cweName, ln, lnStr, tr, rem) =>
-        add(r, cat, sev, cwe, cweName, ln + chunk.baseLineOffset, lnStr, tr, rem)
+        add(
+          r,
+          cat,
+          sev,
+          cwe,
+          cweName,
+          ln + chunk.baseLineOffset,
+          lnStr,
+          tr,
+          rem,
+          undefined,
+          r.endsWith('-OBS')
+            ? {
+                finding_class: 'DANGEROUS_API_OBSERVATION',
+                semantic_basis: 'Compiler AST: call has constant string arguments only; no attacker-controlled input.',
+                confidence: 'MEDIUM'
+              }
+            : undefined
+        )
       )
     }
   }
@@ -312,49 +385,119 @@ export function analyzeFileContent(
       const ln = i + 1
 
       if (!isComment) {
-        if (
-          /(\beval\s*\(|child_process\.exec\s*\(|os\.system\s*\(|subprocess\.(run|Popen|call)\([^)]*shell\s*=\s*True|shell_exec\s*\(|passthru\s*\(|proc_open\s*\(|Runtime\.getRuntime\(\)\.exec\s*\()/i.test(line)
-        ) {
-          add(
-            'XTRIKE-SAST-001',
-            'SAST',
-            'HIGH',
-            'CWE-94',
-            'Improper Control of Generation of Code / OS Command Injection',
-            ln,
-            line,
-            `Dangerous execution sink matched in ${filePath}:${ln} (requires runtime DAST/sandbox confirmation of untrusted input reachability)`,
-            'Replace dynamic code evaluation or shell interpolation with parameterized APIs (execFile/subprocess array args without shell=True).'
-          )
-        } else if (/(dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\s*\(|render_template_string\s*\()/i.test(line)) {
+        const execSink = findExecSink(line)
+        const htmlSink = findHtmlSink(line)
+        const secretVerdict = classifySecretLine(line, filePath)
+        if (htmlSink && (htmlSink.cls === 'CONSTANT' || htmlSink.cls === 'GUARDED')) {
+          ctx.onSemanticSuppression?.({
+            rule_id: 'XTRIKE-SAST-002',
+            file_path: filePath,
+            line_number: ln,
+            reason: htmlSink.cls === 'CONSTANT' ? 'CONSTANT_HTML_ASSIGNMENT_NO_ATTACKER_INPUT' : 'SANITIZER_GUARDS_HTML_SINK',
+            evidence_line: line.trim().slice(0, 140)
+          })
+        }
+        if (secretVerdict && secretVerdict.kind === 'SUPPRESS') {
+          ctx.onSemanticSuppression?.({
+            rule_id: 'XTRIKE-SEC-001',
+            file_path: filePath,
+            line_number: ln,
+            reason: secretVerdict.reason,
+            evidence_line: line.trim().slice(0, 140).replace(/(['"])[^'"\s]{6,}\1/, '$1[VALUE]$1')
+          })
+        }
+        if (execSink) {
+          if (execSink.argClass === 'CONSTANT') {
+            add(
+              'XTRIKE-SAST-001-OBS',
+              'SAST',
+              'INFO',
+              'CWE-676',
+              'Use of Potentially Dangerous Function (constant arguments)',
+              ln,
+              line,
+              `${execSink.api}() invoked with constant-only arguments in ${filePath}:${ln}; no attacker-controlled input reaches the call on this line`,
+              'No injection fix is required for constant arguments; prefer a non-shell API where one exists.',
+              undefined,
+              {
+                finding_class: 'DANGEROUS_API_OBSERVATION',
+                semantic_basis: 'Argument is a constant string. Injection precondition (attacker-controlled input) is NOT met.',
+                confidence: 'MEDIUM'
+              }
+            )
+          } else {
+            const taintedExec = execSink.argClass === 'TAINTED_SOURCE'
+            add(
+              'XTRIKE-SAST-001',
+              'SAST',
+              taintedExec ? 'HIGH' : 'MEDIUM',
+              execSink.kind === 'CODE_EVAL' ? 'CWE-94' : 'CWE-78',
+              execSink.kind === 'CODE_EVAL'
+                ? 'Improper Control of Generation of Code (Code Injection)'
+                : 'Improper Neutralization of Special Elements used in an OS Command (OS Command Injection)',
+              ln,
+              line,
+              taintedExec
+                ? `${execSink.api}() argument contains a known attacker-controlled source on the same line in ${filePath}:${ln} (full source-to-sink path and guards NOT verified)`
+                : `${execSink.api}() invoked with a non-constant argument in ${filePath}:${ln}; attacker reachability NOT established (requires dataflow/runtime confirmation)`,
+              'Replace dynamic code evaluation or shell interpolation with parameterized APIs (execFile/subprocess array args without shell=True).',
+              undefined,
+              {
+                finding_class: taintedExec ? 'SAME_LINE_TAINT_SOURCE' : 'PATTERN_CANDIDATE',
+                semantic_basis: taintedExec
+                  ? 'Same-line attacker-controlled source inside the argument; no guard-dominance or interprocedural proof.'
+                  : 'Non-constant argument with no attacker-controlled source identified on this line.',
+                confidence: taintedExec ? 'HIGH' : 'MEDIUM'
+              }
+            )
+          }
+        } else if (htmlSink && htmlSink.cls !== 'CONSTANT' && htmlSink.cls !== 'GUARDED') {
+          const taintedHtml = htmlSink.cls === 'TAINTED_SOURCE'
           add(
             'XTRIKE-SAST-002',
             'SAST',
-            'MEDIUM',
+            taintedHtml ? 'MEDIUM' : 'LOW',
             'CWE-79',
             'Improper Neutralization of Input During Web Page Generation (XSS)',
             ln,
             line,
-            `Unsafe HTML/template injection sink matched in ${filePath}:${ln}`,
-            'Use contextual auto-escaping templates or DOMPurify sanitization prior to rendering HTML.'
+            taintedHtml
+              ? `Attacker-controlled source flows into ${htmlSink.api} on the same line in ${filePath}:${ln} (sanitizer/guard NOT verified)`
+              : `Non-constant value reaches ${htmlSink.api} in ${filePath}:${ln}; attacker reachability NOT established`,
+            'Use contextual auto-escaping templates or DOMPurify sanitization prior to rendering HTML.',
+            undefined,
+            {
+              finding_class: taintedHtml ? 'SAME_LINE_TAINT_SOURCE' : 'PATTERN_CANDIDATE',
+              semantic_basis: taintedHtml
+                ? 'Same-line attacker-controlled source; no dataflow/guard proof.'
+                : 'Value is not a constant and no source was identified on this line.',
+              confidence: taintedHtml ? 'HIGH' : 'MEDIUM'
+            }
           )
         } else if (
-          /(SELECT\s+.+\s+FROM\s+.*(\+\s*[a-zA-Z_$]|\$\{|\.format\(|%[sd]|\.\s*\$_(GET|POST|REQUEST))|(\$_GET|\$_POST|\$_REQUEST).*?(mysql_query|mysqli_query)|executeQuery\s*\([^)]*\+)/i.test(
-            line
-          )
+          classifySqlConstruction(line) === 'STRING_BUILT' ||
+          /(\$_GET|\$_POST|\$_REQUEST).*?(mysql_query|mysqli_query)|executeQuery\s*\([^)]*\+/i.test(line)
         ) {
           add(
             'XTRIKE-SAST-003',
             'SAST',
-            'HIGH',
+            TAINT_SOURCE_RE.test(line) ? 'HIGH' : 'MEDIUM',
             'CWE-89',
             'Improper Neutralization of Special Elements used in an SQL Command (SQL Injection)',
             ln,
             line,
             `Dynamic SQL query string construction/concatenation sink matched in ${filePath}:${ln}`,
-            'Use parameterized prepared statements or bound ORM query parameters exclusively.'
+            'Use parameterized prepared statements or bound ORM query parameters exclusively.',
+            undefined,
+            {
+              finding_class: TAINT_SOURCE_RE.test(line) ? 'SAME_LINE_TAINT_SOURCE' : 'PATTERN_CANDIDATE',
+              semantic_basis: TAINT_SOURCE_RE.test(line)
+                ? 'SQL text is assembled from a variable and a known attacker-controlled source appears on the same line; guards and the full path were NOT verified.'
+                : 'SQL text is assembled from a variable/interpolation (not a bound placeholder); no attacker-controlled source was identified on this line.',
+              confidence: TAINT_SOURCE_RE.test(line) ? 'HIGH' : 'MEDIUM'
+            }
           )
-        } else if (/(pickle\.loads\s*\(|yaml\.load\s*\([^)]*(?!Loader\s*=\s*yaml\.SafeLoader)|unserialize\s*\(\s*\$_(GET|POST|COOKIE|REQUEST)|new\s+ObjectInputStream\s*\()/i.test(line)) {
+        } else if (/(pickle\.loads\s*\(|yaml\.load\s*\([^)]*(?!Loader\s*=\s*yaml\.SafeLoader)|unserialize\s*\(\s*\$_(GET|POST|COOKIE|REQUEST)|new\s+ObjectInputStream\s*\()/i.test(line) && !/\b(?:C?SafeLoader|yaml\.safe_load)\b/.test(line)) {
           add(
             'XTRIKE-SAST-004',
             'SAST',
@@ -379,19 +522,35 @@ export function analyzeFileContent(
             'Canonicalize resolved file paths and enforce strict base-directory containment allowlists.'
           )
         } else if (
-          /(password|secret|jwt_secret|api_key|db_password|private_key)\s*[:=]\s*['"][A-Za-z0-9!@#$%^&*_\-+=]{6,}['"]/i.test(line) &&
-          !/example|changeme|placeholder|dummy|process\.env|getenv|\$\{|<\w+>|null|true|false/i.test(line)
+          secretVerdict &&
+          secretVerdict.kind === 'SECRET' &&
+          !/example|changeme|placeholder|dummy|process\.env|getenv|<\w+>|null|true|false/i.test(line)
         ) {
+          // TP227-03/04/20: masked values, variables, SQL column references and placeholders were already
+          // suppressed by classifySecretLine(); the literal is never printed in the report evidence line.
+          const valueHash8 = sha256(secretVerdict.value).slice(0, 8)
           add(
             'XTRIKE-SEC-001',
             'SECRET_SCAN',
-            'HIGH',
+            secretVerdict.fixture ? 'LOW' : 'HIGH',
             'CWE-798',
             'Use of Hard-coded Credentials',
             ln,
             line,
-            `Hardcoded credential/secret literal assigned in ${filePath}:${ln}`,
-            'Move secrets out of source control into runtime secret stores / environment injection.'
+            secretVerdict.fixture
+              ? `Credential-like literal in a test/fixture/sample path ${filePath}:${ln} (not evidence of a production secret)`
+              : `Hardcoded credential/secret literal assigned in ${filePath}:${ln}`,
+            'Move secrets out of source control into runtime secret stores / environment injection.',
+            undefined,
+            {
+              finding_class: secretVerdict.fixture ? 'FIXTURE_CREDENTIAL' : 'PATTERN_CANDIDATE',
+              semantic_basis: secretVerdict.fixture
+                ? 'Literal located in a test/fixture/sample path; classified as fixture credential, not an active secret.'
+                : 'String literal (not a variable, bind placeholder, masked value or documented placeholder) assigned to a credential-named identifier; actual use for authentication NOT verified.',
+              confidence: secretVerdict.fixture ? 'MEDIUM' : 'HIGH',
+              displayLine: redactSecretValue(line, secretVerdict.value, valueHash8),
+              evidence_redacted: true
+            }
           )
         } else if (/^\s*USER\s+root\b/i.test(line) || /\bprivileged:\s*true\b/i.test(line) || /FROM\s+[^\s]+:latest\b/i.test(line)) {
           add(
@@ -411,13 +570,11 @@ export function analyzeFileContent(
     }
   }
 
-  const KNOWN_LAB_NPM_VULNS: Record<string, { maxSafeMajor?: number; maxSafeMinor?: number; advisory: string; severity: SastScaFinding['severity'] }> = {
-    express: { maxSafeMajor: 4, maxSafeMinor: 19, advisory: 'CVE-2024-29041 / GHSA-rv95-896h-c2vc', severity: 'MEDIUM' },
-    lodash: { maxSafeMajor: 4, maxSafeMinor: 17, advisory: 'CVE-2021-23337 (Prototype Pollution)', severity: 'HIGH' },
-    jsonwebtoken: { maxSafeMajor: 9, maxSafeMinor: 0, advisory: 'CVE-2022-23529', severity: 'HIGH' },
-    ejs: { maxSafeMajor: 3, maxSafeMinor: 1, advisory: 'CVE-2022-29078 (SSTI/RCE)', severity: 'HIGH' },
-    sequelize: { maxSafeMajor: 6, maxSafeMinor: 35, advisory: 'CVE-2023-22578', severity: 'HIGH' }
-  }
+  const depSeverityRank = (s: 'HIGH' | 'MEDIUM' | 'LOW') => s
+  const declaredNote = (exact: boolean) =>
+    exact
+      ? 'Exact pinned version declared in the manifest.'
+      : 'Declared range lower bound shown; the resolved version is unknown without lockfile resolution.'
 
   if (lowerPath.endsWith('package.json')) {
     try {
@@ -425,7 +582,7 @@ export function analyzeFileContent(
       const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }
       for (const [dep, ver] of Object.entries(deps)) {
         const vStr = String(ver || '').trim()
-        const lnIdx = Math.max(0, lines.findIndex(l => l.includes(`"${dep}"`))) + 1
+        const lnIdx = Math.max(0, lines.findIndex((l) => l.includes(`"${dep}"`))) + 1
         if (vStr === '*' || vStr === 'latest') {
           add(
             'XTRIKE-SCA-001',
@@ -437,29 +594,35 @@ export function analyzeFileContent(
             `"${dep}": "${vStr}"`,
             `Unpinned wildcard/latest dependency manifest entry in ${filePath}:${lnIdx}`,
             `Pin "${dep}" to an explicit audited semantic version + lockfile digest.`,
-            { name: dep, version: vStr, advisory: 'CWE-1104-UNPINNED-SPEC' }
-          )
-        } else if (KNOWN_LAB_NPM_VULNS[dep]) {
-          const vm = vStr.replace(/^[~^>=<v\s]+/, '').match(/^(\d+)\.(\d+)/)
-          const rule = KNOWN_LAB_NPM_VULNS[dep]
-          if (vm && rule.maxSafeMajor !== undefined) {
-            const maj = parseInt(vm[1], 10)
-            const min = parseInt(vm[2], 10)
-            if (maj < rule.maxSafeMajor || (maj === rule.maxSafeMajor && min < (rule.maxSafeMinor ?? 0))) {
-              add(
-                'XTRIKE-SCA-003',
-                'SCA',
-                rule.severity,
-                'CWE-1395',
-                'Dependency on Vulnerable Third-Party Component',
-                lnIdx,
-                `"${dep}": "${vStr}"`,
-                `Legacy vulnerable dependency version "${dep}@${vStr}" matched against advisory baseline in ${filePath}:${lnIdx}`,
-                `Upgrade "${dep}" past ${rule.maxSafeMajor}.${rule.maxSafeMinor ?? 0}.x to remediate ${rule.advisory}.`,
-                { name: dep, version: vStr, advisory: rule.advisory }
-              )
+            { name: dep, version: vStr, advisory: null },
+            {
+              finding_class: 'DEPENDENCY_POLICY_OBSERVATION',
+              semantic_basis: 'Dependency policy gap (unpinned specifier). This is NOT a vulnerability claim; no advisory was matched.',
+              confidence: 'HIGH'
             }
-          }
+          )
+          continue
+        }
+        const adv = VERIFIED_NPM_ADVISORIES[dep]
+        const decl = parseDeclaredVersion(vStr)
+        if (adv && decl && versionInRanges(decl.version, adv.ranges)) {
+          add(
+            'XTRIKE-SCA-003',
+            'SCA',
+            depSeverityRank(adv.severity),
+            'CWE-1395',
+            'Dependency on Vulnerable Third-Party Component',
+            lnIdx,
+            `"${dep}": "${vStr}"`,
+            `"${dep}@${decl.version}" is inside the verified affected range of ${adv.advisory} (first fixed: ${adv.ranges.map((r) => r.lt).join(' / ')}) in ${filePath}:${lnIdx}`,
+            `Upgrade "${dep}" to a fixed release (${adv.ranges.map((r) => '>= ' + r.lt).join(' or ')}) to remediate ${adv.advisory}.`,
+            { name: dep, version: vStr, advisory: adv.advisory },
+            {
+              finding_class: 'PATTERN_CANDIDATE',
+              semantic_basis: `Version-range match against a verified advisory. ${declaredNote(decl.exact)} Reachability of the vulnerable API was NOT analyzed.`,
+              confidence: decl.exact ? 'HIGH' : 'MEDIUM'
+            }
+          )
         }
         if (out.length >= 8) break
       }
@@ -467,39 +630,34 @@ export function analyzeFileContent(
       /* ignore invalid JSON */
     }
   } else if (/requirements.*\.txt$/i.test(lowerPath)) {
-    const pyVulns: Record<string, { maxMaj: number; advisory: string }> = {
-      flask: { maxMaj: 2, advisory: 'CVE-2023-30861' },
-      pyyaml: { maxMaj: 6, advisory: 'CVE-2020-14343' },
-      django: { maxMaj: 4, advisory: 'CVE-2023-46695' },
-      werkzeug: { maxMaj: 3, advisory: 'CVE-2024-34069' },
-      jinja2: { maxMaj: 3, advisory: 'CVE-2024-34064' },
-      requests: { maxMaj: 2, advisory: 'CWE-1104' }
-    }
     for (let i = 0; i < lines.length && out.length < 8; i++) {
       const rawL = lines[i].trim()
       if (!rawL || rawL.startsWith('#') || rawL.startsWith('-')) continue
-      const m = rawL.match(/^([A-Za-z0-9_.-]+)(?:([=<>~]+)\s*([0-9][0-9A-Za-z._-]*))?/)
+      const m = rawL.match(/^([A-Za-z0-9_.-]+)(?:([=<>~!]+)\s*([0-9][0-9A-Za-z._-]*))?/)
       if (!m) continue
       const pkg = m[1]
       const op = m[2] || ''
       const ver = m[3] || ''
-      const pv = pyVulns[pkg.toLowerCase()]
-      if (pv && ver) {
-        const maj = parseInt(ver.split('.')[0] || '99', 10)
-        if (maj < pv.maxMaj) {
-          add(
-            'XTRIKE-SCA-003',
-            'SCA',
-            'MEDIUM',
-            'CWE-1395',
-            'Dependency on Vulnerable Third-Party Component',
-            i + 1,
-            rawL,
-            `Outdated Python package "${pkg}==${ver}" flagged by SCA rule in ${filePath}:${i + 1}`,
-            `Upgrade "${pkg}" to >= ${pv.maxMaj}.x (${pv.advisory}).`,
-            { name: pkg, version: ver, advisory: pv.advisory }
-          )
-        }
+      const adv = VERIFIED_PYPI_ADVISORIES[pkg.toLowerCase()]
+      const decl = ver ? parseDeclaredVersion(`${op === '==' ? '' : op}${ver}`) : null
+      if (adv && decl && versionInRanges(decl.version, adv.ranges)) {
+        add(
+          'XTRIKE-SCA-003',
+          'SCA',
+          depSeverityRank(adv.severity),
+          'CWE-1395',
+          'Dependency on Vulnerable Third-Party Component',
+          i + 1,
+          rawL,
+          `"${pkg}==${decl.version}" is inside the verified affected range of ${adv.advisory} (first fixed: ${adv.ranges.map((r) => r.lt).join(' / ')}) in ${filePath}:${i + 1}`,
+          `Upgrade "${pkg}" to a fixed release (${adv.ranges.map((r) => '>= ' + r.lt).join(' or ')}) to remediate ${adv.advisory}.`,
+          { name: pkg, version: ver, advisory: adv.advisory },
+          {
+            finding_class: 'PATTERN_CANDIDATE',
+            semantic_basis: `Version-range match against a verified advisory. ${declaredNote(decl.exact)} Reachability of the vulnerable API was NOT analyzed.`,
+            confidence: decl.exact ? 'HIGH' : 'MEDIUM'
+          }
+        )
       } else if (!op && !ver && /^[A-Za-z0-9_.-]+$/.test(rawL)) {
         add(
           'XTRIKE-SCA-002',
@@ -511,7 +669,12 @@ export function analyzeFileContent(
           rawL,
           `Unpinned Python dependency "${pkg}" in ${filePath}:${i + 1}`,
           `Pin "${pkg}" with an exact == version specifier and hash.`,
-          { name: pkg, version: 'UNPINNED', advisory: 'CWE-1104-UNPINNED-SPEC' }
+          { name: pkg, version: 'UNPINNED', advisory: null },
+          {
+            finding_class: 'DEPENDENCY_POLICY_OBSERVATION',
+            semantic_basis: 'Dependency policy gap (unpinned requirement). NOT a vulnerability claim; no advisory was matched.',
+            confidence: 'HIGH'
+          }
         )
       }
     }
@@ -521,25 +684,31 @@ export function analyzeFileContent(
     for (const dm of depMatches) {
       const art = dm[1]?.trim() || ''
       const ver = dm[2]?.trim() || ''
+      // No verified Maven advisory table exists in this engine. A major-version heuristic is NOT evidence of a
+      // vulnerability, so this is reported as a policy observation (no advisory_ref, no CWE-1395).
       if (/log4j|struts|spring-boot-starter|commons-collections|jackson-databind/i.test(art) && ver && /^[12]\./.test(ver)) {
         const lnIdx = Math.max(1, content.slice(0, dm.index ?? 0).split(/\r?\n/).length)
         add(
-          'XTRIKE-SCA-003',
+          'XTRIKE-SCA-004',
           'SCA',
-          'MEDIUM',
-          'CWE-1395',
-          'Dependency on Vulnerable Third-Party Component',
+          'LOW',
+          'CWE-1104',
+          'Use of Unmaintained or Unpinned Third Party Components',
           lnIdx,
           `<artifactId>${art}</artifactId> <version>${ver}</version>`,
-          `Legacy Maven dependency "${art}:${ver}" identified in ${filePath}:${lnIdx}`,
-          `Evaluate upgrading "${art}" from ${ver} to supported patched release branch.`,
-          { name: art, version: ver, advisory: `CWE-1395-MAVEN-${art.toUpperCase()}` }
+          `Legacy-branch Maven dependency "${art}:${ver}" in ${filePath}:${lnIdx} (version-branch heuristic; no advisory matched)`,
+          `Resolve the effective POM and check "${art}" against OSV/GHSA for ${ver}; upgrade if an advisory applies.`,
+          { name: art, version: ver, advisory: null },
+          {
+            finding_class: 'DEPENDENCY_POLICY_OBSERVATION',
+            semantic_basis: 'Major-version heuristic only. NOT a vulnerability claim: no advisory or affected range was matched and the effective (resolved) version is unknown.',
+            confidence: 'MEDIUM'
+          }
         )
         if (out.length >= 8) break
       }
     }
   }
-
   return out
 }
 
@@ -580,6 +749,9 @@ interface TarballAcquisitionResult {
   filesAnalyzed: string[]
   filesManifest: AnalyzedFileManifestEntry[]
   findings: SastScaFinding[]
+  /** Candidates the semantic layer suppressed (false-positive suppression evidence); capped sample + exact count. */
+  semanticSuppressionCount: number
+  semanticSuppressions: Array<{ rule_id: string; file_path: string; line_number: number; reason: string; evidence_line: string }>
 }
 
 function parseNullString(b: Buffer, start: number, end: number): string {
@@ -634,7 +806,9 @@ async function acquireRepoSourceFromTarGz(
     },
     filesAnalyzed: [],
     filesManifest: [],
-    findings: []
+    findings: [],
+    semanticSuppressionCount: 0,
+    semanticSuppressions: []
   })
 
   const ctrl = new AbortController()
@@ -754,7 +928,11 @@ async function acquireRepoSourceFromTarGz(
           commitSha: ctxBase.commitSha,
           xtrikeJobId: ctxBase.xtrikeJobId,
           fileSha256: fileSha,
-          maxFindingsPerFile
+          maxFindingsPerFile,
+          onSemanticSuppression: (rec) => {
+            result.semanticSuppressionCount++
+            if (result.semanticSuppressions.length < 200) result.semanticSuppressions.push(rec)
+          }
         })
 
         if (isMan) result.manifestFilesAnalyzedCount++

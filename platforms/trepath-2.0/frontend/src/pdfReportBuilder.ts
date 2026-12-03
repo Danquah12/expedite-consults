@@ -2472,6 +2472,70 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         c.notes
       ])
     })
+    elements.push({
+      type: 'BODY',
+      text: `Matrix provenance: TP/TN counts are produced by executing the production static scanner against ${capSummary.ground_truth.case_count} ground-truth cases (TP=${capSummary.ground_truth.totals.tp}, TN=${capSummary.ground_truth.totals.tn}, FP=${capSummary.ground_truth.totals.fp}, FN=${capSummary.ground_truth.totals.fn}; scanner source SHA-256 ${capSummary.ground_truth.engine_source_sha256.slice(0, 16)}...). These are hand-written line-level fixtures authored with the rules (${capSummary.ground_truth.independence}); they are regression evidence, not an independent benchmark, and do not establish recall or precision on real-world repositories. Categories without executed cases show 0 TP / 0 TN and are not verified. Engines listed under "Backed Engines" are those the production scan actually executes; engines the scan does not run are listed in the notes column.`
+    })
+  }
+
+  // SECTION 2.9: SEMANTIC INTEGRITY GATES (XTRIKE detection quality — separate from the 40 report-consistency gates)
+  {
+    const gt = getCapabilityMatrixSummary().ground_truth
+    const staticF: any[] = allXtrikeStaticFindings as any[]
+    const hasAll = staticF.every((f) => !!f.finding_class && !!f.semantic_basis)
+    const obsPromoted = staticF.filter((f) => f.finding_class === 'DANGEROUS_API_OBSERVATION' && f.severity !== 'INFO')
+    const secrets = staticF.filter((f) => f.category === 'SECRET_SCAN')
+    const unredacted = secrets.filter((f) => f.evidence_redacted !== true)
+    const cveFindings = staticF.filter((f) => f.cwe_id === 'CWE-1395')
+    const badCve = cveFindings.filter((f) => !/^(CVE|GHSA)-/.test(String(f.advisory_ref || '')))
+    const policyAsCve = staticF.filter((f) => f.finding_class === 'DEPENDENCY_POLICY_OBSERVATION' && f.cwe_id === 'CWE-1395')
+    const classCounts: Record<string, number> = {}
+    for (const f of staticF) classCounts[f.finding_class || 'UNCLASSIFIED'] = (classCounts[f.finding_class || 'UNCLASSIFIED'] || 0) + 1
+    const gateRows: Array<[string, string, string]> = [
+      [
+        'SEMANTIC-041',
+        gt.totals.fp === 0 && gt.totals.fn === 0 ? 'PASS' : 'FAIL',
+        `Production analyzeFileContent() executed against ${gt.case_count} ground-truth cases: TP=${gt.totals.tp} TN=${gt.totals.tn} FP=${gt.totals.fp} FN=${gt.totals.fn} (source SHA-256 ${gt.engine_source_sha256.slice(0, 16)}...). Hand-written fixtures; regression evidence only.`
+      ],
+      [
+        'SEMANTIC-042',
+        staticF.length === 0 ? 'NOT_APPLICABLE' : hasAll ? 'PASS' : 'FAIL',
+        staticF.length === 0 ? '0 static findings.' : `Finding classes: ${Object.entries(classCounts).map(([k, v]) => `${k}=${v}`).join(', ')}. ${hasAll ? 'Every finding carries a finding_class and semantic_basis stating what was and was not established.' : 'Some findings lack finding_class/semantic_basis (produced by an older engine).'}`
+      ],
+      [
+        'SEMANTIC-043',
+        staticF.length === 0 ? 'NOT_APPLICABLE' : obsPromoted.length === 0 ? 'PASS' : 'FAIL',
+        `${obsPromoted.length} constant-argument dangerous-API observation(s) promoted above INFO severity.`
+      ],
+      [
+        'SECRET-044',
+        secrets.length === 0 ? 'NOT_APPLICABLE' : unredacted.length === 0 ? 'PASS' : 'FAIL',
+        `${secrets.length - unredacted.length}/${secrets.length} secret findings have the literal redacted in the evidence line (evidence hash still computed from the raw line).`
+      ],
+      [
+        'SCA-050',
+        cveFindings.length === 0 && policyAsCve.length === 0 ? 'NOT_APPLICABLE' : badCve.length === 0 && policyAsCve.length === 0 ? 'PASS' : 'FAIL',
+        `${cveFindings.length} vulnerable-component finding(s); ${badCve.length} lack a CVE/GHSA reference; ${policyAsCve.length} policy observation(s) mislabeled as vulnerabilities.`
+      ],
+      [
+        'ENGINE-048',
+        'LIMITED_PASS',
+        'Ground-truth cases call the same production function that scans repositories (no separate benchmark implementation). Freshness of groundTruthResults.json versus the deployed scanner source is enforced by `npm run test:ground-truth` at development/CI time, not verified at runtime.'
+      ],
+      ['TAINT-046', 'NOT_IMPLEMENTED', 'No CFG/def-use/interprocedural source-to-sink analysis exists in the production static scanner; "taint" means a same-line source expression only.'],
+      ['GUARD-047', 'NOT_IMPLEMENTED', 'No guard-dominance analysis; only sanitizer-call recognition for HTML sinks.'],
+      ['BENCHMARK-053', 'NOT_EXERCISED', 'No independently sourced, previously unseen positive/negative controls have been executed.']
+    ]
+    elements.push({
+      type: 'H2',
+      text: `2.9 Semantic Integrity Gates (XTRIKE detection quality — separate from the 40 report-consistency gates)`
+    })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Gate', 'Status', 'Evidence / Limitation'],
+      colWidths: [80, 80, 380],
+      rows: gateRows.map(([id, status, detail]) => [id, status, detail])
+    })
   }
 
   // SECTION 3A: CONSOLIDATED SECURITY FINDINGS
