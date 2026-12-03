@@ -139,6 +139,21 @@ const ConnectLnChangeProfessionInfrastructure = dynamic(
   }
 )
 
+const ConnectLnMasterclassVideoAcademy = dynamic(
+  () =>
+    import("@/components/connectln/ConnectLnMasterclassVideoAcademy").then(
+      (m) => m.ConnectLnMasterclassVideoAcademy
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-2xl border border-zinc-800 bg-[#070C17] p-8 text-center text-xs font-bold text-amber-300">
+        Loading 30–60 Min Step-by-Step Profession Video Masterclasses...
+      </div>
+    )
+  }
+)
+
 export interface VibetokProductionRoute {
   id: string
   label: string
@@ -223,7 +238,7 @@ export function LearningView({
 }: LearningViewProps) {
   const { currentLanguage } = useLanguage()
   // Master Mode: Skilled Trades Learn by Doing (Default) vs Courses vs Labs vs Certifications vs Learning Paths vs VibeTOK Hub vs ConnectLn Studies vs Career Mastery Academy vs Change/Upgrade Profession vs Vendors
-  const [learningMode, setLearningMode] = useState<'courses' | 'labs' | 'certifications' | 'paths' | 'vibetok' | 'connectln_studies' | 'career_mastery' | 'change_profession' | 'vendors' | 'learn_by_doing'>('learn_by_doing')
+  const [learningMode, setLearningMode] = useState<'courses' | 'labs' | 'certifications' | 'paths' | 'vibetok' | 'connectln_studies' | 'career_mastery' | 'change_profession' | 'vendors' | 'learn_by_doing' | 'masterclasses'>('learn_by_doing')
   const [learnByDoingSummary, setLearnByDoingSummary] = useState<{
     savedLessonIds: string[]
     journeyLessonIds: string[]
@@ -619,7 +634,7 @@ export function LearningView({
         {/* ===================================================================== */}
         {/* CONNECTED GLOBAL VENDOR LEARNING SOURCES (O'REILLY, LINKEDIN, GITHUB) */}
         {/* ===================================================================== */}
-        {learningMode !== 'learn_by_doing' && (
+        {learningMode !== 'learn_by_doing' && learningMode !== 'masterclasses' && (
         <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -910,6 +925,20 @@ export function LearningView({
 
             <button
               type="button"
+              data-testid="learn-tab-masterclasses-mode-btn"
+              onClick={() => setLearningMode('masterclasses')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                learningMode === 'masterclasses'
+                  ? "bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black shadow-xs"
+                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 border border-amber-400/50"
+              }`}
+            >
+              <GraduationCap className="h-3.5 w-3.5" />
+              <span>🎬 30–60 Min Step-by-Step Masterclasses (12)</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setLearningMode('courses')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 learningMode === 'courses'
@@ -1065,6 +1094,16 @@ export function LearningView({
             professionTitle={user?.profession}
           />
         </div>
+      )}
+
+      {/* Full 30–60 Minute Step-by-Step Profession Video Masterclasses (12 Complete Broadcast Courses · 480 Step Drills) */}
+      {(learningMode === 'learn_by_doing' || learningMode === 'masterclasses') && (
+        <ConnectLnMasterclassVideoAcademy
+          userProfessionId={user?.professionId}
+          userEnclaveId={user?.professionEnclave}
+          userHeadline={user?.headline}
+          onClaimCertificate={handleClaimCertificate}
+        />
       )}
 
       {/* Skilled Trades: Learn by Doing Collection (Carpentry, Auto Mechanics, Painting & Decorating, Plumbing, Electrical, Welding, HVAC) */}
