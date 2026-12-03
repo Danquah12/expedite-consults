@@ -55,26 +55,8 @@ export interface LanguageMeta {
 }
 
 export const SUPPORTED_LANGUAGES: LanguageMeta[] = [
-  // Primary & Major African Languages (Ghana, West, East, Horn & Southern Africa)
+  // Major Global Languages
   { code: "en", name: "English", localName: "English", flag: "🇺🇸", dir: "ltr", region: "Global" },
-  { code: "ak", name: "Twi (Akan · Ghana)", localName: "Twi (Akan)", flag: "🇬🇭", dir: "ltr", region: "Africa" },
-  { code: "ee", name: "Ewe (Ghana & Togo)", localName: "Eʋegbe (Ewe)", flag: "🇬🇭", dir: "ltr", region: "Africa" },
-  { code: "gaa", name: "Ga (Accra · Ghana)", localName: "Gã", flag: "🇬🇭", dir: "ltr", region: "Africa" },
-  { code: "ha", name: "Hausa (West Africa)", localName: "Harshen Hausa", flag: "🇳🇬", dir: "ltr", region: "Africa" },
-  { code: "yo", name: "Yoruba (West Africa)", localName: "Èdè Yorùbá", flag: "🇳🇬", dir: "ltr", region: "Africa" },
-  { code: "ig", name: "Igbo (West Africa)", localName: "Ásụ̀sụ́ Ìgbò", flag: "🇳🇬", dir: "ltr", region: "Africa" },
-  { code: "sw", name: "Swahili (East Africa)", localName: "Kiswahili", flag: "🇰🇪", dir: "ltr", region: "Africa" },
-  { code: "am", name: "Amharic (Ethiopia)", localName: "አማርኛ", flag: "🇪🇹", dir: "ltr", region: "Africa" },
-  { code: "om", name: "Oromo (Horn of Africa)", localName: "Afaan Oromoo", flag: "🇪🇹", dir: "ltr", region: "Africa" },
-  { code: "so", name: "Somali (Horn of Africa)", localName: "Af-Soomaali", flag: "🇸🇴", dir: "ltr", region: "Africa" },
-  { code: "zu", name: "Zulu (Southern Africa)", localName: "isiZulu", flag: "🇿🇦", dir: "ltr", region: "Africa" },
-  { code: "xh", name: "Xhosa (Southern Africa)", localName: "isiXhosa", flag: "🇿🇦", dir: "ltr", region: "Africa" },
-  { code: "rw", name: "Kinyarwanda (Rwanda)", localName: "Ikinyarwanda", flag: "🇷🇼", dir: "ltr", region: "Africa" },
-  { code: "sn", name: "Shona (Zimbabwe)", localName: "chiShona", flag: "🇿🇼", dir: "ltr", region: "Africa" },
-  { code: "wo", name: "Wolof (Senegal & Gambia)", localName: "Wolof", flag: "🇸🇳", dir: "ltr", region: "Africa" },
-  { code: "lg", name: "Luganda (Uganda)", localName: "Oluganda", flag: "🇺🇬", dir: "ltr", region: "Africa" },
-
-  // Major Americas & European Languages
   { code: "es", name: "Spanish", localName: "Español", flag: "🇪🇸", dir: "ltr", region: "Americas & Europe" },
   { code: "fr", name: "French", localName: "Français", flag: "🇫🇷", dir: "ltr", region: "Europe & Africa" },
   { code: "pt", name: "Portuguese", localName: "Português", flag: "🇧🇷", dir: "ltr", region: "Americas, Europe & Africa" },
@@ -82,31 +64,18 @@ export const SUPPORTED_LANGUAGES: LanguageMeta[] = [
   { code: "it", name: "Italian", localName: "Italiano", flag: "🇮🇹", dir: "ltr", region: "Europe" },
   { code: "nl", name: "Dutch", localName: "Nederlands", flag: "🇳🇱", dir: "ltr", region: "Europe" },
   { code: "pl", name: "Polish", localName: "Polski", flag: "🇵🇱", dir: "ltr", region: "Europe" },
-  { code: "uk", name: "Ukrainian", localName: "Українська", flag: "🇺🇦", dir: "ltr", region: "Europe" },
   { code: "ru", name: "Russian", localName: "Русский", flag: "🇷🇺", dir: "ltr", region: "Europe & Asia" },
   { code: "tr", name: "Turkish", localName: "Türkçe", flag: "🇹🇷", dir: "ltr", region: "Europe & Asia" },
-  { code: "el", name: "Greek", localName: "Ελληνικά", flag: "🇬🇷", dir: "ltr", region: "Europe" },
-  { code: "sv", name: "Swedish", localName: "Svenska", flag: "🇸🇪", dir: "ltr", region: "Europe" },
-
-  // Middle East & South / Central Asia
-  { code: "ar", name: "Arabic", localName: "العربية", flag: "🇸🇦", dir: "rtl", region: "MENA & Africa" },
-  { code: "fa", name: "Persian (Farsi)", localName: "فارसी", flag: "🇮🇷", dir: "rtl", region: "Middle East" },
-  { code: "he", name: "Hebrew", localName: "עברית", flag: "🇮🇱", dir: "rtl", region: "Middle East" },
+  { code: "ar", name: "Arabic", localName: "العربية", flag: "🇸🇦", dir: "rtl", region: "Middle East & North Africa" },
   { code: "hi", name: "Hindi", localName: "हिन्दी", flag: "🇮🇳", dir: "ltr", region: "South Asia" },
   { code: "bn", name: "Bengali", localName: "বাংলা", flag: "🇧🇩", dir: "ltr", region: "South Asia" },
   { code: "ur", name: "Urdu", localName: "اردو", flag: "🇵🇰", dir: "rtl", region: "South Asia" },
-  { code: "pa", name: "Punjabi", localName: "ਪੰਜਾਬੀ", flag: "🇮🇳", dir: "ltr", region: "South Asia" },
-  { code: "ta", name: "Tamil", localName: "தமிழ்", flag: "🇮🇳", dir: "ltr", region: "South Asia" },
-
-  // East & Southeast Asia
   { code: "zh", name: "Chinese (Simplified)", localName: "简体中文", flag: "🇨🇳", dir: "ltr", region: "East Asia" },
   { code: "ja", name: "Japanese", localName: "日本語", flag: "🇯🇵", dir: "ltr", region: "East Asia" },
   { code: "ko", name: "Korean", localName: "한국어", flag: "🇰🇷", dir: "ltr", region: "East Asia" },
   { code: "vi", name: "Vietnamese", localName: "Tiếng Việt", flag: "🇻🇳", dir: "ltr", region: "Southeast Asia" },
   { code: "th", name: "Thai", localName: "ไทย", flag: "🇹🇭", dir: "ltr", region: "Southeast Asia" },
   { code: "id", name: "Indonesian", localName: "Bahasa Indonesia", flag: "🇮🇩", dir: "ltr", region: "Southeast Asia" },
-  { code: "ms", name: "Malay", localName: "Bahasa Melayu", flag: "🇲🇾", dir: "ltr", region: "Southeast Asia" },
-  { code: "tl", name: "Filipino (Tagalog)", localName: "Filipino", flag: "🇵🇭", dir: "ltr", region: "Southeast Asia" },
 ];
 
 export const TRANSLATIONS: Partial<Record<LanguageCode, Record<string, string>>> & {

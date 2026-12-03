@@ -4,22 +4,18 @@ import React, { useState, useEffect, useRef } from "react"
 import { Languages, Volume2, Loader2, X } from "lucide-react"
 
 export const CHAT_TRANSLATION_LANGUAGES = [
+  { code: "en", label: "English (EN)" },
   { code: "es", label: "Español (ES)" },
   { code: "fr", label: "Français (FR)" },
-  { code: "tl", label: "Filipino (TL)" },
-  { code: "ak", label: "Twi / Akan (AK)" },
-  { code: "ee", label: "Ewe (EE)" },
-  { code: "gaa", label: "Ga (GAA)" },
-  { code: "yo", label: "Yorùbá (YO)" },
-  { code: "ha", label: "Hausa (HA)" },
-  { code: "ig", label: "Igbo (IG)" },
-  { code: "sw", label: "Kiswahili (SW)" },
   { code: "pt", label: "Português (PT)" },
+  { code: "de", label: "Deutsch (DE)" },
+  { code: "it", label: "Italiano (IT)" },
   { code: "ar", label: "العربية (AR)" },
   { code: "hi", label: "हिन्दी (HI)" },
   { code: "zh", label: "中文 (ZH)" },
-  { code: "de", label: "Deutsch (DE)" },
-  { code: "en", label: "English (EN)" },
+  { code: "ja", label: "日本語 (JA)" },
+  { code: "ko", label: "한국어 (KO)" },
+  { code: "ru", label: "Русский (RU)" },
 ]
 
 const MESSAGE_TRANSLATION_CACHE = new Map<string, string>()

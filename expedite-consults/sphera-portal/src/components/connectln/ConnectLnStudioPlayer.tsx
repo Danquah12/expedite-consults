@@ -169,6 +169,9 @@ interface ConnectLnStudioPlayerProps {
   isStagedPlayer?: boolean
   relatedVideos?: StagedConnectLnVideo[]
   onSelectMoreVideo?: (video: StagedConnectLnVideo) => void
+  /** Keep studio frame mounted at identical height while paused (no iframe mounted until playing) */
+  isExternallyPaused?: boolean
+  onRequestExternalPlay?: () => void
 }
 
 function inferProviderFromUrls(
@@ -279,6 +282,8 @@ export function ConnectLnStudioPlayer({
   isStagedPlayer = false,
   relatedVideos,
   onSelectMoreVideo,
+  isExternallyPaused = false,
+  onRequestExternalPlay,
 }: ConnectLnStudioPlayerProps) {
   const { language } = useLanguage()
 
@@ -304,7 +309,8 @@ export function ConnectLnStudioPlayer({
   const activeTakeaways = inlineVideoOverride?.takeaways || takeaways
   const activeSourceLangRaw = inlineVideoOverride?.sourceLanguage || sourceLanguage
   const activeSourceLangLabel = inlineVideoOverride?.sourceLanguageLabel || sourceLanguageLabel
-  const effectiveAutoPlay = inlineVideoOverride ? true : autoPlay
+  const effectiveAutoPlay = isExternallyPaused ? false : (inlineVideoOverride ? true : autoPlay)
+  const effectiveStopped = isStoppedByOther || isExternallyPaused
 
   const effectiveProvider = inferProviderFromUrls(
     inlineVideoOverride?.sourceProvider ?? sourceProvider,
@@ -1019,7 +1025,7 @@ export function ConnectLnStudioPlayer({
 
   // Smooth fallback timer tick so playback clock & Noctis Interpreter always track progress (including when YouTube postMessage telemetry lags)
   useEffect(() => {
-    if (!isPlaying || isStoppedByOther || isHtml5Direct) return
+    if (!isPlaying || effectiveStopped || isHtml5Direct) return
     const timer = setInterval(() => {
       if (effectiveProvider === "youtube" && Date.now() - lastYtTelemetryAtRef.current < 1800) {
         return
@@ -1027,7 +1033,7 @@ export function ConnectLnStudioPlayer({
       setCurrentTime((prev) => (prev + 1 >= duration ? duration : prev + 1))
     }, 1000)
     return () => clearInterval(timer)
-  }, [isPlaying, isStoppedByOther, effectiveProvider, isHtml5Direct, duration])
+  }, [isPlaying, effectiveStopped, effectiveProvider, isHtml5Direct, duration])
 
   // Notify parent classroom workspace only when the integer second changes
   useEffect(() => {
@@ -1274,8 +1280,8 @@ export function ConnectLnStudioPlayer({
       ref={containerRef}
       className={`flex flex-col w-full bg-black overflow-hidden ${className}`}
     >
-      {/* Dedicated Cinema Top Bar Positioned Cleanly ABOVE the Video Canvas (Never Covers Video Content) */}
-      {effectiveProvider === "youtube" && activeYoutubeId && !isStoppedByOther && (
+      {/* Dedicated Cinema Top Bar Positioned Cleanly ABOVE the Video Canvas (Always mounted for 0px layout shift) */}
+      {effectiveProvider === "youtube" && activeYoutubeId && (
         <div
           data-testid="connectln-studio-top-header-bar"
           className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 bg-[#0d1016] border-b border-zinc-800/80 px-2.5 sm:px-3 py-1.5 text-white"
@@ -1304,7 +1310,7 @@ export function ConnectLnStudioPlayer({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {isMutedState && !shouldMuteForTranslation() && (
+            {!effectiveStopped && isMutedState && !shouldMuteForTranslation() && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -1323,6 +1329,7 @@ export function ConnectLnStudioPlayer({
               data-connectln-inplayer-more="true"
               onClick={(e) => {
                 e.stopPropagation()
+                if (isExternallyPaused) onRequestExternalPlay?.()
                 openInPlayerMoreVideos()
               }}
               className="inline-flex items-center gap-1 rounded-full bg-zinc-900 hover:bg-[#0A66C2] border border-white/20 px-2 sm:px-2.5 py-0.5 text-[10.5px] sm:text-[11px] font-bold text-amber-300 hover:text-white cursor-pointer transition-colors"
@@ -1344,28 +1351,76 @@ export function ConnectLnStudioPlayer({
         }}
         onTouchStart={revealControlsTemporarily}
       >
-        {isStoppedByOther ? (
-          <div className="relative h-full w-full flex flex-col items-center justify-center bg-zinc-950 text-white">
+        {effectiveStopped ? (
+          <div
+            onClick={() => {
+              if (isExternallyPaused && onRequestExternalPlay) {
+                onRequestExternalPlay()
+              } else {
+                handleResumePlayer()
+              }
+            }}
+            className="relative h-full w-full flex flex-col items-center justify-center bg-zinc-950 text-white cursor-pointer group"
+          >
             {resolvedPoster && (
               <img
                 src={resolvedPoster}
                 alt={activeTitle}
-                className="absolute inset-0 h-full w-full object-cover opacity-50"
+                className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ${
+                  isExternallyPaused ? "opacity-90 group-hover:scale-[1.015]" : "opacity-50"
+                }`}
               />
             )}
+            <div className="absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none" />
             <div className="relative z-10 flex flex-col items-center gap-2 px-4 text-center">
               <button
                 type="button"
-                onClick={handleResumePlayer}
-                className="inline-flex items-center gap-2 rounded-full bg-black/80 hover:bg-black border border-white/30 px-4 py-2 text-xs font-bold text-white shadow-lg transition-transform hover:scale-105 cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (isExternallyPaused && onRequestExternalPlay) {
+                    onRequestExternalPlay()
+                  } else {
+                    handleResumePlayer()
+                  }
+                }}
+                className={
+                  isExternallyPaused
+                    ? "flex h-13 w-13 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-black/65 hover:bg-black/85 border border-white/30 text-white shadow-xl backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 cursor-pointer"
+                    : "inline-flex items-center gap-2 rounded-full bg-black/80 hover:bg-black border border-white/30 px-4 py-2 text-xs font-bold text-white shadow-lg transition-transform hover:scale-105 cursor-pointer"
+                }
+                aria-label={isExternallyPaused ? `Play ${activeTitle}` : "Resume Video"}
               >
-                <Play className="h-4 w-4 fill-white" />
-                <span>Resume Video</span>
+                <Play className={isExternallyPaused ? "h-5 w-5 sm:h-6 sm:w-6 fill-current ml-0.5" : "h-4 w-4 fill-white"} />
+                {!isExternallyPaused && <span>Resume Video</span>}
               </button>
-              <p className="text-[11px] text-zinc-200 line-clamp-1 max-w-md drop-shadow">
-                {activeTitle}
-              </p>
+              {!isExternallyPaused && (
+                <p className="text-[11px] text-zinc-200 line-clamp-1 max-w-md drop-shadow">
+                  {activeTitle}
+                </p>
+              )}
             </div>
+            {isExternallyPaused && (
+              <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-4 pt-8 flex items-end justify-between gap-4 pointer-events-none">
+                <h4
+                  style={{
+                    fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                    color: "#FFFFFF",
+                  }}
+                  className="text-lg sm:text-2xl font-bold leading-[1.15] tracking-tight line-clamp-2 max-w-[84%] drop-shadow-md text-left"
+                >
+                  {activeTitle}
+                </h4>
+                <span
+                  style={{
+                    fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                    color: "rgba(255,255,255,0.92)",
+                  }}
+                  className="text-sm sm:text-base font-bold tracking-tight shrink-0 select-none"
+                >
+                  CLN
+                </span>
+              </div>
+            )}
           </div>
         ) : isHtml5Direct && activeDirectVideoUrl ? (
           <video
@@ -1781,24 +1836,24 @@ export function ConnectLnStudioPlayer({
         onPlayVideoInline={playVideoInline}
       />
 
-      {/* DOCKED NOCTIS LIVE VIDEO LANGUAGE INTERPRETER & VOICE DUBBING BAR (Cleanly Below Video Frame) */}
-      {!isStoppedByOther && (
-        <NoctisVideoInterpreterPopup
-          playerId={effectivePlayerId}
-          dockedBelow={true}
-          youtubeId={activeYoutubeId || undefined}
-          title={activeTitle}
-          speaker={activeSpeaker}
-          speakerRole={activeSpeakerRole}
-          serialPlate={activeSerialPlate}
-          description={activeDescription}
-          takeaways={activeTakeaways}
-          sourceLanguage={normalizedSourceLang}
-          sourceLanguageLabel={activeSourceLangLabel}
-          currentTime={currentTime}
-          duration={duration}
-          isPlaying={isPlaying}
+      {/* DOCKED NOCTIS LIVE VIDEO LANGUAGE INTERPRETER & VOICE DUBBING BAR (Always mounted so height NEVER jumps when videos start/stop!) */}
+      <NoctisVideoInterpreterPopup
+        playerId={effectivePlayerId}
+        dockedBelow={true}
+        youtubeId={activeYoutubeId || undefined}
+        title={activeTitle}
+        speaker={activeSpeaker}
+        speakerRole={activeSpeakerRole}
+        serialPlate={activeSerialPlate}
+        description={activeDescription}
+        takeaways={activeTakeaways}
+        sourceLanguage={normalizedSourceLang}
+        sourceLanguageLabel={activeSourceLangLabel}
+        currentTime={currentTime}
+        duration={duration}
+        isPlaying={isPlaying && !effectiveStopped}
           onRestartVideoFromBeginning={(shouldMuteOriginal) => {
+            if (isExternallyPaused) onRequestExternalPlay?.()
             restartReinforceTimersRef.current.forEach((t) => clearTimeout(t))
             restartReinforceTimersRef.current = []
             notifyExclusiveVideoPlay(effectivePlayerId)
@@ -1859,6 +1914,7 @@ export function ConnectLnStudioPlayer({
             setIsPlaying(true)
           }}
           onRequestPlayVideo={() => {
+            if (isExternallyPaused) onRequestExternalPlay?.()
             notifyExclusiveVideoPlay(effectivePlayerId)
             setIsStoppedByOther(false)
             setShowMoreVideosOverlay(false)
@@ -1884,7 +1940,6 @@ export function ConnectLnStudioPlayer({
             applyVoiceDuckingToPlayer(shouldDuck)
           }}
         />
-      )}
     </div>
   )
 }

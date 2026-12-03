@@ -1104,7 +1104,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
       contentHtml: `<h1>Welcome to ConnectLn Docs 360</h1>
 <p>This interactive sample introduces your ConnectLn Writing Studio:</p>
 <h2>1. Noctis AI Writing Studio</h2>
-<p>Click the <strong>Noctis</strong> pill at the top-right to draft sections, generate executive summaries, or translate text into Twi, French, Spanish, or German.</p>
+<p>Click the <strong>Noctis</strong> pill at the top-right to draft sections, generate executive summaries, or translate text into Spanish, French, German, or Portuguese.</p>
 <h2>2. Themes, Citations &amp; Batch Merge</h2>
 <p>Switch visual palettes under <strong>Style</strong>, insert APA/MLA/IEEE references under <strong>Cite</strong>, or personalize letters with <code>{{FullName}}</code> &amp; <code>{{Company}}</code> under <strong>Merge</strong>.</p>
 <h2>3. Print &amp; ConnectLn Sign</h2>

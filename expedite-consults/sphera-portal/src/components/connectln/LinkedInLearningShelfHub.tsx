@@ -1990,7 +1990,7 @@ export function LinkedInLearningShelfHub({
                     <option value="pt">Português (pt)</option>
                     <option value="zh">中文 (zh)</option>
                     <option value="ar">العربية (ar)</option>
-                    <option value="ak">Twi / Akan (ak)</option>
+                    <option value="de">Deutsch (de)</option>
                     <option value="hi">हिन्दी (hi)</option>
                   </select>
                 </div>

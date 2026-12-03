@@ -460,11 +460,12 @@ const TRANSLATION_LANGUAGES = [
   { code: "en", label: "English (Original)" },
   { code: "es", label: "Spanish (Español)" },
   { code: "fr", label: "French (Français)" },
+  { code: "pt", label: "Portuguese (Português)" },
   { code: "de", label: "German (Deutsch)" },
-  { code: "tw", label: "Twi (Akan)" },
-  { code: "sw", label: "Swahili (Kiswahili)" },
   { code: "zh", label: "Mandarin Chinese (中文)" },
+  { code: "ja", label: "Japanese (日本語)" },
   { code: "ar", label: "Arabic (العربية)" },
+  { code: "hi", label: "Hindi (हिन्दी)" },
 ]
 
 export function ConnectLnPdfStudioApp({

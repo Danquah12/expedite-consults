@@ -364,8 +364,8 @@ export function AutoPlayInViewVideo({
         </div>
       )}
 
-      {/* Main Autoplaying HD Video Canvas */}
-      <div className="relative w-full bg-black">
+      {/* Main Autoplaying HD Video Canvas — Explicit locked 16:9 aspect-video prevents any height jump on load */}
+      <div className="relative w-full aspect-video bg-black overflow-hidden">
         <video
           ref={setRefs}
           key={activeSrc}

@@ -1345,7 +1345,7 @@ function primeSharedAudioOnUserGesture() {
   }
 }
 
-const QUICK_AUDIO_LANG_CHIPS: LanguageCode[] = ["es", "pl", "fr", "zh", "vi", "en", "ak", "ar"]
+const QUICK_AUDIO_LANG_CHIPS: LanguageCode[] = ["en", "es", "fr", "de", "pt", "zh", "ar", "hi"]
 const EMPTY_TAKEAWAYS: string[] = []
 
 export function NoctisVideoInterpreterPopup({
@@ -2608,7 +2608,7 @@ export function NoctisVideoInterpreterPopup({
       {dockedBelow ? (
         /* DOCKED INTERPRETER BAR — Ultra-minimal single line by default; expands only when translating or dubbing! */
         !isInterpretingNeeded && !isSpeaking && !isPopupOpen && normalizedSourceLang === "en" ? (
-          <div className="w-full bg-zinc-950 border-t border-white/10 px-3.5 py-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-300">
+          <div className="w-full min-h-[38px] bg-zinc-950 border-t border-white/10 px-3.5 py-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-300">
             <button
               type="button"
               onClick={(e) => {
@@ -2787,11 +2787,11 @@ export function NoctisVideoInterpreterPopup({
                 backgroundColor: "rgba(15, 23, 42, 0.95)",
                 borderColor: "rgba(56, 189, 248, 0.45)",
               }}
-              className="mt-1.5 w-full rounded-lg border px-3 py-1.5 text-center cursor-pointer hover:border-sky-400 transition-colors"
+              className="mt-1.5 w-full h-[50px] flex items-center justify-center overflow-hidden rounded-lg border px-3 py-1 text-center cursor-pointer hover:border-sky-400 transition-colors"
             >
               <p
                 style={{ color: "#FFFFFF" }}
-                className="text-xs sm:text-[13px] font-bold leading-snug"
+                className="text-xs sm:text-[13px] font-bold leading-snug line-clamp-2"
               >
                 {isLoadingTranslation ? labels.translating : activeSubtitleLine}
               </p>

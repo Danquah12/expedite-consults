@@ -1228,7 +1228,7 @@ export function VibeUnifiedCommunicationsView({
       setAiOutputContent(generatedTasks || "No follow-up items found in the current thread.")
     } else {
       const next =
-        selectedTranslationLang === "Twi" ? "French" : selectedTranslationLang === "French" ? "Spanish" : "Twi"
+        selectedTranslationLang === "French" ? "Spanish" : selectedTranslationLang === "Spanish" ? "Original" : "French"
       setSelectedTranslationLang(next)
       setAiOutputTitle(`Translated to ${next} · ${modeLabel}`)
       setAiOutputContent(`Inline ${next} translations are now active for messages in ${selectedConversation.name}.`)
@@ -1748,7 +1748,7 @@ export function VibeUnifiedCommunicationsView({
               <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl px-2.5 py-1 border border-zinc-200 dark:border-zinc-700">
                 <Languages className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">Translate:</span>
-                {["Original", "Twi", "French", "Spanish"].map((lang) => (
+                {["Original", "French", "Spanish"].map((lang) => (
                   <button
                     key={lang}
                     type="button"
@@ -2406,7 +2406,7 @@ export function VibeUnifiedCommunicationsView({
                     onClick={() => runVibeAiAction("translate")}
                     className="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-50 text-left text-[11px] font-bold cursor-pointer"
                   >
-                    Translate (Twi/FR/ES)
+                    Translate (FR/ES)
                   </button>
                 </div>
 

@@ -444,7 +444,7 @@ export function VideoShareBanner({
       }
       style={editorialFeedMode ? undefined : { backgroundColor: "#171513", color: "#F5F0EB" }}
     >
-      {/* FULL-WIDTH WSJ / LINKEDIN EDITORIAL INLINE VIDEO STAGE (100% Unclouded Canvas) */}
+      {/* FULL-WIDTH WSJ / LINKEDIN EDITORIAL INLINE VIDEO STAGE (100% Unclouded Canvas — 0px height jump between poster and playing!) */}
       {(resolvedYtId || videoUrl || resolvedThumb) && (
         <div
           ref={videoStageRef}
@@ -452,25 +452,37 @@ export function VideoShareBanner({
             editorialFeedMode ? "" : "border-b border-white/10"
           }`}
         >
-          {isPlayingInline && (resolvedYtId || videoUrl) ? (
+          {resolvedYtId ? (
+            <ConnectLnStudioPlayer
+              youtubeId={resolvedYtId}
+              title={cleanTitle}
+              serialPlate={serialPlate || "CLN-VID"}
+              speaker={resolvedAuthor}
+              speakerRole={resolvedHeadline}
+              description={videoSubtitle}
+              takeaways={takeaways}
+              durationLabel={duration}
+              initialMuted={false}
+              playerId={bannerPlayerIdRef.current}
+              isExternallyPaused={!isPlayingInline}
+              onRequestExternalPlay={() => {
+                if (resolvedPlayHandler) {
+                  resolvedPlayHandler()
+                  return
+                }
+                userManuallyStoppedRef.current = false
+                setStartedByScroll(false)
+                setIsDirectMuted(false)
+                notifyManualVideoOverride(bannerPlayerIdRef.current, videoStageRef.current)
+                notifyExclusiveVideoPlay(bannerPlayerIdRef.current)
+                setIsPlayingInline(true)
+              }}
+              onExclusiveStop={() => setIsPlayingInline(false)}
+              className="w-full"
+            />
+          ) : isPlayingInline && videoUrl ? (
             <>
-              {resolvedYtId ? (
-                <ConnectLnStudioPlayer
-                  youtubeId={resolvedYtId}
-                  title={cleanTitle}
-                  serialPlate={serialPlate || "CLN-VID"}
-                  speaker={resolvedAuthor}
-                  speakerRole={resolvedHeadline}
-                  description={videoSubtitle}
-                  takeaways={takeaways}
-                  durationLabel={duration}
-                  initialMuted={false}
-                  playerId={bannerPlayerIdRef.current}
-                  onExclusiveStop={() => setIsPlayingInline(false)}
-                  className="w-full"
-                />
-              ) : (
-                <div data-testid="connectln-video-stage" className="relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-black">
+              <div data-testid="connectln-video-stage" className="relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-black">
                   <video
                     ref={directVideoRef}
                     src={videoUrl}
@@ -542,7 +554,6 @@ export function VideoShareBanner({
                     </button>
                   )}
                 </div>
-              )}
             </>
           ) : (
             <div className="flex flex-col w-full bg-black">

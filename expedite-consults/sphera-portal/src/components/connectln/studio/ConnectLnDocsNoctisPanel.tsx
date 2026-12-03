@@ -135,7 +135,7 @@ export function ConnectLnDocsNoctisPanel({
   onNotify,
 }: ConnectLnDocsNoctisPanelProps) {
   const [promptText, setPromptText] = useState(initialPrompt)
-  const [translateLang, setTranslateLang] = useState<"Twi" | "French" | "Spanish" | "German">("Spanish")
+  const [translateLang, setTranslateLang] = useState<"Portuguese" | "French" | "Spanish" | "German">("Spanish")
   const [loading, setLoading] = useState(false)
   const [resultText, setResultText] = useState("")
   const [copied, setCopied] = useState(false)
@@ -319,10 +319,10 @@ export function ConnectLnDocsNoctisPanel({
             onChange={(e) => setTranslateLang(e.target.value as any)}
             className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-[#FAF7F2] dark:bg-zinc-950 px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
           >
-            <option value="Twi">Twi</option>
-            <option value="French">French</option>
             <option value="Spanish">Spanish</option>
+            <option value="French">French</option>
             <option value="German">German</option>
+            <option value="Portuguese">Portuguese</option>
           </select>
         </div>
         <button

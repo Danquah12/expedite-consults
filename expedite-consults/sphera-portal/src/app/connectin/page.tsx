@@ -775,10 +775,16 @@ export default function ConnectLnPage() {
 
         if (cloudPosts.length === 0 && Object.keys(interactions).length === 0) return
 
+        // If user has already scrolled down to read/watch a video, NEVER prepend new cloud cards above their viewport!
+        const userHasScrolledDown = typeof window !== "undefined" && window.scrollY > 120
         setPosts((prev) => {
+          const existingIds = new Set(prev.map((p) => p?.id).filter(Boolean))
+          const filteredCloudPosts = userHasScrolledDown
+            ? cloudPosts.filter((cp) => cp?.id && existingIds.has(String(cp.id)))
+            : cloudPosts
           const merged = mergeCloudPostsAndInteractions({
             localPosts: prev,
-            cloudPosts,
+            cloudPosts: filteredCloudPosts,
             interactions,
             baselineMap: baselinePostStatsRef.current,
             currentUser: userData,
@@ -793,7 +799,7 @@ export default function ConnectLnPage() {
 
     const initCloudSyncTimer = window.setTimeout(() => {
       void syncFeedPostsFromCloud()
-    }, 1800)
+    }, 250)
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
         void syncFeedPostsFromCloud()
@@ -818,7 +824,7 @@ export default function ConnectLnPage() {
   useEffect(() => {
     if (typeof window === "undefined") return
 
-    const injectHarvestedHomeItemsIntoFeed = (allItems: HarvestedMediaItem[]) => {
+    const injectHarvestedHomeItemsIntoFeed = (allItems: HarvestedMediaItem[], appendQuietly = false) => {
       const homeItems = allItems.filter(
         (i) => i.kind === "video" && Array.isArray(i.destinations) && i.destinations.includes("home")
       )
@@ -833,11 +839,31 @@ export default function ConnectLnPage() {
       }
 
       setPosts((prev) => {
-        // Strictly additive: preserve all existing unique posts while refreshing synced metadata & placing newly published videos on top!
+        // Strictly preserve existing visible post order during background syncs so videos NEVER jump up & down mid-scroll!
         const seenSigs = new Set<string>()
         const seenIds = new Set<string>()
         const freshAdditivePosts: Post[] = []
         const preservedPrev: Post[] = []
+
+        if (appendQuietly && prev.length > 0) {
+          for (const p of prev) {
+            if (!p || !p.id || seenIds.has(p.id)) continue
+            const sig = getPostMediaDedupeSignature(p)
+            seenIds.add(p.id)
+            seenSigs.add(sig)
+            preservedPrev.push(freshById.get(p.id) || p)
+          }
+          for (const item of candidates) {
+            const candidatePost = buildFeedPostFromHarvestedItem(item)
+            const sig = getPostMediaDedupeSignature(candidatePost)
+            if (!seenIds.has(candidatePost.id) && !seenSigs.has(sig)) {
+              freshAdditivePosts.push(candidatePost)
+              seenIds.add(candidatePost.id)
+              seenSigs.add(sig)
+            }
+          }
+          return [...preservedPrev, ...freshAdditivePosts].slice(0, 120)
+        }
 
         for (const item of candidates) {
           const candidatePost = buildFeedPostFromHarvestedItem(item)
@@ -864,7 +890,7 @@ export default function ConnectLnPage() {
 
     // Immediately inject local & foundational professional videos into the Home Feed on mount
     const initialLocalHarvest = loadStoredHarvestedItems()
-    injectHarvestedHomeItemsIntoFeed(initialLocalHarvest)
+    injectHarvestedHomeItemsIntoFeed(initialLocalHarvest, true)
 
     const LAST_24H_SYNC_KEY = "connectln_last_24h_sync_ms"
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
@@ -880,10 +906,10 @@ export default function ConnectLnPage() {
         const incoming: HarvestedMediaItem[] = Array.isArray(data?.items) ? data.items : []
         if (incoming.length === 0) return
 
-        // Additive merge: preserve every existing video while adding newly published videos on top
+        // Append quietly on automatic background ticks so currently viewed videos never shift vertically
         const currentLocal = loadStoredHarvestedItems()
         const merged = saveStoredHarvestedItems([...incoming, ...currentLocal])
-        injectHarvestedHomeItemsIntoFeed(merged)
+        injectHarvestedHomeItemsIntoFeed(merged, !forceRefresh)
         const nowMs = Date.now()
         lastLiveVideoSyncMsRef.current = nowMs
         try {
@@ -3114,9 +3140,9 @@ export default function ConnectLnPage() {
             (userData?.professionEnclave === p.professionEnclave ||
               selectedEnclaves.includes(p.professionEnclave))
         )
-        // Fresh 24h live-synced videos matching the user's selected profession enclave rise straight to the top
+        // Keep auto-synced background videos below initial top posts so background fetches never yank the page up/down
         if (isLiveSynced && matchesUserEnclave) {
-          return 145 + isVideoBonus
+          return 55 + isVideoBonus
         }
         if (
           p.id?.startsWith('user_post_') ||

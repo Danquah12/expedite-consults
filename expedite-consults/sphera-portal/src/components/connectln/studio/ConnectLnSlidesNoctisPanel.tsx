@@ -110,7 +110,7 @@ export function ConnectLnSlidesNoctisPanel({
   onNotify,
 }: ConnectLnSlidesNoctisPanelProps) {
   const [promptText, setPromptText] = useState(initialPrompt)
-  const [translateLang, setTranslateLang] = useState<"Twi" | "French" | "Spanish" | "German">("Spanish")
+  const [translateLang, setTranslateLang] = useState<"Portuguese" | "French" | "Spanish" | "German">("Spanish")
   const [loading, setLoading] = useState(false)
   const [resultText, setResultText] = useState("")
   const [pendingSlide, setPendingSlide] = useState<{
@@ -283,10 +283,10 @@ export function ConnectLnSlidesNoctisPanel({
             onChange={(e) => setTranslateLang(e.target.value as any)}
             className="flex-1 rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 py-1.5 text-[11px] font-bold cursor-pointer"
           >
-            <option value="Twi">Twi</option>
-            <option value="French">French</option>
             <option value="Spanish">Spanish</option>
+            <option value="French">French</option>
             <option value="German">German</option>
+            <option value="Portuguese">Portuguese</option>
           </select>
           <button
             type="button"

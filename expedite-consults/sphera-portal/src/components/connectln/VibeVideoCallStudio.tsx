@@ -1126,7 +1126,7 @@ export function VibeVideoCallStudio({
   const [noiseSuppression, setNoiseSuppression] = useState<boolean>(true)
   const [liveCaptions, setLiveCaptions] = useState<boolean>(false)
   const [showInspectorPanel, setShowInspectorPanel] = useState<boolean>(false)
-  const [captionLanguage, setCaptionLanguage] = useState<"English" | "Twi" | "French" | "Spanish">("English")
+  const [captionLanguage, setCaptionLanguage] = useState<"English" | "French" | "Spanish" | "German">("English")
   const [activeDevice, setActiveDevice] = useState<
     "Web Workstation (Chrome/WASM)" | "iOS iPhone 16 Pro (CallKit)" | "Android Pixel 9 (ConnectionService)"
   >("Web Workstation (Chrome/WASM)")
@@ -5071,12 +5071,12 @@ export function VibeVideoCallStudio({
   const liveCaptionTranslations: Record<typeof captionLanguage, string> = {
     English:
       "🎙️ Dr. Kwame Osei: \"Our WebRTC SFU forwards SFrame-encrypted media packets without holding decryption keys, and TURN fallback over TLS 443 is verified across all three mobile/web platforms.\"",
-    Twi:
-      "🎙️ Dr. Kwame Osei (Twi Translation): \"Yɛn WebRTC SFU de SFrame-encrypted media fa mu a enni decryption key no, na TURN fallback wɔ TLS 443 so yɛ adwuma wɔ mobile ne web nyinaa so.\"",
     French:
       "🎙️ Dr. Kwame Osei (Traduction FR) : \"Notre SFU WebRTC transmet les paquets média chiffrés SFrame sans détenir les clés de déchiffrement, et le relais TURN TLS 443 est vérifié.\"",
     Spanish:
       "🎙️ Dr. Kwame Osei (Traducción ES): \"Nuestro SFU WebRTC reenvía paquetes multimedia cifrados con SFrame sin poseer las claves, y el respaldo TURN sobre TLS 443 está verificado.\"",
+    German:
+      "🎙️ Dr. Kwame Osei (Übersetzung DE): \"Unsere WebRTC-SFU leitet SFrame-verschlüsselte Medienpakete weiter, ohne Entschlüsselungsschlüssel zu besitzen, und der TURN-Fallback über TLS 443 ist verifiziert.\"",
   }
 
   return (
@@ -6659,7 +6659,7 @@ export function VibeVideoCallStudio({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {(["English", "Twi", "French", "Spanish"] as const).map((lang) => (
+                  {(["English", "French", "Spanish", "German"] as const).map((lang) => (
                     <button
                       key={lang}
                       type="button"
