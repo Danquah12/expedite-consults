@@ -19,6 +19,7 @@ import {
 import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
 import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
+import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
 import { FASTSTART_VIDEO_UPGRADES } from './faststart-video-upgrades';
 import {
   mongoDeleteEducationDeck,
@@ -2169,8 +2170,9 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     alex: uAlex,
     kenji: uKenji,
   };
-  for (let i = 0; i < OMNI_WAVE2_VIDEOS.length; i++) {
-    const wv = OMNI_WAVE2_VIDEOS[i];
+  const allOmniWaveVideos = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS];
+  for (let i = 0; i < allOmniWaveVideos.length; i++) {
+    const wv = allOmniWaveVideos[i];
     const priceFmt = `$${Number(wv.priceUsd).toFixed(2)}`;
     const caption = `🎬 ${wv.title} — 1080p Cinema Drop (${priceFmt} on VibeLoop Market & SPHERA-BAZAAR) ✨ Tap ⚡ Quick Buy below! #newarrival #vibeloopmarket #spherabazaar #shoppable #${wv.category}`;
     const linkedProduct = {

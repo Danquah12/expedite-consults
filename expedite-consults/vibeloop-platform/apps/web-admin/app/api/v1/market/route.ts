@@ -11,6 +11,7 @@ import { resolveEffectiveEmailProvider } from '@/lib/email-service';
 import { dispatchServerEmail } from '@/lib/email-smtp-server';
 import { BAZAAR_CATALOG_VIDEOS } from '@/lib/bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
+import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 
 export const dynamic = 'force-dynamic';
@@ -396,9 +397,9 @@ const KLING_CINEMA_PRODUCT_OVERRIDES: Record<string, { videoId: string; videoUrl
 
 function buildLiveBazaarCatalogProducts() {
   const wave2ByProductId = new Map(
-    OMNI_WAVE2_VIDEOS.map((w) => [
+    [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((w) => [
       w.productId,
-      { videoId: w.id, videoUrl: w.videoUrl, coverUrl: w.coverUrl, badge: '🎬 1080p Cinema Drop' },
+      { videoId: w.id, videoUrl: w.videoUrl, coverUrl: w.coverUrl, badge: '🎬 Cinema Drop' },
     ])
   );
   return BAZAAR_CATALOG_VIDEOS.map((bv, idx) => {
