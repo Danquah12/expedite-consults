@@ -340,10 +340,10 @@ export function AutoPlayInViewVideo({
   }
 
   return (
-    <div ref={containerRef} className="w-full bg-black">
-      {/* Optional ConnectLn Studio Top Header Strip (Matches Real Video Player!) */}
+    <div ref={containerRef} style={{ overflowAnchor: "none" }} className="w-full bg-black">
+      {/* Optional ConnectLn Studio Top Header Strip (Locked single-row height — Matches Real Video Player!) */}
       {showStudioControls && (
-        <div className="flex items-center justify-between gap-2 bg-[#070B14] border-b border-white/10 px-3 py-1.5">
+        <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 bg-[#070B14] border-b border-white/10 px-3 overflow-hidden">
           <div className="flex items-center gap-2 min-w-0">
             <span className="rounded bg-[#0A66C2] px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-white shrink-0">
               CONNECTLN STUDIO

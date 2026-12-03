@@ -506,6 +506,7 @@ export function FeedPostCard({
   return (
     <article
       id={`connectln-post-${post.id}`}
+      style={{ overflowAnchor: "none" }}
       className="overflow-visible rounded-xl border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
     >
       {/* Celebration Banner Header if milestone */}
@@ -1231,11 +1232,11 @@ export function FeedPostCard({
             </div>
           ) : post.media.visualStyle === 'editorial_podium' ? (
             /* 2. WALL STREET JOURNAL PODIUM KEYNOTE FORMAT (Matches Screenshot 2: "ELECTION 2026 / Podium Serif") */
-            <div className="relative w-full overflow-hidden bg-zinc-950">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[560px] overflow-hidden bg-zinc-950">
               <img
                 src={post.media.url}
                 alt={post.media.title || "Keynote speaker"}
-                className="w-full object-cover max-h-[560px]"
+                className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-transparent" />
 
@@ -1255,11 +1256,11 @@ export function FeedPostCard({
             </div>
           ) : post.media.visualStyle === 'news_portrait' ? (
             /* 3. KENYA TIMES / ICJ JUDGE PORTRAIT NEWS CARD (Matches Screenshot 3: "NEWS" Red Pill + Dark Box) */
-            <div className="relative w-full overflow-hidden bg-zinc-950 border-b-[6px] border-[#E10600]">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[560px] overflow-hidden bg-zinc-950 border-b-[6px] border-[#E10600]">
               <img
                 src={post.media.url}
                 alt={post.media.title || "Featured portrait"}
-                className="w-full object-cover max-h-[560px]"
+                className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/35" />
 
@@ -1383,12 +1384,12 @@ export function FeedPostCard({
                       </p>
                     </div>
 
-                    {/* 2. Upper Cream Artwork Stage */}
+                    {/* 2. Upper Cream Artwork Stage (Locked aspect ratio prevents vertical shift on external image load) */}
                     <div className="bg-[#F3F1EC] px-8 pt-7 pb-4 text-center">
                       <img
                         src={artUrl}
                         alt={cardTitle}
-                        className="mx-auto block h-auto w-full max-w-[300px] rounded-[12px] border border-[#D8D0C5] bg-white shadow-xs"
+                        className="mx-auto block aspect-square h-[300px] w-[300px] max-w-full object-cover rounded-[12px] border border-[#D8D0C5] bg-white shadow-xs"
                       />
                     </div>
 
@@ -1557,7 +1558,7 @@ export function FeedPostCard({
                 src={post.media.url}
                 alt={post.media.title || "Profession field photography"}
                 data-testid="feed-profession-photo-img"
-                loading="lazy"
+                loading={String(post.media.url || "").startsWith("data:") ? "eager" : "lazy"}
                 decoding="async"
                 onError={(e) => {
                   const img = e.currentTarget

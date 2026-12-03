@@ -129,7 +129,7 @@ export function ConnectInVideoWheel({
   const [selectedProfessionId, setSelectedProfessionId] = useState<string>("all")
   const [professionSearchQuery, setProfessionSearchQuery] = useState<string>("")
   const [activeVideo, setActiveVideo] = useState<WheelVideoTalk | null>(null)
-  const [isPlayingAuto, setIsPlayingAuto] = useState<boolean>(true)
+  const [isPlayingAuto, setIsPlayingAuto] = useState<boolean>(false)
   const [copyFeedback, setCopyFeedback] = useState<boolean>(false)
   const trackRef = useRef<HTMLDivElement>(null)
   const modalScrollRef = useRef<HTMLDivElement>(null)
@@ -645,6 +645,7 @@ export function ConnectInVideoWheel({
   return (
     <section
       data-testid="connectln-clean-video-wheel"
+      style={{ overflowAnchor: "none", contain: "layout style" }}
       className={`overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 p-4 shadow-xs relative ${className}`}
     >
       {/* Clean Single-Row Editorial Header */}
@@ -1017,7 +1018,7 @@ export function ConnectInVideoWheel({
       <div
         ref={trackRef}
         style={{ overflowAnchor: "none" }}
-        className="flex gap-3.5 overflow-x-auto pb-2 pt-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-3.5 overflow-x-auto pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {mixedWheelTalks.length === 0 ? (
           <div className="w-full py-10 text-center space-y-3 bg-zinc-50 dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800">

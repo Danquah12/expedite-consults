@@ -100,10 +100,11 @@ export function ConnectLnAnthemVideoShowcase() {
   return (
     <div
       data-testid="connectln-anthem-video-showcase"
+      style={{ overflowAnchor: "none", contain: "layout style" }}
       className="w-full rounded-2xl border border-zinc-800 bg-[#080C15] text-white shadow-xl overflow-hidden"
     >
-      {/* Top Cinema Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0C1220] px-4 py-2.5">
+      {/* Top Cinema Header — Locked single-row height */}
+      <div className="flex flex-nowrap h-[44px] items-center justify-between gap-2 border-b border-white/10 bg-[#0C1220] px-4 overflow-hidden">
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/35 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300 shrink-0">
             <Sparkles className="h-3 w-3" />

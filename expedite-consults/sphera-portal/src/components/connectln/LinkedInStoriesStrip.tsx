@@ -302,7 +302,7 @@ export function LinkedInStoriesStrip({
   const [newStoryImageUrl, setNewStoryImageUrl] = useState("https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=1000&auto=format&fit=crop&q=80")
   const [sharedBanner, setSharedBanner] = useState(false)
   const [clockwiseSlot, setClockwiseSlot] = useState<number>(0)
-  const [isRotatingClockwise, setIsRotatingClockwise] = useState<boolean>(true)
+  const [isRotatingClockwise, setIsRotatingClockwise] = useState<boolean>(false)
   const [isHoverPaused, setIsHoverPaused] = useState<boolean>(false)
   const [reelFilter, setReelFilter] = useState<
     'my_profession' | 'all' | 'cyber' | 'ignored' | 'veterans' | 'clinical_trades'
@@ -377,7 +377,7 @@ export function LinkedInStoriesStrip({
     <div
       onMouseEnter={() => setIsHoverPaused(true)}
       onMouseLeave={() => setIsHoverPaused(false)}
-      style={{ overflowAnchor: "none" }}
+      style={{ overflowAnchor: "none", contain: "layout style" }}
       className="rounded-xl border border-emerald-500/40 bg-white p-3.5 shadow-2xs dark:border-emerald-500/30 dark:bg-zinc-900 space-y-2.5 overflow-hidden"
     >
       {/* Header Bar — Locked single-row height so language changes or clockwise ticks never shift videos below */}

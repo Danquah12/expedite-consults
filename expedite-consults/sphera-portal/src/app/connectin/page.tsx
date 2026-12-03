@@ -802,13 +802,16 @@ export default function ConnectLnPage() {
       void syncFeedPostsFromCloud()
     }, 250)
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && window.scrollY <= 120) {
         void syncFeedPostsFromCloud()
       }
     }
     window.addEventListener("focus", handleVisibilityOrFocus)
     const intervalId = window.setInterval(() => {
-      if (typeof document === "undefined" || document.visibilityState === "visible") {
+      if (
+        (typeof document === "undefined" || document.visibilityState === "visible") &&
+        (typeof window === "undefined" || window.scrollY <= 120)
+      ) {
         void syncFeedPostsFromCloud()
       }
     }, 35000)
@@ -829,6 +832,10 @@ export default function ConnectLnPage() {
       const homeItems = allItems.filter(
         (i) => i.kind === "video" && Array.isArray(i.destinations) && i.destinations.includes("home")
       )
+      // Never mutate or re-sort the Home feed while the user has scrolled down to read or watch a video
+      if (appendQuietly && typeof window !== "undefined" && window.scrollY > 120) {
+        return
+      }
       setHarvestedHomeItems(homeItems)
       if (homeItems.length === 0) return
 
@@ -925,13 +932,13 @@ export default function ConnectLnPage() {
 
     const handleHarvesterUpdatedEvent = () => {
       const latest = loadStoredHarvestedItems()
-      injectHarvestedHomeItemsIntoFeed(latest)
+      injectHarvestedHomeItemsIntoFeed(latest, true)
     }
 
     const handleCrossTabStorage = (e: StorageEvent) => {
       if (!e.key || e.key.includes("connectln_harvested_media")) {
         const latest = loadStoredHarvestedItems()
-        injectHarvestedHomeItemsIntoFeed(latest)
+        injectHarvestedHomeItemsIntoFeed(latest, true)
       }
     }
 
@@ -3753,7 +3760,7 @@ export default function ConnectLnPage() {
             </div>
 
             {/* Center Rail (Post Creator & Post Feed — 860px Studio Stage) */}
-            <div className="md:col-span-8 lg:col-span-1 min-w-0 space-y-3">
+            <div style={{ overflowAnchor: "none" }} className="md:col-span-8 lg:col-span-1 min-w-0 space-y-3">
               {/* Mobile Quick Profile Header Card (< md) */}
               <div className="md:hidden flex items-center justify-between rounded-2xl border border-zinc-200/90 bg-white p-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
                 <button

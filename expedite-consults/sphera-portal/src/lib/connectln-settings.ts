@@ -58,6 +58,7 @@ export interface ViewportVideoSlot {
 
 const registeredSlots = new Map<string, ViewportVideoSlot>()
 let currentAutoActiveId: string | null = null
+let lastAutoStartAtMs = 0
 let manualOverrideId: string | null = null
 let manualOverrideElement: HTMLElement | null = null
 let listenersAttached = false
@@ -136,7 +137,8 @@ function evaluateViewportAutoplayNow() {
     const distancePenalty = Math.abs(centerY - focalY)
     // Left-to-right tiebreaker so multi-column rows (e.g. 3-card Home Live Media Wire) deterministically pick Card 1
     const horizontalTieBreaker = Math.max(0, rect.left) * 0.08
-    const hysteresisBonus = id === currentAutoActiveId ? 25 : 0
+    // Strong hysteresis prevents two adjacent videos from ping-ponging at scroll boundaries
+    const hysteresisBonus = id === currentAutoActiveId ? 140 : 0
     const score = visibleRatio * 1000 - distancePenalty - horizontalTieBreaker + hysteresisBonus
 
     if (score > bestScore) {
@@ -146,7 +148,14 @@ function evaluateViewportAutoplayNow() {
   }
 
   const bestSlot = bestId ? registeredSlots.get(bestId) : undefined
-  const bestIsActuallyInactive = Boolean(bestSlot?.isActive && !bestSlot.isActive())
+  const nowMs = Date.now()
+  const bestIsActuallyInactive = Boolean(
+    bestId &&
+      bestId === currentAutoActiveId &&
+      bestSlot?.isActive &&
+      !bestSlot.isActive() &&
+      nowMs - lastAutoStartAtMs > 1800
+  )
 
   if (bestId !== currentAutoActiveId || bestIsActuallyInactive) {
     if (currentAutoActiveId && currentAutoActiveId !== bestId) {
@@ -155,6 +164,7 @@ function evaluateViewportAutoplayNow() {
     }
     currentAutoActiveId = bestId
     if (bestId && bestSlot) {
+      lastAutoStartAtMs = nowMs
       notifyExclusiveVideoPlay(bestId)
       bestSlot.startAutoplay()
     }
@@ -170,12 +180,29 @@ export function requestViewportAutoplayEvaluation() {
   })
 }
 
+function handleCapturedScroll(e: Event) {
+  // Ignore horizontal-only carousel scrolls (e.g. The Wheel track / discipline strip) so they never thrash video playback or trigger reflows
+  const target = e.target
+  if (
+    target &&
+    target !== document &&
+    target !== window &&
+    target instanceof HTMLElement &&
+    target !== document.documentElement &&
+    target !== document.body
+  ) {
+    const canScrollVertically = target.scrollHeight > target.clientHeight + 4
+    if (!canScrollVertically) return
+  }
+  requestViewportAutoplayEvaluation()
+}
+
 function ensureGlobalListeners() {
   if (listenersAttached || typeof window === "undefined") return
   listenersAttached = true
 
-  // Capture-phase scroll catches both window scrolling AND inner scrollable containers across all tabs
-  window.addEventListener("scroll", requestViewportAutoplayEvaluation, {
+  // Capture-phase scroll catches both window scrolling AND inner vertically-scrollable containers across all tabs
+  window.addEventListener("scroll", handleCapturedScroll, {
     capture: true,
     passive: true,
   })
