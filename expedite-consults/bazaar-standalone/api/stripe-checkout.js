@@ -12,6 +12,14 @@ const {
 const { recordBuyerEvent, normalizeSource } = require('./_lib/tracking');
 const { checkCartStock, deductStockForOrder } = require('./_lib/inventory');
 const { runOrderSourcing } = require('./_lib/sourcing');
+const {
+  SUB_INTERVALS,
+  createSubscription,
+  listSubscriptions,
+  issueGiftCard,
+  getGiftCard,
+  deductGiftCardBalance
+} = require('./_lib/community');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -98,6 +106,31 @@ async function handler(req, res) {
         return res.status(200).json({ ok: true, ..._resolveCoupon(req.query?.code, sub) });
       }
 
+      if (action === 'validate_gift_card') {
+        const rawCode = String(req.query?.code || '').trim().toUpperCase();
+        const sub = Math.max(0, parseFloat(String(req.query?.subtotal || '0').replace(/[$,]/g, '')) || 0);
+        if (!rawCode) {
+          return res.status(200).json({ ok: true, valid: false, code: '', balance: 0, applicableUsd: 0, reason: 'Enter a Bazaar Gift Card code.' });
+        }
+        const card = await getGiftCard(rawCode);
+        if (!card) {
+          return res.status(200).json({ ok: true, valid: false, code: rawCode, balance: 0, applicableUsd: 0, reason: `Gift card "${rawCode}" not found.` });
+        }
+        if (card.status !== 'active' || card.balance <= 0) {
+          return res.status(200).json({ ok: true, valid: false, code: card.code, balance: Number(card.balance || 0), applicableUsd: 0, reason: 'This gift card has already been fully redeemed.' });
+        }
+        const maxApplicable = Math.max(0, Number((sub - 0.50).toFixed(2)));
+        const applicableUsd = Number(Math.min(card.balance, maxApplicable).toFixed(2));
+        return res.status(200).json({
+          ok: true,
+          valid: true,
+          code: card.code,
+          balance: Number(card.balance.toFixed(2)),
+          applicableUsd,
+          reason: ''
+        });
+      }
+
       if (action === 'verify') {
         if (!key) {
           return res.status(503).json({ ok: false, error: 'Stripe is not configured.' });
@@ -110,7 +143,7 @@ async function handler(req, res) {
         const session = await stripe.checkout.sessions.retrieve(sessionId, {
           expand: ['line_items']
         });
-        if (!session || session.payment_status !== 'paid') {
+        if (!session || (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required')) {
           return res.status(402).json({
             ok: false,
             paid: false,
@@ -224,12 +257,71 @@ async function handler(req, res) {
           }
         }
 
+        let issuedGiftCard = null;
+        const gcPurchaseRaw = String(session.metadata?.gc_purchase_json || '').trim();
+        if (gcPurchaseRaw) {
+          try {
+            const gcp = JSON.parse(gcPurchaseRaw);
+            if (gcp && Number(gcp.a) >= 5) {
+              issuedGiftCard = await issueGiftCard({
+                amount: Number(gcp.a),
+                recipientName: gcp.rn || '',
+                recipientEmail: gcp.re || order.customerEmail || '',
+                senderName: gcp.sn || order.customerName || '',
+                message: gcp.m || '',
+                orderNumber
+              });
+            }
+          } catch (gcErr) {
+            console.warn('[STRIPE VERIFY GIFT CARD ISSUE WARN]', gcErr.message);
+          }
+        }
+
+        const redeemedGcCode = String(session.metadata?.gift_card_code || '').trim().toUpperCase();
+        const redeemedGcAmt = Number(session.metadata?.gift_card_applied_usd || 0) || 0;
+        if (redeemedGcCode && redeemedGcAmt > 0) {
+          try {
+            await deductGiftCardBalance(redeemedGcCode, redeemedGcAmt, orderNumber);
+          } catch (gcRedeemErr) {
+            console.warn('[STRIPE VERIFY GIFT CARD DEDUCT WARN]', gcRedeemErr.message);
+          }
+        }
+
+        const createdSubscriptions = [];
+        const subIntervalKey = String(session.metadata?.sub_interval || '').trim().toLowerCase();
+        if (session.mode === 'subscription' || subIntervalKey) {
+          try {
+            const stripeSubId = String(session.subscription || ('sub_' + sessionId.slice(-10))).trim();
+            const existingSubs = order.customerEmail ? await listSubscriptions(order.customerEmail) : [];
+            const alreadyRecorded = existingSubs.some(s => s.stripeSubscriptionId && s.stripeSubscriptionId === stripeSubId);
+            if (!alreadyRecorded) {
+              for (const it of (order.items || [])) {
+                const subRec = await createSubscription({
+                  productId: it.id || ('sub_item_' + orderNumber),
+                  productName: it.name || 'Bazaar Subscription Item',
+                  listPrice: Number(((Number(it.price) || 1) / 0.90).toFixed(2)),
+                  qty: it.qty || 1,
+                  intervalKey: SUB_INTERVALS[subIntervalKey] ? subIntervalKey : 'monthly',
+                  customerName: order.customerName || 'Bazaar Subscriber',
+                  customerEmail: order.customerEmail || '',
+                  stripeSubscriptionId: stripeSubId
+                });
+                createdSubscriptions.push(subRec);
+              }
+            }
+          } catch (subErr) {
+            console.warn('[STRIPE VERIFY SUBSCRIPTION WARN]', subErr.message);
+          }
+        }
+
         return res.status(200).json({
           ok: true,
           paid: true,
           mode,
           email_sent: Boolean(emailId),
           owner_alert_sent: Boolean(ownerAlertId),
+          issued_gift_card: issuedGiftCard,
+          created_subscriptions: createdSubscriptions,
           order: {
             ...order,
             status: order.status === 'shipped' ? 'shipped' : 'received',
@@ -271,16 +363,19 @@ async function handler(req, res) {
         const id = String((raw && (raw.id || raw.sku)) || '').trim().slice(0, 100);
         const name = String((raw && raw.name) || 'Bazaar Item').trim().slice(0, 120);
         const qty = Math.max(1, Math.min(99, parseInt(raw && raw.qty, 10) || 1));
-        const unitDollars = parseFloat(String((raw && raw.price) ?? 0).replace(/[$,]/g, '')) || 0;
-        const unitCents = Math.max(50, Math.round(unitDollars * 100));
+        const subscribe = Boolean(raw && raw.subscribe);
+        const intervalKey = SUB_INTERVALS[raw && raw.intervalKey] ? String(raw.intervalKey) : 'monthly';
+        const baseDollars = parseFloat(String((raw && (subscribe ? (raw.listPrice ?? raw.price) : raw.price)) ?? 0).replace(/[$,]/g, '')) || 0;
+        const baseCents = Math.max(50, Math.round(baseDollars * 100));
+        const unitCents = subscribe ? Math.max(50, Math.round(baseCents * 0.90)) : baseCents;
         subtotal += (unitCents / 100) * qty;
-        normalizedItems.push({ id, name, qty, price: unitCents / 100 });
+        normalizedItems.push({ id, name, qty, price: unitCents / 100, subscribe, intervalKey });
         lineItems.push({
           quantity: qty,
           price_data: {
             currency: 'usd',
             unit_amount: unitCents,
-            product_data: { name }
+            product_data: { name: subscribe ? `${name} (Auto-Deliver · ${SUB_INTERVALS[intervalKey].label})` : name }
           }
         });
       }
@@ -300,9 +395,26 @@ async function handler(req, res) {
         console.warn('[STRIPE CHECKOUT STOCK GUARD WARN]', invErr.message);
       }
 
+      const subItems = normalizedItems.filter(it => it.subscribe);
+      const uniqueSubIntervals = [...new Set(subItems.map(it => it.intervalKey))];
+      const isSubscriptionCheckout = Boolean(body.subscriptionMode) || (
+        normalizedItems.length > 0 && subItems.length === normalizedItems.length && uniqueSubIntervals.length <= 1
+      );
+      const subIntervalKey = isSubscriptionCheckout ? (uniqueSubIntervals[0] || 'monthly') : '';
+      const subSpec = subIntervalKey ? (SUB_INTERVALS[subIntervalKey] || SUB_INTERVALS.monthly) : null;
+
+      if (isSubscriptionCheckout && subSpec) {
+        for (let i = 0; i < lineItems.length; i++) {
+          lineItems[i].price_data.recurring = {
+            interval: subSpec.stripeInterval,
+            interval_count: subSpec.intervalCount
+          };
+        }
+      }
+
       const isDigitalOnly = Boolean(body.isDigitalOnly) || (
         normalizedItems.length > 0
-        && normalizedItems.every(it => /^(ebook_|spoken_|pass_|track_|dig_|svc_)/i.test(it.id))
+        && normalizedItems.every(it => /^(ebook_|spoken_|pass_|track_|dig_|svc_|gc_)/i.test(it.id))
       );
       const coupon = _resolveCoupon(body.couponCode, subtotal);
       let discountUsd = 0;
@@ -318,16 +430,61 @@ async function handler(req, res) {
         discountUsd = Number(Math.max(0, subtotal - discountedSubtotal).toFixed(2));
         subtotal = Number(discountedSubtotal.toFixed(2));
       }
+
+      let giftCardCode = '';
+      let giftCardAppliedUsd = 0;
+      const requestedGcCode = String(body.giftCardCode || '').trim().toUpperCase();
+      if (!isSubscriptionCheckout && requestedGcCode && subtotal > 0.50) {
+        const gcCard = await getGiftCard(requestedGcCode);
+        if (gcCard && gcCard.status === 'active' && gcCard.balance > 0) {
+          const targetGc = Math.min(gcCard.balance, Math.max(0, subtotal - 0.50));
+          if (targetGc > 0) {
+            const ratio = Math.max(0, Math.min(1, (subtotal - targetGc) / subtotal));
+            let afterGcSubtotal = 0;
+            for (let i = 0; i < lineItems.length; i++) {
+              const origCents = lineItems[i].price_data.unit_amount;
+              const nextCents = Math.max(50, Math.round(origCents * ratio));
+              lineItems[i].price_data.unit_amount = nextCents;
+              normalizedItems[i].price = nextCents / 100;
+              afterGcSubtotal += (nextCents / 100) * lineItems[i].quantity;
+            }
+            giftCardAppliedUsd = Number(Math.max(0, subtotal - afterGcSubtotal).toFixed(2));
+            if (giftCardAppliedUsd > 0) {
+              giftCardCode = gcCard.code;
+              subtotal = Number(afterGcSubtotal.toFixed(2));
+            }
+          }
+        }
+      }
+
+      let gcPurchaseJson = '';
+      if (body.giftCardPurchase && typeof body.giftCardPurchase === 'object') {
+        const gcpAmt = parseFloat(body.giftCardPurchase.amount);
+        if (Number.isFinite(gcpAmt) && gcpAmt >= 5 && gcpAmt <= 1000) {
+          const compact = {
+            a: Number(gcpAmt.toFixed(2)),
+            rn: String(body.giftCardPurchase.recipientName || '').trim().slice(0, 60),
+            re: String(body.giftCardPurchase.recipientEmail || '').trim().slice(0, 90),
+            sn: String(body.giftCardPurchase.senderName || '').trim().slice(0, 60),
+            m: String(body.giftCardPurchase.message || '').trim().slice(0, 140)
+          };
+          gcPurchaseJson = JSON.stringify(compact).slice(0, 480);
+        }
+      }
+
       const isGift = Boolean(body.isGift);
       const giftMessage = String(body.giftMessage || '').trim().slice(0, 240);
-      const baseShipping = isDigitalOnly ? 0 : Math.max(0, Number(body.shippingCost || 0) || 0);
-      const localDelivery = isDigitalOnly ? 0 : Math.max(0, Number(body.deliveryFee || 0) || 0);
-      const combinedShipping = isDigitalOnly ? 0 : (baseShipping + localDelivery);
+      const freeShip = isDigitalOnly || isSubscriptionCheckout;
+      const baseShipping = freeShip ? 0 : Math.max(0, Number(body.shippingCost || 0) || 0);
+      const localDelivery = freeShip ? 0 : Math.max(0, Number(body.deliveryFee || 0) || 0);
+      const combinedShipping = freeShip ? 0 : (baseShipping + localDelivery);
       const shippingCents = Math.round(combinedShipping * 100);
-      const shippingLabel = isDigitalOnly
-        ? (String(body.shippingLabel || '').trim().slice(0, 100) || 'Instant Digital Delivery')
-        : (String(body.shippingLabel || '').trim().slice(0, 100)
-          || (shippingCents === 0 ? 'Free Standard Shipping' : 'Shipping & Delivery'));
+      const shippingLabel = isSubscriptionCheckout
+        ? 'Free Auto-Deliver Shipping'
+        : isDigitalOnly
+          ? (String(body.shippingLabel || '').trim().slice(0, 100) || 'Instant Digital Delivery')
+          : (String(body.shippingLabel || '').trim().slice(0, 100)
+            || (shippingCents === 0 ? 'Free Standard Shipping' : 'Shipping & Delivery'));
       const totalPaid = Number((subtotal + (shippingCents / 100)).toFixed(2));
       const orderNumber = 'BZR-' + Date.now().toString(36).toUpperCase().slice(-8);
       const customerName = String(body.customerName || 'Customer').trim().slice(0, 120);
@@ -335,9 +492,11 @@ async function handler(req, res) {
       const shippingAddress = isDigitalOnly
         ? 'Digital Delivery (Email / Online)'
         : String(body.shippingAddress || '').trim().slice(0, 300);
-      const deliveryEstimate = isDigitalOnly
-        ? (String(body.deliveryEstimate || '').trim().slice(0, 120) || 'Instant digital access after Stripe payment')
-        : String(body.deliveryEstimate || '3–5 business days').trim().slice(0, 120);
+      const deliveryEstimate = isSubscriptionCheckout
+        ? `Auto-Deliver (${subSpec ? subSpec.label : 'Every Month'}) · Free Shipping`
+        : isDigitalOnly
+          ? (String(body.deliveryEstimate || '').trim().slice(0, 120) || 'Instant digital access after Stripe payment')
+          : String(body.deliveryEstimate || '3–5 business days').trim().slice(0, 120);
       const trafficSource = normalizeSource(body.trafficSource || '', req.headers?.referer || '');
       const pendingOrder = {
         orderNumber,
@@ -349,7 +508,9 @@ async function handler(req, res) {
         subtotal,
         shippingCost: shippingCents / 100,
         couponCode: coupon.valid ? coupon.code : '',
-        discountAmount: discountUsd,
+        discountAmount: Number((discountUsd + giftCardAppliedUsd).toFixed(2)),
+        giftCardCode,
+        giftCardAppliedUsd,
         isGift,
         giftMessage,
         totalPaid,
@@ -368,21 +529,12 @@ async function handler(req, res) {
       const stripe = _getStripe();
       const mode = key.startsWith('sk_live_') ? 'live' : 'sandbox';
 
-      const session = await stripe.checkout.sessions.create({
-        mode: 'payment',
+      const sessionParams = {
+        mode: isSubscriptionCheckout ? 'subscription' : 'payment',
         allow_promotion_codes: true,
         customer_email: customerEmail,
         client_reference_id: orderNumber,
         line_items: lineItems,
-        shipping_options: [
-          {
-            shipping_rate_data: {
-              type: 'fixed_amount',
-              fixed_amount: { amount: shippingCents, currency: 'usd' },
-              display_name: shippingLabel
-            }
-          }
-        ],
         metadata: {
           order_number: orderNumber,
           customer_name: customerName,
@@ -393,12 +545,28 @@ async function handler(req, res) {
           traffic_source: trafficSource,
           coupon_code: coupon.valid ? coupon.code : '',
           discount_usd: discountUsd ? discountUsd.toFixed(2) : '',
+          gift_card_code: giftCardCode,
+          gift_card_applied_usd: giftCardAppliedUsd ? giftCardAppliedUsd.toFixed(2) : '',
+          gc_purchase_json: gcPurchaseJson,
+          sub_interval: subIntervalKey,
           is_gift: isGift ? 'true' : 'false',
           gift_message: giftMessage.slice(0, 240)
         },
         success_url: `${origin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${origin}/?checkout=cancelled&order=${encodeURIComponent(orderNumber)}`
-      });
+      };
+      if (!isSubscriptionCheckout) {
+        sessionParams.shipping_options = [
+          {
+            shipping_rate_data: {
+              type: 'fixed_amount',
+              fixed_amount: { amount: shippingCents, currency: 'usd' },
+              display_name: shippingLabel
+            }
+          }
+        ];
+      }
+      const session = await stripe.checkout.sessions.create(sessionParams);
 
       try {
         await recordBuyerEvent({

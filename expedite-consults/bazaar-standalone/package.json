@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
+    "@vercel/blob": "^2.9.0",
     "mongodb": "^6.15.0",
     "stripe": "^23.2.0"
   }

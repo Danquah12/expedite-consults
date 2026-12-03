@@ -5,6 +5,8 @@ const vitalRootAdapter = require('./adapters/vital-root');
 const globalRootsAdapter = require('./adapters/global-roots');
 const printfulAdapter = require('./adapters/printful');
 const { getInventoryMap } = require('./_lib/inventory');
+const { getStaticVideoMap, getMergedVideoMap } = require('./_lib/videos');
+const { listUserListings } = require('./_lib/seller-listings');
 
 const BASE_URL = 'https://bazaar-standalone.vercel.app';
 const FEED_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -12,18 +14,18 @@ const FEED_CACHE_TTL_MS = 20 * 60 * 1000;
 let _feedCache = { ts: 0, items: [] };
 
 const GOOGLE_CAT_MAP = {
-  tech: 'Electronics > Electronics Accessories > Computer Accessories',
-  holiday: 'Home & Garden > Decor > Seasonal & Holiday Decorations',
-  home: 'Home & Garden > Decor > Decorative Accents',
+  tech: 'Electronics > Electronics Accessories > Power > Power Adapters & Chargers',
+  holiday: 'Home & Garden > Decor > Seasonal & Holiday Decorations > Holiday Ornaments',
+  home: 'Home & Garden > Decor > Artwork > Decorative Plaques',
   threads: 'Apparel & Accessories > Clothing > Shirts & Tops',
-  arena: 'Sporting Goods > Outdoor Recreation > Camping & Hiking',
-  vault: 'Arts & Entertainment > Hobbies & Creative Arts > Collectibles',
-  beauty: 'Health & Beauty > Personal Care > Cosmetics',
-  pantry: 'Food, Beverages & Tobacco > Food Items > Cooking & Baking Ingredients',
+  arena: 'Sporting Goods > Outdoor Recreation > Camping & Hiking > Backpacks',
+  vault: 'Arts & Entertainment > Hobbies & Creative Arts > Collectibles > Collectible Figurines',
+  beauty: 'Health & Beauty > Personal Care > Cosmetics > Skin Care',
+  pantry: 'Food, Beverages & Tobacco > Food Items > Seasonings & Spices > Herbs & Spices',
   vitalroot: 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements',
   icebox: 'Apparel & Accessories > Jewelry > Necklaces',
-  garage: 'Vehicles & Parts > Vehicle Parts & Accessories > Vehicle Decor',
-  deals: 'Home & Garden > Decor > Decorative Accents'
+  garage: 'Vehicles & Parts > Vehicle Parts & Accessories > Motor Vehicle Parts > Motor Vehicle Interior Fittings',
+  deals: 'Home & Garden > Decor > Seasonal & Holiday Decorations > Holiday Ornaments'
 };
 
 function _resolveGoogleProductCategory(cat, title) {
@@ -61,16 +63,34 @@ function _resolveGoogleProductCategory(cat, title) {
   if (/\bhat\b|beanie|\bcap\b|\bknit\b/i.test(t)) {
     return 'Apparel & Accessories > Clothing Accessories > Hats';
   }
+  if (/filament|\bpla\+?\b|\bpetg\b|\basa\b|3d.*resin/i.test(t)) {
+    return 'Electronics > Print, Copy, Scan & Fax > Printer, Copier & Fax Machine Accessories > Printer Consumables > 3D Printer Filament';
+  }
+  if (/3d\s*print|extruder|curing\s*station|build\s*plate/i.test(t)) {
+    return 'Electronics > Print, Copy, Scan & Fax > 3D Printers';
+  }
+  if (/gamepad|controller|joystick|arcade\s*stick|handheld\s*console|retro\s*handheld/i.test(t)) {
+    return 'Electronics > Electronics Accessories > Computer Accessories > Game Controllers';
+  }
+  if (/rechargeable\s*batter|aa\s*batter|aaa\s*batter|battery\s*charger|lifepo4/i.test(t)) {
+    return 'Electronics > Electronics Accessories > Power > Batteries';
+  }
+  if (/jogger|sweatpant|compression|gym\s*short|activewear|tank\s*top|t-shirt|\btee\b/i.test(t)) {
+    return 'Apparel & Accessories > Clothing > Activewear > Activewear Tops';
+  }
   if (/headphone|earbud|speaker|\bmic\b|audio/i.test(t)) {
     return 'Electronics > Audio > Audio Components > Headphones & Headsets';
   }
   if (/charger|power|cable|\bhub\b|adapter|dock/i.test(t)) {
     return 'Electronics > Electronics Accessories > Power > Power Adapters & Chargers';
   }
-  if (/keyboard|mouse|desk|phone case|laptop|ipad|airpod|stand|wallet/i.test(t)) {
-    return 'Electronics > Electronics Accessories > Computer Accessories';
+  if (/phone|ipad|airpod|wallet|\bcase\b/i.test(t)) {
+    return 'Electronics > Communications > Telephony > Mobile Phone Accessories > Mobile Phone Cases';
   }
-  return GOOGLE_CAT_MAP[cat] || 'Home & Garden > Decor > Decorative Accents';
+  if (/keyboard|mouse|desk|laptop|stand/i.test(t)) {
+    return 'Electronics > Electronics Accessories > Cables';
+  }
+  return GOOGLE_CAT_MAP[cat] || 'Home & Garden > Decor > Artwork > Decorative Plaques';
 }
 
 function _invokeAdapter(handler, query = {}, timeoutMs = 12000) {
@@ -237,17 +257,18 @@ async function getFeedItems() {
     return _feedCache.items;
   }
 
-  const [seasonal, vital, roots, printful, invMap] = await Promise.all([
-    _invokeAdapter(seasonalTechAdapter, { limit: '300', page: '1' }),
-    _invokeAdapter(vitalRootAdapter, { limit: '60' }),
-    _invokeAdapter(globalRootsAdapter, { limit: '60' }),
-    _invokeAdapter(printfulAdapter, { limit: '60' }),
+  const [userListings, seasonal, vital, roots, printful, invMap] = await Promise.all([
+    listUserListings({ limit: 300 }).catch(() => []),
+    _invokeAdapter(seasonalTechAdapter, { limit: '3500', page: '1', feed: '1' }, 20000),
+    _invokeAdapter(vitalRootAdapter, { limit: '1000', feed: '1' }, 15000),
+    _invokeAdapter(globalRootsAdapter, { limit: '1500', feed: '1' }, 15000),
+    _invokeAdapter(printfulAdapter, { limit: '800', feed: '1' }, 15000),
     getInventoryMap().catch(() => new Map())
   ]);
 
   const seen = new Set();
   const items = [];
-  for (const raw of [...seasonal, ...vital, ...roots, ...printful]) {
+  for (const raw of [...userListings, ...seasonal, ...vital, ...roots, ...printful]) {
     const invRec = (invMap && (invMap.get(String(raw.id || '')) || invMap.get(String(raw.sku || '')))) || null;
     const norm = _normalizeItem(raw, invRec);
     if (!norm || seen.has(norm.id)) continue;
@@ -320,8 +341,9 @@ function _buildMetaCsv(items) {
   return [header, ...rows].join('\n');
 }
 
-function _buildPinterestCsv(items) {
-  const header = 'id,title,description,link,image_link,price,availability,condition,brand,google_product_category';
+function _buildPinterestCsv(items, vidMapInput) {
+  const vidMap = vidMapInput || getStaticVideoMap();
+  const header = 'id,title,description,link,image_link,price,availability,condition,brand,google_product_category,video_link';
   const rows = items.map(it => [
     _csvEsc(it.id),
     _csvEsc(it.title),
@@ -332,7 +354,8 @@ function _buildPinterestCsv(items) {
     it.availability === 'in_stock' ? 'in stock' : 'out of stock',
     it.condition,
     _csvEsc(it.brand),
-    _csvEsc(it.google_product_category)
+    _csvEsc(it.google_product_category),
+    _csvEsc(vidMap[it.id]?.videoUrl || '')
   ].join(','));
   return [header, ...rows].join('\n');
 }
@@ -667,9 +690,10 @@ module.exports = async function handler(req, res) {
     }
 
     if (format === 'pinterest') {
+      const { merged } = await getMergedVideoMap().catch(() => ({ merged: getStaticVideoMap() }));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'inline; filename="bazaar-pinterest-catalog.csv"');
-      return res.status(200).send(_buildPinterestCsv(items));
+      return res.status(200).send(_buildPinterestCsv(items, merged));
     }
 
     if (format === 'tiktok' || format === 'marketplace') {

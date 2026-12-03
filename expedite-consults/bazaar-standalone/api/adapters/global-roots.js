@@ -1,4 +1,5 @@
 // Real Global Roots Market Live Catalog Adapter (African, Caribbean & International Groceries)
+const { filterAndRankProducts } = require('../_lib/search');
 const CATALOG_CACHE_TTL_MS = 30 * 60 * 1000;
 
 let _globalRootsCache = { ts: 0, items: [], subCounts: {} };
@@ -31,31 +32,31 @@ const GLOBAL_ROOTS_STORES = [
   {
     id: 'bokksu',
     supplier: 'Bokksu Market',
-    url: 'https://www.bokksumarket.com/products.json?limit=80',
+    url: 'https://www.bokksumarket.com/products.json?limit=250',
     defaultRegion: 'asian'
   },
   {
     id: 'diasporaco',
     supplier: 'Diaspora Co.',
-    url: 'https://www.diasporaco.com/products.json?limit=80',
+    url: 'https://www.diasporaco.com/products.json?limit=250',
     defaultRegion: 'asian'
   },
   {
     id: 'yolele',
     supplier: 'Yolele',
-    url: 'https://yolele.com/products.json?limit=80',
+    url: 'https://yolele.com/products.json?limit=250',
     defaultRegion: 'african'
   },
   {
     id: 'loisa',
     supplier: 'Loisa',
-    url: 'https://loisa.com/products.json?limit=80',
+    url: 'https://loisa.com/products.json?limit=250',
     defaultRegion: 'caribbean'
   },
   {
     id: 'masienda',
     supplier: 'Masienda',
-    url: 'https://masienda.com/products.json?limit=80',
+    url: 'https://masienda.com/products.json?limit=250',
     defaultRegion: 'latin'
   }
 ];
@@ -280,7 +281,8 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const page = Math.max(parseInt(req.query?.page || '1', 10) || 1, 1);
-      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), 48);
+      const maxLimit = req.query?.feed === '1' ? 2000 : 48;
+      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), maxLimit);
       const sub = (req.query?.sub || 'all').trim().toLowerCase();
       const q = (req.query?.q || '').trim().toLowerCase();
       const sortParam = (req.query?.sort || 'id:asc').trim().toLowerCase();
@@ -293,9 +295,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (q) {
-        pool = pool.filter(p =>
-          `${p.name} ${p.category} ${p.description} ${(p.sub_tags || []).join(' ')}`.toLowerCase().includes(q)
-        );
+        pool = filterAndRankProducts(pool, q, sortParam);
       }
 
       if (sortParam === 'price:asc') {

@@ -49,6 +49,46 @@ const {
   runOrderSourcing
 } = require('./_lib/sourcing');
 const { _test: { verifySessionToken } } = require('./auth');
+const {
+  listProductReviews,
+  addProductReview,
+  voteReviewHelpful,
+  listProductQa,
+  addProductQuestion,
+  answerProductQuestion,
+  lookupBuyerOrders,
+  createReturnRequest,
+  submitBestOffer,
+  listProductOffers,
+  createPriceAlert,
+  listPriceAlerts,
+  SUB_INTERVALS,
+  createSubscription,
+  listSubscriptions,
+  updateSubscriptionStatus,
+  issueGiftCard,
+  getGiftCard
+} = require('./_lib/community');
+const {
+  MODEL_ID: VIDEO_MODEL_ID,
+  isGeminiVideoConfigured,
+  isBlobConfigured,
+  getMergedVideoMap,
+  getProductVideo,
+  startGeminiProductVideo,
+  pollGeminiProductVideo
+} = require('./_lib/videos');
+const {
+  listUserListings,
+  createUserListing,
+  deleteUserListing,
+  findProductImagesAndSuggestions
+} = require('./_lib/seller-listings');
+const {
+  listEatKitchens,
+  addEatKitchen,
+  removeEatKitchen
+} = require('./_lib/eats');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -215,12 +255,327 @@ async function handler(req, res) {
           orders
         });
       }
+      if (action === 'reviews') {
+        const productId = String(req.query?.product_id || '').trim();
+        if (!productId) return res.status(400).json({ ok: false, error: 'Missing product_id.' });
+        const data = await listProductReviews(productId);
+        return res.status(200).json({ ok: true, product_id: productId, ...data });
+      }
+      if (action === 'qa') {
+        const productId = String(req.query?.product_id || '').trim();
+        if (!productId) return res.status(400).json({ ok: false, error: 'Missing product_id.' });
+        const questions = await listProductQa(productId);
+        return res.status(200).json({ ok: true, product_id: productId, questions });
+      }
+      if (action === 'order_lookup') {
+        const orderNumber = String(req.query?.order_number || '').trim();
+        const email = String(req.query?.email || '').trim().toLowerCase();
+        if (!orderNumber && (!email || !EMAIL_RE.test(email))) {
+          return res.status(400).json({ ok: false, error: 'Enter an order number or valid email address.' });
+        }
+        const orders = await lookupBuyerOrders({ orderNumber, email });
+        return res.status(200).json({ ok: true, orders });
+      }
+      if (action === 'offers') {
+        const productId = String(req.query?.product_id || '').trim();
+        if (!productId) return res.status(400).json({ ok: false, error: 'Missing product_id.' });
+        const offerSummary = await listProductOffers(productId);
+        return res.status(200).json({ ok: true, product_id: productId, ...offerSummary });
+      }
+      if (action === 'price_alerts') {
+        const email = String(req.query?.email || '').trim().toLowerCase();
+        if (!email || !EMAIL_RE.test(email)) return res.status(400).json({ ok: false, error: 'Valid email is required.' });
+        const alerts = await listPriceAlerts(email);
+        return res.status(200).json({ ok: true, alerts });
+      }
+      if (action === 'subscriptions') {
+        const email = String(req.query?.email || '').trim().toLowerCase();
+        if (!email || !EMAIL_RE.test(email)) return res.status(400).json({ ok: false, error: 'Valid email is required.' });
+        const subscriptions = await listSubscriptions(email);
+        return res.status(200).json({ ok: true, subscriptions });
+      }
+      if (action === 'gift_card_balance') {
+        const code = String(req.query?.code || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ ok: false, error: 'Gift card code is required.' });
+        const card = await getGiftCard(code);
+        if (!card) {
+          return res.status(200).json({ ok: true, found: false, error: 'Gift card code not found.' });
+        }
+        return res.status(200).json({
+          ok: true,
+          found: true,
+          card: {
+            code: card.code,
+            initialAmount: card.initialAmount,
+            balance: card.balance,
+            status: card.status,
+            recipientName: card.recipientName,
+            createdAt: card.createdAt
+          }
+        });
+      }
+      if (action === 'product_videos') {
+        const { staticMap, genMap, merged } = await getMergedVideoMap();
+        return res.status(200).json({
+          ok: true,
+          configured: isGeminiVideoConfigured(),
+          blob_configured: isBlobConfigured(),
+          model: VIDEO_MODEL_ID,
+          default_duration: 15,
+          prebuilt_count: Object.keys(staticMap).length,
+          generated_count: Object.keys(genMap).length,
+          total_videos: Object.keys(merged).length,
+          generated_videos: genMap
+        });
+      }
+      if (action === 'product_video') {
+        const productId = String(req.query?.product_id || '').trim();
+        if (!productId) return res.status(400).json({ ok: false, error: 'Missing product_id.' });
+        const video = await getProductVideo(productId);
+        return res.status(200).json({ ok: true, product_id: productId, video });
+      }
+      if (action === 'poll_product_video') {
+        const id = String(req.query?.id || '').trim();
+        if (!id) return res.status(400).json({ ok: false, error: 'Missing generation id.' });
+        try {
+          const pollOut = await pollGeminiProductVideo({
+            interactionId: id,
+            productId: String(req.query?.product_id || '').trim(),
+            productName: String(req.query?.product_name || '').trim(),
+            duration: parseInt(req.query?.duration, 10) || 15,
+            aspectRatio: String(req.query?.aspect_ratio || '16:9'),
+            resolution: String(req.query?.resolution || '720p'),
+            coverUrl: String(req.query?.cover_url || '')
+          });
+          return res.status(200).json(pollOut);
+        } catch (vidErr) {
+          return res.status(vidErr.statusCode || 500).json({ ok: false, error: vidErr.message || 'Error polling video status.' });
+        }
+      }
+      if (action === 'user_listings') {
+        res.setHeader('Cache-Control', 'no-store');
+        const listings = await listUserListings({
+          cat: String(req.query?.cat || '').trim(),
+          q: String(req.query?.q || '').trim(),
+          sellerEmail: String(req.query?.seller_email || '').trim(),
+          limit: parseInt(req.query?.limit, 10) || 100
+        });
+        return res.status(200).json({ ok: true, count: listings.length, listings });
+      }
+      if (action === 'eats_catalog') {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+        const out = await listEatKitchens({
+          zip: String(req.query?.zip || '').trim(),
+          cuisine: String(req.query?.cuisine || 'all').trim(),
+          q: String(req.query?.q || '').trim()
+        });
+        return res.status(200).json({ ok: true, source: 'Bazaar Eat', ...out });
+      }
       return res.status(400).json({ ok: false, error: 'Unsupported action' });
     }
 
     if (req.method === 'POST') {
       const body = _readJson(req);
       const action = String(body.action || '').trim().toLowerCase();
+
+      if (action === 'add_review') {
+        const productId = String(body.productId || '').trim();
+        const rating = Math.round(Number(body.rating) || 0);
+        const title = String(body.title || '').trim();
+        const revBody = String(body.body || '').trim();
+        if (!productId) return res.status(400).json({ ok: false, error: 'Missing productId.' });
+        if (rating < 1 || rating > 5) return res.status(400).json({ ok: false, error: 'Rating must be between 1 and 5.' });
+        if (!title && revBody.length < 4) return res.status(400).json({ ok: false, error: 'Enter a headline or short review.' });
+        const session = _parseSessionFromReq(req);
+        let verifiedPurchase = Boolean(session);
+        const buyerEmail = String(body.customerEmail || '').trim().toLowerCase();
+        if (!verifiedPurchase && buyerEmail && EMAIL_RE.test(buyerEmail)) {
+          const pastOrders = await lookupBuyerOrders({ email: buyerEmail }).catch(() => []);
+          verifiedPurchase = pastOrders.length > 0;
+        }
+        const review = await addProductReview({
+          productId,
+          authorName: body.authorName || 'Bazaar Shopper',
+          rating,
+          title: title || revBody.slice(0, 60),
+          body: revBody || title,
+          verifiedPurchase
+        });
+        return res.status(201).json({ ok: true, review });
+      }
+
+      if (action === 'helpful_review') {
+        const reviewId = String(body.reviewId || '').trim();
+        if (!reviewId) return res.status(400).json({ ok: false, error: 'Missing reviewId.' });
+        const helpfulCount = await voteReviewHelpful(reviewId);
+        return res.status(200).json({ ok: true, helpfulCount });
+      }
+
+      if (action === 'add_question') {
+        const productId = String(body.productId || '').trim();
+        const question = String(body.question || '').trim();
+        if (!productId) return res.status(400).json({ ok: false, error: 'Missing productId.' });
+        if (question.length < 5) return res.status(400).json({ ok: false, error: 'Please enter a complete question.' });
+        const qa = await addProductQuestion({
+          productId,
+          authorName: body.authorName || 'Bazaar Shopper',
+          question
+        });
+        return res.status(201).json({ ok: true, qa });
+      }
+
+      if (action === 'answer_question') {
+        const qaId = String(body.qaId || '').trim();
+        const answer = String(body.answer || '').trim();
+        if (!qaId || answer.length < 2) return res.status(400).json({ ok: false, error: 'Missing qaId or answer.' });
+        const qa = await answerProductQuestion({
+          qaId,
+          answer,
+          answeredBy: body.answeredBy || 'Bazaar Seller / Community'
+        });
+        return res.status(200).json({ ok: true, qa });
+      }
+
+      if (action === 'request_return') {
+        const orderNumber = String(body.orderNumber || '').trim();
+        const reason = String(body.reason || '').trim();
+        if (!orderNumber || !reason) return res.status(400).json({ ok: false, error: 'Order number and return reason are required.' });
+        const returnRequest = await createReturnRequest({
+          orderNumber,
+          customerEmail: body.customerEmail || '',
+          reason,
+          resolution: body.resolution || 'refund',
+          notes: body.notes || ''
+        });
+        return res.status(201).json({ ok: true, returnRequest });
+      }
+
+      if (action === 'make_offer') {
+        const productId = String(body.productId || '').trim();
+        const listPrice = parseFloat(body.listPrice);
+        const offerPrice = parseFloat(body.offerPrice);
+        if (!productId || !Number.isFinite(listPrice) || listPrice <= 0 || !Number.isFinite(offerPrice) || offerPrice <= 0) {
+          return res.status(400).json({ ok: false, error: 'Valid productId, listPrice, and offerPrice are required.' });
+        }
+        const offer = await submitBestOffer({
+          productId,
+          productName: body.productName || 'Bazaar Item',
+          buyerName: body.buyerName || 'Bazaar Shopper',
+          buyerEmail: body.buyerEmail || '',
+          listPrice,
+          offerPrice,
+          note: body.note || ''
+        });
+        return res.status(201).json({ ok: true, offer });
+      }
+
+      if (action === 'set_price_alert') {
+        const productId = String(body.productId || '').trim();
+        const targetPrice = parseFloat(body.targetPrice);
+        if (!productId || !Number.isFinite(targetPrice) || targetPrice <= 0) {
+          return res.status(400).json({ ok: false, error: 'Valid productId and targetPrice are required.' });
+        }
+        const alert = await createPriceAlert({
+          productId,
+          productName: body.productName || 'Bazaar Item',
+          currentPrice: parseFloat(body.currentPrice) || targetPrice,
+          targetPrice,
+          email: body.email || ''
+        });
+        return res.status(201).json({ ok: true, alert });
+      }
+
+      if (action === 'create_subscription') {
+        const productId = String(body.productId || '').trim();
+        const listPrice = parseFloat(body.listPrice);
+        const customerEmail = String(body.customerEmail || body.email || '').trim().toLowerCase();
+        if (!productId || !Number.isFinite(listPrice) || listPrice <= 0 || !EMAIL_RE.test(customerEmail)) {
+          return res.status(400).json({ ok: false, error: 'Valid productId, listPrice, and customerEmail are required.' });
+        }
+        const subscription = await createSubscription({
+          productId,
+          productName: body.productName || 'Bazaar Item',
+          listPrice,
+          qty: parseInt(body.qty, 10) || 1,
+          intervalKey: SUB_INTERVALS[body.intervalKey] ? body.intervalKey : 'monthly',
+          customerName: body.customerName || 'Bazaar Subscriber',
+          customerEmail
+        });
+        return res.status(201).json({ ok: true, subscription });
+      }
+
+      if (action === 'update_subscription') {
+        const id = String(body.id || '').trim();
+        const status = String(body.status || '').trim().toLowerCase();
+        if (!id || !['active', 'paused', 'cancelled'].includes(status)) {
+          return res.status(400).json({ ok: false, error: 'Provide subscription id and valid status (active, paused, or cancelled).' });
+        }
+        const session = _parseSessionFromReq(req);
+        const subscription = await updateSubscriptionStatus({
+          id,
+          email: body.email || session?.email || '',
+          status,
+          isAdmin: Boolean(session && session.role === 'admin')
+        });
+        if (!subscription) {
+          return res.status(404).json({ ok: false, error: 'Subscription not found or unauthorized.' });
+        }
+        return res.status(200).json({ ok: true, subscription });
+      }
+
+      if (action === 'issue_gift_card') {
+        const auth = _requireAdmin(req);
+        if (!auth.ok) {
+          return res.status(auth.status).json({ ok: false, error: auth.error });
+        }
+        const amount = parseFloat(body.amount);
+        if (!Number.isFinite(amount) || amount < 5 || amount > 1000) {
+          return res.status(400).json({ ok: false, error: 'Gift card amount must be between $5 and $1,000.' });
+        }
+        const card = await issueGiftCard({
+          amount,
+          recipientName: body.recipientName || '',
+          recipientEmail: body.recipientEmail || '',
+          senderName: body.senderName || '',
+          message: body.message || '',
+          orderNumber: body.orderNumber || ''
+        });
+        return res.status(201).json({ ok: true, card });
+      }
+
+      if (action === 'generate_product_video') {
+        const productId = String(body.productId || '').trim();
+        const productName = String(body.productName || '').trim();
+        const customPrompt = String(body.prompt || body.customPrompt || '').trim();
+        if (!productName && customPrompt.length < 4) {
+          return res.status(400).json({ ok: false, error: 'Provide productName or a descriptive custom prompt.' });
+        }
+        if (!isGeminiVideoConfigured()) {
+          return res.status(503).json({
+            ok: false,
+            code: 'GEMINI_NOT_CONFIGURED',
+            error: 'Add GEMINI_API_KEY in Bazaar Vercel Environment Variables to generate new 15s Gemini AI commercials.'
+          });
+        }
+        try {
+          const started = await startGeminiProductVideo({
+            productId: productId || ('custom_' + Date.now().toString(36)),
+            productName: productName || 'Bazaar Featured Product',
+            price: String(body.price || ''),
+            category: String(body.category || ''),
+            imageUrl: String(body.imageUrl || ''),
+            duration: parseInt(body.duration, 10) || 15,
+            aspectRatio: String(body.aspectRatio || '16:9'),
+            resolution: String(body.resolution || '720p'),
+            withSound: body.withSound !== false,
+            customPrompt
+          });
+          return res.status(started.status === 'completed' ? 200 : 201).json(started);
+        } catch (vidErr) {
+          return res.status(vidErr.statusCode || 500).json({ ok: false, error: vidErr.message || 'Failed to start Gemini AI video generation.' });
+        }
+      }
 
       if (action === 'inventory_upsert') {
         const auth = _requireAdmin(req);
@@ -441,6 +796,124 @@ async function handler(req, res) {
           meta: body.meta
         });
         return res.status(200).json({ ok: true, recorded: Boolean(result && result.recorded) });
+      }
+
+      if (action === 'find_product_image') {
+        const description = String(body.description || '').trim();
+        const title = String(body.title || '').trim();
+        if (description.length < 3 && title.length < 3) {
+          return res.status(400).json({ ok: false, error: 'Please describe your product first (at least a few words).' });
+        }
+        const out = await findProductImagesAndSuggestions({
+          description,
+          title,
+          category: String(body.category || '').trim(),
+          generateAi: Boolean(body.generateAi)
+        });
+        return res.status(200).json({ ok: true, ...out });
+      }
+
+      if (action === 'create_user_listing') {
+        const description = String(body.description || '').trim();
+        const title = String(body.title || '').trim();
+        const price = Number(body.price || 0);
+        const sellerEmail = String(body.sellerEmail || '').trim().toLowerCase();
+        if (description.length < 3 && title.length < 3) {
+          return res.status(400).json({ ok: false, error: 'Enter a product description or title.' });
+        }
+        if (!Number.isFinite(price) || price < 1 || price > 25000) {
+          return res.status(400).json({ ok: false, error: 'Enter a valid price between $1 and $25,000.' });
+        }
+        if (!EMAIL_RE.test(sellerEmail)) {
+          return res.status(400).json({ ok: false, error: 'Enter a valid seller email for order & shipping alerts.' });
+        }
+        const product = await createUserListing({
+          title,
+          description,
+          category: String(body.category || '').trim(),
+          condition: String(body.condition || '').trim(),
+          price,
+          quantity: parseInt(body.quantity, 10) || 1,
+          imageUrl: String(body.imageUrl || '').trim(),
+          imageSource: String(body.imageSource || 'auto').trim(),
+          gallery: Array.isArray(body.gallery) ? body.gallery : [],
+          sellerName: String(body.sellerName || '').trim(),
+          sellerEmail,
+          payoutMethod: String(body.payoutMethod || 'bank_ach').trim(),
+          payoutHandle: String(body.payoutHandle || '').trim(),
+          fulfillmentMode: 'bazaar_consignment'
+        });
+        return res.status(200).json({ ok: true, listing: product, product });
+      }
+
+      if (action === 'delete_user_listing') {
+        const id = String(body.id || '').trim();
+        const sellerEmail = String(body.sellerEmail || '').trim().toLowerCase();
+        const session = _parseSessionFromReq(req);
+        const isAdmin = Boolean(session && session.role === 'admin');
+        if (!isAdmin && !EMAIL_RE.test(sellerEmail)) {
+          return res.status(400).json({ ok: false, error: 'Seller email is required to manage this listing.' });
+        }
+        const out = await deleteUserListing({ id, sellerEmail, isAdmin });
+        if (!out.ok) {
+          return res.status(404).json({ ok: false, error: out.error || 'Listing not found.' });
+        }
+        return res.status(200).json({ ok: true, id: out.id });
+      }
+
+      if (action === 'eats_add_kitchen') {
+        const auth = _requireAdmin(req);
+        if (!auth.ok) {
+          return res.status(auth.status).json({ ok: false, error: auth.error });
+        }
+        const name = String(body.name || '').trim();
+        const address = String(body.address || '').trim();
+        if (!name || !address || !Array.isArray(body.menu) || body.menu.length === 0) {
+          return res.status(400).json({ ok: false, error: 'Kitchen name, address, and at least one menu item are required.' });
+        }
+        const kitchen = await addEatKitchen(body);
+        return res.status(200).json({ ok: true, kitchen });
+      }
+
+      if (action === 'eats_submit_kitchen') {
+        const name = String(body.name || '').trim();
+        const address = String(body.address || '').trim();
+        const contactEmail = String(body.contactEmail || '').trim().toLowerCase();
+        const rawMenu = Array.isArray(body.menu) ? body.menu : [];
+        const cleanMenu = rawMenu
+          .filter(m => m && String(m.item || '').trim().length >= 2)
+          .slice(0, 8)
+          .map(m => ({
+            item: String(m.item).trim(),
+            price: String(m.price || `$${Math.max(4, Number(m.numPrice || 14)).toFixed(0)}`),
+            numPrice: Math.max(4, Number(m.numPrice ?? parseFloat(String(m.price || '14').replace(/[^0-9.]/g, ''))) || 14),
+            desc: String(m.desc || 'Prepared fresh to order').trim(),
+            img: String(m.img || '').trim()
+          }));
+        if (name.length < 2 || address.length < 4) {
+          return res.status(400).json({ ok: false, error: 'Kitchen name and street address are required.' });
+        }
+        if (!EMAIL_RE.test(contactEmail)) {
+          return res.status(400).json({ ok: false, error: 'Valid contact email is required for kitchen order alerts.' });
+        }
+        if (!cleanMenu.length) {
+          return res.status(400).json({ ok: false, error: 'Add at least 1 signature dish with name and price.' });
+        }
+        const kitchen = await addEatKitchen({ ...body, name, address, contactEmail, menu: cleanMenu });
+        return res.status(200).json({ ok: true, kitchen });
+      }
+
+      if (action === 'eats_delete_kitchen') {
+        const id = String(body.id || '').trim();
+        const contactEmail = String(body.contactEmail || '').trim().toLowerCase();
+        const session = _parseSessionFromReq(req);
+        const isAdmin = Boolean(session && session.role === 'admin');
+        if (!isAdmin && !EMAIL_RE.test(contactEmail)) {
+          return res.status(400).json({ ok: false, error: 'Contact email required to pause/remove kitchen.' });
+        }
+        const out = await removeEatKitchen({ id, contactEmail, isAdmin });
+        if (!out.ok) return res.status(404).json({ ok: false, error: out.error || 'Kitchen not found.' });
+        return res.status(200).json({ ok: true, id: out.id });
       }
 
       if (action === 'test_owner_alert') {

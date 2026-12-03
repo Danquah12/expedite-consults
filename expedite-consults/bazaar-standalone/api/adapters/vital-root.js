@@ -1,4 +1,5 @@
 // Real VitalRoot Market Live Catalog Adapter (Honey Blends, Herbal Energy, Supplements, Teas & Tonics, Oils & Extracts)
+const { filterAndRankProducts } = require('../_lib/search');
 const CATALOG_CACHE_TTL_MS = 30 * 60 * 1000;
 
 let _vitalRootCache = { ts: 0, items: [], subCounts: {} };
@@ -43,7 +44,7 @@ const VITAL_ROOT_STORES = [
   {
     id: 'kulikuli',
     supplier: 'Kuli Kuli',
-    url: 'https://www.kulikulifoods.com/products.json?limit=80',
+    url: 'https://www.kulikulifoods.com/products.json?limit=250',
     defaultSub: 'herbal'
   }
 ];
@@ -262,7 +263,8 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const page = Math.max(parseInt(req.query?.page || '1', 10) || 1, 1);
-      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), 48);
+      const maxLimit = req.query?.feed === '1' ? 1000 : 48;
+      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), maxLimit);
       const sub = (req.query?.sub || 'all').trim().toLowerCase();
       const q = (req.query?.q || '').trim().toLowerCase();
       const sortParam = (req.query?.sort || 'id:asc').trim().toLowerCase();
@@ -275,9 +277,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (q) {
-        pool = pool.filter(p =>
-          `${p.name} ${p.category} ${p.description} ${(p.sub_tags || []).join(' ')}`.toLowerCase().includes(q)
-        );
+        pool = filterAndRankProducts(pool, q, sortParam);
       }
 
       if (sortParam === 'price:asc') {

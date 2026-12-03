@@ -1,6 +1,7 @@
 // Real Seasonal, Christmas, Winter & Technology Live Catalog Adapter
 // Sources real multi-angle products across Electronics, Holiday/Christmas Decor, and Winter Essentials
 // Strictly white-labeled under Bazaar Storefront categories (tech, home, threads, arena, vault, beauty, holiday, deals).
+const { filterAndRankProducts } = require('../_lib/search');
 const CATALOG_CACHE_TTL_MS = 30 * 60 * 1000;
 
 let _seasonalCache = { ts: 0, items: [], categoryCounts: {}, seasonCounts: {} };
@@ -11,42 +12,42 @@ const SEASONAL_TECH_STORES = [
   {
     id: 'keychron',
     supplier: 'Keychron',
-    url: 'https://www.keychron.com/products.json?limit=60',
+    url: 'https://www.keychron.com/products.json?limit=120',
     group: 'tech',
     brandLabel: 'Bazaar TechVault'
   },
   {
     id: 'satechi',
     supplier: 'Satechi',
-    url: 'https://satechi.net/products.json?limit=60',
+    url: 'https://satechi.net/products.json?limit=120',
     group: 'tech',
     brandLabel: 'Bazaar TechVault'
   },
   {
     id: 'sharge',
     supplier: 'SHARGE',
-    url: 'https://sharge.com/products.json?limit=60',
+    url: 'https://sharge.com/products.json?limit=120',
     group: 'tech',
     brandLabel: 'Bazaar TechVault'
   },
   {
     id: 'moft',
     supplier: 'MOFT',
-    url: 'https://www.moft.us/products.json?limit=60',
+    url: 'https://www.moft.us/products.json?limit=120',
     group: 'tech',
     brandLabel: 'Bazaar TechVault'
   },
   {
     id: 'skullcandy',
     supplier: 'Skullcandy',
-    url: 'https://www.skullcandy.com/products.json?limit=60',
+    url: 'https://www.skullcandy.com/products.json?limit=120',
     group: 'tech',
     brandLabel: 'Bazaar TechVault'
   },
   {
     id: 'twinkly',
     supplier: 'Twinkly',
-    url: 'https://twinkly.com/products.json?limit=60',
+    url: 'https://twinkly.com/products.json?limit=120',
     group: 'christmas_tech',
     brandLabel: 'Bazaar TechVault'
   },
@@ -54,28 +55,28 @@ const SEASONAL_TECH_STORES = [
   {
     id: 'kingofchristmas',
     supplier: 'King of Christmas',
-    url: 'https://www.kingofchristmas.com/products.json?limit=60',
+    url: 'https://www.kingofchristmas.com/products.json?limit=120',
     group: 'christmas',
     brandLabel: 'Bazaar HomeBase'
   },
   {
     id: 'thechristmaspalace',
     supplier: 'Christmas Palace',
-    url: 'https://www.thechristmaspalace.com/products.json?limit=60',
+    url: 'https://www.thechristmaspalace.com/products.json?limit=120',
     group: 'christmas',
     brandLabel: 'Bazaar HomeBase'
   },
   {
     id: 'oldworldchristmas',
     supplier: 'Old World Christmas',
-    url: 'https://oldworldchristmas.com/products.json?limit=60',
+    url: 'https://oldworldchristmas.com/products.json?limit=120',
     group: 'ornaments',
     brandLabel: 'Bazaar Vault'
   },
   {
     id: 'homesick',
     supplier: 'Homesick',
-    url: 'https://homesick.com/products.json?limit=60',
+    url: 'https://homesick.com/products.json?limit=120',
     group: 'winter_home',
     brandLabel: 'Bazaar HomeBase'
   },
@@ -83,42 +84,42 @@ const SEASONAL_TECH_STORES = [
   {
     id: 'ororo',
     supplier: 'ORORO',
-    url: 'https://www.ororowear.com/products.json?limit=60',
+    url: 'https://www.ororowear.com/products.json?limit=120',
     group: 'winter_apparel',
     brandLabel: 'Bazaar Threads'
   },
   {
     id: 'cotopaxi',
     supplier: 'Cotopaxi',
-    url: 'https://www.cotopaxi.com/products.json?limit=60',
+    url: 'https://www.cotopaxi.com/products.json?limit=120',
     group: 'winter_outdoor',
     brandLabel: 'Bazaar Arena'
   },
   {
     id: 'barefootdreams',
     supplier: 'Barefoot Dreams',
-    url: 'https://www.barefootdreams.com/products.json?limit=60',
+    url: 'https://www.barefootdreams.com/products.json?limit=120',
     group: 'winter_cozy',
     brandLabel: 'Bazaar HomeBase'
   },
   {
     id: 'rumpl',
     supplier: 'Rumpl',
-    url: 'https://www.rumpl.com/products.json?limit=60',
+    url: 'https://www.rumpl.com/products.json?limit=120',
     group: 'winter_cozy',
     brandLabel: 'Bazaar HomeBase'
   },
   {
     id: 'sundayafternoons',
     supplier: 'Sunday Afternoons',
-    url: 'https://www.sundayafternoons.com/products.json?limit=60',
+    url: 'https://www.sundayafternoons.com/products.json?limit=120',
     group: 'winter_hats',
     brandLabel: 'Bazaar Threads'
   },
   {
     id: 'brooklinen',
     supplier: 'Brooklinen',
-    url: 'https://www.brooklinen.com/products.json?limit=60',
+    url: 'https://www.brooklinen.com/products.json?limit=120',
     group: 'winter_care',
     brandLabel: 'Bazaar Glow Up'
   },
@@ -321,12 +322,68 @@ const SEASONAL_TECH_STORES = [
     url: 'https://us.gestalten.com/products.json?limit=30',
     group: 'books_art',
     brandLabel: 'Bazaar Books'
+  },
+  {
+    id: 'elegoo',
+    supplier: 'ELEGOO',
+    url: 'https://us.elegoo.com/products.json?limit=80',
+    group: 'tech',
+    brandLabel: 'Bazaar Maker Tech'
+  },
+  {
+    id: 'jayo',
+    supplier: 'JAYO 3D',
+    url: 'https://www.jayo3d.com/products.json?limit=80',
+    group: 'tech',
+    brandLabel: 'Bazaar Maker Tech'
+  },
+  {
+    id: 'eblmall',
+    supplier: 'EBL',
+    url: 'https://www.eblmall.com/products.json?limit=80',
+    group: 'auto_power',
+    brandLabel: 'Bazaar Power'
+  },
+  {
+    id: 'bluetti',
+    supplier: 'BLUETTI',
+    url: 'https://www.bluettipower.com/products.json?limit=80',
+    group: 'auto_power',
+    brandLabel: 'Bazaar Power'
+  },
+  {
+    id: '8bitdo',
+    supplier: '8BitDo',
+    url: 'https://shop.8bitdo.com/products.json?limit=80',
+    group: 'gaming_console',
+    brandLabel: 'Bazaar Gaming'
+  },
+  {
+    id: 'retroid',
+    supplier: 'Retroid',
+    url: 'https://www.goretroid.com/products.json?limit=80',
+    group: 'gaming_console',
+    brandLabel: 'Bazaar Gaming'
+  },
+  {
+    id: 'youngla',
+    supplier: 'YoungLA',
+    url: 'https://www.youngla.com/products.json?limit=80',
+    group: 'streetwear',
+    brandLabel: 'Bazaar Threads'
+  },
+  {
+    id: 'unitree',
+    supplier: 'Unitree',
+    url: 'https://shop.unitree.com/products.json?limit=40',
+    group: 'tech',
+    brandLabel: 'Bazaar Robotics'
   }
 ];
 
-const NON_RETAIL_RE = /gift card|e-gift|shipping protection|route package|reservation card|spare bulb|replacement part|replacement ear|battery only|power adapter only|open[- ]?box|refurbished|case of \d+|wholesale case|warranty|protection plan|digital download|mws_fee|adhesive tape kit|cable only|\$1\s*reservation|discount bundle addon|ribbon bundle/i;
+const NON_RETAIL_RE = /gift card|e-gift|shipping protection|route package|reservation card|spare bulb|replacement part|replacement ear|battery only|power adapter only|open[- ]?box|refurbished|case of \d+|wholesale case|warranty|protection plan|digital download|mws_fee|adhesive tape kit|cable only|\$1\s*reservation|discount bundle addon|ribbon bundle|\bdeposit\b|pre[- ]?order deposit|sample pack only/i;
 
-const SUPPLIER_SCRUB_RE = /\b(keychron|satechi|sharge|moft|skullcandy|twinkly|king of christmas|old world christmas|christmas palace|thechristmaspalace|homesick|ororo|cotopaxi|barefoot dreams|rumpl|chappywrap|sunday afternoons|brooklinen|orbitkey|quad\s*lock|frank\s*green|mous|native\s*union|rains|tentree|kinto|shea\s*yeleen|colourpop|nativecos|native|beardbrand|tower\s*28|cocokind|versed|chemical\s*guys|adam'?s\s*polishes|jackery|ecoflow|glorious\s*gaming|glorious|hyperx|kontrolfreek|printful|wholesale2b|cjdropshipping)\b(?:\.com|\.net|\.co)?/gi;
+const SUPPLIER_SCRUB_RE = /\b(keychron|satechi|sharge|moft|skullcandy|twinkly|king of christmas|old world christmas|christmas palace|thechristmaspalace|homesick|ororo|cotopaxi|barefoot dreams|rumpl|chappywrap|sunday afternoons|brooklinen|orbitkey|quad\s*lock|frank\s*green|mous|native\s*union|rains|tentree|kinto|shea\s*yeleen|colourpop|nativecos|native|beardbrand|tower\s*28|cocokind|versed|chemical\s*guys|adam'?s\s*polishes|jackery|ecoflow|glorious\s*gaming|glorious|hyperx|kontrolfreek|printful|wholesale2b|cjdropshipping|elegoo|jayo\s*3d|jayo3d|jayo|eblmall|ebl|bluetti\s*power|bluetti|8bitdo|goretroid|retroid|youngla|unitree)\b(?:\.com|\.net|\.co)?/gi;
 
 function stripHtml(html) {
   return String(html || '')
@@ -343,8 +400,15 @@ function stripHtml(html) {
 
 function sanitizePublicText(text, fallbackBrand = 'Bazaar') {
   return String(text || '')
+    .replace(/\b(black\s*friday|cyber\s*monday|doorbuster|amazon|ebay|prime\s*day)\b/gi, '')
+    .replace(/from\s*\$[\d,.]+\s*(?:after\s+auto\s+discount)?/gi, '')
+    .replace(/after\s+auto\s+discount/gi, '')
     .replace(SUPPLIER_SCRUB_RE, fallbackBrand)
     .replace(/\bBazaar\s+Bazaar\b/gi, 'Bazaar')
+    .replace(/^[🖤🔥⚡✨✦★☆|•·–—:\-\s]+/, '')
+    .replace(/\s*\|\s*\|+/g, ' | ')
+    .replace(/^[\|\-:\s]+|[\|\-:\s]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
@@ -363,7 +427,15 @@ function classifyProduct(raw, store) {
   if (store.group === 'tech') {
     cat = 'tech';
     sTags.add('tech');
-    if (/keyboard|keycap|qmk|switch|numpad/i.test(combined)) {
+    if (/3d\s*print|filament|\bpla\+?\b|\bpetg\b|\basa\b|resin|extruder|nozzle|build\s*plate|curing\s*station/i.test(combined)) {
+      subcat = '3D Printers & Filament';
+      sTags.add('3d_printing');
+      sTags.add('maker');
+    } else if (/robot|quadruped|humanoid|lidar|actuator|go2|g1/i.test(combined)) {
+      subcat = 'Smart Robotics & Maker Tech';
+      sTags.add('robotics');
+      sTags.add('maker');
+    } else if (/keyboard|keycap|qmk|switch|numpad/i.test(combined)) {
       subcat = 'Mechanical Keyboard';
       sTags.add('keyboards');
     } else if (/headphone|earbud|headset|anc|audio|speaker|slvr|slyr|session/i.test(combined)) {
@@ -605,6 +677,17 @@ function classifyProduct(raw, store) {
     if (/business|finance|wealth|strategy|leader|work|startup|money/i.test(combined)) sTags.add('business');
     if (/history|politics|philosophy|essay|memoir|biography|science/i.test(combined)) sTags.add('nonfiction');
     if (/mystery|noir|crime|detective|suspense/i.test(combined)) sTags.add('mystery');
+  } else if (store.group === 'streetwear') {
+    cat = 'threads';
+    subcat = /hoodie|sweatshirt|jacket|zip/i.test(combined)
+      ? 'Streetwear Hoodies & Outerwear'
+      : /jogger|short|pant|sweatpant/i.test(combined)
+        ? 'Athletic Joggers & Bottoms'
+        : 'Streetwear & Fitness Apparel';
+    sTags.add('threads');
+    sTags.add('streetwear');
+    sTags.add('fitness');
+    sTags.add('holiday');
   }
 
   return { cat, subcat, season_tags: [...sTags] };
@@ -813,7 +896,8 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const page = Math.max(parseInt(req.query?.page || '1', 10) || 1, 1);
-      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), 48);
+      const maxLimit = req.query?.feed === '1' ? 4000 : 48;
+      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), maxLimit);
       const hasOffset = req.query?.offset !== undefined && req.query?.offset !== '';
       const cat = (req.query?.cat || '').trim().toLowerCase();
       const sub = (req.query?.sub || 'all').trim().toLowerCase();
@@ -918,9 +1002,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (q) {
-        pool = pool.filter(p =>
-          `${p.name} ${p.subcat} ${p.category} ${p.description} ${(p.season_tags || []).join(' ')}`.toLowerCase().includes(q)
-        );
+        pool = filterAndRankProducts(pool, q, sortParam);
       }
 
       if (sortParam === 'discount:desc') {

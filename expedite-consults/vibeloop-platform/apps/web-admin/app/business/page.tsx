@@ -287,7 +287,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
   const [importingUrl, setImportingUrl] = useState(false);
   const [selectedSyncPlatform, setSelectedSyncPlatform] = useState('Bazaar 80 Suppliers');
   const [syncCustomUrl, setSyncCustomUrl] = useState('');
-  const [syncLimit, setSyncLimit] = useState(24);
+  const [syncLimit, setSyncLimit] = useState(100);
   const [syncingPlatform, setSyncingPlatform] = useState(false);
   const [lastSyncSummary, setLastSyncSummary] = useState<string | null>(null);
   const [bulkImporting, setBulkImporting] = useState(false);
@@ -1929,7 +1929,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
                         />
                         <select
                           value={syncLimit}
-                          onChange={(e) => setSyncLimit(Number(e.target.value) || 24)}
+                          onChange={(e) => setSyncLimit(Number(e.target.value) || 100)}
                           style={{
                             padding: '9px 10px',
                             borderRadius: 8,
@@ -1938,9 +1938,12 @@ export default function VibeLoopBusinessSellerCenterPage() {
                             background: '#FFFFFF',
                           }}
                         >
-                          <option value={12}>Sync 12 SKUs</option>
                           <option value={24}>Sync 24 SKUs</option>
                           <option value={50}>Sync 50 SKUs</option>
+                          <option value={100}>Sync 100 SKUs</option>
+                          <option value={250}>Sync 250 SKUs</option>
+                          <option value={500}>Sync 500 SKUs</option>
+                          <option value={1500}>Sync 1,500 SKUs (Full Bazaar)</option>
                         </select>
                         <button
                           type="button"

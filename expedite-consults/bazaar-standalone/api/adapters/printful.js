@@ -1,4 +1,5 @@
 // Real Printful Live Catalog (All 588 Products Paginated + Multi-Angle Product Detail) & Store Adapter
+const { filterAndRankProducts } = require('../_lib/search');
 const BASE_CACHE_TTL_MS = 30 * 60 * 1000;
 const PRICE_CACHE_TTL_MS = 60 * 60 * 1000;
 
@@ -308,7 +309,8 @@ module.exports = async function handler(req, res) {
       }
 
       const page = Math.max(parseInt(req.query?.page || '1', 10) || 1, 1);
-      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), 48);
+      const maxLimit = req.query?.feed === '1' ? 1000 : 48;
+      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), maxLimit);
       const hasOffset = req.query?.offset !== undefined && req.query?.offset !== '';
       const catFilter = (req.query?.cat || '').trim().toLowerCase();
       const q = (req.query?.q || '').trim().toLowerCase();
@@ -324,7 +326,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (q) {
-        pool = pool.filter(p => `${p.name} ${p.brand} ${p.category} ${p.sku}`.toLowerCase().includes(q));
+        pool = filterAndRankProducts(pool, q, sortParam);
       }
 
       if (sortParam === 'name:asc') {
