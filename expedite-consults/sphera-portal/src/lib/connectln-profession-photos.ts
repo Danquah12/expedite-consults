@@ -860,8 +860,94 @@ function toInteractive3DPost(item: Profession3DFeedShowcaseItem): Post {
   }
 }
 
+interface ProfessionKlingVideoShowcaseItem {
+  id: string
+  profId: string
+  enclaveId: string
+  authorName: string
+  authorHeadline: string
+  authorAvatar: string
+  title: string
+  subtitle: string
+  videoUrl: string
+  posterUrl: string
+  duration: string
+  content: string
+  hashtags: string[]
+  likes: number
+  reposts: number
+  timestamp: string
+}
+
+export const PROFESSION_KLING_VIDEO_FEED_SHOWCASE: ProfessionKlingVideoShowcaseItem[] = [
+  {
+    id: 'kling_prof_video_doctor_rounds',
+    profId: 'physician',
+    enclaveId: 'healthcare_medicine',
+    authorName: 'Dr. Marcus Holloway, MD, FACP',
+    authorHeadline: 'Attending Internal Medicine Physician · Clinical Diagnostics & Patient Care',
+    authorAvatar: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=160&q=80',
+    title: '🩺 Doctors in Action: Morning Patient Rounds & Digital Chest Scan Review',
+    subtitle: 'Doctors & Attending Physicians · Real-Motion Profession Film with Natural Sound',
+    videoUrl: '/videos/connectln-professions/doctor-rounds-kling.mp4',
+    posterUrl: '/videos/connectln-professions/doctor-rounds-kling-poster.jpg',
+    duration: '0:05',
+    content:
+      'Every diagnosis starts with slowing down and walking the patient clearly through their imaging. Watch our clinical rounds in action — crafted in real motion with natural sound on ConnectLn.',
+    hashtags: ['#DoctorsInAction', '#ClinicalMedicine', '#HealthcareProfessionals', '#ConnectLn'],
+    likes: 1924,
+    reposts: 248,
+    timestamp: 'Just now',
+  },
+]
+
+function toKlingProfessionVideoPost(item: ProfessionKlingVideoShowcaseItem): Post {
+  return {
+    id: item.id,
+    professionId: item.profId,
+    professionEnclave: item.enclaveId,
+    targetProfessions: [item.profId, item.enclaveId],
+    isProfessionTiered: true,
+    author: {
+      id: `author_${item.id}`,
+      name: item.authorName,
+      headline: item.authorHeadline,
+      avatar: item.authorAvatar,
+      connectionDegree: 'Following',
+      isFollowing: true,
+    },
+    timestamp: item.timestamp,
+    visibility: 'Public',
+    content: item.content,
+    hashtags: item.hashtags,
+    postType: 'standard',
+    feedCategory: 'for_you',
+    media: {
+      type: 'video',
+      url: item.videoUrl,
+      thumbnailUrl: item.posterUrl,
+      title: item.title,
+      description: item.subtitle,
+      duration: item.duration,
+    },
+    stats: {
+      likesCount: item.likes,
+      commentsCount: 34,
+      repostsCount: item.reposts,
+      reactions: {
+        like: Math.round(item.likes * 0.54),
+        love: Math.round(item.likes * 0.26),
+        insightful: Math.round(item.likes * 0.2),
+      },
+    },
+    userReaction: null,
+    isSaved: false,
+    comments: [],
+  }
+}
+
 /**
- * Builds the multi-profession editorial photo + interactive 3D (.3DS) stream for the Home Tab:
+ * Builds the multi-profession editorial photo + interactive 3D (.3DS) + Kling profession video stream for the Home Tab:
  * puts the active profession's matching photo first, then showcases
  * Doctors, Nurses, Carpenters, Auto Mechanics, Electricians, Welders,
  * Plumbers, Surgeons, Architects, Pilots, Chefs, Engineers, Pharmacists, and interactive 3Ds.
@@ -893,11 +979,12 @@ export function buildMultiProfessionPhotoFeedPosts(
     deduped.push(it)
   }
 
+  const klingVideoPosts = PROFESSION_KLING_VIDEO_FEED_SHOWCASE.map((item) => toKlingProfessionVideoPost(item))
   const photoPosts = deduped.map((item, idx) => toEditorialPhotoPost(item, idx))
   const model3DPosts = PROFESSION_3D_FEED_SHOWCASE.map((item) => toInteractive3DPost(item))
 
-  // Interleave interactive 3D (.3DS) profession showcase posts smoothly between photo & video posts
-  const interleaved: Post[] = []
+  // Interleave Kling profession-in-action videos & interactive 3D (.3DS) posts smoothly between photo posts
+  const interleaved: Post[] = [...klingVideoPosts]
   let mIdx = 0
   for (let i = 0; i < photoPosts.length; i++) {
     interleaved.push(photoPosts[i])

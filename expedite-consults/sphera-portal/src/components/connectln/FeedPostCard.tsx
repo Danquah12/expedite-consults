@@ -1693,6 +1693,25 @@ export function FeedPostCard({
               sourceVideoUrl={post.media.url}
               onSwitchTo2DVideo={() => setVideo3DMode(false)}
             />
+          ) : !post.media.youtubeId && post.media.url && /\.mp4(\?|$)/i.test(post.media.url) ? (
+            <div data-testid={`kling-native-video-player-${post.id}`} className="w-full bg-black">
+              <video
+                src={post.media.url}
+                poster={post.media.thumbnailUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full aspect-video object-cover bg-black block"
+              />
+              {post.media.description && (
+                <div className="px-4 py-2 bg-[#080C15] text-[11px] text-slate-300 flex items-center justify-between gap-2 border-t border-white/10">
+                  <span className="truncate font-semibold text-white">{post.media.description}</span>
+                  <span className="shrink-0 rounded-full bg-sky-500/15 border border-sky-400/35 px-2 py-0.5 text-[9.5px] font-mono font-bold text-sky-300">
+                    KLING 4.0 · HD AUDIO
+                  </span>
+                </div>
+              )}
+            </div>
           ) : (
             <VideoShareBanner
               avatarUrl={resolvedPostAuthorPic}

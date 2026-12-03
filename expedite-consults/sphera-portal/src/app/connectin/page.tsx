@@ -3190,9 +3190,14 @@ export default function ConnectLnPage() {
         return idxA - idxB
       })
     const interactive3DPosts = rawCommunity.filter(p => p.media?.type === 'model3d')
-    const videosAndStandard = rawCommunity.filter(
-      p => !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')) && p.media?.type !== 'model3d'
+    const klingProfessionVideos = rawCommunity.filter(p => p.id?.startsWith('kling_prof_video_'))
+    const otherVideosAndStandard = rawCommunity.filter(
+      p =>
+        !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')) &&
+        p.media?.type !== 'model3d' &&
+        !p.id?.startsWith('kling_prof_video_')
     )
+    const videosAndStandard = [...klingProfessionVideos, ...otherVideosAndStandard]
     if (editorialPhotos.length === 0 && interactive3DPosts.length === 0) return rawCommunity
     if (videosAndStandard.length === 0) return [...interactive3DPosts, ...editorialPhotos]
 
