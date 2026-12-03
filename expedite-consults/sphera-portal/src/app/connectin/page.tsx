@@ -35,6 +35,7 @@ const ConnectLnPdfStudioApp = dynamic(() => import("@/components/connectln/Conne
 const ConnectLnPowerAppsHub = dynamic(() => import("@/components/connectln/ConnectLnPowerAppsHub").then((m) => m.ConnectLnPowerAppsHub), { ssr: false, loading: tabLoadingFallback("ConnectLn Power Apps") })
 const ConnectLnMepSwarmStudio = dynamic(() => import("@/components/connectln/ConnectLnMepSwarmStudio").then((m) => m.ConnectLnMepSwarmStudio), { ssr: false, loading: tabLoadingFallback("ConnectLn 3D MEP Swarm Studio") })
 const ConnectLnAnthemVideoShowcase = dynamic(() => import("@/components/connectln/ConnectLnAnthemVideoShowcase").then((m) => m.ConnectLnAnthemVideoShowcase), { ssr: false })
+const ConnectLnCommercialFactory = dynamic(() => import("@/components/connectln/ConnectLnCommercialFactory").then((m) => m.ConnectLnCommercialFactory), { ssr: false, loading: tabLoadingFallback("ConnectLn InVideo Commercial Factory") })
 
 const ProfileView = dynamic(() => import("@/components/connectln/ProfileView").then((m) => m.ProfileView), { ssr: false, loading: tabLoadingFallback("Profile Workspace") })
 const NetworkView = dynamic(() => import("@/components/connectln/NetworkView").then((m) => m.NetworkView), { ssr: false, loading: tabLoadingFallback("My Network") })
@@ -255,6 +256,7 @@ export default function ConnectLnPage() {
     | 'boards'
     | 'forms'
     | 'blueprint3d'
+    | 'commercialfactory'
     | 'powerapps'
     | 'plans'
     | 'pdfstudio'
@@ -4439,6 +4441,38 @@ export default function ConnectLnPage() {
               {/* Official ConnectLn Narrated Manifesto & Brand Films (All 25 Lines · HD Voice + Score) */}
               <ConnectLnAnthemVideoShowcase />
 
+              {/* InVideo-Style Commercial Factory (YouTube-Mimic Spots + Live Commercial Builder & Exporter) */}
+              <ConnectLnCommercialFactory
+                compactPreview={true}
+                onExpandFullScreen={() => {
+                  setActiveTab('commercialfactory')
+                  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                onPublishCommercialToFeed={(comm) => {
+                  handleAddPost({
+                    author: {
+                      id: userData.id || 'user_self',
+                      name: userData.name || 'ConnectLn Member',
+                      headline: userData.headline || 'Verified Member on ConnectLn',
+                      avatar: userData.avatar || '',
+                      email: userData.email,
+                      connectionDegree: 'You',
+                    },
+                    visibility: 'Public',
+                    content: `${comm.title}\n\n${comm.summary}\n\n${comm.tags.map((t) => `#${t}`).join(' ')}`,
+                    media: {
+                      type: 'video',
+                      url: comm.videoUrl,
+                      thumbnailUrl: comm.posterUrl,
+                      title: comm.title,
+                      domain: `CONNECTLN INVIDEO COMMERCIAL FACTORY · ${comm.serialPlate}`,
+                      takeaways: comm.takeaways,
+                    },
+                    postType: 'standard',
+                  } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
+                }}
+              />
+
               {/* Live Interactive 7-Agent 3D Isometric MEP Blueprint & Video-to-3D Studio Card */}
               <ConnectLnMepSwarmStudio
                 compactPreview={true}
@@ -5118,6 +5152,36 @@ export default function ConnectLnPage() {
         )}
 
         {/* VIEWS 20–26: CONNECTLN 360 STUDIO & POWER APPS — ALL 20 APPS HUB + 3D MEP SWARM + DOCS, SHEETS, SLIDES, SIGN, INVOICE, BOARDS & FORMS */}
+        {activeTab === 'commercialfactory' && (
+          <ConnectLnCommercialFactory
+            compactPreview={false}
+            onReturnHome={() => setActiveTab('home')}
+            onPublishCommercialToFeed={(comm) => {
+              handleAddPost({
+                author: {
+                  id: userData.id || 'user_self',
+                  name: userData.name || 'ConnectLn Member',
+                  headline: userData.headline || 'Verified Member on ConnectLn',
+                  avatar: userData.avatar || '',
+                  email: userData.email,
+                  connectionDegree: 'You',
+                },
+                visibility: 'Public',
+                content: `${comm.title}\n\n${comm.summary}\n\n${comm.tags.map((t) => `#${t}`).join(' ')}`,
+                media: {
+                  type: 'video',
+                  url: comm.videoUrl,
+                  thumbnailUrl: comm.posterUrl,
+                  title: comm.title,
+                  domain: `CONNECTLN INVIDEO COMMERCIAL FACTORY · ${comm.serialPlate}`,
+                  takeaways: comm.takeaways,
+                },
+                postType: 'standard',
+              } as Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>)
+              setActiveTab('home')
+            }}
+          />
+        )}
         {activeTab === 'blueprint3d' && (
           <ConnectLnMepSwarmStudio
             compactPreview={false}
