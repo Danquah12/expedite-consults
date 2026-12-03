@@ -161,9 +161,12 @@ export function NoctisVideoHelperPanel({
             "Noctis is busy right now — you can also open the live Noctis terminal directly at dstrike.app/noctis."
         )
       } else {
+        const cleanReply = String(data.text)
+          .replace(/<think>[\s\S]*?<\/think>/gi, "")
+          .trim() || String(data.text).trim()
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: String(data.text), source: data.source || "noctis" },
+          { role: "assistant", content: cleanReply, source: data.source || "noctis" },
         ])
       }
     } catch {

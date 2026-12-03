@@ -1007,15 +1007,15 @@ export function ConnectInVideoWheel({
             <button
               type="button"
               onClick={() => setVisibleWheelCardsLimit((prev) => prev + 24)}
-              className="h-[20.5rem] w-[12rem] shrink-0 snap-center rounded-2xl border border-dashed border-amber-500/40 bg-[#25211D]/80 hover:bg-[#25211D] hover:border-amber-400 p-4 flex flex-col items-center justify-center gap-2 text-center transition-all cursor-pointer"
+              className="h-[15.5rem] w-[12rem] shrink-0 snap-center rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800/70 dark:hover:bg-zinc-800 p-4 flex flex-col items-center justify-center gap-2 text-center transition-all cursor-pointer"
             >
-              <span className="h-10 w-10 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-lg">
+              <span className="h-9 w-9 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-100 flex items-center justify-center font-bold text-lg">
                 +
               </span>
-              <span className="text-xs font-bold text-white">
-                Load More Briefings
+              <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                Load More Videos
               </span>
-              <span className="text-[11px] text-[#EFE8DC]/70">
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 {filteredTalks.length - visibleWheelCardsLimit} more in this filter
               </span>
             </button>
@@ -1025,19 +1025,19 @@ export function ConnectInVideoWheel({
       </div>
 
       {/* Bottom Footer Callout */}
-      <div className="mt-3 pt-3 border-t border-[#35302B] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#EFE8DC]/60">
+      <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
         <p className="text-[11px] flex items-center gap-1.5">
           <span>🎓</span>
           <span>
-            Covers all 20 professional enclaves with {allTalks.length} verified videos playing directly inside the ConnectLn Studio Player. Every shared video inserts your Profile Picture into the ConnectLn Logo Card.
+            {allTalks.length} verified videos across 20 professional enclaves — click any card to watch inline.
           </span>
         </p>
         <button
           type="button"
           onClick={() => setIsSubmitModalOpen(true)}
-          className="text-[10px] font-mono text-amber-400 hover:text-amber-300 hover:underline flex items-center gap-1 self-start sm:self-auto cursor-pointer"
+          className="text-[11px] font-semibold text-[#8D4E28] dark:text-amber-400 hover:underline flex items-center gap-1 self-start sm:self-auto cursor-pointer shrink-0"
         >
-          <span>Have a great video for your trade? Submit to The Wheel →</span>
+          <span>Submit a trade video →</span>
         </button>
       </div>
 
