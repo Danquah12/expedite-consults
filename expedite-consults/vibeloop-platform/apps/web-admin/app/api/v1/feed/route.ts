@@ -70,16 +70,46 @@ export async function GET(req: NextRequest) {
       'vid-vl100-09',
       'vid-vl100-10',
     ];
+    const featuredSet = new Set(featuredIds);
     const featured: typeof allItems = [];
+    const bazaarRaw: typeof allItems = [];
     const rest: typeof allItems = [];
     for (const fid of featuredIds) {
       const found = allItems.find((it) => it.id === fid);
       if (found) featured.push(found);
     }
     for (const it of allItems) {
-      if (!featuredIds.includes(it.id)) rest.push(it);
+      if (featuredSet.has(it.id)) continue;
+      if (String(it.id || '').startsWith('vid-bzr-')) {
+        bazaarRaw.push(it);
+      } else {
+        rest.push(it);
+      }
     }
-    allItems = [...featured, ...rest];
+    // Round-robin interleave the 190 Bazaar product commercials across all 11 categories for rich browsing variety
+    const byCat = new Map<string, typeof allItems>();
+    for (const item of bazaarRaw) {
+      const catTag =
+        (Array.isArray(item.hashtags) ? item.hashtags[item.hashtags.length - 1] : '') || 'bazaar';
+      const bucket = byCat.get(catTag) || [];
+      bucket.push(item);
+      byCat.set(catTag, bucket);
+    }
+    const buckets = Array.from(byCat.values());
+    const bazaarInterleaved: typeof allItems = [];
+    let round = 0;
+    let added = true;
+    while (added) {
+      added = false;
+      for (const b of buckets) {
+        if (round < b.length) {
+          bazaarInterleaved.push(b[round]);
+          added = true;
+        }
+      }
+      round++;
+    }
+    allItems = [...featured, ...bazaarInterleaved, ...rest];
   }
 
   // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)

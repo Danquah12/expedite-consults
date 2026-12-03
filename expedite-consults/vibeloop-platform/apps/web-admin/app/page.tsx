@@ -702,9 +702,22 @@ export default function VibeLoopWebFeedPage() {
     if (vlView === 'for_you') setMiniPlayerDismissed(false);
   }, [vlView]);
 
-  // Live In-Video Shoppable Product resolved from VL Business Product-to-Video Linker OR matched curated catalog item
+  // Live In-Video Shoppable Product resolved from video's exact Bazaar linkedProduct, VL Business Linker, OR curated catalog item
   const activeStageLinkedProduct: LinkedStageProduct | null = useMemo(() => {
     if (!current) return null;
+    const embeddedProduct = (current as any).linkedProduct;
+    if (embeddedProduct && embeddedProduct.title) {
+      return {
+        id: String(embeddedProduct.id || current.id),
+        title: String(embeddedProduct.title),
+        priceUsd: Number(embeddedProduct.priceUsd || 29.99),
+        imageUrl: String(embeddedProduct.imageUrl || current.coverUrl || CURATED_MARKET_STUDIO_PRODUCTS[0]?.imageUrl || ''),
+        ctaText: String(embeddedProduct.ctaText || 'Quick Buy'),
+        brand: String(embeddedProduct.brand || 'SPHERA-BAZAAR'),
+        sku: String(embeddedProduct.sku || embeddedProduct.id || 'BZR-LIVE'),
+        fromBusinessLinker: true,
+      };
+    }
     const directLink = bizProductLinks.find(
       (lnk) =>
         lnk.videoId === current.id ||
@@ -1379,6 +1392,7 @@ export default function VibeLoopWebFeedPage() {
     if (
       vUrl.includes('/vibeloop-audio-v1/') ||
       vUrl.includes('/vibeloop-originals/') ||
+      vUrl.includes('/vibeloop-bazaar-v1/') ||
       vUrl.includes('/media/new-arrival-') ||
       vUrl.includes('media.w3.org/')
     ) {

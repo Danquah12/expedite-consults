@@ -17,6 +17,7 @@ import {
   validateRegistrationInput,
 } from '@vibeloop/shared';
 import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
+import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import {
   mongoDeleteEducationDeck,
   mongoDeleteEducationMaterial,
@@ -123,6 +124,16 @@ export interface StoredVideo {
   broadcastMode?: 'short' | 'segment' | 'tv_broadcast';
   duetsCount?: number;
   takeawayCard?: TakeawayCardData | null;
+  linkedProduct?: {
+    id: string;
+    title: string;
+    priceUsd: number;
+    imageUrl: string;
+    ctaText?: string;
+    brand?: string;
+    sku?: string;
+    buyUrl?: string;
+  } | null;
   hue1: number;
   hue2: number;
   viewsCount: number;
@@ -1613,6 +1624,65 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       existing.coverUrl = sv.coverUrl;
       existing.caption = sv.caption;
       existing.hashtags = sv.hashtags || existing.hashtags;
+    }
+  }
+
+  // Register all 190 narrated SPHERA-BAZAAR 1080p shoppable product commercials
+  const creatorBySlot: Record<'maya' | 'nora' | 'alex' | 'kenji', string> = {
+    maya: uMaya,
+    nora: uNora,
+    alex: uAlex,
+    kenji: uKenji,
+  };
+  const existingById = new Map(parsed.videos.map((v) => [v.id, v]));
+  for (let i = 0; i < BAZAAR_CATALOG_VIDEOS.length; i++) {
+    const bv = BAZAAR_CATALOG_VIDEOS[i];
+    const caption = `🛍️ ${bv.title} — ${bv.priceFormatted} on SPHERA-BAZAAR (${bv.categoryLabel}) ✨ Tap Quick-Buy below for VLEF Express! #newarrival #spherabazaar #bazaar #shoppable #${bv.category}`;
+    const linkedProduct = {
+      id: bv.productId,
+      title: bv.title,
+      priceUsd: bv.priceUsd,
+      imageUrl: bv.productImageUrl,
+      ctaText: 'Quick Buy',
+      brand: bv.brand,
+      sku: bv.productId,
+      buyUrl: bv.productLink,
+    };
+    const existing = existingById.get(bv.id);
+    if (!existing) {
+      const pubIso = new Date(Date.now() - (i + 20) * 12 * 60 * 1000).toISOString();
+      const created: StoredVideo = {
+        id: bv.id,
+        creatorId: creatorBySlot[bv.creatorSlot] || uMaya,
+        caption,
+        hashtags: bv.hashtags,
+        visibility: 'public',
+        status: 'published',
+        videoUrl: bv.videoUrl,
+        coverUrl: bv.coverUrl,
+        duration: bv.duration,
+        hue1: bv.hue1,
+        hue2: bv.hue2,
+        viewsCount: 3800 + ((i * 317) % 14500),
+        completionRate: 0.94,
+        likesCount: 420 + ((i * 89) % 2800),
+        commentsCount: 0,
+        bookmarksCount: 110 + ((i * 37) % 640),
+        sharesCount: 45 + ((i * 19) % 310),
+        soundTrackId: 'original',
+        linkedProduct,
+        publishedAt: pubIso,
+      };
+      parsed.videos.push(created);
+      existingById.set(bv.id, created);
+    } else {
+      existing.videoUrl = bv.videoUrl;
+      existing.coverUrl = bv.coverUrl;
+      existing.caption = caption;
+      existing.hashtags = bv.hashtags;
+      existing.duration = bv.duration;
+      existing.linkedProduct = linkedProduct;
+      existing.soundTrackId = 'original';
     }
   }
   // Automatically upgrade any silent stock Mixkit or sample-* MP4 to its mastered 48kHz stereo Blob MP4
