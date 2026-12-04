@@ -602,9 +602,31 @@ export const VERIFIED_PEERTUBE_EMBED_HOSTS = new Set<string>([
   "media.ccc.de",
 ])
 
+const BLOCKED_401_VIMEO_IDS = new Set([
+  "24314428",
+  "7965429",
+  "192243662",
+  "4976400",
+  "173682496",
+  "6900459",
+  "46898030",
+])
+
 function isAllowedGlobalVideoEmbed(v: Partial<GlobalProfessionVideo> | null | undefined): boolean {
   if (!v || !v.id || !v.title) return false
   if (!isCleanGlobalVideoTitle(v.title, v.creatorName)) return false
+  // Dailymotion's anonymous geo.dailymotion.com/player.html returns HTTP 403 Forbidden (pure black iframe) without a partner player ID
+  if (
+    v.sourceProvider === "dailymotion" &&
+    !v.directVideoUrl &&
+    (!v.embedUrl || /dailymotion\.com/i.test(v.embedUrl))
+  ) {
+    return false
+  }
+  if (v.sourceProvider === "vimeo") {
+    const extId = String(v.externalId || "").trim()
+    if (extId && BLOCKED_401_VIMEO_IDS.has(extId)) return false
+  }
   if (v.sourceProvider === "peertube") {
     const rawHost = String(v.creatorDomain || "").trim().toLowerCase()
     let embedHost = rawHost
@@ -1257,6 +1279,21 @@ async function pullVimeoGlobal(maxTotal: number): Promise<GlobalProfessionVideo[
       const d: any = await res.json().catch(() => null)
       if (!d?.video_id || !d?.thumbnail_url) return null
       const vidId = String(d.video_id)
+      if (BLOCKED_401_VIMEO_IDS.has(vidId)) return null
+      // Verify the Vimeo embed player actually returns 200 OK (skip 401/403 privacy-locked videos that show black screens)
+      try {
+        const playerCheck = await fetch(`https://player.vimeo.com/video/${vidId}`, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+            Referer: "https://conectln.com/",
+          },
+          signal: AbortSignal.timeout(3000),
+          cache: "no-store",
+        })
+        if (!playerCheck.ok) return null
+      } catch {
+        return null
+      }
       const finalTitle = decodeXmlEntities(String(d.title || c.title)).slice(0, 125)
       const creator = String(d.author_name || "Vimeo Filmmaker").trim()
       if (!isCleanGlobalVideoTitle(finalTitle, creator)) return null
@@ -1634,37 +1671,30 @@ export async function getOrPullGlobalProfessionVideos(options?: {
 
   const allowedSources = new Set<GlobalVideoSourceProvider>(
     options?.sources && options.sources.length > 0
-      ? options.sources
-      : ["dailymotion", "peertube", "nasa", "archive_org", "wikimedia", "vimeo", "youtube"]
+      ? options.sources.filter((s) => s !== "dailymotion")
+      : ["peertube", "nasa", "archive_org", "wikimedia", "vimeo", "youtube"]
   )
 
   const pulledBatches = await Promise.allSettled([
-    allowedSources.has("dailymotion")
-      ? pullDailymotionGlobal({
-          languages: targetLanguages.slice(0, 7),
-          enclaves: targetEnclaves.slice(0, 2),
-          maxPerQuery: 2,
-        })
-      : Promise.resolve([]),
     allowedSources.has("peertube")
       ? pullPeerTubeFederatedGlobal({
-          languages: targetLanguages.slice(0, 6),
-          enclaves: targetEnclaves.slice(0, 2),
-          maxPerQuery: 2,
+          languages: targetLanguages.slice(0, 8),
+          enclaves: targetEnclaves.slice(0, 3),
+          maxPerQuery: 3,
         })
       : Promise.resolve([]),
     allowedSources.has("nasa")
-      ? pullNasaPublicVideos({ enclaves: options?.enclaves, maxTotal: 6 })
+      ? pullNasaPublicVideos({ enclaves: options?.enclaves, maxTotal: 10 })
       : Promise.resolve([]),
     allowedSources.has("archive_org")
-      ? pullInternetArchiveGlobal({ languages: options?.languages, enclaves: options?.enclaves, maxTotal: 6 })
+      ? pullInternetArchiveGlobal({ languages: options?.languages, enclaves: options?.enclaves, maxTotal: 10 })
       : Promise.resolve([]),
     allowedSources.has("wikimedia")
-      ? pullWikimediaCommonsVideos({ enclaves: options?.enclaves, maxTotal: 6 })
+      ? pullWikimediaCommonsVideos({ enclaves: options?.enclaves, maxTotal: 10 })
       : Promise.resolve([]),
     allowedSources.has("vimeo") ? pullVimeoGlobal(4) : Promise.resolve([]),
     allowedSources.has("youtube")
-      ? pullGlobalMultilingualYouTubeRss({ languages: options?.languages, maxPerChannel: 2 })
+      ? pullGlobalMultilingualYouTubeRss({ languages: options?.languages, maxPerChannel: 3 })
       : Promise.resolve([]),
   ])
 
@@ -1736,7 +1766,7 @@ const gProfCache = globalThis as unknown as {
 }
 
 const EXACT_PROFESSION_NOISE_RE =
-  /\b(ferret|pool party|billiards|snooker|8[- ]?ball|donbas|gaza|israel|hamas|airstrike|missile|fishing boats|war crime|microsoft access 2007|access 2007|funny|cute|pet|dog|cat|prank|music video)\b/i
+  /\b(ferret|pool party|billiards|snooker|8[- ]?ball|donbas|gaza|israel|hamas|airstrike|missile|fishing boats|war crime|microsoft access 2007|access 2007|funny|cute|pet|dog|cat|prank|music video|carpenter\s+ants?|odorous\s+house\s+ants?|ant\s+infestation|cockroach|bed\s*bugs?|mosquito)\b/i
 
 function extractCoreProfessionKeywords(rawTitle: string, enclaveId?: string): {
   cleanTitle: string
@@ -1839,138 +1869,159 @@ export async function pullVideosForExactProfession(params: {
     return false
   }
 
-  const [dmResults, ptResults] = await Promise.allSettled([
+  const [ptResults, archiveResults] = await Promise.allSettled([
     Promise.allSettled(
-      searchQueries.map(async (q) => {
-        const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(q)}&languages=${encodeURIComponent(langMeta.code)}&fields=id,title,description,owner.screenname,thumbnail_480_url,duration,allow_embed,private,language,country,views_total,created_time&limit=14&sort=relevance`
+      Array.from(new Set([coreTokens.slice(0, 2).join(" "), ...searchQueries])).slice(0, 2).map(async (q) => {
+        const url = `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(q)}&languageOneOf=${encodeURIComponent(langMeta.code)}&nsfw=false&sort=-views&count=16`
         const res = await fetch(url, {
           headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
-          signal: AbortSignal.timeout(4500),
+          signal: AbortSignal.timeout(4200),
           cache: "no-store",
         })
         if (!res.ok) return [] as GlobalProfessionVideo[]
         const json: any = await res.json().catch(() => null)
-        const list: any[] = Array.isArray(json?.list) ? json.list : []
+        const list: any[] = Array.isArray(json?.data) ? json.data : []
         const out: GlobalProfessionVideo[] = []
 
         for (const v of list) {
           if (out.length >= 5) break
-          const id = String(v?.id || "").trim()
-          const title = decodeXmlEntities(String(v?.title || "")).slice(0, 130)
+          const uuid = String(v?.shortUUID || v?.uuid || "").trim()
+          const title = decodeXmlEntities(String(v?.name || "")).slice(0, 130)
           const descClean = decodeXmlEntities(String(v?.description || "")).slice(0, 260)
           const dur = Number(v?.duration || 0)
-          const thumb = String(v?.thumbnail_480_url || "").trim()
-          const creator = String(v?.["owner.screenname"] || "Verified Specialist").trim()
-          if (v?.allow_embed !== true || v?.private === true) continue
-          if (!id || !title || dur < 25 || !thumb || !isCleanGlobalVideoTitle(title, creator)) continue
+          const host = String(v?.account?.host || v?.channel?.host || "").trim().toLowerCase()
+          const embedUrl = String(v?.embedUrl || (host && uuid ? `https://${host}/videos/embed/${uuid}` : "")).trim()
+          const watchUrl = String(v?.url || (host && uuid ? `https://${host}/w/${uuid}` : "")).trim()
+          const thumbUrl = String(v?.thumbnailUrl || v?.previewUrl || "").trim()
+          const creator = String(v?.channel?.displayName || v?.account?.displayName || "PeerTube Specialist").trim()
+          if (!uuid || !title || !embedUrl.startsWith("https://") || !thumbUrl || dur < 30) continue
+          if (!isCleanGlobalVideoTitle(title, creator)) continue
+          let embedHost = host
+          try {
+            embedHost = new URL(embedUrl).hostname.toLowerCase()
+          } catch {
+            continue
+          }
+          if (!VERIFIED_PEERTUBE_EMBED_HOSTS.has(embedHost) && !embedHost.endsWith(".peertube.tv")) continue
           if (!matchesExactProfession(title, descClean)) continue
 
-          const createdSec = Number(v?.created_time || 0)
-          const pubIso = createdSec > 0 ? new Date(createdSec * 1000).toISOString() : new Date().toISOString()
-
           out.push({
-            id: `gvid_prof_${professionId.slice(0, 18)}_dm_${id}`,
-            sourceProvider: "dailymotion",
-            sourceLabel: `Dailymotion · ${cleanTitle}`,
-            externalId: id,
+            id: `gvid_prof_${professionId.slice(0, 18)}_pt_${uuid}`,
+            sourceProvider: "peertube",
+            sourceLabel: `PeerTube · ${cleanTitle}`,
+            externalId: `${host}:${uuid}`,
             title,
-            description: descClean || `${cleanTitle} field demonstration by ${creator}.`,
+            description: descClean || `${cleanTitle} open demonstration by ${creator}.`,
             creatorName: creator,
-            creatorHeadline: `${cleanTitle} · Verified Field Video`,
-            creatorDomain: "dailymotion.com",
+            creatorHeadline: `${cleanTitle} · ${host}`,
+            creatorDomain: host,
             enclaveId,
             professionId,
             categoryLabel: cleanTitle,
             sourceLanguage: langMeta.code,
             sourceLanguageLabel: langMeta.label,
-            countryOrRegion: String(v?.country || langMeta.region),
-            embedUrl: `https://geo.dailymotion.com/player.html?video=${encodeURIComponent(id)}`,
-            sourceVideoUrl: `https://www.dailymotion.com/video/${encodeURIComponent(id)}`,
-            thumbnailUrl: thumb.replace(/^http:\/\//i, "https://"),
+            countryOrRegion: langMeta.region,
+            embedUrl,
+            sourceVideoUrl: watchUrl || embedUrl,
+            thumbnailUrl: thumbUrl.replace(/^http:\/\//i, "https://"),
             duration: formatSecondsDuration(dur),
-            licenseLabel: GLOBAL_VIDEO_SOURCE_META.dailymotion.licenseDefault,
-            publishedAtIso: pubIso,
+            licenseLabel: String(v?.licence?.label || GLOBAL_VIDEO_SOURCE_META.peertube.licenseDefault),
+            publishedAtIso: String(v?.publishedAt || v?.createdAt || new Date().toISOString()),
             syncedAtMs: Date.now(),
-            viewsCount: Math.max(180, Number(v?.views_total || 540)),
-            hashtags: buildHashtags(enclaveId, "dailymotion", langMeta.code),
+            viewsCount: Math.max(150, Number(v?.views || 410)),
+            hashtags: buildHashtags(enclaveId, "peertube", langMeta.code),
           })
         }
         return out
       })
     ),
     (async () => {
-      const q = coreTokens.slice(0, 2).join(" ")
-      const url = `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(q)}&languageOneOf=${encodeURIComponent(langMeta.code)}&nsfw=false&sort=-views&count=12`
-      const res = await fetch(url, {
+      const qTerm = coreTokens.slice(0, 2).join(" ")
+      if (!qTerm) return [] as GlobalProfessionVideo[]
+      const archQuery = `(${qTerm}) AND mediatype:(movies) AND format:(MPEG4 OR h.264)`
+      const searchUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(archQuery)}&fl[]=identifier&fl[]=title&fl[]=description&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=8&output=json`
+      const res = await fetch(searchUrl, {
         headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
         signal: AbortSignal.timeout(4000),
         cache: "no-store",
       })
       if (!res.ok) return [] as GlobalProfessionVideo[]
       const json: any = await res.json().catch(() => null)
-      const list: any[] = Array.isArray(json?.data) ? json.data : []
+      const docs: any[] = Array.isArray(json?.response?.docs) ? json.response.docs : []
       const out: GlobalProfessionVideo[] = []
 
-      for (const v of list) {
+      for (const doc of docs) {
         if (out.length >= 3) break
-        const uuid = String(v?.shortUUID || v?.uuid || "").trim()
-        const title = decodeXmlEntities(String(v?.name || "")).slice(0, 130)
-        const descClean = decodeXmlEntities(String(v?.description || "")).slice(0, 260)
-        const dur = Number(v?.duration || 0)
-        const host = String(v?.account?.host || v?.channel?.host || "").trim().toLowerCase()
-        const embedUrl = String(v?.embedUrl || (host && uuid ? `https://${host}/videos/embed/${uuid}` : "")).trim()
-        const watchUrl = String(v?.url || (host && uuid ? `https://${host}/w/${uuid}` : "")).trim()
-        const thumbUrl = String(v?.thumbnailUrl || v?.previewUrl || "").trim()
-        const creator = String(v?.channel?.displayName || v?.account?.displayName || "PeerTube Specialist").trim()
-        if (!uuid || !title || !embedUrl.startsWith("https://") || !thumbUrl || dur < 30) continue
-        if (!isCleanGlobalVideoTitle(title, creator)) continue
-        let embedHost = host
+        const identifier = String(doc?.identifier || "").trim()
+        const rawTitle = Array.isArray(doc?.title) ? doc.title[0] : doc?.title
+        const title = decodeXmlEntities(String(rawTitle || "")).slice(0, 125)
+        const rawDesc = Array.isArray(doc?.description) ? doc.description[0] : doc?.description
+        const descClean = decodeXmlEntities(String(rawDesc || "")).slice(0, 260)
+        const rawCreator = Array.isArray(doc?.creator) ? doc.creator[0] : doc?.creator
+        const creator = String(rawCreator || "Internet Archive").trim()
+        if (!identifier || !title || !isCleanGlobalVideoTitle(title, creator)) continue
+        if (!matchesExactProfession(title, descClean)) continue
+
+        // Resolve direct playable MP4 file from archive.org metadata
         try {
-          embedHost = new URL(embedUrl).hostname.toLowerCase()
+          const metaRes = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}/files`, {
+            signal: AbortSignal.timeout(3000),
+            cache: "no-store",
+          })
+          if (!metaRes.ok) continue
+          const metaJson: any = await metaRes.json().catch(() => null)
+          const files: any[] = Array.isArray(metaJson?.result) ? metaJson.result : []
+          const mp4 = files.find(
+            (f) =>
+              typeof f?.name === "string" &&
+              /\.mp4$/i.test(f.name) &&
+              !String(f.name).includes("_512kb") &&
+              Number(f?.size || 0) > 150_000
+          ) || files.find((f) => typeof f?.name === "string" && /\.mp4$/i.test(f.name))
+          if (!mp4?.name) continue
+          const directVideoUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(mp4.name)}`
+          out.push({
+            id: `gvid_prof_${professionId.slice(0, 18)}_ia_${identifier.slice(0, 26)}`,
+            sourceProvider: "archive_org",
+            sourceLabel: `Archive.org · ${cleanTitle}`,
+            externalId: identifier,
+            title,
+            description: descClean || `${cleanTitle} open instructional video from Internet Archive.`,
+            creatorName: creator,
+            creatorHeadline: `${cleanTitle} · Open Instructional Archive`,
+            creatorDomain: "archive.org",
+            enclaveId,
+            professionId,
+            categoryLabel: cleanTitle,
+            sourceLanguage: langMeta.code,
+            sourceLanguageLabel: langMeta.label,
+            countryOrRegion: langMeta.region,
+            directVideoUrl,
+            embedUrl: `https://archive.org/embed/${encodeURIComponent(identifier)}`,
+            sourceVideoUrl: `https://archive.org/details/${encodeURIComponent(identifier)}`,
+            thumbnailUrl: `https://archive.org/services/img/${encodeURIComponent(identifier)}`,
+            duration: formatSecondsDuration(Number(mp4?.length || 240)),
+            licenseLabel: GLOBAL_VIDEO_SOURCE_META.archive_org.licenseDefault,
+            publishedAtIso: new Date().toISOString(),
+            syncedAtMs: Date.now(),
+            viewsCount: Math.max(200, Number(doc?.downloads || 500)),
+            hashtags: buildHashtags(enclaveId, "archive_org", langMeta.code),
+          })
         } catch {
           continue
         }
-        if (!VERIFIED_PEERTUBE_EMBED_HOSTS.has(embedHost) && !embedHost.endsWith(".peertube.tv")) continue
-        if (!matchesExactProfession(title, descClean)) continue
-
-        out.push({
-          id: `gvid_prof_${professionId.slice(0, 18)}_pt_${uuid}`,
-          sourceProvider: "peertube",
-          sourceLabel: `PeerTube · ${cleanTitle}`,
-          externalId: `${host}:${uuid}`,
-          title,
-          description: descClean || `${cleanTitle} open demonstration by ${creator}.`,
-          creatorName: creator,
-          creatorHeadline: `${cleanTitle} · ${host}`,
-          creatorDomain: host,
-          enclaveId,
-          professionId,
-          categoryLabel: cleanTitle,
-          sourceLanguage: langMeta.code,
-          sourceLanguageLabel: langMeta.label,
-          countryOrRegion: langMeta.region,
-          embedUrl,
-          sourceVideoUrl: watchUrl || embedUrl,
-          thumbnailUrl: thumbUrl.replace(/^http:\/\//i, "https://"),
-          duration: formatSecondsDuration(dur),
-          licenseLabel: String(v?.licence?.label || GLOBAL_VIDEO_SOURCE_META.peertube.licenseDefault),
-          publishedAtIso: String(v?.publishedAt || v?.createdAt || new Date().toISOString()),
-          syncedAtMs: Date.now(),
-          viewsCount: Math.max(150, Number(v?.views || 410)),
-          hashtags: buildHashtags(enclaveId, "peertube", langMeta.code),
-        })
       }
       return out
     })(),
   ])
 
-  const dmFlat =
-    dmResults.status === "fulfilled"
-      ? dmResults.value.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+  const ptFlat =
+    ptResults.status === "fulfilled"
+      ? ptResults.value.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
       : []
-  const ptFlat = ptResults.status === "fulfilled" ? ptResults.value : []
+  const archFlat = archiveResults.status === "fulfilled" ? archiveResults.value : []
 
-  const deduped = dedupeGlobalVideos([...ptFlat, ...dmFlat]).slice(0, 8)
+  const deduped = dedupeGlobalVideos([...ptFlat, ...archFlat]).slice(0, 8)
   if (deduped.length > 0) {
     gProfCache.__connectlnExactProfCache.set(cacheKey, {
       fetchedAtMs: Date.now(),

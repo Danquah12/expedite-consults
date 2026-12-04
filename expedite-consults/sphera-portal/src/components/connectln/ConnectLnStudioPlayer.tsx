@@ -420,6 +420,8 @@ export function ConnectLnStudioPlayer({
     effectiveAutoPlay ? "playing" : "paused"
   )
   const [showMoreVideosOverlay, setShowMoreVideosOverlay] = useState<boolean>(false)
+  const [externalIframeLoaded, setExternalIframeLoaded] = useState<boolean>(false)
+  const [ytIframeLoaded, setYtIframeLoaded] = useState<boolean>(false)
   const dismissedPauseOverlayRef = useRef<boolean>(false)
   const lastInterceptedYtIdRef = useRef<string>("")
   const wasPlayingBeforeCallRef = useRef<boolean>(false)
@@ -1125,9 +1127,13 @@ export function ConnectLnStudioPlayer({
     if (effectiveProvider === "youtube" || isHtml5Direct) return ""
     const raw = (activeEmbedUrl || activeSourceVideoUrl || "").trim()
     if (!raw) return ""
+    // Dailymotion's anonymous geo.dailymotion.com/player.html returns 403 Forbidden (solid black screen) without a partner player ID
+    if (effectiveProvider === "dailymotion" || /(?:geo\.|www\.)?dailymotion\.com\/(?:player\.html|embed\/)/i.test(raw)) {
+      return ""
+    }
     if (effectiveProvider === "vimeo") {
       try {
-        const u = new URL(raw.includes("player.vimeo.com") ? raw : raw)
+        const u = new URL(raw)
         const muteFlag = initialMuted || shouldMuteForTranslation() ? "1" : hasSessionAudioActivation() ? "0" : "1"
         if (!u.hostname.includes("player.vimeo.com")) {
           const m = u.pathname.match(/\/(\d{6,12})/)
@@ -1142,8 +1148,29 @@ export function ConnectLnStudioPlayer({
         return raw
       }
     }
+    if (effectiveProvider === "peertube" || raw.includes("/videos/embed/")) {
+      try {
+        const u = new URL(raw)
+        const muteFlag = initialMuted || shouldMuteForTranslation() ? "1" : hasSessionAudioActivation() ? "0" : "1"
+        u.searchParams.set("autoplay", effectiveAutoPlay ? "1" : "0")
+        u.searchParams.set("muted", muteFlag)
+        u.searchParams.set("warningTitle", "0")
+        u.searchParams.set("peertubeLink", "0")
+        return u.toString()
+      } catch {
+        return raw
+      }
+    }
     return raw
   }, [effectiveProvider, isHtml5Direct, activeEmbedUrl, activeSourceVideoUrl, effectiveAutoPlay, initialMuted, shouldMuteForTranslation])
+
+  useEffect(() => {
+    setExternalIframeLoaded(false)
+  }, [resolvedExternalEmbedSrc])
+
+  useEffect(() => {
+    setYtIframeLoaded(false)
+  }, [activeYoutubeId])
 
   const resolvedPoster =
     activePosterImageUrl ||
@@ -1544,56 +1571,120 @@ export function ConnectLnStudioPlayer({
             className="h-full w-full bg-black object-contain"
           />
         ) : effectiveProvider === "youtube" && activeYoutubeId ? (
-          <iframe
-            ref={ytIframeRef}
-            key={activeYoutubeId}
-            data-connectln-player-id={effectivePlayerId}
-            src={compliantYouTubeSrc}
-            title={activeTitle}
-            sandbox="allow-scripts allow-same-origin allow-presentation"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerPolicy="strict-origin-when-cross-origin"
-            tabIndex={-1}
-            onLoad={() => {
-              const win = ytIframeRef.current?.contentWindow
-              if (win) {
-                win.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
-              }
-              if (shouldMuteForTranslation()) {
-                sendYtCommand("setVolume", [0])
-                sendYtCommand("mute")
-                setIsMutedState(true)
-              } else if (!initialMuted) {
-                sendYtCommand("unMute")
-                sendYtCommand("setVolume", [100])
-                setIsMutedState(false)
-                setTimeout(() => {
-                  if (!shouldMuteForTranslation() && !initialMuted) {
-                    sendYtCommand("unMute")
-                    sendYtCommand("setVolume", [100])
-                    setIsMutedState(false)
-                  }
-                }, 350)
-              }
-            }}
-            className="h-full w-full border-0 pointer-events-none select-none"
-          />
+          <div className="relative h-full w-full">
+            {resolvedPoster && !ytIframeLoaded && (
+              <img
+                src={resolvedPoster}
+                alt={activeTitle}
+                className="absolute inset-0 h-full w-full object-cover z-0"
+              />
+            )}
+            <iframe
+              ref={ytIframeRef}
+              key={activeYoutubeId}
+              data-connectln-player-id={effectivePlayerId}
+              src={compliantYouTubeSrc}
+              title={activeTitle}
+              sandbox="allow-scripts allow-same-origin allow-presentation"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              tabIndex={-1}
+              onLoad={() => {
+                setYtIframeLoaded(true)
+                const win = ytIframeRef.current?.contentWindow
+                if (win) {
+                  win.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
+                }
+                if (shouldMuteForTranslation()) {
+                  sendYtCommand("setVolume", [0])
+                  sendYtCommand("mute")
+                  setIsMutedState(true)
+                } else if (!initialMuted) {
+                  sendYtCommand("unMute")
+                  sendYtCommand("setVolume", [100])
+                  setIsMutedState(false)
+                  setTimeout(() => {
+                    if (!shouldMuteForTranslation() && !initialMuted) {
+                      sendYtCommand("unMute")
+                      sendYtCommand("setVolume", [100])
+                      setIsMutedState(false)
+                    }
+                  }, 350)
+                }
+              }}
+              className={`relative z-10 h-full w-full border-0 pointer-events-none select-none transition-opacity duration-300 ${
+                ytIframeLoaded ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          </div>
         ) : resolvedExternalEmbedSrc ? (
-          <iframe
-            ref={externalIframeRef}
-            key={resolvedExternalEmbedSrc}
-            data-connectln-player-id={effectivePlayerId}
-            src={resolvedExternalEmbedSrc}
-            title={activeTitle}
-            frameBorder={0}
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
-            allowFullScreen
-            referrerPolicy="no-referrer-when-downgrade"
-            className="h-full w-full border-0 bg-black"
-          />
+          <div className="relative h-full w-full bg-zinc-950">
+            {resolvedPoster && (
+              <img
+                src={resolvedPoster}
+                alt={activeTitle}
+                className="absolute inset-0 h-full w-full object-cover z-0"
+              />
+            )}
+            {!externalIframeLoaded && (
+              <div className="absolute inset-0 z-[5] flex items-center justify-center bg-black/30 pointer-events-none">
+                <span className="rounded-full bg-black/70 border border-white/25 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
+                  Loading verified stream...
+                </span>
+              </div>
+            )}
+            <iframe
+              ref={externalIframeRef}
+              key={resolvedExternalEmbedSrc}
+              data-connectln-player-id={effectivePlayerId}
+              src={resolvedExternalEmbedSrc}
+              title={activeTitle}
+              frameBorder={0}
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              onLoad={() => setExternalIframeLoaded(true)}
+              className={`relative z-10 h-full w-full border-0 transition-opacity duration-300 ${
+                externalIframeLoaded ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          </div>
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
-            Video stream unavailable
+          <div className="relative flex h-full w-full flex-col items-center justify-center bg-zinc-950 text-white">
+            {resolvedPoster && (
+              <img
+                src={resolvedPoster}
+                alt={activeTitle}
+                className="absolute inset-0 h-full w-full object-cover opacity-80"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
+            <div className="relative z-10 flex flex-col items-center gap-2.5 px-4 text-center max-w-md">
+              <p className="text-sm font-extrabold text-white drop-shadow line-clamp-2">
+                {activeTitle}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {activeSourceVideoUrl && (
+                  <a
+                    href={activeSourceVideoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0A66C2] hover:bg-[#004182] px-4 py-1.5 text-xs font-bold text-white shadow-md transition-colors"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-white" />
+                    <span>Watch Original Video ↗</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowMoreVideosOverlay(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-xs cursor-pointer"
+                >
+                  <PlayCircle className="h-3.5 w-3.5" />
+                  <span>Play Next Verified Video</span>
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
