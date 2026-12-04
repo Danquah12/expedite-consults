@@ -28,11 +28,11 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://weborder.swipeby.net/jolloffetcetera/app/home',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Smoky Nigerian party-style jollof with your choice of protein' },
-      { item: 'Egusi Soup + Pounded Yam', price: '$18', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Ground melon seed soup cooked with assorted meat' },
-      { item: 'Suya Platter', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Spiced grilled beef skewers with suya spice & onions' },
-      { item: 'Pepper Soup (Goat)', price: '$15', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Light peppery broth with goat meat & traditional spices' },
-      { item: 'Fried Plantains', price: '$6', img: 'https://images.unsplash.com/photo-1599490659213-e2b9527bd87b?w=400&q=80', desc: 'Sweet ripe plantains, deep-fried to golden perfection' }
+      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Smoky Nigerian party-style jollof with your choice of protein' },
+      { item: 'Egusi Soup + Pounded Yam', price: '$18', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Ground melon seed soup cooked with assorted meat' },
+      { item: 'Suya Platter', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Spiced grilled beef skewers with suya spice & onions' },
+      { item: 'Pepper Soup (Goat)', price: '$15', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Light peppery broth with goat meat & traditional spices' },
+      { item: 'Fried Plantains', price: '$6', img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80', desc: 'Sweet ripe plantains, deep-fried to golden perfection' }
     ]
   },
   {
@@ -45,10 +45,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://weborder.swipeby.net/jolloffetceterawashington/app/home',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Smoky Nigerian party-style jollof with your choice of protein' },
-      { item: 'Egusi Soup + Eba', price: '$18', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Ground melon seed soup with cassava eba' },
-      { item: 'Suya Platter', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Spiced grilled skewers with suya pepper blend' },
-      { item: 'Puff Puff', price: '$5', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Sweet West African fried dough balls' }
+      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Smoky Nigerian party-style jollof with your choice of protein' },
+      { item: 'Egusi Soup + Eba', price: '$18', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Ground melon seed soup with cassava eba' },
+      { item: 'Suya Platter', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Spiced grilled skewers with suya pepper blend' },
+      { item: 'Puff Puff', price: '$5', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Sweet West African fried dough balls' }
     ]
   },
   {
@@ -61,9 +61,9 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://weborder.swipeby.net/jolloffetceteraowingmills1/app/home',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Smoky jollof with choice of protein' },
-      { item: 'Egusi Soup', price: '$18', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Traditional egusi with assorted meats' },
-      { item: 'Suya', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Grilled beef suya skewers' }
+      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Smoky jollof with choice of protein' },
+      { item: 'Egusi Soup', price: '$18', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Traditional egusi with assorted meats' },
+      { item: 'Suya', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Grilled beef suya skewers' }
     ]
   },
   {
@@ -76,11 +76,11 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.pleromacuisine.net/shop/online-menu/BIHHK5N6DSADNRFLJZ7TVE54',
     img: '🥘', verified: true,
     menu: [
-      { item: 'Achu (Cameroonian)', price: '$22', img: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=400&q=80', desc: 'Traditional Cameroonian yellow soup with cocoyam fufu' },
-      { item: 'Spicy Goat', price: '$24', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Slow-cooked spicy goat meat — rich bold flavors' },
-      { item: 'Lamb Chops', price: '$28', img: 'https://images.unsplash.com/photo-1599490659213-e2b9527bd87b?w=400&q=80', desc: 'Grilled lamb chops with African herb seasoning' },
-      { item: 'Lunch Special — Jollof Rice + Chicken Wings + Plantains', price: '$15', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Tue–Fri 12–3PM only' },
-      { item: 'Pepper Soup', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Traditional pepper soup with choice of meat' }
+      { item: 'Achu (Cameroonian)', price: '$22', img: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&q=80', desc: 'Traditional Cameroonian yellow soup with cocoyam fufu' },
+      { item: 'Spicy Goat', price: '$24', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Slow-cooked spicy goat meat — rich bold flavors' },
+      { item: 'Lamb Chops', price: '$28', img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80', desc: 'Grilled lamb chops with African herb seasoning' },
+      { item: 'Lunch Special — Jollof Rice + Chicken Wings + Plantains', price: '$15', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Tue–Fri 12–3PM only' },
+      { item: 'Pepper Soup', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Traditional pepper soup with choice of meat' }
     ]
   },
   {
@@ -93,11 +93,11 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://littlelagosatl.com/order/',
     img: '🍲', verified: true,
     menu: [
-      { item: 'Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Classic Nigerian party jollof rice with choice of protein' },
-      { item: 'Egusi Soup', price: '$17', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Creamy egusi with assorted meats — served with swallow' },
-      { item: 'Fried Salmon Bites', price: '$13', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Crispy fried salmon with African spice rub' },
-      { item: 'Chicken Stew', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Slow-cooked chicken in rich tomato & pepper stew' },
-      { item: 'Goat Stew', price: '$19', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400&q=80', desc: 'Tender goat in rich Nigerian stew sauce' }
+      { item: 'Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Classic Nigerian party jollof rice with choice of protein' },
+      { item: 'Egusi Soup', price: '$17', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Creamy egusi with assorted meats — served with swallow' },
+      { item: 'Fried Salmon Bites', price: '$13', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Crispy fried salmon with African spice rub' },
+      { item: 'Chicken Stew', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Slow-cooked chicken in rich tomato & pepper stew' },
+      { item: 'Goat Stew', price: '$19', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=800&q=80', desc: 'Tender goat in rich Nigerian stew sauce' }
     ]
   },
   {
@@ -110,11 +110,11 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://order.toasttab.com/online/pass-d-jollof-pioneer-square',
     img: '🫕', verified: true,
     menu: [
-      { item: 'Signature Jollof Rice', price: '$15', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Authentic Nigerian jollof — slow-cooked in tomato & pepper sauce' },
-      { item: 'Nigerian Stew', price: '$17', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Rich tomato-based stew with your choice of Halal protein' },
-      { item: 'Pepper Soup', price: '$14', img: 'https://images.unsplash.com/photo-1605197788044-8f4541de3f57?w=400&q=80', desc: 'Spicy aromatic broth with West African spices' },
-      { item: 'Puff Puff', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Nigerian fried dough — sweet & pillowy' },
-      { item: 'Catering Platter (feeds 10)', price: '$120', img: 'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?w=400&q=80', desc: 'Full catering spread — order ahead via Toast' }
+      { item: 'Signature Jollof Rice', price: '$15', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Authentic Nigerian jollof — slow-cooked in tomato & pepper sauce' },
+      { item: 'Nigerian Stew', price: '$17', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Rich tomato-based stew with your choice of Halal protein' },
+      { item: 'Pepper Soup', price: '$14', img: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&q=80', desc: 'Spicy aromatic broth with West African spices' },
+      { item: 'Puff Puff', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Nigerian fried dough — sweet & pillowy' },
+      { item: 'Catering Platter (feeds 10)', price: '$120', img: 'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?w=800&q=80', desc: 'Full catering spread — order ahead via Toast' }
     ]
   },
   {
@@ -127,11 +127,11 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.paradizafricanrestaurant.com/uvqdm3m5/paradiz-african-restaurant-madison-37115/order-online',
     img: '🍽️', verified: true,
     menu: [
-      { item: 'Jollof Rice', price: '$13', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Rich Nigerian jollof with seasoned protein' },
-      { item: 'Egusi Soup', price: '$16', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Ground melon seed soup — traditional & hearty' },
-      { item: 'Suya', price: '$14', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Spiced skewered meat with suya pepper blend' },
-      { item: 'Curry Chicken', price: '$15', img: 'https://images.unsplash.com/photo-1625943553852-781c6dd46faa?w=400&q=80', desc: 'African-spiced curry chicken with rice' },
-      { item: 'Grilled Tilapia', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Whole grilled tilapia with pepper sauce' }
+      { item: 'Jollof Rice', price: '$13', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Rich Nigerian jollof with seasoned protein' },
+      { item: 'Egusi Soup', price: '$16', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Ground melon seed soup — traditional & hearty' },
+      { item: 'Suya', price: '$14', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Spiced skewered meat with suya pepper blend' },
+      { item: 'Curry Chicken', price: '$15', img: 'https://images.unsplash.com/photo-1625943553852-781c6dd46faa?w=800&q=80', desc: 'African-spiced curry chicken with rice' },
+      { item: 'Grilled Tilapia', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Whole grilled tilapia with pepper sauce' }
     ]
   },
   {
@@ -144,9 +144,9 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://weborder.swipeby.net/jolloffetceteraowingmills/app/home',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Smoky Nigerian jollof with choice of protein' },
-      { item: 'Egusi Soup + Fufu', price: '$18', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Creamy egusi with pounded yam or fufu' },
-      { item: 'Suya Platter', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Grilled suya skewers — spicy & smoky' }
+      { item: 'Party Jollof Rice', price: '$14', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Smoky Nigerian jollof with choice of protein' },
+      { item: 'Egusi Soup + Fufu', price: '$18', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Creamy egusi with pounded yam or fufu' },
+      { item: 'Suya Platter', price: '$16', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Grilled suya skewers — spicy & smoky' }
     ]
   },
   {
@@ -159,10 +159,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.bukanyc.com/order-online',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Jollof Rice', price: '$16', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: "Smoky party jollof rice — NYC's best rated" },
-      { item: 'Suya', price: '$18', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Charcoal-grilled beef suya with onions & spice' },
-      { item: 'Egusi Soup', price: '$20', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Rich melon seed soup with assorted meats' },
-      { item: 'Fried Plantain', price: '$8', img: 'https://images.unsplash.com/photo-1599490659213-e2b9527bd87b?w=400&q=80', desc: 'Sweet ripe plantains fried golden' }
+      { item: 'Jollof Rice', price: '$16', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: "Smoky party jollof rice — NYC's best rated" },
+      { item: 'Suya', price: '$18', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Charcoal-grilled beef suya with onions & spice' },
+      { item: 'Egusi Soup', price: '$20', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Rich melon seed soup with assorted meats' },
+      { item: 'Fried Plantain', price: '$8', img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80', desc: 'Sweet ripe plantains fried golden' }
     ]
   },
   {
@@ -175,10 +175,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.toasttab.com/finger-licking-bukateria/v3',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Jollof Rice & Chicken', price: '$15', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Party-style jollof with grilled chicken' },
-      { item: 'Pepper Soup', price: '$14', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Spicy goat pepper soup with yam' },
-      { item: 'Fried Rice', price: '$14', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400&q=80', desc: 'Nigerian party fried rice' },
-      { item: 'Puff Puff', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Sweet fried dough balls — classic snack' }
+      { item: 'Jollof Rice & Chicken', price: '$15', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Party-style jollof with grilled chicken' },
+      { item: 'Pepper Soup', price: '$14', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Spicy goat pepper soup with yam' },
+      { item: 'Fried Rice', price: '$14', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=800&q=80', desc: 'Nigerian party fried rice' },
+      { item: 'Puff Puff', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Sweet fried dough balls — classic snack' }
     ]
   },
   {
@@ -191,10 +191,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.demeraethiopian.com/order',
     img: '🫕', verified: true,
     menu: [
-      { item: 'Doro Wot', price: '$18', img: 'https://images.unsplash.com/photo-1567749012296-bf62a9cee3cc?w=400&q=80', desc: 'Spicy chicken stew slow-cooked in berbere sauce' },
-      { item: 'Kitfo (Ethiopian Tartare)', price: '$20', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Prime lean beef seasoned with mitmita & spiced butter' },
-      { item: 'Veggie Combo (6 items)', price: '$16', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400&q=80', desc: 'Misir wot, gomen, shiro, lentils, collard & injera' },
-      { item: 'Injera Bread (extra)', price: '$3', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Traditional fermented teff flatbread' }
+      { item: 'Doro Wot', price: '$18', img: 'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?w=800&q=80', desc: 'Spicy chicken stew slow-cooked in berbere sauce' },
+      { item: 'Kitfo (Ethiopian Tartare)', price: '$20', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Prime lean beef seasoned with mitmita & spiced butter' },
+      { item: 'Veggie Combo (6 items)', price: '$16', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=800&q=80', desc: 'Misir wot, gomen, shiro, lentils, collard & injera' },
+      { item: 'Injera Bread (extra)', price: '$3', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Traditional fermented teff flatbread' }
     ]
   },
   {
@@ -207,10 +207,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.dukemrestaurant.com/menu',
     img: '🫕', verified: true,
     menu: [
-      { item: 'Doro Wot', price: '$17', img: 'https://images.unsplash.com/photo-1567749012296-bf62a9cee3cc?w=400&q=80', desc: 'Slow-cooked chicken in berbere, eggs, & onion sauce' },
-      { item: 'Yebeg Tibs (Lamb)', price: '$19', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Sautéed lamb cubes with jalapeño, onion & rosemary' },
-      { item: 'Veggie Sampler', price: '$15', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400&q=80', desc: '5 veggie dishes served on fresh injera' },
-      { item: 'Ethiopian Coffee Ceremony', price: '$8', img: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=400&q=80', desc: 'Traditional roasted & brewed Ethiopian coffee' }
+      { item: 'Doro Wot', price: '$17', img: 'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?w=800&q=80', desc: 'Slow-cooked chicken in berbere, eggs, & onion sauce' },
+      { item: 'Yebeg Tibs (Lamb)', price: '$19', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Sautéed lamb cubes with jalapeño, onion & rosemary' },
+      { item: 'Veggie Sampler', price: '$15', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=800&q=80', desc: '5 veggie dishes served on fresh injera' },
+      { item: 'Ethiopian Coffee Ceremony', price: '$8', img: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=800&q=80', desc: 'Traditional roasted & brewed Ethiopian coffee' }
     ]
   },
   {
@@ -223,10 +223,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.naomisgardenrestaurant.com/order',
     img: '🏝️', verified: true,
     menu: [
-      { item: 'Jerk Chicken', price: '$16', img: 'https://images.unsplash.com/photo-1604467702422-cc8f5985b52f?w=400&q=80', desc: 'Authentic Jamaican jerk chicken — slow-smoked & spicy' },
-      { item: 'Oxtail Stew', price: '$22', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Tender braised oxtail in rich Caribbean sauce' },
-      { item: 'Curry Goat', price: '$20', img: 'https://images.unsplash.com/photo-1625943553852-781c6dd46faa?w=400&q=80', desc: 'Caribbean curry goat — island-style with rice & peas' },
-      { item: 'Festival (Fried Dumplings)', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Sweet cornmeal dumplings fried golden' }
+      { item: 'Jerk Chicken', price: '$16', img: 'https://images.unsplash.com/photo-1574484284002-952d92456975?w=800&q=80', desc: 'Authentic Jamaican jerk chicken — slow-smoked & spicy' },
+      { item: 'Oxtail Stew', price: '$22', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Tender braised oxtail in rich Caribbean sauce' },
+      { item: 'Curry Goat', price: '$20', img: 'https://images.unsplash.com/photo-1625943553852-781c6dd46faa?w=800&q=80', desc: 'Caribbean curry goat — island-style with rice & peas' },
+      { item: 'Festival (Fried Dumplings)', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Sweet cornmeal dumplings fried golden' }
     ]
   },
   {
@@ -239,10 +239,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.reggaehuthouston.com/order',
     img: '🏝️', verified: true,
     menu: [
-      { item: 'Jerk Chicken Platter', price: '$14', img: 'https://images.unsplash.com/photo-1604467702422-cc8f5985b52f?w=400&q=80', desc: 'Authentic jerk seasoning grilled to perfection' },
-      { item: 'Brown Stew Chicken', price: '$13', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Savory brown-stewed chicken with rice & peas' },
-      { item: 'Curry Shrimp', price: '$17', img: 'https://images.unsplash.com/photo-1625943553852-781c6dd46faa?w=400&q=80', desc: 'Jumbo shrimp in Caribbean curry sauce' },
-      { item: 'Plantain & Rice', price: '$5', img: 'https://images.unsplash.com/photo-1599490659213-e2b9527bd87b?w=400&q=80', desc: 'Sweet fried plantain with coconut rice' }
+      { item: 'Jerk Chicken Platter', price: '$14', img: 'https://images.unsplash.com/photo-1574484284002-952d92456975?w=800&q=80', desc: 'Authentic jerk seasoning grilled to perfection' },
+      { item: 'Brown Stew Chicken', price: '$13', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Savory brown-stewed chicken with rice & peas' },
+      { item: 'Curry Shrimp', price: '$17', img: 'https://images.unsplash.com/photo-1625943553852-781c6dd46faa?w=800&q=80', desc: 'Jumbo shrimp in Caribbean curry sauce' },
+      { item: 'Plantain & Rice', price: '$5', img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80', desc: 'Sweet fried plantain with coconut rice' }
     ]
   },
   {
@@ -255,10 +255,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.safarirestaurantmn.com/order',
     img: '🥘', verified: true,
     menu: [
-      { item: 'Goat Suqaar', price: '$15', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Diced goat sautéed with veggies & Somali spices' },
-      { item: 'Chicken Suqaar', price: '$13', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Spiced chicken stir-fry with basmati rice' },
-      { item: 'Sambusa (6pc)', price: '$8', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Crispy Somali samosa — spiced beef filling' },
-      { item: 'Somali Chai Tea', price: '$4', img: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=400&q=80', desc: 'Spiced chai with cardamom & cinnamon' }
+      { item: 'Goat Suqaar', price: '$15', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Diced goat sautéed with veggies & Somali spices' },
+      { item: 'Chicken Suqaar', price: '$13', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Spiced chicken stir-fry with basmati rice' },
+      { item: 'Sambusa (6pc)', price: '$8', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Crispy Somali samosa — spiced beef filling' },
+      { item: 'Somali Chai Tea', price: '$4', img: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=800&q=80', desc: 'Spiced chai with cardamom & cinnamon' }
     ]
   },
   {
@@ -271,9 +271,9 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.hoyoskitchen.com/order',
     img: '🥘', verified: true,
     menu: [
-      { item: 'Bariis Iskukaris', price: '$14', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Somali spiced rice with raisins & choice of meat' },
-      { item: 'Goat Hilib (Roasted)', price: '$18', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Slow-roasted goat with Somali spice blend' },
-      { item: 'Canjeero (Somali Crepe)', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Spongy fermented crepe — like injera but sweeter' }
+      { item: 'Bariis Iskukaris', price: '$14', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Somali spiced rice with raisins & choice of meat' },
+      { item: 'Goat Hilib (Roasted)', price: '$18', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Slow-roasted goat with Somali spice blend' },
+      { item: 'Canjeero (Somali Crepe)', price: '$6', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Spongy fermented crepe — like injera but sweeter' }
     ]
   },
   {
@@ -286,10 +286,10 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.taptaprestaurant.com/order',
     img: '🏝️', verified: true,
     menu: [
-      { item: 'Griot (Fried Pork)', price: '$18', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Braised then fried pork cubes — Haitian classic' },
-      { item: 'Legume (Haitian Stew)', price: '$16', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Hearty vegetable stew with eggplant, cabbage & spinach' },
-      { item: 'Tasso (Fried Turkey)', price: '$17', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400&q=80', desc: 'Marinated fried turkey — spiced & crispy' },
-      { item: 'Diri ak Djon Djon', price: '$10', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Black mushroom rice — signature Haitian dish' }
+      { item: 'Griot (Fried Pork)', price: '$18', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Braised then fried pork cubes — Haitian classic' },
+      { item: 'Legume (Haitian Stew)', price: '$16', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Hearty vegetable stew with eggplant, cabbage & spinach' },
+      { item: 'Tasso (Fried Turkey)', price: '$17', img: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=800&q=80', desc: 'Marinated fried turkey — spiced & crispy' },
+      { item: 'Diri ak Djon Djon', price: '$10', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Black mushroom rice — signature Haitian dish' }
     ]
   },
   {
@@ -302,11 +302,11 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://thehungertamer.com',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Jollof Rice with Chicken', price: '$15', img: 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80', desc: 'Authentic smoky jollof rice with grilled chicken' },
-      { item: 'Stewed Goat', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Slow-cooked goat in savory pepper sauce' },
-      { item: 'Waakye with Fish', price: '$16', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Rice & beans with fried fish and shito' },
-      { item: 'Fried Yam with Croaker', price: '$14', img: 'https://images.unsplash.com/photo-1599490659213-e2b9527bd87b?w=400&q=80', desc: 'Crispy fried yam served with seasoned fried croaker' },
-      { item: 'Meat Pie', price: '$5', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80', desc: 'Flaky pastry filled with seasoned beef' }
+      { item: 'Jollof Rice with Chicken', price: '$15', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80', desc: 'Authentic smoky jollof rice with grilled chicken' },
+      { item: 'Stewed Goat', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Slow-cooked goat in savory pepper sauce' },
+      { item: 'Waakye with Fish', price: '$16', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Rice & beans with fried fish and shito' },
+      { item: 'Fried Yam with Croaker', price: '$14', img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80', desc: 'Crispy fried yam served with seasoned fried croaker' },
+      { item: 'Meat Pie', price: '$5', img: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&q=80', desc: 'Flaky pastry filled with seasoned beef' }
     ]
   },
   {
@@ -319,17 +319,17 @@ const RAW_EAT_KITCHENS = [
     orderUrl: 'https://www.clover.com/online-ordering/cape-coast-cuisine-beltsville',
     img: '🍛', verified: true,
     menu: [
-      { item: 'Banku with Okra Soup', price: '$16', img: 'https://images.unsplash.com/photo-1608500218890-c4f9de9fb1f9?w=400&q=80', desc: 'Traditional fermented corn dough with rich okra stew' },
-      { item: 'Fufu with Palm Nut Soup', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Pounded fufu with hearty palm nut soup & assorted meat' },
-      { item: 'Fried Fish with Kenkey', price: '$15', img: 'https://images.unsplash.com/photo-1534604973900-c43ab4c2e0ab?w=400&q=80', desc: 'Whole fried fish served with traditional Ga kenkey' },
-      { item: 'Grilled Tilapia', price: '$17', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&q=80', desc: 'Whole grilled tilapia with pepper sauce & banku' },
-      { item: 'Kelewele', price: '$8', img: 'https://images.unsplash.com/photo-1599490659213-e2b9527bd87b?w=400&q=80', desc: 'Spicy fried plantain cubes — Ghanaian street food classic' },
-      { item: 'Spinach & Egusi Stew', price: '$16', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', desc: 'Rich melon seed stew with spinach and assorted proteins' }
+      { item: 'Banku with Okra Soup', price: '$16', img: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&q=80', desc: 'Traditional fermented corn dough with rich okra stew' },
+      { item: 'Fufu with Palm Nut Soup', price: '$18', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Pounded fufu with hearty palm nut soup & assorted meat' },
+      { item: 'Fried Fish with Kenkey', price: '$15', img: 'https://images.unsplash.com/photo-1534604973900-c43ab4c2e0ab?w=800&q=80', desc: 'Whole fried fish served with traditional Ga kenkey' },
+      { item: 'Grilled Tilapia', price: '$17', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80', desc: 'Whole grilled tilapia with pepper sauce & banku' },
+      { item: 'Kelewele', price: '$8', img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80', desc: 'Spicy fried plantain cubes — Ghanaian street food classic' },
+      { item: 'Spinach & Egusi Stew', price: '$16', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&q=80', desc: 'Rich melon seed stew with spinach and assorted proteins' }
     ]
   }
 ];
 
-const DEFAULT_FOOD_IMG = 'https://images.unsplash.com/photo-1633338050328-64af7862d00e?w=400&q=80';
+const DEFAULT_FOOD_IMG = 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&q=80';
 
 function _normalizeKitchen(k, idx = 0) {
   const slug = String(k.id || k.name || `kitchen_${idx}`).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');

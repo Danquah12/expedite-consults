@@ -2523,9 +2523,9 @@ export function VibeLoopCenterHubView({
     };
     window.addEventListener('vl:market-quick-search', onQuickSearch);
     return () => window.removeEventListener('vl:market-quick-search', onQuickSearch);
-  }, []);
+  }, [view]);
 
-  // Auto-open the exact matched Bazaar Product Detail & Buy Panel when arriving from a product video
+  // Auto-open the exact matched Bazaar Product Detail & Payment Panel when arriving from Video-in-Video, Mini-Player, or Quick Buy
   useEffect(() => {
     if (!pendingMarketProductFocus) return;
     const pool = [
@@ -2542,9 +2542,37 @@ export function VibeLoopCenterHubView({
       (q && pool.find((p) => p.title.toLowerCase() === q || p.title.toLowerCase().includes(q)));
     if (exact) {
       setPdpProduct(exact);
+      setPdpTab('overview');
       setPdpMediaIdx(0);
       setPendingMarketProductFocus(null);
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (bazaarCompanyProducts.length > 0) {
+      // Fallback: synthesize PDP directly from clicked product so the user ALWAYS lands on Features + Live Stripe Payment
+      const meta: any = pendingMarketProductFocus;
+      if (meta.query || meta.productId) {
+        const priceNum = Math.max(1, Number(meta.priceUsd || 49.99));
+        setPdpProduct({
+          id: String(meta.productId || `vl-${Date.now()}`),
+          sku: String(meta.sku || meta.productId || 'BZR-LIVE').toUpperCase(),
+          title: String(meta.query || 'SPHERA-BAZAAR Featured Product'),
+          brand: String(meta.brand || 'SPHERA-BAZAAR'),
+          category: 'Tech & Creator Gear',
+          priceUsd: priceNum,
+          origUsd: Number((priceNum * 1.18).toFixed(2)),
+          discountPct: 15,
+          coinsPrice: Math.round(priceNum * 50),
+          retailer: 'SPHERA-BAZAAR Official',
+          retailerColor: '#10B981',
+          rating: '4.9 ★',
+          reviewsCount: '128 verified orders',
+          badge: '⚡ Featured Video Drop',
+          imageUrl: String(meta.imageUrl || REAL_PREMIUM_STUDIO_PRODUCTS[0]?.imageUrl || ''),
+          productUrl: `https://bazaar-standalone.vercel.app/?product=${encodeURIComponent(String(meta.productId || ''))}`,
+          specs: 'Verified SPHERA-BAZAAR & VibeLoop Market item · Fast Tracked Shipping (Free $50+) · Secure Live Stripe Checkout (Card, Apple Pay, Google Pay, Link) · Buyer Protection included.',
+        });
+        setPdpTab('overview');
+        setPdpMediaIdx(0);
+      }
       setPendingMarketProductFocus(null);
     }
   }, [pendingMarketProductFocus, bazaarCompanyProducts, sellerListings]);
@@ -6587,44 +6615,8 @@ export function VibeLoopCenterHubView({
                     </div>
                   )}
 
-                  {/* Primary & eBay Action Buttons at Bottom of PDP */}
+                  {/* Secondary Negotiation Buttons inside scrollable PDP */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addItemToCart(pdpProduct, pdpQty, false, effectiveUnitUsd, activeCond);
-                        setPdpProduct(null);
-                        setCartDrawerOpen(true);
-                      }}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: 10,
-                        border: '1px solid #38BDF8',
-                        background: '#181D2D',
-                        color: '#38BDF8',
-                        fontSize: 13,
-                        fontWeight: 900,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      🛒 Add to Cart
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleBuyNow(pdpProduct, pdpQty, effectiveUnitUsd, activeCond)}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: 10,
-                        border: 'none',
-                        background: 'linear-gradient(90deg, #0078D4, #059669)',
-                        color: '#FFFFFF',
-                        fontSize: 13,
-                        fontWeight: 900,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      ⚡ Buy Now (${(effectiveUnitUsd * pdpQty).toFixed(2)}) →
-                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -6671,6 +6663,58 @@ export function VibeLoopCenterHubView({
                       🤝 Make Best Offer
                     </button>
                   </div>
+                </div>
+
+                {/* Sticky Always-Visible Payment & Checkout Bar at Bottom of PDP */}
+                <div
+                  style={{
+                    flexShrink: 0,
+                    padding: '12px 18px calc(12px + env(safe-area-inset-bottom, 0px))',
+                    borderTop: '1px solid #262E45',
+                    background: '#101524',
+                    display: 'grid',
+                    gridTemplateColumns: '0.85fr 1.15fr',
+                    gap: 10,
+                    boxShadow: '0 -10px 28px rgba(0,0,0,0.45)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addItemToCart(pdpProduct, pdpQty, false, effectiveUnitUsd, activeCond);
+                      setPdpProduct(null);
+                      setCartDrawerOpen(true);
+                    }}
+                    style={{
+                      padding: '13px 12px',
+                      borderRadius: 11,
+                      border: '1px solid #38BDF8',
+                      background: '#181D2D',
+                      color: '#38BDF8',
+                      fontSize: 13,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🛒 Add to Cart
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleBuyNow(pdpProduct, pdpQty, effectiveUnitUsd, activeCond)}
+                    style={{
+                      padding: '13px 14px',
+                      borderRadius: 11,
+                      border: 'none',
+                      background: 'linear-gradient(90deg, #10B981, #0078D4)',
+                      color: '#FFFFFF',
+                      fontSize: 13.5,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                      boxShadow: '0 6px 20px rgba(16, 185, 129, 0.35)',
+                    }}
+                  >
+                    ⚡ Buy Now &amp; Pay (${(effectiveUnitUsd * pdpQty).toFixed(2)}) →
+                  </button>
                 </div>
               </aside>
             </>

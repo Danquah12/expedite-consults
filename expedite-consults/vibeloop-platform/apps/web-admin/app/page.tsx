@@ -1003,6 +1003,10 @@ export default function VibeLoopWebFeedPage() {
       productId: prod.id || '',
       productTitle: prod.title || '',
       query: prod.title || '',
+      priceUsd: Number(prod.priceUsd || 0),
+      imageUrl: prod.imageUrl || '',
+      brand: prod.brand || 'SPHERA-BAZAAR',
+      sku: prod.sku || prod.id || 'BZR-LIVE',
     };
     try {
       sessionStorage.setItem('vl_pending_market_focus', JSON.stringify(focusPayload));
@@ -12438,12 +12442,14 @@ export default function VibeLoopWebFeedPage() {
       {vlView !== 'for_you' && !miniPlayerDismissed && current?.videoUrl && !extractYouTubeId(current.videoUrl) && (
         <FloatingMiniPlayer
           video={current}
+          linkedProduct={activeStageLinkedProduct}
           isPlaying={isPlaying}
           isMuted={isMuted}
           startSec={clipElapsedSec}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           onToggleMute={() => setIsMuted((m) => !m)}
           onExpandToFeed={() => setVlView('for_you')}
+          onOpenProduct={openProductInMarket}
           onClose={() => setMiniPlayerDismissed(true)}
         />
       )}

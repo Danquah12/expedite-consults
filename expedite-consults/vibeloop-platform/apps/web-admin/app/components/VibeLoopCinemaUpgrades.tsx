@@ -42,21 +42,25 @@ export const DEFAULT_FEED_TUNER_PREFS: FeedTunerPrefs = {
  */
 export function FloatingMiniPlayer({
   video,
+  linkedProduct,
   isPlaying,
   isMuted,
   startSec,
   onTogglePlay,
   onToggleMute,
   onExpandToFeed,
+  onOpenProduct,
   onClose,
 }: {
   video: any;
+  linkedProduct?: LinkedStageProduct | null;
   isPlaying: boolean;
   isMuted: boolean;
   startSec: number;
   onTogglePlay: () => void;
   onToggleMute: () => void;
   onExpandToFeed: () => void;
+  onOpenProduct?: (prod: LinkedStageProduct) => void;
   onClose: () => void;
 }) {
   const miniRef = useRef<HTMLVideoElement | null>(null);
@@ -74,6 +78,14 @@ export function FloatingMiniPlayer({
 
   if (!video?.videoUrl) return null;
 
+  const handleOpenProductOrFeed = () => {
+    if (linkedProduct && onOpenProduct) {
+      onOpenProduct(linkedProduct);
+    } else {
+      onExpandToFeed();
+    }
+  };
+
   return (
     <div
       data-vl-floating-miniplayer="true"
@@ -85,13 +97,21 @@ export function FloatingMiniPlayer({
         borderRadius: 16,
         overflow: 'hidden',
         background: '#111522',
-        border: '1.5px solid rgba(33, 201, 183, 0.55)',
+        border: '1.5px solid rgba(52, 211, 153, 0.72)',
         boxShadow: '0 18px 48px rgba(0, 0, 0, 0.72)',
         zIndex: 420,
         color: '#FAFAFA',
       }}
     >
-      <div style={{ position: 'relative', height: 158, background: '#000' }}>
+      <div
+        onClick={handleOpenProductOrFeed}
+        title={
+          linkedProduct
+            ? `Open ${linkedProduct.title} features & payment page`
+            : 'Expand back to Feed'
+        }
+        style={{ position: 'relative', height: 158, background: '#000', cursor: 'pointer' }}
+      >
         <video
           ref={miniRef}
           src={video.videoUrl}
@@ -104,8 +124,7 @@ export function FloatingMiniPlayer({
               e.currentTarget.currentTime = startSec;
             }
           }}
-          onClick={onTogglePlay}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer', display: 'block' }}
         />
         <div
           style={{
@@ -123,19 +142,22 @@ export function FloatingMiniPlayer({
             style={{
               padding: '2px 8px',
               borderRadius: 999,
-              background: 'rgba(13, 148, 136, 0.9)',
+              background: 'rgba(13, 148, 136, 0.92)',
               color: '#FFFFFF',
               fontSize: 10,
               fontWeight: 900,
               letterSpacing: 0.4,
             }}
           >
-            ▶ MINI-PLAYER
+            {linkedProduct ? '⚡ TAP TO SHOP' : '▶ MINI-PLAYER'}
           </span>
           <div style={{ display: 'flex', gap: 5, pointerEvents: 'auto' }}>
             <button
               type="button"
-              onClick={onExpandToFeed}
+              onClick={(e) => {
+                e.stopPropagation();
+                onExpandToFeed();
+              }}
               title="Expand back to 860×496 Stage"
               style={miniIconBtn}
             >
@@ -143,7 +165,10 @@ export function FloatingMiniPlayer({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
               title="Close Mini-Player"
               style={miniIconBtn}
             >
@@ -155,7 +180,7 @@ export function FloatingMiniPlayer({
 
       <div
         style={{
-          padding: '9px 11px',
+          padding: '8px 10px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -163,33 +188,77 @@ export function FloatingMiniPlayer({
         }}
       >
         <div
-          onClick={onExpandToFeed}
+          onClick={handleOpenProductOrFeed}
           style={{ minWidth: 0, flex: 1, cursor: 'pointer' }}
         >
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5EEAD4' }}>
-            @{video.creatorUsername}
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5EEAD4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {linkedProduct ? linkedProduct.title : `@${video.creatorUsername}`}
           </div>
           <div
             style={{
-              fontSize: 11,
+              fontSize: 10.5,
               color: '#CBD5E1',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}
           >
-            {video.caption || 'VibeLoop Broadcast'}
+            {linkedProduct
+              ? `$${Number(linkedProduct.priceUsd).toFixed(2)} · Click for features & payment`
+              : video.caption || 'VibeLoop Broadcast'}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-          <button type="button" onClick={onTogglePlay} style={miniControlBtn} title={isPlaying ? 'Pause' : 'Play'}>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePlay();
+            }}
+            style={miniControlBtn}
+            title={isPlaying ? 'Pause' : 'Play'}
+          >
             {isPlaying ? '⏸' : '▶'}
           </button>
-          <button type="button" onClick={onToggleMute} style={miniControlBtn} title={isMuted ? 'Unmute' : 'Mute'}>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleMute();
+            }}
+            style={miniControlBtn}
+            title={isMuted ? 'Unmute' : 'Mute'}
+          >
             {isMuted ? '🔇' : '🔊'}
           </button>
         </div>
       </div>
+      {linkedProduct && onOpenProduct && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenProduct(linkedProduct);
+          }}
+          style={{
+            width: '100%',
+            padding: '8px 12px',
+            border: 'none',
+            borderTop: '1px solid rgba(52, 211, 153, 0.3)',
+            background: 'linear-gradient(90deg, #10B981, #059669)',
+            color: '#041E13',
+            fontSize: 12,
+            fontWeight: 900,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+        >
+          ⚡ View Features &amp; Pay (${Number(linkedProduct.priceUsd).toFixed(2)}) →
+        </button>
+      )}
     </div>
   );
 }
