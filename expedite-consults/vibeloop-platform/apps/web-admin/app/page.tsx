@@ -6848,33 +6848,62 @@ export default function VibeLoopWebFeedPage() {
                         </span>
                         <div style={{ display: 'inline-flex', gap: 3, pointerEvents: 'auto' }}>
                           {pipCommercialPool.length > 2 && (
-                            <button
-                              type="button"
-                              aria-label="Next VL Market commercial"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPipRotationStep((s) => s + 1);
-                              }}
-                              style={{
-                                width: 17,
-                                height: 17,
-                                borderRadius: 999,
-                                border: 'none',
-                                background: 'rgba(10, 15, 28, 0.72)',
-                                color: '#F8FAFC',
-                                fontSize: 11,
-                                fontWeight: 900,
-                                lineHeight: 1,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer',
-                                padding: 0,
-                              }}
-                              title="Next product commercial"
-                            >
-                              ›
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                aria-label="Previous VL Market commercial"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPipRotationStep((s) => (s - 1 + pipCommercialPool.length) % pipCommercialPool.length);
+                                }}
+                                style={{
+                                  width: 19,
+                                  height: 19,
+                                  borderRadius: 999,
+                                  border: '1px solid rgba(255,255,255,0.2)',
+                                  background: 'rgba(10, 15, 28, 0.8)',
+                                  color: '#F8FAFC',
+                                  fontSize: 12,
+                                  fontWeight: 900,
+                                  lineHeight: 1,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  cursor: 'pointer',
+                                  padding: 0,
+                                }}
+                                title="Previous product commercial"
+                              >
+                                ‹
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Next VL Market commercial"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPipRotationStep((s) => s + 1);
+                                }}
+                                style={{
+                                  width: 19,
+                                  height: 19,
+                                  borderRadius: 999,
+                                  border: '1px solid rgba(52, 211, 153, 0.6)',
+                                  background: 'rgba(10, 15, 28, 0.85)',
+                                  color: '#6EE7B7',
+                                  fontSize: 12,
+                                  fontWeight: 900,
+                                  lineHeight: 1,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  cursor: 'pointer',
+                                  padding: 0,
+                                }}
+                                title="Next product commercial"
+                              >
+                                ›
+                              </button>
+                            </>
                           )}
                           <button
                             type="button"
@@ -12443,11 +12472,43 @@ export default function VibeLoopWebFeedPage() {
         <FloatingMiniPlayer
           video={current}
           linkedProduct={activeStageLinkedProduct}
+          videoIndex={activeIndex}
+          totalVideos={videos.length}
           isPlaying={isPlaying}
           isMuted={isMuted}
           startSec={clipElapsedSec}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           onToggleMute={() => setIsMuted((m) => !m)}
+          onPrevVideo={() => {
+            if (videos.length < 2) return;
+            setActiveIndex((prev) => {
+              for (let step = 1; step <= videos.length; step++) {
+                const candidateIdx = (prev - step + videos.length * 10) % videos.length;
+                const cand = videos[candidateIdx];
+                if (cand?.videoUrl && !extractYouTubeId(cand.videoUrl)) {
+                  return candidateIdx;
+                }
+              }
+              return (prev - 1 + videos.length) % videos.length;
+            });
+            setClipElapsedSec(0);
+            setIsPlaying(true);
+          }}
+          onNextVideo={() => {
+            if (videos.length < 2) return;
+            setActiveIndex((prev) => {
+              for (let step = 1; step <= videos.length; step++) {
+                const candidateIdx = (prev + step) % videos.length;
+                const cand = videos[candidateIdx];
+                if (cand?.videoUrl && !extractYouTubeId(cand.videoUrl)) {
+                  return candidateIdx;
+                }
+              }
+              return (prev + 1) % videos.length;
+            });
+            setClipElapsedSec(0);
+            setIsPlaying(true);
+          }}
           onExpandToFeed={() => setVlView('for_you')}
           onOpenProduct={openProductInMarket}
           onClose={() => setMiniPlayerDismissed(true)}

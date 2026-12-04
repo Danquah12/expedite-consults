@@ -446,12 +446,16 @@ button, a, summary, label { touch-action: manipulation; }
 
   /* Floating Mini-Player sits cleanly above mobile bottom nav */
   [data-vl-floating-miniplayer="true"] {
-    width: 214px !important;
+    width: 224px !important;
     right: 10px !important;
     bottom: calc(74px + env(safe-area-inset-bottom)) !important;
   }
   [data-vl-floating-miniplayer="true"] > div:first-child {
-    height: 118px !important;
+    height: 122px !important;
+  }
+  [data-vl-miniplayer-bar="true"] {
+    padding: 6px 8px !important;
+    gap: 5px !important;
   }
 
   /* In-Video Quick-Buy Drawer becomes full-width sleek mobile sheet */

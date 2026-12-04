@@ -43,22 +43,30 @@ export const DEFAULT_FEED_TUNER_PREFS: FeedTunerPrefs = {
 export function FloatingMiniPlayer({
   video,
   linkedProduct,
+  videoIndex,
+  totalVideos,
   isPlaying,
   isMuted,
   startSec,
   onTogglePlay,
   onToggleMute,
+  onPrevVideo,
+  onNextVideo,
   onExpandToFeed,
   onOpenProduct,
   onClose,
 }: {
   video: any;
   linkedProduct?: LinkedStageProduct | null;
+  videoIndex?: number;
+  totalVideos?: number;
   isPlaying: boolean;
   isMuted: boolean;
   startSec: number;
   onTogglePlay: () => void;
   onToggleMute: () => void;
+  onPrevVideo?: () => void;
+  onNextVideo?: () => void;
   onExpandToFeed: () => void;
   onOpenProduct?: (prod: LinkedStageProduct) => void;
   onClose: () => void;
@@ -86,6 +94,11 @@ export function FloatingMiniPlayer({
     }
   };
 
+  const clipCounter =
+    typeof videoIndex === 'number' && typeof totalVideos === 'number' && totalVideos > 1
+      ? ` · ${videoIndex + 1}/${totalVideos}`
+      : '';
+
   return (
     <div
       data-vl-floating-miniplayer="true"
@@ -93,7 +106,7 @@ export function FloatingMiniPlayer({
         position: 'fixed',
         right: 20,
         bottom: 20,
-        width: 284,
+        width: 300,
         borderRadius: 16,
         overflow: 'hidden',
         background: '#111522',
@@ -110,15 +123,19 @@ export function FloatingMiniPlayer({
             ? `Open ${linkedProduct.title} features & payment page`
             : 'Expand back to Feed'
         }
-        style={{ position: 'relative', height: 158, background: '#000', cursor: 'pointer' }}
+        style={{ position: 'relative', height: 164, background: '#000', cursor: 'pointer' }}
       >
         <video
+          key={video.id || video.videoUrl}
           ref={miniRef}
           src={video.videoUrl}
           playsInline
-          loop
+          loop={!onNextVideo}
           autoPlay={isPlaying}
           muted={isMuted}
+          onEnded={() => {
+            if (onNextVideo) onNextVideo();
+          }}
           onLoadedMetadata={(e) => {
             if (startSec > 1 && Number.isFinite(e.currentTarget.duration) && startSec < e.currentTarget.duration - 1) {
               e.currentTarget.currentTime = startSec;
@@ -149,7 +166,7 @@ export function FloatingMiniPlayer({
               letterSpacing: 0.4,
             }}
           >
-            {linkedProduct ? '⚡ TAP TO SHOP' : '▶ MINI-PLAYER'}
+            {linkedProduct ? `⚡ TAP TO SHOP${clipCounter}` : `▶ MINI-PLAYER${clipCounter}`}
           </span>
           <div style={{ display: 'flex', gap: 5, pointerEvents: 'auto' }}>
             <button
@@ -179,17 +196,19 @@ export function FloatingMiniPlayer({
       </div>
 
       <div
+        data-vl-miniplayer-bar="true"
         style={{
           padding: '8px 10px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 8,
+          flexWrap: 'wrap',
+          gap: 6,
         }}
       >
         <div
           onClick={handleOpenProductOrFeed}
-          style={{ minWidth: 0, flex: 1, cursor: 'pointer' }}
+          style={{ minWidth: 112, flex: 1, cursor: 'pointer' }}
         >
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#5EEAD4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {linkedProduct ? linkedProduct.title : `@${video.creatorUsername}`}
@@ -208,9 +227,24 @@ export function FloatingMiniPlayer({
               : video.caption || 'VibeLoop Broadcast'}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+          {onPrevVideo && (
+            <button
+              type="button"
+              aria-label="Previous video"
+              onClick={(e) => {
+                e.stopPropagation();
+                onPrevVideo();
+              }}
+              style={miniControlBtn}
+              title="Previous video"
+            >
+              ⏮
+            </button>
+          )}
           <button
             type="button"
+            aria-label={isPlaying ? 'Pause video' : 'Play video'}
             onClick={(e) => {
               e.stopPropagation();
               onTogglePlay();
@@ -220,8 +254,28 @@ export function FloatingMiniPlayer({
           >
             {isPlaying ? '⏸' : '▶'}
           </button>
+          {onNextVideo && (
+            <button
+              type="button"
+              aria-label="Next video"
+              onClick={(e) => {
+                e.stopPropagation();
+                onNextVideo();
+              }}
+              style={{
+                ...miniControlBtn,
+                border: '1px solid rgba(52, 211, 153, 0.65)',
+                background: 'rgba(16, 185, 129, 0.16)',
+                color: '#6EE7B7',
+              }}
+              title="Next video"
+            >
+              ⏭
+            </button>
+          )}
           <button
             type="button"
+            aria-label={isMuted ? 'Unmute video' : 'Mute video'}
             onClick={(e) => {
               e.stopPropagation();
               onToggleMute();
@@ -935,15 +989,19 @@ const miniIconBtn: React.CSSProperties = {
 };
 
 const miniControlBtn: React.CSSProperties = {
-  width: 30,
-  height: 28,
+  width: 27,
+  height: 27,
   borderRadius: 8,
   border: '1px solid #2E364F',
   background: '#1C2030',
   color: '#FAFAFA',
-  fontSize: 12,
+  fontSize: 11.5,
   fontWeight: 800,
   cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
 };
 
 const darkCloseBtn: React.CSSProperties = {
