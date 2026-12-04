@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { ArrowLeft, CheckCircle2, ClipboardList, FileSignature, FileText, Kanban, Layers, Presentation, Receipt, Table2 } from "lucide-react"
+import { ArrowLeft, CheckCircle2, ClipboardList, FileSignature, FileText, Kanban, Layers, LifeBuoy, Presentation, Receipt, Table2 } from "lucide-react"
 import type { UserProfile } from "@/lib/connectln-data"
 import type { StudioDocRecord, StudioSheetTab } from "@/lib/connectln-studio-storage"
 import { hydrateStudioModulesFromCloud } from "@/lib/connectln-studio-cloud"
@@ -12,8 +12,9 @@ import { ConnectLnSignApp } from "./ConnectLnSignApp"
 import { ConnectLnInvoiceApp } from "./ConnectLnInvoiceApp"
 import { ConnectLnBoardsApp } from "./ConnectLnBoardsApp"
 import { ConnectLnFormsApp } from "./ConnectLnFormsApp"
+import { ConnectLnServiceDeskApp } from "./ConnectLnServiceDeskApp"
 
-export type StudioAppId = "docs" | "sheets" | "slides" | "sign" | "invoice" | "boards" | "forms"
+export type StudioAppId = "docs" | "sheets" | "slides" | "sign" | "invoice" | "boards" | "forms" | "servicedesk"
 
 interface ConnectLnStudioSuiteViewProps {
   activeApp: StudioAppId
@@ -94,6 +95,15 @@ const STUDIO_APPS: Array<{
     icon: ClipboardList,
     badgeClass: "bg-[#9333EA] text-white",
     activePillClass: "bg-[#9333EA] text-white shadow-xs",
+  },
+  {
+    id: "servicedesk",
+    name: "ConnectLn Service Desk",
+    tagline: "Enterprise Service Management (ITSM)",
+    group: "power",
+    icon: LifeBuoy,
+    badgeClass: "bg-teal-600 text-white",
+    activePillClass: "bg-teal-600 text-white shadow-xs",
   },
 ]
 
@@ -178,6 +188,8 @@ export function ConnectLnStudioSuiteView({
                 ? "First-party Kanban sprint & job tracker — manage deliverables, checklists, hours & hand off directly to ConnectLn Invoice."
                 : activeApp === "forms"
                 ? "First-party form & survey builder — capture client intake, track live analytics & send submissions straight to Boards."
+                : activeApp === "servicedesk"
+                ? "Enterprise Service Management (ITSM) — manage incidents, service requests, CAB changes, runbooks & SLAs with direct Kanban board handoff."
                 : currentAppMeta.group === "power"
                 ? "First-party professional workflow app — draw or type signatures, route approvals & seal contracts with SHA-256 certificates."
                 : activeApp === "docs"
@@ -362,6 +374,13 @@ export function ConnectLnStudioSuiteView({
             onSwitchApp("boards")
           }}
           onShareToFeed={onShareToFeed ? handleShare : undefined}
+        />
+      )}
+      {activeApp === "servicedesk" && (
+        <ConnectLnServiceDeskApp
+          key={`servicedesk-${cloudSyncRev}`}
+          user={user}
+          onEscalateToBoards={() => onSwitchApp("boards")}
         />
       )}
     </section>

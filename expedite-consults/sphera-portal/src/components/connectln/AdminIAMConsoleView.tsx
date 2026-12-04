@@ -53,7 +53,8 @@ import {
   Mail,
   Building,
   Sparkle,
-  FolderOpen
+  FolderOpen,
+  Database
 } from "lucide-react"
 import {
   HANDYMAN_250_FOLDERS,
@@ -99,6 +100,7 @@ import {
 import { Film } from "lucide-react"
 import { AdminPulseSyncTab } from "./AdminPulseSyncTab"
 import { AdminMediaHarvesterTab } from "./AdminMediaHarvesterTab"
+import { AdminContentEngineTab } from "./AdminContentEngineTab"
 
 interface AdminIAMConsoleViewProps {
   currentUser: UserProfile
@@ -113,6 +115,7 @@ export function AdminIAMConsoleView({
   const [activeAdminTab, setActiveAdminTab] = useState<
     | 'overview'
     | 'media_harvester'
+    | 'content_engine'
     | 'pulse_sync'
     | 'devhub'
     | 'user_activity'
@@ -513,6 +516,7 @@ export function AdminIAMConsoleView({
       title: "Core Operations",
       items: [
         { id: 'media_harvester', label: '1-Min Video & Media Backend', icon: Film, badge: 'Every 60s', highlight: true },
+        { id: 'content_engine', label: 'Automated Content Engine', icon: Database, badge: '59 Topics', highlight: true },
         { id: 'overview', label: 'Dashboard & Metrics', icon: BarChart3, badge: 'Live' },
         { id: 'pulse_sync', label: 'Pulse Live Sync', icon: Radio, badge: 'Live Wire', highlight: true },
         { id: 'devhub', label: 'ConnectLn DevHub (IDP)', icon: Laptop, badge: 'v1.0', highlight: true },
@@ -732,6 +736,14 @@ export function AdminIAMConsoleView({
           {/* MODULE 0B: 1-MINUTE VIDEO & PICTURE HARVESTER BACKEND */}
           {activeAdminTab === 'media_harvester' && (
             <AdminMediaHarvesterTab
+              onShowNotice={showNotice}
+              onNavigateTab={(tab) => onNavigateTab(tab)}
+            />
+          )}
+
+          {/* MODULE 0C: AUTOMATED CONTENT SOURCING ENGINE (59 CATEGORIES + VALIDATION) */}
+          {activeAdminTab === 'content_engine' && (
+            <AdminContentEngineTab
               onShowNotice={showNotice}
               onNavigateTab={(tab) => onNavigateTab(tab)}
             />

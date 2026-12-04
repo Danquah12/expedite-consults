@@ -583,13 +583,32 @@ export function FeedPostCard({
                 {resolvedAuthorHeadline}
               </p>
             )}
-            <div style={{ fontWeight: 400 }} className="flex items-center gap-1 text-[12px] leading-[1.3] text-[#666666] dark:text-zinc-400 mt-0.5">
+            <div style={{ fontWeight: 400 }} className="flex items-center gap-1.5 flex-wrap text-[12px] leading-[1.3] text-[#666666] dark:text-zinc-400 mt-0.5">
               <span>{post.timestamp.replace(/\s*·\s*🌐\s*$/u, "").replace(/^Pulled\s+/i, "")}</span>
               <span>•</span>
               {post.visibility === 'Connections' ? (
                 <Lock className="h-3 w-3 text-[#666666] dark:text-zinc-400" />
               ) : (
                 <Globe className="h-3 w-3 text-[#666666] dark:text-zinc-400" />
+              )}
+              {(post.contentProvenance === 'ai_educational' ||
+                post.id?.startsWith('gemini_original_post_') ||
+                post.id?.startsWith('post_kling_')) && (
+                <span
+                  data-testid="ai-content-label"
+                  className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/70 px-1.5 py-0.2 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+                >
+                  <Sparkles className="h-2.5 w-2.5" />
+                  <span>AI-Generated Educational</span>
+                </span>
+              )}
+              {(post.contentProvenance === 'public_api' || post.contentProvenance === 'authorized_rss') && (
+                <span
+                  data-testid="verified-source-label"
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/70 px-1.5 py-0.2 text-[10px] font-semibold text-[#0A66C2] dark:text-sky-300"
+                >
+                  <span>{post.sourceLabel || 'Verified Source'}</span>
+                </span>
               )}
             </div>
           </div>

@@ -42,6 +42,17 @@ const ConnectLnPowerAppsHub = dynamic(() => import("@/components/connectln/Conne
 const ConnectLnMepSwarmStudio = dynamic(() => import("@/components/connectln/ConnectLnMepSwarmStudio").then((m) => m.ConnectLnMepSwarmStudio), { ssr: false, loading: tabLoadingFallback("ConnectLn 3D MEP Swarm Studio") })
 const ConnectLnAnthemVideoShowcase = dynamic(() => import("@/components/connectln/ConnectLnAnthemVideoShowcase").then((m) => m.ConnectLnAnthemVideoShowcase), { ssr: false })
 const ConnectLnCommercialFactory = dynamic(() => import("@/components/connectln/ConnectLnCommercialFactory").then((m) => m.ConnectLnCommercialFactory), { ssr: false, loading: tabLoadingFallback("ConnectLn InVideo Commercial Factory") })
+const ConnectLnTopicsModal = dynamic(() => import("@/components/connectln/ConnectLnTopicsModal").then((m) => m.ConnectLnTopicsModal), { ssr: false })
+import {
+  CATEGORY_BY_ID,
+  CURATED_ECOSYSTEM_CATEGORY_POSTS,
+  loadPersonalizationPrefs,
+  savePersonalizationPrefs,
+  postMatchesTopicCategory,
+  scorePostForPersonalization,
+  type ConnectLnPersonalizationPrefs,
+} from "@/lib/connectln-content-taxonomy"
+import { CONTENT_ENGINE_FEED_STORAGE_KEY } from "@/components/connectln/AdminContentEngineTab"
 
 const ProfileView = dynamic(() => import("@/components/connectln/ProfileView").then((m) => m.ProfileView), { ssr: false, loading: tabLoadingFallback("Profile Workspace") })
 const NetworkView = dynamic(() => import("@/components/connectln/NetworkView").then((m) => m.NetworkView), { ssr: false, loading: tabLoadingFallback("My Network") })
@@ -263,6 +274,7 @@ export default function ConnectLnPage() {
     | 'invoice'
     | 'boards'
     | 'forms'
+    | 'servicedesk'
     | 'blueprint3d'
     | 'commercialfactory'
     | 'powerapps'
@@ -598,6 +610,31 @@ export default function ConnectLnPage() {
   const [activeFeedSubCategory, setActiveFeedSubCategory] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null)
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null)
+  const [showTopicsModal, setShowTopicsModal] = useState(false)
+  const [personalizationPrefs, setPersonalizationPrefs] = useState<ConnectLnPersonalizationPrefs>(() =>
+    loadPersonalizationPrefs()
+  )
+  const [contentEnginePosts, setContentEnginePosts] = useState<Post[]>([])
+
+  useEffect(() => {
+    const syncEnginePosts = () => {
+      try {
+        const raw = localStorage.getItem(CONTENT_ENGINE_FEED_STORAGE_KEY)
+        if (!raw) return
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) setContentEnginePosts(parsed)
+      } catch {}
+    }
+    syncEnginePosts()
+    const syncPrefs = () => setPersonalizationPrefs(loadPersonalizationPrefs())
+    window.addEventListener("connectln:content-engine-synced", syncEnginePosts)
+    window.addEventListener("connectln:personalization-updated", syncPrefs)
+    return () => {
+      window.removeEventListener("connectln:content-engine-synced", syncEnginePosts)
+      window.removeEventListener("connectln:personalization-updated", syncPrefs)
+    }
+  }, [])
   const [selectedEnclaves, setSelectedEnclaves] = useState<string[]>(['trades_construction'])
   const [isMultiEnclaveMode, setIsMultiEnclaveMode] = useState<boolean>(true)
   const [isVideoGuideOpen, setIsVideoGuideOpen] = useState(false)
@@ -1129,6 +1166,8 @@ export default function ConnectLnPage() {
           ? "boards"
           : tabParam === "forms" || tabParam === "form" || tabParam === "survey" || tabParam === "surveys" || tabParam === "intake"
           ? "forms"
+          : tabParam === "servicedesk" || tabParam === "itsm" || tabParam === "servicenow" || tabParam === "tickets" || tabParam === "incidents"
+          ? "servicedesk"
           : tabParam === "powerapps" || tabParam === "power"
           ? "powerapps"
           : pulseIdParam || pulseTitleParam || tabParam === "pulse" || tabParam === "pulserooms"
@@ -2965,7 +3004,7 @@ export default function ConnectLnPage() {
     )
     const allProfessionsRealVideoPosts = buildAllProfessionsRealVideoFeedPosts()
     const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
-    for (const p of [...userCreatedPosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts]) {
+    for (const p of [...userCreatedPosts, ...contentEnginePosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts, ...CURATED_ECOSYSTEM_CATEGORY_POSTS]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
       if (seenMediaSigs.has(mediaSig)) continue
@@ -2988,6 +3027,7 @@ export default function ConnectLnPage() {
     return merged
   }, [
     harvestedHomeItems,
+    contentEnginePosts,
     followedMemberSyntheticPosts,
     posts,
     followedNamesSet,
@@ -3065,7 +3105,10 @@ export default function ConnectLnPage() {
           (post.id?.startsWith('post_editorial_photo_') || post.id?.startsWith('post_infinite_photo_'))
       )
       const isInteractive3DShowcase = Boolean(post.media?.type === 'model3d')
-      if (!isAllSelected && activeFeedCategory === 'for_you' && !searchQuery && !selectedTagFilter) {
+      const isEngineOrTopicPost = Boolean(
+        post.id?.startsWith('ce_feed_') || post.id?.startsWith('cln_cat_')
+      )
+      if (!isAllSelected && activeFeedCategory === 'for_you' && !searchQuery && !selectedTagFilter && !selectedTopicId) {
         if (
           !isUserOwnPost &&
           !isFollowedAuthor &&
@@ -3073,37 +3116,47 @@ export default function ConnectLnPage() {
           !isProfessionCatalogVideo &&
           !isLiveSyncedEligible &&
           !isProfessionEditorialPhoto &&
-          !isInteractive3DShowcase
+          !isInteractive3DShowcase &&
+          !post.id?.startsWith('ce_feed_')
         ) {
           return false
         }
       } else if (
         !isAllSelected &&
+        !selectedTopicId &&
         !isUserOwnPost &&
         !isFollowedAuthor &&
         !isActiveProfTiered &&
         !isProfessionCatalogVideo &&
         !isLiveSyncedEligible &&
         !isProfessionEditorialPhoto &&
-        !isInteractive3DShowcase
+        !isInteractive3DShowcase &&
+        !isEngineOrTopicPost
       ) {
         if (!matchesSelectedEnclave) {
           return false
         }
       }
 
-      // On the default Home screen stream, keep playable videos + curated multi-profession editorial photography spotlights + interactive 3D (.3DS) models + guide card
+      // On the default Home screen stream, keep playable videos + curated multi-profession editorial photography spotlights + interactive 3D (.3DS) models + guide card (plus any admin-pushed content engine items)
       if (
         activeFeedCategory === 'for_you' &&
         feedTypeFilter === 'all' &&
         !searchQuery &&
         !selectedTagFilter &&
+        !selectedTopicId &&
         !isUserOwnPost &&
         !isPlayableVideoPost &&
         !isProfessionEditorialPhoto &&
         !isInteractive3DShowcase &&
-        !post.id?.startsWith('post_prof_photo_guide_')
+        !post.id?.startsWith('post_prof_photo_guide_') &&
+        !post.id?.startsWith('ce_feed_')
       ) {
+        return false
+      }
+
+      // 0b. 59-Category Topic Directory Filter
+      if (selectedTopicId && !postMatchesTopicCategory(post, selectedTopicId)) {
         return false
       }
 
@@ -3166,6 +3219,7 @@ export default function ConnectLnPage() {
         return Number.isFinite(iso) ? iso : 0
       }
       const score = (p: Post) => {
+        const personalizationBonus = scorePostForPersonalization(p, personalizationPrefs)
         const isVideoBonus = p.media?.type === 'video' ? 15 : -10
         const isLiveSynced = Boolean(
           p.id?.startsWith('harvest_post_cln_custom_') || p.id?.startsWith('harvest_post_cln_live_')
@@ -3208,12 +3262,12 @@ export default function ConnectLnPage() {
           return 70 + isVideoBonus
         }
         if (matchesUserEnclave) {
-          return 45 + isVideoBonus
+          return 45 + isVideoBonus + personalizationBonus
         }
         if (p.id?.startsWith('harvest_post_') || p.isProfessionTiered) {
-          return 20 + isVideoBonus
+          return 20 + isVideoBonus + personalizationBonus
         }
-        return isVideoBonus
+        return isVideoBonus + personalizationBonus
       }
       const diff = score(b) - score(a)
       if (diff !== 0) return diff
@@ -3228,6 +3282,8 @@ export default function ConnectLnPage() {
     hasEnclaveLiveSyncedVideo,
     searchQuery,
     selectedTagFilter,
+    selectedTopicId,
+    personalizationPrefs,
     feedTypeFilter,
     activeFeedSubCategory,
     userData?.professionEnclave,
@@ -3777,7 +3833,8 @@ export default function ConnectLnPage() {
           activeTab === 'sign' ||
           activeTab === 'invoice' ||
           activeTab === 'boards' ||
-          activeTab === 'forms'
+          activeTab === 'forms' ||
+          activeTab === 'servicedesk'
             ? "mx-auto max-w-[1480px] px-2 sm:px-4 pt-3 pb-24 lg:pb-4"
             : "mx-auto max-w-[1460px] px-3 sm:px-4 pt-5 pb-24 lg:pb-12"
         }
@@ -4447,6 +4504,26 @@ export default function ConnectLnPage() {
                     })}
                   </div>
 
+                  {/* Single Compact 59-Topic Directory & Personalization Trigger (Zero Feed Clutter) */}
+                  <button
+                    type="button"
+                    data-testid="open-topics-directory-btn"
+                    onClick={() => setShowTopicsModal(true)}
+                    className={`shrink-0 ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                      selectedTopicId
+                        ? "bg-[#0A66C2] text-white border-[#0A66C2] shadow-2xs"
+                        : personalizationPrefs.followedCategoryIds.length > 0
+                        ? "bg-blue-50/80 text-[#0A66C2] border-blue-200 dark:bg-blue-950/40 dark:text-sky-300 dark:border-blue-800 hover:bg-blue-100"
+                        : "bg-zinc-50 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                    }`}
+                    title="Browse all 59 ConnectLn topics and personalize your feed"
+                  >
+                    <Sparkles className="h-3 w-3 shrink-0" />
+                    <span className="truncate max-w-[110px]">
+                      {selectedTopicId ? CATEGORY_BY_ID[selectedTopicId]?.label || "Topics" : "Topics (59)"}
+                    </span>
+                  </button>
+
                   {/* Mobile Sub-Category Filter Toggle Button */}
                   <div className="sm:hidden shrink-0 ml-1">
                     <button
@@ -4520,16 +4597,40 @@ export default function ConnectLnPage() {
                 </div>
               </div>
 
-              {/* Filter Active Badge if Tag is selected */}
-              {selectedTagFilter && (
-                <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-[#0A66C2] dark:border-blue-900/50 dark:bg-sky-950/30">
-                  <span>{t("filtered_by", "Filtered by:")} {selectedTagFilter}</span>
-                  <button
-                    onClick={() => setSelectedTagFilter(null)}
-                    className="hover:underline text-zinc-600 dark:text-zinc-300"
-                  >
-                    {t("clear_filter", "Clear filter")}
-                  </button>
+              {/* Filter Active Badge if Tag or 59-Topic Category is selected */}
+              {(selectedTagFilter || selectedTopicId) && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-[#0A66C2] dark:border-blue-900/50 dark:bg-sky-950/30">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {selectedTopicId && (
+                      <span data-testid="active-topic-chip">
+                        Topic: {CATEGORY_BY_ID[selectedTopicId]?.label || selectedTopicId}
+                      </span>
+                    )}
+                    {selectedTagFilter && (
+                      <span>{t("filtered_by", "Filtered by:")} {selectedTagFilter}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {selectedTopicId && CATEGORY_BY_ID[selectedTopicId]?.workspaceTab && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab(CATEGORY_BY_ID[selectedTopicId]!.workspaceTab as any)}
+                        className="underline font-bold cursor-pointer"
+                      >
+                        Open {CATEGORY_BY_ID[selectedTopicId]?.workspaceLabel || "Workspace"} →
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTagFilter(null)
+                        setSelectedTopicId(null)
+                      }}
+                      className="hover:underline text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                    >
+                      {t("clear_filter", "Clear filter")}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -5386,7 +5487,7 @@ export default function ConnectLnPage() {
             onReturnHome={() => setActiveTab('home')}
           />
         )}
-        {(activeTab === 'docs' || activeTab === 'sheets' || activeTab === 'slides' || activeTab === 'sign' || activeTab === 'invoice' || activeTab === 'boards' || activeTab === 'forms') && (
+        {(activeTab === 'docs' || activeTab === 'sheets' || activeTab === 'slides' || activeTab === 'sign' || activeTab === 'invoice' || activeTab === 'boards' || activeTab === 'forms' || activeTab === 'servicedesk') && (
           <ConnectLnStudioSuiteView
             activeApp={activeTab}
             user={userData}
@@ -5459,7 +5560,8 @@ export default function ConnectLnPage() {
         activeTab !== 'sign' &&
         activeTab !== 'invoice' &&
         activeTab !== 'boards' &&
-        activeTab !== 'forms' && (
+        activeTab !== 'forms' &&
+        activeTab !== 'servicedesk' && (
           <div style={{ overflowAnchor: "none" }}>
             <ConnectLnPortalRequestSection
               showFooter={true}
@@ -5482,7 +5584,8 @@ export default function ConnectLnPage() {
         activeTab !== 'sign' &&
         activeTab !== 'invoice' &&
         activeTab !== 'boards' &&
-        activeTab !== 'forms' && (
+        activeTab !== 'forms' &&
+        activeTab !== 'servicedesk' && (
         <FloatingMessagingDock
           currentUser={userData}
           onOpenFullMessaging={() => setActiveTab('messaging')}
@@ -5491,6 +5594,28 @@ export default function ConnectLnPage() {
           composeRecipient={composeRecipient}
           onCloseComposeRecipient={() => setComposeRecipient(null)}
           suppressAutoOpen={!!inspectedMember}
+        />
+      )}
+
+      {/* Clutter-Free 59-Topic Directory & Personalization Modal */}
+      {showTopicsModal && (
+        <ConnectLnTopicsModal
+          open={showTopicsModal}
+          onClose={() => setShowTopicsModal(false)}
+          selectedTopicId={selectedTopicId}
+          onSelectTopic={(cid) => {
+            setSelectedTopicId(cid)
+            if (cid) {
+              setActiveFeedCategory('for_you')
+              setActiveFeedSubCategory('All')
+            }
+          }}
+          personalization={personalizationPrefs}
+          onUpdatePersonalization={(next) => {
+            setPersonalizationPrefs(next)
+            savePersonalizationPrefs(next)
+          }}
+          onNavigateTab={(tab) => setActiveTab(tab as any)}
         />
       )}
 

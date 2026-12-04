@@ -169,6 +169,11 @@ export interface Post {
   postType?: 'standard' | 'poll' | 'document' | 'celebration' | 'product_announcement'
   feedCategory?: 'for_you' | 'products' | 'research' | 'following'
   feedSubCategory?: string
+  /** Multi-label category IDs from the 59-category ConnectLn taxonomy */
+  contentCategoryIds?: string[]
+  /** Transparent provenance badge for AI-generated educational content vs verified external sources */
+  contentProvenance?: 'ai_educational' | 'verified_source' | 'public_api' | 'authorized_rss' | 'original_creator'
+  sourceLabel?: string
   embeddedProduct?: EmbeddedProductData
   poll?: PollData
   document?: {

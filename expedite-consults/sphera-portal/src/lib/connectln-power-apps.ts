@@ -17,6 +17,7 @@ export type PowerAppStudioTabId =
   | "invoice"
   | "boards"
   | "forms"
+  | "servicedesk"
   | "noctissocial"
   | "noctisclinic"
 
@@ -303,6 +304,20 @@ export const CONNECTLN_POWER_APPS: ConnectLnPowerApp[] = [
     tintClass: "bg-purple-50 text-purple-700 border-purple-200/70",
     solidBgClass: "bg-[#9333EA]",
     keywords: ["forms", "intake", "survey", "checklist", "questionnaire"],
+  },
+  {
+    id: "servicedesk",
+    name: "ConnectLn Service Desk",
+    tagline: "Enterprise Service Management (ITSM): Incidents, Service Requests, Changes & SLAs.",
+    category: "ConnectLn 360 Studio & Document Cloud",
+    folderId: "folder_studio_document_cloud",
+    kind: "studio",
+    studioTab: "servicedesk",
+    iconKey: "services",
+    emoji: "🛟",
+    tintClass: "bg-teal-50 text-teal-700 border-teal-200/70",
+    solidBgClass: "bg-teal-600",
+    keywords: ["servicenow", "service desk", "itsm", "incident", "ticket", "sla", "change management", "service management"],
   },
 
   // ============================================================================
