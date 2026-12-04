@@ -33,6 +33,8 @@ interface NormalizedRealVideoEntry {
   hashtags: string[]
   thumbnailUrl: string
   serialPlate: string
+  sourceLanguage?: string
+  sourceLanguageLabel?: string
 }
 
 const ENCLAVE_AVATAR_PALETTE: Record<string, string> = {
@@ -104,6 +106,8 @@ function normalizeFromLesson(
     hashtags: Array.from(new Set(tags)),
     thumbnailUrl: lesson.thumbnailUrl || `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,
     serialPlate: `CLN-REAL-${String(idx + 1).padStart(3, "0")}`,
+    sourceLanguage: lesson.sourceLanguage,
+    sourceLanguageLabel: lesson.sourceLanguageLabel,
   }
 }
 
@@ -223,6 +227,8 @@ export function buildAllProfessionsRealVideoFeedPosts(): Post[] {
         duration: entry.duration,
         serialPlate: entry.serialPlate,
         brandName: "ConnectLn Real Field",
+        sourceLanguage: entry.sourceLanguage,
+        sourceLanguageLabel: entry.sourceLanguageLabel,
         takeaways: entry.takeaways,
       },
       stats: {

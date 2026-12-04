@@ -6,6 +6,10 @@ import { useLanguage } from "@/context/LanguageContext"
 import { LanguageCode, SUPPORTED_LANGUAGES } from "@/lib/translations"
 import { translateLinesLive, translateTextLive } from "@/lib/live-page-translator"
 import { getVerbatimSpokenSegmentsForVideo } from "@/lib/video-verbatim-transcripts"
+import {
+  inferVideoSourceLanguage,
+  detectNonEnglishLanguageFromText,
+} from "@/lib/video-source-language"
 
 export const NOCTIS_LANGUAGE_COMMAND_EVENT = "connectln:noctis-command-language"
 
@@ -109,6 +113,8 @@ export interface NoctisVideoInterpreterProps {
   /** Spoken language of the source video (defaults to "en"). If non-English (e.g. "es", "fr", "ja") and user is on English, Noctis interprets it into English! */
   sourceLanguage?: string
   sourceLanguageLabel?: string
+  /** Callback fired when true spoken language is detected from captions/transcript (e.g. "es" for a Spanish video) */
+  onDetectedSourceLanguage?: (langCode: string) => void
   currentTime?: number
   duration?: number
   isPlaying?: boolean
@@ -1359,6 +1365,7 @@ export function NoctisVideoInterpreterPopup({
   takeaways = EMPTY_TAKEAWAYS,
   sourceLanguage = "en",
   sourceLanguageLabel,
+  onDetectedSourceLanguage,
   currentTime = 0,
   duration = 120,
   isPlaying = false,
@@ -1368,7 +1375,29 @@ export function NoctisVideoInterpreterPopup({
   dockedBelow = false,
 }: NoctisVideoInterpreterProps) {
   const { language, setLanguage, languages } = useLanguage()
-  const normalizedSourceLang = (sourceLanguage || "en").toLowerCase() as LanguageCode
+  const inferredSourceInfo = useMemo(
+    () =>
+      inferVideoSourceLanguage({
+        youtubeId,
+        explicitSourceLanguage: sourceLanguage,
+        explicitSourceLanguageLabel: sourceLanguageLabel,
+        title,
+        description,
+        speakerRole,
+      }),
+    [youtubeId, sourceLanguage, sourceLanguageLabel, title, description, speakerRole]
+  )
+  const [detectedApiSourceLang, setDetectedApiSourceLang] = useState<string | null>(null)
+  useEffect(() => {
+    setDetectedApiSourceLang(null)
+  }, [youtubeId, title, sourceLanguage])
+  const normalizedSourceLang = (
+    detectedApiSourceLang ||
+    inferredSourceInfo.sourceLanguage ||
+    "en"
+  ).toLowerCase() as LanguageCode
+  const onDetectedSourceLanguageRef = useRef(onDetectedSourceLanguage)
+  onDetectedSourceLanguageRef.current = onDetectedSourceLanguage
   const instanceIdRef = useRef<string>(`noctis-int-${Math.random().toString(36).slice(2, 10)}`)
   const playerIdRef = useRef<string>(playerId || "")
   playerIdRef.current = playerId || ""
@@ -1694,8 +1723,24 @@ export function NoctisVideoInterpreterPopup({
     const nextSentenceText = stripTimestampTagForSpeech(list[(safeIdx + 1) % list.length])
     const targetLang = audioLangRef.current
     const speakerParam = speakerNameRef.current || ""
-    // Always guard non-English TTS with &translate=1 so English fallback text is GUARANTEED translated before speaking!
-    const needsServerTranslate = targetLang !== "en" ? "&translate=1" : ""
+    // Always guard translated TTS with &translate=1 whenever target differs from source OR text is non-English
+    // (including Spanish -> English!), so untranslated foreign text is NEVER read aloud when English is selected!
+    const textLooksForeign = Boolean(detectNonEnglishLanguageFromText(sentenceText))
+    const nextLooksForeign = Boolean(detectNonEnglishLanguageFromText(nextSentenceText))
+    const needsServerTranslate =
+      targetLang !== sourceLangRef.current ||
+      targetLang !== "en" ||
+      forceSpeakRef.current ||
+      textLooksForeign
+        ? "&translate=1"
+        : ""
+    const needsNextServerTranslate =
+      targetLang !== sourceLangRef.current ||
+      targetLang !== "en" ||
+      forceSpeakRef.current ||
+      nextLooksForeign
+        ? "&translate=1"
+        : ""
 
     // Increment global sequence token so any previous in-flight request is immediately invalidated
     const mySeq = (win.__noctisAudioPlaySeq || 0) + 1
@@ -1708,7 +1753,7 @@ export function NoctisVideoInterpreterPopup({
         if (preloadAudio) {
           preloadAudio.src = `/api/connectin/tts?v=human5&lang=${encodeURIComponent(
             targetLang
-          )}&speaker=${encodeURIComponent(speakerParam)}${needsServerTranslate}&text=${encodeURIComponent(
+          )}&speaker=${encodeURIComponent(speakerParam)}${needsNextServerTranslate}&text=${encodeURIComponent(
             nextSentenceText.slice(0, 260)
           )}`
           preloadAudio.load()
@@ -2217,6 +2262,17 @@ export function NoctisVideoInterpreterPopup({
             targetLang
           )
           if (!cancelled && apiRes?.ok && Array.isArray(apiRes.translatedSegments) && apiRes.translatedSegments.length > 0) {
+            // Update detected true spoken source language from the YouTube/Gemini transcript (e.g. "es" for a Spanish video)
+            const apiDetectedSource = String(apiRes.sourceLang || "")
+              .trim()
+              .toLowerCase()
+              .split("-")[0] as LanguageCode | ""
+            if (apiDetectedSource && apiDetectedSource !== sourceLangRef.current) {
+              sourceLangRef.current = apiDetectedSource
+              setDetectedApiSourceLang(apiDetectedSource)
+              onDetectedSourceLanguageRef.current?.(apiDetectedSource)
+            }
+
             const finalSteps = apiRes.translatedSegments.map((seg) =>
               seg.timestamp ? `[${seg.timestamp}] ${seg.text}` : seg.text
             )
@@ -2250,7 +2306,10 @@ export function NoctisVideoInterpreterPopup({
               (isPlayingRef.current || isPopupOpenRef.current) &&
               !userManuallyPausedDubRef.current
             ) {
-              // Sync-restart video cleanly to 0:00 at the exact moment verbatim interpretation begins!
+              // Sync-restart video cleanly to 0:00 (muted!) at the exact moment verbatim interpretation begins!
+              broadcastNoctisVoiceDuck(true)
+              onMuteOriginalVideoRef.current?.(true)
+              setPageVideoElementsDucking(true)
               if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
                 needsRestartOnTranscriptReadyRef.current = false
                 onRestartVideoFromBeginningRef.current(true)
@@ -2282,26 +2341,36 @@ export function NoctisVideoInterpreterPopup({
         if (sourceLangRef.current !== "en") {
           setIsLoadingTranslation(true)
           try {
-            const toTranslate = [cleanTitle, cleanDesc]
+            const timestamps = verbatimEnglishSteps.map((line) => {
+              const m = line.match(/^\s*(\[\d{1,2}:\d{2}(?::\d{2})?\])\s*/)
+              return m ? m[1] : ""
+            })
+            const pureSpokenLines = verbatimEnglishSteps.map(stripTimestampTagForSpeech)
+            const toTranslate = [cleanTitle, cleanDesc, ...pureSpokenLines]
             const translatedList = await translateLinesLive(toTranslate, "en", true)
             if (!cancelled) {
               const enTitle = translatedList[0] || cleanTitle
               const enDesc = translatedList[1] || cleanDesc
+              const enSteps = pureSpokenLines.map((origLine, idx) => {
+                const translatedLine = stripTimestampTagForSpeech(translatedList[idx + 2] || origLine)
+                const ts = timestamps[idx]
+                return ts ? `${ts} ${translatedLine}` : translatedLine
+              })
               TRANSLATED_VIDEO_SCRIPT_CACHE.set(cacheKey, {
                 title: enTitle,
                 overview: enDesc,
-                steps: verbatimEnglishSteps,
+                steps: enSteps,
                 isFullyTranslated: true,
                 isRealVerbatim: false,
               })
               setIsRealVerbatimTranscript(false)
               setTranslatedTitle(enTitle)
               setTranslatedOverview(enDesc)
-              setTranslatedSteps(verbatimEnglishSteps)
+              setTranslatedSteps(enSteps)
               sentencesRef.current = buildContinuousInterpreterSentences(
                 enTitle,
                 enDesc,
-                verbatimEnglishSteps
+                enSteps
               )
               readyScriptKeyRef.current = cacheKey
               setIsLoadingTranslation(false)
@@ -2309,6 +2378,9 @@ export function NoctisVideoInterpreterPopup({
                 (isPlayingRef.current || isPopupOpenRef.current) &&
                 !userManuallyPausedDubRef.current
               ) {
+                broadcastNoctisVoiceDuck(true)
+                onMuteOriginalVideoRef.current?.(true)
+                setPageVideoElementsDucking(true)
                 if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
                   needsRestartOnTranscriptReadyRef.current = false
                   onRestartVideoFromBeginningRef.current(true)

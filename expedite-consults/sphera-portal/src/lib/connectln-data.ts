@@ -211,6 +211,8 @@ export interface Post {
     duration?: string
     serialPlate?: string
     brandName?: string
+    sourceLanguage?: string
+    sourceLanguageLabel?: string
     takeaways?: string[]
     submitsText?: string
     overlayTitle?: string

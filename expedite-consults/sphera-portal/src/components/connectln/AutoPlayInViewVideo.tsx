@@ -18,6 +18,7 @@ import {
   type StagedConnectLnVideo,
 } from "@/lib/connectln-video-stage"
 import { PROFESSION_KLING_VIDEO_FEED_SHOWCASE } from "@/lib/connectln-profession-photos"
+import { inferVideoSourceLanguage } from "@/lib/video-source-language"
 
 const SAFE_FALLBACK_AI_VIDEO = {
   src: "/videos/connectln-professions/carpenter-timber-kling.mp4?v=2",
@@ -40,6 +41,8 @@ interface AutoPlayInViewVideoProps {
   description?: string
   takeaways?: string[]
   serialPlate?: string
+  sourceLanguage?: string
+  sourceLanguageLabel?: string
 }
 
 export function AutoPlayInViewVideo({
@@ -57,6 +60,8 @@ export function AutoPlayInViewVideo({
   description,
   takeaways,
   serialPlate = "CLN",
+  sourceLanguage,
+  sourceLanguageLabel,
 }: AutoPlayInViewVideoProps) {
   const reactId = useId()
   const resolvedSlotId = slotId || `ai-video-${reactId}`
@@ -105,6 +110,21 @@ export function AutoPlayInViewVideo({
     if (videoRefExternal) videoRefExternal.current = el
   }
 
+  const inferredSourceInfo = useMemo(
+    () =>
+      inferVideoSourceLanguage({
+        explicitSourceLanguage: sourceLanguage,
+        explicitSourceLanguageLabel: sourceLanguageLabel,
+        title: activeTitle,
+        description: activeDescription,
+        speakerRole: activeSpeakerRole,
+      }),
+    [sourceLanguage, sourceLanguageLabel, activeTitle, activeDescription, activeSpeakerRole]
+  )
+  const resolvedSourceLang = (inferredSourceInfo.sourceLanguage || "en").toLowerCase()
+  const resolvedSourceLangLabel =
+    sourceLanguageLabel || inferredSourceInfo.sourceLanguageLabel || "English (EN)"
+
   const isTargetNonEnglish = () => {
     const w = typeof window !== "undefined" ? (window as unknown as { __noctisPreferredAudioLang?: string }) : null
     const activeLang = String(
@@ -115,7 +135,8 @@ export function AutoPlayInViewVideo({
     )
       .toLowerCase()
       .trim()
-    return Boolean(activeLang && activeLang !== "en" && !activeLang.startsWith("en-"))
+      .split("-")[0]
+    return Boolean(activeLang && activeLang !== resolvedSourceLang)
   }
 
   const silenceOtherMedia = (currentEl: HTMLVideoElement | null, preserveTranslatedDub = false) => {
@@ -591,8 +612,8 @@ export function AutoPlayInViewVideo({
             serialPlate={serialPlate}
             description={activeDescription}
             takeaways={activeTakeaways}
-            sourceLanguage="en"
-            sourceLanguageLabel="English (EN)"
+            sourceLanguage={resolvedSourceLang}
+            sourceLanguageLabel={resolvedSourceLangLabel}
             currentTime={currentTime}
             duration={duration}
             isPlaying={isPlaying}

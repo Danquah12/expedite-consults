@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getConnectLnMongoDb } from "@/lib/connectln-mongodb"
+import { detectNonEnglishLanguageFromText } from "@/lib/video-source-language"
 
 export const runtime = "nodejs"
 export const maxDuration = 30
@@ -172,6 +173,30 @@ function groupCuesIntoVerbatimSentences(
 function pickBestCaptionTrack(tracks: any[], preferredSourceLang: string): any | null {
   if (!Array.isArray(tracks) || tracks.length === 0) return null
   const pref = (preferredSourceLang || "en").toLowerCase().split("-")[0]
+
+  // 0. If caller passed default "en", check YouTube's auto-speech-recognition (ASR) track first:
+  // YouTube creates ASR in the video's ACTUAL spoken audio language! If the ONLY ASR track is non-English
+  // (e.g. "es", "fr", "pt", "ja"), the video is spoken in that language — pick it so we accurately detect
+  // `detectedLang` (e.g. "es") and translate into English instead of assuming the video is English!
+  if (pref === "en") {
+    const asrTracks = tracks.filter((t) => t?.kind === "asr" && t?.baseUrl)
+    const nonEnAsr = asrTracks.find(
+      (t) => !String(t?.languageCode || "").toLowerCase().startsWith("en")
+    )
+    const hasEnAsr = asrTracks.some((t) =>
+      String(t?.languageCode || "").toLowerCase().startsWith("en")
+    )
+    if (nonEnAsr && !hasEnAsr) {
+      const asrCode = String(nonEnAsr.languageCode || "").toLowerCase().split("-")[0]
+      const manualInAsrLang = tracks.find(
+        (t) =>
+          String(t?.languageCode || "").toLowerCase().split("-")[0] === asrCode &&
+          t?.kind !== "asr" &&
+          t?.baseUrl
+      )
+      return manualInAsrLang || nonEnAsr
+    }
+  }
 
   // 1. Exact manual captions in preferredSourceLang
   const exactManual = tracks.find(
@@ -357,11 +382,12 @@ async function fetchYoutubeVerbatimViaGemini(
                   },
                   {
                     text: [
-                      "Listen to the actual spoken audio of this video and transcribe EVERY spoken sentence VERBATIM word-for-word from 0:00 to the end.",
+                      "Listen to the actual spoken audio of this video and transcribe EVERY spoken sentence VERBATIM word-for-word from 0:00 to the end in its original spoken language.",
                       "CRITICAL RULES:",
                       "1. Output ONLY the exact words spoken by the narrator/speaker in the video.",
                       "2. NEVER comment on the video, NEVER summarize, NEVER describe what is happening visually, and NEVER invent phrases like 'Welcome to this video' unless the speaker literally speaks those exact words.",
-                      "3. Return strictly valid JSON (no markdown fences) as an array of objects: [{\"startSec\": 0, \"text\": \"exact spoken sentence\"}].",
+                      "3. Identify the 2-letter ISO-639-1 code of the primary spoken language (e.g. 'es' for Spanish, 'fr' for French, 'en' for English, 'pt' for Portuguese, 'ja' for Japanese, 'zh' for Chinese).",
+                      '4. Return strictly valid JSON (no markdown fences) as an object: {"detectedLang": "es", "segments": [{"startSec": 0, "text": "exact spoken sentence"}]}.',
                     ].join("\n"),
                   },
                 ],
@@ -387,9 +413,14 @@ async function fetchYoutubeVerbatimViaGemini(
 
       const cleanedJson = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim()
       const parsed = JSON.parse(cleanedJson)
-      if (!Array.isArray(parsed) || parsed.length === 0) continue
+      const rawItems = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.segments)
+        ? parsed.segments
+        : []
+      if (rawItems.length === 0) continue
 
-      const segments: VerbatimCueSegment[] = parsed
+      const segments: VerbatimCueSegment[] = rawItems
         .map((item: any, idx: number) => {
           const text = String(item?.text || "").replace(/\s+/g, " ").trim()
           const startSec = Number.isFinite(Number(item?.startSec)) ? Math.max(0, Math.floor(Number(item.startSec))) : idx * 8
@@ -399,11 +430,22 @@ async function fetchYoutubeVerbatimViaGemini(
             text,
           }
         })
-        .filter((s) => s.text.length >= 3)
+        .filter((s: VerbatimCueSegment) => s.text.length >= 3)
         .slice(0, 90)
 
       if (segments.length >= 2) {
-        return { segments, detectedLang: "en" }
+        const geminiDeclaredLang =
+          !Array.isArray(parsed) && typeof parsed?.detectedLang === "string"
+            ? parsed.detectedLang.trim().toLowerCase().split("-")[0]
+            : ""
+        const textSample = segments.slice(0, 12).map((s) => s.text).join(" ")
+        const inferredFromText = detectNonEnglishLanguageFromText(textSample)
+        const finalLang =
+          (geminiDeclaredLang && geminiDeclaredLang !== "en" ? geminiDeclaredLang : null) ||
+          inferredFromText ||
+          geminiDeclaredLang ||
+          "en"
+        return { segments, detectedLang: finalLang }
       }
     } catch {
       // try next model
@@ -563,8 +605,17 @@ export async function GET(req: NextRequest) {
         .catch(() => {})
     }
 
-    // 3. Translate verbatim spoken sentences into targetLang if needed
-    const needsTranslation = targetLang && targetLang !== rawRecord.sourceLang
+    // 3. Auto-verify actual spoken language from the transcript text itself so previously cached Spanish/foreign
+    // transcripts marked as "en" are ALWAYS recognized as non-English and translated cleanly into `targetLang`!
+    const textSample = rawRecord.segments.slice(0, 12).map((s) => s.text).join(" ")
+    const textDetectedLang = detectNonEnglishLanguageFromText(textSample)
+    if (textDetectedLang && rawRecord.sourceLang === "en" && textDetectedLang !== "en") {
+      rawRecord = { ...rawRecord, sourceLang: textDetectedLang }
+      RAW_MEM_CACHE.set(rawCacheKey, rawRecord)
+    }
+
+    // 4. Translate verbatim spoken sentences into targetLang if needed
+    const needsTranslation = Boolean(targetLang && targetLang !== rawRecord.sourceLang)
     if (!needsTranslation) {
       return NextResponse.json({
         ok: true,

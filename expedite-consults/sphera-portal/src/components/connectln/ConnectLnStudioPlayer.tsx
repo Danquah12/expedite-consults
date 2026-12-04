@@ -26,6 +26,7 @@ import {
   type StagedConnectLnVideo,
 } from "@/lib/connectln-video-stage"
 import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
+import { inferVideoSourceLanguage } from "@/lib/video-source-language"
 
 export const CONNECTLN_VIDEO_PLAY_EVENT = "connectln:exclusive-video-play"
 
@@ -346,7 +347,29 @@ export function ConnectLnStudioPlayer({
     }
   }, [playerOrigin])
 
-  const normalizedSourceLang = (activeSourceLangRaw || "en").toLowerCase()
+  const inferredSourceInfo = useMemo(
+    () =>
+      inferVideoSourceLanguage({
+        youtubeId: activeYoutubeId,
+        explicitSourceLanguage: activeSourceLangRaw,
+        explicitSourceLanguageLabel: activeSourceLangLabel,
+        title: activeTitle,
+        description: activeDescription,
+        speakerRole: activeSpeakerRole,
+      }),
+    [activeYoutubeId, activeSourceLangRaw, activeSourceLangLabel, activeTitle, activeDescription, activeSpeakerRole]
+  )
+  const [detectedSourceLangOverride, setDetectedSourceLangOverride] = useState<string | null>(null)
+  useEffect(() => {
+    setDetectedSourceLangOverride(null)
+  }, [activeYoutubeId, activeTitle, activeSourceLangRaw])
+
+  const normalizedSourceLang = (
+    detectedSourceLangOverride ||
+    inferredSourceInfo.sourceLanguage ||
+    "en"
+  ).toLowerCase()
+  const resolvedSourceLangLabel = activeSourceLangLabel || inferredSourceInfo.sourceLanguageLabel
   const preferredNoctisLang =
     typeof window !== "undefined" && (window as any).__noctisPreferredAudioLang
       ? String((window as any).__noctisPreferredAudioLang).toLowerCase()
@@ -600,10 +623,11 @@ export function ConnectLnStudioPlayer({
       const activeTarget = (
         w.__noctisPreferredAudioLang ||
         document.documentElement.getAttribute("lang") ||
-        ""
+        "en"
       )
         .toString()
         .toLowerCase()
+        .split("-")[0]
       if (activeTarget && activeTarget !== sourceLangRef.current) return true
     }
     if (isVoiceDuckingRef.current || isInterpretingNeededRef.current) return true
@@ -1905,7 +1929,27 @@ export function ConnectLnStudioPlayer({
         description={activeDescription}
         takeaways={activeTakeaways}
         sourceLanguage={normalizedSourceLang}
-        sourceLanguageLabel={activeSourceLangLabel}
+        sourceLanguageLabel={resolvedSourceLangLabel}
+        onDetectedSourceLanguage={(detectedLang) => {
+          const clean = String(detectedLang || "").trim().toLowerCase().split("-")[0]
+          if (!clean) return
+          if (clean !== sourceLangRef.current) {
+            sourceLangRef.current = clean
+            setDetectedSourceLangOverride(clean)
+            const w = typeof window !== "undefined" ? (window as any) : {}
+            const activeTarget = String(
+              w.__noctisPreferredAudioLang || language || "en"
+            ).toLowerCase()
+            const needsDuck = Boolean(
+              activeTarget && activeTarget !== clean && w.__noctisDubPausedByUser !== true
+            )
+            isInterpretingNeededRef.current = needsDuck
+            if (needsDuck) {
+              isVoiceDuckingRef.current = true
+              applyVoiceDuckingToPlayer(true)
+            }
+          }
+        }}
         currentTime={currentTime}
         duration={duration}
         isPlaying={isPlaying && !effectiveStopped}

@@ -1807,6 +1807,8 @@ export function FeedPostCard({
               videoUrl={post.media.url}
               duration={post.media.duration || "5:00"}
               serialPlate={post.media.serialPlate}
+              sourceLanguage={post.media.sourceLanguage}
+              sourceLanguageLabel={post.media.sourceLanguageLabel}
               takeaways={post.media.takeaways}
               editorialFeedMode={true}
               hideShareBar={true}

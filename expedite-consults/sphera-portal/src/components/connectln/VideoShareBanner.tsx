@@ -45,6 +45,9 @@ export interface VideoShareBannerProps {
   duration?: string
   /** Serial plate or badge e.g. "CLN-TRD01" */
   serialPlate?: string
+  /** Spoken language of the source video (e.g. "es", "fr", "en") */
+  sourceLanguage?: string
+  sourceLanguageLabel?: string
   /** Key takeaways or metrics */
   takeaways?: string[]
   /** Optional click callback if parent handles modal playback */
@@ -74,6 +77,8 @@ export function VideoShareBanner({
   videoUrl,
   duration = "5:00",
   serialPlate,
+  sourceLanguage,
+  sourceLanguageLabel,
   takeaways = [],
   onPlayClick,
   onWatchClick,
@@ -460,6 +465,8 @@ export function VideoShareBanner({
               youtubeId={resolvedYtId}
               title={cleanTitle}
               serialPlate={serialPlate || "CLN-VID"}
+              sourceLanguage={sourceLanguage}
+              sourceLanguageLabel={sourceLanguageLabel}
               speaker={resolvedAuthor}
               speakerRole={resolvedHeadline}
               description={videoSubtitle}
