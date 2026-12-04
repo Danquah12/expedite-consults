@@ -120,6 +120,15 @@ button, a, summary, label { touch-action: manipulation; }
     left: 22px !important;
     right: 22px !important;
   }
+  .vl-stage.vl-stage-tv .vl-pip-ad-card {
+    top: 282px !important;
+    right: 22px !important;
+    width: 156px !important;
+  }
+  .vl-stage.vl-stage-tv .vl-pip-restore-chip {
+    top: 344px !important;
+    right: 22px !important;
+  }
   .vl-stage.vl-stage-tv .vl-tv-scrub-timeline {
     top: 420px !important;
   }
@@ -372,6 +381,24 @@ button, a, summary, label { touch-action: manipulation; }
     left: 14px !important;
     right: 14px !important;
     gap: 6px !important;
+  }
+  .vl-stage.vl-stage-tv .vl-pip-ad-card {
+    top: 170px !important;
+    right: 16px !important;
+    width: 114px !important;
+    border-radius: 9px !important;
+  }
+  .vl-stage.vl-stage-tv .vl-pip-ad-card .vl-pip-footer {
+    padding: 8px 4px 3px !important;
+  }
+  .vl-stage.vl-stage-tv .vl-pip-ad-card .vl-pip-footer span {
+    font-size: 8.5px !important;
+  }
+  .vl-stage.vl-stage-tv .vl-pip-restore-chip {
+    top: 212px !important;
+    right: 16px !important;
+    font-size: 9.5px !important;
+    padding: 3px 7px !important;
   }
   .vl-stage.vl-stage-tv .vl-tv-quickbuy-bar [data-vl-invideo-quickbuy="true"] {
     padding: 4px 10px 4px 5px !important;

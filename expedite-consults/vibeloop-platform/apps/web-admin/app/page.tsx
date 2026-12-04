@@ -792,7 +792,72 @@ export default function VibeLoopWebFeedPage() {
     if (vlView === 'for_you') setMiniPlayerDismissed(false);
   }, [vlView]);
 
-  // Live In-Video Shoppable Product resolved from video's exact Bazaar linkedProduct, VL Business Linker, OR curated catalog item
+  // Video-in-Video Corner Showcase: always plays a DIFFERENT VL Market product commercial from our database
+  const [pipAdDismissed, setPipAdDismissed] = useState(false);
+  const [pipRotationStep, setPipRotationStep] = useState(0);
+
+  const pipCommercialPool = useMemo(() => {
+    const flagship = videos.filter((v) => {
+      const lp = (v as any)?.linkedProduct;
+      if (!lp || !lp.title || !v.videoUrl) return false;
+      const id = String(v.id || '');
+      return (
+        id.startsWith('vid-kling-prod-') ||
+        id.startsWith('vid-omni-w3-') ||
+        id.startsWith('vid-omni-prod-') ||
+        id.startsWith('vid-omni-w2-')
+      );
+    });
+    if (flagship.length > 0) return flagship;
+    return videos.filter((v) => Boolean((v as any)?.linkedProduct?.title && v.videoUrl)).slice(0, 30);
+  }, [videos]);
+
+  useEffect(() => {
+    setPipRotationStep(0);
+  }, [current?.id]);
+
+  // Gently rotate the corner Video-in-Video VL Market commercial every 15s while playing
+  useEffect(() => {
+    if (!isPlaying || pipCommercialPool.length < 2 || vlView !== 'for_you' || pipAdDismissed) return;
+    const t = window.setInterval(() => {
+      setPipRotationStep((s) => s + 1);
+    }, 15000);
+    return () => window.clearInterval(t);
+  }, [isPlaying, pipCommercialPool.length, vlView, pipAdDismissed, current?.id]);
+
+  // Pick a DIFFERENT VL Market commercial video (never the same videoId or productId as the clip currently in focus!)
+  const activePipCommercial = useMemo(() => {
+    if (!current || pipCommercialPool.length === 0) return null;
+    const curProdId = String((current as any)?.linkedProduct?.id || '').toLowerCase();
+    const curTitle = String((current as any)?.linkedProduct?.title || '').toLowerCase();
+    const differentPool = pipCommercialPool.filter((v) => {
+      if (v.id === current.id) return false;
+      const lp = (v as any)?.linkedProduct;
+      if (curProdId && String(lp?.id || '').toLowerCase() === curProdId) return false;
+      if (curTitle && String(lp?.title || '').toLowerCase() === curTitle) return false;
+      return true;
+    });
+    if (differentPool.length === 0) return null;
+    const idx = (activeIndex * 5 + 3 + pipRotationStep) % differentPool.length;
+    return differentPool[idx] || null;
+  }, [current, pipCommercialPool, activeIndex, pipRotationStep]);
+
+  const activePipProduct: LinkedStageProduct | null = useMemo(() => {
+    const lp = (activePipCommercial as any)?.linkedProduct;
+    if (!activePipCommercial || !lp || !lp.title) return null;
+    return {
+      id: String(lp.id || activePipCommercial.id),
+      title: String(lp.title),
+      priceUsd: Number(lp.priceUsd || 29.99),
+      imageUrl: String(lp.imageUrl || activePipCommercial.coverUrl || ''),
+      ctaText: String(lp.ctaText || 'Quick Buy'),
+      brand: String(lp.brand || 'SPHERA-BAZAAR'),
+      sku: String(lp.sku || lp.id || 'BZR-LIVE'),
+      fromBusinessLinker: true,
+    };
+  }, [activePipCommercial]);
+
+  // Live In-Video Shoppable Product resolved from video's exact Bazaar linkedProduct, synced corner VL Market commercial (on movies), VL Business Linker, OR curated catalog
   const activeStageLinkedProduct: LinkedStageProduct | null = useMemo(() => {
     if (!current) return null;
     const embeddedProduct = (current as any).linkedProduct;
@@ -807,6 +872,9 @@ export default function VibeLoopWebFeedPage() {
         sku: String(embeddedProduct.sku || embeddedProduct.id || 'BZR-LIVE'),
         fromBusinessLinker: true,
       };
+    }
+    if (activePipProduct) {
+      return activePipProduct;
     }
     const directLink = bizProductLinks.find(
       (lnk) =>
@@ -847,7 +915,7 @@ export default function VibeLoopWebFeedPage() {
       brand: matched.brand,
       sku: matched.sku,
     };
-  }, [activeIndex, bizProductLinks, current]);
+  }, [activeIndex, activePipProduct, bizProductLinks, current]);
 
   const trackedImpressionIdsRef = useRef<Set<string>>(new Set());
   const trackedWatchedIdsRef = useRef<Set<string>>(new Set());
@@ -6619,6 +6687,265 @@ export default function VibeLoopWebFeedPage() {
                   >
                     {seekOverlayHint}
                   </div>
+                )}
+
+                {/* Sleek Frameless Video-in-Video Corner Ad: Always plays a DIFFERENT VL Market product commercial */}
+                {!vlzenActive && activePipCommercial && activePipProduct && (
+                  pipAdDismissed ? (
+                    <button
+                      type="button"
+                      className={useTvStage ? 'vl-pip-restore-chip' : undefined}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPipAdDismissed(false);
+                      }}
+                      style={
+                        useTvStage
+                          ? {
+                              position: 'absolute',
+                              top: 478,
+                              right: 28,
+                              zIndex: 24,
+                              padding: '4px 9px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(52, 211, 153, 0.55)',
+                              background: 'rgba(10, 15, 28, 0.72)',
+                              color: '#6EE7B7',
+                              fontSize: 10.5,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              backdropFilter: 'blur(8px)',
+                            }
+                          : {
+                              position: 'absolute',
+                              bottom: 142,
+                              right: 68,
+                              zIndex: 24,
+                              padding: '4px 9px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(52, 211, 153, 0.55)',
+                              background: 'rgba(10, 15, 28, 0.72)',
+                              color: '#6EE7B7',
+                              fontSize: 10.5,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              backdropFilter: 'blur(8px)',
+                            }
+                      }
+                    >
+                      🛍️ Market Ad
+                    </button>
+                  ) : (
+                    <div
+                      className="vl-pip-ad-card"
+                      data-vl-pip-showcase="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProductInMarket(activePipProduct);
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openProductInMarket(activePipProduct);
+                        }
+                      }}
+                      title={`VL Market Featured Ad: ${activePipProduct.title} ($${Number(activePipProduct.priceUsd).toFixed(2)}) — Tap to Shop`}
+                      style={
+                        useTvStage
+                          ? {
+                              position: 'absolute',
+                              top: 396,
+                              right: 28,
+                              width: 192,
+                              aspectRatio: '16 / 9',
+                              borderRadius: 12,
+                              overflow: 'hidden',
+                              border: '1.5px solid rgba(52, 211, 153, 0.78)',
+                              background: '#050814',
+                              boxShadow: '0 10px 26px rgba(0, 0, 0, 0.65)',
+                              cursor: 'pointer',
+                              zIndex: 24,
+                            }
+                          : {
+                              position: 'absolute',
+                              bottom: 144,
+                              right: 68,
+                              width: 132,
+                              aspectRatio: '16 / 9',
+                              borderRadius: 10,
+                              overflow: 'hidden',
+                              border: '1.5px solid rgba(52, 211, 153, 0.78)',
+                              background: '#050814',
+                              boxShadow: '0 8px 20px rgba(0, 0, 0, 0.6)',
+                              cursor: 'pointer',
+                              zIndex: 24,
+                            }
+                      }
+                    >
+                      {/* Clean muted Video-in-Video commercial from VL Market */}
+                      {currentVideoReady ? (
+                        <video
+                          key={`pip-${activePipCommercial.id}`}
+                          src={activePipCommercial.videoUrl}
+                          poster={activePipCommercial.coverUrl || activePipProduct.imageUrl || undefined}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          preload="metadata"
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={activePipCommercial.coverUrl || activePipProduct.imageUrl || ''}
+                          alt={activePipProduct.title}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
+                        />
+                      )}
+
+                      {/* Whisper-clean top-right controls only (no heavy header bar!) */}
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 4,
+                          left: 5,
+                          right: 5,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <span
+                          style={{
+                            padding: '1.5px 6px',
+                            borderRadius: 999,
+                            background: 'rgba(10, 15, 28, 0.72)',
+                            color: '#6EE7B7',
+                            fontSize: 8.5,
+                            fontWeight: 900,
+                            letterSpacing: 0.4,
+                            backdropFilter: 'blur(4px)',
+                          }}
+                        >
+                          VL MARKET
+                        </span>
+                        <div style={{ display: 'inline-flex', gap: 3, pointerEvents: 'auto' }}>
+                          {pipCommercialPool.length > 2 && (
+                            <button
+                              type="button"
+                              aria-label="Next VL Market commercial"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPipRotationStep((s) => s + 1);
+                              }}
+                              style={{
+                                width: 17,
+                                height: 17,
+                                borderRadius: 999,
+                                border: 'none',
+                                background: 'rgba(10, 15, 28, 0.72)',
+                                color: '#F8FAFC',
+                                fontSize: 11,
+                                fontWeight: 900,
+                                lineHeight: 1,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                padding: 0,
+                              }}
+                              title="Next product commercial"
+                            >
+                              ›
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            aria-label="Hide corner commercial"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPipAdDismissed(true);
+                            }}
+                            style={{
+                              width: 17,
+                              height: 17,
+                              borderRadius: 999,
+                              border: 'none',
+                              background: 'rgba(10, 15, 28, 0.72)',
+                              color: '#CBD5E1',
+                              fontSize: 9.5,
+                              fontWeight: 900,
+                              lineHeight: 1,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                            title="Hide corner video"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Subtle translucent bottom gradient label with title + price */}
+                      <div
+                        className="vl-pip-footer"
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          padding: '12px 6px 4px',
+                          background: 'linear-gradient(180deg, transparent 0%, rgba(5, 8, 20, 0.92) 85%)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 5,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 9.5,
+                            fontWeight: 800,
+                            color: '#F8FAFC',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            minWidth: 0,
+                            flex: 1,
+                          }}
+                        >
+                          {activePipProduct.title}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 900,
+                            color: '#5EEAD4',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          ${Number(activePipProduct.priceUsd).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  )
                 )}
 
                 {/* Clean Zero-Clutter Floating Corner Pills: Bottom-Left In-Video Quick Buy + Bottom-Right Next Part ▶ */}
