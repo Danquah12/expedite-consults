@@ -63,6 +63,7 @@ export interface StudioDocRecord {
   pageSetup?: DocPageSetup
   comments?: DocCommentItem[]
   snapshots?: DocSnapshotItem[]
+  passwordHash?: string
 }
 
 export interface SheetChartConfig {

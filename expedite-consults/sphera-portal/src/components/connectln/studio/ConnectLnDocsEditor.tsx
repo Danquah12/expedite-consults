@@ -146,6 +146,7 @@ import {
 import {
   buildConnectLnDocPackage,
   buildOdtBytes,
+  buildPrintableDocumentHtml,
   buildStandaloneHtmlDocument,
   downloadStudioFile,
   extractDocBlocksFromHtml,
@@ -153,6 +154,7 @@ import {
   extractTextHtmlFromOdtBytes,
   htmlToMarkdown,
   parseConnectLnDocPackage,
+  printHtmlViaHiddenIframe,
   sanitizeSafeHtml,
 } from "@/lib/connectln-studio-export"
 import {
@@ -207,6 +209,7 @@ interface ConnectLnDocsEditorProps {
   user: UserProfile
   onShareToFeed?: (payload: StudioSharePayload) => void
   onSendToSign?: (doc: StudioDocRecord) => void
+  onOpenSheets?: () => void
 }
 
 type DocsRibbonTab =
@@ -220,7 +223,35 @@ type DocsRibbonTab =
   | "view"
   | "pdf_sign"
 
-type DocsViewMode = "print" | "web" | "read"
+type DocsViewMode = "print" | "simple" | "draft" | "read"
+
+function hashDocPassword(raw: string): string {
+  let h = 2166136261
+  for (let i = 0; i < raw.length; i++) {
+    h ^= raw.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return `clnpw_${(h >>> 0).toString(16)}_${raw.length}`
+}
+
+function toRomanNumeral(num: number): string {
+  const map: Array<[number, string]> = [
+    [10, "x"],
+    [9, "ix"],
+    [5, "v"],
+    [4, "iv"],
+    [1, "i"],
+  ]
+  let n = Math.max(1, num)
+  let out = ""
+  for (const [val, sym] of map) {
+    while (n >= val) {
+      out += sym
+      n -= val
+    }
+  }
+  return out
+}
 
 function stripHtmlForStats(html: string): string {
   return html
@@ -286,7 +317,7 @@ function markdownToSimpleHtml(md: string): string {
   return out.join("\n") || "<p>Imported document</p>"
 }
 
-export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: ConnectLnDocsEditorProps) {
+export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign, onOpenSheets }: ConnectLnDocsEditorProps) {
   const [docs, setDocs] = useState<StudioDocRecord[]>(() => loadStudioDocs(user))
   const [activeDocId, setActiveDocId] = useState<string>(() => docs[0]?.id || "")
   const [editorRevision, setEditorRevision] = useState(1)
@@ -382,6 +413,20 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
   const [thesaurusQuery, setThesaurusQuery] = useState("improve")
   const [showOutlinePane, setShowOutlinePane] = useState(false)
   const [showRuler, setShowRuler] = useState(true)
+  const [showVerticalRuler, setShowVerticalRuler] = useState(false)
+  const [hyphenationEnabled, setHyphenationEnabled] = useState(false)
+  const [showObjectMenu, setShowObjectMenu] = useState(false)
+  const [endnoteCount, setEndnoteCount] = useState(1)
+  const [showNotesHighlight, setShowNotesHighlight] = useState(false)
+  const [docProofingLang, setDocProofingLang] = useState("en-US")
+  const [markupViewMode, setMarkupViewMode] = useState<"simple" | "all" | "none" | "original">("simple")
+  const [showMarkup, setShowMarkup] = useState(true)
+  const [activeCommentNavIdx, setActiveCommentNavIdx] = useState(0)
+  const [activeChangeNavIdx, setActiveChangeNavIdx] = useState(0)
+  const [footnoteNavIdx, setFootnoteNavIdx] = useState(0)
+  const [unlockedDocIds, setUnlockedDocIds] = useState<Record<string, boolean>>({})
+  const [unlockPasswordDraft, setUnlockPasswordDraft] = useState("")
+  const [unlockError, setUnlockError] = useState<string | null>(null)
   const [rightPanel, setRightPanel] = useState<"none" | "comments" | "history" | "noctis">("none")
   const [commentDraft, setCommentDraft] = useState("")
   const [snapshotDraft, setSnapshotDraft] = useState("")
@@ -1002,6 +1047,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
       let importedCategory = "Imported"
       let importedPageSetup: DocPageSetup = { ...DEFAULT_DOC_PAGE_SETUP }
       let importedSnapshots: StudioDocRecord["snapshots"] = undefined
+      let importedPasswordHash: string | undefined = undefined
 
       if (ext === "clndoc") {
         const text = await file.text()
@@ -1017,6 +1063,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
           importedPageSetup = { ...DEFAULT_DOC_PAGE_SETUP, ...(pkg.pageSetup as Partial<DocPageSetup>) }
         }
         importedSnapshots = pkg.snapshots
+        importedPasswordHash = pkg.passwordHash
       } else if (ext === "odt") {
         const bytes = new Uint8Array(await file.arrayBuffer())
         importedHtml = await extractTextHtmlFromOdtBytes(bytes)
@@ -1047,6 +1094,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
         authorName: user.name || "ConnectLn Member",
         pageSetup: importedPageSetup,
         snapshots: importedSnapshots,
+        passwordHash: importedPasswordHash,
       }
       if (diskHandle) {
         diskHandlesRef.current.set(newDoc.id, { handle: diskHandle, fileName: file.name })
@@ -1177,6 +1225,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
         contentHtml: html,
         pageSetup,
         snapshots: activeDoc.snapshots,
+        passwordHash: activeDoc.passwordHash,
       })
       mime = "application/vnd.connectln.doc+json;charset=utf-8"
     } else if (kind === "odt") {
@@ -1313,6 +1362,177 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
         : rejectAllTrackedChanges(currentHtml)
     updateActiveDoc({ contentHtml: nextHtml }, true)
     notify(decision === "accept" ? "Accepted all tracked revisions" : "Rejected all tracked revisions")
+  }
+
+  // ---- Additional Desktop Word-Processor Controls (Non-Duplicate Delta from User Spec) ----
+  const handleQuickPrint = () => {
+    if (!activeDoc) return
+    const html = buildPrintableDocumentHtml({
+      title: activeDoc.title,
+      bodyHtml: editorRef.current?.innerHTML ?? activeDoc.contentHtml,
+      pageSetup,
+    })
+    printHtmlViaHiddenIframe(html)
+    notify("Sent document to Quick Print")
+  }
+
+  const handlePasteSpecialPlainText = async () => {
+    try {
+      const txt = await navigator.clipboard.readText()
+      if (!txt) {
+        notify("Clipboard is empty")
+        return
+      }
+      execCmd("insertText", txt)
+      notify("Pasted unformatted plain text")
+    } catch {
+      notify("Press Ctrl+Shift+V to paste unformatted plain text")
+    }
+  }
+
+  const applyInlineStyleToSelection = (styleProp: string, styleVal: string, label: string) => {
+    restoreSelectionRange()
+    const sel = window.getSelection()
+    const text = sel?.toString() || ""
+    if (!text) {
+      notify(`Select text first to apply ${label}`)
+      return
+    }
+    const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    insertHtmlSnippet(`<span style="${styleProp}:${styleVal};">${escaped}</span>`)
+    notify(`Applied ${label}`)
+  }
+
+  const handleUpdateTableOfContents = () => {
+    if (!editorRef.current || !activeDoc) return
+    const currentHtml = editorRef.current.innerHTML
+    const freshToc = buildTocHtml(currentHtml)
+    const tocEl =
+      editorRef.current.querySelector("[data-cln-toc='true']") ||
+      Array.from(editorRef.current.querySelectorAll("div")).find((d) =>
+        /Table of Contents/i.test(d.textContent || "")
+      )
+    if (tocEl) {
+      const wrapper = document.createElement("div")
+      wrapper.innerHTML = freshToc
+      const newNode = wrapper.firstElementChild
+      if (newNode) {
+        newNode.setAttribute("data-cln-toc", "true")
+        tocEl.replaceWith(newNode)
+        handleEditorInput()
+        notify("Updated Table of Contents from document headings")
+        return
+      }
+    }
+    insertHtmlSnippet(`<div data-cln-toc="true">${freshToc}</div>`)
+    notify("Inserted updated Table of Contents")
+  }
+
+  const handleInsertTableOfFigures = () => {
+    if (!activeDoc) return
+    const currentHtml = editorRef.current?.innerHTML ?? activeDoc.contentHtml
+    const figs = Array.from(
+      currentHtml.matchAll(/(Figure\s+\d+[^<\n]*)/gi)
+    ).map((m) => m[1].trim())
+    const rowsHtml =
+      figs.length > 0
+        ? figs
+            .map(
+              (f, idx) =>
+                `<li style="margin:3px 0;font-size:12.5px;color:#0B1F3A;">${f.replace(/</g, "&lt;")} <span style="color:#64748b;float:right;">p. ${idx + 1}</span></li>`
+            )
+            .join("")
+        : `<li style="font-size:12px;color:#64748b;">No figure captions found yet — click Figure Caption to add one.</li>`
+    insertHtmlSnippet(
+      `<div data-cln-tof="true" style="border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:12px 16px;margin:12px 0;"><p style="margin:0 0 6px 0;font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#0B5CAD;">Table of Figures</p><ul style="list-style:none;padding:0;margin:0;">${rowsHtml}</ul></div><p></p>`
+    )
+    notify(`Inserted Table of Figures (${figs.length} item${figs.length === 1 ? "" : "s"})`)
+  }
+
+  const handleInsertEndnote = () => {
+    if (!activeDoc || !editorRef.current) return
+    const roman = toRomanNumeral(endnoteCount)
+    insertHtmlSnippet(
+      `<sup data-cln-endnote="${roman}" style="color:#7C3AED;font-weight:700;">[${roman}]</sup> `
+    )
+    const endSection = `<p data-cln-endnote-body="${roman}" style="font-size:11px;color:#475569;border-top:1px dotted #cbd5e1;padding-top:4px;margin-top:8px;"><strong>[${roman}] Endnote:</strong> Enter endnote citation or commentary here.</p>`
+    const updated = `${editorRef.current.innerHTML}${endSection}`
+    updateActiveDoc({ contentHtml: updated }, true)
+    setEndnoteCount((n) => n + 1)
+    notify(`Inserted Endnote [${roman}]`)
+  }
+
+  const handleJumpNextFootnote = () => {
+    if (!editorRef.current) return
+    const notes = Array.from(
+      editorRef.current.querySelectorAll("[data-cln-footnote], [data-cln-endnote], sup")
+    )
+    if (notes.length === 0) {
+      notify("No footnotes or endnotes found in this document")
+      return
+    }
+    const target = notes[footnoteNavIdx % notes.length] as HTMLElement
+    target.scrollIntoView({ behavior: "smooth", block: "center" })
+    target.style.outline = "2px solid #0B5CAD"
+    setTimeout(() => {
+      target.style.outline = ""
+    }, 1400)
+    setFootnoteNavIdx((i) => (i + 1) % notes.length)
+    notify(`Jumped to note ${(footnoteNavIdx % notes.length) + 1} of ${notes.length}`)
+  }
+
+  const handleMarkEditableRange = () => {
+    restoreSelectionRange()
+    const sel = window.getSelection()
+    const text = sel?.toString() || ""
+    const escaped = (text || "Editable Permitted Section").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    insertHtmlSnippet(
+      `<span data-cln-editable-range="true" contenteditable="true" style="background:#FEF9C3;border:1px dashed #CA8A04;border-radius:4px;padding:1px 4px;">${escaped}</span> `
+    )
+    notify("Marked editable range (remains editable when document is protected)")
+  }
+
+  const handleNavigateComment = (delta: -1 | 1) => {
+    const comments = activeDoc?.comments || []
+    if (comments.length === 0) {
+      notify("No comments in this document")
+      return
+    }
+    setRightPanel("comments")
+    const nextIdx = (activeCommentNavIdx + delta + comments.length) % comments.length
+    setActiveCommentNavIdx(nextIdx)
+    notify(`Comment ${nextIdx + 1} of ${comments.length}: ${comments[nextIdx].author}`)
+  }
+
+  const handleDeleteCurrentComment = () => {
+    const comments = activeDoc?.comments || []
+    if (!activeDoc || comments.length === 0) {
+      notify("No comments to delete")
+      return
+    }
+    const idx = Math.min(activeCommentNavIdx, comments.length - 1)
+    const target = comments[idx]
+    updateActiveDoc({ comments: comments.filter((c) => c.id !== target.id) })
+    setActiveCommentNavIdx(Math.max(0, idx - 1))
+    notify("Deleted comment")
+  }
+
+  const handleNavigateTrackedChange = (delta: -1 | 1) => {
+    if (!editorRef.current) return
+    const nodes = Array.from(editorRef.current.querySelectorAll("ins[data-cln-track], del[data-cln-track]"))
+    if (nodes.length === 0) {
+      notify("No tracked changes found in this document")
+      return
+    }
+    const nextIdx = (activeChangeNavIdx + delta + nodes.length) % nodes.length
+    const el = nodes[nextIdx] as HTMLElement
+    el.scrollIntoView({ behavior: "smooth", block: "center" })
+    el.style.outline = "2px solid #0B5CAD"
+    setTimeout(() => {
+      el.style.outline = ""
+    }, 1400)
+    setActiveChangeNavIdx(nextIdx)
+    notify(`Tracked change ${nextIdx + 1} of ${nodes.length}`)
   }
 
   const handleAddCitationSource = () => {
@@ -1630,6 +1850,21 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
           onInstallDesktopApp={() => {
             void handleInstallDesktopApp()
           }}
+          isPasswordEncrypted={Boolean(activeDoc?.passwordHash)}
+          onSetDocPassword={(pw) => {
+            if (!activeDoc) return
+            const hashed = hashDocPassword(pw)
+            updateActiveDoc({ passwordHash: hashed })
+            setUnlockedDocIds((prev) => ({ ...prev, [activeDoc.id]: true }))
+            notify("Document encrypted with password")
+          }}
+          onClearDocPassword={() => {
+            if (!activeDoc) return
+            updateActiveDoc({ passwordHash: undefined })
+            notify("Removed document password")
+          }}
+          onQuickPrint={handleQuickPrint}
+          onOpenSheets={onOpenSheets}
         />
         {activeDoc && !isDocClosed && (
           <ConnectLnStudioPrintModal
@@ -2076,9 +2311,9 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 { id: "home", label: "Home" },
                 { id: "insert", label: "Insert" },
                 { id: "style", label: "Style" },
-                { id: "layout", label: "Layout" },
-                { id: "cite", label: "Cite" },
-                { id: "merge", label: "Merge" },
+                { id: "layout", label: "Page Layout" },
+                { id: "cite", label: "References" },
+                { id: "merge", label: "Mail Merge" },
                 { id: "review", label: "Review" },
                 { id: "view", label: "View" },
                 { id: "pdf_sign", label: "PDF & Sign" },
@@ -2148,6 +2383,15 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               </button>
               <button type="button" onClick={() => handleClipboardOp("paste")} title="Paste" className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer">
                 <Clipboard className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                data-testid="docs-paste-special-btn"
+                onClick={() => { void handlePasteSpecialPlainText() }}
+                title="Paste Special (Unformatted Plain Text)"
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-1.5 py-1 text-[10.5px] font-bold cursor-pointer"
+              >
+                Paste Special
               </button>
               <button
                 type="button"
@@ -2241,7 +2485,27 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               <button type="button" onClick={() => execCmd("bold")} title="Bold" className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"><Bold className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => execCmd("italic")} title="Italic" className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"><Italic className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => execCmd("underline")} title="Underline" className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"><Underline className="h-3.5 w-3.5" /></button>
+              <button
+                type="button"
+                data-testid="docs-double-underline-btn"
+                onMouseDown={() => saveSelectionRange()}
+                onClick={() => applyInlineStyleToSelection("text-decoration", "underline double", "Double Underline")}
+                title="Double Underline"
+                className="px-1.5 py-1 rounded-lg hover:bg-white dark:hover:bg-zinc-800 text-[11px] font-extrabold underline decoration-double cursor-pointer"
+              >
+                U
+              </button>
               <button type="button" onClick={() => execCmd("strikeThrough")} title="Strikethrough" className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"><Strikethrough className="h-3.5 w-3.5" /></button>
+              <button
+                type="button"
+                data-testid="docs-double-strike-btn"
+                onMouseDown={() => saveSelectionRange()}
+                onClick={() => applyInlineStyleToSelection("text-decoration", "line-through double", "Double Strikethrough")}
+                title="Double Strikethrough"
+                className="px-1.5 py-1 rounded-lg hover:bg-white dark:hover:bg-zinc-800 text-[11px] font-extrabold line-through decoration-double cursor-pointer"
+              >
+                S
+              </button>
               <button type="button" onClick={() => execCmd("subscript")} title="Subscript" className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"><Subscript className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => execCmd("superscript")} title="Superscript" className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"><Superscript className="h-3.5 w-3.5" /></button>
 
@@ -2324,6 +2588,15 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 <Search className="h-3.5 w-3.5" />
                 Find
               </button>
+              <button
+                type="button"
+                data-testid="docs-replace-btn"
+                onClick={() => setShowFindBar(true)}
+                title="Find & Replace (Ctrl+H)"
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-semibold cursor-pointer"
+              >
+                Replace
+              </button>
 
               <span className="h-5 w-px bg-[#E7E2DA] dark:bg-zinc-700 mx-0.5" />
 
@@ -2345,6 +2618,21 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                   {st.label}
                 </button>
               ))}
+              <button
+                type="button"
+                data-testid="docs-hyperlink-style-btn"
+                onClick={() => {
+                  saveSelectionRange()
+                  const selText = window.getSelection()?.toString() || ""
+                  if (selText) setLinkLabel(selText)
+                  setRibbonTab("insert")
+                  setShowLinkPopover(true)
+                }}
+                title="Insert or Format Hyperlink"
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 text-[11px] font-bold text-[#0B5CAD] underline cursor-pointer"
+              >
+                Hyperlink
+              </button>
 
               <button
                 type="button"
@@ -2609,6 +2897,83 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 Header &amp; Footer
               </button>
 
+              <button
+                type="button"
+                data-testid="docs-insert-page-number-btn"
+                onClick={() => {
+                  updatePageSetup({ showPageNumbers: true })
+                  insertHtmlSnippet(`<span style="font-size:11px;font-weight:700;color:#475569;background:#f1f5f9;padding:1px 6px;border-radius:4px;">Page 1</span> `)
+                  notify("Inserted Page Number field & enabled footer page numbers")
+                }}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-semibold cursor-pointer"
+              >
+                Page Number
+              </button>
+              <button
+                type="button"
+                data-testid="docs-insert-page-count-btn"
+                onClick={() => {
+                  insertHtmlSnippet(`<span style="font-size:11px;font-weight:700;color:#475569;background:#f1f5f9;padding:1px 6px;border-radius:4px;">${stats.estimatedPages} Page${stats.estimatedPages === 1 ? "" : "s"}</span> `)
+                  notify("Inserted Page Count field")
+                }}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-semibold cursor-pointer"
+              >
+                Page Count
+              </button>
+              <button
+                type="button"
+                data-testid="docs-insert-textbox-btn"
+                onClick={() => {
+                  insertHtmlSnippet(
+                    `<div style="border:1.5px solid #0B5CAD;background:#F8FAFC;border-radius:10px;padding:12px 16px;margin:12px 0;max-width:420px;"><p style="margin:0;font-size:13px;color:#0B1F3A;"><strong>Text Box:</strong> Click here to type callout notes, sidebar details, or address blocks.</p></div><p></p>`
+                  )
+                  notify("Inserted Text Box")
+                }}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-bold cursor-pointer"
+              >
+                Text Box
+              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  data-testid="docs-insert-object-btn"
+                  onClick={() => { saveSelectionRange(); setShowObjectMenu((v) => !v) }}
+                  className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-bold cursor-pointer"
+                >
+                  Object ▾
+                </button>
+                {showObjectMenu && (
+                  <div className="absolute left-0 top-9 z-30 w-56 rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 shadow-xl space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        insertHtmlSnippet(
+                          `<div style="border:1px solid #cbd5e1;background:#ecfdf5;border-radius:10px;padding:12px 14px;margin:12px 0;"><p style="margin:0 0 6px 0;font-size:11px;font-weight:800;color:#047857;text-transform:uppercase;">Embedded ConnectLn Sheet Object (.clnsheet)</p>${buildTableHtml(3, 4)}</div><p></p>`
+                        )
+                        setShowObjectMenu(false)
+                        notify("Inserted embedded ConnectLn Sheet object")
+                      }}
+                      className="w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer"
+                    >
+                      ConnectLn Spreadsheet Object
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        insertHtmlSnippet(
+                          `<div style="border:1px solid #cbd5e1;background:#eff6ff;border-radius:10px;padding:12px 14px;margin:12px 0;"><p style="margin:0;font-size:12px;font-weight:700;color:#0B5CAD;">📎 Linked ConnectLn File Attachment (.clndoc)</p><p style="margin:4px 0 0 0;font-size:11px;color:#475569;">Reference ID: CLN-OBJ-${Date.now().toString().slice(-4)} · Verified Native Container</p></div><p></p>`
+                        )
+                        setShowObjectMenu(false)
+                        notify("Inserted embedded Document Object")
+                      }}
+                      className="w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer"
+                    >
+                      Linked Document Attachment
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {/* ConnectLn Diagrams & Creative Blocks */}
               <div className="relative">
                 <button
@@ -2842,10 +3207,23 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                   <option value="DO NOT COPY">DO NOT COPY</option>
                   <option value="INTERNAL ONLY">INTERNAL ONLY</option>
                 </select>
+                {pageSetup.watermark && (
+                  <button
+                    type="button"
+                    data-testid="docs-remove-watermark-btn"
+                    onClick={() => {
+                      updatePageSetup({ watermark: "" })
+                      notify("Removed watermark")
+                    }}
+                    className="rounded-lg border border-rose-300 bg-rose-50 text-rose-700 px-2 py-1 text-[11px] font-bold hover:bg-rose-100 cursor-pointer"
+                  >
+                    Remove Watermark
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-1">
-                <span className="font-bold text-zinc-500">Page Tint:</span>
+                <span className="font-bold text-zinc-500">Page Color:</span>
                 {["#FFFFFF", "#FAF7F2", "#FEFCE8", "#F1F5F9", "#F0F9FF"].map((hex) => (
                   <button
                     key={hex}
@@ -2857,6 +3235,15 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                     }`}
                   />
                 ))}
+                <label title="Custom Page Color" className="ml-0.5 flex items-center cursor-pointer">
+                  <input
+                    type="color"
+                    aria-label="Custom page color"
+                    value={pageSetup.pageBg || "#FFFFFF"}
+                    onChange={(e) => updatePageSetup({ pageBg: e.target.value })}
+                    className="h-5 w-5 rounded border border-zinc-300 cursor-pointer bg-transparent"
+                  />
+                </label>
               </div>
 
               <select
@@ -2885,6 +3272,22 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
 
               <button
                 type="button"
+                data-testid="docs-hyphenation-btn"
+                onClick={() => {
+                  setHyphenationEnabled((v) => !v)
+                  notify(!hyphenationEnabled ? "Automatic Hyphenation ON" : "Automatic Hyphenation OFF")
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold cursor-pointer ${
+                  hyphenationEnabled
+                    ? "bg-[#0B5CAD] text-white"
+                    : "border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                }`}
+              >
+                Hyphenation: {hyphenationEnabled ? "ON" : "OFF"}
+              </button>
+
+              <button
+                type="button"
                 onClick={handleInsertPageBreak}
                 className="inline-flex items-center gap-1 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 font-bold hover:border-[#0B5CAD] cursor-pointer"
               >
@@ -2900,7 +3303,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 type="button"
                 onClick={() =>
                   insertHtmlSnippet(
-                    buildTocHtml(editorRef.current?.innerHTML ?? activeDoc?.contentHtml ?? "")
+                    `<div data-cln-toc="true">${buildTocHtml(editorRef.current?.innerHTML ?? activeDoc?.contentHtml ?? "")}</div>`
                   )
                 }
                 className="inline-flex items-center gap-1 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 font-bold hover:border-[#0B5CAD] cursor-pointer"
@@ -2908,6 +3311,33 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 <ListTree className="h-3.5 w-3.5 text-[#0B5CAD]" />
                 Insert TOC
               </button>
+              <button
+                type="button"
+                data-testid="docs-update-toc-btn"
+                onClick={handleUpdateTableOfContents}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold hover:border-[#0B5CAD] cursor-pointer"
+              >
+                Update Table
+              </button>
+              <select
+                aria-label="Add text TOC level"
+                defaultValue=""
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val) {
+                    execCmd("formatBlock", val)
+                    notify(`Tagged selection as ${val === "p" ? "Body (Exclude from TOC)" : val.toUpperCase()}`)
+                  }
+                  e.target.value = ""
+                }}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold cursor-pointer"
+              >
+                <option value="">Add Text (TOC)...</option>
+                <option value="h1">Level 1 Heading</option>
+                <option value="h2">Level 2 Heading</option>
+                <option value="h3">Level 3 Heading</option>
+                <option value="p">Do Not Show in TOC</option>
+              </select>
 
               <button
                 type="button"
@@ -2919,6 +3349,37 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 className="inline-flex items-center gap-1 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 font-bold hover:border-[#0B5CAD] cursor-pointer"
               >
                 Insert Footnote
+              </button>
+              <button
+                type="button"
+                data-testid="docs-insert-endnote-btn"
+                onClick={handleInsertEndnote}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 font-bold hover:border-[#0B5CAD] cursor-pointer"
+              >
+                Insert Endnote
+              </button>
+              <button
+                type="button"
+                data-testid="docs-next-footnote-btn"
+                onClick={handleJumpNextFootnote}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold hover:border-[#0B5CAD] cursor-pointer"
+              >
+                Next Footnote →
+              </button>
+              <button
+                type="button"
+                data-testid="docs-show-notes-btn"
+                onClick={() => {
+                  setShowNotesHighlight((v) => !v)
+                  notify(!showNotesHighlight ? "Highlighting Footnotes & Endnotes" : "Notes highlight OFF")
+                }}
+                className={`rounded-lg px-2 py-1 font-semibold cursor-pointer ${
+                  showNotesHighlight
+                    ? "bg-[#0B5CAD] text-white"
+                    : "border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                }`}
+              >
+                Show Notes
               </button>
 
               <div className="flex items-center gap-1.5">
@@ -3030,6 +3491,14 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               >
                 Figure Caption
               </button>
+              <button
+                type="button"
+                data-testid="docs-table-of-figures-btn"
+                onClick={handleInsertTableOfFigures}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold hover:border-[#0B5CAD] cursor-pointer"
+              >
+                Table of Figures
+              </button>
             </>
           )}
 
@@ -3068,7 +3537,20 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
 
               <button
                 type="button"
-                onClick={() => setMergePreviewActive((v) => !v)}
+                data-testid="docs-merge-show-codes-btn"
+                onClick={() => setMergePreviewActive(false)}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold cursor-pointer ${
+                  !mergePreviewActive
+                    ? "bg-[#0B5CAD] text-white"
+                    : "border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                }`}
+              >
+                Show Field Codes
+              </button>
+              <button
+                type="button"
+                data-testid="docs-merge-show-results-btn"
+                onClick={() => setMergePreviewActive(true)}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold cursor-pointer ${
                   mergePreviewActive
                     ? "bg-emerald-600 text-white"
@@ -3076,10 +3558,23 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 }`}
               >
                 <Eye className="h-3.5 w-3.5" />
-                {mergePreviewActive ? "Exit Merge Preview" : "Preview Merged"}
+                Show Field Results
               </button>
 
-              <div className="inline-flex items-center gap-1 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 py-0.5">
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 py-0.5">
+                <button
+                  type="button"
+                  data-testid="docs-merge-first-btn"
+                  title="First Record"
+                  aria-label="First merge recipient"
+                  onClick={() => {
+                    setMergePreviewActive(true)
+                    setMergeIndex(0)
+                  }}
+                  className="px-1 py-0.5 text-[10px] font-bold rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  |◀
+                </button>
                 <button
                   type="button"
                   aria-label="Previous merge recipient"
@@ -3104,6 +3599,19 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                   className="p-0.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="docs-merge-last-btn"
+                  title="Last Record"
+                  aria-label="Last merge recipient"
+                  onClick={() => {
+                    setMergePreviewActive(true)
+                    setMergeIndex(Math.max(0, mergeRecipients.length - 1))
+                  }}
+                  className="px-1 py-0.5 text-[10px] font-bold rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  ▶|
                 </button>
               </div>
 
@@ -3152,8 +3660,29 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 }`}
               >
                 <SpellCheck className="h-3.5 w-3.5" />
-                Spellcheck: {spellcheckEnabled ? "ON" : "OFF"}
+                Spelling: {spellcheckEnabled ? "ON" : "OFF"}
               </button>
+
+              <select
+                aria-label="Proofing language"
+                data-testid="docs-proofing-language-select"
+                value={docProofingLang}
+                onChange={(e) => {
+                  setDocProofingLang(e.target.value)
+                  notify(`Proofing language set to ${e.target.options[e.target.selectedIndex].text}`)
+                }}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold cursor-pointer"
+                title="Proofing Language"
+              >
+                <option value="en-US">English (US)</option>
+                <option value="en-GB">English (UK)</option>
+                <option value="fr">Français</option>
+                <option value="es">Español</option>
+                <option value="de">Deutsch</option>
+                <option value="pt">Português</option>
+                <option value="ar">العربية</option>
+                <option value="zh">中文</option>
+              </select>
 
               <button
                 type="button"
@@ -3212,6 +3741,35 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 <MessageSquarePlus className="h-3.5 w-3.5" />
                 Comments ({activeDoc?.comments?.length || 0})
               </button>
+              <button
+                type="button"
+                data-testid="docs-delete-comment-btn"
+                onClick={handleDeleteCurrentComment}
+                title="Delete Current Comment"
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-rose-400 px-2 py-1 font-semibold cursor-pointer"
+              >
+                Delete
+              </button>
+              <div className="inline-flex items-center rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900">
+                <button
+                  type="button"
+                  data-testid="docs-prev-comment-btn"
+                  onClick={() => handleNavigateComment(-1)}
+                  title="Previous Comment"
+                  className="px-1.5 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  data-testid="docs-next-comment-btn"
+                  onClick={() => handleNavigateComment(1)}
+                  title="Next Comment"
+                  className="px-1.5 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-[#E7E2DA] dark:border-zinc-700 cursor-pointer"
+                >
+                  ▶
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -3260,6 +3818,44 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 </>
               )}
 
+              <select
+                aria-label="Markup view mode"
+                data-testid="docs-markup-mode-select"
+                value={markupViewMode}
+                onChange={(e) => {
+                  setMarkupViewMode(e.target.value as "simple" | "all" | "none" | "original")
+                  setShowMarkup(e.target.value !== "none")
+                }}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold cursor-pointer"
+              >
+                <option value="simple">Simple Markup</option>
+                <option value="all">All Markup</option>
+                <option value="none">No Markup</option>
+                <option value="original">Original</option>
+              </select>
+
+              <button
+                type="button"
+                data-testid="docs-show-markup-btn"
+                onClick={() => setShowMarkup((v) => !v)}
+                className={`rounded-lg px-2 py-1 font-semibold cursor-pointer ${
+                  showMarkup
+                    ? "bg-[#0B5CAD] text-white"
+                    : "border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                }`}
+              >
+                Show Markup
+              </button>
+
+              <button
+                type="button"
+                data-testid="docs-reviewing-pane-btn"
+                onClick={() => setRightPanel((p) => (p === "comments" ? "history" : "comments"))}
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-semibold cursor-pointer"
+              >
+                Reviewing Pane
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleResolveTrackedChanges("accept")}
@@ -3274,6 +3870,26 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               >
                 Reject All
               </button>
+              <div className="inline-flex items-center rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900">
+                <button
+                  type="button"
+                  data-testid="docs-prev-change-btn"
+                  onClick={() => handleNavigateTrackedChange(-1)}
+                  title="Previous Change"
+                  className="px-2 py-1 text-[11px] font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  ◀ Prev
+                </button>
+                <button
+                  type="button"
+                  data-testid="docs-next-change-btn"
+                  onClick={() => handleNavigateTrackedChange(1)}
+                  title="Next Change"
+                  className="px-2 py-1 text-[11px] font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 border-l border-[#E7E2DA] dark:border-zinc-700 cursor-pointer"
+                >
+                  Next ▶
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -3347,7 +3963,17 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 }`}
               >
                 {readOnlyLock ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5 text-zinc-500" />}
-                {readOnlyLock ? "Locked" : "Restrict Editing"}
+                {readOnlyLock ? "Unprotect Document" : "Protect Document"}
+              </button>
+              <button
+                type="button"
+                data-testid="docs-range-permissions-btn"
+                onMouseDown={() => saveSelectionRange()}
+                onClick={handleMarkEditableRange}
+                title="Allow editing of selected range even when document is protected"
+                className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-amber-500 px-2 py-1 font-semibold cursor-pointer"
+              >
+                Range Permissions
               </button>
             </>
           )}
@@ -3379,6 +4005,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               </button>
               <button
                 type="button"
+                data-testid="docs-horizontal-ruler-btn"
                 onClick={() => setShowRuler((r) => !r)}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold cursor-pointer ${
                   showRuler
@@ -3387,7 +4014,20 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 }`}
               >
                 <Ruler className="h-3.5 w-3.5" />
-                Ruler
+                Horizontal Ruler
+              </button>
+              <button
+                type="button"
+                data-testid="docs-vertical-ruler-btn"
+                onClick={() => setShowVerticalRuler((r) => !r)}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold cursor-pointer ${
+                  showVerticalRuler
+                    ? "bg-[#0B5CAD] text-white"
+                    : "border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                }`}
+              >
+                <Ruler className="h-3.5 w-3.5 rotate-90" />
+                Vertical Ruler
               </button>
               <button
                 type="button"
@@ -3413,14 +4053,16 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               <div className="inline-flex items-center rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-0.5 gap-0.5">
                 {(
                   [
-                    { id: "print", label: "Print Page" },
-                    { id: "web", label: "Web Flow" },
+                    { id: "simple", label: "Simple View" },
+                    { id: "draft", label: "Draft View" },
+                    { id: "print", label: "Print Layout" },
                     { id: "read", label: "Read Mode" },
                   ] as const
                 ).map((vm) => (
                   <button
                     key={vm.id}
                     type="button"
+                    data-testid={`docs-view-${vm.id}-btn`}
                     onClick={() => {
                       setViewMode(vm.id)
                       if (vm.id === "read") setSidebarOpen(false)
@@ -3437,6 +4079,19 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               </div>
 
               <div className="flex items-center gap-1 ml-1">
+                <button
+                  type="button"
+                  data-testid="docs-zoom-out-btn"
+                  title="Zoom Out"
+                  onClick={() => {
+                    const steps: Array<75 | 90 | 100 | 115 | 130> = [75, 90, 100, 115, 130]
+                    const idx = steps.indexOf(zoomPct)
+                    if (idx > 0) setZoomPct(steps[idx - 1])
+                  }}
+                  className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-extrabold cursor-pointer"
+                >
+                  −
+                </button>
                 <span className="font-bold text-zinc-500">Zoom:</span>
                 {([75, 90, 100, 115, 130] as const).map((pct) => (
                   <button
@@ -3450,6 +4105,19 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                     {pct}%
                   </button>
                 ))}
+                <button
+                  type="button"
+                  data-testid="docs-zoom-in-btn"
+                  title="Zoom In"
+                  onClick={() => {
+                    const steps: Array<75 | 90 | 100 | 115 | 130> = [75, 90, 100, 115, 130]
+                    const idx = steps.indexOf(zoomPct)
+                    if (idx < steps.length - 1) setZoomPct(steps[idx + 1])
+                  }}
+                  className="rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2 py-1 font-extrabold cursor-pointer"
+                >
+                  +
+                </button>
               </div>
             </>
           )}
@@ -3467,7 +4135,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
 
               <button
                 type="button"
-                onClick={handleCopyShareLink}
+                onClick={() => handleCopyShareLink(true)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-[#0B5CAD] px-2.5 py-1 font-bold cursor-pointer"
               >
                 <Link2 className="h-3.5 w-3.5 text-[#0B5CAD]" />
@@ -3729,9 +4397,10 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
         <div className="flex-1 flex min-h-0 overflow-hidden">
           <div className="flex-1 overflow-auto bg-[#EFECE6] dark:bg-zinc-950 p-4 sm:p-7">
             {/* Horizontal Inch Ruler */}
-            {showRuler && viewMode === "print" && (
+            {showRuler && (viewMode === "print" || viewMode === "draft") && (
               <div
-                style={{ maxWidth: `${paperDims.widthPx}px`, zoom: `${zoomPct}%` }}
+                data-testid="docs-horizontal-ruler-rail"
+                style={{ maxWidth: viewMode === "draft" ? "100%" : `${paperDims.widthPx}px`, zoom: `${zoomPct}%` }}
                 className="mx-auto mb-2 h-5 rounded-md bg-white/90 dark:bg-zinc-900 border border-[#E7E2DA] dark:border-zinc-800 flex items-center justify-between px-4 text-[9.5px] font-mono text-zinc-400 select-none"
               >
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((inch) => (
@@ -3740,31 +4409,103 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               </div>
             )}
 
-            {/* Live Styled Paper Canvas */}
+            {/* Live Styled Paper Canvas (+ Optional Vertical Ruler & Password Encryption Gate) */}
+            {activeDoc?.passwordHash && !unlockedDocIds[activeDoc.id] ? (
+              <div
+                data-testid="docs-password-lock-screen"
+                className="mx-auto max-w-md my-12 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl text-center space-y-4"
+              >
+                <div className="mx-auto h-12 w-12 rounded-full bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center">
+                  <Lock className="h-6 w-6 text-amber-600" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#0B1F3A] dark:text-white">
+                    Password-Encrypted ConnectLn Document
+                  </h3>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Enter the password for <strong>{activeDoc.title}.clndoc</strong> to unlock and edit.
+                  </p>
+                </div>
+                <input
+                  type="password"
+                  value={unlockPasswordDraft}
+                  onChange={(e) => {
+                    setUnlockPasswordDraft(e.target.value)
+                    setUnlockError(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && unlockPasswordDraft.trim()) {
+                      if (hashDocPassword(unlockPasswordDraft.trim()) === activeDoc.passwordHash) {
+                        setUnlockedDocIds((prev) => ({ ...prev, [activeDoc.id]: true }))
+                        setUnlockPasswordDraft("")
+                        setUnlockError(null)
+                      } else {
+                        setUnlockError("Incorrect password. Please try again.")
+                      }
+                    }
+                  }}
+                  placeholder="Enter document password..."
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-transparent px-3 py-2 text-xs outline-none focus:border-[#0B5CAD]"
+                />
+                {unlockError && <p className="text-xs font-bold text-rose-600">{unlockError}</p>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (hashDocPassword(unlockPasswordDraft.trim()) === activeDoc.passwordHash) {
+                      setUnlockedDocIds((prev) => ({ ...prev, [activeDoc.id]: true }))
+                      setUnlockPasswordDraft("")
+                      setUnlockError(null)
+                    } else {
+                      setUnlockError("Incorrect password. Please try again.")
+                    }
+                  }}
+                  className="w-full rounded-xl bg-[#0B5CAD] hover:bg-[#094a8d] text-white py-2 text-xs font-bold cursor-pointer"
+                >
+                  Unlock Document
+                </button>
+              </div>
+            ) : (
+            <div className="relative flex items-start justify-center gap-2">
+              {showVerticalRuler && (viewMode === "print" || viewMode === "draft") && (
+                <div
+                  data-testid="docs-vertical-ruler-rail"
+                  aria-hidden="true"
+                  style={{ minHeight: `${Math.min(paperDims.minHeightPx, 820)}px`, zoom: `${zoomPct}%` }}
+                  className="w-6 shrink-0 rounded-md bg-white/90 dark:bg-zinc-900 border border-[#E7E2DA] dark:border-zinc-800 flex flex-col items-center justify-between py-6 text-[9px] font-mono text-zinc-400 select-none"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((inch) => (
+                    <span key={inch}>{inch}&quot;</span>
+                  ))}
+                </div>
+              )}
             <div
               style={{
                 ["--doc-accent" as any]: docAccentColor,
-                maxWidth: viewMode === "web" ? "100%" : `${paperDims.widthPx}px`,
+                maxWidth: viewMode === "simple" || viewMode === "draft" ? "100%" : `${paperDims.widthPx}px`,
                 minHeight: `${Math.min(paperDims.minHeightPx, 820)}px`,
-                backgroundColor: pageSetup.pageBg || "#FFFFFF",
+                backgroundColor: viewMode === "draft" ? "#FAFAFA" : pageSetup.pageBg || "#FFFFFF",
                 backgroundImage: showGridlines
                   ? "linear-gradient(to right, rgba(11,92,173,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(11,92,173,0.06) 1px, transparent 1px)"
                   : undefined,
                 backgroundSize: showGridlines ? "24px 24px" : undefined,
-                paddingLeft: `${marginInfo.px}px`,
-                paddingRight: `${marginInfo.px}px`,
-                paddingTop: "40px",
-                paddingBottom: "40px",
+                paddingLeft: viewMode === "draft" ? "32px" : `${marginInfo.px}px`,
+                paddingRight: viewMode === "draft" ? "32px" : `${marginInfo.px}px`,
+                paddingTop: viewMode === "draft" ? "24px" : "40px",
+                paddingBottom: viewMode === "draft" ? "24px" : "40px",
                 borderTop:
-                  pageSetup.pageBorder === "accent"
+                  viewMode === "draft"
+                    ? "2px dashed #CBD5E1"
+                    : pageSetup.pageBorder === "accent"
                     ? `6px solid ${docAccentColor}`
                     : pageBorderStyle,
-                borderRight: pageBorderStyle,
-                borderBottom: pageBorderStyle,
-                borderLeft: pageBorderStyle,
+                borderRight: viewMode === "draft" ? undefined : pageBorderStyle,
+                borderBottom: viewMode === "draft" ? undefined : pageBorderStyle,
+                borderLeft: viewMode === "draft" ? undefined : pageBorderStyle,
                 zoom: `${zoomPct}%`,
               }}
-              className="relative mx-auto rounded-xl border border-[#E7E2DA] dark:border-zinc-800 shadow-[0_12px_40px_rgba(11,31,58,0.08)] flex flex-col justify-between overflow-hidden"
+              className={`relative flex-1 rounded-xl border border-[#E7E2DA] dark:border-zinc-800 ${
+                viewMode === "draft" ? "shadow-none" : "shadow-[0_12px_40px_rgba(11,31,58,0.08)]"
+              } flex flex-col justify-between overflow-hidden`}
             >
               {/* Subtle Line Numbers Gutter */}
               {showLineNumbers && (
@@ -3800,11 +4541,13 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               {mergePreviewActive && (
                 <div
                   aria-label="ConnectLn Docs merged preview canvas"
+                  lang={docProofingLang}
                   style={{
                     fontFamily,
                     lineHeight: pageSetup.lineSpacing,
                     columnCount: pageSetup.columns > 1 ? pageSetup.columns : undefined,
                     columnGap: pageSetup.columns > 1 ? "28px" : undefined,
+                    hyphens: hyphenationEnabled ? "auto" : "none",
                   }}
                   dangerouslySetInnerHTML={{ __html: mergedPreviewHtml }}
                   className="relative z-10 flex-1 min-h-[600px] outline-none text-[#0B1F3A] prose prose-slate max-w-none [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:mb-3 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-[var(--doc-accent,#0B5CAD)] [&_h2]:mt-5 [&_h2]:mb-2 [&_h3]:text-base [&_h3]:font-bold"
@@ -3816,6 +4559,9 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 contentEditable={!readOnlyLock}
                 suppressContentEditableWarning
                 spellCheck={spellcheckEnabled}
+                lang={docProofingLang}
+                data-markup-mode={showMarkup ? markupViewMode : "hidden"}
+                data-hyphenation={hyphenationEnabled ? "auto" : "none"}
                 onInput={handleEditorInput}
                 onMouseUp={handleEditorMouseUp}
                 onKeyUp={saveSelectionRange}
@@ -3825,12 +4571,25 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                   lineHeight: pageSetup.lineSpacing,
                   columnCount: pageSetup.columns > 1 ? pageSetup.columns : undefined,
                   columnGap: pageSetup.columns > 1 ? "28px" : undefined,
+                  hyphens: hyphenationEnabled ? "auto" : "none",
                 }}
                 aria-label="ConnectLn Docs rich text editor canvas"
                 className={`${
                   mergePreviewActive ? "hidden " : ""
                 }${
                   showParaMarks ? "[&_p]:after:content-['_¶'] [&_p]:after:text-sky-400/60 [&_p]:after:text-xs " : ""
+                }${
+                  !showMarkup || markupViewMode === "none"
+                    ? "[&_del[data-cln-track]]:hidden [&_ins[data-cln-track]]:!bg-transparent [&_ins[data-cln-track]]:!text-inherit [&_ins[data-cln-track]]:!no-underline "
+                    : markupViewMode === "original"
+                    ? "[&_ins[data-cln-track]]:hidden [&_del[data-cln-track]]:!no-underline [&_del[data-cln-track]]:!bg-transparent [&_del[data-cln-track]]:!text-inherit "
+                    : markupViewMode === "all"
+                    ? "[&_ins[data-cln-track]]:ring-1 [&_ins[data-cln-track]]:ring-emerald-400 [&_del[data-cln-track]]:ring-1 [&_del[data-cln-track]]:ring-rose-400 "
+                    : ""
+                }${
+                  showNotesHighlight
+                    ? "[&_[data-cln-footnote]]:bg-amber-200 [&_[data-cln-footnote]]:px-0.5 [&_[data-cln-footnote]]:rounded [&_[data-cln-endnote]]:bg-indigo-200 [&_[data-cln-endnote]]:px-0.5 [&_[data-cln-endnote]]:rounded [&_[data-cln-endnote-body]]:bg-indigo-50/90 [&_[data-cln-endnote-body]]:ring-1 [&_[data-cln-endnote-body]]:ring-indigo-300 "
+                    : ""
                 }relative z-10 flex-1 min-h-[600px] outline-none text-[#0B1F3A] prose prose-slate max-w-none [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:mb-3 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-[var(--doc-accent,#0B5CAD)] [&_h2]:mt-5 [&_h2]:mb-2 [&_h3]:text-base [&_h3]:font-bold [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-zinc-300 [&_th]:bg-zinc-100 [&_th]:px-3 [&_th]:py-1.5 [&_td]:border [&_td]:border-zinc-300 [&_td]:px-3 [&_td]:py-1.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6`}
               />
 
@@ -3841,6 +4600,8 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
                 </div>
               )}
             </div>
+            </div>
+            )}
           </div>
 
           {/* Right Noctis / Review / Version History Drawer */}

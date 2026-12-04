@@ -2459,6 +2459,7 @@ export interface ConnectLnDocPackageV1 {
   plainText: string
   pageSetup?: DocExportPageSetup
   snapshots?: Array<{ id: string; label: string; createdAt: string; contentHtml: string }>
+  passwordHash?: string
 }
 
 export function buildConnectLnDocPackage(doc: {
@@ -2470,6 +2471,7 @@ export function buildConnectLnDocPackage(doc: {
   contentHtml: string
   pageSetup?: DocExportPageSetup
   snapshots?: Array<{ id: string; label: string; createdAt: string; contentHtml: string }>
+  passwordHash?: string
 }): string {
   const safeHtml = sanitizeSafeHtml(doc.contentHtml || '')
   const plainText = stripTagsToText(safeHtml)
@@ -2486,6 +2488,7 @@ export function buildConnectLnDocPackage(doc: {
     plainText,
     pageSetup: doc.pageSetup,
     snapshots: Array.isArray(doc.snapshots) ? doc.snapshots.slice(0, 20) : undefined,
+    passwordHash: doc.passwordHash || undefined,
   }
   return JSON.stringify(payload, null, 2)
 }
@@ -2508,6 +2511,7 @@ export function parseConnectLnDocPackage(rawText: string): ConnectLnDocPackageV1
       plainText: String(parsed.plainText || ''),
       pageSetup: parsed.pageSetup && typeof parsed.pageSetup === 'object' ? parsed.pageSetup : undefined,
       snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : undefined,
+      passwordHash: typeof parsed.passwordHash === 'string' && parsed.passwordHash ? parsed.passwordHash : undefined,
     }
   } catch {
     return null

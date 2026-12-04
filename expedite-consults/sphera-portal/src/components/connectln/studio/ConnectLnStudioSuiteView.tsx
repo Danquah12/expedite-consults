@@ -292,6 +292,7 @@ export function ConnectLnStudioSuiteView({
             setPendingSignDoc(doc)
             onSwitchApp("sign")
           }}
+          onOpenSheets={() => onSwitchApp("sheets")}
         />
       )}
       {activeApp === "sheets" && (

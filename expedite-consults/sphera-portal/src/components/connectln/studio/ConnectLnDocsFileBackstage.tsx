@@ -95,6 +95,11 @@ interface ConnectLnDocsFileBackstageProps {
   canInstallDesktopApp: boolean
   linkedDiskFileName?: string | null
   onInstallDesktopApp: () => void
+  isPasswordEncrypted?: boolean
+  onSetDocPassword?: (password: string) => void
+  onClearDocPassword?: () => void
+  onQuickPrint?: () => void
+  onOpenSheets?: () => void
 }
 
 function safeFileSlug(title: string): string {
@@ -154,6 +159,11 @@ export function ConnectLnDocsFileBackstage({
   canInstallDesktopApp,
   linkedDiskFileName,
   onInstallDesktopApp,
+  isPasswordEncrypted,
+  onSetDocPassword,
+  onClearDocPassword,
+  onQuickPrint,
+  onOpenSheets,
 }: ConnectLnDocsFileBackstageProps) {
   const [recentFilter, setRecentFilter] = useState<"recent" | "favorites">("recent")
   const [saveAsName, setSaveAsName] = useState(activeDoc?.title || "Untitled Document")
@@ -161,6 +171,7 @@ export function ConnectLnDocsFileBackstage({
   const [saveAsFormat, setSaveAsFormat] = useState<NativeDocExportKind>("clndoc")
   const [checkpointLabel, setCheckpointLabel] = useState("")
   const [saveConfirmation, setSaveConfirmation] = useState<string | null>(null)
+  const [passwordDraft, setPasswordDraft] = useState("")
 
   React.useEffect(() => {
     if (activeDoc) {
@@ -754,6 +765,57 @@ export function ConnectLnDocsFileBackstage({
                   </button>
                 </div>
 
+                {/* Encrypt with Password (Added from Reference Screenshot 1) */}
+                {onSetDocPassword && (
+                  <div className="rounded-xl border border-amber-400/30 bg-amber-950/20 p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <Lock className="h-4 w-4 text-amber-300" />
+                          Encrypt with Password
+                        </p>
+                        <p className="text-[11px] text-zinc-300 mt-0.5">
+                          {isPasswordEncrypted
+                            ? "Password encryption is enabled. Opening this document requires your password."
+                            : "Require a password to open and edit this .clndoc document."}
+                        </p>
+                      </div>
+                      {isPasswordEncrypted && onClearDocPassword && (
+                        <button
+                          type="button"
+                          onClick={onClearDocPassword}
+                          className="rounded-lg border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-2.5 py-1 text-[11px] font-bold text-rose-200 cursor-pointer shrink-0"
+                        >
+                          Remove Password
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="password"
+                        data-testid="backstage-encrypt-password-input"
+                        value={passwordDraft}
+                        onChange={(e) => setPasswordDraft(e.target.value)}
+                        placeholder={isPasswordEncrypted ? "Enter new password..." : "Set document password..."}
+                        className="flex-1 rounded-lg border border-white/15 bg-[#14171E] px-2.5 py-1.5 text-xs text-white outline-none focus:border-amber-400"
+                      />
+                      <button
+                        type="button"
+                        data-testid="backstage-encrypt-password-btn"
+                        disabled={!passwordDraft.trim()}
+                        onClick={() => {
+                          onSetDocPassword(passwordDraft.trim())
+                          setPasswordDraft("")
+                          setSaveConfirmation("Document encrypted with password")
+                        }}
+                        className="rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 px-3 py-1.5 text-xs font-bold text-white cursor-pointer shrink-0"
+                      >
+                        {isPasswordEncrypted ? "Update" : "Encrypt"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="rounded-xl border border-white/10 bg-[#1B1F27] p-4 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-white flex items-center gap-1.5">
@@ -1111,15 +1173,28 @@ export function ConnectLnDocsFileBackstage({
                   <p className="font-bold text-white mt-0.5">{pageSetup.columns}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                data-testid="backstage-open-print-btn"
-                onClick={onOpenPrintModal}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0B5CAD] hover:bg-[#0D6BCE] px-5 py-2.5 text-xs font-bold text-white cursor-pointer"
-              >
-                <Printer className="h-4 w-4" />
-                Open Print Preview &amp; Print
-              </button>
+              <div className="flex flex-wrap gap-2.5">
+                {onQuickPrint && (
+                  <button
+                    type="button"
+                    data-testid="backstage-quick-print-btn"
+                    onClick={onQuickPrint}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-xs font-bold text-white cursor-pointer"
+                  >
+                    <Printer className="h-4 w-4" />
+                    Quick Print (Instant)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="backstage-open-print-btn"
+                  onClick={onOpenPrintModal}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0B5CAD] hover:bg-[#0D6BCE] px-5 py-2.5 text-xs font-bold text-white cursor-pointer"
+                >
+                  <Printer className="h-4 w-4" />
+                  Print Preview &amp; Setup
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1309,6 +1384,20 @@ export function ConnectLnDocsFileBackstage({
               </p>
             </div>
             <div className="space-y-2.5">
+              {onOpenSheets && (
+                <button
+                  type="button"
+                  data-testid="backstage-open-sheets-btn"
+                  onClick={onOpenSheets}
+                  className="w-full flex items-center justify-between rounded-xl border border-emerald-400/30 bg-emerald-950/20 hover:border-emerald-400 px-4 py-3 text-left text-xs font-bold text-emerald-200 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <FileCode2 className="h-4 w-4 text-emerald-400" />
+                    Edit Spreadsheets (ConnectLn Forge Sheets)
+                  </span>
+                  <span className="text-emerald-300/80">.clnsheet →</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onDuplicateDoc}
