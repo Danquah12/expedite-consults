@@ -160,6 +160,8 @@ async function fetchLiveCisaKevTelemetry(): Promise<{
 function cleanNoctisReply(raw: string): string {
   return String(raw || "")
     .replace(/\r\n/g, "\n")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<\/?think>/gi, "")
     .replace(/```noctis-dashboard[\s\S]*?```/gi, "")
     .replace(/\$([^$\n]+)\$/g, (_, expr) => expr.trim())
     .trim()
