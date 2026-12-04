@@ -1766,7 +1766,7 @@ const gProfCache = globalThis as unknown as {
 }
 
 const EXACT_PROFESSION_NOISE_RE =
-  /\b(ferret|pool party|billiards|snooker|8[- ]?ball|donbas|gaza|israel|hamas|airstrike|missile|fishing boats|war crime|microsoft access 2007|access 2007|funny|cute|pet|dog|cat|prank|music video|carpenter\s+ants?|odorous\s+house\s+ants?|ant\s+infestation|cockroach|bed\s*bugs?|mosquito)\b/i
+  /\b(ferret|pool party|billiards|snooker|8[- ]?ball|donbas|gaza|israel|hamas|airstrike|missile|fishing boats|war crime|microsoft access 2007|access 2007|funny|cute|pet|dog|cat|prank|music video|carpenter\s+ants?|odorous\s+house\s+ants?|ant\s+infestation|cockroach|bed\s*bugs?|mosquito|john\s+carpenter|sabrina\s+carpenter|karen\s+carpenter|halloween|child'?s\s+play|blu[- ]?ray|yify|x264|x\.264|fire\s+remix|remix|soundtrack|horror\s+movie|the\s+fog\s+1980)\b/i
 
 function extractCoreProfessionKeywords(rawTitle: string, enclaveId?: string): {
   cleanTitle: string
@@ -1938,7 +1938,7 @@ export async function pullVideosForExactProfession(params: {
     (async () => {
       const qTerm = coreTokens.slice(0, 2).join(" ")
       if (!qTerm) return [] as GlobalProfessionVideo[]
-      const archQuery = `(${qTerm}) AND mediatype:(movies) AND format:(MPEG4 OR h.264)`
+      const archQuery = `(${qTerm}) AND (tutorial OR training OR workshop OR construction OR engineering OR guide OR lesson OR craft OR repair) AND mediatype:(movies) AND format:(MPEG4 OR h.264)`
       const searchUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(archQuery)}&fl[]=identifier&fl[]=title&fl[]=description&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=8&output=json`
       const res = await fetch(searchUrl, {
         headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
