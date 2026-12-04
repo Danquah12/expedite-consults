@@ -1404,22 +1404,24 @@ export function ConnectLnStudioPlayer({
         }}
         onTouchStart={revealControlsTemporarily}
       >
-        {/* Branded Video Corner Watermark with Official ConnectLn Logo */}
-        {(Boolean(geminiOriginal) ||
-          Boolean(
-            activeDirectVideoUrl &&
-              /\/videos\/connectln-(gemini|professions|commercials|anthem)\//i.test(activeDirectVideoUrl)
-          )) && (
+        {/* Bold ConnectLn Broadcast Logo for all ConnectLn AI / Native Direct Videos (top-right broadcast corner) */}
+        {(Boolean(geminiOriginal) || isHtml5Direct) && !effectiveStopped && (
           <div
             data-testid="connectln-video-watermark"
-            className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/70 border border-white/20 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-md backdrop-blur-xs select-none"
+            data-no-translate="true"
+            className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-2 rounded-xl bg-[#070B14]/88 border border-white/30 px-3 py-1.5 text-white shadow-[0_6px_24px_rgba(0,0,0,0.72)] backdrop-blur-md select-none"
           >
             <img
               src="/brand/connectln-icon-256.png"
               alt="ConnectLn"
-              className="h-4 w-4 rounded-sm object-cover shrink-0"
+              className="h-6 w-6 sm:h-7 sm:w-7 rounded-md object-cover shrink-0 shadow-xs"
             />
-            <span>ConnectLn</span>
+            <span
+              style={{ fontWeight: 800, letterSpacing: "-0.02em" }}
+              className="text-[14px] sm:text-[15.5px] leading-none text-white drop-shadow-xs"
+            >
+              ConnectLn
+            </span>
           </div>
         )}
         {effectiveStopped ? (
@@ -1612,7 +1614,7 @@ export function ConnectLnStudioPlayer({
           </div>
         )}
 
-        {/* Persistent Bold ConnectLn Logo Overlay — appears the moment YouTube's brief intro logo vanishes and stays fixed until video completion */}
+        {/* Persistent Bold ConnectLn Broadcast Bug — top-right corner, completely clear of YouTube's bottom-right logo and player controls */}
         {effectiveProvider === "youtube" &&
           activeYoutubeId &&
           !effectiveStopped &&
@@ -1621,11 +1623,7 @@ export function ConnectLnStudioPlayer({
             <div
               data-testid="connectln-yt-persistent-logo"
               data-no-translate="true"
-              className={`pointer-events-none absolute right-3 z-20 inline-flex items-center gap-2 rounded-xl bg-[#070B14]/90 border border-white/30 px-3 py-1.5 text-white shadow-[0_6px_24px_rgba(0,0,0,0.75)] backdrop-blur-md select-none animate-in fade-in duration-300 transition-[bottom] ${
-                controlsVisible || !isPlaying
-                  ? "bottom-14 sm:bottom-15"
-                  : "bottom-3"
-              }`}
+              className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-2 rounded-xl bg-[#070B14]/88 border border-white/30 px-3 py-1.5 text-white shadow-[0_6px_24px_rgba(0,0,0,0.72)] backdrop-blur-md select-none animate-in fade-in duration-300"
             >
               <img
                 src="/brand/connectln-icon-256.png"
