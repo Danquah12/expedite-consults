@@ -1883,6 +1883,8 @@ export function TeamsVoicemailRecorderModal({
                 callerName,
                 callerPhone,
                 callerEmail,
+                groupTitle: roomTitle || undefined,
+                messageType: messageMode,
                 recipientName: resolvedTargets[0].name,
                 recipientPhone: resolvedTargets[0].phone,
                 recipientEmail: resolvedTargets[0].email,
@@ -1898,7 +1900,7 @@ export function TeamsVoicemailRecorderModal({
         return
       }
 
-      // 3. Also deliver directly into each selected recipient's ConnectLn Direct Messages inbox!
+      // 3. Also deliver directly into each selected recipient's ConnectLn Direct Messages inbox (bounded wait so modal closes promptly)!
       const safeTr = cleanTranscript.replace(/[\r\n|[\]]+/g, " ").trim().slice(0, 2000)
       const groupPrefix =
         resolvedTargets.length > 1
@@ -1909,29 +1911,32 @@ export function TeamsVoicemailRecorderModal({
           ? `[[VOICE|${durationVal}|${safeTr}|${finalAudioUrl || ""}]]`
           : `${groupPrefix}${cleanTranscript}`
 
-      await Promise.allSettled(
-        resolvedTargets.map((target) =>
-          fetch("/api/connectin/messages", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "send_message",
-              enclave: "trades_construction",
-              threadId: `dm_voicemail_${target.name.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
-              text: outboundText,
-              attachment:
-                messageMode === "voice"
-                  ? `Voicemail_${target.name.replace(/\s+/g, "_")}_${durationVal}s.mp3`
-                  : undefined,
-              senderName: callerName,
-              senderEmail: callerEmail,
-              recipientName: target.name,
-              recipientEmail: target.email,
-              channelType: "People",
-            }),
-          }).catch(() => {})
-        )
-      )
+      await Promise.race([
+        Promise.allSettled(
+          resolvedTargets.map((target) =>
+            fetch("/api/connectin/messages", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "send_message",
+                enclave: "trades_construction",
+                threadId: `dm_voicemail_${target.name.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
+                text: outboundText,
+                attachment:
+                  messageMode === "voice"
+                    ? `Voicemail_${target.name.replace(/\s+/g, "_")}_${durationVal}s.mp3`
+                    : undefined,
+                senderName: callerName,
+                senderEmail: callerEmail,
+                recipientName: target.name,
+                recipientEmail: target.email,
+                channelType: "People",
+              }),
+            }).catch(() => {})
+          )
+        ),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ])
 
       onSent?.(resolvedTargets, messageMode)
       onClose()

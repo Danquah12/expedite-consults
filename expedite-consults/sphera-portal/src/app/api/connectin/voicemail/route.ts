@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { firebaseKvGetItem, firebaseKvSetItem } from '@/lib/connectin-firebase-kv';
+import {
+  firebaseKvDeleteItem,
+  firebaseKvGetItem,
+  firebaseKvListItems,
+  firebaseKvSetItem,
+} from '@/lib/connectin-firebase-kv';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,18 +83,39 @@ function matchesCaller(
   return false;
 }
 
-async function readBucket(): Promise<ConnectLnVoicemailItem[]> {
-  const bucket = await firebaseKvGetItem<{ items: ConnectLnVoicemailItem[] }>(
-    VOICEMAIL_KV_MAP,
-    VOICEMAIL_BUCKET_KEY
-  ).catch(() => null);
-  return Array.isArray(bucket?.items) ? bucket.items : [];
+function itemKeyForId(id: string): string {
+  return `item_${String(id || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64)}`;
 }
 
-async function writeBucket(items: ConnectLnVoicemailItem[]): Promise<void> {
-  await firebaseKvSetItem(VOICEMAIL_KV_MAP, VOICEMAIL_BUCKET_KEY, {
-    items: items.slice(0, 120),
-  });
+async function readAllVoicemails(): Promise<ConnectLnVoicemailItem[]> {
+  const byId = new Map<string, ConnectLnVoicemailItem>();
+  try {
+    const entries = await firebaseKvListItems<any>(VOICEMAIL_KV_MAP, false);
+    for (const entry of entries) {
+      if (!entry?.data) continue;
+      if (entry.key === VOICEMAIL_BUCKET_KEY && Array.isArray(entry.data?.items)) {
+        for (const legacyItem of entry.data.items) {
+          if (legacyItem?.id && !byId.has(legacyItem.id)) {
+            byId.set(legacyItem.id, legacyItem);
+          }
+        }
+      } else if (entry.key.startsWith('item_') && entry.data?.id) {
+        byId.set(entry.data.id, entry.data as ConnectLnVoicemailItem);
+      }
+    }
+  } catch {
+    // Fallback to single legacy bucket read if list fails
+    const bucket = await firebaseKvGetItem<{ items: ConnectLnVoicemailItem[] }>(
+      VOICEMAIL_KV_MAP,
+      VOICEMAIL_BUCKET_KEY
+    ).catch(() => null);
+    if (Array.isArray(bucket?.items)) {
+      for (const item of bucket.items) {
+        if (item?.id) byId.set(item.id, item);
+      }
+    }
+  }
+  return Array.from(byId.values());
 }
 
 export async function GET(req: Request) {
@@ -104,10 +130,11 @@ export async function GET(req: Request) {
     }
 
     const viewer = { phone: viewerPhone, email: viewerEmail, name: viewerName };
-    const all = await readBucket();
+    const all = await readAllVoicemails();
     const voicemails = all
       .filter((vm) => matchesRecipient(vm, viewer) || matchesCaller(vm, viewer))
-      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso))
+      .slice(0, 120);
 
     const unreadCount = voicemails.filter((vm) => !vm.read && matchesRecipient(vm, viewer)).length;
     return NextResponse.json({ ok: true, voicemails, unreadCount });
@@ -133,6 +160,8 @@ export async function POST(req: Request) {
         rawAudio.startsWith('data:audio/') && rawAudio.length <= 5000000 ? rawAudio : undefined;
       const transcript = String(body?.transcript || '').trim().slice(0, 2000);
       const durationSec = Math.max(1, Math.min(300, Number(body?.durationSec) || 1));
+      const messageType: 'voice' | 'text' =
+        body?.messageType === 'text' ? 'text' : audioDataUrl ? 'voice' : 'text';
 
       if (!audioDataUrl && !transcript) {
         return NextResponse.json(
@@ -149,6 +178,8 @@ export async function POST(req: Request) {
         recipientName: recipientName.slice(0, 100),
         recipientPhone: body?.recipientPhone ? String(body.recipientPhone).trim() : undefined,
         recipientEmail: body?.recipientEmail ? String(body.recipientEmail).trim().toLowerCase() : undefined,
+        groupTitle: body?.groupTitle ? String(body.groupTitle).trim().slice(0, 120) : undefined,
+        messageType,
         audioDataUrl,
         durationSec,
         transcript: transcript || 'Voice message recorded on ConnectLn.',
@@ -156,8 +187,8 @@ export async function POST(req: Request) {
         read: false,
       };
 
-      const all = await readBucket();
-      await writeBucket([item, ...all.filter((x) => x.id !== item.id)]);
+      // Atomic fast per-key write (avoids multi-MB single-document contention/limits)
+      await firebaseKvSetItem(VOICEMAIL_KV_MAP, itemKeyForId(item.id), item);
       return NextResponse.json({ ok: true, voicemail: item });
     }
 
@@ -203,9 +234,9 @@ export async function POST(req: Request) {
         read: false,
       }));
 
-      const all = await readBucket();
-      const newIds = new Set(createdItems.map((c) => c.id));
-      await writeBucket([...createdItems, ...all.filter((x) => !newIds.has(x.id))]);
+      await Promise.allSettled(
+        createdItems.map((item) => firebaseKvSetItem(VOICEMAIL_KV_MAP, itemKeyForId(item.id), item))
+      );
       return NextResponse.json({
         ok: true,
         count: createdItems.length,
@@ -215,9 +246,11 @@ export async function POST(req: Request) {
 
     if (action === 'mark_read') {
       const id = String(body?.id || '').trim();
-      const all = await readBucket();
-      const updated = all.map((vm) => (vm.id === id ? { ...vm, read: body?.read !== false } : vm));
-      await writeBucket(updated);
+      const key = itemKeyForId(id);
+      const existing = await firebaseKvGetItem<ConnectLnVoicemailItem>(VOICEMAIL_KV_MAP, key).catch(() => null);
+      if (existing) {
+        await firebaseKvSetItem(VOICEMAIL_KV_MAP, key, { ...existing, read: body?.read !== false });
+      }
       return NextResponse.json({ ok: true, id });
     }
 
@@ -225,21 +258,23 @@ export async function POST(req: Request) {
       const id = String(body?.id || '').trim();
       const newTranscript = String(body?.transcript || '')
         .replace(/^(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|\d+\|/i, '')
-        .replace(/\|data:audio\/[^\]]*(\]\])?$/s, '')
+        .replace(/\|data:audio\/[^\]]*(\]\])?$/, '')
         .trim()
         .slice(0, 2000);
-      const all = await readBucket();
-      const updated = all.map((vm) =>
-        vm.id === id ? { ...vm, transcript: newTranscript || vm.transcript } : vm
-      );
-      await writeBucket(updated);
+      const key = itemKeyForId(id);
+      const existing = await firebaseKvGetItem<ConnectLnVoicemailItem>(VOICEMAIL_KV_MAP, key).catch(() => null);
+      if (existing) {
+        await firebaseKvSetItem(VOICEMAIL_KV_MAP, key, {
+          ...existing,
+          transcript: newTranscript || existing.transcript,
+        });
+      }
       return NextResponse.json({ ok: true, id, transcript: newTranscript });
     }
 
     if (action === 'delete') {
       const id = String(body?.id || '').trim();
-      const all = await readBucket();
-      await writeBucket(all.filter((vm) => vm.id !== id));
+      await firebaseKvDeleteItem(VOICEMAIL_KV_MAP, itemKeyForId(id)).catch(() => {});
       return NextResponse.json({ ok: true, deletedId: id });
     }
 
