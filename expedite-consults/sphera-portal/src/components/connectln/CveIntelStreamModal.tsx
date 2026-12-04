@@ -816,7 +816,8 @@ export function CveIntelStreamBanner({
   return (
     <>
       <div
-        className={`rounded-2xl border-2 transition-all shadow-md ${
+        style={{ contain: "layout style" }}
+        className={`rounded-2xl border-2 transition-colors shadow-md overflow-hidden ${
           compact ? "p-3 space-y-2" : "p-4 space-y-2.5"
         } ${
           hasActiveZeroDay
@@ -835,7 +836,7 @@ export function CveIntelStreamBanner({
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full animate-ping ${
+                className={`h-2 w-2 rounded-full animate-pulse ${
                   hasActiveZeroDay ? "bg-white" : "bg-emerald-400"
                 }`}
               />
@@ -936,14 +937,14 @@ export function CveIntelStreamBanner({
           </div>
         )}
 
-        {/* Clickable Streaming CVE Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {records.slice(0, compact ? 5 : 8).map((rec) => (
+        {/* Clickable Streaming CVE Pills — Wrapped cleanly with zero horizontal overflow */}
+        <div className="flex flex-wrap items-center gap-1.5 overflow-hidden">
+          {records.slice(0, compact ? 3 : 6).map((rec) => (
             <button
               key={rec.cveId}
               type="button"
               onClick={() => setSelectedCve(rec)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-bold shrink-0 cursor-pointer transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[10.5px] font-bold shrink-0 cursor-pointer transition-colors ${
                 rec.isZeroDay
                   ? "bg-red-600/85 hover:bg-red-500 border-red-300/70 text-white"
                   : "bg-black/40 hover:bg-black/65 border-white/20 text-zinc-100"

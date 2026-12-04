@@ -3913,9 +3913,13 @@ export default function ConnectLnPage() {
               </div>
 
               {/* Active Logged-In Profession Switcher & Feed Indicator */}
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-xs space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
+              <div
+                data-testid="logged-in-profession-card"
+                style={{ contain: "layout style", overflowAnchor: "none" }}
+                className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-xs space-y-2.5 overflow-hidden"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
                     <span className="text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 truncate">
                       Logged-In Profession Feed:{" "}
@@ -3927,7 +3931,7 @@ export default function ConnectLnPage() {
                   <select
                     value={activeProfId || "carpenter"}
                     onChange={(e) => handleSwitchActiveProfession(e.target.value)}
-                    className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] max-w-[240px] cursor-pointer"
+                    className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] w-full sm:w-[235px] shrink-0 cursor-pointer"
                     title="Switch logged-in profession across 20 Trade Folders & all platform roles"
                   >
                     {HANDYMAN_250_FOLDERS.map((folder) => (
@@ -3954,15 +3958,18 @@ export default function ConnectLnPage() {
                   </select>
                 </div>
 
-                {/* Quick Profession Pills (with 20 Trade Folders Drawer Toggle) */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {/* Quick Profession Pills — Stable Wrapped Grid (Zero Horizontal Overflow / Zero Left-Right Jumping) */}
+                <div
+                  data-testid="quick-view-profession-pills"
+                  className="flex flex-wrap items-center gap-1.5 overflow-hidden"
+                >
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 shrink-0 mr-1">
                     Quick View:
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowHomeTradeFolders((prev) => !prev)}
-                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 border ${
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
                       showHomeTradeFolders
                         ? "bg-[#0A66C2] text-white border-[#0A66C2] shadow-xs"
                         : "bg-sky-50 dark:bg-sky-950/50 text-[#0A66C2] dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100"
@@ -3978,10 +3985,10 @@ export default function ConnectLnPage() {
                     { id: "hvac_refrigeration_tech", label: "❄️ HVAC" },
                     { id: "mechanic", label: "🚗 Auto Mechanic" },
                     { id: "painter", label: "🎨 Painter" },
-                    { id: "registered_nurse", label: "🩺 Nurse (RN / Medical)" },
-                    { id: "physician", label: "⚕️ Physician / Doctor" },
+                    { id: "registered_nurse", label: "🩺 Nurse (RN)" },
+                    { id: "physician", label: "⚕️ Physician" },
                     { id: "cybersecurity_architect", label: "🛡️ Cybersecurity" },
-                    { id: "software_engineer", label: "💻 Software Engineer" }
+                    { id: "software_engineer", label: "💻 Software Eng" }
                   ].map((item) => {
                     const isActive = activeProfId === item.id
                     return (
@@ -3989,7 +3996,7 @@ export default function ConnectLnPage() {
                         key={item.id}
                         type="button"
                         onClick={() => handleSwitchActiveProfession(item.id)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                           isActive
                             ? "bg-[#0A66C2] text-white shadow-xs"
                             : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
