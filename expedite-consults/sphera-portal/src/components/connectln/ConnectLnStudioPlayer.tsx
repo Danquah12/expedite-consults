@@ -415,6 +415,7 @@ export function ConnectLnStudioPlayer({
   const [controlsVisible, setControlsVisible] = useState<boolean>(true)
   const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false)
+  const [ytLogoFixedActive, setYtLogoFixedActive] = useState<boolean>(false)
   const [currentTime, setCurrentTime] = useState<number>(0)
   const [duration, setDuration] = useState<number>(() => {
     const parts = (activeDurationLabel || "").split(":").map(Number)
@@ -1063,6 +1064,30 @@ export function ConnectLnStudioPlayer({
     return () => clearInterval(timer)
   }, [isPlaying, effectiveStopped, effectiveProvider, isHtml5Direct, duration])
 
+  useEffect(() => {
+    setYtLogoFixedActive(false)
+  }, [activeYoutubeId])
+
+  // Show a bold fixed ConnectLn logo over the YouTube corner the moment YouTube's brief intro watermark vanishes (~3.2s)
+  // and keep it locked on screen until the video finishes (or switches/stops).
+  useEffect(() => {
+    if (effectiveProvider !== "youtube" || !activeYoutubeId || effectiveStopped || playbackPhase === "ended") {
+      setYtLogoFixedActive(false)
+      return
+    }
+    if (ytLogoFixedActive) return
+    if (currentTime >= 3.2) {
+      setYtLogoFixedActive(true)
+      return
+    }
+    if (!isPlaying && playbackPhase !== "playing") return
+    const remainingMs = Math.max(250, Math.round((3.3 - currentTime) * 1000))
+    const timer = setTimeout(() => {
+      setYtLogoFixedActive(true)
+    }, remainingMs)
+    return () => clearTimeout(timer)
+  }, [effectiveProvider, activeYoutubeId, effectiveStopped, playbackPhase, isPlaying, currentTime, ytLogoFixedActive])
+
   // Notify parent classroom workspace only when the integer second changes
   useEffect(() => {
     const wholeSec = Math.max(0, Math.floor(currentTime))
@@ -1586,6 +1611,35 @@ export function ConnectLnStudioPlayer({
             Video stream unavailable
           </div>
         )}
+
+        {/* Persistent Bold ConnectLn Logo Overlay — appears the moment YouTube's brief intro logo vanishes and stays fixed until video completion */}
+        {effectiveProvider === "youtube" &&
+          activeYoutubeId &&
+          !effectiveStopped &&
+          playbackPhase !== "ended" &&
+          ytLogoFixedActive && (
+            <div
+              data-testid="connectln-yt-persistent-logo"
+              data-no-translate="true"
+              className={`pointer-events-none absolute right-3 z-20 inline-flex items-center gap-2 rounded-xl bg-[#070B14]/90 border border-white/30 px-3 py-1.5 text-white shadow-[0_6px_24px_rgba(0,0,0,0.75)] backdrop-blur-md select-none animate-in fade-in duration-300 transition-[bottom] ${
+                controlsVisible || !isPlaying
+                  ? "bottom-14 sm:bottom-15"
+                  : "bottom-3"
+              }`}
+            >
+              <img
+                src="/brand/connectln-icon-256.png"
+                alt="ConnectLn"
+                className="h-6 w-6 sm:h-7 sm:w-7 rounded-md object-cover shrink-0 shadow-xs"
+              />
+              <span
+                style={{ fontWeight: 800, letterSpacing: "-0.02em" }}
+                className="text-[14px] sm:text-[15.5px] leading-none text-white drop-shadow-xs"
+              >
+                ConnectLn
+              </span>
+            </div>
+          )}
 
         {/* ConnectLn Native Custom Player Controls Overlay (Zero YouTube Popups/Links) */}
         {effectiveProvider === "youtube" &&
