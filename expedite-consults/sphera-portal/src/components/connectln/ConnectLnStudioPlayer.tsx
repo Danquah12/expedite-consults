@@ -1377,19 +1377,6 @@ export function ConnectLnStudioPlayer({
                 <span className="sm:hidden">Sound</span>
               </button>
             )}
-            <button
-              type="button"
-              data-connectln-inplayer-more="true"
-              onClick={(e) => {
-                e.stopPropagation()
-                if (isExternallyPaused) onRequestExternalPlay?.()
-                openInPlayerMoreVideos()
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-zinc-900 hover:bg-[#0A66C2] border border-white/20 px-2 sm:px-2.5 py-0.5 text-[10.5px] sm:text-[11px] font-bold text-amber-300 hover:text-white cursor-pointer transition-colors"
-            >
-              <Film className="h-3 w-3" />
-              <span><span className="hidden sm:inline">More </span>Videos</span>
-            </button>
           </div>
         </div>
       )}

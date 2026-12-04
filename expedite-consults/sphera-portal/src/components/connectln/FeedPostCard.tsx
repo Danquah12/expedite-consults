@@ -1666,46 +1666,9 @@ export function FeedPostCard({
         </div>
       )}
 
-      {/* Home Tab Video Stage — Original Video Plays by Default + 1-Click 3D (.3DS) Mode Toggle */}
+      {/* Home Tab Video Stage — Clean Uncluttered Video Canvas */}
       {post.media && post.media.type === 'video' && (
         <div className="mt-1 w-full">
-          <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 px-3 sm:px-4 bg-[#0B1222] border-y border-white/10 text-[11px] overflow-hidden">
-            <span className="font-bold text-sky-300 flex items-center gap-1.5 min-w-0 truncate">
-              <span>🧊</span>
-              <span className="truncate">
-                {video3DMode
-                  ? `Live 3D (.3DS) Mode · ${post.media.title || "ConnectLn Video"}`
-                  : `2D Video Mode · ${post.media.title || "ConnectLn Video"}`}
-              </span>
-            </span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                data-testid={`home-video-3ds-toggle-${post.id}`}
-                onClick={() => setVideo3DMode(true)}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
-                  video3DMode
-                    ? "bg-violet-600 text-white"
-                    : "bg-white/10 text-slate-300 hover:bg-white/20"
-                }`}
-              >
-                🧊 3D / .3DS
-              </button>
-              <button
-                type="button"
-                data-testid={`home-video-2d-toggle-${post.id}`}
-                onClick={() => setVideo3DMode(false)}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
-                  !video3DMode
-                    ? "bg-[#0A66C2] text-white"
-                    : "bg-white/10 text-slate-300 hover:bg-white/20"
-                }`}
-              >
-                🎬 2D Video
-              </button>
-            </div>
-          </div>
-
           {video3DMode ? (
             <ConnectLnVideoTo3DStudio
               compactInline={true}

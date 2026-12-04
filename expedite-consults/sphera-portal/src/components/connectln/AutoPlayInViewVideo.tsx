@@ -472,15 +472,6 @@ export function AutoPlayInViewVideo({
               {activeTitle}
             </span>
           </div>
-          <button
-            type="button"
-            data-testid={`ai-top-more-videos-${resolvedSlotId}`}
-            onClick={() => setShowMoreDrawer((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 hover:bg-amber-500/30 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 transition cursor-pointer shrink-0"
-          >
-            <Film className="h-3 w-3" />
-            <span>{showMoreDrawer ? "Close Videos" : "More Videos"}</span>
-          </button>
         </div>
       )}
 
