@@ -5681,13 +5681,13 @@ export function ConnectLnWhatsAppCallModal({
                 (safeGalleryPage + 1) * GALLERY_PAGE_SIZE
               )
             : filteredCellLegs
+        const hasStageWaitingPlaceholder =
+          notetaker.notetakerActive && remoteWebRtcPeers.length === 0 && cellLegs.length === 0
         const stageTileCount =
           1 +
-          Math.max(
-            remoteWebRtcPeers.length + (callParticipantLayout === "grid" ? visibleCellLegs.length : 0),
-            notetaker.notetakerActive ? 1 : 0
-          ) +
-          (notetaker.notetakerActive ? 1 : 0)
+          remoteWebRtcPeers.length +
+          (notetaker.notetakerActive ? 1 : 0) +
+          (hasStageWaitingPlaceholder ? 1 : 0)
         const modalTileCount =
           1 +
           Math.max(remoteWebRtcPeers.length + visibleCellLegs.length, notetaker.notetakerActive ? 1 : 0) +
