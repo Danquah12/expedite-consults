@@ -51,12 +51,12 @@ export function AutoPlayInViewVideo({
   loop = true,
   videoRefExternal,
   showStudioControls = false,
-  title = "ConnectLn AI Profession Film",
+  title = "ConnectLn Profession Film",
   speaker = "ConnectLn Studio",
   speakerRole = "Verified Profession Documentary",
   description,
   takeaways,
-  serialPlate = "CLN-AI",
+  serialPlate = "CLN",
 }: AutoPlayInViewVideoProps) {
   const reactId = useId()
   const resolvedSlotId = slotId || `ai-video-${reactId}`
@@ -366,9 +366,9 @@ export function AutoPlayInViewVideo({
 
       {/* Main Autoplaying HD Video Canvas — Explicit locked 16:9 aspect-video prevents any height jump on load */}
       <div className="relative w-full aspect-video bg-black overflow-hidden">
-        {/* YouTube-Style Branded AI Video Corner Watermark with Official ConnectLn Logo */}
+        {/* Branded Video Corner Watermark with Official ConnectLn Logo */}
         <div
-          data-testid="connectln-ai-video-watermark"
+          data-testid="connectln-video-watermark"
           className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/70 border border-white/20 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-md backdrop-blur-xs select-none"
         >
           <img
@@ -376,7 +376,7 @@ export function AutoPlayInViewVideo({
             alt="ConnectLn"
             className="h-4 w-4 rounded-sm object-cover shrink-0"
           />
-          <span>ConnectLn AI</span>
+          <span>ConnectLn</span>
         </div>
 
         <video
@@ -464,7 +464,7 @@ export function AutoPlayInViewVideo({
                 <div className="flex items-center gap-2">
                   <Film className="h-4 w-4 text-amber-400" />
                   <span className="text-xs font-extrabold text-white">
-                    More ConnectLn AI Profession Films &amp; Commercials
+                    More ConnectLn Profession Films &amp; Commercials
                   </span>
                 </div>
                 <button
@@ -515,10 +515,10 @@ export function AutoPlayInViewVideo({
         )}
       </div>
 
-      {/* YouTube-Style "Altered or synthetic content" Disclosure Strip with ConnectLn Logo (Locked 30px height — 0px shift) */}
+      {/* Official ConnectLn Broadcast Strip with ConnectLn Logo (Locked 30px height — 0px shift) */}
       <div
-        data-testid="connectln-ai-disclosure-label"
-        title="Sound or visuals were digitally generated or edited with ConnectLn AI."
+        data-testid="connectln-brand-strip"
+        title="Official ConnectLn Original Broadcast"
         className="flex flex-nowrap h-[30px] items-center justify-between gap-2 bg-[#111622] border-t border-white/10 px-3 text-[11px] text-zinc-200 overflow-hidden"
       >
         <div className="flex items-center gap-2 min-w-0 flex-nowrap overflow-hidden">
@@ -527,9 +527,9 @@ export function AutoPlayInViewVideo({
             alt="ConnectLn Logo"
             className="h-4 w-4 rounded-sm object-cover shrink-0"
           />
-          <span className="font-bold text-white shrink-0">Altered or synthetic content</span>
+          <span className="font-bold text-white shrink-0">ConnectLn</span>
           <span className="text-zinc-400 hidden sm:inline truncate">
-            · Sound or visuals were digitally generated with ConnectLn AI
+            · Official Original Broadcast
           </span>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-2 py-0.5 text-[9.5px] font-extrabold text-sky-200 shrink-0">
@@ -539,7 +539,7 @@ export function AutoPlayInViewVideo({
             aria-hidden="true"
             className="h-3 w-3 rounded-xs object-cover shrink-0"
           />
-          <span>ConnectLn AI</span>
+          <span>ConnectLn</span>
         </span>
       </div>
 

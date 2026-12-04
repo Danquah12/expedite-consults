@@ -1720,7 +1720,7 @@ export function FeedPostCard({
               : /^blob:/i.test(post.media.url)
                 ? "/videos/connectln-professions/cyber-architect-kling-poster.jpg"
                 : post.media.thumbnailUrl
-            const resolvedModelBadge = "ConnectLn AI · Synthetic Content"
+            const resolvedModelBadge = "ConnectLn"
             return (
               <div data-testid={`kling-native-video-player-${post.id}`} className="w-full bg-black">
                 <AutoPlayInViewVideo
@@ -1729,12 +1729,12 @@ export function FeedPostCard({
                   slotId={`feed-ai-video-${post.id}`}
                   testId={`ai-autoplay-video-${post.id}`}
                   showStudioControls={true}
-                  title={/^video\d+/i.test(post.media.title || "") ? "Zero-Trust Cybersecurity & Enterprise Briefing" : (post.media.title || geminiOriginal?.title || "ConnectLn AI Profession Film")}
+                  title={/^video\d+/i.test(post.media.title || "") ? "Zero-Trust Cybersecurity & Enterprise Briefing" : (post.media.title || geminiOriginal?.title || "ConnectLn Profession Film")}
                   speaker={resolvedAuthorName}
                   speakerRole={resolvedAuthorHeadline}
                   description={post.media.description || post.content}
                   takeaways={post.media.takeaways}
-                  serialPlate={post.media.serialPlate || (geminiOriginal ? "CLN-GEMINI" : "CLN-AI")}
+                  serialPlate={post.media.serialPlate || "CLN"}
                   className="w-full aspect-video object-cover bg-black block"
                 />
                 {(post.media.description || (post.media.takeaways && post.media.takeaways.length > 0)) && (

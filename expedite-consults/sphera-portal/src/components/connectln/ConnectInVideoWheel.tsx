@@ -282,7 +282,7 @@ export function ConnectInVideoWheel({
           speakerTitle: gem.speakerHeadline,
           thumbnailUrl: gem.posterUrl,
           duration: gem.durationLabel,
-          categoryLabel: "AI Documentary Film",
+          categoryLabel: "ConnectLn Original",
           mediaKind: "ai_film",
           mp4Url: gem.mp4Url,
         })
@@ -298,7 +298,7 @@ export function ConnectInVideoWheel({
       speaker: item.authorName,
       speakerTitle: item.authorHeadline,
       category: item.enclaveId,
-      categoryLabel: "AI Documentary Film",
+      categoryLabel: "ConnectLn Original",
       enclaveId: item.enclaveId,
       professionId: item.profId,
       duration: item.duration,
@@ -698,7 +698,7 @@ export function ConnectInVideoWheel({
             {([
               { id: "all", label: "All Mixed" },
               { id: "real", label: "Real" },
-              { id: "ai_film", label: "AI Films" },
+              { id: "ai_film", label: "ConnectLn" },
               { id: "model3d", label: "3D" },
             ] as const).map((tab) => (
               <button
@@ -1143,7 +1143,7 @@ export function ConnectInVideoWheel({
                         className="h-3.5 w-3.5 rounded-xs object-cover shrink-0"
                       />
                     )}
-                    <span>{is3D ? "3D Blueprint" : isAiFilm ? "ConnectLn AI" : "Real Video"}</span>
+                    <span>{is3D ? "3D Blueprint" : isAiFilm ? "ConnectLn" : "Real Video"}</span>
                   </span>
                   {talk.duration && (
                     <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">

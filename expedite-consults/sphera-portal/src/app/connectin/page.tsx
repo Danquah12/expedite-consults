@@ -4028,13 +4028,13 @@ export default function ConnectLnPage() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#0A66C2]/10 via-sky-50 to-amber-50/70 dark:from-sky-950/50 dark:via-zinc-900 dark:to-amber-950/30 border border-[#0A66C2]/25">
                     <span className="text-xs font-extrabold text-[#0A66C2] dark:text-sky-300 truncate">
-                      ✨ Mixed Stream (Real Videos · AI Films · 3D):{" "}
+                      ✨ Mixed Stream (Real Videos · ConnectLn · 3D):{" "}
                       <span className="text-zinc-900 dark:text-zinc-100">
                         {resolvedUserProf?.title || userData.profession || "Master Carpenter"}
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                      Real · AI · 3D Mixed
+                      Real · ConnectLn · 3D
                     </span>
                   </div>
                   {communityFeedPosts.slice(0, 3).map((post) => (
