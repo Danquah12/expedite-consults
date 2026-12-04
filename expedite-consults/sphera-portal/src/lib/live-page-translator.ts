@@ -991,6 +991,22 @@ for (const [, phraseDict] of Object.entries(INSTANT_UI_PHRASES)) {
 }
 
 let allCachesLoadedForReverse = false
+const englishRecoveryAttemptedSet = new Set<string>()
+
+/** Strip emojis, variation selectors (U+FE00–U+FE0F), ZWJ (U+200D), and common UI symbols before script detection */
+function stripEmojisAndFormatting(str: string): string {
+  return (str || "")
+    .replace(/[\uFE00-\uFE0F\u200D\uFEFF]/g, "")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .trim()
+}
+
+function isPureAsciiEnglishLike(str: string): boolean {
+  const cleaned = stripEmojisAndFormatting(str)
+  if (!cleaned) return true
+  return /^[\x20-\x7E·•–—…“”‘’→←↑↓▴▾✓✕×°™®©§±≈≠≤≥]+$/.test(cleaned)
+}
+
 function ensureAllPersistentCachesInReverseMap() {
   if (allCachesLoadedForReverse || typeof window === "undefined") return
   allCachesLoadedForReverse = true
@@ -1002,8 +1018,16 @@ function ensureAllPersistentCachesInReverseMap() {
         if (raw) {
           const parsed = JSON.parse(raw) as Record<string, string>
           for (const [enStr, transStr] of Object.entries(parsed)) {
-            if (enStr && transStr && enStr.trim() !== transStr.trim()) {
-              reverseTranslatedToEnglishMap[transStr.trim()] = enStr.trim()
+            const enClean = (enStr || "").trim()
+            const transClean = (transStr || "").trim()
+            if (
+              enClean &&
+              transClean &&
+              enClean !== transClean &&
+              isPureAsciiEnglishLike(enClean) &&
+              !isPureAsciiEnglishLike(transClean)
+            ) {
+              reverseTranslatedToEnglishMap[transClean] = enClean
             }
           }
         }
@@ -1038,8 +1062,16 @@ function loadPersistentCache(lang: LanguageCode): Record<string, string> {
         const parsed = JSON.parse(raw) as Record<string, string>
         Object.assign(initial, parsed)
         for (const [enStr, transStr] of Object.entries(parsed)) {
-          if (enStr && transStr && enStr.trim() !== transStr.trim()) {
-            reverseTranslatedToEnglishMap[transStr.trim()] = enStr.trim()
+          const enClean = (enStr || "").trim()
+          const transClean = (transStr || "").trim()
+          if (
+            enClean &&
+            transClean &&
+            enClean !== transClean &&
+            isPureAsciiEnglishLike(enClean) &&
+            !isPureAsciiEnglishLike(transClean)
+          ) {
+            reverseTranslatedToEnglishMap[transClean] = enClean
           }
         }
       }
@@ -1088,10 +1120,13 @@ function containsForeignScriptOrKnownTranslation(str: string): boolean {
   if (!trimmed) return false
   if (englishValuesSet.has(trimmed)) return false
   if (reverseTranslatedToEnglishMap[trimmed]) return true
-  // Non-Latin scripts (Chinese, Japanese, Korean, Arabic, Hebrew, Cyrillic, Devanagari, Bengali, Tamil, Thai, Amharic, Greek)
-  // plus African extended letters (ɛɔɖƒŋʋɣ) and European diacritics
-  return /[\u0370-\u1fff\u3040-\ud7af\uf900-\uffffɛɔɖƒŋʋɣƐƆƉƑŊƲƔàâçéèêëîïôùûüÿñáíóúãõäößășțżźńłćśÀÂÇÉÈÊËÎÏÔÙÛÜŸÑÁÍÓÚÃÕÄÖ]/.test(
-    trimmed
+  // Strip emoji glyphs, VS16 (\uFE0F), and ZWJ (\u200D) so emojis like ❄️, ⚕️, 🛡️ are NEVER misclassified as foreign script!
+  const cleaned = stripEmojisAndFormatting(trimmed)
+  if (!cleaned) return false
+  // Non-Latin scripts (Greek, Cyrillic, Hebrew, Arabic, Devanagari, Bengali, Tamil, Thai, Amharic, CJK, Hangul)
+  // plus African extended letters (ɛɔɖƒŋʋɣ) and European diacritics — explicitly EXCLUDING \uFE00-\uFE0F!
+  return /[\u0370-\u1fff\u3040-\ud7af\uf900-\ufaff\ufb50-\ufdff\ufe70-\ufefc\uff01-\uffefɛɔɖƒŋʋɣƐƆƉƑŊƲƔàâçéèêëîïôùûüÿñáíóúãõäößășțżźńłćśÀÂÇÉÈÊËÎÏÔÙÛÜŸÑÁÍÓÚÃÕÄÖ]/.test(
+    cleaned
   )
 }
 
@@ -1200,8 +1235,16 @@ async function flushTranslationQueue(lang: LanguageCode, gen: number) {
         inFlightNodesByKey.delete(origTrimmed)
 
         const translatedPiece = (splitParts[idx] || "").trim()
+        if (lang === "en") {
+          englishRecoveryAttemptedSet.add(origTrimmed)
+          if (!translatedPiece || translatedPiece === origTrimmed) {
+            englishValuesSet.add(origTrimmed)
+          }
+        }
         if (translatedPiece && translatedPiece !== origTrimmed) {
           if (lang === "en") {
+            englishRecoveryAttemptedSet.add(translatedPiece)
+            englishValuesSet.add(translatedPiece)
             reverseTranslatedToEnglishMap[origTrimmed] = translatedPiece
             mergedNodes.forEach((node) => {
               if (activeTargetLang === "en" && node.isConnected) {
@@ -1365,9 +1408,14 @@ export function applyLivePageTranslation(lang: LanguageCode) {
         } else if (!containsForeignScriptOrKnownTranslation(origVal) && currentNode.nodeValue !== origVal) {
           writeTranslatedNodeValue(currentNode, origVal)
         } else {
-          // Still foreign — queue for automatic English recovery via /api/connectin/translate (sl=auto&tl=en)
+          // Still foreign — queue for automatic English recovery via /api/connectin/translate (sl=auto&tl=en) at most ONCE
           const foreignTrimmed = currentVal.trim()
-          if (foreignTrimmed.length >= 2 && foreignTrimmed.length <= 2400) {
+          if (
+            foreignTrimmed.length >= 2 &&
+            foreignTrimmed.length <= 2400 &&
+            !englishRecoveryAttemptedSet.has(foreignTrimmed)
+          ) {
+            englishRecoveryAttemptedSet.add(foreignTrimmed)
             const inFlightSet = inFlightNodesByKey.get(foreignTrimmed)
             if (inFlightSet) {
               inFlightSet.add(currentNode)

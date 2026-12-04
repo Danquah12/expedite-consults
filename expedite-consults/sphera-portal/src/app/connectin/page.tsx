@@ -3978,17 +3978,17 @@ export default function ConnectLnPage() {
                     📂 20 Trade Folders (250) {showHomeTradeFolders ? "▴" : "▾"}
                   </button>
                   {[
-                    { id: "carpenter", label: "🔨 Carpenter" },
-                    { id: "plumber", label: "🔧 Plumber" },
-                    { id: "electrician", label: "⚡ Electrician" },
-                    { id: "welder", label: "🔥 Welder" },
-                    { id: "hvac_refrigeration_tech", label: "❄️ HVAC" },
-                    { id: "mechanic", label: "🚗 Auto Mechanic" },
-                    { id: "painter", label: "🎨 Painter" },
-                    { id: "registered_nurse", label: "🩺 Nurse (RN)" },
-                    { id: "physician", label: "⚕️ Physician" },
-                    { id: "cybersecurity_architect", label: "🛡️ Cybersecurity" },
-                    { id: "software_engineer", label: "💻 Software Eng" }
+                    { id: "carpenter", icon: "🔨", label: "Carpenter" },
+                    { id: "plumber", icon: "🔧", label: "Plumber" },
+                    { id: "electrician", icon: "⚡", label: "Electrician" },
+                    { id: "welder", icon: "🔥", label: "Welder" },
+                    { id: "hvac_refrigeration_tech", icon: "❄️", label: "HVAC" },
+                    { id: "mechanic", icon: "🚗", label: "Auto Mechanic" },
+                    { id: "painter", icon: "🎨", label: "Painter" },
+                    { id: "registered_nurse", icon: "🩺", label: "Nurse (RN)" },
+                    { id: "physician", icon: "⚕️", label: "Physician" },
+                    { id: "cybersecurity_architect", icon: "🛡️", label: "Cybersecurity" },
+                    { id: "software_engineer", icon: "💻", label: "Software Eng" }
                   ].map((item) => {
                     const isActive = activeProfId === item.id
                     return (
@@ -3996,13 +3996,14 @@ export default function ConnectLnPage() {
                         key={item.id}
                         type="button"
                         onClick={() => handleSwitchActiveProfession(item.id)}
-                        className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                           isActive
                             ? "bg-[#0A66C2] text-white shadow-xs"
                             : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                         }`}
                       >
-                        {item.label}
+                        <span aria-hidden="true" data-no-translate="true">{item.icon}</span>
+                        <span>{item.label}</span>
                       </button>
                     )
                   })}

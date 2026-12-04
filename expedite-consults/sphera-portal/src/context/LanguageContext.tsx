@@ -162,6 +162,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
     // Translate or restore to English immediately on language switch and after React commits
     triggerTranslate();
+
+    // When English is active, run one quick restore pass (to clean up after switching back from a foreign language)
+    // and DO NOT run a continuous MutationObserver loop that fights React text nodes or shakes button widths!
+    if (language === "en") {
+      const restoreTimer = setTimeout(triggerTranslate, 180);
+      return () => {
+        clearTimeout(restoreTimer);
+      };
+    }
+
     const initialTimer = setTimeout(triggerTranslate, 120);
     const secondTimer = setTimeout(triggerTranslate, 450);
     const thirdTimer = setTimeout(triggerTranslate, 1200);
@@ -178,7 +188,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // Also re-scan gently on scroll when a non-English language is active so newly revealed cards translate right away
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
     const onScroll = () => {
-      if (language === "en") return;
       if (scrollTimer) clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
         applyLivePageTranslation(language);
