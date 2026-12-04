@@ -1330,7 +1330,7 @@ export function ConnectLnStudioPlayer({
         className="rounded-xl border-2 border-zinc-600/80 ring-1 ring-amber-300/25 shadow-[0_8px_24px_rgba(0,0,0,0.55)] overflow-hidden bg-black"
       >
       {/* Dedicated Cinema Top Bar Positioned Cleanly ABOVE the Video Canvas (Always mounted for 0px layout shift) */}
-      {((effectiveProvider === "youtube" && activeYoutubeId) || (isHtml5Direct && activeDirectVideoUrl)) && (
+      {((effectiveProvider === "youtube" && activeYoutubeId) || (isHtml5Direct && activeDirectVideoUrl) || Boolean(resolvedExternalEmbedSrc)) && (
         <div
           data-testid="connectln-studio-top-header-bar"
           className="flex flex-nowrap h-[36px] items-center justify-between gap-1.5 sm:gap-2 bg-[#0d1016] border-b border-zinc-800/80 px-2.5 sm:px-3 text-white overflow-hidden"

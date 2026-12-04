@@ -561,7 +561,67 @@ const gGlobal = globalThis as unknown as {
 }
 
 const BLOCKED_CONTENT_RE =
-  /\b(prank|fortnite|minecraft|roblox|gaming|gameplay|vlog|unboxing|mukbang|asmr|tiktok compilation|reaction video|celebrity gossip|horoscope|astrology|casino|betting|crypto scam|nsfw|onlyfans|adult|xxx|music video|official audio|lyric video|trailer)\b/i
+  /\b(prank|fortnite|minecraft|roblox|gaming|gameplay|vlog|unboxing|mukbang|asmr|tiktok compilation|reaction video|celebrity gossip|horoscope|astrology|casino|betting|crypto scam|nsfw|onlyfans|adult|xxx|music video|official audio|lyric video|trailer|open house)\b/i
+
+/**
+ * Strictly allowlisted PeerTube instances that match ConnectLn's Content-Security-Policy `frame-src`
+ * and permit clean HTTPS iframe embedding without X-Frame-Options blocks.
+ */
+export const VERIFIED_PEERTUBE_EMBED_HOSTS = new Set<string>([
+  "makertube.net",
+  "tilvids.com",
+  "video.blender.org",
+  "diode.zone",
+  "spectra.video",
+  "framatube.org",
+  "peertube.tv",
+  "tube.tchncs.de",
+  "video.tedomum.net",
+  "peertube.cpy.re",
+  "tube.kockatoo.org",
+  "fediverse.tv",
+  "dalek.zone",
+  "tube.fdn.fr",
+  "peertube.linuxrocks.online",
+  "videos.trom.tf",
+  "peertube.social",
+  "tube.sp-codes.de",
+  "peertube.iriseden.eu",
+  "video.ploud.fr",
+  "tube.aquilenet.fr",
+  "tube.p2p.legal",
+  "video.antopie.org",
+  "tube.nuagelibre.fr",
+  "skeptikon.fr",
+  "peertube.stream",
+  "peer.tube",
+  "share.tube",
+  "peertube.co.uk",
+  "conf.tube",
+  "video.fosdem.org",
+  "media.ccc.de",
+])
+
+function isAllowedGlobalVideoEmbed(v: Partial<GlobalProfessionVideo> | null | undefined): boolean {
+  if (!v || !v.id || !v.title) return false
+  if (!isCleanGlobalVideoTitle(v.title, v.creatorName)) return false
+  if (v.sourceProvider === "peertube") {
+    const rawHost = String(v.creatorDomain || "").trim().toLowerCase()
+    let embedHost = rawHost
+    if (v.embedUrl) {
+      try {
+        embedHost = new URL(v.embedUrl).hostname.toLowerCase()
+      } catch {
+        return false
+      }
+    }
+    if (!embedHost) return false
+    if (VERIFIED_PEERTUBE_EMBED_HOSTS.has(embedHost)) return true
+    if (embedHost.endsWith(".peertube.tv")) return true
+    return false
+  }
+  return true
+}
 
 function isCleanGlobalVideoTitle(title: string, creator?: string): boolean {
   const t = String(title || "").trim()
@@ -805,7 +865,7 @@ async function pullPeerTubeFederatedGlobal(params: {
         const uuid = String(v?.shortUUID || v?.uuid || "").trim()
         const title = decodeXmlEntities(String(v?.name || "")).slice(0, 130)
         const dur = Number(v?.duration || 0)
-        const host = String(v?.account?.host || v?.channel?.host || "").trim()
+        const host = String(v?.account?.host || v?.channel?.host || "").trim().toLowerCase()
         const embedUrl = String(v?.embedUrl || (host && uuid ? `https://${host}/videos/embed/${uuid}` : "")).trim()
         const watchUrl = String(v?.url || (host && uuid ? `https://${host}/w/${uuid}` : "")).trim()
         const thumbUrl = String(v?.thumbnailUrl || v?.previewUrl || "").trim()
@@ -814,6 +874,14 @@ async function pullPeerTubeFederatedGlobal(params: {
         if (/gaming|entertainment|music|kids|comedy|films/.test(catLabel)) continue
         if (!uuid || !title || !embedUrl.startsWith("https://") || !thumbUrl || dur < 60) continue
         if (!isCleanGlobalVideoTitle(title, creator)) continue
+        // Enforce strict CSP-allowlisted PeerTube embed hosts so browsers never show a blocked iframe box
+        let embedHost = host
+        try {
+          embedHost = new URL(embedUrl).hostname.toLowerCase()
+        } catch {
+          continue
+        }
+        if (!VERIFIED_PEERTUBE_EMBED_HOSTS.has(embedHost) && !embedHost.endsWith(".peertube.tv")) continue
 
         const actualLang = resolveLangMeta(String(v?.language?.id || lang.code), title)
         const resolvedEnclave = classifyEnclaveFromText(`${title} ${v?.description || ""}`, enclaveId)
@@ -1367,23 +1435,55 @@ async function readGlobalArchiveFromMongo(): Promise<{
     try {
       const db = await getConnectLnMongoDb()
       if (db) {
-        const docs = await db
-          .collection<Record<string, any>>(MONGO_COLLECTION)
-          .find({})
-          .sort({ syncedAtMs: -1 })
-          .limit(600)
-          .toArray()
+        const col = db.collection<Record<string, any>>(MONGO_COLLECTION)
+        const [metaDoc, docs] = await Promise.all([
+          col.findOne({ _id: META_DOC_ID as any }),
+          col
+            .find({ docType: { $ne: "meta" } })
+            .sort({ syncedAtMs: -1 })
+            .limit(600)
+            .toArray(),
+        ])
 
         let meta: GlobalVideoSyncMeta | null = null
+        if (metaDoc) {
+          const { _id, docType, ...rest } = metaDoc
+          meta = rest as GlobalVideoSyncMeta
+        }
         const videos: GlobalProfessionVideo[] = []
+        const staleBlockedIds: string[] = []
         for (const doc of docs) {
-          if (String(doc._id) === META_DOC_ID || doc.docType === "meta") {
-            const { _id, docType, ...rest } = doc
-            meta = rest as GlobalVideoSyncMeta
-          } else if (doc.id && doc.title && doc.sourceProvider) {
+          if (String(doc._id) === META_DOC_ID || doc.docType === "meta") continue
+          if (doc.id && doc.title && doc.sourceProvider) {
             const { _id, docType, ...vid } = doc
-            videos.push(vid as GlobalProfessionVideo)
+            const candidate = vid as GlobalProfessionVideo
+            if (!isAllowedGlobalVideoEmbed(candidate)) {
+              staleBlockedIds.push(String(doc._id))
+              continue
+            }
+            videos.push(candidate)
           }
+        }
+        // Auto-prune unallowlisted PeerTube hosts / blocked titles from MongoDB so broken gray iframes never return
+        if (staleBlockedIds.length > 0) {
+          col.deleteMany({ _id: { $in: staleBlockedIds as any[] } }).catch(() => {})
+          const cleanDeduped = dedupeGlobalVideos(videos)
+          const breakdowns = computeBreakdowns(cleanDeduped)
+          if (meta) {
+            meta = {
+              ...meta,
+              totalVideos: cleanDeduped.length,
+              ...breakdowns,
+            }
+            col
+              .updateOne(
+                { _id: META_DOC_ID as any },
+                { $set: { ...meta, _id: META_DOC_ID, docType: "meta", updatedAtMs: Date.now() } },
+                { upsert: true }
+              )
+              .catch(() => {})
+          }
+          return { videos: cleanDeduped, meta, mongoConnected: true }
         }
         return { videos: dedupeGlobalVideos(videos), meta, mongoConnected: true }
       }
@@ -1472,18 +1572,30 @@ export async function getOrPullGlobalProfessionVideos(options?: {
 
   const lastSyncMs = existingMeta?.lastSyncIso ? Date.parse(existingMeta.lastSyncIso) : 0
   const isStale = !lastSyncMs || Number.isNaN(lastSyncMs) || now - lastSyncMs >= SYNC_CADENCE_MS
-  const hasMultiSource =
-    existingVideos.some((v) => v.sourceProvider === "dailymotion") &&
-    existingVideos.some((v) => v.sourceProvider === "peertube") &&
-    existingVideos.some((v) => v.sourceProvider === "nasa" || v.sourceProvider === "archive_org")
+  // Never block normal GET requests when MongoDB already holds a populated catalog — only pull on explicit forceSync, empty catalog, or 12h expiry!
+  const shouldPullNow = forceSync || existingVideos.length < 15 || (isStale && existingVideos.length === 0)
 
-  const shouldPullNow = forceSync || isStale || existingVideos.length < 18 || !hasMultiSource
-
-  if (!shouldPullNow && existingMeta) {
+  if (!shouldPullNow) {
+    const cleanExisting = existingVideos.filter((v) => isAllowedGlobalVideoEmbed(v))
+    const breakdowns = computeBreakdowns(cleanExisting)
+    const safeMeta: GlobalVideoSyncMeta = existingMeta
+      ? {
+          ...existingMeta,
+          totalVideos: cleanExisting.length,
+          ...breakdowns,
+        }
+      : {
+          lastSyncIso: new Date(now).toISOString(),
+          nextSyncIso: new Date(now + SYNC_CADENCE_MS).toISOString(),
+          totalVideos: cleanExisting.length,
+          lastAddedCount: 0,
+          triggeredBy,
+          ...breakdowns,
+        }
     return {
-      videos: existingVideos,
+      videos: cleanExisting,
       addedVideos: [],
-      meta: existingMeta,
+      meta: safeMeta,
       mongoConnected,
     }
   }

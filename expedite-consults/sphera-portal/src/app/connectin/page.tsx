@@ -231,7 +231,7 @@ const NEUTRAL_UNAUTHENTICATED_USER = {
 }
 
 export default function ConnectLnPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [activeTab, setActiveTab] = useState<
     | 'home'
     | 'network'
@@ -3390,9 +3390,22 @@ export default function ConnectLnPage() {
           return 20 + isVideoBonus + personalizationBonus
         }
         if (p.id?.startsWith('global_vid_post_')) {
-          const enclaveBoost = matchesUserEnclave ? 30 : 12
-          const nonYtBoost = p.media?.sourceProvider && p.media.sourceProvider !== 'youtube' ? 20 : 8
-          return 95 + enclaveBoost + nonYtBoost + personalizationBonus
+          const postLang = String(p.media?.sourceLanguage || 'en').toLowerCase().split(/[-_]/)[0]
+          const activeSiteLang = String(language || 'en').toLowerCase().split(/[-_]/)[0]
+          const userFilteredGlobal =
+            globalVideoSourceFilter !== 'all' || globalVideoLangFilter !== 'all'
+          if (userFilteredGlobal) {
+            return 145 + (matchesUserEnclave ? 20 : 0) + personalizationBonus
+          }
+          const matchesSiteLang = postLang === activeSiteLang
+          if (!matchesSiteLang) {
+            // Keep foreign-language videos available further down the feed or via the World Sources selector,
+            // never hijacking the #1 top slot away from the user's active language & profession!
+            return 42 + (matchesUserEnclave ? 12 : 0) + personalizationBonus
+          }
+          const enclaveBoost = matchesUserEnclave ? 24 : 8
+          const nonYtBoost = p.media?.sourceProvider && p.media.sourceProvider !== 'youtube' ? 14 : 6
+          return 88 + enclaveBoost + nonYtBoost + personalizationBonus
         }
         return isVideoBonus + personalizationBonus
       }
@@ -3412,6 +3425,7 @@ export default function ConnectLnPage() {
     selectedTopicId,
     globalVideoSourceFilter,
     globalVideoLangFilter,
+    language,
     personalizationPrefs,
     feedTypeFilter,
     activeFeedSubCategory,
