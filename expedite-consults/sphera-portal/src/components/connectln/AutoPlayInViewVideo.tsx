@@ -461,6 +461,12 @@ export function AutoPlayInViewVideo({
 
   return (
     <div ref={containerRef} style={{ overflowAnchor: "none" }} className="w-full bg-black">
+      {/* Crisp Cinema Frame Boundary wrapping Studio Header + Video Canvas */}
+      <div className="p-1.5 sm:p-2 bg-[#090C12]">
+      <div
+        data-testid="connectln-cinema-frame"
+        className="rounded-xl border-2 border-zinc-600/80 ring-1 ring-amber-300/25 shadow-[0_8px_24px_rgba(0,0,0,0.55)] overflow-hidden bg-black"
+      >
       {/* Optional ConnectLn Studio Top Header Strip (Locked single-row height — Matches Real Video Player!) */}
       {showStudioControls && (
         <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 bg-[#070B14] border-b border-white/10 px-3 overflow-hidden">
@@ -671,6 +677,8 @@ export function AutoPlayInViewVideo({
             </div>
           </div>
         )}
+      </div>
+      </div>
       </div>
 
       {/* Studio Attribution + Subject Deep-Dive + Docked Audio & Subtitles Language Bar */}

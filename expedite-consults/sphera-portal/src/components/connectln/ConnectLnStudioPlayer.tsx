@@ -1308,6 +1308,12 @@ export function ConnectLnStudioPlayer({
       ref={containerRef}
       className={`flex flex-col w-full bg-black overflow-hidden ${className}`}
     >
+      {/* Crisp Cinema Frame Boundary wrapping Studio Header + Video Canvas */}
+      <div className="p-1.5 sm:p-2 bg-[#090C12]">
+      <div
+        data-testid="connectln-cinema-frame"
+        className="rounded-xl border-2 border-zinc-600/80 ring-1 ring-amber-300/25 shadow-[0_8px_24px_rgba(0,0,0,0.55)] overflow-hidden bg-black"
+      >
       {/* Dedicated Cinema Top Bar Positioned Cleanly ABOVE the Video Canvas (Always mounted for 0px layout shift) */}
       {((effectiveProvider === "youtube" && activeYoutubeId) || (isHtml5Direct && activeDirectVideoUrl)) && (
         <div
@@ -1812,6 +1818,8 @@ export function ConnectLnStudioPlayer({
             </div>
           </div>
         )}
+      </div>
+      </div>
       </div>
 
       {/* Compliant In-Platform Attribution Strip Positioned Strictly BELOW the Video Frame */}
