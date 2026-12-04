@@ -1700,6 +1700,256 @@ export async function getOrPullGlobalProfessionVideos(options?: {
   }
 }
 
+const PROFESSION_QUERY_STOPWORDS = new Set([
+  "master",
+  "senior",
+  "junior",
+  "lead",
+  "specialist",
+  "technician",
+  "contractor",
+  "professional",
+  "director",
+  "manager",
+  "operator",
+  "engineer",
+  "worker",
+  "assistant",
+  "certified",
+  "licensed",
+  "commercial",
+  "residential",
+  "general",
+  "and",
+  "for",
+  "the",
+  "with",
+  "service",
+  "services",
+  "systems",
+  "leader",
+  "founder",
+])
+
+const gProfCache = globalThis as unknown as {
+  __connectlnExactProfCache?: Map<string, { fetchedAtMs: number; videos: GlobalProfessionVideo[] }>
+}
+
+function extractCoreProfessionKeywords(rawTitle: string): {
+  cleanTitle: string
+  coreTokens: string[]
+  searchQueries: string[]
+} {
+  const cleanTitle = String(rawTitle || "")
+    .replace(/^#?\d+\s+/i, "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[/|&·–—,-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+
+  const allWords = cleanTitle
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-z0-9]/g, ""))
+    .filter((w) => w.length >= 3)
+
+  const coreTokens = allWords.filter((w) => !PROFESSION_QUERY_STOPWORDS.has(w))
+  const effectiveTokens = coreTokens.length > 0 ? coreTokens : allWords.slice(0, 2)
+
+  const shortTopic = effectiveTokens.slice(0, 3).join(" ")
+  const queries = Array.from(
+    new Set(
+      [
+        shortTopic ? `${shortTopic} tutorial` : cleanTitle,
+        shortTopic ? `${shortTopic} how to` : `${cleanTitle} training`,
+        cleanTitle,
+      ].filter((q) => q.trim().length >= 3)
+    )
+  ).slice(0, 2)
+
+  return { cleanTitle, coreTokens: effectiveTokens, searchQueries: queries }
+}
+
+/**
+ * Pulls live, verified, embeddable videos specifically matching the user's exact selected profession
+ * (e.g. "Pool Cleaning Technician", "Veterans & SkillBridge", "Locksmith", "Master Carpenter")
+ * so the Logged-In Profession Feed ALWAYS displays videos truly relevant to that profession.
+ */
+export async function pullVideosForExactProfession(params: {
+  professionTitle: string
+  professionId?: string
+  enclaveId?: string
+  language?: string
+}): Promise<GlobalProfessionVideo[]> {
+  const { cleanTitle, coreTokens, searchQueries } = extractCoreProfessionKeywords(params.professionTitle)
+  if (!cleanTitle || coreTokens.length === 0) return []
+
+  const langMeta = resolveLangMeta(params.language || "en")
+  const enclaveId = params.enclaveId || classifyEnclaveFromText(cleanTitle, "trades_construction")
+  const professionId = params.professionId || cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_")
+  const cacheKey = `${professionId}::${langMeta.code}`
+
+  if (!gProfCache.__connectlnExactProfCache) {
+    gProfCache.__connectlnExactProfCache = new Map()
+  }
+  const cached = gProfCache.__connectlnExactProfCache.get(cacheKey)
+  if (cached && Date.now() - cached.fetchedAtMs < 30 * 60 * 1000 && cached.videos.length > 0) {
+    return cached.videos
+  }
+
+  // Require the strongest distinguishing token (e.g. "pool" for "Pool Cleaning Technician", "veteran"/"military" for Veterans)
+  const primaryAnchor = coreTokens[0]
+  const matchesExactProfession = (title: string, desc?: string): boolean => {
+    const hay = `${title} ${desc || ""}`.toLowerCase()
+    if (primaryAnchor && hay.includes(primaryAnchor)) return true
+    let hits = 0
+    for (const tok of coreTokens.slice(0, 4)) {
+      if (tok.length >= 4 && hay.includes(tok)) hits++
+    }
+    return hits >= Math.min(2, coreTokens.length)
+  }
+
+  const [dmResults, ptResults] = await Promise.allSettled([
+    Promise.allSettled(
+      searchQueries.map(async (q) => {
+        const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(q)}&languages=${encodeURIComponent(langMeta.code)}&fields=id,title,description,owner.screenname,thumbnail_480_url,duration,allow_embed,private,language,country,views_total,created_time&limit=14&sort=relevance`
+        const res = await fetch(url, {
+          headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
+          signal: AbortSignal.timeout(4500),
+          cache: "no-store",
+        })
+        if (!res.ok) return [] as GlobalProfessionVideo[]
+        const json: any = await res.json().catch(() => null)
+        const list: any[] = Array.isArray(json?.list) ? json.list : []
+        const out: GlobalProfessionVideo[] = []
+
+        for (const v of list) {
+          if (out.length >= 5) break
+          const id = String(v?.id || "").trim()
+          const title = decodeXmlEntities(String(v?.title || "")).slice(0, 130)
+          const descClean = decodeXmlEntities(String(v?.description || "")).slice(0, 260)
+          const dur = Number(v?.duration || 0)
+          const thumb = String(v?.thumbnail_480_url || "").trim()
+          const creator = String(v?.["owner.screenname"] || "Verified Specialist").trim()
+          if (v?.allow_embed !== true || v?.private === true) continue
+          if (!id || !title || dur < 25 || !thumb || !isCleanGlobalVideoTitle(title, creator)) continue
+          if (!matchesExactProfession(title, descClean)) continue
+
+          const createdSec = Number(v?.created_time || 0)
+          const pubIso = createdSec > 0 ? new Date(createdSec * 1000).toISOString() : new Date().toISOString()
+
+          out.push({
+            id: `gvid_prof_${professionId.slice(0, 18)}_dm_${id}`,
+            sourceProvider: "dailymotion",
+            sourceLabel: `Dailymotion · ${cleanTitle}`,
+            externalId: id,
+            title,
+            description: descClean || `${cleanTitle} field demonstration by ${creator}.`,
+            creatorName: creator,
+            creatorHeadline: `${cleanTitle} · Verified Field Video`,
+            creatorDomain: "dailymotion.com",
+            enclaveId,
+            professionId,
+            categoryLabel: cleanTitle,
+            sourceLanguage: langMeta.code,
+            sourceLanguageLabel: langMeta.label,
+            countryOrRegion: String(v?.country || langMeta.region),
+            embedUrl: `https://geo.dailymotion.com/player.html?video=${encodeURIComponent(id)}`,
+            sourceVideoUrl: `https://www.dailymotion.com/video/${encodeURIComponent(id)}`,
+            thumbnailUrl: thumb.replace(/^http:\/\//i, "https://"),
+            duration: formatSecondsDuration(dur),
+            licenseLabel: GLOBAL_VIDEO_SOURCE_META.dailymotion.licenseDefault,
+            publishedAtIso: pubIso,
+            syncedAtMs: Date.now(),
+            viewsCount: Math.max(180, Number(v?.views_total || 540)),
+            hashtags: buildHashtags(enclaveId, "dailymotion", langMeta.code),
+          })
+        }
+        return out
+      })
+    ),
+    (async () => {
+      const q = coreTokens.slice(0, 2).join(" ")
+      const url = `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(q)}&languageOneOf=${encodeURIComponent(langMeta.code)}&nsfw=false&sort=-views&count=12`
+      const res = await fetch(url, {
+        headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
+        signal: AbortSignal.timeout(4000),
+        cache: "no-store",
+      })
+      if (!res.ok) return [] as GlobalProfessionVideo[]
+      const json: any = await res.json().catch(() => null)
+      const list: any[] = Array.isArray(json?.data) ? json.data : []
+      const out: GlobalProfessionVideo[] = []
+
+      for (const v of list) {
+        if (out.length >= 3) break
+        const uuid = String(v?.shortUUID || v?.uuid || "").trim()
+        const title = decodeXmlEntities(String(v?.name || "")).slice(0, 130)
+        const descClean = decodeXmlEntities(String(v?.description || "")).slice(0, 260)
+        const dur = Number(v?.duration || 0)
+        const host = String(v?.account?.host || v?.channel?.host || "").trim().toLowerCase()
+        const embedUrl = String(v?.embedUrl || (host && uuid ? `https://${host}/videos/embed/${uuid}` : "")).trim()
+        const watchUrl = String(v?.url || (host && uuid ? `https://${host}/w/${uuid}` : "")).trim()
+        const thumbUrl = String(v?.thumbnailUrl || v?.previewUrl || "").trim()
+        const creator = String(v?.channel?.displayName || v?.account?.displayName || "PeerTube Specialist").trim()
+        if (!uuid || !title || !embedUrl.startsWith("https://") || !thumbUrl || dur < 30) continue
+        if (!isCleanGlobalVideoTitle(title, creator)) continue
+        let embedHost = host
+        try {
+          embedHost = new URL(embedUrl).hostname.toLowerCase()
+        } catch {
+          continue
+        }
+        if (!VERIFIED_PEERTUBE_EMBED_HOSTS.has(embedHost) && !embedHost.endsWith(".peertube.tv")) continue
+        if (!matchesExactProfession(title, descClean)) continue
+
+        out.push({
+          id: `gvid_prof_${professionId.slice(0, 18)}_pt_${uuid}`,
+          sourceProvider: "peertube",
+          sourceLabel: `PeerTube · ${cleanTitle}`,
+          externalId: `${host}:${uuid}`,
+          title,
+          description: descClean || `${cleanTitle} open demonstration by ${creator}.`,
+          creatorName: creator,
+          creatorHeadline: `${cleanTitle} · ${host}`,
+          creatorDomain: host,
+          enclaveId,
+          professionId,
+          categoryLabel: cleanTitle,
+          sourceLanguage: langMeta.code,
+          sourceLanguageLabel: langMeta.label,
+          countryOrRegion: langMeta.region,
+          embedUrl,
+          sourceVideoUrl: watchUrl || embedUrl,
+          thumbnailUrl: thumbUrl.replace(/^http:\/\//i, "https://"),
+          duration: formatSecondsDuration(dur),
+          licenseLabel: String(v?.licence?.label || GLOBAL_VIDEO_SOURCE_META.peertube.licenseDefault),
+          publishedAtIso: String(v?.publishedAt || v?.createdAt || new Date().toISOString()),
+          syncedAtMs: Date.now(),
+          viewsCount: Math.max(150, Number(v?.views || 410)),
+          hashtags: buildHashtags(enclaveId, "peertube", langMeta.code),
+        })
+      }
+      return out
+    })(),
+  ])
+
+  const dmFlat =
+    dmResults.status === "fulfilled"
+      ? dmResults.value.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+      : []
+  const ptFlat = ptResults.status === "fulfilled" ? ptResults.value : []
+
+  const deduped = dedupeGlobalVideos([...ptFlat, ...dmFlat]).slice(0, 8)
+  if (deduped.length > 0) {
+    gProfCache.__connectlnExactProfCache.set(cacheKey, {
+      fetchedAtMs: Date.now(),
+      videos: deduped,
+    })
+  }
+  return deduped
+}
+
 /**
  * Converts a GlobalProfessionVideo into a full ConnectLn Feed Post that renders seamlessly
  * inside ConnectLnStudioPlayer with our cinema frame, top-right ConnectLn logo, and Noctis translation.

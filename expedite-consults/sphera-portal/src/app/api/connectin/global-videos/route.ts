@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
   getOrPullGlobalProfessionVideos,
+  pullVideosForExactProfession,
   GLOBAL_MAJOR_LANGUAGES,
   GLOBAL_VIDEO_SOURCE_META,
   type GlobalVideoSourceProvider,
@@ -32,6 +33,28 @@ function parseCsvList(val: string | null): string[] | undefined {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
+    const professionQuery = (searchParams.get("professionQuery") || "").trim()
+    if (professionQuery) {
+      const professionId = (searchParams.get("professionId") || "").trim() || undefined
+      const enclaveId = (searchParams.get("enclave") || "").trim() || undefined
+      const lang = (searchParams.get("lang") || "en").trim()
+      const matchedVideos = await pullVideosForExactProfession({
+        professionTitle: professionQuery,
+        professionId,
+        enclaveId,
+        language: lang,
+      })
+      return NextResponse.json(
+        {
+          ok: true,
+          professionQuery,
+          videos: matchedVideos,
+          filteredCount: matchedVideos.length,
+        },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      )
+    }
+
     const force = searchParams.get("force") === "1"
     const langFilter = parseCsvList(searchParams.get("lang") || searchParams.get("languages"))
     const enclaveFilter = parseCsvList(searchParams.get("enclave") || searchParams.get("enclaves"))

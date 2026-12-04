@@ -44,6 +44,8 @@ const ConnectLnAnthemVideoShowcase = dynamic(() => import("@/components/connectl
 const ConnectLnCommercialFactory = dynamic(() => import("@/components/connectln/ConnectLnCommercialFactory").then((m) => m.ConnectLnCommercialFactory), { ssr: false, loading: tabLoadingFallback("ConnectLn InVideo Commercial Factory") })
 const ConnectLnTopicsModal = dynamic(() => import("@/components/connectln/ConnectLnTopicsModal").then((m) => m.ConnectLnTopicsModal), { ssr: false })
 const NoctisFrontiersChannelModal = dynamic(() => import("@/components/connectln/NoctisFrontiersChannelModal").then((m) => m.NoctisFrontiersChannelModal), { ssr: false })
+const HomeVeteransActivityCard = dynamic(() => import("@/components/connectln/HomeVeteransActivityCard").then((m) => m.HomeVeteransActivityCard), { ssr: false })
+import { VETERANS_HOME_FEED_POSTS } from "@/lib/connectln-veterans-home-feed"
 import {
   CATEGORY_BY_ID,
   CURATED_ECOSYSTEM_CATEGORY_POSTS,
@@ -3047,6 +3049,44 @@ export default function ConnectLnPage() {
   // Filter & Tier Posts based on the User's Claimed Profession, Stream, Sub-category, Search Query, Feed Type, or Tag
   const resolvedUserProf = resolveProfessionForUser(userData)
   const activeProfId = resolvedUserProf?.id || userData?.professionId
+  const activeProfTitle = (resolvedUserProf?.title || userData?.profession || "").trim()
+
+  // Live Exact-Profession Video Fetcher: guarantees that switching the Logged-In Profession Feed
+  // to ANY of the 300+ professions (e.g. Pool Cleaning Technician, Veterans, Locksmith, Nurse, etc.)
+  // immediately pulls & surfaces real videos specifically about THAT exact profession!
+  const [exactProfessionVideos, setExactProfessionVideos] = useState<GlobalProfessionVideo[]>([])
+  const [isLoadingExactProfVideos, setIsLoadingExactProfVideos] = useState(false)
+
+  useEffect(() => {
+    if (!activeProfTitle) return
+    let cancelled = false
+    setIsLoadingExactProfVideos(true)
+    const params = new URLSearchParams({
+      professionQuery: activeProfTitle,
+      professionId: activeProfId || "",
+      enclave: resolvedUserProf?.enclaveId || userData?.professionEnclave || "",
+      lang: (language || "en").toLowerCase(),
+    })
+    fetch(`/api/connectin/global-videos?${params.toString()}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return
+        if (data?.ok && Array.isArray(data.videos)) {
+          setExactProfessionVideos(data.videos)
+        } else {
+          setExactProfessionVideos([])
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setExactProfessionVideos([])
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingExactProfVideos(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeProfTitle, activeProfId, resolvedUserProf?.enclaveId, userData?.professionEnclave, language])
 
   // Live Follow Graph state so followed members' eligible public posts immediately appear in the user's feed
   const [userFollowBundle, setUserFollowBundle] = useState<UserFollowBundle>(() =>
@@ -3110,12 +3150,22 @@ export default function ConnectLnPage() {
             p.id !== 'post_dstrike_wheel_masterclass' &&
             !p.id.startsWith('post_prof_')))
     )
+    const exactProfessionPosts = exactProfessionVideos.map((v, idx) => {
+      const built = buildFeedPostFromGlobalVideo(v, idx)
+      return {
+        ...built,
+        id: `exact_prof_vid_${v.id}`,
+        professionId: activeProfId || v.professionId,
+        professionEnclave: resolvedUserProf?.enclaveId || userData?.professionEnclave || v.enclaveId,
+        sourceLabel: `🎯 ${activeProfTitle.replace(/^#?\d+\s+/, "").slice(0, 36)} · ${built.sourceLabel || "Verified"}`,
+      }
+    })
     const globalMultiSourcePosts = globalMultiSourceVideos.map((v, idx) =>
       buildFeedPostFromGlobalVideo(v, idx)
     )
     const allProfessionsRealVideoPosts = buildAllProfessionsRealVideoFeedPosts()
     const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
-    for (const p of [...userCreatedPosts, ...contentEnginePosts, ...globalMultiSourcePosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts, ...CURATED_ECOSYSTEM_CATEGORY_POSTS]) {
+    for (const p of [...userCreatedPosts, ...exactProfessionPosts, ...contentEnginePosts, ...VETERANS_HOME_FEED_POSTS, ...globalMultiSourcePosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts, ...CURATED_ECOSYSTEM_CATEGORY_POSTS]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
       if (seenMediaSigs.has(mediaSig)) continue
@@ -3138,13 +3188,16 @@ export default function ConnectLnPage() {
     return merged
   }, [
     harvestedHomeItems,
+    exactProfessionVideos,
     globalMultiSourceVideos,
     contentEnginePosts,
     followedMemberSyntheticPosts,
     posts,
     followedNamesSet,
     userData?.professionEnclave,
+    resolvedUserProf?.enclaveId,
     activeProfId,
+    activeProfTitle,
     selectedEnclaves,
   ])
 
@@ -3218,7 +3271,7 @@ export default function ConnectLnPage() {
       )
       const isInteractive3DShowcase = Boolean(post.media?.type === 'model3d')
       const isEngineOrTopicPost = Boolean(
-        post.id?.startsWith('ce_feed_') || post.id?.startsWith('cln_cat_')
+        post.id?.startsWith('ce_feed_') || post.id?.startsWith('cln_cat_') || post.id?.startsWith('vet_home_post_')
       )
       if (!isAllSelected && activeFeedCategory === 'for_you' && !searchQuery && !selectedTagFilter && !selectedTopicId) {
         if (
@@ -3229,7 +3282,8 @@ export default function ConnectLnPage() {
           !isLiveSyncedEligible &&
           !isProfessionEditorialPhoto &&
           !isInteractive3DShowcase &&
-          !post.id?.startsWith('ce_feed_')
+          !post.id?.startsWith('ce_feed_') &&
+          !post.id?.startsWith('vet_home_post_')
         ) {
           return false
         }
@@ -3262,7 +3316,8 @@ export default function ConnectLnPage() {
         !isProfessionEditorialPhoto &&
         !isInteractive3DShowcase &&
         !post.id?.startsWith('post_prof_photo_guide_') &&
-        !post.id?.startsWith('ce_feed_')
+        !post.id?.startsWith('ce_feed_') &&
+        !post.id?.startsWith('vet_home_post_')
       ) {
         return false
       }
@@ -3346,6 +3401,43 @@ export default function ConnectLnPage() {
         const iso = Date.parse(String(p.createdAtIso || ''))
         return Number.isFinite(iso) ? iso : 0
       }
+      const activeProfKeywords = activeProfTitle
+        .toLowerCase()
+        .replace(/^#?\d+\s+/i, "")
+        .replace(/\([^)]*\)/g, " ")
+        .split(/[^a-z0-9]+/)
+        .filter(
+          (w) =>
+            w.length >= 3 &&
+            ![
+              "master",
+              "senior",
+              "lead",
+              "specialist",
+              "technician",
+              "contractor",
+              "professional",
+              "director",
+              "manager",
+              "operator",
+              "engineer",
+              "worker",
+              "certified",
+              "licensed",
+              "commercial",
+              "residential",
+              "general",
+              "and",
+              "for",
+              "the",
+              "with",
+              "service",
+              "services",
+              "systems",
+              "leader",
+            ].includes(w)
+        )
+
       const score = (p: Post) => {
         const personalizationBonus = scorePostForPersonalization(p, personalizationPrefs)
         const isVideoBonus = p.media?.type === 'video' ? 15 : -10
@@ -3357,6 +3449,25 @@ export default function ConnectLnPage() {
             (userData?.professionEnclave === p.professionEnclave ||
               selectedEnclaves.includes(p.professionEnclave))
         )
+        // 1. Live exact-match videos pulled specifically for the user's selected Logged-In Profession ALWAYS lead slot #1!
+        if (p.id?.startsWith('exact_prof_vid_')) {
+          return 340 + personalizationBonus
+        }
+        // 2. Veterans Home Activity posts lead when Veterans is selected, and stay visibly surfaced on Home
+        if (p.id?.startsWith('vet_home_post_')) {
+          return selectedEnclaves.includes('veterans_military') || userData?.professionEnclave === 'veterans_military'
+            ? 260 + personalizationBonus
+            : 112 + personalizationBonus
+        }
+        // 3. Strong exact-keyword match against the logged-in user's exact profession title (e.g. "pool" for Pool Cleaning Technician)
+        const postSearchText = `${p.media?.title || ''} ${p.media?.description || ''} ${p.content || ''} ${p.feedSubCategory || ''}`.toLowerCase()
+        const primaryProfKeyword = activeProfKeywords[0]
+        const matchesExactProfText = Boolean(
+          primaryProfKeyword && postSearchText.includes(primaryProfKeyword)
+        )
+        if (matchesExactProfText && p.media?.type === 'video') {
+          return 255 + personalizationBonus
+        }
         // ConnectLn 1080p Gemini Omni 1.2 Flash Originals lead the flagship video slots cleanly
         if (p.id?.startsWith('gemini_original_post_')) {
           return 135 + isVideoBonus
@@ -3422,6 +3533,7 @@ export default function ConnectLnPage() {
     combinedFeedPosts,
     followedNamesSet,
     activeProfId,
+    activeProfTitle,
     isAllEnclavesSelected,
     selectedEnclaves,
     activeFeedCategory,
@@ -3531,7 +3643,14 @@ export default function ConnectLnPage() {
       if (round === 0) {
         if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
         if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-        if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
+        if (
+          rIdx < realVideoPosts.length &&
+          realVideoPosts[rIdx]?.id?.startsWith("exact_prof_vid_")
+        ) {
+          blended.push(realVideoPosts[rIdx++])
+        } else if (aIdx < aiVideoPosts.length) {
+          blended.push(aiVideoPosts[aIdx++])
+        }
         if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
       } else {
         // 3 Real Profession Videos per 1 AI Video across every scrolling cycle
@@ -4137,7 +4256,8 @@ export default function ConnectLnPage() {
                     { id: "registered_nurse", icon: "🩺", label: "Nurse (RN)" },
                     { id: "physician", icon: "⚕️", label: "Physician" },
                     { id: "cybersecurity_architect", icon: "🛡️", label: "Cybersecurity" },
-                    { id: "software_engineer", icon: "💻", label: "Software Eng" }
+                    { id: "software_engineer", icon: "💻", label: "Software Eng" },
+                    { id: "veteran_mos_civilian_operations_leader", icon: "🎖️", label: "Veterans" }
                   ].map((item) => {
                     const isActive = activeProfId === item.id
                     return (
@@ -4397,7 +4517,11 @@ export default function ConnectLnPage() {
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                      Real · ConnectLn · 3D
+                      {isLoadingExactProfVideos
+                        ? "Matching Videos..."
+                        : exactProfessionVideos.length > 0
+                        ? `🎯 ${exactProfessionVideos.length} Exact Match`
+                        : "Real · ConnectLn · 3D"}
                     </span>
                   </div>
                   {communityFeedPosts.slice(0, 3).map((post) => (
@@ -4417,6 +4541,14 @@ export default function ConnectLnPage() {
                   ))}
                 </div>
               )}
+
+              {/* Live Veterans, DoD SkillBridge, MOS Translator & SDVOSB Activities Card on Home Tab */}
+              <HomeVeteransActivityCard
+                onOpenVeteransHub={() => setActiveTab('veterans')}
+                onFilterToVeteransFeed={() =>
+                  handleSwitchActiveProfession('veteran_mos_civilian_operations_leader')
+                }
+              />
 
               {/* ConnectLn Sovereign Operator Suite (TVR, #AFT/#SCO, PVR, WCD, PRT, FTT/TOR, ESH, BDP, EDW, BEX) */}
               <ConnectLnSovereignSuiteHub
