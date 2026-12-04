@@ -33,6 +33,11 @@ import {
   dispatchNoctisLanguageCommand
 } from "./NoctisVideoInterpreterPopup"
 import { CveIntelStreamBanner } from "./CveIntelStreamModal"
+import {
+  getRecommendedEnginesForEnclave,
+  NOCTIS_FRONTIER_WEB_URL,
+  type NoctisLiveTelemetryItem,
+} from "@/lib/noctis-frontiers-bridge"
 
 interface RightSidebarNewsProps {
   news: NewsItem[]
@@ -44,6 +49,10 @@ interface RightSidebarNewsProps {
   onNavigateTab?: (tab: string) => void
   onOpenNetworkSubTab?: (subTab: 'followers' | 'following' | 'connections') => void
   onOpenAIAssistant?: (initialQuery?: string) => void
+  onOpenNoctisFrontiers?: (opts?: {
+    tab?: 'all' | 'cyber' | 'crypto' | 'epistemic' | 'governance' | 'frontiers' | 'telemetry'
+    engineId?: string
+  }) => void
   onSelectMember?: (member: any) => void
 }
 
@@ -57,6 +66,7 @@ export function RightSidebarNews({
   onNavigateTab,
   onOpenNetworkSubTab,
   onOpenAIAssistant,
+  onOpenNoctisFrontiers,
   onSelectMember
 }: RightSidebarNewsProps) {
   const [showAllNews, setShowAllNews] = useState(false)
@@ -64,8 +74,31 @@ export function RightSidebarNews({
   const [noctisAudioToast, setNoctisAudioToast] = useState<string | null>(null)
   const [followTick, setFollowTick] = useState(0)
   const [followFeedback, setFollowFeedback] = useState<string | null>(null)
+  const [topFrontierDispatch, setTopFrontierDispatch] = useState<NoctisLiveTelemetryItem | null>(null)
   const { t, setLanguage } = useLanguage()
   const displayedNews = showAllNews ? news : news.slice(0, 3)
+
+  useEffect(() => {
+    let cancelled = false
+    const q = currentUser?.professionEnclave
+      ? `?enclave=${encodeURIComponent(currentUser.professionEnclave)}`
+      : ""
+    fetch(`/api/connectin/noctis-frontiers${q}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok || !Array.isArray(data.liveTelemetry) || data.liveTelemetry.length === 0) return
+        setTopFrontierDispatch(data.liveTelemetry[0])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [currentUser?.professionEnclave])
+
+  const recommendedFrontierEngines = React.useMemo(
+    () => getRecommendedEnginesForEnclave(currentUser?.professionEnclave),
+    [currentUser?.professionEnclave]
+  )
 
   const handleSidebarAskNoctis = (rawText: string) => {
     const trimmed = rawText.trim()
@@ -199,6 +232,90 @@ export function RightSidebarNews({
               {chip.label}
             </button>
           ))}
+        </div>
+      </div>
+
+      {/* NOCTIS FRONTIERS & SOVEREIGN CAPABILITY MATRIX CHANNEL (dstrike.app/noctis -> ConnectLn) */}
+      <div
+        data-testid="noctis-frontiers-sidebar-card"
+        className="rounded-xl border border-emerald-500/35 bg-gradient-to-br from-[#061813] via-[#09211a] to-[#05120e] p-3.5 text-emerald-50 shadow-sm space-y-2.5"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <h3 className="text-[13.5px] font-extrabold tracking-tight text-white">
+                Noctis Frontiers
+              </h3>
+              <span className="rounded-full bg-amber-400/15 border border-amber-400/40 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
+                18 Engines
+              </span>
+            </div>
+            <p className="text-[11px] text-emerald-200/75 mt-0.5">
+              Sovereign defense, PQC, clinical, SCADA &amp; engineering intel channeled live.
+            </p>
+          </div>
+          <a
+            href={NOCTIS_FRONTIER_WEB_URL}
+            target="_blank"
+            rel="noreferrer"
+            title="Open Full Noctis Desk on dstrike.app/noctis"
+            className="rounded-md p-1 text-amber-300/85 hover:text-amber-200 hover:bg-white/10 shrink-0"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+
+        {topFrontierDispatch && (
+          <button
+            type="button"
+            onClick={() => onOpenNoctisFrontiers?.({ tab: "telemetry" })}
+            className="w-full text-left rounded-lg border border-emerald-500/25 bg-black/30 hover:bg-black/45 px-2.5 py-2 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-1.5 text-[9.5px] font-bold uppercase tracking-wider">
+              <span className="text-amber-300">{topFrontierDispatch.source}</span>
+              <span className="text-emerald-300/80 font-mono">{topFrontierDispatch.dateLabel}</span>
+            </div>
+            <p className="text-[11px] font-semibold text-white line-clamp-2 mt-0.5 leading-snug">
+              {topFrontierDispatch.title}
+            </p>
+          </button>
+        )}
+
+        <div className="grid grid-cols-2 gap-1.5">
+          {recommendedFrontierEngines.slice(0, 4).map((eng) => (
+            <button
+              key={eng.id}
+              type="button"
+              onClick={() => onOpenNoctisFrontiers?.({ tab: eng.category, engineId: eng.id })}
+              className="text-left rounded-lg border border-emerald-500/20 bg-white/[0.04] hover:bg-emerald-500/15 hover:border-amber-400/45 px-2 py-1.5 transition-colors cursor-pointer"
+            >
+              <span className="block font-mono text-[9px] text-amber-300/90 truncate">
+                {eng.badge}
+              </span>
+              <span className="block text-[11px] font-bold text-white truncate mt-0.5">
+                {eng.name}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5 pt-0.5">
+          <button
+            type="button"
+            data-testid="open-noctis-frontiers-btn"
+            onClick={() => onOpenNoctisFrontiers?.({ tab: "all" })}
+            className="flex-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 py-1.5 px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer text-center"
+          >
+            Open Matrix (18)
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenNoctisFrontiers?.({ tab: "frontiers" })}
+            className="rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 py-1.5 px-2.5 text-[11px] font-bold transition-colors cursor-pointer"
+          >
+            🚀 68 Studios
+          </button>
         </div>
       </div>
 

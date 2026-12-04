@@ -43,6 +43,7 @@ const ConnectLnMepSwarmStudio = dynamic(() => import("@/components/connectln/Con
 const ConnectLnAnthemVideoShowcase = dynamic(() => import("@/components/connectln/ConnectLnAnthemVideoShowcase").then((m) => m.ConnectLnAnthemVideoShowcase), { ssr: false })
 const ConnectLnCommercialFactory = dynamic(() => import("@/components/connectln/ConnectLnCommercialFactory").then((m) => m.ConnectLnCommercialFactory), { ssr: false, loading: tabLoadingFallback("ConnectLn InVideo Commercial Factory") })
 const ConnectLnTopicsModal = dynamic(() => import("@/components/connectln/ConnectLnTopicsModal").then((m) => m.ConnectLnTopicsModal), { ssr: false })
+const NoctisFrontiersChannelModal = dynamic(() => import("@/components/connectln/NoctisFrontiersChannelModal").then((m) => m.NoctisFrontiersChannelModal), { ssr: false })
 import {
   CATEGORY_BY_ID,
   CURATED_ECOSYSTEM_CATEGORY_POSTS,
@@ -619,6 +620,11 @@ export default function ConnectLnPage() {
   const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null)
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null)
   const [showTopicsModal, setShowTopicsModal] = useState(false)
+  const [noctisFrontiersModal, setNoctisFrontiersModal] = useState<{
+    open: boolean
+    tab: "all" | "cyber" | "crypto" | "epistemic" | "governance" | "frontiers" | "telemetry"
+    engineId?: string
+  }>({ open: false, tab: "all" })
   const [personalizationPrefs, setPersonalizationPrefs] = useState<ConnectLnPersonalizationPrefs>(() =>
     loadPersonalizationPrefs()
   )
@@ -4243,6 +4249,16 @@ export default function ConnectLnPage() {
                       <Globe className={`h-3 w-3 ${isPullingGlobalVideos ? "animate-spin" : ""}`} />
                       <span>{isPullingGlobalVideos ? "Pulling Global..." : "Pull Global Videos"}</span>
                     </button>
+                    <button
+                      type="button"
+                      data-testid="home-open-noctis-frontiers-btn"
+                      onClick={() => setNoctisFrontiersModal({ open: true, tab: "all" })}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-950 hover:bg-emerald-900 px-3 py-1 text-xs font-bold text-amber-300 transition-colors cursor-pointer"
+                      title="Open Noctis Frontiers & 18 Sovereign Capability Matrix Engines channeled from dstrike.app/noctis"
+                    >
+                      <Sparkles className="h-3 w-3 text-amber-300" />
+                      <span>Noctis Frontiers (18)</span>
+                    </button>
                     <span className="text-[11px] text-[#666666] dark:text-zinc-400">
                       {globalPullNote || lastFeedVideoSyncNote}
                     </span>
@@ -5202,6 +5218,13 @@ export default function ConnectLnPage() {
                   if (query) setSearchQuery(query)
                   setIsAIAssistantOpen(true)
                 }}
+                onOpenNoctisFrontiers={(opts) => {
+                  setNoctisFrontiersModal({
+                    open: true,
+                    tab: opts?.tab || "all",
+                    engineId: opts?.engineId,
+                  })
+                }}
               />
             </div>
           </div>
@@ -5876,6 +5899,25 @@ export default function ConnectLnPage() {
             savePersonalizationPrefs(next)
           }}
           onNavigateTab={(tab) => setActiveTab(tab as any)}
+        />
+      )}
+
+      {/* Noctis Frontiers & 18 Sovereign Engines Live Channel Modal (dstrike.app/noctis -> ConnectLn) */}
+      {noctisFrontiersModal.open && (
+        <NoctisFrontiersChannelModal
+          open={noctisFrontiersModal.open}
+          onClose={() => setNoctisFrontiersModal((prev) => ({ ...prev, open: false, engineId: undefined }))}
+          currentUser={userData}
+          initialTab={noctisFrontiersModal.tab}
+          initialEngineId={noctisFrontiersModal.engineId}
+          onPublishBriefingPost={(newPost) => {
+            setPosts((prev) => {
+              const next = [newPost, ...prev]
+              saveStoredPosts(next)
+              return next
+            })
+            setVisibleMyPostsCount((prev) => Math.max(prev, 6))
+          }}
         />
       )}
 
