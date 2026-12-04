@@ -53,6 +53,7 @@ interface ConnectLnGroupCallConfigModalProps {
 }
 
 const GROUP_CALL_PREFS_STORAGE_KEY = "connectln_group_call_config_v1"
+const MAX_GROUP_PARTICIPANTS = 200
 
 interface SavedGroupPrefs {
   mode: "audio" | "video"
@@ -223,6 +224,9 @@ export function ConnectLnGroupCallConfigModal({
       if (prev.some((p) => p.key === k)) {
         return prev.filter((p) => p.key !== k)
       }
+      if (prev.length >= MAX_GROUP_PARTICIPANTS) {
+        return prev
+      }
       return [
         ...prev,
         {
@@ -237,6 +241,28 @@ export function ConnectLnGroupCallConfigModal({
     })
   }
 
+  const handleSelectAllMatching = () => {
+    setSelectedInvitees((prev) => {
+      const existingKeys = new Set(prev.map((p) => p.key))
+      const next = [...prev]
+      for (const m of rankedMembers) {
+        if (next.length >= MAX_GROUP_PARTICIPANTS) break
+        const k = makeKey(m)
+        if (existingKeys.has(k)) continue
+        existingKeys.add(k)
+        next.push({
+          key: k,
+          name: m.name,
+          phone: m.phone,
+          prettyPhone: m.prettyPhone,
+          email: m.email,
+          avatar: m.avatar,
+        })
+      }
+      return next
+    })
+  }
+
   const handleAddExternalPhone = () => {
     const clean = externalPhone.trim()
     if (!clean || !looksLikeClientPhone(clean)) return
@@ -247,9 +273,10 @@ export function ConnectLnGroupCallConfigModal({
       phone: clean,
       prettyPhone: pretty,
     }
-    setSelectedInvitees((prev) =>
-      prev.some((p) => p.phone === clean) ? prev : [...prev, item]
-    )
+    setSelectedInvitees((prev) => {
+      if (prev.length >= MAX_GROUP_PARTICIPANTS) return prev
+      return prev.some((p) => p.phone === clean) ? prev : [...prev, item]
+    })
     setExternalPhone("")
   }
 
@@ -349,12 +376,12 @@ export function ConnectLnGroupCallConfigModal({
                 </div>
                 <p className="text-[11px] text-[#57534E] mt-0.5">
                   {transportInfo
-                    ? `${transportInfo.stunCount} STUN · ${transportInfo.turnCount} TURN relays active · ${
+                    ? `${transportInfo.stunCount} STUN · ${transportInfo.turnCount} TURN relays active · Up to ${MAX_GROUP_PARTICIPANTS} participants (${
                         transportInfo.sfuConfigured
-                          ? "SFU scaled for large rooms"
-                          : "2–4 HD video streams on Mesh (unlimited voice/screenshare)"
-                      }`
-                    : "Connecting to signaling & NAT traversal directory..."}
+                          ? "LiveKit SFU HD Multi-Party"
+                          : "Paginated Gallery + Voice/Screenshare"
+                      })`
+                    : `Connecting to signaling directory · Up to ${MAX_GROUP_PARTICIPANTS} participants...`}
                 </p>
               </div>
             </div>
@@ -408,26 +435,38 @@ export function ConnectLnGroupCallConfigModal({
             </div>
           </div>
 
-          {/* 3. Pre-Select Participants from Registered Directory */}
+          {/* 3. Pre-Select Participants from Registered Directory (Up to 200) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5E3119]">
-                Select Group Participants ({selectedInvitees.length} selected)
+                Select Group Participants ({selectedInvitees.length} / {MAX_GROUP_PARTICIPANTS} selected)
               </span>
-              {selectedInvitees.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedInvitees([])}
-                  className="text-[11px] font-bold text-[#7C4225] hover:underline cursor-pointer"
-                >
-                  Clear all
-                </button>
-              )}
+              <div className="flex items-center gap-3">
+                {rankedMembers.length > 0 && selectedInvitees.length < MAX_GROUP_PARTICIPANTS && (
+                  <button
+                    type="button"
+                    data-testid="group-config-select-all-btn"
+                    onClick={handleSelectAllMatching}
+                    className="text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+                  >
+                    Select all ({Math.min(rankedMembers.length, MAX_GROUP_PARTICIPANTS)})
+                  </button>
+                )}
+                {selectedInvitees.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInvitees([])}
+                    className="text-[11px] font-bold text-[#7C4225] hover:underline cursor-pointer"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
             </div>
 
             {selectedInvitees.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {selectedInvitees.map((sel) => (
+              <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+                {selectedInvitees.slice(0, 18).map((sel) => (
                   <span
                     key={sel.key}
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#7C4225] text-[#FBF8F3] px-2.5 py-1 text-[11px] font-bold"
@@ -445,6 +484,11 @@ export function ConnectLnGroupCallConfigModal({
                     </button>
                   </span>
                 ))}
+                {selectedInvitees.length > 18 && (
+                  <span className="inline-flex items-center rounded-full bg-[#EFE8DA] border border-[#D0C4AE] text-[#5E3119] px-2.5 py-1 text-[11px] font-extrabold">
+                    +{selectedInvitees.length - 18} more selected
+                  </span>
+                )}
               </div>
             )}
 
@@ -490,7 +534,7 @@ export function ConnectLnGroupCallConfigModal({
                   No matching registered members found. Add a phone number above or copy the group link.
                 </div>
               ) : (
-                rankedMembers.slice(0, 25).map((member) => {
+                rankedMembers.slice(0, MAX_GROUP_PARTICIPANTS).map((member) => {
                   const k = makeKey(member)
                   const isSelected = selectedInvitees.some((p) => p.key === k)
                   const avatarUrl =

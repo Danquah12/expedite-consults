@@ -194,9 +194,9 @@ export async function POST(req: NextRequest) {
         ? req.nextUrl.origin
         : "https://conectln.com"
 
-    // ATOMIC BATCH GROUP ADD (for 2..50 pre-selected or multi-checked group call invitees)
+    // ATOMIC BATCH GROUP ADD (for 2..200 pre-selected or multi-checked group call invitees)
     if (action === "add_batch" && Array.isArray(body?.invitees) && body.invitees.length > 0) {
-      const rawInvitees: RawInviteeInput[] = body.invitees.slice(0, 50)
+      const rawInvitees: RawInviteeInput[] = body.invitees.slice(0, 200)
       // Refresh directory cache ONCE up front (with bounded timeout so slow KV never blocks call launch)
       await withTimeout(refreshWhatsAppDirectoryCache(false), 3000, null)
 
@@ -215,18 +215,23 @@ export async function POST(req: NextRequest) {
       )
 
       const nowMs = Date.now()
+      const isLargeGroup = resolvedList.length > 40
       const rosterPayload = resolvedList.map((r) => ({
         id: r.inviteeId,
         name: r.recipientName,
         phone: r.recipientPhone || undefined,
         email: r.recipientEmail || undefined,
-        avatar: r.recipientAvatar || undefined,
+        // Keep large 40..200 member roster docs ultra-compact by omitting inline data: URIs
+        avatar:
+          r.recipientAvatar && (!isLargeGroup || !r.recipientAvatar.startsWith("data:"))
+            ? r.recipientAvatar.slice(0, 512)
+            : undefined,
         status: "invited" as const,
         callSid: "",
         updated_at_ms: nowMs,
       }))
 
-      // 1. Atomic single write of ALL invitees into the shared call store (zero Firebase KV race!)
+      // 1. Atomic single write of ALL invitees (up to 200) into the shared call store (zero Firebase KV race!)
       const first = resolvedList[0]
       await withTimeout(
         fetch(`${origin}/api/v1/calls`, {
@@ -255,67 +260,83 @@ export async function POST(req: NextRequest) {
         null
       )
 
-      // 2. Ring ALL invitees in parallel with a 3.5s response budget so the UI never times out
-      const ringOutcomes = await Promise.all(
-        resolvedList.map(async (r) => {
-          const [pushRes, ringCellData] = await Promise.all([
-            r.effectiveMember
-              ? withTimeout(
-                  sendIncomingCallWebPush({
-                    member: r.effectiveMember,
-                    callId,
-                    callMode,
-                    callerName,
-                    callerPhone,
-                    callerAvatar,
-                    joinUrl: r.joinUrl,
-                  }),
-                  3500,
-                  { deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }
-                )
-              : Promise.resolve({ deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }),
-            withTimeout(
-              fetch(`${origin}/api/connectin/voice/ring-cell`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  toPhone: r.recipientPhone || undefined,
-                  targetName: r.recipientName,
-                  targetEmail: r.recipientEmail || undefined,
-                  callerName,
-                  callerEmail: callerEmail || undefined,
-                  callMode,
-                  joinUrl: r.joinUrl,
-                }),
-              })
-                .then((res) => res.json())
-                .catch(() => null),
-              3500,
-              null
-            ),
-          ])
-          return {
-            ok: true,
-            isRegisteredOnConnectLn: r.effectiveRegistered,
-            pushDeliveredCount: pushRes.deliveredCount,
-            mobilePushDeliveredCount: pushRes.mobileDeliveredCount,
-            pushAttemptedCount: pushRes.attemptedCount,
-            emailAlertSent: Boolean(ringCellData?.emailSent),
-            joinUrl: r.joinUrl,
-            whatsappShareUrl: r.whatsappShareUrl,
-            nativeSmsHref: r.nativeSmsHref,
-            nativeTelHref: r.nativeTelHref,
-            recipient: {
-              id: r.inviteeId,
-              name: r.recipientName,
-              phone: r.recipientPhone,
-              prettyPhone: r.recipientPhone ? formatPrettyPhoneDisplay(r.recipientPhone) : "",
-              email: r.recipientEmail,
-              avatar: r.recipientAvatar,
-            },
-          }
-        })
-      )
+      // 2. Ring ALL invitees in bounded chunks of 20 within a 3.5s total budget so 200-person launches stay fast
+      const ringDeadlineMs = Date.now() + 3500
+      const ringOutcomes: any[] = []
+      const CHUNK_SIZE = 20
+      for (let offset = 0; offset < resolvedList.length; offset += CHUNK_SIZE) {
+        const chunk = resolvedList.slice(offset, offset + CHUNK_SIZE)
+        const remainingMs = Math.max(250, ringDeadlineMs - Date.now())
+        const chunkResults = await Promise.all(
+          chunk.map(async (r) => {
+            const hasPushSubs = Boolean(
+              r.effectiveMember &&
+                ((r.effectiveMember.pushSubscriptions?.length || 0) > 0 ||
+                  (r.effectiveMember.fcmTokens?.length || 0) > 0)
+            )
+            const shouldEmailRing = Boolean(r.recipientEmail) && remainingMs > 400
+            const [pushRes, ringCellData] = await Promise.all([
+              r.effectiveMember && hasPushSubs && remainingMs > 300
+                ? withTimeout(
+                    sendIncomingCallWebPush({
+                      member: r.effectiveMember,
+                      callId,
+                      callMode,
+                      callerName,
+                      callerPhone,
+                      callerAvatar,
+                      joinUrl: r.joinUrl,
+                    }),
+                    Math.min(2500, remainingMs),
+                    { deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }
+                  )
+                : Promise.resolve({ deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }),
+              shouldEmailRing
+                ? withTimeout(
+                    fetch(`${origin}/api/connectin/voice/ring-cell`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        toPhone: r.recipientPhone || undefined,
+                        targetName: r.recipientName,
+                        targetEmail: r.recipientEmail || undefined,
+                        callerName,
+                        callerEmail: callerEmail || undefined,
+                        callMode,
+                        joinUrl: r.joinUrl,
+                      }),
+                    })
+                      .then((res) => res.json())
+                      .catch(() => null),
+                    Math.min(2500, remainingMs),
+                    null
+                  )
+                : Promise.resolve(null),
+            ])
+            return {
+              ok: true,
+              isRegisteredOnConnectLn: r.effectiveRegistered,
+              pushDeliveredCount: pushRes.deliveredCount,
+              mobilePushDeliveredCount: pushRes.mobileDeliveredCount,
+              pushAttemptedCount: pushRes.attemptedCount,
+              emailAlertSent: Boolean(ringCellData?.emailSent),
+              joinUrl: r.joinUrl,
+              whatsappShareUrl: r.whatsappShareUrl,
+              nativeSmsHref: r.nativeSmsHref,
+              nativeTelHref: r.nativeTelHref,
+              recipient: {
+                id: r.inviteeId,
+                name: r.recipientName,
+                phone: r.recipientPhone,
+                prettyPhone: r.recipientPhone ? formatPrettyPhoneDisplay(r.recipientPhone) : "",
+                email: r.recipientEmail,
+                avatar: r.recipientAvatar,
+              },
+            }
+          })
+        )
+        ringOutcomes.push(...chunkResults)
+      }
 
       return NextResponse.json({
         ok: true,

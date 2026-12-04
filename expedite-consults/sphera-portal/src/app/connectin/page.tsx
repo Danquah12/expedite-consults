@@ -156,6 +156,7 @@ import {
 } from "@/lib/connectin-profession-feed"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
 import { buildGeminiOriginalFeedPosts, resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
+import { buildAllProfessionsRealVideoFeedPosts } from "@/lib/connectln-real-profession-feed"
 import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
 import {
   loadStoredHarvestedItems,
@@ -2947,7 +2948,7 @@ export default function ConnectLnPage() {
         : i.enclaveId === activeEnclavePref
     )
     const liveHarvestedPosts = enclaveMatchedHarvest
-      .slice(0, 6)
+      .slice(0, 24)
       .map((item) => buildFeedPostFromHarvestedItem(item))
     const userCreatedPosts = posts.filter(
       (p) =>
@@ -2962,8 +2963,9 @@ export default function ConnectLnPage() {
             p.id !== 'post_dstrike_wheel_masterclass' &&
             !p.id.startsWith('post_prof_')))
     )
+    const allProfessionsRealVideoPosts = buildAllProfessionsRealVideoFeedPosts()
     const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
-    for (const p of [...userCreatedPosts, ...geminiOriginalPosts, ...posts, ...followedMemberSyntheticPosts, ...liveHarvestedPosts]) {
+    for (const p of [...userCreatedPosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
       if (seenMediaSigs.has(mediaSig)) continue
@@ -3304,9 +3306,10 @@ export default function ConnectLnPage() {
     )
     const photosAndStandard = [...editorialPhotos, ...standardPosts]
 
-    // True 4-bucket mixed cadence across the ENTIRE Home feed:
-    // Top 3 featured: Real Video #1 -> AI Film #1 -> Interactive 3D #1
-    // Scrolling stream: Real Video -> AI Film -> Interactive 3D -> Field Photo/Post -> AI Film -> Real Video -> Interactive 3D -> ...
+    // Real-Video-First mixed cadence across the ENTIRE Home feed (3 Real Profession Videos : 1 AI Video):
+    // Top 3 featured: Real Profession Video #1 -> Real Profession Video #2 -> AI Film #1 (or Real #3)
+    // Scrolling stream: Real Video -> Real Video -> Interactive 3D / Photo -> Real Video -> AI Film -> ...
+    // Guarantees real profession demonstrations across ALL professions clearly outnumber AI videos!
     const blended: Post[] = []
     let rIdx = 0
     let aIdx = 0
@@ -3320,15 +3323,18 @@ export default function ConnectLnPage() {
       mIdx < interactive3DPosts.length ||
       pIdx < photosAndStandard.length
     ) {
-      if (round % 2 === 0) {
+      if (round === 0) {
+        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
         if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
         if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
         if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
-        if (round > 0 && pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
       } else {
-        if (pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
-        if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
+        // 3 Real Profession Videos per 1 AI Video across every scrolling cycle
         if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+        if (pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
+        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+        if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
         if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
       }
       round++

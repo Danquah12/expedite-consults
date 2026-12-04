@@ -134,7 +134,7 @@ export async function GET(req: Request) {
     const voicemails = all
       .filter((vm) => matchesRecipient(vm, viewer) || matchesCaller(vm, viewer))
       .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso))
-      .slice(0, 120);
+      .slice(0, 250);
 
     const unreadCount = voicemails.filter((vm) => !vm.read && matchesRecipient(vm, viewer)).length;
     return NextResponse.json({ ok: true, voicemails, unreadCount });
@@ -201,7 +201,7 @@ export async function POST(req: Request) {
         rawAudio.startsWith('data:audio/') && rawAudio.length <= 5000000 ? rawAudio : undefined;
       const transcript = String(body?.transcript || '').trim().slice(0, 2000);
       const durationSec = Math.max(1, Math.min(300, Number(body?.durationSec) || 1));
-      const rawRecipients = Array.isArray(body?.recipients) ? body.recipients.slice(0, 50) : [];
+      const rawRecipients = Array.isArray(body?.recipients) ? body.recipients.slice(0, 200) : [];
 
       if (rawRecipients.length === 0) {
         return NextResponse.json(
@@ -234,9 +234,14 @@ export async function POST(req: Request) {
         read: false,
       }));
 
-      await Promise.allSettled(
-        createdItems.map((item) => firebaseKvSetItem(VOICEMAIL_KV_MAP, itemKeyForId(item.id), item))
-      );
+      // Write in chunks of 25 so 200-recipient missed-meeting blasts complete smoothly without saturating DB pool
+      const CHUNK = 25;
+      for (let i = 0; i < createdItems.length; i += CHUNK) {
+        const slice = createdItems.slice(i, i + CHUNK);
+        await Promise.allSettled(
+          slice.map((item) => firebaseKvSetItem(VOICEMAIL_KV_MAP, itemKeyForId(item.id), item))
+        );
+      }
       return NextResponse.json({
         ok: true,
         count: createdItems.length,

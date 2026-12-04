@@ -1296,6 +1296,9 @@ export function ConnectLnWhatsAppCallModal({
   const [contactSearch, setContactSearch] = useState<string>("")
   const [directoryContacts, setDirectoryContacts] = useState<DirectoryContactOption[]>([])
   const [selectedAddContactKeys, setSelectedAddContactKeys] = useState<string[]>([])
+  const [galleryPage, setGalleryPage] = useState<number>(0)
+  const [gallerySearch, setGallerySearch] = useState<string>("")
+  const [showAllGalleryCards, setShowAllGalleryCards] = useState<boolean>(false)
   const [isAddingPerson, setIsAddingPerson] = useState<boolean>(false)
   const [addFeedbackMsg, setAddFeedbackMsg] = useState<string>("")
   const explicitInvitedIdsRef = useRef<Set<string>>(new Set())
@@ -5640,14 +5643,90 @@ export function ConnectLnWhatsAppCallModal({
         </button>
       )}
 
-      {/* STAGE A: MULTI-PERSON WHATSAPP GROUP CALL SPLIT GRID (2+ Remote Participants or Noctis Notetaker) */}
+      {/* STAGE A: MULTI-PERSON WHATSAPP GROUP CALL SPLIT GRID (Up to 200 Participants + Paginated Large Gallery) */}
       {isGroupGridMode ? (() => {
+        const GALLERY_PAGE_SIZE = 20
+        const cleanGalleryQ = gallerySearch.trim().toLowerCase()
+        const filteredCellLegs = cleanGalleryQ
+          ? cellLegs.filter(
+              (l) =>
+                l.name.toLowerCase().includes(cleanGalleryQ) ||
+                (l.phone || "").toLowerCase().includes(cleanGalleryQ) ||
+                (l.email || "").toLowerCase().includes(cleanGalleryQ)
+            )
+          : cellLegs
+        const needsPagination = filteredCellLegs.length > GALLERY_PAGE_SIZE
+        const totalGalleryPages = Math.max(1, Math.ceil(filteredCellLegs.length / GALLERY_PAGE_SIZE))
+        const safeGalleryPage = Math.min(galleryPage, totalGalleryPages - 1)
+        const visibleCellLegs =
+          needsPagination && !showAllGalleryCards
+            ? filteredCellLegs.slice(
+                safeGalleryPage * GALLERY_PAGE_SIZE,
+                (safeGalleryPage + 1) * GALLERY_PAGE_SIZE
+              )
+            : filteredCellLegs
         const modalTileCount =
           1 +
-          Math.max(totalRemoteCount, notetaker.notetakerActive ? 1 : 0) +
+          Math.max(remoteWebRtcPeers.length + visibleCellLegs.length, notetaker.notetakerActive ? 1 : 0) +
           (notetaker.notetakerActive ? 1 : 0)
         return (
         <div className="flex-1 pt-16 pb-24 px-3 sm:px-5 overflow-y-auto">
+          {cellLegs.length > GALLERY_PAGE_SIZE && (
+            <div
+              data-testid="large-group-gallery-controls"
+              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#111B21]/90 border border-emerald-500/30 px-3.5 py-2 text-xs text-white"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-extrabold text-emerald-300 shrink-0">
+                  Large Group ({cellLegs.length} invited · up to 200)
+                </span>
+                <input
+                  type="text"
+                  value={gallerySearch}
+                  onChange={(e) => {
+                    setGallerySearch(e.target.value)
+                    setGalleryPage(0)
+                  }}
+                  placeholder="Find member in call..."
+                  className="rounded-lg bg-[#1F2C34] border border-white/15 px-2.5 py-1 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 w-44"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                {!showAllGalleryCards && needsPagination && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={safeGalleryPage === 0}
+                      onClick={() => setGalleryPage((p) => Math.max(0, p - 1))}
+                      className="rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      ◀ Prev
+                    </button>
+                    <span className="text-[11px] font-mono text-slate-300 px-1">
+                      Page {safeGalleryPage + 1} / {totalGalleryPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeGalleryPage >= totalGalleryPages - 1}
+                      onClick={() => setGalleryPage((p) => Math.min(totalGalleryPages - 1, p + 1))}
+                      className="rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      Next ▶
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAllGalleryCards((v) => !v)}
+                  className="rounded-lg bg-emerald-700/80 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-extrabold cursor-pointer"
+                >
+                  {showAllGalleryCards
+                    ? `Paginate (${GALLERY_PAGE_SIZE}/page)`
+                    : `Show All (${filteredCellLegs.length})`}
+                </button>
+              </div>
+            </div>
+          )}
           <div
             data-testid="group-call-participants-grid"
             className={`${modalTileCount <= 6 ? "h-full " : ""}min-h-[70vh] grid gap-3 auto-rows-[minmax(200px,1fr)] ${
@@ -5946,7 +6025,7 @@ export function ConnectLnWhatsAppCallModal({
             })}
 
             {/* Invited ConnectLn Internet Participant Tiles (+ User-Borne SIM/SMS Handoff) */}
-            {cellLegs.map((leg) => {
+            {visibleCellLegs.map((leg) => {
               const legDigits = (leg.phone || "").replace(/[^\d]/g, "")
               const legCamLink =
                 joinLinkUrl ||

@@ -541,7 +541,7 @@ function mergeTeamsStateSnapshot(
     ...createDefaultTeamsState(remoteTs || nowMs),
     ...incoming,
     reactions: (incoming.reactions || []).filter((r: any) => nowMs - (r?.ts || 0) < 8000),
-    attendance_log: Array.from(attMap.values()).slice(-64),
+    attendance_log: Array.from(attMap.values()).slice(-250),
   }
 }
 
@@ -564,8 +564,8 @@ function upsertAttendanceEntry(
       last_seen_ms: nowMs,
       left_at_ms: left ? nowMs : undefined,
     })
-    if (ts.attendance_log.length > 64) {
-      ts.attendance_log = ts.attendance_log.slice(-64)
+    if (ts.attendance_log.length > 250) {
+      ts.attendance_log = ts.attendance_log.slice(-250)
     }
     ts.updated_at_ms = Math.max(ts.updated_at_ms || 0, nowMs)
     return true
@@ -682,7 +682,7 @@ function mergeInvitedEntriesIntoRecord(
   }
 
   if (changed) {
-    record.invited_roster = Array.from(byId.values()).slice(-50)
+    record.invited_roster = Array.from(byId.values()).slice(-200)
   }
   return changed
 }
@@ -740,12 +740,17 @@ async function pushCloudInvitedRoster(
   if (!force && nowMs - lastPush < 600) return
   lastCloudRosterPushMap.set(rosterKey, nowMs)
 
-  const compactRoster = (roster || []).slice(-50).map((m) => ({
+  const rawSlice = (roster || []).slice(-200)
+  const isLargeRoster = rawSlice.length > 40
+  const compactRoster = rawSlice.map((m) => ({
     id: m.id,
     name: m.name,
     phone: m.phone || "",
     email: m.email || "",
-    avatar: sanitizeCallAvatar(m.avatar, 8000),
+    avatar:
+      isLargeRoster && typeof m.avatar === "string" && m.avatar.startsWith("data:")
+        ? ""
+        : sanitizeCallAvatar(m.avatar, isLargeRoster ? 512 : 8000),
     status: m.status,
     callSid: m.callSid,
     is_cohost: Boolean(m.is_cohost),

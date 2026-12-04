@@ -1912,30 +1912,36 @@ export function TeamsVoicemailRecorderModal({
           : `${groupPrefix}${cleanTranscript}`
 
       await Promise.race([
-        Promise.allSettled(
-          resolvedTargets.map((target) =>
-            fetch("/api/connectin/messages", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                action: "send_message",
-                enclave: "trades_construction",
-                threadId: `dm_voicemail_${target.name.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
-                text: outboundText,
-                attachment:
-                  messageMode === "voice"
-                    ? `Voicemail_${target.name.replace(/\s+/g, "_")}_${durationVal}s.mp3`
-                    : undefined,
-                senderName: callerName,
-                senderEmail: callerEmail,
-                recipientName: target.name,
-                recipientEmail: target.email,
-                channelType: "People",
-              }),
-            }).catch(() => {})
-          )
-        ),
-        new Promise((resolve) => setTimeout(resolve, 2500)),
+        (async () => {
+          const CHUNK = 20
+          for (let i = 0; i < resolvedTargets.length; i += CHUNK) {
+            const slice = resolvedTargets.slice(i, i + CHUNK)
+            await Promise.allSettled(
+              slice.map((target) =>
+                fetch("/api/connectin/messages", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "send_message",
+                    enclave: "trades_construction",
+                    threadId: `dm_voicemail_${target.name.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
+                    text: outboundText,
+                    attachment:
+                      messageMode === "voice"
+                        ? `Voicemail_${target.name.replace(/\s+/g, "_")}_${durationVal}s.mp3`
+                        : undefined,
+                    senderName: callerName,
+                    senderEmail: callerEmail,
+                    recipientName: target.name,
+                    recipientEmail: target.email,
+                    channelType: "People",
+                  }),
+                }).catch(() => {})
+              )
+            )
+          }
+        })(),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
       ])
 
       onSent?.(resolvedTargets, messageMode)
