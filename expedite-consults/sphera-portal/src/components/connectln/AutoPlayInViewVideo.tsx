@@ -466,7 +466,7 @@ export function AutoPlayInViewVideo({
         <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 bg-[#070B14] border-b border-white/10 px-3 overflow-hidden">
           <div className="flex items-center gap-2 min-w-0">
             <span className="rounded bg-[#0A66C2] px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-white shrink-0">
-              CONNECTLN STUDIO
+              STUDIO
             </span>
             <span className="text-[11.5px] font-bold text-white truncate">
               {activeTitle}
@@ -657,42 +657,14 @@ export function AutoPlayInViewVideo({
         )}
       </div>
 
-      {/* Official ConnectLn Broadcast Strip with ConnectLn Logo (Locked 30px height — 0px shift) */}
-      <div
-        data-testid="connectln-brand-strip"
-        title="Official ConnectLn Original Broadcast"
-        className="flex flex-nowrap h-[30px] items-center justify-between gap-2 bg-[#111622] border-t border-white/10 px-3 text-[11px] text-zinc-200 overflow-hidden"
-      >
-        <div className="flex items-center gap-2 min-w-0 flex-nowrap overflow-hidden">
-          <img
-            src="/brand/connectln-icon-256.png"
-            alt="ConnectLn Logo"
-            className="h-4 w-4 rounded-sm object-cover shrink-0"
-          />
-          <span className="font-bold text-white shrink-0">ConnectLn</span>
-          <span className="text-zinc-400 hidden sm:inline truncate">
-            · Official Original Broadcast
-          </span>
-        </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-2 py-0.5 text-[9.5px] font-extrabold text-sky-200 shrink-0">
-          <img
-            src="/brand/connectln-icon-256.png"
-            alt=""
-            aria-hidden="true"
-            className="h-3 w-3 rounded-xs object-cover shrink-0"
-          />
-          <span>ConnectLn</span>
-        </span>
-      </div>
-
-      {/* Exact Studio Attribution + Subject Deep-Dive + Docked Audio & Subtitles Language Bar */}
+      {/* Studio Attribution + Subject Deep-Dive + Docked Audio & Subtitles Language Bar */}
       {showStudioControls && (
         <>
           <div className="flex flex-nowrap h-[34px] items-center justify-between gap-2 bg-zinc-950 border-t border-zinc-800/90 px-3 text-[11px] text-zinc-300 overflow-hidden">
             <div className="flex items-center gap-2 min-w-0 flex-nowrap overflow-hidden">
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200 shrink-0">
                 <ShieldCheck className="h-3 w-3" />
-                ConnectLn Studio · Creator Stream
+                Creator Stream
               </span>
               <span className="truncate font-semibold text-zinc-100">{activeSpeaker}</span>
             </div>
@@ -700,7 +672,7 @@ export function AutoPlayInViewVideo({
             <div className="flex items-center gap-2 shrink-0">
               <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
                 <ShieldCheck className="h-3 w-3" />
-                <span>Plays inside ConnectLn</span>
+                <span>Verified Stream</span>
               </span>
               <button
                 type="button"
