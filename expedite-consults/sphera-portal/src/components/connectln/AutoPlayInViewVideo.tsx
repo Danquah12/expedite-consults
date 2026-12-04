@@ -68,9 +68,40 @@ export function AutoPlayInViewVideo({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const userPausedInViewRef = useRef(false)
+  const userManuallyMutedRef = useRef(false)
+  const isInFocusRef = useRef(false)
   const programmaticPauseRef = useRef(false)
   const programmaticPlayRef = useRef(false)
+  const programmaticMuteRef = useRef(false)
   const lastTimeEmitRef = useRef(0)
+
+  const setVideoMuteProgrammatically = (v: HTMLVideoElement, muted: boolean) => {
+    programmaticMuteRef.current = true
+    v.muted = muted
+    v.volume = muted ? 0 : 1
+    setIsMuted(muted)
+    window.setTimeout(() => {
+      programmaticMuteRef.current = false
+    }, 60)
+  }
+
+  const hasSessionAudioActivation = (): boolean => {
+    if (typeof window === "undefined") return false
+    const w = window as unknown as { __connectlnAudioUnlocked?: boolean }
+    if (w.__connectlnAudioUnlocked) return true
+    try {
+      const ua = (
+        navigator as unknown as {
+          userActivation?: { hasBeenActive?: boolean; isActive?: boolean }
+        }
+      ).userActivation
+      if (ua && (ua.hasBeenActive || ua.isActive)) {
+        w.__connectlnAudioUnlocked = true
+        return true
+      }
+    } catch {}
+    return false
+  }
 
   const { language } = useLanguage()
 
@@ -173,15 +204,11 @@ export function AutoPlayInViewVideo({
       setIsTranslatingDuck(shouldDuck)
       if (!v) return
       if (shouldDuck) {
-        v.muted = true
-        v.volume = 0
-        setIsMuted(true)
-      } else {
-        const unlocked = Boolean((window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked)
-        if (unlocked) {
-          v.muted = false
-          v.volume = 1
-          setIsMuted(false)
+        setVideoMuteProgrammatically(v, true)
+      } else if (!userManuallyMutedRef.current && (isInFocusRef.current || !v.paused)) {
+        const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
+        if (!callSilent) {
+          setVideoMuteProgrammatically(v, false)
         }
       }
     }
@@ -208,6 +235,7 @@ export function AutoPlayInViewVideo({
     const onExclusive = (e: Event) => {
       const detail = (e as CustomEvent<{ playerId?: string }>).detail
       if (detail?.playerId && detail.playerId !== resolvedSlotId) {
+        isInFocusRef.current = false
         const v = videoRef.current
         if (v && !v.paused) {
           programmaticPauseRef.current = true
@@ -231,27 +259,39 @@ export function AutoPlayInViewVideo({
     const startAutoplay = () => {
       const v = videoRef.current
       if (!v || userPausedInViewRef.current) return
-      if (!v.paused && !v.ended) return
 
+      isInFocusRef.current = true
+      userManuallyMutedRef.current = false
       const translating = isTargetNonEnglish()
+      const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
+      const wantMuted = translating || callSilent
+
+      // If already playing in focus, simply ensure speaker is enabled when not translating/in-call
+      if (!v.paused && !v.ended) {
+        if (!wantMuted && (v.muted || v.volume === 0)) {
+          setVideoMuteProgrammatically(v, false)
+        }
+        return
+      }
+
       silenceOtherMedia(v, translating)
       programmaticPlayRef.current = true
 
-      const unlocked = Boolean((window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked)
-      v.muted = translating || !unlocked
-      v.volume = v.muted ? 0 : 1
-      setIsMuted(v.muted)
+      // ALWAYS attempt playback with speaker enabled FIRST whenever the AI video enters focus!
+      // Only fall back to muted autoplay if the browser strictly blocks unmuted autoplay prior to first gesture.
+      setVideoMuteProgrammatically(v, wantMuted)
 
       v.play()
         .then(() => {
+          if (!wantMuted) {
+            ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+          }
           setIsMuted(v.muted)
           setIsPlaying(true)
         })
         .catch(() => {
           if (!videoRef.current) return
-          v.muted = true
-          v.volume = 0
-          setIsMuted(true)
+          setVideoMuteProgrammatically(v, true)
           v.play()
             .then(() => {
               setIsPlaying(true)
@@ -268,16 +308,21 @@ export function AutoPlayInViewVideo({
     }
 
     const stopAutoplay = () => {
+      isInFocusRef.current = false
       userPausedInViewRef.current = false
+      userManuallyMutedRef.current = false
       const v = videoRef.current
-      if (v && !v.paused) {
-        programmaticPauseRef.current = true
-        try {
-          v.pause()
-        } catch {}
-        window.setTimeout(() => {
-          programmaticPauseRef.current = false
-        }, 80)
+      if (v) {
+        if (!v.paused) {
+          programmaticPauseRef.current = true
+          try {
+            v.pause()
+          } catch {}
+          window.setTimeout(() => {
+            programmaticPauseRef.current = false
+          }, 80)
+        }
+        setVideoMuteProgrammatically(v, true)
       }
       setIsPlaying(false)
     }
@@ -295,6 +340,7 @@ export function AutoPlayInViewVideo({
 
     return () => {
       unregister()
+      isInFocusRef.current = false
       const v = videoRef.current
       if (v && !v.paused) {
         try {
@@ -304,14 +350,61 @@ export function AutoPlayInViewVideo({
     }
   }, [resolvedSlotId, activeSrc])
 
+  // Immediately enable speaker for whichever AI video is currently in focus on the first user gesture
+  // (or when audio is unlocked elsewhere on the page) so AI videos never stay stuck muted!
+  useEffect(() => {
+    const enableSpeakerIfFocused = (evt?: Event) => {
+      if (
+        evt &&
+        evt.target instanceof Element &&
+        evt.target.closest("[data-connectln-mute-toggle='true']")
+      ) {
+        return
+      }
+      if (typeof window !== "undefined") {
+        ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+      }
+      const v = videoRef.current
+      if (!v) return
+      if (!v.muted && v.volume > 0) return
+      const focusedNow = isInFocusRef.current || (!v.paused && !v.ended)
+      if (!focusedNow || userManuallyMutedRef.current || isTargetNonEnglish()) return
+      const callSilent = Boolean(
+        (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
+      )
+      if (callSilent) return
+      setVideoMuteProgrammatically(v, false)
+    }
+
+    if (hasSessionAudioActivation()) {
+      enableSpeakerIfFocused()
+    }
+
+    window.addEventListener("pointerdown", enableSpeakerIfFocused, { passive: true })
+    window.addEventListener("click", enableSpeakerIfFocused, { passive: true })
+    window.addEventListener("touchstart", enableSpeakerIfFocused, { passive: true })
+    window.addEventListener("keydown", enableSpeakerIfFocused, { passive: true })
+    window.addEventListener("connectln:audio-unlocked", enableSpeakerIfFocused)
+    return () => {
+      window.removeEventListener("pointerdown", enableSpeakerIfFocused)
+      window.removeEventListener("click", enableSpeakerIfFocused)
+      window.removeEventListener("touchstart", enableSpeakerIfFocused)
+      window.removeEventListener("keydown", enableSpeakerIfFocused)
+      window.removeEventListener("connectln:audio-unlocked", enableSpeakerIfFocused)
+    }
+  }, [resolvedSourceLang, language])
+
   const handleToggleMute = (e: React.MouseEvent) => {
     e.stopPropagation()
     const v = videoRef.current
     if (!v) return
     const nextMuted = !v.muted
-    v.muted = nextMuted
-    v.volume = nextMuted ? 0 : 1
-    setIsMuted(nextMuted)
+    userManuallyMutedRef.current = nextMuted
+    setVideoMuteProgrammatically(v, nextMuted)
+    if (!nextMuted && typeof window !== "undefined") {
+      ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+      window.dispatchEvent(new Event("connectln:audio-unlocked"))
+    }
     if (v.paused) {
       userPausedInViewRef.current = false
       v.play().catch(() => {})
@@ -336,6 +429,12 @@ export function AutoPlayInViewVideo({
 
   const switchToAiVideoInline = (item: (typeof PROFESSION_KLING_VIDEO_FEED_SHOWCASE)[number]) => {
     setFailedSrc(false)
+    isInFocusRef.current = true
+    userManuallyMutedRef.current = false
+    if (typeof window !== "undefined") {
+      ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+      window.dispatchEvent(new Event("connectln:audio-unlocked"))
+    }
     setInlineOverride({
       src: item.videoUrl,
       poster: item.posterUrl,
@@ -350,10 +449,10 @@ export function AutoPlayInViewVideo({
       const v = videoRef.current
       if (v) {
         v.currentTime = 0
-        v.muted = isTargetNonEnglish()
-        v.volume = v.muted ? 0 : 1
+        const wantMuted = isTargetNonEnglish()
+        setVideoMuteProgrammatically(v, wantMuted)
         v.play().catch(() => {
-          v.muted = true
+          setVideoMuteProgrammatically(v, true)
           v.play().catch(() => {})
         })
       }
@@ -428,15 +527,24 @@ export function AutoPlayInViewVideo({
           onPlay={(e) => {
             const current = e.currentTarget
             const translating = isTargetNonEnglish()
+            const callSilent = Boolean(
+              (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
+            )
             silenceOtherMedia(current, translating)
-            if (translating) {
-              current.muted = true
-              current.volume = 0
+            if (translating || callSilent) {
+              setVideoMuteProgrammatically(current, true)
+            } else if (!programmaticPlayRef.current && !userManuallyMutedRef.current) {
+              setVideoMuteProgrammatically(current, false)
             }
             setIsPlaying(true)
-            setIsMuted(current.muted)
+            setIsMuted(current.muted || current.volume === 0)
             if (!programmaticPlayRef.current) {
+              isInFocusRef.current = true
               userPausedInViewRef.current = false
+              if (typeof window !== "undefined") {
+                ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+                window.dispatchEvent(new Event("connectln:audio-unlocked"))
+              }
               notifyExclusiveVideoPlay(resolvedSlotId)
               notifyManualVideoOverride(resolvedSlotId, containerRef.current)
             }
@@ -448,7 +556,18 @@ export function AutoPlayInViewVideo({
             }
           }}
           onVolumeChange={(e) => {
-            setIsMuted(e.currentTarget.muted || e.currentTarget.volume === 0)
+            const nowMuted = e.currentTarget.muted || e.currentTarget.volume === 0
+            setIsMuted(nowMuted)
+            if (!programmaticMuteRef.current) {
+              if (nowMuted && !isTargetNonEnglish() && isInFocusRef.current) {
+                userManuallyMutedRef.current = true
+              } else if (!nowMuted) {
+                userManuallyMutedRef.current = false
+                if (typeof window !== "undefined") {
+                  ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+                }
+              }
+            }
           }}
           className={className}
         />
@@ -457,6 +576,7 @@ export function AutoPlayInViewVideo({
         {isPlaying && isMuted && !isTranslatingDuck && (
           <button
             type="button"
+            data-connectln-mute-toggle="true"
             onClick={handleToggleMute}
             data-testid={testId ? `${testId}-unmute` : undefined}
             className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 hover:bg-black/95 border border-white/25 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg backdrop-blur-xs transition cursor-pointer"
@@ -468,6 +588,7 @@ export function AutoPlayInViewVideo({
         {isPlaying && !isMuted && !isTranslatingDuck && (
           <button
             type="button"
+            data-connectln-mute-toggle="true"
             onClick={handleToggleMute}
             aria-label="Mute video"
             className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 px-2 py-1 text-[10px] font-semibold text-white/90 transition cursor-pointer"
@@ -622,33 +743,32 @@ export function AutoPlayInViewVideo({
               setIsTranslatingDuck(duckAudio)
               if (!v) return
               if (duckAudio) {
-                v.muted = true
-                v.volume = 0
-                setIsMuted(true)
+                setVideoMuteProgrammatically(v, true)
               } else {
-                const unlocked = Boolean(
-                  (window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked
+                const callSilent = Boolean(
+                  (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
                 )
-                if (unlocked) {
-                  v.muted = false
-                  v.volume = 1
-                  setIsMuted(false)
+                if ((isInFocusRef.current || !v.paused) && !userManuallyMutedRef.current && !callSilent) {
+                  setVideoMuteProgrammatically(v, false)
                 }
               }
             }}
             onRequestPlayVideo={() => {
               const v = videoRef.current
               if (!v) return
+              isInFocusRef.current = true
+              userManuallyMutedRef.current = false
               const translating = isTargetNonEnglish()
               programmaticPlayRef.current = true
-              v.muted = translating
-              v.volume = translating ? 0 : 1
-              setIsMuted(v.muted)
+              setVideoMuteProgrammatically(v, translating)
               v.play()
+                .then(() => {
+                  if (!translating && typeof window !== "undefined") {
+                    ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+                  }
+                })
                 .catch(() => {
-                  v.muted = true
-                  v.volume = 0
-                  setIsMuted(true)
+                  setVideoMuteProgrammatically(v, true)
                   v.play().catch(() => {})
                 })
                 .finally(() => {
@@ -660,21 +780,24 @@ export function AutoPlayInViewVideo({
             onRestartVideoFromBeginning={(shouldMuteOriginal) => {
               const v = videoRef.current
               if (!v) return
+              isInFocusRef.current = true
+              userManuallyMutedRef.current = false
               const muteOrig =
                 typeof shouldMuteOriginal === "boolean"
                   ? shouldMuteOriginal
                   : isTargetNonEnglish()
               setIsTranslatingDuck(muteOrig)
               programmaticPlayRef.current = true
-              v.muted = muteOrig
-              v.volume = muteOrig ? 0 : 1
-              setIsMuted(muteOrig)
+              setVideoMuteProgrammatically(v, muteOrig)
               v.currentTime = 0
               v.play()
+                .then(() => {
+                  if (!muteOrig && typeof window !== "undefined") {
+                    ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+                  }
+                })
                 .catch(() => {
-                  v.muted = true
-                  v.volume = 0
-                  setIsMuted(true)
+                  setVideoMuteProgrammatically(v, true)
                   v.play().catch(() => {})
                 })
                 .finally(() => {

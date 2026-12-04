@@ -88,9 +88,15 @@ export function ConnectLnAnthemVideoShowcase() {
     CONNECTLN_ANTHEM_FILMS.find((f) => f.id === activeFilmId) || CONNECTLN_ANTHEM_FILMS[0]
 
   const handleSelectFilm = (film: ConnectLnAnthemFilm) => {
+    if (typeof window !== "undefined") {
+      ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+      window.dispatchEvent(new Event("connectln:audio-unlocked"))
+    }
     setActiveFilmId(film.id)
     setTimeout(() => {
       if (videoRef.current) {
+        videoRef.current.muted = false
+        videoRef.current.volume = 1
         videoRef.current.load()
         videoRef.current.play().catch(() => {})
       }
