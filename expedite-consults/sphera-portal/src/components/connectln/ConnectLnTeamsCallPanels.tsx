@@ -11,6 +11,7 @@ import {
   HelpCircle,
   LayoutGrid,
   Maximize2,
+  MessageSquare,
   Mic,
   MicOff,
   Pause,
@@ -1571,6 +1572,21 @@ export function TeamsTransferHoldDrawer({
   )
 }
 
+export interface GroupMessageRecipientOption {
+  id: string
+  name: string
+  phone?: string
+  email?: string
+  avatar?: string
+  joined?: boolean
+}
+
+const MISSED_MEETING_TEMPLATES = [
+  "We started the ConnectLn group meeting — join anytime using your link or reply here!",
+  "Sorry we missed you in the meeting. Please check in here when you're free so we can sync.",
+  "We're wrapping up the call — reply with your update or best time to reconnect.",
+]
+
 export function TeamsVoicemailRecorderModal({
   open,
   onClose,
@@ -1580,6 +1596,11 @@ export function TeamsVoicemailRecorderModal({
   recipientName,
   recipientPhone,
   recipientEmail,
+  roomTitle,
+  groupRecipients,
+  initialTargetScope,
+  initialIndividualId,
+  initialMessageMode,
   onSent,
 }: {
   open: boolean
@@ -1590,8 +1611,19 @@ export function TeamsVoicemailRecorderModal({
   recipientName: string
   recipientPhone?: string
   recipientEmail?: string
-  onSent?: () => void
+  roomTitle?: string
+  groupRecipients?: GroupMessageRecipientOption[]
+  initialTargetScope?: "group_unjoined" | "group_all" | "individual"
+  initialIndividualId?: string
+  initialMessageMode?: "text" | "voice"
+  onSent?: (deliveredRecipients: GroupMessageRecipientOption[], mode: "text" | "voice") => void
 }) {
+  const hasGroup = Array.isArray(groupRecipients) && groupRecipients.length > 0
+  const [targetScope, setTargetScope] = useState<"group_unjoined" | "group_all" | "individual">(
+    initialTargetScope || "group_unjoined"
+  )
+  const [selectedRecipientIds, setSelectedRecipientIds] = useState<string[]>([])
+  const [messageMode, setMessageMode] = useState<"text" | "voice">(initialMessageMode || "voice")
   const [recording, setRecording] = useState(false)
   const [sec, setSec] = useState(0)
   const [audioDataUrl, setAudioDataUrl] = useState("")
@@ -1603,6 +1635,9 @@ export function TeamsVoicemailRecorderModal({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const audioDataUrlRef = useRef<string>("")
   const transcriptRef = useRef<string>("")
+
+  const unjoinedList = (groupRecipients || []).filter((r) => !r.joined)
+  const allGroupList = groupRecipients || []
 
   const cleanup = async (): Promise<{ audioDataUrl: string; transcript: string }> => {
     if (timerRef.current) clearInterval(timerRef.current)
@@ -1657,7 +1692,7 @@ export function TeamsVoicemailRecorderModal({
       if (timerRef.current) clearInterval(timerRef.current)
       timerRef.current = setInterval(() => setSec((s) => s + 1), 1000)
     } catch {
-      setError("Microphone access unavailable — type a voicemail note below instead.")
+      setError("Microphone access unavailable — type a message below instead.")
     }
   }
 
@@ -1671,10 +1706,26 @@ export function TeamsVoicemailRecorderModal({
       transcriptRef.current = ""
       setError("")
     } else {
-      // Auto-start recording the user's microphone immediately when the Calls Voicemail modal opens
-      void startRec()
+      const nextMode = initialMessageMode || "voice"
+      setMessageMode(nextMode)
+      const nextScope =
+        initialTargetScope ||
+        (unjoinedList.length > 0 ? "group_unjoined" : "group_all")
+      setTargetScope(nextScope)
+      if (initialIndividualId) {
+        setSelectedRecipientIds([initialIndividualId])
+      } else if (nextScope === "group_unjoined") {
+        setSelectedRecipientIds(unjoinedList.map((r) => r.id))
+      } else if (nextScope === "group_all") {
+        setSelectedRecipientIds(allGroupList.map((r) => r.id))
+      } else if (allGroupList.length > 0) {
+        setSelectedRecipientIds([allGroupList[0].id])
+      }
+      if (nextMode === "voice") {
+        void startRec()
+      }
     }
-  }, [open])
+  }, [open, initialTargetScope, initialIndividualId, initialMessageMode])
 
   if (!open) return null
 
@@ -1682,24 +1733,79 @@ export function TeamsVoicemailRecorderModal({
     void cleanup()
   }
 
+  const resolvedTargets: GroupMessageRecipientOption[] = hasGroup
+    ? targetScope === "group_unjoined"
+      ? unjoinedList
+      : targetScope === "group_all"
+      ? allGroupList
+      : allGroupList.filter((r) => selectedRecipientIds.includes(r.id))
+    : [
+        {
+          id: "primary",
+          name: recipientName,
+          phone: recipientPhone,
+          email: recipientEmail,
+          joined: false,
+        },
+      ]
+
+  const headerTargetLabel =
+    resolvedTargets.length === 1
+      ? resolvedTargets[0].name
+      : resolvedTargets.length > 1
+      ? targetScope === "group_unjoined"
+        ? `Unjoined Group (${resolvedTargets.length})`
+        : targetScope === "group_all"
+        ? `Entire Group (${resolvedTargets.length})`
+        : `${resolvedTargets.length} Selected Members`
+      : recipientName
+
   const handleSendVoicemail = async () => {
+    if (resolvedTargets.length === 0) {
+      setError("Select at least one group member to leave a message for.")
+      return
+    }
     setSending(true)
     setError("")
     try {
-      const captured = await cleanup()
-      const resolvedAudio = captured.audioDataUrl || audioDataUrlRef.current || audioDataUrl
-      const resolvedTranscript = (transcript.trim() || captured.transcript || transcriptRef.current || "").trim()
+      const captured = messageMode === "voice" ? await cleanup() : { audioDataUrl: "", transcript: "" }
+      const resolvedAudio =
+        messageMode === "voice" ? captured.audioDataUrl || audioDataUrlRef.current || audioDataUrl : ""
+      const resolvedTranscript = (
+        transcript.trim() ||
+        captured.transcript ||
+        transcriptRef.current ||
+        ""
+      ).trim()
       const durationVal = Math.max(1, sec || 5)
-      const hasRealMicAudio = Boolean(resolvedAudio && resolvedAudio.startsWith("data:audio/") && resolvedAudio.length > 100)
+      const hasRealMicAudio = Boolean(
+        messageMode === "voice" &&
+          resolvedAudio &&
+          resolvedAudio.startsWith("data:audio/") &&
+          resolvedAudio.length > 100
+      )
+
+      if (messageMode === "text" && !resolvedTranscript) {
+        setError("Type a message or tap a quick meeting note above before sending.")
+        setSending(false)
+        return
+      }
+
+      const defaultMsg =
+        resolvedTargets.length > 1
+          ? `Hi team, sorry we missed you on ${roomTitle || "our ConnectLn group meeting"}. Please reply here when you're free.`
+          : `Hi ${resolvedTargets[0].name}, sorry we missed you on ${roomTitle || "ConnectLn"}. Please call or message me back when you are free.`
+
       const cleanTranscript =
         resolvedTranscript ||
         (hasRealMicAudio
           ? `🎙️ Live recorded voice message (${durationVal}s) from ${callerName}`
-          : `Hi ${recipientName}, sorry I missed you on ConnectLn. Please call or message me back when you are free.`)
+          : defaultMsg)
+
       let finalAudioUrl = hasRealMicAudio ? resolvedAudio : ""
 
-      // Ensure a recorded playable audio dataUrl is always attached even if hardware mic was unavailable
-      if (!finalAudioUrl || !finalAudioUrl.startsWith("data:audio/")) {
+      // Attach playable TTS audio only when sending in Voice Message mode without mic audio
+      if (messageMode === "voice" && (!finalAudioUrl || !finalAudioUrl.startsWith("data:audio/"))) {
         try {
           const ttsRes = await fetch(
             `/api/connectin/tts?text=${encodeURIComponent(cleanTranscript)}&lang=en&speaker=${encodeURIComponent(callerName)}`
@@ -1716,133 +1822,342 @@ export function TeamsVoicemailRecorderModal({
         } catch {}
       }
 
-      // Also save into connectln_studio_call_logs_v1 so it appears immediately in Calls -> Recent
+      // 1. Save into connectln_studio_call_logs_v1 so it appears immediately in Calls -> Recent
       if (typeof window !== "undefined") {
         try {
           const raw = window.localStorage.getItem("connectln_studio_call_logs_v1")
           const prev = raw ? JSON.parse(raw) : []
           const list = Array.isArray(prev) ? prev : []
           const nowTimeStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+          const logName =
+            resolvedTargets.length > 1
+              ? `${roomTitle || "Group Call"} (${resolvedTargets.length} members)`
+              : resolvedTargets[0].name
           const newEntry = {
             id: `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            name: recipientName,
-            avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(recipientName)}&backgroundColor=7c4225`,
+            name: logName,
+            avatar:
+              resolvedTargets[0]?.avatar ||
+              `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(logName)}&backgroundColor=7c4225`,
             direction: "outgoing",
             type: "audio",
-            timeLabel: `${nowTimeStr} · Voicemail ${durationVal}s`,
-            voicemailAudioDataUrl: finalAudioUrl,
+            timeLabel:
+              messageMode === "voice"
+                ? `${nowTimeStr} · Voice Msg ${durationVal}s`
+                : `${nowTimeStr} · Missed-Meeting Msg`,
+            voicemailAudioDataUrl: messageMode === "voice" ? finalAudioUrl : undefined,
             voicemailTranscript: cleanTranscript,
           }
-          window.localStorage.setItem("connectln_studio_call_logs_v1", JSON.stringify([newEntry, ...list].slice(0, 40)))
+          window.localStorage.setItem(
+            "connectln_studio_call_logs_v1",
+            JSON.stringify([newEntry, ...list].slice(0, 40))
+          )
           window.dispatchEvent(new CustomEvent("connectln:call-logs-updated"))
         } catch {}
       }
 
+      // 2. Persist atomically in ConnectLn Voicemail & Missed-Meeting Messages inbox
       const res = await fetch("/api/connectin/voicemail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "leave_voicemail",
-          callerName,
-          callerPhone,
-          callerEmail,
-          recipientName,
-          recipientPhone,
-          recipientEmail,
-          audioDataUrl: finalAudioUrl,
-          durationSec: durationVal,
-          transcript: cleanTranscript,
-        }),
+        body: JSON.stringify(
+          resolvedTargets.length > 1
+            ? {
+                action: "leave_group_message",
+                callerName,
+                callerPhone,
+                callerEmail,
+                groupTitle: roomTitle || "ConnectLn Group Meeting",
+                messageType: messageMode,
+                recipients: resolvedTargets.map((t) => ({
+                  name: t.name,
+                  phone: t.phone,
+                  email: t.email,
+                })),
+                audioDataUrl: messageMode === "voice" ? finalAudioUrl : undefined,
+                durationSec: durationVal,
+                transcript: cleanTranscript,
+              }
+            : {
+                action: "leave_voicemail",
+                callerName,
+                callerPhone,
+                callerEmail,
+                recipientName: resolvedTargets[0].name,
+                recipientPhone: resolvedTargets[0].phone,
+                recipientEmail: resolvedTargets[0].email,
+                audioDataUrl: messageMode === "voice" ? finalAudioUrl : undefined,
+                durationSec: durationVal,
+                transcript: cleanTranscript,
+              }
+        ),
       })
       const data = await res.json()
       if (!res.ok || !data?.ok) {
-        setError(data?.error || "Could not send voicemail.")
+        setError(data?.error || "Could not send message.")
         return
       }
 
-      // Also deliver BOTH the transcribed words and the attached recorded voicemail audio directly into the person's message box / inbox!
+      // 3. Also deliver directly into each selected recipient's ConnectLn Direct Messages inbox!
       const safeTr = cleanTranscript.replace(/[\r\n|[\]]+/g, " ").trim().slice(0, 2000)
-      const voiceMarker = `[[VOICE|${durationVal}|${safeTr}|${finalAudioUrl || ""}]]`
-      const attachmentName = `Voicemail_${recipientName.replace(/\s+/g, "_")}_${durationVal}s.mp3`
-      await fetch("/api/connectin/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "send_message",
-          enclave: "trades_construction",
-          threadId: `dm_voicemail_${recipientName.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
-          text: voiceMarker,
-          attachment: attachmentName,
-          senderName: callerName,
-          senderEmail: callerEmail,
-          recipientName,
-          recipientEmail,
-          channelType: "People",
-        }),
-      }).catch(() => {})
+      const groupPrefix =
+        resolvedTargets.length > 1
+          ? `👥 [${roomTitle || "Group Meeting"} · Missed-Call Message] `
+          : `📞 [${roomTitle || "Meeting"} · Message] `
+      const outboundText =
+        messageMode === "voice"
+          ? `[[VOICE|${durationVal}|${safeTr}|${finalAudioUrl || ""}]]`
+          : `${groupPrefix}${cleanTranscript}`
 
-      onSent?.()
+      await Promise.allSettled(
+        resolvedTargets.map((target) =>
+          fetch("/api/connectin/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "send_message",
+              enclave: "trades_construction",
+              threadId: `dm_voicemail_${target.name.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
+              text: outboundText,
+              attachment:
+                messageMode === "voice"
+                  ? `Voicemail_${target.name.replace(/\s+/g, "_")}_${durationVal}s.mp3`
+                  : undefined,
+              senderName: callerName,
+              senderEmail: callerEmail,
+              recipientName: target.name,
+              recipientEmail: target.email,
+              channelType: "People",
+            }),
+          }).catch(() => {})
+        )
+      )
+
+      onSent?.(resolvedTargets, messageMode)
       onClose()
     } catch {
-      setError("Network error while sending voicemail.")
+      setError("Network error while sending message.")
     } finally {
       setSending(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-[#111B21] border border-emerald-500/45 p-5 shadow-2xl space-y-4 text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Voicemail className="h-5 w-5 text-emerald-400" />
-            <h3 className="text-base font-extrabold">Leave Voicemail for {recipientName}</h3>
+    <div
+      data-testid="leave-group-message-modal"
+      className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+      <div className="w-full max-w-lg rounded-3xl bg-[#111B21] border border-emerald-500/45 p-5 shadow-2xl space-y-4 text-white max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {messageMode === "text" ? (
+              <MessageSquare className="h-5 w-5 text-emerald-400 shrink-0" />
+            ) : (
+              <Voicemail className="h-5 w-5 text-emerald-400 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <h3 className="text-base font-extrabold truncate">
+                Leave Message for {headerTargetLabel}
+              </h3>
+              <p className="text-[11px] text-slate-400 truncate">
+                Delivered to their ConnectLn Inbox &amp; Voicemail even if they didn&apos;t join.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-7 w-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="h-7 w-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex items-center justify-center gap-3 py-2">
-          {!recording ? (
-            <button
-              type="button"
-              onClick={startRec}
-              className="rounded-full bg-rose-600 hover:bg-rose-500 px-5 py-2.5 text-xs font-extrabold flex items-center gap-2 cursor-pointer shadow-lg"
-            >
-              <Mic className="h-4 w-4" />
-              <span>{audioDataUrl ? "Re-record Voicemail" : "Start Recording"}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={stopRec}
-              className="rounded-full bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-slate-950 flex items-center gap-2 cursor-pointer animate-pulse"
-            >
-              <MicOff className="h-4 w-4" />
-              <span>Stop Recording ({sec}s)</span>
-            </button>
-          )}
+        {/* Recipient Scope Selector: Unjoined Group, Entire Group, or Specific Individuals */}
+        {hasGroup && (
+          <div className="space-y-2 rounded-2xl bg-[#0B141A] border border-white/10 p-3">
+            <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300">
+              Send To
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                data-testid="leave-msg-scope-unjoined"
+                disabled={unjoinedList.length === 0}
+                onClick={() => {
+                  setTargetScope("group_unjoined")
+                  setSelectedRecipientIds(unjoinedList.map((r) => r.id))
+                }}
+                className={`rounded-xl px-2 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors disabled:opacity-40 ${
+                  targetScope === "group_unjoined"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[#1F2C34] text-slate-300 hover:bg-[#2A3942]"
+                }`}
+              >
+                👥 Unjoined ({unjoinedList.length})
+              </button>
+              <button
+                type="button"
+                data-testid="leave-msg-scope-all"
+                onClick={() => {
+                  setTargetScope("group_all")
+                  setSelectedRecipientIds(allGroupList.map((r) => r.id))
+                }}
+                className={`rounded-xl px-2 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors ${
+                  targetScope === "group_all"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[#1F2C34] text-slate-300 hover:bg-[#2A3942]"
+                }`}
+              >
+                🌐 Whole Group ({allGroupList.length})
+              </button>
+              <button
+                type="button"
+                data-testid="leave-msg-scope-individual"
+                onClick={() => {
+                  setTargetScope("individual")
+                  if (selectedRecipientIds.length === 0 && allGroupList.length > 0) {
+                    setSelectedRecipientIds([allGroupList[0].id])
+                  }
+                }}
+                className={`rounded-xl px-2 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors ${
+                  targetScope === "individual"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[#1F2C34] text-slate-300 hover:bg-[#2A3942]"
+                }`}
+              >
+                👤 Individual(s)
+              </button>
+            </div>
+
+            {targetScope === "individual" ? (
+              <div className="flex flex-wrap gap-1.5 pt-1 max-h-28 overflow-y-auto">
+                {allGroupList.map((member) => {
+                  const active = selectedRecipientIds.includes(member.id)
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      data-testid={`leave-msg-member-chip-${member.id}`}
+                      onClick={() =>
+                        setSelectedRecipientIds((prev) =>
+                          prev.includes(member.id)
+                            ? prev.filter((id) => id !== member.id)
+                            : [...prev, member.id]
+                        )
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition-colors ${
+                        active
+                          ? "bg-emerald-600 border-emerald-400 text-white"
+                          : "bg-[#1F2C34] border-white/10 text-slate-300 hover:border-emerald-400/50"
+                      }`}
+                    >
+                      {active && <Check className="h-3 w-3" />}
+                      <span>{member.name}</span>
+                      <span className="text-[9.5px] opacity-75">
+                        {member.joined ? "· In Call" : "· Not Joined"}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-300 truncate pt-0.5">
+                <Users className="h-3 w-3 inline mr-1 text-emerald-400" />
+                {resolvedTargets.map((r) => r.name).join(", ") || "No members selected"}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Format Toggle: Written Text Message vs Recorded Voice Message */}
+        <div className="grid grid-cols-2 rounded-xl bg-[#0B141A] p-1 border border-white/10">
+          <button
+            type="button"
+            data-testid="leave-msg-mode-text"
+            onClick={() => {
+              if (recording) void cleanup()
+              setMessageMode("text")
+            }}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold cursor-pointer transition-colors ${
+              messageMode === "text"
+                ? "bg-emerald-600 text-white"
+                : "text-slate-300 hover:text-white"
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Text Message</span>
+          </button>
+          <button
+            type="button"
+            data-testid="leave-msg-mode-voice"
+            onClick={() => setMessageMode("voice")}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold cursor-pointer transition-colors ${
+              messageMode === "voice"
+                ? "bg-emerald-600 text-white"
+                : "text-slate-300 hover:text-white"
+            }`}
+          >
+            <Mic className="h-3.5 w-3.5" />
+            <span>Voice Message</span>
+          </button>
         </div>
 
-        {audioDataUrl && (
-          <audio controls src={audioDataUrl} className="w-full h-10" />
+        {messageMode === "voice" ? (
+          <>
+            <div className="flex items-center justify-center gap-3 py-1">
+              {!recording ? (
+                <button
+                  type="button"
+                  onClick={startRec}
+                  className="rounded-full bg-rose-600 hover:bg-rose-500 px-5 py-2.5 text-xs font-extrabold flex items-center gap-2 cursor-pointer shadow-lg"
+                >
+                  <Mic className="h-4 w-4" />
+                  <span>{audioDataUrl ? "Re-record Voice Message" : "Start Recording"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopRec}
+                  className="rounded-full bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-slate-950 flex items-center gap-2 cursor-pointer animate-pulse"
+                >
+                  <MicOff className="h-4 w-4" />
+                  <span>Stop Recording ({sec}s)</span>
+                </button>
+              )}
+            </div>
+            {audioDataUrl && <audio controls src={audioDataUrl} className="w-full h-10" />}
+          </>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {MISSED_MEETING_TEMPLATES.map((tpl, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setTranscript(tpl)}
+                className="text-left rounded-lg bg-[#1F2C34] hover:bg-[#2A3942] border border-white/10 px-2.5 py-1 text-[10.5px] text-emerald-200 cursor-pointer"
+              >
+                + {tpl.slice(0, 56)}…
+              </button>
+            ))}
+          </div>
         )}
 
         <div>
           <label className="block text-[11px] font-bold text-slate-300 mb-1">
-            Voicemail Transcript / Note:
+            {messageMode === "voice" ? "Voice Transcript / Note:" : "Message to Leave:"}
           </label>
           <textarea
             rows={3}
+            data-testid="leave-msg-textarea"
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
-            placeholder="Auto-transcribed while speaking, or type your message..."
-            className="w-full rounded-xl bg-[#1F2C34] border border-white/15 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none"
+            placeholder={
+              messageMode === "voice"
+                ? "Auto-transcribed while speaking, or type your note..."
+                : `Write a message for ${headerTargetLabel}...`
+            }
+            className="w-full rounded-xl bg-[#1F2C34] border border-white/15 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
           />
         </div>
 
@@ -1858,12 +2173,21 @@ export function TeamsVoicemailRecorderModal({
           </button>
           <button
             type="button"
-            disabled={sending}
+            data-testid="leave-msg-send-btn"
+            disabled={sending || resolvedTargets.length === 0}
             onClick={handleSendVoicemail}
             className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
-            <span>{sending ? "Sending..." : "Send Voicemail"}</span>
+            <span>
+              {sending
+                ? "Sending..."
+                : resolvedTargets.length > 1
+                ? `Send to ${resolvedTargets.length} Members`
+                : messageMode === "voice"
+                ? "Send Voice Message"
+                : "Send Message"}
+            </span>
           </button>
         </div>
       </div>

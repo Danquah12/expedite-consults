@@ -152,14 +152,19 @@ export function ConnectLnVoicemailInbox({
                     <span className="h-2 w-2 rounded-full bg-[#7C4225] shrink-0" />
                   )}
                   <span>
-                    {isOutgoingByMe
+                    {vm.messageType === "text"
+                      ? isOutgoingByMe
+                        ? `💬 Meeting Message → ${vm.recipientName}`
+                        : `💬 Meeting Message from ${vm.callerName}`
+                      : isOutgoingByMe
                       ? `🎙️ Your Recorded Voice → ${vm.recipientName}`
                       : `📥 From ${vm.callerName}`}
                   </span>
                 </p>
                 <p className="text-[10.5px] text-[#78716C]">
+                  {vm.groupTitle ? `👥 ${vm.groupTitle} · ` : ""}
                   {vm.callerPhone ? `${prettyClientPhone(vm.callerPhone)} · ` : ""}
-                  {vm.durationSec}s ·{" "}
+                  {vm.messageType === "text" ? "Text Note · " : `${vm.durationSec}s · `}
                   {vm.audioDataUrl && vm.audioDataUrl.startsWith("data:audio/")
                     ? "Live Microphone Recording · "
                     : ""}

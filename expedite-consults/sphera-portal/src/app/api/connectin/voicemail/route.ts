@@ -14,6 +14,8 @@ export interface ConnectLnVoicemailItem {
   recipientName: string;
   recipientPhone?: string;
   recipientEmail?: string;
+  groupTitle?: string;
+  messageType?: 'voice' | 'text';
   audioDataUrl?: string;
   durationSec: number;
   transcript: string;
@@ -157,6 +159,58 @@ export async function POST(req: Request) {
       const all = await readBucket();
       await writeBucket([item, ...all.filter((x) => x.id !== item.id)]);
       return NextResponse.json({ ok: true, voicemail: item });
+    }
+
+    if (action === 'leave_group_message') {
+      const callerName = String(body?.callerName || '').trim() || 'ConnectLn Caller';
+      const groupTitle = String(body?.groupTitle || '').trim().slice(0, 120) || undefined;
+      const messageType: 'voice' | 'text' = body?.messageType === 'text' ? 'text' : 'voice';
+      const rawAudio = typeof body?.audioDataUrl === 'string' ? body.audioDataUrl : '';
+      const audioDataUrl =
+        rawAudio.startsWith('data:audio/') && rawAudio.length <= 5000000 ? rawAudio : undefined;
+      const transcript = String(body?.transcript || '').trim().slice(0, 2000);
+      const durationSec = Math.max(1, Math.min(300, Number(body?.durationSec) || 1));
+      const rawRecipients = Array.isArray(body?.recipients) ? body.recipients.slice(0, 50) : [];
+
+      if (rawRecipients.length === 0) {
+        return NextResponse.json(
+          { ok: false, error: 'At least one recipient is required.' },
+          { status: 400 }
+        );
+      }
+      if (!audioDataUrl && !transcript) {
+        return NextResponse.json(
+          { ok: false, error: 'Message text or voice recording is required.' },
+          { status: 400 }
+        );
+      }
+
+      const batchPrefix = `gm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const createdItems: ConnectLnVoicemailItem[] = rawRecipients.map((r: any, idx: number) => ({
+        id: `${batchPrefix}_${idx}`,
+        callerName: callerName.slice(0, 100),
+        callerPhone: body?.callerPhone ? String(body.callerPhone).trim() : undefined,
+        callerEmail: body?.callerEmail ? String(body.callerEmail).trim().toLowerCase() : undefined,
+        recipientName: String(r?.name || 'ConnectLn Member').trim().slice(0, 100),
+        recipientPhone: r?.phone ? String(r.phone).trim() : undefined,
+        recipientEmail: r?.email ? String(r.email).trim().toLowerCase() : undefined,
+        groupTitle,
+        messageType,
+        audioDataUrl: messageType === 'voice' ? audioDataUrl : undefined,
+        durationSec: messageType === 'voice' ? durationSec : 1,
+        transcript: transcript || 'Voice message recorded on ConnectLn.',
+        createdAtIso: nowIso,
+        read: false,
+      }));
+
+      const all = await readBucket();
+      const newIds = new Set(createdItems.map((c) => c.id));
+      await writeBucket([...createdItems, ...all.filter((x) => !newIds.has(x.id))]);
+      return NextResponse.json({
+        ok: true,
+        count: createdItems.length,
+        voicemails: createdItems,
+      });
     }
 
     if (action === 'mark_read') {

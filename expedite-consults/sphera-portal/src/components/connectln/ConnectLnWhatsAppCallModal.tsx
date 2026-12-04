@@ -42,6 +42,7 @@ import { filterAndRankMembers } from "@/lib/connectin-search-match"
 import {
   CommTeamsStateClient,
   EMPTY_TEAMS_STATE,
+  GroupMessageRecipientOption,
   TEAMS_CALL_REACTIONS,
   TeamsBreakoutRoomsDrawer,
   TeamsCallOverlays,
@@ -1365,6 +1366,25 @@ export function ConnectLnWhatsAppCallModal({
   const [showRecapDrawer, setShowRecapDrawer] = useState<boolean>(false)
   const [showTransferDrawer, setShowTransferDrawer] = useState<boolean>(false)
   const [showVoicemailModal, setShowVoicemailModal] = useState<boolean>(false)
+  const [voicemailTargetScope, setVoicemailTargetScope] = useState<
+    "group_unjoined" | "group_all" | "individual"
+  >("group_unjoined")
+  const [voicemailTargetIndividualId, setVoicemailTargetIndividualId] = useState<string | undefined>(
+    undefined
+  )
+  const [voicemailInitialMode, setVoicemailInitialMode] = useState<"text" | "voice">("text")
+  const [messagedParticipantIds, setMessagedParticipantIds] = useState<string[]>([])
+
+  const openLeaveMessageModal = (opts: {
+    scope: "group_unjoined" | "group_all" | "individual"
+    individualId?: string
+    mode?: "text" | "voice"
+  }) => {
+    setVoicemailTargetScope(opts.scope)
+    setVoicemailTargetIndividualId(opts.individualId)
+    setVoicemailInitialMode(opts.mode || "text")
+    setShowVoicemailModal(true)
+  }
   const [isCaptionsOn, setIsCaptionsOn] = useState<boolean>(false)
   const [captionTranslateLang, setCaptionTranslateLang] = useState<string>("off")
   const [translatedCaptionsById, setTranslatedCaptionsById] = useState<Record<string, string>>({})
@@ -2929,6 +2949,7 @@ export function ConnectLnWhatsAppCallModal({
       setShowRecapDrawer(false)
       setShowTransferDrawer(false)
       setShowVoicemailModal(false)
+      setMessagedParticipantIds([])
       setIsCaptionsOn(false)
       setIsRecordingMeeting(false)
       setIsOnHold(false)
@@ -6003,6 +6024,26 @@ export function ConnectLnWhatsAppCallModal({
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 z-20">
                     <button
                       type="button"
+                      data-testid="card-leave-message-btn"
+                      onClick={() =>
+                        openLeaveMessageModal({
+                          scope: "individual",
+                          individualId: leg.id,
+                          mode: "text",
+                        })
+                      }
+                      style={{ color: "#FFFFFF" }}
+                      className={`rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer ${
+                        messagedParticipantIds.includes(leg.id)
+                          ? "bg-teal-700 hover:bg-teal-600"
+                          : "bg-amber-600 hover:bg-amber-500"
+                      }`}
+                      title={`Leave a text or voice message for ${leg.name}`}
+                    >
+                      {messagedParticipantIds.includes(leg.id) ? "✓ Messaged" : "💬 Leave Message"}
+                    </button>
+                    <button
+                      type="button"
                       disabled={isAddingPerson}
                       onClick={() =>
                         addPersonToActiveCall({
@@ -6211,6 +6252,29 @@ export function ConnectLnWhatsAppCallModal({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {cellLegs.length > 0 && (
+            <button
+              type="button"
+              data-testid="group-leave-message-btn"
+              onClick={() =>
+                openLeaveMessageModal({
+                  scope: cellLegs.length > 1 ? "group_unjoined" : "individual",
+                  individualId: cellLegs.length === 1 ? cellLegs[0].id : undefined,
+                  mode: "text",
+                })
+              }
+              style={{ color: "#FFFFFF" }}
+              className="rounded-full bg-amber-600 hover:bg-amber-500 border border-amber-400/50 px-3 py-2 text-xs font-extrabold flex items-center gap-1.5 shadow-lg cursor-pointer"
+              title="Leave a text or voice message for unjoined group members or individuals"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                Leave Message ({cellLegs.length})
+              </span>
+              <span className="sm:hidden">Msg ({cellLegs.length})</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -7293,7 +7357,41 @@ export function ConnectLnWhatsAppCallModal({
         recipientName={primaryName}
         recipientPhone={recipientPhone}
         recipientEmail={targetEmail}
-        onSent={() => setPushBannerNote(`✓ Voicemail sent to ${primaryName}.`)}
+        roomTitle={modalRoomTitle}
+        groupRecipients={[
+          ...cellLegs.map<GroupMessageRecipientOption>((l) => ({
+            id: l.id,
+            name: l.name,
+            phone: l.phone,
+            email: l.email,
+            avatar: l.avatar,
+            joined: false,
+          })),
+          ...remoteWebRtcPeers.map<GroupMessageRecipientOption>((p) => ({
+            id: p.peerId || p.userId || p.name,
+            name: p.name,
+            phone: p.phone,
+            email: p.email,
+            avatar: p.avatar,
+            joined: true,
+          })),
+        ]}
+        initialTargetScope={voicemailTargetScope}
+        initialIndividualId={voicemailTargetIndividualId}
+        initialMessageMode={voicemailInitialMode}
+        onSent={(delivered, sentMode) => {
+          const ids = delivered.map((d) => d.id)
+          setMessagedParticipantIds((prev) => Array.from(new Set([...prev, ...ids])))
+          const modeLabel = sentMode === "voice" ? "Voice message" : "Message"
+          setPushBannerNote(
+            delivered.length > 1
+              ? `✓ ${modeLabel} sent to ${delivered.length} group members (${delivered
+                  .slice(0, 3)
+                  .map((d) => d.name)
+                  .join(", ")}${delivered.length > 3 ? ` +${delivered.length - 3}` : ""}).`
+              : `✓ ${modeLabel} sent to ${delivered[0]?.name || primaryName}.`
+          )
+        }}
       />
 
       {showReactPicker && (
