@@ -846,7 +846,7 @@ export default function ConnectLnPage() {
       setHarvestedHomeItems(homeItems)
       if (homeItems.length === 0) return
 
-      const candidates = homeItems.slice(0, 48)
+      const candidates = homeItems.slice(0, 260)
       const freshById = new Map<string, Post>()
       for (const item of candidates) {
         const built = buildFeedPostFromHarvestedItem(item)
@@ -877,7 +877,7 @@ export default function ConnectLnPage() {
               seenSigs.add(sig)
             }
           }
-          return [...preservedPrev, ...freshAdditivePosts].slice(0, 120)
+          return [...preservedPrev, ...freshAdditivePosts].slice(0, 420)
         }
 
         for (const item of candidates) {
@@ -899,7 +899,7 @@ export default function ConnectLnPage() {
           preservedPrev.push(freshById.get(p.id) || p)
         }
 
-        return [...freshAdditivePosts, ...preservedPrev].slice(0, 120)
+        return [...freshAdditivePosts, ...preservedPrev].slice(0, 420)
       })
     }
 
@@ -956,13 +956,13 @@ export default function ConnectLnPage() {
       }
     }
 
-    // Only fetch from media-harvester if 24h has elapsed or local harvest cache is empty (deferred so initial load is instant)
+    // Only fetch from media-harvester if 24h has elapsed or local harvest cache has fewer than 220 videos (deferred so initial load is instant)
     const lastStoredInit = Number(window.localStorage.getItem(LAST_24H_SYNC_KEY) || "0")
     const initHarvesterTimer = window.setTimeout(() => {
-      if (initialLocalHarvest.length === 0 || Date.now() - lastStoredInit >= TWENTY_FOUR_HOURS_MS) {
+      if (initialLocalHarvest.length < 220 || Date.now() - lastStoredInit >= TWENTY_FOUR_HOURS_MS) {
         void syncHarvestedMediaTick(false)
       }
-    }, 2500)
+    }, 2200)
 
     window.addEventListener(HARVESTER_EVENT_NAME, handleHarvesterUpdatedEvent)
     window.addEventListener("storage", handleCrossTabStorage)

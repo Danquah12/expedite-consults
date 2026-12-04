@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     const action = body.action || "pull_now"
 
     if (action === "pull_now") {
-      const count = Math.min(12, Math.max(1, Number(body.count) || 6))
+      const count = Math.min(250, Math.max(1, Number(body.count) || 6))
       const requestedDestinations: HarvesterDestination[] =
         Array.isArray(body.destinations) && body.destinations.length > 0
           ? body.destinations

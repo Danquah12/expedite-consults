@@ -164,11 +164,17 @@ export async function appendNewVideosToCloudArchive(params: {
   if (auth) {
     try {
       await ensureVideoArchiveMapExists(auth)
-      // Write new videos in small batches so we never delete old ones
-      const batch = toInsert.slice(0, 40)
-      await Promise.allSettled(
-        batch.map((item) => upsertRawMapItem(auth, makeArchiveItemKey(item), item))
-      )
+      // Write new videos in bounded chunks within a 4.5s budget so large +200 batches persist smoothly without timing out
+      const batch = toInsert.slice(0, 240)
+      const writeDeadlineMs = Date.now() + 4500
+      const CHUNK_SIZE = 25
+      for (let i = 0; i < batch.length; i += CHUNK_SIZE) {
+        if (Date.now() >= writeDeadlineMs) break
+        const slice = batch.slice(i, i + CHUNK_SIZE)
+        await Promise.allSettled(
+          slice.map((item) => upsertRawMapItem(auth, makeArchiveItemKey(item), item))
+        )
+      }
       await upsertRawMapItem(auth, DAILY_SCHEDULE_META_KEY, meta)
     } catch (err) {
       console.error("[video-archive] appendNewVideosToCloudArchive error:", err)

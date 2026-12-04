@@ -1123,7 +1123,7 @@ export function loadStoredHarvestedItems(): HarvestedMediaItem[] {
         destinations: normalizeExclusiveDestinations(item),
       }))
     const deterministic = getInitialDeterministicHarvestedItems(CONNECTLN_HARVESTER_TEMPLATES.length)
-    return dedupeHarvestedItems([...normalizedParsed, ...deterministic]).slice(0, 500)
+    return dedupeHarvestedItems([...normalizedParsed, ...deterministic]).slice(0, 600)
   } catch {
     return dedupeHarvestedItems(getInitialDeterministicHarvestedItems(CONNECTLN_HARVESTER_TEMPLATES.length))
   }
@@ -1151,17 +1151,26 @@ export function saveStoredHarvestedItems(items: HarvestedMediaItem[]): Harvested
       destinations: normalizeExclusiveDestinations(item),
     }))
   // Strictly additive: merge incoming items with all previously stored items (never deleting old videos)
-  const sorted = dedupeHarvestedItems([...normalizedIncoming, ...existing]).slice(0, 500)
+  const sorted = dedupeHarvestedItems([...normalizedIncoming, ...existing]).slice(0, 600)
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(HARVESTER_STORAGE_KEY, JSON.stringify(sorted))
+    } catch {
+      try {
+        // Fallback if browser storage quota is tight: keep newest 300 real videos
+        window.localStorage.setItem(HARVESTER_STORAGE_KEY, JSON.stringify(sorted.slice(0, 300)))
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    try {
       window.dispatchEvent(
         new CustomEvent(HARVESTER_EVENT_NAME, {
           detail: { items: sorted, timestamp: Date.now() },
         })
       )
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
   }
   return sorted

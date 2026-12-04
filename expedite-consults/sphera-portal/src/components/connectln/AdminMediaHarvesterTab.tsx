@@ -108,6 +108,7 @@ export function AdminMediaHarvesterTab({
   const [destFilter, setDestFilter] = useState<"all" | HarvesterDestination>("all")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [activePreviewId, setActivePreviewId] = useState<string | null>(null)
+  const [visibleItemsCount, setVisibleItemsCount] = useState<number>(24)
 
   // Custom Push Form State
   const [showCustomForm, setShowCustomForm] = useState<boolean>(false)
@@ -132,7 +133,7 @@ export function AdminMediaHarvesterTab({
         map.set(item.id, item)
       }
     })
-    const combined = Array.from(map.values()).slice(0, 60)
+    const combined = Array.from(map.values()).slice(0, 600)
     saveStoredHarvestedItems(combined)
     setItems(combined)
     setTelemetry(computeHarvesterTelemetry(combined))
@@ -354,6 +355,17 @@ export function AdminMediaHarvesterTab({
             >
               <Zap className="h-3.5 w-3.5 text-amber-300" />
               <span>Bulk Pull (+5)</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="admin-bulk-pull-200-btn"
+              onClick={() => triggerBackendPull(200, true)}
+              disabled={isPulling}
+              className="rounded-xl bg-emerald-700 hover:bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              <Zap className="h-3.5 w-3.5 text-amber-200" />
+              <span>{isPulling ? "Syncing 200+ Real Videos..." : "🚀 Bulk Pull (+200 Real Videos)"}</span>
             </button>
 
             <button
@@ -740,7 +752,7 @@ export function AdminMediaHarvesterTab({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredItems.slice(0, 16).map((item) => {
+          {filteredItems.slice(0, visibleItemsCount).map((item) => {
             const isPlayingThis = activePreviewId === item.id
             return (
               <div
@@ -862,6 +874,25 @@ export function AdminMediaHarvesterTab({
             )
           })}
         </div>
+
+        {filteredItems.length > visibleItemsCount && (
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-3">
+            <button
+              type="button"
+              onClick={() => setVisibleItemsCount((prev) => prev + 24)}
+              className="rounded-xl bg-[#3A2818] hover:bg-zinc-800 px-4 py-2 text-xs font-bold text-[#FAF6EE] cursor-pointer shadow-sm"
+            >
+              Load +24 More Real Videos ({Math.min(visibleItemsCount, filteredItems.length)} / {filteredItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisibleItemsCount(filteredItems.length)}
+              className="rounded-xl border border-[#C8B99E] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#EFE7D6] px-4 py-2 text-xs font-bold text-[#3A2818] dark:text-zinc-200 cursor-pointer"
+            >
+              Show All ({filteredItems.length})
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
