@@ -120,19 +120,6 @@ button, a, summary, label { touch-action: manipulation; }
     left: 22px !important;
     right: 22px !important;
   }
-  .vl-stage.vl-stage-tv .vl-pip-ad-card {
-    top: 234px !important;
-    right: 22px !important;
-    width: 184px !important;
-  }
-  .vl-stage.vl-stage-tv .vl-pip-ad-card.vl-pip-photo-mode {
-    top: 268px !important;
-    width: 146px !important;
-  }
-  .vl-stage.vl-stage-tv .vl-pip-restore-chip {
-    top: 342px !important;
-    right: 22px !important;
-  }
   .vl-stage.vl-stage-tv .vl-tv-scrub-timeline {
     top: 420px !important;
   }
@@ -385,28 +372,6 @@ button, a, summary, label { touch-action: manipulation; }
     left: 14px !important;
     right: 14px !important;
     gap: 6px !important;
-  }
-  .vl-stage.vl-stage-tv .vl-pip-ad-card {
-    top: 126px !important;
-    right: 16px !important;
-    width: 128px !important;
-    border-radius: 10px !important;
-  }
-  .vl-stage.vl-stage-tv .vl-pip-ad-card.vl-pip-photo-mode {
-    top: 144px !important;
-    width: 104px !important;
-  }
-  .vl-stage.vl-stage-tv .vl-pip-ad-card .vl-pip-footer {
-    padding: 3px 5px !important;
-  }
-  .vl-stage.vl-stage-tv .vl-pip-ad-card .vl-pip-footer span {
-    font-size: 9.5px !important;
-  }
-  .vl-stage.vl-stage-tv .vl-pip-restore-chip {
-    top: 210px !important;
-    right: 16px !important;
-    font-size: 10px !important;
-    padding: 3px 8px !important;
   }
   .vl-stage.vl-stage-tv .vl-tv-quickbuy-bar [data-vl-invideo-quickbuy="true"] {
     padding: 4px 10px 4px 5px !important;
