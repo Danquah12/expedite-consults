@@ -156,6 +156,19 @@ import {
   sanitizeSafeHtml,
 } from "@/lib/connectln-studio-export"
 import {
+  canTriggerInstallPrompt,
+  CONNECTLN_INSTALL_STATE_CHANGED_EVENT,
+  CONNECTLN_OS_FILE_OPENED_EVENT,
+  consumePendingLaunchedFiles,
+  initConnectLnFileHandler,
+  isStandaloneDesktopApp,
+  openLocalDocumentWithPicker,
+  promptInstallConnectLnApp,
+  saveAsToLocalDiskWithPicker,
+  writeContentToDiskHandle,
+  type LaunchedLocalFile,
+} from "@/lib/connectln-file-handler"
+import {
   DEFAULT_DOC_PAGE_SETUP,
   DOC_TEMPLATES,
   getActiveHandoffDocId,
@@ -310,6 +323,10 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
   const [showFileBackstage, setShowFileBackstage] = useState(false)
   const [backstageSection, setBackstageSection] = useState<FileBackstageSection>("home")
   const [isDocClosed, setIsDocClosed] = useState(false)
+  const [isDesktopApp, setIsDesktopApp] = useState(false)
+  const [canInstallDesktopApp, setCanInstallDesktopApp] = useState(false)
+  const [linkedDiskFileName, setLinkedDiskFileName] = useState<string | null>(null)
+  const diskHandlesRef = useRef<Map<string, { handle: any; fileName: string }>>(new Map())
   const [commandQuery, setCommandQuery] = useState("")
   const [commandMenuOpen, setCommandMenuOpen] = useState(false)
   const [noctisInitialPrompt, setNoctisInitialPrompt] = useState("")
@@ -818,7 +835,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
     notify(`Saved version "${label}"`)
   }
 
-  const handleSaveNow = () => {
+  const handleSaveNow = async () => {
     if (!activeDoc || isDocClosed) return
     const currentHtml = editorRef.current?.innerHTML ?? activeDoc.contentHtml
     const nowIso = new Date().toISOString()
@@ -844,10 +861,34 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
     )
     setDocs(nextDocs)
     saveStudioDocs(user, nextDocs)
+
+    // If this document is linked to a local `.clndoc` file handle (opened via double-click or Save As), write directly back to disk!
+    const linked = diskHandlesRef.current.get(activeDoc.id)
+    if (linked?.handle && linked.fileName.toLowerCase().endsWith(".clndoc")) {
+      const pkgJson = buildConnectLnDocPackage({
+        title: activeDoc.title,
+        category: activeDoc.category,
+        authorName: activeDoc.authorName,
+        createdAt: activeDoc.createdAt,
+        updatedAt: nowIso,
+        contentHtml: currentHtml,
+        pageSetup,
+        snapshots: nextSnaps,
+      })
+      const wroteDisk = await writeContentToDiskHandle(linked.handle, pkgJson)
+      if (wroteDisk) {
+        setSavedLabel(`Saved to disk · ${timeLabel}`)
+        notify(`Saved "${linked.fileName}" directly to your computer & ConnectLn Vault`)
+        return
+      }
+    }
+
     setSavedLabel(`Saved · ${timeLabel}`)
     notify(`Saved "${activeDoc.title}.clndoc"`)
   }
-  handleSaveNowRef.current = handleSaveNow
+  handleSaveNowRef.current = () => {
+    void handleSaveNow()
+  }
 
   const handleSaveAsCopyInVault = (newTitle: string, newCategory: string) => {
     if (!activeDoc) return
@@ -951,10 +992,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
     notify(`Replaced occurrences of "${findTerm}"`)
   }
 
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ""
-    if (!file) return
+  const openParsedLocalFile = async (file: File, diskHandle: any | null = null) => {
     const ext = file.name.split(".").pop()?.toLowerCase() || ""
     const titleBase = file.name.replace(/\.[^.]+$/, "") || "Imported Document"
 
@@ -1000,7 +1038,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
       }
       const now = new Date().toISOString()
       const newDoc: StudioDocRecord = {
-        id: `doc_${Date.now()}`,
+        id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
         title: importedTitle,
         category: importedCategory,
         contentHtml: importedHtml || "<p>Imported document.</p>",
@@ -1010,15 +1048,93 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
         pageSetup: importedPageSetup,
         snapshots: importedSnapshots,
       }
+      if (diskHandle) {
+        diskHandlesRef.current.set(newDoc.id, { handle: diskHandle, fileName: file.name })
+        setLinkedDiskFileName(file.name)
+      } else {
+        setLinkedDiskFileName(null)
+      }
       setDocs((prev) => [newDoc, ...prev])
       setActiveDocId(newDoc.id)
       setIsDocClosed(false)
       setShowFileBackstage(false)
       setEditorRevision((r) => r + 1)
-      notify(`Opened "${file.name}"`)
+      notify(
+        diskHandle
+          ? `Opened "${file.name}" directly in ConnectLn (Ctrl+S saves back to disk)`
+          : `Opened "${file.name}"`
+      )
     } catch (err) {
       notify(err instanceof Error ? err.message : "Could not open document file")
     }
+  }
+
+  const openParsedLocalFileRef = useRef(openParsedLocalFile)
+  openParsedLocalFileRef.current = openParsedLocalFile
+
+  useEffect(() => {
+    initConnectLnFileHandler()
+    const syncInstallState = () => {
+      setIsDesktopApp(isStandaloneDesktopApp())
+      setCanInstallDesktopApp(canTriggerInstallPrompt())
+    }
+    syncInstallState()
+
+    const processLaunchedQueue = async () => {
+      const launched: LaunchedLocalFile[] = consumePendingLaunchedFiles()
+      for (const item of launched) {
+        await openParsedLocalFileRef.current(item.file, item.handle)
+      }
+    }
+    void processLaunchedQueue()
+
+    const onOsFile = () => {
+      void processLaunchedQueue()
+    }
+    window.addEventListener(CONNECTLN_OS_FILE_OPENED_EVENT, onOsFile)
+    window.addEventListener(CONNECTLN_INSTALL_STATE_CHANGED_EVENT, syncInstallState)
+    return () => {
+      window.removeEventListener(CONNECTLN_OS_FILE_OPENED_EVENT, onOsFile)
+      window.removeEventListener(CONNECTLN_INSTALL_STATE_CHANGED_EVENT, syncInstallState)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!activeDoc?.id || isDocClosed) {
+      setLinkedDiskFileName(null)
+      return
+    }
+    const linked = diskHandlesRef.current.get(activeDoc.id)
+    setLinkedDiskFileName(linked?.fileName || null)
+  }, [activeDoc?.id, isDocClosed])
+
+  const handleInstallDesktopApp = async () => {
+    const outcome = await promptInstallConnectLnApp()
+    if (outcome === "accepted") {
+      setIsDesktopApp(true)
+      setCanInstallDesktopApp(false)
+      notify("ConnectLn Desktop App installed! Double-clicking any .clndoc file now opens ConnectLn directly.")
+    } else if (outcome === "manual") {
+      notify("To enable double-click .clndoc: click the Install App icon in your Chrome/Edge address bar (top right) → Install ConnectLn.")
+    }
+  }
+
+  const handleBrowseLocalFile = async () => {
+    const picked = await openLocalDocumentWithPicker()
+    if (picked === "unsupported") {
+      fileInputRef.current?.click()
+      return
+    }
+    if (picked && picked.file) {
+      await openParsedLocalFile(picked.file, picked.handle)
+    }
+  }
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    await openParsedLocalFile(file, null)
   }
 
   const handleInsertImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1037,15 +1153,22 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
     reader.readAsDataURL(file)
   }
 
-  const handleExport = (kind: NativeDocExportKind, customFileName?: string) => {
+  const handleExport = async (kind: NativeDocExportKind, customFileName?: string) => {
     if (!activeDoc) return
     setShowExportMenu(false)
     const html = editorRef.current?.innerHTML ?? activeDoc.contentHtml
     const effectiveTitle = (customFileName || activeDoc.title || "connectln-document").trim()
     const slug = safeSlug(effectiveTitle)
 
+    if (kind === "print") {
+      setShowPrintModal(true)
+      return
+    }
+
+    let payload: string | Uint8Array = ""
+    let mime = "text/plain;charset=utf-8"
     if (kind === "clndoc") {
-      const pkgJson = buildConnectLnDocPackage({
+      payload = buildConnectLnDocPackage({
         title: effectiveTitle,
         category: activeDoc.category,
         authorName: activeDoc.authorName,
@@ -1055,48 +1178,49 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
         pageSetup,
         snapshots: activeDoc.snapshots,
       })
-      downloadStudioFile(
-        pkgJson,
-        `${slug}.clndoc`,
-        "application/vnd.connectln.doc+json;charset=utf-8"
-      )
-      notify(`Saved ${slug}.clndoc (ConnectLn Native)`)
+      mime = "application/vnd.connectln.doc+json;charset=utf-8"
+    } else if (kind === "odt") {
+      payload = buildOdtBytes(effectiveTitle, html, activeDoc.authorName)
+      mime = "application/vnd.oasis.opendocument.text"
+    } else if (kind === "html") {
+      payload = buildStandaloneHtmlDocument(effectiveTitle, html)
+      mime = "text/html;charset=utf-8"
+    } else if (kind === "md") {
+      payload = htmlToMarkdown(html)
+      mime = "text/markdown;charset=utf-8"
+    } else {
+      payload = stripHtmlForStats(html)
+      mime = "text/plain;charset=utf-8"
+    }
+
+    // Try native OS Save As picker first (lets user choose exact folder & links disk handle for Ctrl+S!)
+    const picked = await saveAsToLocalDiskWithPicker({
+      suggestedName: slug,
+      ext: kind,
+      data: payload,
+    })
+    if (picked !== "unsupported") {
+      if (picked.saved) {
+        if (kind === "clndoc" && picked.handle) {
+          diskHandlesRef.current.set(activeDoc.id, {
+            handle: picked.handle,
+            fileName: picked.fileName,
+          })
+          setLinkedDiskFileName(picked.fileName)
+        }
+        notify(`Saved "${picked.fileName}" directly to your computer`)
+      }
       return
     }
-    if (kind === "odt") {
-      const bytes = buildOdtBytes(effectiveTitle, html, activeDoc.authorName)
-      downloadStudioFile(
-        bytes,
-        `${slug}.odt`,
-        "application/vnd.oasis.opendocument.text"
-      )
-      notify(`Exported ${slug}.odt (OpenDocument ISO)`)
-      return
-    }
-    if (kind === "html") {
-      downloadStudioFile(
-        buildStandaloneHtmlDocument(effectiveTitle, html),
-        `${slug}.html`,
-        "text/html;charset=utf-8"
-      )
-      notify(`Exported ${slug}.html`)
-      return
-    }
-    if (kind === "md") {
-      downloadStudioFile(htmlToMarkdown(html), `${slug}.md`, "text/markdown;charset=utf-8")
-      notify(`Exported ${slug}.md`)
-      return
-    }
-    if (kind === "txt") {
-      downloadStudioFile(
-        stripHtmlForStats(html),
-        `${slug}.txt`,
-        "text/plain;charset=utf-8"
-      )
-      notify(`Exported ${slug}.txt`)
-      return
-    }
-    setShowPrintModal(true)
+
+    downloadStudioFile(payload, `${slug}.${kind}`, mime)
+    notify(
+      kind === "clndoc"
+        ? `Saved ${slug}.clndoc (ConnectLn Native)`
+        : kind === "odt"
+        ? `Exported ${slug}.odt (OpenDocument ISO)`
+        : `Exported ${slug}.${kind}`
+    )
   }
 
   const handleShareDoc = () => {
@@ -1451,10 +1575,16 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
             setIsDocClosed(false)
             setShowFileBackstage(false)
           }}
-          onTriggerOpenLocalFile={() => fileInputRef.current?.click()}
-          onSaveNow={handleSaveNow}
+          onTriggerOpenLocalFile={() => {
+            void handleBrowseLocalFile()
+          }}
+          onSaveNow={() => {
+            void handleSaveNow()
+          }}
           onSaveAsCopyInVault={handleSaveAsCopyInVault}
-          onExportAs={(kind, customName) => handleExport(kind, customName)}
+          onExportAs={(kind, customName) => {
+            void handleExport(kind, customName)
+          }}
           onSaveSnapshot={(label) => handleSaveSnapshot(label)}
           onRestoreSnapshot={(snap) => {
             updateActiveDoc({ contentHtml: snap.contentHtml }, true)
@@ -1493,6 +1623,12 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
           onResetPageSetup={() => {
             updatePageSetup({ ...DEFAULT_DOC_PAGE_SETUP })
             notify("Reset page setup to default")
+          }}
+          isDesktopApp={isDesktopApp}
+          canInstallDesktopApp={canInstallDesktopApp}
+          linkedDiskFileName={linkedDiskFileName}
+          onInstallDesktopApp={() => {
+            void handleInstallDesktopApp()
           }}
         />
         {activeDoc && !isDocClosed && (
@@ -1554,11 +1690,13 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               </button>
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => {
+                  void handleBrowseLocalFile()
+                }}
                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-[#0B1F3A] dark:text-zinc-200 hover:border-[#0B5CAD] cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5 text-[#0B5CAD]" />
-                Import
+                Open
               </button>
               <input
                 ref={fileInputRef}
@@ -1714,7 +1852,7 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               className="min-w-[130px] flex-1 max-w-xs rounded-lg border border-transparent hover:border-[#E7E2DA] focus:border-[#0B5CAD] bg-transparent px-2 py-1 text-sm sm:text-base font-extrabold text-[#0B1F3A] dark:text-white outline-none"
             />
             <span className="hidden xl:inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
-              {savedLabel}
+              {linkedDiskFileName ? `Disk: ${linkedDiskFileName}` : savedLabel}
             </span>
           </div>
 
@@ -1804,10 +1942,28 @@ export function ConnectLnDocsEditor({ user, onShareToFeed, onSendToSign }: Conne
               </button>
             )}
 
+            {!isDesktopApp && (
+              <button
+                type="button"
+                data-testid="docs-topbar-install-app-btn"
+                onClick={() => {
+                  void handleInstallDesktopApp()
+                }}
+                title="Install ConnectLn Desktop App so double-clicking .clndoc files opens ConnectLn automatically"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/50 bg-[#0B1F3A] hover:bg-[#132D52] px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-sky-300" />
+                <span className="hidden xl:inline">Install App (.clndoc)</span>
+                <span className="xl:hidden">Install App</span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="docs-topbar-save-btn"
-              onClick={handleSaveNow}
+              onClick={() => {
+                void handleSaveNow()
+              }}
               title="Save Document (Ctrl+S)"
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 cursor-pointer"
             >

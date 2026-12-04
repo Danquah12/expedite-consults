@@ -19,6 +19,10 @@ import { FeedPostCard } from "@/components/connectln/FeedPostCard"
 import { LinkedInStoriesStrip } from "@/components/connectln/LinkedInStoriesStrip"
 import { RightSidebarNews } from "@/components/connectln/RightSidebarNews"
 import { FloatingMessagingDock, DirectMessageRecipient } from "@/components/connectln/FloatingMessagingDock"
+import {
+  CONNECTLN_OS_FILE_OPENED_EVENT,
+  initConnectLnFileHandler,
+} from "@/lib/connectln-file-handler"
 
 const tabLoadingFallback = (label: string) => () => (
   <div className="mx-auto max-w-7xl min-h-[75vh] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-10 text-center text-sm font-bold text-zinc-500">
@@ -1019,6 +1023,14 @@ export default function ConnectLnPage() {
       }
     } catch {
       // ignore storage errors
+    }
+    initConnectLnFileHandler()
+    const onOsFileOpened = () => {
+      setActiveTab("docs")
+    }
+    window.addEventListener(CONNECTLN_OS_FILE_OPENED_EVENT, onOsFileOpened)
+    return () => {
+      window.removeEventListener(CONNECTLN_OS_FILE_OPENED_EVENT, onOsFileOpened)
     }
   }, [])
   const [inviteClaimModal, setInviteClaimModal] = useState<{

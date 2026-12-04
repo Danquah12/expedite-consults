@@ -1,15 +1,34 @@
 {
   "id": "/connectin",
-  "name": "ConnectLn — Voice, Video & Professional Network",
+  "name": "ConnectLn — Forge Docs, Calls & Professional Network",
   "short_name": "ConnectLn",
-  "description": "ConnectLn: Free E2EE Internet Voice & Video Calling, Messaging, and Zero-Trust Professional Network.",
+  "description": "ConnectLn: Native .clndoc Forge Docs, E2EE Voice & Video Calling, and Zero-Trust Professional Network.",
   "scope": "/",
   "start_url": "/connectin",
   "display": "standalone",
   "background_color": "#0B141A",
-  "theme_color": "#071E1A",
-  "orientation": "portrait",
-  "categories": ["communication", "business", "productivity", "social"],
+  "theme_color": "#0B1F3A",
+  "orientation": "any",
+  "categories": ["productivity", "business", "communication", "social"],
+  "file_handlers": [
+    {
+      "action": "/connectin?tab=docs&launch=file",
+      "name": "ConnectLn Native Document",
+      "accept": {
+        "application/vnd.connectln.doc+json": [".clndoc"],
+        "application/json": [".clndoc"],
+        "application/vnd.oasis.opendocument.text": [".odt"]
+      },
+      "icons": [
+        {
+          "src": "/brand/connectln-icon-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ],
+      "launch_type": "single-client"
+    }
+  ],
   "icons": [
     {
       "src": "/brand/connectln-icon-192.png",
@@ -43,6 +62,11 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "ConnectLn Forge Docs (.clndoc)",
+      "url": "/connectin?tab=docs",
+      "description": "Create, edit, and save native .clndoc documents"
+    },
     {
       "name": "ConnectLn Calls & Chat",
       "url": "/connectin?tab=messaging",

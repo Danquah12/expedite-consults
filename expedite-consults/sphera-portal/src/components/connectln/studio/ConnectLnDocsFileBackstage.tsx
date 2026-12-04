@@ -91,6 +91,10 @@ interface ConnectLnDocsFileBackstageProps {
   onDuplicateDoc: () => void
   onDeleteDoc: () => void
   onResetPageSetup: () => void
+  isDesktopApp: boolean
+  canInstallDesktopApp: boolean
+  linkedDiskFileName?: string | null
+  onInstallDesktopApp: () => void
 }
 
 function safeFileSlug(title: string): string {
@@ -146,6 +150,10 @@ export function ConnectLnDocsFileBackstage({
   onDuplicateDoc,
   onDeleteDoc,
   onResetPageSetup,
+  isDesktopApp,
+  canInstallDesktopApp,
+  linkedDiskFileName,
+  onInstallDesktopApp,
 }: ConnectLnDocsFileBackstageProps) {
   const [recentFilter, setRecentFilter] = useState<"recent" | "favorites">("recent")
   const [saveAsName, setSaveAsName] = useState(activeDoc?.title || "Untitled Document")
@@ -418,6 +426,50 @@ export function ConnectLnDocsFileBackstage({
                 >
                   <FileText className="h-3.5 w-3.5" />
                   Resume &ldquo;{activeDoc.title}&rdquo;
+                </button>
+              )}
+            </div>
+
+            {/* OS Native Double-Click `.clndoc` Association Banner */}
+            <div
+              data-testid="backstage-desktop-app-banner"
+              className={`rounded-xl border p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                isDesktopApp
+                  ? "border-emerald-400/35 bg-emerald-950/25"
+                  : "border-sky-400/40 bg-gradient-to-r from-[#0B1F3A] to-[#17253B]"
+              }`}
+            >
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-extrabold text-white flex items-center gap-2 flex-wrap">
+                  <img
+                    src="/brand/connectln-icon-256.png"
+                    alt="ConnectLn"
+                    className="h-4 w-4 rounded-xs object-cover shrink-0"
+                  />
+                  {isDesktopApp
+                    ? "ConnectLn Desktop App Active — Double-Click .clndoc Enabled"
+                    : "Open .clndoc Files Directly by Double-Clicking (Just Like Word)"}
+                  {linkedDiskFileName && (
+                    <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-mono text-emerald-200">
+                      Disk Linked: {linkedDiskFileName}
+                    </span>
+                  )}
+                </p>
+                <p className="text-[11px] text-zinc-300 leading-relaxed">
+                  {isDesktopApp
+                    ? "ConnectLn is installed as a standalone desktop app and registered as the native OS handler for .clndoc documents — no Word, Excel, or PowerPoint needed."
+                    : "Install ConnectLn as a standalone desktop app once (via Chrome or Edge) so Windows & macOS automatically register ConnectLn for .clndoc files — double-clicking any .clndoc opens ConnectLn directly without asking 'Open With Word/Excel'."}
+                </p>
+              </div>
+              {!isDesktopApp && (
+                <button
+                  type="button"
+                  data-testid="backstage-install-desktop-app-btn"
+                  onClick={onInstallDesktopApp}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B5CAD] hover:bg-[#0D6BCE] px-4 py-2 text-xs font-extrabold text-white shrink-0 shadow-xs cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {canInstallDesktopApp ? "Install ConnectLn App (1-Click)" : "Install ConnectLn App"}
                 </button>
               )}
             </div>
