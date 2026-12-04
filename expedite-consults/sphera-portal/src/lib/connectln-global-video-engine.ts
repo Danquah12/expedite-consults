@@ -1735,7 +1735,10 @@ const gProfCache = globalThis as unknown as {
   __connectlnExactProfCache?: Map<string, { fetchedAtMs: number; videos: GlobalProfessionVideo[] }>
 }
 
-function extractCoreProfessionKeywords(rawTitle: string): {
+const EXACT_PROFESSION_NOISE_RE =
+  /\b(ferret|pool party|billiards|snooker|8[- ]?ball|donbas|gaza|israel|hamas|airstrike|missile|fishing boats|war crime|microsoft access 2007|access 2007|funny|cute|pet|dog|cat|prank|music video)\b/i
+
+function extractCoreProfessionKeywords(rawTitle: string, enclaveId?: string): {
   cleanTitle: string
   coreTokens: string[]
   searchQueries: string[]
@@ -1746,6 +1749,21 @@ function extractCoreProfessionKeywords(rawTitle: string): {
     .replace(/[/|&·–—,-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
+
+  // Dedicated high-precision query mapping for Veterans & Military Transition so it never matches geopolitical war news
+  if (
+    enclaveId === "veterans_military" ||
+    /\b(veteran|skillbridge|sdvosb|vetfran|military to civilian)\b/i.test(cleanTitle)
+  ) {
+    return {
+      cleanTitle,
+      coreTokens: ["veteran", "veterans", "vets", "military"],
+      searchQueries: [
+        "military veterans career transition jobs",
+        "veterans hiring employers skillbridge",
+      ],
+    }
+  }
 
   const allWords = cleanTitle
     .toLowerCase()
@@ -1760,9 +1778,8 @@ function extractCoreProfessionKeywords(rawTitle: string): {
   const queries = Array.from(
     new Set(
       [
-        shortTopic ? `${shortTopic} tutorial` : cleanTitle,
-        shortTopic ? `${shortTopic} how to` : `${cleanTitle} training`,
-        cleanTitle,
+        shortTopic ? `${shortTopic} how to` : cleanTitle,
+        shortTopic ? `${shortTopic} maintenance tutorial` : `${cleanTitle} tutorial`,
       ].filter((q) => q.trim().length >= 3)
     )
   ).slice(0, 2)
@@ -1781,7 +1798,10 @@ export async function pullVideosForExactProfession(params: {
   enclaveId?: string
   language?: string
 }): Promise<GlobalProfessionVideo[]> {
-  const { cleanTitle, coreTokens, searchQueries } = extractCoreProfessionKeywords(params.professionTitle)
+  const { cleanTitle, coreTokens, searchQueries } = extractCoreProfessionKeywords(
+    params.professionTitle,
+    params.enclaveId
+  )
   if (!cleanTitle || coreTokens.length === 0) return []
 
   const langMeta = resolveLangMeta(params.language || "en")
@@ -1797,16 +1817,26 @@ export async function pullVideosForExactProfession(params: {
     return cached.videos
   }
 
-  // Require the strongest distinguishing token (e.g. "pool" for "Pool Cleaning Technician", "veteran"/"military" for Veterans)
   const primaryAnchor = coreTokens[0]
+  const secondaryAnchor = coreTokens[1]
   const matchesExactProfession = (title: string, desc?: string): boolean => {
     const hay = `${title} ${desc || ""}`.toLowerCase()
-    if (primaryAnchor && hay.includes(primaryAnchor)) return true
-    let hits = 0
-    for (const tok of coreTokens.slice(0, 4)) {
-      if (tok.length >= 4 && hay.includes(tok)) hits++
+    if (EXACT_PROFESSION_NOISE_RE.test(hay)) return false
+    if (enclaveId === "veterans_military") {
+      return /\b(veteran|veterans|vets|skillbridge|sdvosb|service member|military family|best for vets|operation homefront)\b/i.test(
+        hay
+      )
     }
-    return hits >= Math.min(2, coreTokens.length)
+    if (primaryAnchor && secondaryAnchor) {
+      // Require BOTH primary + secondary (or primary + strong trade action word) so "Pool Cleaning" never matches "Ferret Pool Party"
+      const hasPrimary = hay.includes(primaryAnchor)
+      const hasSecondary =
+        hay.includes(secondaryAnchor.slice(0, 5)) ||
+        /\b(repair|install|maint|service|clean|inspect|tutorial|how to|guide|fix|work|job|trade)\b/i.test(hay)
+      return hasPrimary && hasSecondary
+    }
+    if (primaryAnchor && hay.includes(primaryAnchor)) return true
+    return false
   }
 
   const [dmResults, ptResults] = await Promise.allSettled([
