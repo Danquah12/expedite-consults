@@ -111,11 +111,11 @@ export function ConnectLnStudioHubDrawer({
           accentTextClass: "text-[#C84B28]",
           Icon: Presentation,
         }
-      : {
-          title: "ConnectLn Docs Hub",
-          itemNoun: "Document",
-          ext: ".docx",
-          accentHex: "#0B5CAD",
+        : {
+            title: "ConnectLn Docs Hub",
+            itemNoun: "Document",
+            ext: ".clndoc",
+            accentHex: "#0B5CAD",
           accentBgClass: "bg-[#0B5CAD]",
           accentTextClass: "text-[#0B5CAD]",
           Icon: FileText,

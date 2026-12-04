@@ -180,7 +180,9 @@ export function ConnectLnStudioSuiteView({
                 ? "First-party form & survey builder — capture client intake, track live analytics & send submissions straight to Boards."
                 : currentAppMeta.group === "power"
                 ? "First-party professional workflow app — draw or type signatures, route approvals & seal contracts with SHA-256 certificates."
-                : "First-party proprietary workspace — own your documents, formula sheets & decks with standard .docx, .xlsx & .pptx export."}
+                : activeApp === "docs"
+                ? "First-party proprietary workspace — own your documents with native .clndoc, ConnectLn PDF & ISO .odt export (zero Microsoft .doc dependency)."
+                : "First-party proprietary workspace — own your documents, formula sheets & decks with native ConnectLn & open-standard export."}
             </p>
           </div>
         </div>

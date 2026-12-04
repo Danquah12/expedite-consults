@@ -180,8 +180,10 @@ export function ConnectLnStudioPrintModal(props: ConnectLnStudioPrintModalProps)
       ? "Forms"
       : "Slides"
   const exportExt =
-    props.mode === "docs" || props.mode === "sign"
-      ? ".docx"
+    props.mode === "docs"
+      ? ".clndoc"
+      : props.mode === "sign"
+      ? ".pdf"
       : props.mode === "sheets" || props.mode === "invoice" || props.mode === "boards" || props.mode === "forms"
       ? ".xlsx"
       : ".pptx"

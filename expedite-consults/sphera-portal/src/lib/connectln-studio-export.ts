@@ -2445,3 +2445,258 @@ export function buildPrintableFormHtml(
 </body>
 </html>`
 }
+
+export interface ConnectLnDocPackageV1 {
+  format: 'connectln-doc/v1'
+  extension: '.clndoc'
+  generator: 'ConnectLn Forge Docs'
+  title: string
+  category: string
+  authorName: string
+  createdAt: string
+  updatedAt: string
+  contentHtml: string
+  plainText: string
+  pageSetup?: DocExportPageSetup
+  snapshots?: Array<{ id: string; label: string; createdAt: string; contentHtml: string }>
+}
+
+export function buildConnectLnDocPackage(doc: {
+  title: string
+  category?: string
+  authorName?: string
+  createdAt?: string
+  updatedAt?: string
+  contentHtml: string
+  pageSetup?: DocExportPageSetup
+  snapshots?: Array<{ id: string; label: string; createdAt: string; contentHtml: string }>
+}): string {
+  const safeHtml = sanitizeSafeHtml(doc.contentHtml || '')
+  const plainText = stripTagsToText(safeHtml)
+  const payload: ConnectLnDocPackageV1 = {
+    format: 'connectln-doc/v1',
+    extension: '.clndoc',
+    generator: 'ConnectLn Forge Docs',
+    title: doc.title || 'Untitled Document',
+    category: doc.category || 'General',
+    authorName: doc.authorName || 'ConnectLn Member',
+    createdAt: doc.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    contentHtml: safeHtml,
+    plainText,
+    pageSetup: doc.pageSetup,
+    snapshots: Array.isArray(doc.snapshots) ? doc.snapshots.slice(0, 20) : undefined,
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+export function parseConnectLnDocPackage(rawText: string): ConnectLnDocPackageV1 | null {
+  try {
+    const parsed = JSON.parse(rawText)
+    if (!parsed || typeof parsed !== 'object') return null
+    if (parsed.format !== 'connectln-doc/v1' && typeof parsed.contentHtml !== 'string') return null
+    return {
+      format: 'connectln-doc/v1',
+      extension: '.clndoc',
+      generator: 'ConnectLn Forge Docs',
+      title: String(parsed.title || 'ConnectLn Document'),
+      category: String(parsed.category || 'General'),
+      authorName: String(parsed.authorName || 'ConnectLn Member'),
+      createdAt: String(parsed.createdAt || new Date().toISOString()),
+      updatedAt: String(parsed.updatedAt || new Date().toISOString()),
+      contentHtml: sanitizeSafeHtml(String(parsed.contentHtml || '<p></p>')),
+      plainText: String(parsed.plainText || ''),
+      pageSetup: parsed.pageSetup && typeof parsed.pageSetup === 'object' ? parsed.pageSetup : undefined,
+      snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * ISO/IEC 26300 OpenDocument Text (.odt) builder — 100% open international standard, zero Microsoft .doc/.docx dependency.
+ */
+export function buildOdtBytes(
+  title: string,
+  bodyHtml: string,
+  author = 'ConnectLn Member'
+): Uint8Array {
+  const blocks = extractDocBlocksFromHtml(bodyHtml)
+  const safeTitle = escapeXml(title || 'ConnectLn Document')
+  const safeAuthor = escapeXml(author || 'ConnectLn Member')
+  const isoNow = new Date().toISOString()
+
+  let tableIdx = 0
+  const bodyXmlParts: string[] = []
+  for (const b of blocks) {
+    if (b.type === 'h1') {
+      bodyXmlParts.push(`<text:h text:style-name="Heading_20_1" text:outline-level="1">${escapeXml(b.text)}</text:h>`)
+    } else if (b.type === 'h2') {
+      bodyXmlParts.push(`<text:h text:style-name="Heading_20_2" text:outline-level="2">${escapeXml(b.text)}</text:h>`)
+    } else if (b.type === 'h3') {
+      bodyXmlParts.push(`<text:h text:style-name="Heading_20_3" text:outline-level="3">${escapeXml(b.text)}</text:h>`)
+    } else if (b.type === 'li') {
+      bodyXmlParts.push(`<text:p text:style-name="ListItem">• ${escapeXml(b.text)}</text:p>`)
+    } else if (b.type === 'quote') {
+      bodyXmlParts.push(`<text:p text:style-name="Quotations">${escapeXml(b.text)}</text:p>`)
+    } else if (b.type === 'hr') {
+      bodyXmlParts.push(`<text:p text:style-name="Standard">────────────────────────────────────────</text:p>`)
+    } else if (b.type === 'pagebreak') {
+      bodyXmlParts.push(`<text:p text:style-name="PageBreak"/>`)
+    } else if (b.type === 'table' && b.rows && b.rows.length > 0) {
+      tableIdx += 1
+      const colCount = Math.max(...b.rows.map((r) => r.length), 1)
+      const colsXml = Array.from({ length: colCount })
+        .map(() => `<table:table-column/>`)
+        .join('')
+      const rowsXml = b.rows
+        .map(
+          (row) =>
+            `<table:table-row>${row
+              .map(
+                (cell) =>
+                  `<table:table-cell office:value-type="string"><text:p text:style-name="Standard">${escapeXml(cell)}</text:p></table:table-cell>`
+              )
+              .join('')}</table:table-row>`
+        )
+        .join('')
+      bodyXmlParts.push(`<table:table table:name="Table${tableIdx}">${colsXml}${rowsXml}</table:table>`)
+    } else {
+      bodyXmlParts.push(`<text:p text:style-name="Standard">${escapeXml(b.text)}</text:p>`)
+    }
+  }
+
+  if (bodyXmlParts.length === 0) {
+    bodyXmlParts.push(`<text:p text:style-name="Standard">${safeTitle}</text:p>`)
+  }
+
+  const mimetype = 'application/vnd.oasis.opendocument.text'
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+  <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`
+
+  const metaXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" office:version="1.2">
+  <office:meta>
+    <meta:generator>ConnectLn Forge Docs</meta:generator>
+    <dc:title>${safeTitle}</dc:title>
+    <dc:creator>${safeAuthor}</dc:creator>
+    <dc:date>${isoNow}</dc:date>
+  </office:meta>
+</office:document-meta>`
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+  <office:styles>
+    <style:style style:name="Standard" style:family="paragraph">
+      <style:paragraph-properties fo:margin-bottom="0.2cm"/>
+      <style:text-properties fo:font-size="11pt" fo:color="#0B1F3A"/>
+    </style:style>
+    <style:style style:name="Heading_20_1" style:family="paragraph" style:parent-style-name="Standard">
+      <style:paragraph-properties fo:margin-top="0.45cm" fo:margin-bottom="0.2cm"/>
+      <style:text-properties fo:font-size="20pt" fo:font-weight="bold" fo:color="#0B1F3A"/>
+    </style:style>
+    <style:style style:name="Heading_20_2" style:family="paragraph" style:parent-style-name="Standard">
+      <style:paragraph-properties fo:margin-top="0.35cm" fo:margin-bottom="0.15cm"/>
+      <style:text-properties fo:font-size="15pt" fo:font-weight="bold" fo:color="#0B5CAD"/>
+    </style:style>
+    <style:style style:name="Heading_20_3" style:family="paragraph" style:parent-style-name="Standard">
+      <style:paragraph-properties fo:margin-top="0.25cm" fo:margin-bottom="0.12cm"/>
+      <style:text-properties fo:font-size="12.5pt" fo:font-weight="bold" fo:color="#1E293B"/>
+    </style:style>
+    <style:style style:name="ListItem" style:family="paragraph" style:parent-style-name="Standard">
+      <style:paragraph-properties fo:margin-left="0.6cm" fo:margin-bottom="0.12cm"/>
+    </style:style>
+    <style:style style:name="Quotations" style:family="paragraph" style:parent-style-name="Standard">
+      <style:paragraph-properties fo:margin-left="0.8cm" fo:margin-right="0.8cm"/>
+      <style:text-properties fo:font-style="italic" fo:color="#475569"/>
+    </style:style>
+    <style:style style:name="PageBreak" style:family="paragraph" style:parent-style-name="Standard">
+      <style:paragraph-properties fo:break-before="page"/>
+    </style:style>
+  </office:styles>
+</office:document-styles>`
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.2">
+  <office:body>
+    <office:text>
+      ${bodyXmlParts.join('\n      ')}
+    </office:text>
+  </office:body>
+</office:document-content>`
+
+  return buildStoredZipBytes([
+    { name: 'mimetype', data: mimetype },
+    { name: 'META-INF/manifest.xml', data: manifestXml },
+    { name: 'meta.xml', data: metaXml },
+    { name: 'styles.xml', data: stylesXml },
+    { name: 'content.xml', data: contentXml },
+  ])
+}
+
+export async function extractTextHtmlFromOdtBytes(bytes: Uint8Array): Promise<string> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let offset = 0
+  let contentXmlStr: string | null = null
+
+  while (offset + 30 <= bytes.length) {
+    const sig = view.getUint32(offset, true)
+    if (sig !== 0x04034b50) break
+    const method = view.getUint16(offset + 8, true)
+    const compSize = view.getUint32(offset + 18, true)
+    const nameLen = view.getUint16(offset + 26, true)
+    const extraLen = view.getUint16(offset + 28, true)
+    const nameStart = offset + 30
+    const dataStart = nameStart + nameLen + extraLen
+    const entryName = textDecoder.decode(bytes.subarray(nameStart, nameStart + nameLen))
+
+    if (entryName === 'content.xml' && compSize > 0 && dataStart + compSize <= bytes.length) {
+      const payload = bytes.subarray(dataStart, dataStart + compSize)
+      if (method === 0) {
+        contentXmlStr = textDecoder.decode(payload)
+      } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+        try {
+          const ds = new DecompressionStream('deflate-raw')
+          const writer = ds.writable.getWriter()
+          writer.write(payload.slice())
+          writer.close()
+          const buf = await new Response(ds.readable).arrayBuffer()
+          contentXmlStr = textDecoder.decode(new Uint8Array(buf))
+        } catch {
+          contentXmlStr = null
+        }
+      }
+      break
+    }
+    if (compSize === 0 && nameLen === 0) break
+    offset = dataStart + compSize
+  }
+
+  if (!contentXmlStr) {
+    return '<p>Imported OpenDocument (.odt) file.</p>'
+  }
+
+  const out: string[] = []
+  const nodeRegex = /<(text:h|text:p)\b([^>]*)>([\s\S]*?)<\/\1>/gi
+  let m: RegExpExecArray | null
+  while ((m = nodeRegex.exec(contentXmlStr)) !== null) {
+    const tag = m[1].toLowerCase()
+    const attrs = m[2] || ''
+    const txt = decodeBasicHtmlEntities(m[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
+    if (!txt) continue
+    if (tag === 'text:h') {
+      const lvlMatch = attrs.match(/outline-level="(\d+)"/i)
+      const lvl = Math.min(3, Math.max(1, Number(lvlMatch?.[1] || 1)))
+      out.push(`<h${lvl}>${escapeHtml(txt)}</h${lvl}>`)
+    } else {
+      out.push(`<p>${escapeHtml(txt)}</p>`)
+    }
+  }
+  return out.length > 0 ? out.join('\n') : '<p>Imported OpenDocument (.odt) file.</p>'
+}
