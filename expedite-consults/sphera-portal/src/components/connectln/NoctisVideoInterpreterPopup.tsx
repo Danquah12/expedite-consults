@@ -1214,7 +1214,18 @@ function cleanSourceTextForTranslation(raw: string): string {
     .replace(/interpreted live into English/gi, "demonstrated step by step")
     .replace(/simultaneously interpreted into English/gi, "demonstrated step by step")
     .replace(/interpreted back into English/gi, "demonstrated step by step")
+    .replace(/\b(YouTube Global RSS|Dailymotion Global|PeerTube Federated|Official YouTube Public Channel Feed|Verified Dailymotion Public Embed|Creator Attributed|Open Federated Network)\b/gi, "")
+    .replace(/\s{2,}/g, " ")
     .trim()
+}
+
+function isTechnicalMetadataLine(raw: string): boolean {
+  const s = String(raw || "").trim()
+  if (!s) return true
+  return (
+    /^(source|license|language\s*&\s*region|attribution|provider|feed)\s*:/i.test(s) ||
+    /\b(youtube global rss|public channel feed|public embed|creator attributed|non[- ]?commercial|no derivatives|cc[- ]by|federated network|additional licen[cs]e)\b/i.test(s)
+  )
 }
 
 function getInitialVideoScript(
@@ -1233,7 +1244,10 @@ function getInitialVideoScript(
 
   const baseTakeaways =
     takeaways && takeaways.length > 0
-      ? takeaways.map(cleanSourceTextForTranslation)
+      ? takeaways
+          .filter((line) => !isTechnicalMetadataLine(line))
+          .map(cleanSourceTextForTranslation)
+          .filter(Boolean)
       : []
   const cleanDesc =
     description && description.trim().length > 5
@@ -2327,7 +2341,10 @@ export function NoctisVideoInterpreterPopup({
       // PRIORITY 2 (Non-YouTube or captionless fallback): Curated verbatim transcript lines (zero commentary)
       const baseTakeaways =
         takeaways && takeaways.length > 0
-          ? takeaways.map(cleanSourceTextForTranslation)
+          ? takeaways
+              .filter((line) => !isTechnicalMetadataLine(line))
+              .map(cleanSourceTextForTranslation)
+              .filter(Boolean)
           : []
 
       const verbatimEnglishSteps = getVerbatimSpokenSegmentsForVideo(
