@@ -472,29 +472,48 @@ export function AutoPlayInViewVideo({
               {activeTitle}
             </span>
           </div>
+          <span
+            data-testid="connectln-header-logo"
+            data-no-translate="true"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/20 px-2.5 py-0.5 text-white select-none shrink-0"
+          >
+            <img
+              src="/brand/connectln-icon-256.png"
+              alt="ConnectLn"
+              className="h-4 w-4 sm:h-5 sm:w-5 rounded-sm object-cover shrink-0"
+            />
+            <span
+              style={{ fontWeight: 800, letterSpacing: "-0.02em" }}
+              className="text-[12.5px] sm:text-[13.5px] leading-none text-white"
+            >
+              ConnectLn
+            </span>
+          </span>
         </div>
       )}
 
       {/* Main Autoplaying HD Video Canvas — Explicit locked 16:9 aspect-video prevents any height jump on load */}
       <div className="relative w-full aspect-video bg-black overflow-hidden">
-        {/* Bold ConnectLn Broadcast Logo on all AI Videos (top-left, clear of top-right Sound pill) */}
-        <div
-          data-testid="connectln-video-watermark"
-          data-no-translate="true"
-          className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-2 rounded-xl bg-[#070B14]/88 border border-white/30 px-3 py-1.5 text-white shadow-[0_6px_24px_rgba(0,0,0,0.72)] backdrop-blur-md select-none"
-        >
-          <img
-            src="/brand/connectln-icon-256.png"
-            alt="ConnectLn"
-            className="h-6 w-6 sm:h-7 sm:w-7 rounded-md object-cover shrink-0 shadow-xs"
-          />
-          <span
-            style={{ fontWeight: 800, letterSpacing: "-0.02em" }}
-            className="text-[14px] sm:text-[15.5px] leading-none text-white drop-shadow-xs"
+        {/* Bold ConnectLn Broadcast Logo when rendered without the top Studio header bar */}
+        {!showStudioControls && (
+          <div
+            data-testid="connectln-video-watermark"
+            data-no-translate="true"
+            className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-2 rounded-xl bg-[#070B14]/88 border border-white/30 px-3 py-1.5 text-white shadow-[0_6px_24px_rgba(0,0,0,0.72)] backdrop-blur-md select-none"
           >
-            ConnectLn
-          </span>
-        </div>
+            <img
+              src="/brand/connectln-icon-256.png"
+              alt="ConnectLn"
+              className="h-6 w-6 sm:h-7 sm:w-7 rounded-md object-cover shrink-0 shadow-xs"
+            />
+            <span
+              style={{ fontWeight: 800, letterSpacing: "-0.02em" }}
+              className="text-[14px] sm:text-[15.5px] leading-none text-white drop-shadow-xs"
+            >
+              ConnectLn
+            </span>
+          </div>
+        )}
 
         <video
           ref={setRefs}
