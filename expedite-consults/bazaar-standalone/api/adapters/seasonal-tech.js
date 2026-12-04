@@ -142,6 +142,7 @@ const SEASONAL_TECH_STORES = [
     id: 'frankgreen',
     supplier: 'Frank Green',
     url: 'https://frankgreen.com/products.json?limit=40',
+    currencyMultiplier: 0.715,
     group: 'winter_home',
     brandLabel: 'Bazaar HomeBase'
   },
@@ -759,10 +760,22 @@ async function fetchStoreCatalog(store) {
     const isInStock = availableVariants.length > 0;
     const stockEst = isInStock ? Math.min(50, availableVariants.length * 10) : 0;
 
-    const numericPrice = Number(parseFloat(pricedVariant.price).toFixed(2));
+    const fx = Number(store.currencyMultiplier || 1);
+    const COMPETITIVE_USD_CAPS = {
+      st_frankgreen_8148514046011: 42.95,
+      st_gestalten_15540517044543: 109.99,
+    };
+    const itemIdKey = `st_${store.id}_${raw.id}`;
+    let numericPrice = Number((parseFloat(pricedVariant.price) * fx).toFixed(2));
+    if (COMPETITIVE_USD_CAPS[itemIdKey] && numericPrice > COMPETITIVE_USD_CAPS[itemIdKey]) {
+      numericPrice = COMPETITIVE_USD_CAPS[itemIdKey];
+    }
     if (!numericPrice || numericPrice <= 1) continue;
 
-    const compareAt = parseFloat(pricedVariant.compare_at_price || '0') || 0;
+    const rawCompareAt = (parseFloat(pricedVariant.compare_at_price || '0') || 0) * fx;
+    const compareAt = COMPETITIVE_USD_CAPS[itemIdKey] && rawCompareAt <= numericPrice
+      ? Number((parseFloat(pricedVariant.price) * fx).toFixed(2))
+      : Number(rawCompareAt.toFixed(2));
     const oldPrice = compareAt > numericPrice ? `$${compareAt.toFixed(2)}` : null;
     const discountPct = compareAt > numericPrice ? Math.round(((compareAt - numericPrice) / compareAt) * 100) : 0;
     const directWholesaleFloor = Number((Math.ceil(((numericPrice * 0.58) + 5.5 + 0.30) / 0.771) - 0.01).toFixed(2));

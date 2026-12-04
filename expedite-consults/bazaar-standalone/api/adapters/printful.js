@@ -267,7 +267,11 @@ async function enrichSlicedPage(slice) {
           };
         }
         const msrpPrice = computeCompliantRetailPrice(vp.minCost, 5.5, 24);
-        const directPrice = computeDirectHolidayPrice(vp.minCost, 5.5, 20);
+        const PF_COMPETITIVE_CAPS = { pf_live_531: 58.99 };
+        let directPrice = computeDirectHolidayPrice(vp.minCost, 5.5, 20);
+        if (PF_COMPETITIVE_CAPS[item.id] && directPrice > PF_COMPETITIVE_CAPS[item.id]) {
+          directPrice = PF_COMPETITIVE_CAPS[item.id];
+        }
         const discountPct = (msrpPrice && directPrice && msrpPrice > directPrice)
           ? Math.round(((msrpPrice - directPrice) / msrpPrice) * 100)
           : 20;
