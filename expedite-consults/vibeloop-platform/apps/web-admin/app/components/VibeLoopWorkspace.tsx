@@ -6697,7 +6697,8 @@ export function VibeLoopCenterHubView({
                 top: 0,
                 right: 0,
                 width: 'min(410px, 100vw)',
-                height: '100vh',
+                height: '100dvh',
+                maxHeight: '100dvh',
                 background: '#141928',
                 borderLeft: '1px solid #2E364F',
                 zIndex: 9993,
@@ -6705,6 +6706,7 @@ export function VibeLoopCenterHubView({
                 flexDirection: 'column',
                 color: '#FAFAFA',
                 boxShadow: '-16px 0 50px rgba(0,0,0,0.65)',
+                paddingBottom: 'env(safe-area-inset-bottom, 0px)',
               }}
             >
               <div

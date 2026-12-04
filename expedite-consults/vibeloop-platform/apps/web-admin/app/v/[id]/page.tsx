@@ -114,22 +114,31 @@ export default async function SharedVideoPlayerPage({
   const playableUrl = isEffectsBakedMp4
     ? vid.shareMp4Url
     : vid.videoUrl || vid.shareMp4Url;
+  const linkedProduct: any = (vid as any).linkedProduct || null;
   const isWidescreen = Boolean(
-    vid.duetOfVideoId || vid.broadcastMode === 'tv_broadcast' || vid.broadcastMode === 'segment'
+    vid.duetOfVideoId ||
+      vid.broadcastMode === 'tv_broadcast' ||
+      vid.broadcastMode === 'segment' ||
+      linkedProduct ||
+      vid.id.startsWith('vid-omni-') ||
+      vid.id.startsWith('vid-kling-') ||
+      vid.id.startsWith('vid-bzr-') ||
+      vid.id.startsWith('vid-movie-') ||
+      vid.id.startsWith('vid-vl100-')
   );
   const uname = creator?.username || 'vibeloop';
 
   return (
     <main
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: '#0B0F1E',
         color: '#FAFAFA',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        padding: '28px 18px 56px',
-        gap: 18,
+        padding: 'clamp(14px, 3vw, 28px) clamp(10px, 3vw, 18px) calc(48px + env(safe-area-inset-bottom, 0px))',
+        gap: 14,
       }}
     >
       <div
@@ -139,7 +148,8 @@ export default async function SharedVideoPlayerPage({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
+          flexWrap: 'wrap',
+          gap: 10,
         }}
       >
         <Link
@@ -211,8 +221,9 @@ export default async function SharedVideoPlayerPage({
               style={{
                 position: 'relative',
                 width: '100%',
-                minHeight: isWidescreen ? 380 : 480,
-                maxHeight: 620,
+                aspectRatio: isWidescreen ? '16 / 9' : undefined,
+                minHeight: isWidescreen ? undefined : 420,
+                maxHeight: '72dvh',
                 background: '#000',
                 display: 'flex',
                 alignItems: 'center',
@@ -250,7 +261,92 @@ export default async function SharedVideoPlayerPage({
             </div>
           )}
 
-          <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ padding: 'clamp(14px, 3.5vw, 20px)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {linkedProduct && linkedProduct.title && (
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 16,
+                  background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.55) 0%, rgba(15, 23, 42, 0.92) 100%)',
+                  border: '1.5px solid #34D399',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  boxShadow: '0 10px 28px rgba(16, 185, 129, 0.22)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  {linkedProduct.imageUrl && (
+                    <img
+                      src={linkedProduct.imageUrl}
+                      alt={linkedProduct.title}
+                      style={{
+                        width: 60,
+                        height: 60,
+                        borderRadius: 12,
+                        objectFit: 'cover',
+                        flexShrink: 0,
+                        border: '1px solid rgba(52, 211, 153, 0.45)',
+                      }}
+                    />
+                  )}
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: 0.6 }}>
+                      FEATURED ON SPHERA-BAZAAR · VIBELOOP MARKET
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3, marginTop: 2 }}>
+                      {linkedProduct.title}
+                    </div>
+                    <div style={{ fontSize: 17, fontWeight: 900, color: '#5EEAD4', marginTop: 3 }}>
+                      ${Number(linkedProduct.priceUsd || 0).toFixed(2)} USD{' '}
+                      <span style={{ fontSize: 11, fontWeight: 700, color: '#CBD5E1' }}>
+                        · Free Shipping $50+ · Code WELCOME10
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                  <a
+                    href={`https://bazaar-standalone.vercel.app/p/${encodeURIComponent(String(linkedProduct.id || ''))}?utm_source=vibeloop_share`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '12px 16px',
+                      borderRadius: 12,
+                      background: 'linear-gradient(135deg, #10B981, #059669)',
+                      color: '#041E13',
+                      fontSize: 14,
+                      fontWeight: 900,
+                      textDecoration: 'none',
+                      minHeight: 44,
+                    }}
+                  >
+                    ⚡ Buy Now — ${Number(linkedProduct.priceUsd || 0).toFixed(2)} →
+                  </a>
+                  <Link
+                    href={`/?v=${encodeURIComponent(vid.id)}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '12px 16px',
+                      borderRadius: 12,
+                      background: 'rgba(116, 102, 245, 0.2)',
+                      border: '1px solid rgba(116, 102, 245, 0.65)',
+                      color: '#E0E7FF',
+                      fontSize: 13.5,
+                      fontWeight: 800,
+                      textDecoration: 'none',
+                      minHeight: 44,
+                    }}
+                  >
+                    🛍️ Watch More &amp; Shop Feed
+                  </Link>
+                </div>
+              </div>
+            )}
+
             <div>
               <div style={{ fontWeight: 900, fontSize: 15.5, color: '#5EEAD4' }}>
                 @{uname} · VibeLoop

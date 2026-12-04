@@ -6600,6 +6600,7 @@ export default function VibeLoopWebFeedPage() {
                 {/* Brief ±10s Seek Visual Badge */}
                 {seekOverlayHint && (
                   <div
+                    className={useTvStage ? 'vl-tv-seek-badge' : undefined}
                     style={{
                       position: 'absolute',
                       top: useTvStage ? 286 : '45%',
@@ -6623,6 +6624,7 @@ export default function VibeLoopWebFeedPage() {
                 {/* Clean Zero-Clutter Floating Corner Pills: Bottom-Left In-Video Quick Buy + Bottom-Right Next Part ▶ */}
                 {!vlzenActive && (
                   <div
+                    className={useTvStage ? 'vl-tv-quickbuy-bar' : undefined}
                     style={
                       useTvStage
                         ? {
@@ -6633,6 +6635,7 @@ export default function VibeLoopWebFeedPage() {
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
+                            gap: 8,
                             pointerEvents: 'none',
                             zIndex: 23,
                           }
@@ -6745,6 +6748,7 @@ export default function VibeLoopWebFeedPage() {
 
                 {/* Interactive Hover-Scrub Timeline with Chapter Tooltips (4px -> 8px on hover) */}
                 <div
+                  className={useTvStage ? 'vl-tv-scrub-timeline' : undefined}
                   data-vl-scrub-timeline="true"
                   onMouseMove={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -7542,6 +7546,7 @@ export default function VibeLoopWebFeedPage() {
                 {/* Live Synchronized Auto-Captions (CC) Overlay */}
                 {ccEnabled && activeCaptionCue && (
                   <div
+                    className={useTvStage ? 'vl-tv-caption-bar' : undefined}
                     style={{
                       position: 'absolute',
                       left: 20,
