@@ -45,6 +45,15 @@ const ConnectLnCommercialFactory = dynamic(() => import("@/components/connectln/
 const ConnectLnTopicsModal = dynamic(() => import("@/components/connectln/ConnectLnTopicsModal").then((m) => m.ConnectLnTopicsModal), { ssr: false })
 const NoctisFrontiersChannelModal = dynamic(() => import("@/components/connectln/NoctisFrontiersChannelModal").then((m) => m.NoctisFrontiersChannelModal), { ssr: false })
 const HomeVeteransActivityCard = dynamic(() => import("@/components/connectln/HomeVeteransActivityCard").then((m) => m.HomeVeteransActivityCard), { ssr: false })
+const AdminHomeDisplayDashboard = dynamic(() => import("@/components/connectln/AdminHomeDisplayDashboard").then((m) => m.AdminHomeDisplayDashboard), { ssr: false })
+import {
+  DEFAULT_HOME_DISPLAY_CONFIG,
+  HOME_DISPLAY_CONFIG_EVENT,
+  loadCachedHomeDisplayConfig,
+  normalizeHomeDisplayConfig,
+  saveCachedHomeDisplayConfig,
+  type HomeDisplayConfig,
+} from "@/lib/connectln-home-display-config"
 import { VETERANS_HOME_FEED_POSTS } from "@/lib/connectln-veterans-home-feed"
 import {
   CATEGORY_BY_ID,
@@ -641,6 +650,110 @@ export default function ConnectLnPage() {
   } | null>(null)
   const [isPullingGlobalVideos, setIsPullingGlobalVideos] = useState(false)
   const [globalPullNote, setGlobalPullNote] = useState<string>("")
+  const [homeDisplayConfig, setHomeDisplayConfig] = useState<HomeDisplayConfig>(
+    DEFAULT_HOME_DISPLAY_CONFIG
+  )
+  const [publishedHomeConfigJson, setPublishedHomeConfigJson] = useState<string>(() =>
+    JSON.stringify({
+      sections: DEFAULT_HOME_DISPLAY_CONFIG.sections,
+      allowedVideoSources: DEFAULT_HOME_DISPLAY_CONFIG.allowedVideoSources,
+      languageMode: DEFAULT_HOME_DISPLAY_CONFIG.languageMode,
+      allowedLanguages: DEFAULT_HOME_DISPLAY_CONFIG.allowedLanguages,
+    })
+  )
+  const [isSavingHomeDisplayConfig, setIsSavingHomeDisplayConfig] = useState(false)
+  const [homeDisplaySaveNotice, setHomeDisplaySaveNotice] = useState<string | null>(null)
+  const [adminPreviewAsRegularUser, setAdminPreviewAsRegularUser] = useState(false)
+
+  useEffect(() => {
+    const cached = loadCachedHomeDisplayConfig()
+    setHomeDisplayConfig(cached)
+    setPublishedHomeConfigJson(
+      JSON.stringify({
+        sections: cached.sections,
+        allowedVideoSources: cached.allowedVideoSources,
+        languageMode: cached.languageMode,
+        allowedLanguages: cached.allowedLanguages,
+      })
+    )
+
+    let cancelled = false
+    fetch("/api/connectin/home-config", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok || !data.config) return
+        const norm = normalizeHomeDisplayConfig(data.config)
+        setHomeDisplayConfig(norm)
+        saveCachedHomeDisplayConfig(norm)
+        setPublishedHomeConfigJson(
+          JSON.stringify({
+            sections: norm.sections,
+            allowedVideoSources: norm.allowedVideoSources,
+            languageMode: norm.languageMode,
+            allowedLanguages: norm.allowedLanguages,
+          })
+        )
+      })
+      .catch(() => {})
+
+    const handleConfigEvent = (evt: Event) => {
+      const detail = (evt as CustomEvent).detail
+      if (!detail) return
+      const norm = normalizeHomeDisplayConfig(detail)
+      setHomeDisplayConfig(norm)
+    }
+    window.addEventListener(HOME_DISPLAY_CONFIG_EVENT, handleConfigEvent)
+    return () => {
+      cancelled = true
+      window.removeEventListener(HOME_DISPLAY_CONFIG_EVENT, handleConfigEvent)
+    }
+  }, [])
+
+  const handleSaveAndPublishHomeDisplayConfig = async () => {
+    if (!isSuperAdminUser(userData)) return
+    setIsSavingHomeDisplayConfig(true)
+    setHomeDisplaySaveNotice(null)
+    try {
+      const res = await fetch("/api/connectin/home-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: {
+            email: userData?.email,
+            name: userData?.name,
+            role: userData?.role,
+          },
+          config: homeDisplayConfig,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data?.ok) {
+        setHomeDisplaySaveNotice(data?.error || "Failed to publish settings")
+        return
+      }
+      const saved = normalizeHomeDisplayConfig(data.config)
+      setHomeDisplayConfig(saved)
+      saveCachedHomeDisplayConfig(saved)
+      setPublishedHomeConfigJson(
+        JSON.stringify({
+          sections: saved.sections,
+          allowedVideoSources: saved.allowedVideoSources,
+          languageMode: saved.languageMode,
+          allowedLanguages: saved.allowedLanguages,
+        })
+      )
+      setHomeDisplaySaveNotice(
+        data.mongoConnected
+          ? "Published globally to MongoDB Atlas for all users"
+          : "Published to active platform session"
+      )
+      setTimeout(() => setHomeDisplaySaveNotice(null), 5000)
+    } catch {
+      setHomeDisplaySaveNotice("Network error while publishing")
+    } finally {
+      setIsSavingHomeDisplayConfig(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -3202,6 +3315,9 @@ export default function ConnectLnPage() {
   ])
 
   const handleSwitchActiveProfession = (profId: string) => {
+    // Only Admin can preview/switch professions from the Home tab.
+    // Regular logged-in users keep the profession they selected during login permanently locked.
+    if (!isSuperAdminUser(userData)) return
     const prof = findProfessionById(profId)
     if (!prof) return
     const updatedUser: UserProfile = {
@@ -3325,6 +3441,48 @@ export default function ConnectLnPage() {
       // 0b. 59-Category Topic Directory Filter
       if (selectedTopicId && !postMatchesTopicCategory(post, selectedTopicId)) {
         return false
+      }
+
+      // 0b2. Admin Home Display Checklist Enforcement (applies globally to all users)
+      if (!homeDisplayConfig.sections.showVeteransFeedPosts && post.id?.startsWith("vet_home_post_")) {
+        return false
+      }
+      if (!homeDisplayConfig.sections.showInteractive3DModels && post.media?.type === "model3d") {
+        return false
+      }
+      if (
+        !homeDisplayConfig.sections.showAiStudioVideos &&
+        post.media?.type === "video" &&
+        (post.id?.startsWith("gemini_original_post_") ||
+          post.id?.startsWith("kling_prof_video_") ||
+          post.media?.url?.includes("/videos/connectln-gemini/") ||
+          post.media?.url?.includes("/videos/connectln-commercials/") ||
+          post.media?.url?.includes("/videos/connectln-professions/"))
+      ) {
+        return false
+      }
+      if (post.media?.type === "video") {
+        const resolvedProv =
+          post.media.sourceProvider ||
+          (post.media.youtubeId ? "youtube" : "connectln_native")
+        if (
+          resolvedProv !== "connectln_native" &&
+          !homeDisplayConfig.allowedVideoSources.includes(resolvedProv as GlobalVideoSourceProvider)
+        ) {
+          return false
+        }
+        // Admin Global Language Policy (when Admin is not explicitly testing a single language override)
+        if (globalVideoLangFilter === "all" && resolvedProv !== "connectln_native") {
+          const postLang = String(post.media.sourceLanguage || "en")
+            .toLowerCase()
+            .split(/[-_]/)[0]
+          if (homeDisplayConfig.languageMode === "match_user_language") {
+            const siteLang = String(language || "en").toLowerCase().split(/[-_]/)[0]
+            if (postLang !== siteLang) return false
+          } else if (homeDisplayConfig.languageMode === "selected") {
+            if (!homeDisplayConfig.allowedLanguages.includes(postLang)) return false
+          }
+        }
       }
 
       // 0c. Global Multi-Source & Spoken Language Video Filters
@@ -3543,6 +3701,7 @@ export default function ConnectLnPage() {
     selectedTopicId,
     globalVideoSourceFilter,
     globalVideoLangFilter,
+    homeDisplayConfig,
     language,
     personalizationPrefs,
     feedTypeFilter,
@@ -4180,334 +4339,88 @@ export default function ConnectLnPage() {
                 </button>
               </div>
 
-              {/* Active Logged-In Profession Switcher & Feed Indicator */}
-              <div
-                data-testid="logged-in-profession-card"
-                style={{ contain: "layout style", overflowAnchor: "none" }}
-                className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-xs space-y-2.5 overflow-hidden"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
-                    <span className="text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 truncate">
-                      Logged-In Profession Feed:{" "}
-                      <span className="text-[#0A66C2] dark:text-sky-400">
-                        {resolvedUserProf?.title || userData.profession || "Master Carpenter"}
-                      </span>
-                    </span>
-                  </div>
-                  <select
-                    value={activeProfId || "carpenter"}
-                    onChange={(e) => handleSwitchActiveProfession(e.target.value)}
-                    className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] w-full sm:w-[235px] shrink-0 cursor-pointer"
-                    title="Switch logged-in profession across 20 Trade Folders & all platform roles"
-                  >
-                    {HANDYMAN_250_FOLDERS.map((folder) => (
-                      <optgroup
-                        key={folder.folderId}
-                        label={`📂 Folder ${folder.folderNumber}: ${folder.folderName} (${folder.roles.length})`}
-                      >
-                        {folder.roles.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            #{r.num} {r.title}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                    <optgroup label="🌐 All Other Platform Professions">
-                      {ALL_PROFESSIONS.filter(
-                        (p) => !HANDYMAN_250_PROFESSIONS.some((h) => h.id === p.id)
-                      ).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.title}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
+              {/* ADMIN-ONLY Home Page Display Control Dashboard — Completely hidden for regular logged-in users */}
+              {isSuperAdminUser(userData) && !adminPreviewAsRegularUser && (
+                <AdminHomeDisplayDashboard
+                  config={homeDisplayConfig}
+                  hasUnsavedChanges={
+                    JSON.stringify({
+                      sections: homeDisplayConfig.sections,
+                      allowedVideoSources: homeDisplayConfig.allowedVideoSources,
+                      languageMode: homeDisplayConfig.languageMode,
+                      allowedLanguages: homeDisplayConfig.allowedLanguages,
+                    }) !== publishedHomeConfigJson
+                  }
+                  isSaving={isSavingHomeDisplayConfig}
+                  saveNotice={homeDisplaySaveNotice}
+                  onChangeConfig={(next) => setHomeDisplayConfig(next)}
+                  onSaveAndPublish={handleSaveAndPublishHomeDisplayConfig}
+                  onPreviewAsRegularUser={() => setAdminPreviewAsRegularUser(true)}
+                  activeProfId={activeProfId || "carpenter"}
+                  activeProfTitle={resolvedUserProf?.title || userData.profession || "Master Carpenter"}
+                  onSwitchActiveProfession={handleSwitchActiveProfession}
+                  showHomeTradeFolders={showHomeTradeFolders}
+                  setShowHomeTradeFolders={setShowHomeTradeFolders}
+                  selectedHomeTradeFolder={selectedHomeTradeFolder}
+                  setSelectedHomeTradeFolder={setSelectedHomeTradeFolder}
+                  onOpenJobsTabWithFolder={(folderNumber) => {
+                    try {
+                      window.sessionStorage.setItem("connectln_jobs_trade_folder", String(folderNumber))
+                    } catch {}
+                    setActiveTab("jobs")
+                  }}
+                  onSyncFreshFeedVideos={handleSyncFreshFeedVideos}
+                  isSyncingFeedVideos={isSyncingFeedVideos}
+                  onPullGlobalVideos={handlePullGlobalVideos}
+                  isPullingGlobalVideos={isPullingGlobalVideos}
+                  onOpenNoctisFrontiers={() => setNoctisFrontiersModal({ open: true, tab: "all" })}
+                  syncStatusNote={globalPullNote || lastFeedVideoSyncNote}
+                  onJumpToTradeLessons={() => {
+                    const el = document.getElementById("home-skilled-trades-learn-by-doing")
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
+                  }}
+                  onOpenLearningTab={() => setActiveTab("learning")}
+                  globalVideoLangFilter={globalVideoLangFilter}
+                  setGlobalVideoLangFilter={setGlobalVideoLangFilter}
+                  globalVideoSourceFilter={globalVideoSourceFilter}
+                  setGlobalVideoSourceFilter={setGlobalVideoSourceFilter}
+                  globalVideoMeta={globalVideoMeta}
+                  hasGlobalVideosForLang={(lang) =>
+                    globalMultiSourceVideos.some((v) => v.sourceLanguage === lang)
+                  }
+                  hasGlobalVideosForSource={(src) =>
+                    globalMultiSourceVideos.some((v) => v.sourceProvider === src)
+                  }
+                />
+              )}
 
-                {/* Quick Profession Pills — Stable Wrapped Grid (Zero Horizontal Overflow / Zero Left-Right Jumping) */}
+              {/* Slim Admin Preview Mode Indicator (only shown when Admin explicitly toggles "Preview as User") */}
+              {isSuperAdminUser(userData) && adminPreviewAsRegularUser && (
                 <div
-                  data-testid="quick-view-profession-pills"
-                  className="flex flex-wrap items-center gap-1.5 overflow-hidden"
+                  data-testid="admin-regular-user-preview-banner"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs"
                 >
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 shrink-0 mr-1">
-                    Quick View:
+                  <span className="font-bold text-amber-900 dark:text-amber-200">
+                    👁️ Previewing Home Tab as a Regular Logged-In User — Top Admin Dashboard is hidden &amp; login profession stays locked.
                   </span>
                   <button
                     type="button"
-                    onClick={() => setShowHomeTradeFolders((prev) => !prev)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
-                      showHomeTradeFolders
-                        ? "bg-[#0A66C2] text-white border-[#0A66C2] shadow-xs"
-                        : "bg-sky-50 dark:bg-sky-950/50 text-[#0A66C2] dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100"
-                    }`}
+                    data-testid="exit-admin-user-preview-btn"
+                    onClick={() => setAdminPreviewAsRegularUser(false)}
+                    className="rounded-lg bg-[#0A66C2] hover:bg-[#004182] text-white px-3 py-1 text-[11px] font-bold cursor-pointer shrink-0"
                   >
-                    📂 20 Trade Folders (250) {showHomeTradeFolders ? "▴" : "▾"}
+                    Exit Preview &amp; Reopen Admin Dashboard
                   </button>
-                  {[
-                    { id: "carpenter", icon: "🔨", label: "Carpenter" },
-                    { id: "plumber", icon: "🔧", label: "Plumber" },
-                    { id: "electrician", icon: "⚡", label: "Electrician" },
-                    { id: "welder", icon: "🔥", label: "Welder" },
-                    { id: "hvac_refrigeration_tech", icon: "❄️", label: "HVAC" },
-                    { id: "mechanic", icon: "🚗", label: "Auto Mechanic" },
-                    { id: "painter", icon: "🎨", label: "Painter" },
-                    { id: "registered_nurse", icon: "🩺", label: "Nurse (RN)" },
-                    { id: "physician", icon: "⚕️", label: "Physician" },
-                    { id: "cybersecurity_architect", icon: "🛡️", label: "Cybersecurity" },
-                    { id: "software_engineer", icon: "💻", label: "Software Eng" },
-                    { id: "veteran_mos_civilian_operations_leader", icon: "🎖️", label: "Veterans" }
-                  ].map((item) => {
-                    const isActive = activeProfId === item.id
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleSwitchActiveProfession(item.id)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                          isActive
-                            ? "bg-[#0A66C2] text-white shadow-xs"
-                            : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-                        }`}
-                      >
-                        <span aria-hidden="true" data-no-translate="true">{item.icon}</span>
-                        <span>{item.label}</span>
-                      </button>
-                    )
-                  })}
                 </div>
-
-                {/* Expandable Compact 20 Trade Folders Explorer */}
-                {showHomeTradeFolders && (
-                  <div className="rounded-xl border border-sky-200/80 dark:border-sky-800/60 bg-sky-50/40 dark:bg-sky-950/20 p-3 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-extrabold text-[#0A66C2] dark:text-sky-300">
-                        📂 Synced 20 Trade &amp; Service Folders (250 Roles) — Click a folder to switch feed or open in Jobs:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          try {
-                            window.sessionStorage.setItem("connectln_jobs_trade_folder", String(selectedHomeTradeFolder))
-                          } catch {}
-                          setActiveTab("jobs")
-                        }}
-                        className="rounded-lg bg-[#0A66C2] hover:bg-[#004182] text-white px-2.5 py-1 text-[10.5px] font-bold cursor-pointer"
-                      >
-                        Open Folder #{selectedHomeTradeFolder} in Jobs Tab →
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      {HANDYMAN_250_FOLDERS.map((folder) => {
-                        const active = selectedHomeTradeFolder === folder.folderNumber
-                        return (
-                          <button
-                            key={folder.folderId}
-                            type="button"
-                            onClick={() => setSelectedHomeTradeFolder(folder.folderNumber)}
-                            className={`rounded-lg px-2 py-1 text-[10.5px] font-bold border transition-colors cursor-pointer ${
-                              active
-                                ? "bg-[#0A66C2] text-white border-[#0A66C2]"
-                                : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-sky-50"
-                            }`}
-                          >
-                            {folder.icon} {folder.folderNumber}. {folder.folderName} ({folder.roles.length})
-                          </button>
-                        )
-                      })}
-                    </div>
-                    {(() => {
-                      const activeFolder = HANDYMAN_250_FOLDERS.find((f) => f.folderNumber === selectedHomeTradeFolder)
-                      if (!activeFolder) return null
-                      return (
-                        <div className="flex flex-wrap gap-1 pt-1.5 border-t border-sky-200/60 dark:border-sky-800/50">
-                          {activeFolder.roles.map((r) => (
-                            <button
-                              key={r.id}
-                              type="button"
-                              onClick={() => {
-                                handleSwitchActiveProfession(r.id)
-                                setShowHomeTradeFolders(false)
-                              }}
-                              className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer ${
-                                activeProfId === r.id
-                                  ? "bg-amber-600 text-white font-bold"
-                                  : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-amber-50"
-                              }`}
-                            >
-                              #{r.num} {r.title}
-                            </button>
-                          ))}
-                        </div>
-                      )
-                    })()}
-                  </div>
-                )}
-
-                {/* Live Video Sync Control + Subtle Links to Trade Lessons & Learning Academy */}
-                <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={handleSyncFreshFeedVideos}
-                      disabled={isSyncingFeedVideos}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800 dark:hover:bg-zinc-700 px-3 py-1 text-xs font-semibold text-[#191919] dark:text-zinc-100 transition-colors cursor-pointer disabled:opacity-60"
-                      title="Pull fresh live videos from WSJ, This Old House, The B1M, Electrician U, Bloomberg, IBM & more"
-                    >
-                      <RefreshCw className={`h-3 w-3 ${isSyncingFeedVideos ? "animate-spin text-[#0A66C2]" : "text-zinc-600 dark:text-zinc-300"}`} />
-                      <span>{isSyncingFeedVideos ? "Syncing..." : "Sync New Videos"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="pull-global-videos-btn"
-                      onClick={() => handlePullGlobalVideos()}
-                      disabled={isPullingGlobalVideos}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#0A66C2]/35 bg-[#0A66C2]/10 hover:bg-[#0A66C2]/15 dark:bg-sky-950/50 dark:border-sky-700/60 px-3 py-1 text-xs font-bold text-[#0A66C2] dark:text-sky-300 transition-colors cursor-pointer disabled:opacity-60"
-                      title="Pull verified global videos across all professions & 21 major languages from Dailymotion, PeerTube, NASA, Internet Archive, Wikimedia, Vimeo & YouTube"
-                    >
-                      <Globe className={`h-3 w-3 ${isPullingGlobalVideos ? "animate-spin" : ""}`} />
-                      <span>{isPullingGlobalVideos ? "Pulling Global..." : "Pull Global Videos"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="home-open-noctis-frontiers-btn"
-                      onClick={() => setNoctisFrontiersModal({ open: true, tab: "all" })}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-950 hover:bg-emerald-900 px-3 py-1 text-xs font-bold text-amber-300 transition-colors cursor-pointer"
-                      title="Open Noctis Frontiers & 18 Sovereign Capability Matrix Engines channeled from dstrike.app/noctis"
-                    >
-                      <Sparkles className="h-3 w-3 text-amber-300" />
-                      <span>Noctis Frontiers (18)</span>
-                    </button>
-                    <span className="text-[11px] text-[#666666] dark:text-zinc-400">
-                      {globalPullNote || lastFeedVideoSyncNote}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const el = document.getElementById("home-skilled-trades-learn-by-doing")
-                        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
-                      }}
-                      className="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-[#0A66C2] transition-colors cursor-pointer"
-                    >
-                      Trade Lessons ↓
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('learning')}
-                      className="font-semibold text-[#0A66C2] dark:text-sky-400 hover:underline transition-colors cursor-pointer"
-                    >
-                      Learning Tab →
-                    </button>
-                  </div>
-                </div>
-
-                {/* Global Multi-Source & 21-Language Profession Video Filter Bar */}
-                <div
-                  data-testid="global-video-filter-bar"
-                  className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-1.5 text-[11px]"
-                >
-                  <span className="font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide text-[10px] mr-0.5">
-                    World Sources:
-                  </span>
-                  <select
-                    aria-label="Filter videos by language"
-                    data-testid="global-video-lang-select"
-                    value={globalVideoLangFilter}
-                    onChange={(e) => {
-                      const nextLang = e.target.value
-                      setGlobalVideoLangFilter(nextLang)
-                      if (
-                        nextLang !== "all" &&
-                        !globalMultiSourceVideos.some((v) => v.sourceLanguage === nextLang)
-                      ) {
-                        handlePullGlobalVideos({ language: nextLang })
-                      }
-                    }}
-                    className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100 cursor-pointer"
-                  >
-                    <option value="all">
-                      🌍 All Languages ({GLOBAL_MAJOR_LANGUAGES.length})
-                    </option>
-                    {GLOBAL_MAJOR_LANGUAGES.map((lang) => {
-                      const cnt = globalVideoMeta?.languageBreakdown?.[lang.code] || 0
-                      return (
-                        <option key={lang.code} value={lang.code}>
-                          {lang.label}
-                          {cnt > 0 ? ` (${cnt})` : ""}
-                        </option>
-                      )
-                    })}
-                  </select>
-                  {(
-                    [
-                      { id: "all", label: "All Sources", icon: "✨" },
-                      { id: "dailymotion", label: "Dailymotion", icon: "🌐" },
-                      { id: "peertube", label: "PeerTube", icon: "📡" },
-                      { id: "nasa", label: "NASA", icon: "🚀" },
-                      { id: "archive_org", label: "Archive.org", icon: "🏛️" },
-                      { id: "wikimedia", label: "Wikimedia", icon: "📚" },
-                      { id: "vimeo", label: "Vimeo", icon: "🎬" },
-                      { id: "youtube", label: "YouTube", icon: "▶️" },
-                    ] as Array<{ id: "all" | GlobalVideoSourceProvider; label: string; icon: string }>
-                  ).map((src) => {
-                    const active = globalVideoSourceFilter === src.id
-                    const count =
-                      src.id === "all"
-                        ? globalVideoMeta?.totalVideos || globalMultiSourceVideos.length
-                        : globalVideoMeta?.sourceBreakdown?.[src.id] || 0
-                    return (
-                      <button
-                        key={src.id}
-                        type="button"
-                        data-testid={`global-source-pill-${src.id}`}
-                        onClick={() => {
-                          setGlobalVideoSourceFilter(src.id)
-                          if (
-                            src.id !== "all" &&
-                            !globalMultiSourceVideos.some((v) => v.sourceProvider === src.id)
-                          ) {
-                            handlePullGlobalVideos({ source: src.id })
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
-                          active
-                            ? "bg-[#0A66C2] text-white border-[#0A66C2]"
-                            : "bg-zinc-50 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-sky-50 dark:hover:bg-sky-950/40"
-                        }`}
-                      >
-                        <span>{src.icon}</span>
-                        <span>{src.label}</span>
-                        {count > 0 && (
-                          <span className={active ? "text-sky-100" : "text-zinc-500 dark:text-zinc-400"}>
-                            ({count})
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                  {(globalVideoSourceFilter !== "all" || globalVideoLangFilter !== "all") && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGlobalVideoSourceFilter("all")
-                        setGlobalVideoLangFilter("all")
-                      }}
-                      className="rounded-full px-2 py-0.5 text-[10.5px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-              </div>
+              )}
 
               {/* LinkedIn-Style Top "Start a post" Box */}
-              <PostCreator user={userData} onAddPost={handleAddPost} />
+              {homeDisplayConfig.sections.showPostCreator && (
+                <PostCreator user={userData} onAddPost={handleAddPost} />
+              )}
 
               {/* Top Videos Tiered Strictly to the Selected Logged-In Profession */}
-              {communityFeedPosts.length > 0 && (
+              {homeDisplayConfig.sections.showTopProfessionVideos && communityFeedPosts.length > 0 && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#0A66C2]/10 via-sky-50 to-amber-50/70 dark:from-sky-950/50 dark:via-zinc-900 dark:to-amber-950/30 border border-[#0A66C2]/25">
                     <span className="text-xs font-extrabold text-[#0A66C2] dark:text-sky-300 truncate">
@@ -4543,19 +4456,27 @@ export default function ConnectLnPage() {
               )}
 
               {/* Live Veterans, DoD SkillBridge, MOS Translator & SDVOSB Activities Card on Home Tab */}
-              <HomeVeteransActivityCard
-                onOpenVeteransHub={() => setActiveTab('veterans')}
-                onFilterToVeteransFeed={() =>
-                  handleSwitchActiveProfession('veteran_mos_civilian_operations_leader')
-                }
-              />
+              {homeDisplayConfig.sections.showVeteransHubCard && (
+                <HomeVeteransActivityCard
+                  onOpenVeteransHub={() => setActiveTab('veterans')}
+                  onFilterToVeteransFeed={() => {
+                    if (isSuperAdminUser(userData) && !adminPreviewAsRegularUser) {
+                      handleSwitchActiveProfession('veteran_mos_civilian_operations_leader')
+                    } else {
+                      setActiveTab('veterans')
+                    }
+                  }}
+                />
+              )}
 
               {/* ConnectLn Sovereign Operator Suite (TVR, #AFT/#SCO, PVR, WCD, PRT, FTT/TOR, ESH, BDP, EDW, BEX) */}
-              <ConnectLnSovereignSuiteHub
-                userName={userData?.name}
-                userHeadline={userData?.headline}
-                userPhone={userData?.phone}
-              />
+              {homeDisplayConfig.sections.showSovereignSuiteHub && (
+                <ConnectLnSovereignSuiteHub
+                  userName={userData?.name}
+                  userHeadline={userData?.headline}
+                  userPhone={userData?.phone}
+                />
+              )}
 
               {/* Clean Full-Bleed WSJ-Format Feed Video & Editorial Posts (Zero Duplicate 3-Card Widget Above!) */}
               {myPublishedPosts.length > 0 && (
@@ -4593,6 +4514,7 @@ export default function ConnectLnPage() {
               <div id="home-skilled-trades-learn-by-doing" className="scroll-mt-20" />
 
               {/* 4-Card Rounded LinkedIn Professional Stories, Framed Posters & Live Video Strip */}
+              {homeDisplayConfig.sections.showStoriesStrip && (
               <LinkedInStoriesStrip
                 currentUser={userData}
                 onShareStoryToFeed={(story, mode) => {
@@ -4664,8 +4586,10 @@ export default function ConnectLnPage() {
                   }
                 }}
               />
+              )}
 
               {/* Unified Single-Instance Educational Masterclass Wheel (Responsive across mobile & desktop; avoids duplicate DOM trees) */}
+              {homeDisplayConfig.sections.showMasterclassWheel && (
               <div className="space-y-2">
                 {!showFeedWheel ? (
                   <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200/80 dark:border-amber-900/40 shadow-2xs">
@@ -4710,10 +4634,11 @@ export default function ConnectLnPage() {
                   </div>
                 )}
               </div>
+              )}
 
               {/* Need-to-Know Enclave Segregation Banner */}
-              {(() => {
-                const isAdmin = isSuperAdminUser(userData)
+              {homeDisplayConfig.sections.showCommunityBar && (() => {
+                const isAdmin = isSuperAdminUser(userData) && !adminPreviewAsRegularUser
                 const isAllSelected = selectedEnclaves.length === 0 || selectedEnclaves.includes('all') || selectedEnclaves.length >= PROFESSION_ENCLAVES.length
                 const activeEncs = isAllSelected
                   ? PROFESSION_ENCLAVES
@@ -4791,18 +4716,20 @@ export default function ConnectLnPage() {
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowMobileCommunityDrawer(!showMobileCommunityDrawer)}
-                          className={`shrink-0 flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-all cursor-pointer ${
-                            showMobileCommunityDrawer
-                              ? "bg-[#0A66C2] text-white border-[#0A66C2]"
-                              : "bg-zinc-50 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100"
-                          }`}
-                        >
-                          <span>Switch</span>
-                          <ChevronDown className={`h-3 w-3 transition-transform ${showMobileCommunityDrawer ? "rotate-180" : ""}`} />
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setShowMobileCommunityDrawer(!showMobileCommunityDrawer)}
+                            className={`shrink-0 flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-all cursor-pointer ${
+                              showMobileCommunityDrawer
+                                ? "bg-[#0A66C2] text-white border-[#0A66C2]"
+                                : "bg-zinc-50 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100"
+                            }`}
+                          >
+                            <span>Switch</span>
+                            <ChevronDown className={`h-3 w-3 transition-transform ${showMobileCommunityDrawer ? "rotate-180" : ""}`} />
+                          </button>
+                        )}
                       </div>
 
                       {/* Mobile Community Collapsible Drawer */}
@@ -5182,36 +5109,39 @@ export default function ConnectLnPage() {
 
               {/* Feed Posts (Windowed Progressive Stream) */}
               <div className="space-y-3">
-                {remainingStreamPosts.slice(0, visibleStreamCount).map((post) => (
-                  <FeedPostCard
-                    key={post.id}
-                    post={post}
-                    currentUser={userData}
-                    onToggleReaction={handleToggleReaction}
-                    onAddComment={handleAddComment}
-                    onLikeComment={handleLikeComment}
-                    onToggleSave={handleToggleSave}
-                    onVotePoll={handleVotePoll}
-                    onSelectMember={handleInspectMember}
-                    onDeletePost={handleDeletePost}
-                    onRepost={handleRepostPost}
-                  />
-                ))}
+                {homeDisplayConfig.sections.showTopProfessionVideos &&
+                  remainingStreamPosts.slice(0, visibleStreamCount).map((post) => (
+                    <FeedPostCard
+                      key={post.id}
+                      post={post}
+                      currentUser={userData}
+                      onToggleReaction={handleToggleReaction}
+                      onAddComment={handleAddComment}
+                      onLikeComment={handleLikeComment}
+                      onToggleSave={handleToggleSave}
+                      onVotePoll={handleVotePoll}
+                      onSelectMember={handleInspectMember}
+                      onDeletePost={handleDeletePost}
+                      onRepost={handleRepostPost}
+                    />
+                  ))}
 
-                {remainingStreamPosts.length > visibleStreamCount && (
-                  <div ref={feedLoadMoreRef} className="flex justify-center py-2">
-                    <button
-                      type="button"
-                      onClick={() => setVisibleStreamCount((prev) => prev + 8)}
-                      className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 px-5 py-2 text-xs font-bold text-zinc-700 dark:text-zinc-200 shadow-2xs transition-colors cursor-pointer"
-                    >
-                      Show more posts ({remainingStreamPosts.length - visibleStreamCount} remaining)
-                    </button>
-                  </div>
-                )}
+                {homeDisplayConfig.sections.showTopProfessionVideos &&
+                  remainingStreamPosts.length > visibleStreamCount && (
+                    <div ref={feedLoadMoreRef} className="flex justify-center py-2">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleStreamCount((prev) => prev + 8)}
+                        className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 px-5 py-2 text-xs font-bold text-zinc-700 dark:text-zinc-200 shadow-2xs transition-colors cursor-pointer"
+                      >
+                        Show more posts ({remainingStreamPosts.length - visibleStreamCount} remaining)
+                      </button>
+                    </div>
+                  )}
 
                 {/* Endless Auto-Selected Category Video Stream Across All 20 Trade Folders & All Platform Roles */}
-                {canAutoContinueCategories &&
+                {homeDisplayConfig.sections.showEndlessCategoryStream &&
+                  canAutoContinueCategories &&
                   remainingStreamPosts.length <= visibleStreamCount &&
                   infiniteCategoryBatches.map((batch) => (
                     <div
@@ -5237,18 +5167,20 @@ export default function ConnectLnPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleSwitchActiveProfession(batch.candidate.profId)
-                              if (typeof window !== "undefined") {
-                                window.scrollTo({ top: 0, behavior: "smooth" })
-                              }
-                            }}
-                            className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-3 py-1 text-[11px] font-bold shadow-2xs transition-colors cursor-pointer"
-                          >
-                            Switch Feed Here
-                          </button>
+                          {isSuperAdminUser(userData) && !adminPreviewAsRegularUser && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleSwitchActiveProfession(batch.candidate.profId)
+                                if (typeof window !== "undefined") {
+                                  window.scrollTo({ top: 0, behavior: "smooth" })
+                                }
+                              }}
+                              className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white px-3 py-1 text-[11px] font-bold shadow-2xs transition-colors cursor-pointer"
+                            >
+                              Switch Feed Here
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => appendNextCategoryVideoBatch(true)}
@@ -5278,7 +5210,9 @@ export default function ConnectLnPage() {
                   ))}
 
                 {/* Persistent Infinite Scroll Sentinel — Automatically Selects Next Category Across 20 Trade Folders & All Platform Roles */}
-                {canAutoContinueCategories && remainingStreamPosts.length <= visibleStreamCount && (
+                {homeDisplayConfig.sections.showEndlessCategoryStream &&
+                  canAutoContinueCategories &&
+                  remainingStreamPosts.length <= visibleStreamCount && (
                   <div
                     ref={infiniteEndSentinelRef}
                     data-testid="home-infinite-category-sentinel"
@@ -5331,6 +5265,7 @@ export default function ConnectLnPage() {
                 news={trendingNews}
                 suggestedPeople={suggestedPeople}
                 currentUser={userData}
+                homeDisplayConfig={homeDisplayConfig}
                 onToggleConnect={handleToggleConnect}
                 onSelectMember={handleInspectMember}
                 onNewsClick={(headline) => setSearchQuery(headline.slice(0, 15))}

@@ -38,6 +38,7 @@ import {
   NOCTIS_FRONTIER_WEB_URL,
   type NoctisLiveTelemetryItem,
 } from "@/lib/noctis-frontiers-bridge"
+import type { HomeDisplayConfig } from "@/lib/connectln-home-display-config"
 
 interface RightSidebarNewsProps {
   news: NewsItem[]
@@ -54,6 +55,7 @@ interface RightSidebarNewsProps {
     engineId?: string
   }) => void
   onSelectMember?: (member: any) => void
+  homeDisplayConfig?: HomeDisplayConfig
 }
 
 export function RightSidebarNews({
@@ -67,7 +69,8 @@ export function RightSidebarNews({
   onOpenNetworkSubTab,
   onOpenAIAssistant,
   onOpenNoctisFrontiers,
-  onSelectMember
+  onSelectMember,
+  homeDisplayConfig
 }: RightSidebarNewsProps) {
   const [showAllNews, setShowAllNews] = useState(false)
   const [sidebarQuery, setSidebarQuery] = useState("")
@@ -155,9 +158,16 @@ export function RightSidebarNews({
     })
   }, [suggestedPeople, currentUser?.name, userFollowBundle.blockedUsers])
 
+  const showAskNoctis = homeDisplayConfig?.sections?.showRightAskNoctis !== false
+  const showNoctisFrontiers = homeDisplayConfig?.sections?.showNoctisFrontiersCard !== false
+  const showZeroDayCve = homeDisplayConfig?.sections?.showZeroDayCveBanner !== false
+  const showConnectLnNews = homeDisplayConfig?.sections?.showConnectLnNews !== false
+  const showVerifiedFellows = homeDisplayConfig?.sections?.showVerifiedFellows !== false
+
   return (
     <aside className="space-y-3">
       {/* 1. COMPACT NOCTIS AI ASSISTANT BAR */}
+      {showAskNoctis && (
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-xs space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <button
@@ -234,8 +244,10 @@ export function RightSidebarNews({
           ))}
         </div>
       </div>
+      )}
 
       {/* NOCTIS FRONTIERS & SOVEREIGN CAPABILITY MATRIX CHANNEL (dstrike.app/noctis -> ConnectLn) */}
+      {showNoctisFrontiers && (
       <div
         data-testid="noctis-frontiers-sidebar-card"
         className="rounded-xl border border-emerald-500/35 bg-gradient-to-br from-[#061813] via-[#09211a] to-[#05120e] p-3.5 text-emerald-50 shadow-sm space-y-2.5"
@@ -318,11 +330,13 @@ export function RightSidebarNews({
           </button>
         </div>
       </div>
+      )}
 
       {/* LIVE NVD / EXPLOIT-DB / METASPLOIT / SEARCHSPLOIT CVE STREAM */}
-      <CveIntelStreamBanner compact />
+      {showZeroDayCve && <CveIntelStreamBanner compact />}
 
       {/* 2. CONNECTLN NEWS — Matching LinkedIn News Typography (20px Semibold Title, 14px Semibold Headlines, 12px Regular Readers) */}
+      {showConnectLnNews && (
       <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between pb-1">
           <h3 className="font-semibold text-[18px] leading-[1.3] text-[#191919] dark:text-zinc-100">
@@ -363,8 +377,10 @@ export function RightSidebarNews({
           {showAllNews ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
       </div>
+      )}
 
       {/* 3. VERIFIED FELLOWS & PEOPLE TO FOLLOW */}
+      {showVerifiedFellows && (
       <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 space-y-2.5">
         <div className="flex items-center justify-between pb-1">
           <h3 className="font-semibold text-[16px] leading-[1.35] text-[#191919] dark:text-zinc-100">
@@ -529,6 +545,7 @@ export function RightSidebarNews({
           <span>→</span>
         </button>
       </div>
+      )}
     </aside>
   )
 }
