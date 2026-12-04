@@ -573,6 +573,7 @@ export async function lookupWhatsAppRecipient(params: {
   targetPhone?: string
   targetName?: string
   targetEmail?: string
+  skipForcedRefresh?: boolean
 }): Promise<{
   isRegisteredOnConnectLn: boolean
   member: WhatsAppDirectoryMember | null
@@ -594,25 +595,42 @@ export async function lookupWhatsAppRecipient(params: {
     if (candidatePhone && dirCache.has(candidatePhone)) {
       return dirCache.get(candidatePhone)!
     }
-    for (const member of dirCache.values()) {
-      const mEmail = (member.email || "").toLowerCase()
-      const mName = (member.name || "").toLowerCase()
-      if (
-        (normEmail && mEmail && mEmail === normEmail) ||
-        (normName &&
-          mName &&
-          !looksLikePhoneNumber(rawName) &&
-          (mName === normName || mName.includes(normName) || normName.includes(mName)))
-      ) {
-        return member
-      }
+    const membersList = Array.from(dirCache.values())
+    // 1. Prefer exact full-name match first so distinct people with shared emails or partial names never collide
+    if (normName && !looksLikePhoneNumber(rawName)) {
+      const exactByName = membersList.find(
+        (m) => (m.name || "").trim().toLowerCase() === normName
+      )
+      if (exactByName) return exactByName
+    }
+    // 2. Exact email match (guard against shared founder email hijacking another named person)
+    if (normEmail) {
+      const exactByEmail = membersList.find((m) => {
+        const mEmail = (m.email || "").trim().toLowerCase()
+        if (!mEmail || mEmail !== normEmail) return false
+        const mName = (m.name || "").trim().toLowerCase()
+        if (normName && mName && FOUNDER_EMAIL_ALIASES.has(normEmail) && mName !== normName) {
+          return false
+        }
+        return true
+      })
+      if (exactByEmail) return exactByEmail
+    }
+    // 3. Partial name fallback only when no phone was provided and name is sufficiently specific (>= 4 chars)
+    if (!candidatePhone && normName.length >= 4 && !looksLikePhoneNumber(rawName)) {
+      const partialByName = membersList.find((m) => {
+        const mName = (m.name || "").trim().toLowerCase()
+        return Boolean(mName && (mName.includes(normName) || normName.includes(mName)))
+      })
+      if (partialByName) return partialByName
     }
     return null
   }
 
   let matchedMember = findInCache(cache)
   // Force one fresh Firebase KV refresh if member isn't cached yet OR has zero cached pushSubscriptions
-  if (!matchedMember || (matchedMember.pushSubscriptions?.length || 0) === 0) {
+  // (skipped during batch group calls after the upfront refresh so N invitees don't trigger N full KV scans)
+  if (!params.skipForcedRefresh && (!matchedMember || (matchedMember.pushSubscriptions?.length || 0) === 0)) {
     cache = await refreshWhatsAppDirectoryCache(true)
     const freshMatch = findInCache(cache)
     if (freshMatch) matchedMember = freshMatch

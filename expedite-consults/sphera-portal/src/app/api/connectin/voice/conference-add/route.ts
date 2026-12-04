@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
   lookupWhatsAppRecipient,
+  refreshWhatsAppDirectoryCache,
   sendIncomingCallWebPush,
 } from "@/lib/connectin-whatsapp-directory"
 import {
@@ -19,11 +20,141 @@ export function makeConferenceRoomName(callId: string): string {
 
 function makeInviteeKey(params: { phone?: string; email?: string; name?: string }): string {
   const digits = String(params.phone || "").replace(/[^\d]/g, "")
-  if (digits.length >= 7) return `inv_ph_${digits.slice(-12)}`
+  if (digits.length >= 7) return `tel_${digits}`
   const em = String(params.email || "").trim().toLowerCase()
-  if (em) return `inv_em_${em.replace(/[^a-z0-9]/g, "_").slice(0, 32)}`
-  const nm = String(params.name || "guest").trim().toLowerCase()
-  return `inv_nm_${nm.replace(/[^a-z0-9]/g, "_").slice(0, 32)}`
+  if (em) return `em_${em.replace(/[^a-z0-9@._-]/g, "_")}`
+  const nm = String(params.name || "guest")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .slice(0, 48)
+  return `nm_${nm}`
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms)
+    promise
+      .then((val) => {
+        clearTimeout(timer)
+        resolve(val)
+      })
+      .catch(() => {
+        clearTimeout(timer)
+        resolve(fallback)
+      })
+  })
+}
+
+interface RawInviteeInput {
+  targetPhone?: string
+  targetName?: string
+  targetEmail?: string
+  targetAvatar?: string
+}
+
+async function resolveInviteeEntry(
+  inv: RawInviteeInput,
+  ctx: {
+    callId: string
+    callMode: "audio" | "video"
+    callerName: string
+    callerPhone: string
+    callerEmail: string
+    origin: string
+    skipForcedRefresh: boolean
+  }
+) {
+  const explicitName =
+    inv?.targetName && !looksLikePhoneNumber(inv.targetName) ? String(inv.targetName).trim() : ""
+  const explicitPhone =
+    inv?.targetPhone && looksLikePhoneNumber(inv.targetPhone)
+      ? normalizeDialablePhone(String(inv.targetPhone))
+      : ""
+  const explicitEmail = String(inv?.targetEmail || "").trim()
+  const explicitAvatar = String(inv?.targetAvatar || "").trim()
+
+  const lookup = await lookupWhatsAppRecipient({
+    targetPhone: inv?.targetPhone,
+    targetName: inv?.targetName,
+    targetEmail: inv?.targetEmail,
+    skipForcedRefresh: ctx.skipForcedRefresh,
+  })
+
+  // Guard against loose lookup colliding with the caller's own profile when caller explicitly picked someone else
+  const callerPhoneDigits = ctx.callerPhone.replace(/[^\d]/g, "")
+  const lookedUpDigits = (lookup.dialablePhone || "").replace(/[^\d]/g, "")
+  const lookupMatchedCallerByMistake =
+    Boolean(explicitName) &&
+    explicitName.toLowerCase() !== ctx.callerName.toLowerCase() &&
+    !explicitPhone &&
+    callerPhoneDigits.length >= 7 &&
+    lookedUpDigits.length >= 7 &&
+    callerPhoneDigits.slice(-10) === lookedUpDigits.slice(-10)
+
+  const effectiveMember = lookupMatchedCallerByMistake ? null : lookup.member
+  const effectiveRegistered = lookupMatchedCallerByMistake ? false : lookup.isRegisteredOnConnectLn
+  const recipientPhone = lookupMatchedCallerByMistake
+    ? explicitPhone
+    : explicitPhone || lookup.dialablePhone || ""
+
+  // Preserve caller's explicitly chosen display name so a group member never silently changes identity
+  const recipientName =
+    explicitName ||
+    effectiveMember?.name ||
+    (recipientPhone ? formatPrettyPhoneDisplay(recipientPhone) : "Invited Participant")
+
+  const recipientEmail =
+    explicitEmail ||
+    effectiveMember?.email ||
+    (recipientName.toLowerCase() === ctx.callerName.toLowerCase() ? ctx.callerEmail : "")
+
+  const memberNameMatches =
+    Boolean(effectiveMember?.name) &&
+    (!explicitName ||
+      effectiveMember!.name.trim().toLowerCase() === explicitName.toLowerCase())
+
+  const recipientAvatar =
+    explicitAvatar || (memberNameMatches ? effectiveMember?.avatar || "" : "")
+
+  const joinUrl = `${ctx.origin}/connectin?waCall=${encodeURIComponent(
+    ctx.callId
+  )}&mode=${ctx.callMode}&callerName=${encodeURIComponent(
+    ctx.callerName
+  )}&callerPhone=${encodeURIComponent(
+    ctx.callerPhone
+  )}&invitedName=${encodeURIComponent(recipientName)}&autoAnswer=1`
+
+  const inviteeId = makeInviteeKey({
+    phone: recipientPhone,
+    email: recipientEmail,
+    name: recipientName,
+  })
+
+  const digits = recipientPhone.replace(/[^\d]/g, "")
+  const shareText = `${
+    ctx.callMode === "video" ? "📹" : "📞"
+  } ${ctx.callerName} is calling you on ConnectLn (Free Internet ${
+    ctx.callMode === "video" ? "Video" : "Voice"
+  } Call)! Tap to join live: ${joinUrl}`
+
+  return {
+    inviteeId,
+    recipientName,
+    recipientPhone,
+    recipientEmail,
+    recipientAvatar,
+    joinUrl,
+    effectiveMember,
+    effectiveRegistered,
+    whatsappShareUrl: digits
+      ? `https://wa.me/${digits}?text=${encodeURIComponent(shareText)}`
+      : `https://wa.me/?text=${encodeURIComponent(shareText)}`,
+    nativeSmsHref: recipientPhone
+      ? `sms:${recipientPhone}?&body=${encodeURIComponent(shareText)}`
+      : `sms:?&body=${encodeURIComponent(shareText)}`,
+    nativeTelHref: recipientPhone ? `tel:${recipientPhone}` : "",
+  }
 }
 
 /**
@@ -31,6 +162,10 @@ function makeInviteeKey(params: { phone?: string; email?: string; name?: string 
  * Zero Twilio Voice PSTN legs (`$0.00` server carrier charges) and zero Twilio server SMS.
  * Rings registered ConnectLn members via Web Push + shared WebRTC room + free Email push,
  * and returns `sms:`, `tel:`, and `wa.me` URIs so the caller's own phone plan handles any offline SIM/SMS handoff.
+ *
+ * Supports atomic `action: "add_batch"` so multi-participant group calls (6, 10, 20+ members)
+ * refresh the directory once, write all invitees atomically in one roster upsert (zero race conditions),
+ * and ring everyone in parallel without serverless timeouts.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -54,113 +189,241 @@ export async function POST(req: NextRequest) {
     const callerAvatar = String(body?.callerAvatar || "").trim()
     const hostUserId = String(body?.hostUserId || callerEmail || callerName || "host").trim()
 
-    const lookup = await lookupWhatsAppRecipient({
-      targetPhone: body?.targetPhone,
-      targetName: body?.targetName,
-      targetEmail: body?.targetEmail,
-    })
-
-    const recipientName =
-      lookup.member?.name ||
-      (body?.targetName && !looksLikePhoneNumber(body.targetName)
-        ? String(body.targetName).trim()
-        : lookup.dialablePhone
-        ? formatPrettyPhoneDisplay(lookup.dialablePhone)
-        : "Invited Participant")
-
-    const recipientPhone = lookup.dialablePhone || ""
-    const recipientEmail =
-      lookup.member?.email ||
-      String(body?.targetEmail || "").trim() ||
-      (recipientName.toLowerCase() === callerName.toLowerCase() ? callerEmail : "")
-    const recipientAvatar = lookup.member?.avatar || String(body?.targetAvatar || "").trim()
-
     const origin =
       req.nextUrl.origin && !req.nextUrl.origin.includes("localhost")
         ? req.nextUrl.origin
         : "https://conectln.com"
 
-    const joinUrl = `${origin}/connectin?waCall=${encodeURIComponent(
-      callId
-    )}&mode=${callMode}&callerName=${encodeURIComponent(
-      callerName
-    )}&callerPhone=${encodeURIComponent(
-      callerPhone
-    )}&invitedName=${encodeURIComponent(recipientName)}&autoAnswer=1`
+    // ATOMIC BATCH GROUP ADD (for 2..50 pre-selected or multi-checked group call invitees)
+    if (action === "add_batch" && Array.isArray(body?.invitees) && body.invitees.length > 0) {
+      const rawInvitees: RawInviteeInput[] = body.invitees.slice(0, 50)
+      // Refresh directory cache ONCE up front (with bounded timeout so slow KV never blocks call launch)
+      await withTimeout(refreshWhatsAppDirectoryCache(false), 3000, null)
 
-    const inviteeId = makeInviteeKey({
-      phone: recipientPhone,
-      email: recipientEmail,
-      name: recipientName,
-    })
-
-    // 1. Sync invitee to the shared call store FIRST so polling sees the room before push/Pusher wakes devices,
-    // 2. Ring recipient's ConnectLn devices via free Web Push & Pusher,
-    // 3. Dispatch free internet Email call link if email is on file!
-    await fetch(`${origin}/api/v1/calls`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "upsert_invitee",
-        call_id: callId,
-        call_type: callMode,
-        skip_push: true,
-        user_id: hostUserId,
-        display_name: callerName,
-        avatar: callerAvatar || undefined,
-        initiator_avatar: callerAvatar || undefined,
-        initiator_phone: callerPhone || undefined,
-        target_recipient_name: recipientName,
-        target_recipient_phone: recipientPhone || undefined,
-        target_recipient_email: recipientEmail || undefined,
-        invited_member: {
-          id: inviteeId,
-          name: recipientName,
-          phone: recipientPhone || undefined,
-          email: recipientEmail || undefined,
-          avatar: recipientAvatar || undefined,
-          status: "invited",
-          callSid: "",
-          updated_at_ms: Date.now(),
-        },
-      }),
-    }).catch(() => null)
-
-    const [pushRes, ringCellData] = await Promise.all([
-      lookup.member
-        ? sendIncomingCallWebPush({
-            member: lookup.member,
+      const resolvedList = await Promise.all(
+        rawInvitees.map((inv) =>
+          resolveInviteeEntry(inv, {
             callId,
             callMode,
             callerName,
             callerPhone,
-            callerAvatar,
-            joinUrl,
-          }).catch(() => ({ deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }))
-        : Promise.resolve({ deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }),
-      fetch(`${origin}/api/connectin/voice/ring-cell`, {
+            callerEmail,
+            origin,
+            skipForcedRefresh: true,
+          })
+        )
+      )
+
+      const nowMs = Date.now()
+      const rosterPayload = resolvedList.map((r) => ({
+        id: r.inviteeId,
+        name: r.recipientName,
+        phone: r.recipientPhone || undefined,
+        email: r.recipientEmail || undefined,
+        avatar: r.recipientAvatar || undefined,
+        status: "invited" as const,
+        callSid: "",
+        updated_at_ms: nowMs,
+      }))
+
+      // 1. Atomic single write of ALL invitees into the shared call store (zero Firebase KV race!)
+      const first = resolvedList[0]
+      await withTimeout(
+        fetch(`${origin}/api/v1/calls`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "upsert_invitee",
+            call_id: callId,
+            call_type: callMode,
+            skip_push: true,
+            user_id: hostUserId,
+            display_name: callerName,
+            avatar: callerAvatar || undefined,
+            initiator_avatar: callerAvatar || undefined,
+            initiator_phone: callerPhone || undefined,
+            target_recipient_name:
+              resolvedList.length > 1
+                ? `${first.recipientName} + ${resolvedList.length - 1} others`
+                : first.recipientName,
+            target_recipient_phone: first.recipientPhone || undefined,
+            target_recipient_email: first.recipientEmail || undefined,
+            invited_roster_updates: rosterPayload,
+          }),
+        }).catch(() => null),
+        4500,
+        null
+      )
+
+      // 2. Ring ALL invitees in parallel with a 3.5s response budget so the UI never times out
+      const ringOutcomes = await Promise.all(
+        resolvedList.map(async (r) => {
+          const [pushRes, ringCellData] = await Promise.all([
+            r.effectiveMember
+              ? withTimeout(
+                  sendIncomingCallWebPush({
+                    member: r.effectiveMember,
+                    callId,
+                    callMode,
+                    callerName,
+                    callerPhone,
+                    callerAvatar,
+                    joinUrl: r.joinUrl,
+                  }),
+                  3500,
+                  { deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }
+                )
+              : Promise.resolve({ deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }),
+            withTimeout(
+              fetch(`${origin}/api/connectin/voice/ring-cell`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  toPhone: r.recipientPhone || undefined,
+                  targetName: r.recipientName,
+                  targetEmail: r.recipientEmail || undefined,
+                  callerName,
+                  callerEmail: callerEmail || undefined,
+                  callMode,
+                  joinUrl: r.joinUrl,
+                }),
+              })
+                .then((res) => res.json())
+                .catch(() => null),
+              3500,
+              null
+            ),
+          ])
+          return {
+            ok: true,
+            isRegisteredOnConnectLn: r.effectiveRegistered,
+            pushDeliveredCount: pushRes.deliveredCount,
+            mobilePushDeliveredCount: pushRes.mobileDeliveredCount,
+            pushAttemptedCount: pushRes.attemptedCount,
+            emailAlertSent: Boolean(ringCellData?.emailSent),
+            joinUrl: r.joinUrl,
+            whatsappShareUrl: r.whatsappShareUrl,
+            nativeSmsHref: r.nativeSmsHref,
+            nativeTelHref: r.nativeTelHref,
+            recipient: {
+              id: r.inviteeId,
+              name: r.recipientName,
+              phone: r.recipientPhone,
+              prettyPhone: r.recipientPhone ? formatPrettyPhoneDisplay(r.recipientPhone) : "",
+              email: r.recipientEmail,
+              avatar: r.recipientAvatar,
+            },
+          }
+        })
+      )
+
+      return NextResponse.json({
+        ok: true,
+        internetOnly: true,
+        batch: true,
+        count: ringOutcomes.length,
+        callId,
+        conferenceName,
+        callMode,
+        joinUrl: `${origin}/connectin?waCall=${encodeURIComponent(
+          callId
+        )}&mode=${callMode}&callerName=${encodeURIComponent(
+          callerName
+        )}&callerPhone=${encodeURIComponent(callerPhone)}&autoAnswer=1`,
+        results: ringOutcomes,
+      })
+    }
+
+    // SINGLE PARTICIPANT ADD (1-on-1 or individual "+ Add" in-call)
+    const resolved = await resolveInviteeEntry(
+      {
+        targetPhone: body?.targetPhone,
+        targetName: body?.targetName,
+        targetEmail: body?.targetEmail,
+        targetAvatar: body?.targetAvatar,
+      },
+      {
+        callId,
+        callMode,
+        callerName,
+        callerPhone,
+        callerEmail,
+        origin,
+        skipForcedRefresh: false,
+      }
+    )
+
+    // 1. Sync invitee to the shared call store FIRST so polling sees the room before push/Pusher wakes devices
+    await withTimeout(
+      fetch(`${origin}/api/v1/calls`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          toPhone: recipientPhone || undefined,
-          targetName: recipientName,
-          targetEmail: recipientEmail || undefined,
-          callerName,
-          callerEmail: callerEmail || undefined,
-          callMode,
-          joinUrl,
+          action: "upsert_invitee",
+          call_id: callId,
+          call_type: callMode,
+          skip_push: true,
+          user_id: hostUserId,
+          display_name: callerName,
+          avatar: callerAvatar || undefined,
+          initiator_avatar: callerAvatar || undefined,
+          initiator_phone: callerPhone || undefined,
+          target_recipient_name: resolved.recipientName,
+          target_recipient_phone: resolved.recipientPhone || undefined,
+          target_recipient_email: resolved.recipientEmail || undefined,
+          invited_member: {
+            id: resolved.inviteeId,
+            name: resolved.recipientName,
+            phone: resolved.recipientPhone || undefined,
+            email: resolved.recipientEmail || undefined,
+            avatar: resolved.recipientAvatar || undefined,
+            status: "invited",
+            callSid: "",
+            updated_at_ms: Date.now(),
+          },
         }),
-      })
-        .then((r) => r.json())
-        .catch(() => null),
-    ])
+      }).catch(() => null),
+      4000,
+      null
+    )
 
-    const digits = recipientPhone.replace(/[^\d]/g, "")
-    const shareText = `${
-      callMode === "video" ? "📹" : "📞"
-    } ${callerName} is calling you on ConnectLn (Free Internet ${
-      callMode === "video" ? "Video" : "Voice"
-    } Call)! Tap to join live: ${joinUrl}`
+    // 2. Ring recipient's ConnectLn devices via free Web Push & Pusher + Email alert (bounded timeout)
+    const [pushRes, ringCellData] = await Promise.all([
+      resolved.effectiveMember
+        ? withTimeout(
+            sendIncomingCallWebPush({
+              member: resolved.effectiveMember,
+              callId,
+              callMode,
+              callerName,
+              callerPhone,
+              callerAvatar,
+              joinUrl: resolved.joinUrl,
+            }),
+            4000,
+            { deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }
+          )
+        : Promise.resolve({ deliveredCount: 0, mobileDeliveredCount: 0, attemptedCount: 0 }),
+      withTimeout(
+        fetch(`${origin}/api/connectin/voice/ring-cell`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            toPhone: resolved.recipientPhone || undefined,
+            targetName: resolved.recipientName,
+            targetEmail: resolved.recipientEmail || undefined,
+            callerName,
+            callerEmail: callerEmail || undefined,
+            callMode,
+            joinUrl: resolved.joinUrl,
+          }),
+        })
+          .then((r) => r.json())
+          .catch(() => null),
+        4000,
+        null
+      ),
+    ])
 
     return NextResponse.json({
       ok: true,
@@ -169,28 +432,24 @@ export async function POST(req: NextRequest) {
       callId,
       conferenceName,
       callMode,
-      joinUrl,
-      isRegisteredOnConnectLn: lookup.isRegisteredOnConnectLn,
+      joinUrl: resolved.joinUrl,
+      isRegisteredOnConnectLn: resolved.effectiveRegistered,
       pushDeliveredCount: pushRes.deliveredCount,
       mobilePushDeliveredCount: pushRes.mobileDeliveredCount,
       pushAttemptedCount: pushRes.attemptedCount,
       emailAlertSent: Boolean(ringCellData?.emailSent),
       smsAlertSent: false,
       recipient: {
-        id: inviteeId,
-        name: recipientName,
-        phone: recipientPhone,
-        prettyPhone: recipientPhone ? formatPrettyPhoneDisplay(recipientPhone) : "",
-        email: recipientEmail,
-        avatar: recipientAvatar,
+        id: resolved.inviteeId,
+        name: resolved.recipientName,
+        phone: resolved.recipientPhone,
+        prettyPhone: resolved.recipientPhone ? formatPrettyPhoneDisplay(resolved.recipientPhone) : "",
+        email: resolved.recipientEmail,
+        avatar: resolved.recipientAvatar,
       },
-      whatsappShareUrl: digits
-        ? `https://wa.me/${digits}?text=${encodeURIComponent(shareText)}`
-        : `https://wa.me/?text=${encodeURIComponent(shareText)}`,
-      nativeSmsHref: recipientPhone
-        ? `sms:${recipientPhone}?&body=${encodeURIComponent(shareText)}`
-        : `sms:?&body=${encodeURIComponent(shareText)}`,
-      nativeTelHref: recipientPhone ? `tel:${recipientPhone}` : "",
+      whatsappShareUrl: resolved.whatsappShareUrl,
+      nativeSmsHref: resolved.nativeSmsHref,
+      nativeTelHref: resolved.nativeTelHref,
     })
   } catch (err: any) {
     console.error("[voice/conference-add] error:", err)

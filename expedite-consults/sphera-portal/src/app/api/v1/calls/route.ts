@@ -682,7 +682,7 @@ function mergeInvitedEntriesIntoRecord(
   }
 
   if (changed) {
-    record.invited_roster = Array.from(byId.values()).slice(-24)
+    record.invited_roster = Array.from(byId.values()).slice(-50)
   }
   return changed
 }
@@ -740,7 +740,7 @@ async function pushCloudInvitedRoster(
   if (!force && nowMs - lastPush < 600) return
   lastCloudRosterPushMap.set(rosterKey, nowMs)
 
-  const compactRoster = (roster || []).slice(-24).map((m) => ({
+  const compactRoster = (roster || []).slice(-50).map((m) => ({
     id: m.id,
     name: m.name,
     phone: m.phone || "",

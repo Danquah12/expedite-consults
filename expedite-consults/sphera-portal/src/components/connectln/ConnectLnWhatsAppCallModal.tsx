@@ -1294,8 +1294,10 @@ export function ConnectLnWhatsAppCallModal({
   const [addPhoneInput, setAddPhoneInput] = useState<string>("")
   const [contactSearch, setContactSearch] = useState<string>("")
   const [directoryContacts, setDirectoryContacts] = useState<DirectoryContactOption[]>([])
+  const [selectedAddContactKeys, setSelectedAddContactKeys] = useState<string[]>([])
   const [isAddingPerson, setIsAddingPerson] = useState<boolean>(false)
   const [addFeedbackMsg, setAddFeedbackMsg] = useState<string>("")
+  const explicitInvitedIdsRef = useRef<Set<string>>(new Set())
 
   // Studio Background & Ringtone Drawer state
   const [showBackgroundDrawer, setShowBackgroundDrawer] = useState<boolean>(false)
@@ -1955,6 +1957,41 @@ export function ConnectLnWhatsAppCallModal({
     }) => {
       setIsAddingPerson(true)
       setAddFeedbackMsg("")
+
+      // Immediately render an optimistic participant card (0ms) so every called user is visible on screen
+      const optName = (params.targetName || "").trim() || (params.targetPhone ? prettyClientPhone(params.targetPhone) : "Invited Participant")
+      const optPhone = params.targetPhone ? normalizeClientPhone(params.targetPhone) : ""
+      const optEmail = (params.targetEmail || "").trim().toLowerCase()
+      const optAvatar = (params.targetAvatar || "").trim()
+      const optKey = makeClientInviteeKey({
+        phone: optPhone,
+        email: optEmail,
+        name: optName,
+      })
+      const shouldShowOptimistic = Boolean(
+        optName &&
+          optName.toLowerCase() !== "connectln call" &&
+          optName.toLowerCase() !== "connectln group call"
+      )
+      if (shouldShowOptimistic) {
+        explicitInvitedIdsRef.current.add(optKey)
+        setCellLegs((prev) => {
+          if (prev.some((l) => l.id === optKey)) return prev
+          return [
+            ...prev,
+            {
+              id: optKey,
+              name: optName,
+              phone: optPhone,
+              email: optEmail,
+              avatar: optAvatar,
+              status: "ringing",
+              reachable: true,
+            },
+          ]
+        })
+      }
+
       try {
         const myPhone = getMyLinkedConnectLnPhone()
         const readyCallerAvatar =
@@ -1996,35 +2033,41 @@ export function ConnectLnWhatsAppCallModal({
         if (data.nativeSmsHref) setNativeSmsHref(data.nativeSmsHref)
         if (data.nativeTelHref) setNativeTelHref(data.nativeTelHref)
 
-        const addedName = data.recipient?.name || params.targetName || "Participant"
-        const addedPhone = data.recipient?.phone || params.targetPhone || ""
-        const addedEmail = data.recipient?.email || params.targetEmail || ""
-        const addedAvatar = data.recipient?.avatar || params.targetAvatar || ""
+        const addedName =
+          (params.targetName && !looksLikeClientPhone(params.targetName)
+            ? params.targetName.trim()
+            : "") ||
+          data.recipient?.name ||
+          optName
+        const addedPhone = data.recipient?.phone || optPhone
+        const addedEmail = data.recipient?.email || optEmail
+        const addedAvatar = optAvatar || data.recipient?.avatar || ""
         const legKey = makeClientInviteeKey({
           phone: addedPhone,
           email: addedEmail,
           name: addedName,
         })
+        explicitInvitedIdsRef.current.add(legKey)
 
         // Keep invited ConnectLn internet participant visible in the group grid ($0.00 WebRTC Internet Call)!
         setCellLegs((prev) => {
-          const existing = prev.find((l) => l.id === legKey || (addedPhone && l.phone === addedPhone))
-          if (existing && (existing.status === "ringing" || existing.status === "in-progress")) {
+          const existing = prev.find((l) => l.id === legKey || l.id === optKey)
+          if (existing && existing.status === "in-progress") {
             return prev
           }
-          const filtered = prev.filter((l) => l.id !== legKey && (!addedPhone || l.phone !== addedPhone))
-          return [
-            ...filtered,
-            {
-              id: legKey,
-              name: addedName,
-              phone: addedPhone,
-              email: addedEmail,
-              avatar: addedAvatar,
-              status: "invited",
-              reachable: Boolean(data.isRegisteredOnConnectLn && Number(data.pushDeliveredCount || 0) > 0),
-            },
-          ]
+          const updatedLeg: ConferenceCellLeg = {
+            id: legKey,
+            name: addedName,
+            phone: addedPhone,
+            email: addedEmail,
+            avatar: addedAvatar,
+            status: "invited",
+            reachable: Boolean(data.isRegisteredOnConnectLn && Number(data.pushDeliveredCount || 0) > 0),
+          }
+          if (existing) {
+            return prev.map((l) => (l.id === existing.id ? updatedLeg : l))
+          }
+          return [...prev, updatedLeg]
         })
         setCallStatus((prev) => (prev === "connected" ? "connected" : "ringing"))
 
@@ -2061,8 +2104,165 @@ export function ConnectLnWhatsAppCallModal({
     [callId, callerAvatar, callerEmail, callerName, isVideoOn, localPeerUid]
   )
 
+  // Atomic batch group caller: immediately renders ALL selected participant cards (0ms) and rings everyone in 1 atomic API call
+  const addGroupInviteesToActiveCall = useCallback(
+    async (invitees: GroupCallInviteeOption[]) => {
+      if (!invitees || invitees.length === 0) return null
+      setIsAddingPerson(true)
+      setAddFeedbackMsg("")
+
+      // 1. Instantly seed ALL selected invitee cards on the live call screen (0ms — zero missing cards!)
+      const seededEntries = invitees.map((inv, idx) => {
+        const cleanPhone = inv.phone
+          ? normalizeClientPhone(inv.phone)
+          : looksLikeClientPhone(inv.name)
+          ? normalizeClientPhone(inv.name)
+          : ""
+        const cleanEmail = (inv.email || "").trim().toLowerCase()
+        const cleanName =
+          (inv.name || "").trim() ||
+          (cleanPhone ? prettyClientPhone(cleanPhone) : `Participant ${idx + 1}`)
+        const baseKey = makeClientInviteeKey({
+          phone: cleanPhone,
+          email: cleanEmail,
+          name: cleanName,
+        })
+        return {
+          inv,
+          optKey: baseKey,
+          leg: {
+            id: baseKey,
+            name: cleanName,
+            phone: cleanPhone,
+            email: cleanEmail,
+            avatar: (inv.avatar || "").trim(),
+            status: "ringing" as const,
+            reachable: true,
+          },
+        }
+      })
+
+      // Ensure unique keys even if two selected contacts share fallback attributes
+      const seenSeedKeys = new Set<string>()
+      const uniqueSeeded = seededEntries.map((entry, idx) => {
+        let key = entry.optKey
+        if (seenSeedKeys.has(key)) {
+          key = `${key}_${idx}`
+        }
+        seenSeedKeys.add(key)
+        explicitInvitedIdsRef.current.add(key)
+        return {
+          ...entry,
+          optKey: key,
+          leg: { ...entry.leg, id: key },
+        }
+      })
+
+      setCellLegs((prev) => {
+        const existingIds = new Set(prev.map((l) => l.id))
+        const toAdd = uniqueSeeded.map((u) => u.leg).filter((l) => !existingIds.has(l.id))
+        return toAdd.length > 0 ? [...prev, ...toAdd] : prev
+      })
+      setCallStatus((prev) => (prev === "connected" ? "connected" : "ringing"))
+
+      try {
+        const myPhone = getMyLinkedConnectLnPhone()
+        const readyCallerAvatar =
+          (signalCallerAvatarRef.current && !isPlaceholderCallAvatar(signalCallerAvatarRef.current)
+            ? signalCallerAvatarRef.current
+            : undefined) ||
+          (await resolveAndCompressLocalCallerAvatar(
+            { name: callerName, email: callerEmail, avatar: callerAvatar },
+            60000
+          )) ||
+          signalCallerAvatarRef.current
+        if (readyCallerAvatar) signalCallerAvatarRef.current = readyCallerAvatar
+
+        const res = await fetch("/api/connectin/voice/conference-add", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "add_batch",
+            callId,
+            callMode: isVideoOn ? "video" : "audio",
+            hostUserId: localPeerUid,
+            callerName,
+            callerPhone: myPhone || undefined,
+            callerEmail,
+            callerAvatar: readyCallerAvatar,
+            invitees: uniqueSeeded.map(({ inv, leg }) => ({
+              targetPhone: leg.phone || undefined,
+              targetName: leg.name,
+              targetEmail: inv.email || undefined,
+              targetAvatar: inv.avatar || undefined,
+            })),
+          }),
+        })
+        const data = await res.json().catch(() => null)
+        if (!res.ok || !data?.ok || !Array.isArray(data.results)) {
+          setAddFeedbackMsg(`Ringing ${uniqueSeeded.length} participants — share the call link if any are offline.`)
+          return data
+        }
+
+        if (data.joinUrl) setJoinLinkUrl(data.joinUrl)
+        const firstWithLinks = data.results.find((r: any) => r?.whatsappShareUrl || r?.nativeSmsHref)
+        if (firstWithLinks?.whatsappShareUrl) setWhatsappShareUrl(firstWithLinks.whatsappShareUrl)
+        if (firstWithLinks?.nativeSmsHref) setNativeSmsHref(firstWithLinks.nativeSmsHref)
+        if (firstWithLinks?.nativeTelHref) setNativeTelHref(firstWithLinks.nativeTelHref)
+
+        // Update each optimistic card in-place using its matching batch result (never drops any card!)
+        setCellLegs((prev) => {
+          const next = [...prev]
+          for (let i = 0; i < uniqueSeeded.length; i++) {
+            const seed = uniqueSeeded[i]
+            const r = data.results[i]
+            if (!r) continue
+            const resolvedPhone = r.recipient?.phone || seed.leg.phone
+            const resolvedEmail = r.recipient?.email || seed.leg.email
+            const resolvedAvatar = seed.leg.avatar || r.recipient?.avatar || ""
+            const resolvedName = seed.leg.name || r.recipient?.name || "Invited Participant"
+            const idxInNext = next.findIndex((l) => l.id === seed.optKey)
+            const updated: ConferenceCellLeg = {
+              id: seed.optKey,
+              name: resolvedName,
+              phone: resolvedPhone,
+              email: resolvedEmail,
+              avatar: resolvedAvatar,
+              status: idxInNext >= 0 && next[idxInNext].status === "in-progress" ? "in-progress" : "invited",
+              reachable: Boolean(r.isRegisteredOnConnectLn && Number(r.pushDeliveredCount || 0) > 0),
+            }
+            if (idxInNext >= 0) {
+              next[idxInNext] = updated
+            } else {
+              next.push(updated)
+            }
+          }
+          return next
+        })
+
+        const onlineCount = data.results.filter(
+          (r: any) => r?.isRegisteredOnConnectLn && Number(r?.pushDeliveredCount || 0) > 0
+        ).length
+        setPushBannerNote(
+          onlineCount > 0
+            ? `🔔 Ringing all ${uniqueSeeded.length} invited participants (${onlineCount} push-notified live over ConnectLn Internet)!`
+            : `🔔 Group room ready with all ${uniqueSeeded.length} participants — tap Ring Again, SMS Link, or WhatsApp on any offline card.`
+        )
+        setAddFeedbackMsg(`✓ Added & ringing all ${uniqueSeeded.length} participants!`)
+        return data
+      } catch {
+        setAddFeedbackMsg(`Group room active with ${uniqueSeeded.length} participants.`)
+        return null
+      } finally {
+        setIsAddingPerson(false)
+      }
+    },
+    [callId, callerAvatar, callerEmail, callerName, isVideoOn, localPeerUid]
+  )
+
   const removeCellLegParticipant = useCallback(
     async (leg: ConferenceCellLeg, syncRemoveToRoom = true) => {
+      explicitInvitedIdsRef.current.delete(leg.id)
       setCellLegs((prev) => prev.filter((l) => l.id !== leg.id))
       if (leg.callSid) {
         await fetch("/api/connectin/voice/conference-add", {
@@ -2695,6 +2895,8 @@ export function ConnectLnWhatsAppCallModal({
       setRemoteStreamsMap({})
       setRemoteWebRtcPeers([])
       setCellLegs([])
+      setSelectedAddContactKeys([])
+      explicitInvitedIdsRef.current.clear()
       setShowAddPeopleDrawer(false)
       setShowBackgroundDrawer(false)
       setShowChatDrawer(false)
@@ -2777,20 +2979,11 @@ export function ConnectLnWhatsAppCallModal({
               ? `${initialGroupInvitees[0].name} + ${initialGroupInvitees.length - 1} others`
               : initialGroupInvitees[0].name
           setRecipientName(customTitle || fallbackTitle)
-          Promise.allSettled(
-            initialGroupInvitees.map((inv) =>
-              addPersonToActiveCall({
-                targetPhone: inv.phone || (looksLikeClientPhone(inv.name) ? inv.name : undefined),
-                targetName: inv.name,
-                targetEmail: inv.email,
-                targetAvatar: inv.avatar,
-              })
-            )
-          ).then((results) => {
-            if (cancelled) return
-            for (const r of results) {
-              if (r.status === "fulfilled" && r.value?.ok && r.value?.recipient?.phone) {
-                setRecipientPhone((prev) => prev || r.value.recipient.phone)
+          addGroupInviteesToActiveCall(initialGroupInvitees).then((batchData) => {
+            if (cancelled || !batchData?.results) return
+            for (const r of batchData.results) {
+              if (r?.ok && r?.recipient?.phone) {
+                setRecipientPhone((prev) => prev || r.recipient.phone)
                 break
               }
             }
@@ -3805,9 +3998,14 @@ export function ConnectLnWhatsAppCallModal({
             const mergedById = new Map<string, ConferenceCellLeg>()
             for (const p of prev) {
               const srv = serverRoster.find((r) => r?.id === p.id)
-              if (srv?.status === "removed") continue
+              if (srv?.status === "removed") {
+                explicitInvitedIdsRef.current.delete(p.id)
+                continue
+              }
+              const isExplicitlyInvited = explicitInvitedIdsRef.current.has(p.id)
               const pDigits = String(p.phone || p.name || "").replace(/[^\d]/g, "")
-              if (!isIntentionalSelfCall) {
+              const pNameLower = p.name.trim().toLowerCase()
+              if (!isIntentionalSelfCall && !isExplicitlyInvited) {
                 if (
                   myPhoneDigits.length >= 7 &&
                   pDigits.length >= 7 &&
@@ -3815,7 +4013,7 @@ export function ConnectLnWhatsAppCallModal({
                 ) {
                   continue
                 }
-                if (!pDigits && callerNameLower && p.name.trim().toLowerCase() === callerNameLower) {
+                if (!pDigits && callerNameLower && pNameLower === callerNameLower) {
                   continue
                 }
               }
@@ -3827,6 +4025,7 @@ export function ConnectLnWhatsAppCallModal({
               const key = makeClientInviteeKey(inv)
               const invDigits = String(inv.phone || inv.name || "").replace(/[^\d]/g, "")
               const invNameLower = String(inv.name || "").trim().toLowerCase()
+              const isExplicitlyInvited = explicitInvitedIdsRef.current.has(key)
 
               // Never show a duplicate box for "You" (either as caller calling someone else, or as incoming recipient)
               const isSelfByPhone =
@@ -3834,7 +4033,7 @@ export function ConnectLnWhatsAppCallModal({
                 invDigits.length >= 7 &&
                 myPhoneDigits.slice(-10) === invDigits.slice(-10)
               const isSelfByName = !invDigits && callerNameLower && invNameLower === callerNameLower
-              if ((isIncomingAnswer || !isIntentionalSelfCall) && (isSelfByPhone || isSelfByName)) {
+              if ((isIncomingAnswer || (!isIntentionalSelfCall && !isExplicitlyInvited)) && (isSelfByPhone || isSelfByName)) {
                 mergedById.delete(key)
                 continue
               }
@@ -3861,10 +4060,11 @@ export function ConnectLnWhatsAppCallModal({
               mergedById.set(key, {
                 id: key,
                 callSid: localExisting?.callSid || inv.callSid || undefined,
-                name: inv.name || localExisting?.name || "Invited Participant",
-                phone: inv.phone || localExisting?.phone || "",
-                email: inv.email || localExisting?.email || "",
-                avatar: inv.avatar || localExisting?.avatar || "",
+                name: localExisting?.name || inv.name || "Invited Participant",
+                phone: localExisting?.phone || inv.phone || "",
+                email: localExisting?.email || inv.email || "",
+                avatar: localExisting?.avatar || inv.avatar || "",
+                reachable: localExisting?.reachable,
                 isCoHost:
                   Boolean(inv.is_cohost) ||
                   doesIdentityMatchAnyKey(
@@ -5428,12 +5628,15 @@ export function ConnectLnWhatsAppCallModal({
         return (
         <div className="flex-1 pt-16 pb-24 px-3 sm:px-5 overflow-y-auto">
           <div
-            className={`h-full min-h-[70vh] grid gap-3 ${
+            data-testid="group-call-participants-grid"
+            className={`${modalTileCount <= 6 ? "h-full " : ""}min-h-[70vh] grid gap-3 auto-rows-[minmax(200px,1fr)] ${
               modalTileCount === 3
                 ? "grid-cols-1 md:grid-cols-3"
                 : modalTileCount <= 4
                 ? "grid-cols-1 sm:grid-cols-2"
-                : "grid-cols-2 lg:grid-cols-3"
+                : modalTileCount <= 6
+                ? "grid-cols-2 lg:grid-cols-3"
+                : "grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
             }`}
           >
             {/* Local Self Tile */}
@@ -5747,6 +5950,8 @@ export function ConnectLnWhatsAppCallModal({
               return (
                 <div
                   key={leg.id}
+                  data-testid="call-invited-participant-card"
+                  data-participant-name={leg.name}
                   className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#0F2922] to-[#111B21] border border-emerald-400/50 min-h-[200px] flex flex-col items-center justify-center p-4 text-center"
                 >
                   <button
@@ -6827,15 +7032,45 @@ export function ConnectLnWhatsAppCallModal({
 
           <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-48">
             {filteredContacts.map((c) => {
+              const contactKey = makeClientInviteeKey({
+                phone: c.phone,
+                email: c.email,
+                name: c.name,
+              })
               const alreadyInCall =
-                cellLegs.some((l) => l.phone === c.phone) ||
-                remoteWebRtcPeers.some((p) => p.name.toLowerCase() === c.name.toLowerCase())
+                cellLegs.some(
+                  (l) =>
+                    l.id === contactKey ||
+                    Boolean(c.phone && l.phone && l.phone === c.phone) ||
+                    Boolean(c.email && l.email && l.email.toLowerCase() === c.email.toLowerCase()) ||
+                    l.name.trim().toLowerCase() === c.name.trim().toLowerCase()
+                ) ||
+                remoteWebRtcPeers.some((p) => p.name.trim().toLowerCase() === c.name.trim().toLowerCase())
+              const isChecked = selectedAddContactKeys.includes(contactKey)
               return (
                 <div
-                  key={c.phone + c.name}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-[#1F2C34]/75 hover:bg-[#1F2C34] px-3 py-2 border border-white/5"
+                  key={contactKey + c.name}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border transition-colors ${
+                    isChecked
+                      ? "bg-emerald-900/45 border-emerald-400/60"
+                      : "bg-[#1F2C34]/75 hover:bg-[#1F2C34] border-white/5"
+                  }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      disabled={alreadyInCall}
+                      checked={alreadyInCall || isChecked}
+                      onChange={() => {
+                        if (alreadyInCall) return
+                        setSelectedAddContactKeys((prev) =>
+                          prev.includes(contactKey)
+                            ? prev.filter((k) => k !== contactKey)
+                            : [...prev, contactKey]
+                        )
+                      }}
+                      className="h-4 w-4 rounded accent-emerald-500 cursor-pointer shrink-0"
+                    />
                     <img
                       src={
                         c.avatar ||
@@ -6849,16 +7084,16 @@ export function ConnectLnWhatsAppCallModal({
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-white truncate">{c.name}</p>
                       <p className="text-[10.5px] font-mono text-emerald-300 truncate">
-                        {c.prettyPhone}
+                        {c.prettyPhone || c.email || "ConnectLn Member"}
                       </p>
                     </div>
-                  </div>
+                  </label>
                   <button
                     type="button"
-                    disabled={isAddingPerson || alreadyInCall}
+                    disabled={alreadyInCall}
                     onClick={() =>
                       addPersonToActiveCall({
-                        targetPhone: c.phone,
+                        targetPhone: c.phone || undefined,
                         targetName: c.name,
                         targetEmail: c.email,
                         targetAvatar: c.avatar,
@@ -6877,6 +7112,36 @@ export function ConnectLnWhatsAppCallModal({
               )
             })}
           </div>
+
+          {selectedAddContactKeys.length > 0 && (
+            <button
+              type="button"
+              data-testid="in-call-ring-selected-btn"
+              onClick={async () => {
+                const chosen = directoryContacts.filter((c) =>
+                  selectedAddContactKeys.includes(
+                    makeClientInviteeKey({ phone: c.phone, email: c.email, name: c.name })
+                  )
+                )
+                setSelectedAddContactKeys([])
+                if (chosen.length > 0) {
+                  await addGroupInviteesToActiveCall(
+                    chosen.map((c) => ({
+                      name: c.name,
+                      phone: c.phone || undefined,
+                      email: c.email,
+                      avatar: c.avatar,
+                    }))
+                  )
+                }
+              }}
+              style={{ color: "#FFFFFF" }}
+              className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-lg"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              <span>Ring &amp; Add Selected ({selectedAddContactKeys.length})</span>
+            </button>
+          )}
 
           {/* 3. Quick Copy Group Invite Link */}
           {joinLinkUrl && (
