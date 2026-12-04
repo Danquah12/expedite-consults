@@ -341,7 +341,10 @@ export function ConnectLnStudioPlayer({
   const isHtml5Direct =
     !html5FallbackToEmbed &&
     Boolean(activeDirectVideoUrl) &&
-    (effectiveProvider === "connectln_native" || effectiveProvider === "archive_org")
+    (effectiveProvider === "connectln_native" ||
+      effectiveProvider === "archive_org" ||
+      effectiveProvider === "nasa" ||
+      effectiveProvider === "wikimedia")
 
   useEffect(() => {
     setHtml5FallbackToEmbed(false)
@@ -1582,11 +1585,11 @@ export function ConnectLnStudioPlayer({
             data-connectln-player-id={effectivePlayerId}
             src={resolvedExternalEmbedSrc}
             title={activeTitle}
-            sandbox="allow-scripts allow-same-origin allow-presentation"
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            frameBorder={0}
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
             allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            className="h-full w-full border-0"
+            referrerPolicy="no-referrer-when-downgrade"
+            className="h-full w-full border-0 bg-black"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
