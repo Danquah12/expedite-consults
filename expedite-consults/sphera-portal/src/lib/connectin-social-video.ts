@@ -341,11 +341,24 @@ export function buildStatusEmbedIframeSrc(
   try {
     const u = new URL(embedUrl)
     if (provider === "youtube" || u.hostname.includes("youtube")) {
+      u.searchParams.set("autoplay", "1")
+      u.searchParams.set("playsinline", "1")
+      u.searchParams.set("enablejsapi", "1")
+      u.searchParams.set("rel", "0")
       u.searchParams.set("mute", muted ? "1" : "0")
+      if (typeof window !== "undefined" && window.location?.origin) {
+        u.searchParams.set("origin", window.location.origin)
+      }
       return u.toString()
     }
     if (provider === "facebook" || u.hostname.includes("facebook")) {
+      u.searchParams.set("autoplay", "true")
       u.searchParams.set("mute", muted ? "1" : "0")
+      return u.toString()
+    }
+    if (provider === "tiktok" || u.hostname.includes("tiktok")) {
+      u.searchParams.set("autoplay", "1")
+      u.searchParams.set("rel", "0")
       return u.toString()
     }
     return u.toString()

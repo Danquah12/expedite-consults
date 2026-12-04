@@ -1539,6 +1539,25 @@ export function WhatsAppModeWorkspace({
     });
     const activeStatusVideoRef = React.useRef<HTMLVideoElement | null>(null);
     const activeStatusAudioRef = React.useRef<HTMLAudioElement | null>(null);
+    const activeStatusEmbedIframeRef = React.useRef<HTMLIFrameElement | null>(null);
+    const embedSlideInitialMuteRef = React.useRef<{ key: string; muted: boolean }>({ key: '', muted: false });
+    const statusAutoPlayStateRef = React.useRef<{
+        isAutoPlaying: boolean;
+        isReplyFocused: boolean;
+        isCompleted: boolean;
+        isMuted: boolean;
+    }>({
+        isAutoPlaying: true,
+        isReplyFocused: false,
+        isCompleted: false,
+        isMuted: false,
+    });
+    statusAutoPlayStateRef.current = {
+        isAutoPlaying: isStatusAutoPlaying,
+        isReplyFocused: isStatusReplyFocused,
+        isCompleted: isStatusCompletedForUser,
+        isMuted: isStatusMuted,
+    };
     const [statusSourcePlatform, setStatusSourcePlatform] = useState<StatusSourcePlatform>('YouTube');
     const [seriesBatchUrlsText, setSeriesBatchUrlsText] = useState('');
     const [queuedSeriesItems, setQueuedSeriesItems] = useState<
@@ -1607,11 +1626,49 @@ export function WhatsAppModeWorkspace({
     const topActiveSlideMediaType = topActiveSlide?.mediaType || '';
     const topActiveSlideVideoUrl = topActiveSlide?.videoUrl || '';
     const topActiveSlideAudioUrl = topActiveSlide?.audioUrl || '';
-    const topActiveSlideEmbedUrl =
-        topActiveSlide?.embedUrl ||
-        parseSocialVideoUrl(topActiveSlide?.externalSourceUrl || topActiveSlide?.videoUrl || '')?.embedUrl ||
-        '';
+    const topParsedSocialEmbed = topActiveSlide?.embedUrl
+        ? {
+              embedUrl: topActiveSlide.embedUrl,
+              provider:
+                  topActiveSlide.embedProvider ||
+                  (topActiveSlide.sourcePlatform === 'TikTok'
+                      ? ('tiktok' as const)
+                      : topActiveSlide.sourcePlatform === 'Facebook'
+                      ? ('facebook' as const)
+                      : ('youtube' as const)),
+          }
+        : parseSocialVideoUrl(topActiveSlide?.externalSourceUrl || topActiveSlide?.videoUrl || '');
+    const topActiveSlideEmbedUrl = topParsedSocialEmbed?.embedUrl || '';
+    const topActiveSlideEmbedProvider = topParsedSocialEmbed?.provider;
     const topActiveSlideCount = topActiveSlides.length;
+
+    const sendYouTubeEmbedCommand = React.useCallback((func: string, args: unknown[] = []) => {
+        const win = activeStatusEmbedIframeRef.current?.contentWindow;
+        if (!win) return;
+        try {
+            win.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+        } catch {
+            // ignore cross-origin transient state
+        }
+    }, []);
+
+    const sendYouTubeEmbedHandshake = React.useCallback(() => {
+        const win = activeStatusEmbedIframeRef.current?.contentWindow;
+        if (!win) return;
+        try {
+            win.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+            win.postMessage(
+                JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
+                '*'
+            );
+            win.postMessage(
+                JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onError'] }),
+                '*'
+            );
+        } catch {
+            // ignore cross-origin transient state
+        }
+    }, []);
 
     useEffect(() => {
         setActiveVideoTiming({ currentSec: 0, durationSec: 0 });
@@ -1719,6 +1776,345 @@ export function WhatsAppModeWorkspace({
         isStatusReplyFocused,
         isStatusCompletedForUser,
         statusReplayNonce,
+    ]);
+
+    // Effect 3: Embedded Social Video (YouTube / TikTok / Facebook) — live progress bar sync & automatic sequential playback from Bar 1 to the final progress bar
+    useEffect(() => {
+        if (
+            mode !== 'status' ||
+            statusComposerMode ||
+            !topActiveStatusBox ||
+            !topActiveSlide ||
+            !topActiveSlideEmbedUrl
+        ) {
+            return;
+        }
+
+        const isYouTube =
+            topActiveSlideEmbedProvider === 'youtube' || /youtube\.com|youtube-nocookie\.com/i.test(topActiveSlideEmbedUrl);
+        const isTikTok =
+            topActiveSlideEmbedProvider === 'tiktok' || /tiktok\.com/i.test(topActiveSlideEmbedUrl);
+        const isYouTubePlaylist = isYouTube && /[?&]list=/i.test(topActiveSlideEmbedUrl);
+
+        let didAdvance = false;
+        let receivedLiveTelemetry = false;
+        let lastKnownCurrentSec = 0;
+        let lastKnownDurationSec = 0;
+        let lastPlayerState: number | null = null;
+        let lastTelemetryWallMs = Date.now();
+        let playlistEndTimeoutId: number | null = null;
+        let errorSkipTimeoutId: number | null = null;
+        let fallbackStartedAtMs: number | null = null;
+        let fallbackElapsedMs = 0;
+        const FALLBACK_DURATION_MS = 30000;
+
+        const clearPendingTimers = () => {
+            if (playlistEndTimeoutId !== null) {
+                window.clearTimeout(playlistEndTimeoutId);
+                playlistEndTimeoutId = null;
+            }
+            if (errorSkipTimeoutId !== null) {
+                window.clearTimeout(errorSkipTimeoutId);
+                errorSkipTimeoutId = null;
+            }
+        };
+
+        const advanceToNextProgressBar = () => {
+            if (didAdvance) return;
+            const liveState = statusAutoPlayStateRef.current;
+            if (!liveState.isAutoPlaying || liveState.isCompleted) return;
+            didAdvance = true;
+            clearPendingTimers();
+            if (topSafeSlideIndex < topActiveSlideCount - 1) {
+                setActiveVideoTiming({ currentSec: 0, durationSec: 0 });
+                setActiveClipPassIndex(0);
+                setActiveStatusSlideIndex(topSafeSlideIndex + 1);
+                setStatusSlideProgress(0);
+            } else {
+                const fullDur = lastKnownDurationSec > 0 ? lastKnownDurationSec : 0;
+                if (fullDur > 0) {
+                    setActiveVideoTiming({ currentSec: fullDur, durationSec: fullDur });
+                }
+                setStatusSlideProgress(100);
+                setIsStatusAutoPlaying(false);
+                setIsStatusCompletedForUser(true);
+            }
+        };
+
+        const scheduleEndedAdvance = () => {
+            if (didAdvance) return;
+            if (isYouTubePlaylist) {
+                if (playlistEndTimeoutId !== null) window.clearTimeout(playlistEndTimeoutId);
+                playlistEndTimeoutId = window.setTimeout(() => {
+                    playlistEndTimeoutId = null;
+                    advanceToNextProgressBar();
+                }, 1100);
+            } else {
+                advanceToNextProgressBar();
+            }
+        };
+
+        const onWindowMessage = (event: MessageEvent) => {
+            if (didAdvance) return;
+            const origin = String(event.origin || '').toLowerCase();
+            const iframeWin = activeStatusEmbedIframeRef.current?.contentWindow;
+            const matchesIframe = Boolean(iframeWin && event.source === iframeWin);
+
+            // Handle YouTube IFrame postMessage API (infoDelivery, onStateChange, onReady, onError)
+            if (isYouTube && (matchesIframe || origin.includes('youtube.com') || origin.includes('youtube-nocookie.com'))) {
+                let payload: any = event.data;
+                if (typeof payload === 'string') {
+                    try {
+                        payload = JSON.parse(payload);
+                    } catch {
+                        return;
+                    }
+                }
+                if (!payload || typeof payload !== 'object') return;
+
+                if (payload.event === 'onReady') {
+                    receivedLiveTelemetry = true;
+                    const liveState = statusAutoPlayStateRef.current;
+                    if (liveState.isMuted) {
+                        sendYouTubeEmbedCommand('mute');
+                    }
+                    if (liveState.isAutoPlaying && !liveState.isReplyFocused && !liveState.isCompleted) {
+                        sendYouTubeEmbedCommand('playVideo');
+                    }
+                    return;
+                }
+
+                if (payload.event === 'onError') {
+                    receivedLiveTelemetry = true;
+                    const liveState = statusAutoPlayStateRef.current;
+                    if (liveState.isAutoPlaying && !liveState.isCompleted && errorSkipTimeoutId === null) {
+                        errorSkipTimeoutId = window.setTimeout(() => {
+                            errorSkipTimeoutId = null;
+                            advanceToNextProgressBar();
+                        }, 2200);
+                    }
+                    return;
+                }
+
+                if (payload.event === 'onStateChange' && typeof payload.info === 'number') {
+                    receivedLiveTelemetry = true;
+                    lastPlayerState = payload.info;
+                    lastTelemetryWallMs = Date.now();
+                    if (payload.info === 1 || payload.info === 3) {
+                        if (playlistEndTimeoutId !== null) {
+                            window.clearTimeout(playlistEndTimeoutId);
+                            playlistEndTimeoutId = null;
+                        }
+                    } else if (payload.info === 0) {
+                        scheduleEndedAdvance();
+                    }
+                    return;
+                }
+
+                if (payload.event === 'infoDelivery' && payload.info && typeof payload.info === 'object') {
+                    const info = payload.info;
+                    let sawProgressField = false;
+
+                    if (typeof info.duration === 'number' && Number.isFinite(info.duration) && info.duration > 0) {
+                        lastKnownDurationSec = info.duration;
+                        sawProgressField = true;
+                    }
+                    if (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime) && info.currentTime >= 0) {
+                        lastKnownCurrentSec = info.currentTime;
+                        sawProgressField = true;
+                    }
+                    if (typeof info.playerState === 'number') {
+                        lastPlayerState = info.playerState;
+                        receivedLiveTelemetry = true;
+                        if (info.playerState === 1 || info.playerState === 3) {
+                            if (playlistEndTimeoutId !== null) {
+                                window.clearTimeout(playlistEndTimeoutId);
+                                playlistEndTimeoutId = null;
+                            }
+                        } else if (info.playerState === 0) {
+                            scheduleEndedAdvance();
+                        }
+                    }
+
+                    if (sawProgressField) {
+                        receivedLiveTelemetry = true;
+                        lastTelemetryWallMs = Date.now();
+                        if (lastKnownDurationSec > 0) {
+                            const clampedCur = Math.min(lastKnownDurationSec, Math.max(0, lastKnownCurrentSec));
+                            setActiveVideoTiming({ currentSec: clampedCur, durationSec: lastKnownDurationSec });
+                            setStatusSlideProgress(Math.min(100, (clampedCur / lastKnownDurationSec) * 100));
+                        }
+                    }
+                }
+                return;
+            }
+
+            // Handle TikTok Player v1 postMessage events
+            if (isTikTok && (matchesIframe || origin.includes('tiktok.com'))) {
+                let payload: any = event.data;
+                if (typeof payload === 'string') {
+                    try {
+                        payload = JSON.parse(payload);
+                    } catch {
+                        return;
+                    }
+                }
+                if (!payload || typeof payload !== 'object') return;
+                if (payload['x-tiktok-player'] || payload.type) {
+                    if (payload.type === 'onCurrentTime' && payload.value) {
+                        const cur = Number(payload.value.currentTime || 0);
+                        const dur = Number(payload.value.duration || 0);
+                        if (Number.isFinite(dur) && dur > 0) {
+                            receivedLiveTelemetry = true;
+                            lastKnownCurrentSec = cur;
+                            lastKnownDurationSec = dur;
+                            lastPlayerState = 1;
+                            lastTelemetryWallMs = Date.now();
+                            setActiveVideoTiming({ currentSec: cur, durationSec: dur });
+                            setStatusSlideProgress(Math.min(100, (cur / dur) * 100));
+                        }
+                    } else if (payload.type === 'onStateChange') {
+                        receivedLiveTelemetry = true;
+                        const st = Number(payload.value);
+                        lastPlayerState = st;
+                        if (st === 0) {
+                            advanceToNextProgressBar();
+                        }
+                    }
+                }
+            }
+        };
+
+        window.addEventListener('message', onWindowMessage);
+
+        // Repeatedly send YouTube handshake briefly while iframe finishes booting
+        let handshakeCount = 0;
+        if (isYouTube) {
+            sendYouTubeEmbedHandshake();
+        }
+        const handshakeIntervalId = isYouTube
+            ? window.setInterval(() => {
+                  handshakeCount += 1;
+                  if (receivedLiveTelemetry || handshakeCount > 14) {
+                      window.clearInterval(handshakeIntervalId);
+                      return;
+                  }
+                  sendYouTubeEmbedHandshake();
+              }, 450)
+            : null;
+
+        // Autoplay unblocker: if Chrome/Safari blocked unmuted iframe autoplay, mute & play automatically so playback never stalls
+        const autoplayUnblockTimeoutId = isYouTube
+            ? window.setTimeout(() => {
+                  if (didAdvance) return;
+                  const liveState = statusAutoPlayStateRef.current;
+                  if (!liveState.isAutoPlaying || liveState.isReplyFocused || liveState.isCompleted) return;
+                  if ((lastPlayerState === null || lastPlayerState === -1 || lastPlayerState === 5) && lastKnownCurrentSec < 0.25) {
+                      sendYouTubeEmbedHandshake();
+                      sendYouTubeEmbedCommand('mute');
+                      sendYouTubeEmbedCommand('playVideo');
+                      setIsStatusMuted(true);
+                  }
+              }, 1900)
+            : null;
+
+        // Smooth 120ms progress bar interpolation (for live telemetry) + fallback progress bar (for embeds like Facebook without a JS time API)
+        const mountedAtMs = Date.now();
+        const smoothTickId = window.setInterval(() => {
+            if (didAdvance) return;
+            const liveState = statusAutoPlayStateRef.current;
+            const shouldRun = liveState.isAutoPlaying && !liveState.isReplyFocused && !liveState.isCompleted;
+
+            if (receivedLiveTelemetry) {
+                if (shouldRun && lastPlayerState === 1 && lastKnownDurationSec > 0) {
+                    const deltaSec = Math.max(0, (Date.now() - lastTelemetryWallMs) / 1000);
+                    const interpolated = Math.min(lastKnownDurationSec, lastKnownCurrentSec + deltaSec);
+                    setActiveVideoTiming({ currentSec: interpolated, durationSec: lastKnownDurationSec });
+                    setStatusSlideProgress(Math.min(100, (interpolated / lastKnownDurationSec) * 100));
+                }
+                return;
+            }
+
+            // Fallback timer for non-API embeds (Facebook) or embeds where browser blocks iframe postMessage
+            const graceMs = isYouTube ? 4500 : 2500;
+            if (Date.now() - mountedAtMs < graceMs) return;
+
+            if (!shouldRun) {
+                if (fallbackStartedAtMs !== null) {
+                    fallbackElapsedMs += Date.now() - fallbackStartedAtMs;
+                    fallbackStartedAtMs = null;
+                }
+                return;
+            }
+
+            if (fallbackStartedAtMs === null) {
+                fallbackStartedAtMs = Date.now();
+            }
+            const totalElapsed = fallbackElapsedMs + (Date.now() - fallbackStartedAtMs);
+            const nextPct = Math.min(100, (totalElapsed / FALLBACK_DURATION_MS) * 100);
+            if (nextPct >= 100) {
+                advanceToNextProgressBar();
+            } else {
+                setStatusSlideProgress(nextPct);
+            }
+        }, 120);
+
+        return () => {
+            clearPendingTimers();
+            window.removeEventListener('message', onWindowMessage);
+            if (handshakeIntervalId !== null) window.clearInterval(handshakeIntervalId);
+            if (autoplayUnblockTimeoutId !== null) window.clearTimeout(autoplayUnblockTimeoutId);
+            window.clearInterval(smoothTickId);
+        };
+    }, [
+        mode,
+        statusComposerMode,
+        topActiveStatusBox?.userId,
+        topActiveSlideId,
+        topActiveSlideEmbedUrl,
+        topActiveSlideEmbedProvider,
+        topSafeSlideIndex,
+        topActiveSlideCount,
+        statusReplayNonce,
+        sendYouTubeEmbedCommand,
+        sendYouTubeEmbedHandshake,
+    ]);
+
+    // Effect 4: Sync Pause/Play and Mute buttons with active YouTube embedded player without reloading the video
+    useEffect(() => {
+        if (mode !== 'status' || statusComposerMode || !topActiveSlideEmbedUrl) return;
+        const isYouTube =
+            topActiveSlideEmbedProvider === 'youtube' || /youtube\.com|youtube-nocookie\.com/i.test(topActiveSlideEmbedUrl);
+        if (!isYouTube) return;
+        if (isStatusAutoPlaying && !isStatusReplyFocused && !isStatusCompletedForUser) {
+            sendYouTubeEmbedCommand('playVideo');
+        } else {
+            sendYouTubeEmbedCommand('pauseVideo');
+        }
+    }, [
+        mode,
+        statusComposerMode,
+        topActiveSlideEmbedUrl,
+        topActiveSlideEmbedProvider,
+        isStatusAutoPlaying,
+        isStatusReplyFocused,
+        isStatusCompletedForUser,
+        sendYouTubeEmbedCommand,
+    ]);
+
+    useEffect(() => {
+        if (mode !== 'status' || statusComposerMode || !topActiveSlideEmbedUrl) return;
+        const isYouTube =
+            topActiveSlideEmbedProvider === 'youtube' || /youtube\.com|youtube-nocookie\.com/i.test(topActiveSlideEmbedUrl);
+        if (!isYouTube) return;
+        sendYouTubeEmbedCommand(isStatusMuted ? 'mute' : 'unMute');
+    }, [
+        mode,
+        statusComposerMode,
+        topActiveSlideEmbedUrl,
+        topActiveSlideEmbedProvider,
+        isStatusMuted,
+        sendYouTubeEmbedCommand,
     ]);
 
     // ---- CALLS STATE ----
@@ -4344,7 +4740,10 @@ export function WhatsAppModeWorkspace({
                                             {isEmbeddedSocialVideo ? (
                                                 <>
                                                     <span className="text-[#E8C59B]">
-                                                        {getPlatformBadgeLabel(activeSlide.sourcePlatform)} · Embedded Player
+                                                        {getPlatformBadgeLabel(activeSlide.sourcePlatform)} ·{' '}
+                                                        {activeVideoTiming.durationSec > 0
+                                                            ? `${formatSecondsToMmSs(activeVideoTiming.currentSec)} / ${formatSecondsToMmSs(activeVideoTiming.durationSec)}`
+                                                            : 'Embedded Player'}
                                                     </span>
                                                     <span>·</span>
                                                 </>
@@ -4617,19 +5016,44 @@ export function WhatsAppModeWorkspace({
                                         color: '#FBF8F3',
                                     }}
                                 >
-                                    {isEmbeddedSocialVideo && parsedEmbed ? (
+                                    {isEmbeddedSocialVideo && parsedEmbed ? (() => {
+                                        const embedKey = `${activeSlide.id}_${statusReplayNonce}`;
+                                        if (embedSlideInitialMuteRef.current.key !== embedKey) {
+                                            embedSlideInitialMuteRef.current = {
+                                                key: embedKey,
+                                                muted: isStatusMuted,
+                                            };
+                                        }
+                                        const isYouTubeEmbed =
+                                            parsedEmbed.provider === 'youtube' ||
+                                            /youtube\.com|youtube-nocookie\.com/i.test(parsedEmbed.embedUrl);
+                                        const embedIframeSrc = buildStatusEmbedIframeSrc(
+                                            parsedEmbed.embedUrl,
+                                            parsedEmbed.provider,
+                                            isYouTubeEmbed ? embedSlideInitialMuteRef.current.muted : isStatusMuted
+                                        );
+                                        return (
                                         <div
                                             className={`${
                                                 parsedEmbed.isVertical ? 'w-full max-w-[330px] mx-auto' : 'w-full'
                                             } rounded-xl overflow-hidden border border-white/15 bg-black shadow-2xl flex flex-col`}
                                         >
                                             <iframe
-                                                key={`${activeSlide.id}_${statusReplayNonce}`}
-                                                src={buildStatusEmbedIframeSrc(
-                                                    parsedEmbed.embedUrl,
-                                                    parsedEmbed.provider,
-                                                    isStatusMuted
-                                                )}
+                                                ref={activeStatusEmbedIframeRef}
+                                                key={embedKey}
+                                                src={embedIframeSrc}
+                                                onLoad={() => {
+                                                    if (isYouTubeEmbed) {
+                                                        sendYouTubeEmbedHandshake();
+                                                        if (
+                                                            isStatusAutoPlaying &&
+                                                            !isStatusReplyFocused &&
+                                                            !isStatusCompletedForUser
+                                                        ) {
+                                                            sendYouTubeEmbedCommand('playVideo');
+                                                        }
+                                                    }
+                                                }}
                                                 title={activeSlide.title || activeSlide.videoTitle || 'Embedded Status Video'}
                                                 className={`w-full border-0 bg-black ${
                                                     parsedEmbed.isVertical
@@ -4656,7 +5080,8 @@ export function WhatsAppModeWorkspace({
                                                 )}
                                             </div>
                                         </div>
-                                    ) : isVideoSlide ? (
+                                        );
+                                    })() : isVideoSlide ? (
                                         <div className="w-full rounded-xl overflow-hidden border border-white/10 bg-black shadow-xl">
                                             <video
                                                 ref={activeStatusVideoRef}
@@ -4692,9 +5117,15 @@ export function WhatsAppModeWorkspace({
                                                 onError={() => {
                                                     setActiveVideoTiming({ currentSec: 0, durationSec: 0 });
                                                     setActiveClipPassIndex(0);
-                                                    if (isStatusAutoPlaying && safeSlideIndex < activeUserBox.slides.length - 1) {
-                                                        setActiveStatusSlideIndex(safeSlideIndex + 1);
-                                                        setStatusSlideProgress(0);
+                                                    if (isStatusAutoPlaying) {
+                                                        if (safeSlideIndex < activeUserBox.slides.length - 1) {
+                                                            setActiveStatusSlideIndex(safeSlideIndex + 1);
+                                                            setStatusSlideProgress(0);
+                                                        } else {
+                                                            setStatusSlideProgress(100);
+                                                            setIsStatusAutoPlaying(false);
+                                                            setIsStatusCompletedForUser(true);
+                                                        }
                                                     }
                                                 }}
                                                 className="w-full h-[260px] sm:h-[330px] object-contain bg-black"
@@ -4769,9 +5200,15 @@ export function WhatsAppModeWorkspace({
                                                 onError={() => {
                                                     setActiveVideoTiming({ currentSec: 0, durationSec: 0 });
                                                     setActiveClipPassIndex(0);
-                                                    if (isStatusAutoPlaying && safeSlideIndex < activeUserBox.slides.length - 1) {
-                                                        setActiveStatusSlideIndex(safeSlideIndex + 1);
-                                                        setStatusSlideProgress(0);
+                                                    if (isStatusAutoPlaying) {
+                                                        if (safeSlideIndex < activeUserBox.slides.length - 1) {
+                                                            setActiveStatusSlideIndex(safeSlideIndex + 1);
+                                                            setStatusSlideProgress(0);
+                                                        } else {
+                                                            setStatusSlideProgress(100);
+                                                            setIsStatusAutoPlaying(false);
+                                                            setIsStatusCompletedForUser(true);
+                                                        }
                                                     }
                                                 }}
                                                 className="w-full"
