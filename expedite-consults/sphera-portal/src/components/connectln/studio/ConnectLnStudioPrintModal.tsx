@@ -182,11 +182,13 @@ export function ConnectLnStudioPrintModal(props: ConnectLnStudioPrintModalProps)
   const exportExt =
     props.mode === "docs"
       ? ".clndoc"
+      : props.mode === "sheets"
+      ? ".clnsheet"
+      : props.mode === "slides"
+      ? ".clnslide"
       : props.mode === "sign"
       ? ".pdf"
-      : props.mode === "sheets" || props.mode === "invoice" || props.mode === "boards" || props.mode === "forms"
-      ? ".xlsx"
-      : ".pptx"
+      : ".xlsx"
 
   const printableHtml = useMemo(() => {
     if (props.mode === "boards") {

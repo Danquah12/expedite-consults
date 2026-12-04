@@ -46,6 +46,7 @@ import {
   Redo2,
   RefreshCw,
   Rows,
+  Save,
   Scissors,
   Search,
   Share2,
@@ -100,7 +101,25 @@ import {
   traceFormulaPrecedents,
   type SheetTableTheme,
 } from "@/lib/connectln-sheets-pro-tools"
-import { buildXlsxBytes, downloadStudioFile } from "@/lib/connectln-studio-export"
+import {
+  buildConnectLnSheetPackage,
+  buildOdsBytes,
+  downloadStudioFile,
+  parseConnectLnSheetPackage,
+} from "@/lib/connectln-studio-export"
+import {
+  canTriggerInstallPrompt,
+  CONNECTLN_INSTALL_STATE_CHANGED_EVENT,
+  CONNECTLN_OS_SHEET_OPENED_EVENT,
+  consumePendingLaunchedSheetFiles,
+  initConnectLnFileHandler,
+  isStandaloneDesktopApp,
+  openLocalSheetWithPicker,
+  promptInstallConnectLnApp,
+  saveAsSheetToLocalDiskWithPicker,
+  writeContentToDiskHandle,
+  type LaunchedLocalFile,
+} from "@/lib/connectln-file-handler"
 import {
   getActiveHandoffWorkbookId,
   loadStudioWorkbooks,
@@ -116,6 +135,10 @@ import type { StudioSharePayload } from "./ConnectLnDocsEditor"
 import { ConnectLnSheetsNoctisPanel } from "./ConnectLnSheetsNoctisPanel"
 import { ConnectLnStudioHubDrawer } from "./ConnectLnStudioHubDrawer"
 import { ConnectLnStudioPrintModal } from "./ConnectLnStudioPrintModal"
+import {
+  ConnectLnStudioFileBackstage,
+  type StudioBackstageSection,
+} from "./ConnectLnStudioFileBackstage"
 
 interface ConnectLnSheetsEditorProps {
   user: UserProfile
@@ -239,6 +262,13 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
   const [draftCellValue, setDraftCellValue] = useState("")
   const [showTemplatesModal, setShowTemplatesModal] = useState(false)
   const [showHubDrawer, setShowHubDrawer] = useState(false)
+  const [showFileBackstage, setShowFileBackstage] = useState(false)
+  const [backstageSection, setBackstageSection] = useState<StudioBackstageSection>("home")
+  const [isWorkbookClosed, setIsWorkbookClosed] = useState(false)
+  const [isDesktopApp, setIsDesktopApp] = useState(false)
+  const [canInstallDesktopApp, setCanInstallDesktopApp] = useState(false)
+  const [linkedDiskFileName, setLinkedDiskFileName] = useState<string | null>(null)
+  const diskHandlesRef = useRef<Map<string, { handle: any; fileName: string }>>(new Map())
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [showPrintModal, setShowPrintModal] = useState(false)
   const [showFindBar, setShowFindBar] = useState(false)
@@ -364,9 +394,14 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
     }
   }, [editingCellKey])
 
+  const handleSaveNowRef = useRef<() => void>(() => {})
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault()
+        handleSaveNowRef.current()
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault()
         setShowPrintModal(true)
       } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) {
@@ -922,62 +957,291 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
     }
     setWorkbooks((prev) => [newWb, ...prev])
     setActiveWorkbookId(newWb.id)
+    setIsWorkbookClosed(false)
+    setShowFileBackstage(false)
     setSelectedCell({ col: 0, row: 0 })
     setShowTemplatesModal(false)
-    notify(`Created "${newWb.title}"`)
+    notify(`Created "${newWb.title}.clnsheet"`)
+  }
+
+  const handleSaveNow = async () => {
+    if (!activeWorkbook || isWorkbookClosed) return
+    const nowIso = new Date().toISOString()
+    const timeLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    const nextSnaps = [
+      {
+        id: `snap_${Date.now()}`,
+        label: `Saved · ${timeLabel}`,
+        createdAt: nowIso,
+        sheets: JSON.parse(JSON.stringify(activeWorkbook.sheets)),
+        activeSheetId: activeWorkbook.activeSheetId,
+      },
+      ...(activeWorkbook.snapshots || []),
+    ].slice(0, 20)
+
+    const nextWorkbooks = workbooks.map((w) =>
+      w.id === activeWorkbook.id ? { ...w, updatedAt: nowIso, snapshots: nextSnaps } : w
+    )
+    setWorkbooks(nextWorkbooks)
+    saveStudioWorkbooks(user, nextWorkbooks)
+
+    const linked = diskHandlesRef.current.get(activeWorkbook.id)
+    if (linked?.handle && linked.fileName.toLowerCase().endsWith(".clnsheet")) {
+      const pkgJson = buildConnectLnSheetPackage({
+        ...activeWorkbook,
+        updatedAt: nowIso,
+        snapshots: nextSnaps,
+      })
+      const wroteDisk = await writeContentToDiskHandle(linked.handle, pkgJson)
+      if (wroteDisk) {
+        setSavedLabel(`Saved to disk · ${timeLabel}`)
+        notify(`Saved "${linked.fileName}" directly to your computer & ConnectLn Vault`)
+        return
+      }
+    }
+    setSavedLabel(`Saved · ${timeLabel}`)
+    notify(`Saved "${activeWorkbook.title}.clnsheet"`)
+  }
+  handleSaveNowRef.current = () => {
+    void handleSaveNow()
+  }
+
+  const handleSaveAsCopyInVault = (newTitle: string, newCategory: string) => {
+    if (!activeWorkbook) return
+    const nowIso = new Date().toISOString()
+    const copy: StudioWorkbookRecord = {
+      ...activeWorkbook,
+      id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: newTitle.trim() || `${activeWorkbook.title} (Copy)`,
+      category: newCategory || activeWorkbook.category || "General",
+      sheets: JSON.parse(JSON.stringify(activeWorkbook.sheets)),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      starred: false,
+      snapshots: [
+        {
+          id: `snap_${Date.now()}`,
+          label: "Initial Save As Copy",
+          createdAt: nowIso,
+          sheets: JSON.parse(JSON.stringify(activeWorkbook.sheets)),
+          activeSheetId: activeWorkbook.activeSheetId,
+        },
+      ],
+    }
+    const next = [copy, ...workbooks]
+    setWorkbooks(next)
+    saveStudioWorkbooks(user, next)
+    setActiveWorkbookId(copy.id)
+    setIsWorkbookClosed(false)
+    notify(`Saved copy "${copy.title}.clnsheet"`)
+  }
+
+  const handleSaveWorkbookSnapshot = (customLabel?: string) => {
+    if (!activeWorkbook) return
+    const nowIso = new Date().toISOString()
+    const label =
+      (customLabel && customLabel.trim()) ||
+      `Checkpoint ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    const nextSnaps = [
+      {
+        id: `snap_${Date.now()}`,
+        label,
+        createdAt: nowIso,
+        sheets: JSON.parse(JSON.stringify(activeWorkbook.sheets)),
+        activeSheetId: activeWorkbook.activeSheetId,
+      },
+      ...(activeWorkbook.snapshots || []),
+    ].slice(0, 20)
+    setWorkbooks((prev) =>
+      prev.map((w) => (w.id === activeWorkbook.id ? { ...w, snapshots: nextSnaps, updatedAt: nowIso } : w))
+    )
+    notify(`Saved version "${label}"`)
+  }
+
+  const handleCloseWorkbook = () => {
+    if (activeWorkbook && !isWorkbookClosed) {
+      void handleSaveNow()
+    }
+    setIsWorkbookClosed(true)
+    setBackstageSection("home")
+    setShowFileBackstage(true)
+    notify("Workbook saved & closed")
+  }
+
+  const openParsedLocalSheetFile = async (file: File, diskHandle: any | null = null) => {
+    const ext = (file.name.split(".").pop() || "").toLowerCase()
+    const now = new Date().toISOString()
+
+    try {
+      let wb: StudioWorkbookRecord | null = null
+      const text = await file.text()
+      if (ext === "clnsheet" || ext === "json") {
+        const pkg = parseConnectLnSheetPackage(text)
+        if (!pkg) {
+          notify("Invalid .clnsheet / workbook JSON file")
+          return
+        }
+        wb = {
+          id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          title: pkg.title || file.name.replace(/\.[^.]+$/, ""),
+          category: pkg.category || "General",
+          sheets: pkg.sheets,
+          activeSheetId: pkg.activeSheetId || pkg.sheets[0]?.id || `sheet_${Date.now()}`,
+          createdAt: pkg.createdAt || now,
+          updatedAt: now,
+          authorName: pkg.authorName || user.name || "ConnectLn Member",
+          snapshots: pkg.snapshots,
+        }
+      } else {
+        const grid = parseCsvToGrid(text)
+        const cells: Record<string, SheetCell> = {}
+        let maxCols = 8
+        grid.forEach((rowVals, rIdx) => {
+          maxCols = Math.max(maxCols, rowVals.length)
+          rowVals.forEach((val, cIdx) => {
+            if (val !== "") {
+              cells[makeCellKey(cIdx, rIdx)] = {
+                raw: val,
+                style: rIdx === 0 ? { bold: true, bg: "#F0F6FF" } : undefined,
+              }
+            }
+          })
+        })
+        const sheetId = `sheet_${Date.now()}`
+        wb = {
+          id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          title: file.name.replace(/\.[^.]+$/, "") || "Imported Workbook",
+          category: "Imported",
+          sheets: [
+            {
+              id: sheetId,
+              name: "Sheet 1",
+              rowCount: Math.max(20, grid.length + 5),
+              colCount: Math.max(10, maxCols + 2),
+              cells,
+            },
+          ],
+          activeSheetId: sheetId,
+          createdAt: now,
+          updatedAt: now,
+          authorName: user.name || "ConnectLn Member",
+        }
+      }
+
+      if (diskHandle) {
+        diskHandlesRef.current.set(wb.id, { handle: diskHandle, fileName: file.name })
+        setLinkedDiskFileName(file.name)
+      } else {
+        setLinkedDiskFileName(null)
+      }
+      setWorkbooks((prev) => [wb!, ...prev])
+      setActiveWorkbookId(wb.id)
+      setIsWorkbookClosed(false)
+      setShowFileBackstage(false)
+      setSelectedCell({ col: 0, row: 0 })
+      notify(
+        diskHandle
+          ? `Opened "${file.name}" directly in ConnectLn Sheets (Ctrl+S saves back to disk)`
+          : `Opened "${file.name}"`
+      )
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Could not open workbook file")
+    }
+  }
+
+  const openParsedLocalSheetRef = useRef(openParsedLocalSheetFile)
+  openParsedLocalSheetRef.current = openParsedLocalSheetFile
+
+  useEffect(() => {
+    initConnectLnFileHandler()
+    const syncInstall = () => {
+      setIsDesktopApp(isStandaloneDesktopApp())
+      setCanInstallDesktopApp(canTriggerInstallPrompt())
+    }
+    syncInstall()
+
+    const processQueue = async () => {
+      const launched: LaunchedLocalFile[] = consumePendingLaunchedSheetFiles()
+      for (const item of launched) {
+        await openParsedLocalSheetRef.current(item.file, item.handle)
+      }
+    }
+    void processQueue()
+
+    const onSheetLaunch = () => {
+      void processQueue()
+    }
+    window.addEventListener(CONNECTLN_OS_SHEET_OPENED_EVENT, onSheetLaunch)
+    window.addEventListener(CONNECTLN_INSTALL_STATE_CHANGED_EVENT, syncInstall)
+    return () => {
+      window.removeEventListener(CONNECTLN_OS_SHEET_OPENED_EVENT, onSheetLaunch)
+      window.removeEventListener(CONNECTLN_INSTALL_STATE_CHANGED_EVENT, syncInstall)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!activeWorkbook?.id || isWorkbookClosed) {
+      setLinkedDiskFileName(null)
+      return
+    }
+    const linked = diskHandlesRef.current.get(activeWorkbook.id)
+    setLinkedDiskFileName(linked?.fileName || null)
+  }, [activeWorkbook?.id, isWorkbookClosed])
+
+  const handleInstallDesktopApp = async () => {
+    const outcome = await promptInstallConnectLnApp()
+    if (outcome === "accepted") {
+      setIsDesktopApp(true)
+      setCanInstallDesktopApp(false)
+      notify("ConnectLn Desktop App installed! Double-clicking .clnsheet files now opens ConnectLn directly.")
+    } else if (outcome === "manual") {
+      notify("Click the Install App icon in your Chrome/Edge address bar → Install ConnectLn.")
+    }
+  }
+
+  const handleBrowseLocalSheet = async () => {
+    const picked = await openLocalSheetWithPicker()
+    if (picked === "unsupported") {
+      csvInputRef.current?.click()
+      return
+    }
+    if (picked && picked.file) {
+      await openParsedLocalSheetFile(picked.file, picked.handle)
+    }
   }
 
   const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ""
     if (!file) return
-    const text = await file.text()
-    const grid = parseCsvToGrid(text)
-    const cells: Record<string, SheetCell> = {}
-    let maxCols = 8
-    grid.forEach((rowVals, rIdx) => {
-      maxCols = Math.max(maxCols, rowVals.length)
-      rowVals.forEach((val, cIdx) => {
-        if (val !== "") {
-          cells[makeCellKey(cIdx, rIdx)] = {
-            raw: val,
-            style: rIdx === 0 ? { bold: true, bg: "#F0F6FF" } : undefined,
-          }
-        }
-      })
-    })
-    const now = new Date().toISOString()
-    const sheetId = `sheet_${Date.now()}`
-    const wb: StudioWorkbookRecord = {
-      id: `wb_${Date.now()}`,
-      title: file.name.replace(/\.[^.]+$/, "") || "Imported CSV Workbook",
-      category: "Imported CSV",
-      sheets: [
-        {
-          id: sheetId,
-          name: "Imported Sheet",
-          rowCount: Math.max(20, grid.length + 5),
-          colCount: Math.max(10, maxCols + 2),
-          cells,
-        },
-      ],
-      activeSheetId: sheetId,
-      createdAt: now,
-      updatedAt: now,
-      authorName: user.name || "ConnectLn Member",
-    }
-    setWorkbooks((prev) => [wb, ...prev])
-    setActiveWorkbookId(wb.id)
-    setSelectedCell({ col: 0, row: 0 })
-    notify(`Imported ${file.name} (${grid.length} rows)`)
+    await openParsedLocalSheetFile(file, null)
   }
 
-  const handleExport = (kind: "xlsx" | "csv" | "json" | "print") => {
+  const handleExport = async (
+    kind: "clnsheet" | "ods" | "csv" | "json" | "print",
+    customFileName?: string
+  ) => {
     if (!activeWorkbook) return
     setShowExportMenu(false)
-    const slug = safeSlug(activeWorkbook.title)
+    const effectiveTitle = (customFileName || activeWorkbook.title || "connectln-workbook").trim()
+    const slug = safeSlug(effectiveTitle)
 
-    if (kind === "xlsx") {
+    if (kind === "print") {
+      setShowPrintModal(true)
+      return
+    }
+
+    let payload: string | Uint8Array = ""
+    let mime = "application/json;charset=utf-8"
+
+    if (kind === "clnsheet") {
+      payload = buildConnectLnSheetPackage({
+        ...activeWorkbook,
+        title: effectiveTitle,
+        updatedAt: new Date().toISOString(),
+      })
+      mime = "application/vnd.connectln.sheet+json;charset=utf-8"
+    } else if (kind === "ods") {
       const exportTabs = activeWorkbook.sheets.map((tab) => {
         const evalMap = evaluateSheet(tab.cells)
         const mappedCells: Record<
@@ -994,16 +1258,9 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
         }
         return { name: tab.name, rowCount: tab.rowCount, colCount: tab.colCount, cells: mappedCells }
       })
-      downloadStudioFile(
-        buildXlsxBytes(activeWorkbook.title, exportTabs),
-        `${slug}.xlsx`,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      )
-      notify(`Exported ${slug}.xlsx`)
-      return
-    }
-
-    if (kind === "csv") {
+      payload = buildOdsBytes(effectiveTitle, exportTabs, activeWorkbook.authorName)
+      mime = "application/vnd.oasis.opendocument.spreadsheet"
+    } else if (kind === "csv") {
       const rows: string[][] = []
       for (let r = 0; r < activeSheet.rowCount; r++) {
         const line: string[] = []
@@ -1020,22 +1277,40 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
         if (hasContent || rows.length > 0) rows.push(line)
       }
       while (rows.length > 0 && rows[rows.length - 1].every((v) => v === "")) rows.pop()
-      downloadStudioFile(gridToCsv(rows), `${slug}.csv`, "text/csv;charset=utf-8")
-      notify(`Exported ${slug}.csv`)
+      payload = gridToCsv(rows)
+      mime = "text/csv;charset=utf-8"
+    } else {
+      payload = JSON.stringify({ ...activeWorkbook, title: effectiveTitle }, null, 2)
+      mime = "application/json;charset=utf-8"
+    }
+
+    const picked = await saveAsSheetToLocalDiskWithPicker({
+      suggestedName: slug,
+      ext: kind,
+      data: payload,
+    })
+    if (picked !== "unsupported") {
+      if (picked.saved) {
+        if (kind === "clnsheet" && picked.handle) {
+          diskHandlesRef.current.set(activeWorkbook.id, {
+            handle: picked.handle,
+            fileName: picked.fileName,
+          })
+          setLinkedDiskFileName(picked.fileName)
+        }
+        notify(`Saved "${picked.fileName}" directly to your computer`)
+      }
       return
     }
 
-    if (kind === "json") {
-      downloadStudioFile(
-        JSON.stringify(activeWorkbook, null, 2),
-        `${slug}.json`,
-        "application/json;charset=utf-8"
-      )
-      notify(`Exported ${slug}.json`)
-      return
-    }
-
-    setShowPrintModal(true)
+    downloadStudioFile(payload, `${slug}.${kind}`, mime)
+    notify(
+      kind === "clnsheet"
+        ? `Saved ${slug}.clnsheet (ConnectLn Native)`
+        : kind === "ods"
+        ? `Exported ${slug}.ods (OpenDocument ISO)`
+        : `Exported ${slug}.${kind}`
+    )
   }
 
   const handleShareSheet = () => {
@@ -1353,6 +1628,234 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
     }
   }
 
+  if (showFileBackstage || isWorkbookClosed) {
+    return (
+      <>
+        <input
+          ref={csvInputRef}
+          type="file"
+          accept=".clnsheet,.csv,.json,text/csv,application/json"
+          onChange={handleImportCsv}
+          className="hidden"
+        />
+        <ConnectLnStudioFileBackstage
+          app="sheets"
+          activeSection={backstageSection}
+          onChangeSection={setBackstageSection}
+          onBackToEditor={() => {
+            if (!isWorkbookClosed && activeWorkbook) setShowFileBackstage(false)
+          }}
+          hasOpenItem={Boolean(activeWorkbook && !isWorkbookClosed)}
+          activeItem={
+            activeWorkbook && !isWorkbookClosed
+              ? {
+                  id: activeWorkbook.id,
+                  title: activeWorkbook.title,
+                  category: activeWorkbook.category,
+                  authorName: activeWorkbook.authorName,
+                  createdAt: activeWorkbook.createdAt,
+                  updatedAt: activeWorkbook.updatedAt,
+                  starred: activeWorkbook.starred,
+                  metaLine: `${activeWorkbook.sheets.length} sheet(s) · ${activeWorkbook.category}`,
+                }
+              : null
+          }
+          items={workbooks.map((w) => ({
+            id: w.id,
+            title: w.title,
+            category: w.category,
+            authorName: w.authorName,
+            createdAt: w.createdAt,
+            updatedAt: w.updatedAt,
+            starred: w.starred,
+            metaLine: `${w.sheets.length} sheet(s) · ${w.category} · ${w.authorName}`,
+          }))}
+          templates={SHEET_TEMPLATES.map((t) => ({
+            id: t.id,
+            name: t.name,
+            category: t.category,
+            description: t.description,
+          }))}
+          snapshots={(activeWorkbook?.snapshots || []).map((s) => ({
+            id: s.id,
+            label: s.label,
+            createdAt: s.createdAt,
+          }))}
+          properties={[
+            ["Format", "ConnectLn Native Workbook (connectln-sheet/v1)"],
+            ["Worksheet Tabs", `${workbookStats.sheetCount}`],
+            ["Populated Cells", `${workbookStats.populatedCells}`],
+            ["Live Formulas", `${workbookStats.formulaCells}`],
+            ["Embedded Charts", `${workbookStats.chartCount}`],
+            ["Author", activeWorkbook?.authorName || "ConnectLn Member"],
+            ["Category", activeWorkbook?.category || "General"],
+            ["Last Modified", activeWorkbook ? new Date(activeWorkbook.updatedAt).toLocaleString() : "—"],
+          ]}
+          exportOptions={[
+            {
+              kind: "clnsheet",
+              ext: ".clnsheet",
+              title: "ConnectLn Native Workbook (.clnsheet)",
+              badge: "NATIVE · RECOMMENDED",
+              desc: "ConnectLn's own self-contained workbook format. Preserves all tabs, formulas, styles, charts & history with 100% lossless re-open.",
+              recommended: true,
+            },
+            {
+              kind: "print",
+              ext: ".pdf",
+              title: "ConnectLn PDF (.pdf)",
+              badge: "ISO 32000",
+              desc: "Clean print-ready PDF tables and charts for clients and archiving.",
+            },
+            {
+              kind: "ods",
+              ext: ".ods",
+              title: "OpenDocument Spreadsheet (.ods)",
+              badge: "ISO/IEC 26300",
+              desc: "Open international spreadsheet standard (LibreOffice Calc, Google Sheets, Apple Numbers) — zero Microsoft Excel.",
+            },
+            {
+              kind: "csv",
+              ext: ".csv",
+              title: "Comma-Separated Values (.csv)",
+              badge: "UTF-8",
+              desc: "Universal tabular export of the active worksheet.",
+            },
+            {
+              kind: "json",
+              ext: ".json",
+              title: "Workbook JSON Data (.json)",
+              badge: "OPEN JSON",
+              desc: "Structured JSON workbook snapshot for scripts & APIs.",
+            },
+          ]}
+          savedLabel={savedLabel}
+          isReadOnly={sheetProtected}
+          onToggleReadOnly={() => {
+            setSheetProtected((p) => !p)
+            notify(sheetProtected ? "Sheet protection disabled" : "Sheet locked (Read-Only)")
+          }}
+          onSelectItem={(id) => {
+            setActiveWorkbookId(id)
+            setIsWorkbookClosed(false)
+            setShowFileBackstage(false)
+            setSelectedCell({ col: 0, row: 0 })
+            setSelectionEnd(null)
+            setEditingCellKey(null)
+          }}
+          onToggleStarItem={(id) =>
+            setWorkbooks((prev) =>
+              prev.map((w) => (w.id === id ? { ...w, starred: !w.starred } : w))
+            )
+          }
+          onCreateFromTemplate={(tid) => {
+            const tpl = SHEET_TEMPLATES.find((t) => t.id === tid)
+            if (tpl) handleCreateFromTemplate(tpl)
+          }}
+          onTriggerOpenLocalFile={() => {
+            void handleBrowseLocalSheet()
+          }}
+          onSaveNow={() => {
+            void handleSaveNow()
+          }}
+          onSaveAsCopyInVault={handleSaveAsCopyInVault}
+          onExportAs={(kind, customName) => {
+            void handleExport(kind as "clnsheet" | "ods" | "csv" | "json" | "print", customName)
+          }}
+          onSaveSnapshot={(label) => handleSaveWorkbookSnapshot(label)}
+          onRestoreSnapshot={(snapId) => {
+            const snap = activeWorkbook?.snapshots?.find((s) => s.id === snapId)
+            if (!snap || !activeWorkbook) return
+            setWorkbooks((prev) =>
+              prev.map((w) =>
+                w.id === activeWorkbook.id
+                  ? {
+                      ...w,
+                      sheets: JSON.parse(JSON.stringify(snap.sheets)),
+                      activeSheetId: snap.activeSheetId,
+                      updatedAt: new Date().toISOString(),
+                    }
+                  : w
+              )
+            )
+            notify(`Restored "${snap.label}"`)
+          }}
+          onDeleteSnapshot={(snapId) => {
+            if (!activeWorkbook) return
+            setWorkbooks((prev) =>
+              prev.map((w) =>
+                w.id === activeWorkbook.id
+                  ? { ...w, snapshots: (w.snapshots || []).filter((s) => s.id !== snapId) }
+                  : w
+              )
+            )
+          }}
+          onOpenPrintModal={() => setShowPrintModal(true)}
+          onShareToFeed={onShareToFeed ? handleShareSheet : undefined}
+          onSecondaryAction={
+            onSendToInvoice && activeWorkbook
+              ? {
+                  label: "Create Client Invoice",
+                  description: "Convert this sheet directly into an invoice in ConnectLn Invoice & Ledger.",
+                  onClick: () =>
+                    onSendToInvoice({ workbookTitle: activeWorkbook.title, sheet: activeSheet }),
+                }
+              : undefined
+          }
+          onCopyShareLink={async (asPdf) => {
+            if (!activeWorkbook) return
+            const base = `${typeof window !== "undefined" ? window.location.origin : "https://conectln.com"}/connectin?tab=sheets&item=${encodeURIComponent(activeWorkbook.id)}`
+            const url = asPdf ? `${base}&view=pdf` : base
+            try {
+              await navigator.clipboard.writeText(url)
+              notify(asPdf ? "Copied ConnectLn Sheets PDF link" : "Copied ConnectLn Sheets link")
+            } catch {
+              notify(`Share URL: ${url}`)
+            }
+          }}
+          onCloseItem={handleCloseWorkbook}
+          onDuplicateItem={() => {
+            if (activeWorkbook) {
+              handleSaveAsCopyInVault(`${activeWorkbook.title} (Copy)`, activeWorkbook.category)
+              setShowFileBackstage(false)
+            }
+          }}
+          onDeleteItem={() => {
+            if (!activeWorkbook) return
+            if (workbooks.length <= 1) {
+              notify("Keep at least one workbook in your library")
+              return
+            }
+            const remaining = workbooks.filter((w) => w.id !== activeWorkbook.id)
+            setWorkbooks(remaining)
+            setActiveWorkbookId(remaining[0]?.id || "")
+            notify("Workbook deleted")
+          }}
+          isDesktopApp={isDesktopApp}
+          canInstallDesktopApp={canInstallDesktopApp}
+          linkedDiskFileName={linkedDiskFileName}
+          onInstallDesktopApp={() => {
+            void handleInstallDesktopApp()
+          }}
+        />
+        {activeWorkbook && !isWorkbookClosed && (
+          <ConnectLnStudioPrintModal
+            mode="sheets"
+            isOpen={showPrintModal}
+            onClose={() => setShowPrintModal(false)}
+            title={activeWorkbook.title}
+            activeSheet={activeSheet}
+            allSheets={activeWorkbook.sheets}
+            chartsSvgHtml={chartsSvgHtml}
+            onDownloadOpenXml={() => {
+              void handleExport("clnsheet")
+            }}
+          />
+        )}
+      </>
+    )
+  }
+
   return (
     <div className="flex flex-col lg:flex-row rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm min-h-[780px]">
       {/* Workbooks Library Sidebar */}
@@ -1396,13 +1899,15 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
               </button>
               <button
                 type="button"
-                onClick={() => csvInputRef.current?.click()}
+                onClick={() => {
+                  void handleBrowseLocalSheet()
+                }}
                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-semibold cursor-pointer hover:border-[#107C41]"
               >
                 <Upload className="h-3.5 w-3.5 text-[#107C41]" />
-                Import CSV
+                Open
               </button>
-              <input ref={csvInputRef} type="file" accept=".csv,text/csv" onChange={handleImportCsv} className="hidden" />
+              <input ref={csvInputRef} type="file" accept=".clnsheet,.csv,.json,text/csv,application/json" onChange={handleImportCsv} className="hidden" />
             </div>
           </div>
 
@@ -1612,10 +2117,39 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
               </button>
             )}
 
+            {!isDesktopApp && (
+              <button
+                type="button"
+                data-testid="sheets-topbar-install-app-btn"
+                onClick={() => {
+                  void handleInstallDesktopApp()
+                }}
+                title="Install ConnectLn Desktop App so double-clicking .clnsheet files opens ConnectLn automatically"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-[#0B1F3A] hover:bg-[#132D52] px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-300" />
+                <span className="hidden xl:inline">Install App (.clnsheet)</span>
+                <span className="xl:hidden">Install App</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="sheets-topbar-save-btn"
+              onClick={() => {
+                void handleSaveNow()
+              }}
+              title="Save Workbook (Ctrl+S)"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              Save
+            </button>
+
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              title="Print or Save Workbook as PDF (Ctrl+P)"
+              title="Print or Save Workbook as ConnectLn PDF (Ctrl+P)"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#107C41] bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 px-3 py-1.5 text-xs font-extrabold text-[#107C41] dark:text-emerald-300 cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -1632,22 +2166,26 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
                 Export
               </button>
               {showExportMenu && (
-                <div className="absolute right-0 top-10 z-30 w-56 rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 shadow-xl space-y-1">
-                  <button type="button" onClick={() => handleExport("xlsx")} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
-                    <span>Standard Workbook (.xlsx)</span>
-                    <span className="text-[10px] font-mono text-[#107C41]">OpenXML</span>
+                <div className="absolute right-0 top-10 z-30 w-64 rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 shadow-xl space-y-1">
+                  <button type="button" onClick={() => { void handleExport("clnsheet") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-bold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                    <span>ConnectLn Workbook (.clnsheet)</span>
+                    <span className="text-[10px] font-mono text-[#107C41]">Native</span>
                   </button>
-                  <button type="button" onClick={() => handleExport("csv")} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                  <button type="button" onClick={() => { void handleExport("print") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                    <span>ConnectLn PDF (.pdf)</span>
+                    <span className="text-[10px] font-mono text-rose-600">ISO PDF</span>
+                  </button>
+                  <button type="button" onClick={() => { void handleExport("ods") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                    <span>OpenDocument Sheet (.ods)</span>
+                    <span className="text-[10px] font-mono text-emerald-600">ISO Open</span>
+                  </button>
+                  <button type="button" onClick={() => { void handleExport("csv") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
                     <span>Active Sheet (.csv)</span>
                     <span className="text-[10px] font-mono text-zinc-400">UTF-8</span>
                   </button>
-                  <button type="button" onClick={() => handleExport("json")} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                  <button type="button" onClick={() => { void handleExport("json") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
                     <span>Workbook Data (.json)</span>
                     <span className="text-[10px] font-mono text-zinc-400">JSON</span>
-                  </button>
-                  <button type="button" onClick={() => handleExport("print")} className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
-                    <Printer className="h-3.5 w-3.5 text-[#107C41]" />
-                    <span>Print / Save as PDF</span>
                   </button>
                 </div>
               )}
@@ -1669,6 +2207,17 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
         {/* ConnectLn Floating Pill Command Deck */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2] dark:bg-zinc-950">
           <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-[#EFECE6]/90 dark:bg-zinc-900 p-1 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              data-testid="sheets-file-backstage-btn"
+              onClick={() => {
+                setBackstageSection("home")
+                setShowFileBackstage(true)
+              }}
+              className="px-3.5 py-1.5 text-xs font-extrabold rounded-xl bg-[#107C41] hover:bg-[#0c6032] text-white shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+            >
+              File
+            </button>
             {(
               [
                 { id: "home", label: "Home" },
@@ -3043,7 +3592,9 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
           activeSheet={activeSheet}
           allSheets={activeWorkbook.sheets}
           chartsSvgHtml={chartsSvgHtml}
-          onDownloadOpenXml={() => handleExport("xlsx")}
+          onDownloadOpenXml={() => {
+            void handleExport("clnsheet")
+          }}
         />
       )}
 
@@ -3130,9 +3681,13 @@ export function ConnectLnSheetsEditor({ user, onShareToFeed, onSendToInvoice }: 
             const tpl = SHEET_TEMPLATES.find((t) => t.id === tid)
             if (tpl) handleCreateFromTemplate(tpl)
           }}
-          onTriggerImport={() => csvInputRef.current?.click()}
+          onTriggerImport={() => {
+            void handleBrowseLocalSheet()
+          }}
           onTriggerPrint={() => setShowPrintModal(true)}
-          onTriggerExportPrimary={() => handleExport("xlsx")}
+          onTriggerExportPrimary={() => {
+            void handleExport("clnsheet")
+          }}
         />
       )}
 

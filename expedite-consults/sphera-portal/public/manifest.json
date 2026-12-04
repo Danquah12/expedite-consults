@@ -16,8 +16,40 @@
       "name": "ConnectLn Native Document",
       "accept": {
         "application/vnd.connectln.doc+json": [".clndoc"],
-        "application/json": [".clndoc"],
+        "application/oasis.opendocument.text": [".odt"],
         "application/vnd.oasis.opendocument.text": [".odt"]
+      },
+      "icons": [
+        {
+          "src": "/brand/connectln-icon-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ],
+      "launch_type": "single-client"
+    },
+    {
+      "action": "/connectin?tab=sheets&launch=file",
+      "name": "ConnectLn Native Workbook",
+      "accept": {
+        "application/vnd.connectln.sheet+json": [".clnsheet"],
+        "application/vnd.oasis.opendocument.spreadsheet": [".ods"]
+      },
+      "icons": [
+        {
+          "src": "/brand/connectln-icon-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ],
+      "launch_type": "single-client"
+    },
+    {
+      "action": "/connectin?tab=slides&launch=file",
+      "name": "ConnectLn Native Presentation",
+      "accept": {
+        "application/vnd.connectln.slide+json": [".clnslide"],
+        "application/vnd.oasis.opendocument.presentation": [".odp"]
       },
       "icons": [
         {
@@ -66,6 +98,16 @@
       "name": "ConnectLn Forge Docs (.clndoc)",
       "url": "/connectin?tab=docs",
       "description": "Create, edit, and save native .clndoc documents"
+    },
+    {
+      "name": "ConnectLn Forge Sheets (.clnsheet)",
+      "url": "/connectin?tab=sheets",
+      "description": "Create, edit, and save native .clnsheet workbooks"
+    },
+    {
+      "name": "ConnectLn Forge Slides (.clnslide)",
+      "url": "/connectin?tab=slides",
+      "description": "Create, edit, and present native .clnslide decks"
     },
     {
       "name": "ConnectLn Calls & Chat",

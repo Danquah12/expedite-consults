@@ -95,7 +95,7 @@ export function ConnectLnStudioHubDrawer({
       ? {
           title: "ConnectLn Sheets Hub",
           itemNoun: "Workbook",
-          ext: ".xlsx",
+          ext: ".clnsheet",
           accentHex: "#107C41",
           accentBgClass: "bg-[#107C41]",
           accentTextClass: "text-[#107C41]",
@@ -105,7 +105,7 @@ export function ConnectLnStudioHubDrawer({
       ? {
           title: "ConnectLn Slides Hub",
           itemNoun: "Deck",
-          ext: ".pptx",
+          ext: ".clnslide",
           accentHex: "#C84B28",
           accentBgClass: "bg-[#C84B28]",
           accentTextClass: "text-[#C84B28]",

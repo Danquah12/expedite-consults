@@ -43,6 +43,7 @@ import {
   Printer,
   Redo2,
   RotateCcw,
+  Save,
   Search,
   Share2,
   ShieldCheck,
@@ -71,11 +72,26 @@ import {
   type SlideMotionPresetId,
 } from "@/lib/connectln-slides-pro-tools"
 import {
-  buildPptxBytes,
+  buildConnectLnSlidePackage,
+  buildOdpBytes,
   buildStandaloneHtmlDeck,
   downloadStudioFile,
+  parseConnectLnSlidePackage,
   type SlideThemePalette,
 } from "@/lib/connectln-studio-export"
+import {
+  canTriggerInstallPrompt,
+  CONNECTLN_INSTALL_STATE_CHANGED_EVENT,
+  CONNECTLN_OS_SLIDE_OPENED_EVENT,
+  consumePendingLaunchedSlideFiles,
+  initConnectLnFileHandler,
+  isStandaloneDesktopApp,
+  openLocalSlideWithPicker,
+  promptInstallConnectLnApp,
+  saveAsSlideToLocalDiskWithPicker,
+  writeContentToDiskHandle,
+  type LaunchedLocalFile,
+} from "@/lib/connectln-file-handler"
 import {
   DECK_TEMPLATES,
   getActiveHandoffDeckId,
@@ -94,6 +110,10 @@ import type { StudioSharePayload } from "./ConnectLnDocsEditor"
 import { ConnectLnSlidesNoctisPanel } from "./ConnectLnSlidesNoctisPanel"
 import { ConnectLnStudioHubDrawer } from "./ConnectLnStudioHubDrawer"
 import { ConnectLnStudioPrintModal } from "./ConnectLnStudioPrintModal"
+import {
+  ConnectLnStudioFileBackstage,
+  type StudioBackstageSection,
+} from "./ConnectLnStudioFileBackstage"
 
 interface ConnectLnSlidesEditorProps {
   user: UserProfile
@@ -274,6 +294,15 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
   const [showPrintModal, setShowPrintModal] = useState(false)
   const [showTemplatesModal, setShowTemplatesModal] = useState(false)
   const [showHubDrawer, setShowHubDrawer] = useState(false)
+  const [showFileBackstage, setShowFileBackstage] = useState(false)
+  const [backstageSection, setBackstageSection] = useState<StudioBackstageSection>("home")
+  const [isDeckClosed, setIsDeckClosed] = useState(false)
+  const [deckReadOnly, setDeckReadOnly] = useState(false)
+  const [isDesktopApp, setIsDesktopApp] = useState(false)
+  const [canInstallDesktopApp, setCanInstallDesktopApp] = useState(false)
+  const [linkedDiskFileName, setLinkedDiskFileName] = useState<string | null>(null)
+  const diskHandlesRef = useRef<Map<string, { handle: any; fileName: string }>>(new Map())
+  const deckFileInputRef = useRef<HTMLInputElement>(null)
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [undoDecks, setUndoDecks] = useState<StudioDeckRecord[]>([])
   const [redoDecks, setRedoDecks] = useState<StudioDeckRecord[]>([])
@@ -354,9 +383,14 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
     return () => window.removeEventListener("connectln_studio_handoff_updated", syncFromHandoff)
   }, [user])
 
+  const handleSaveNowRef = useRef<() => void>(() => {})
+
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault()
+        handleSaveNowRef.current()
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault()
         setShowPrintModal(true)
       } else if (e.key === "F5" && !isPresenting) {
@@ -622,9 +656,230 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
     setDecks((prev) => [newDeck, ...prev])
     setActiveDeckId(newDeck.id)
     setActiveSlideIndex(0)
+    setIsDeckClosed(false)
+    setShowFileBackstage(false)
     setShowTemplatesModal(false)
     setSidebarTab("slides")
-    notify(`Created "${newDeck.title}"`)
+    notify(`Created "${newDeck.title}.clnslide"`)
+  }
+
+  const handleSaveNow = async () => {
+    if (!activeDeck || isDeckClosed) return
+    const nowIso = new Date().toISOString()
+    const timeLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    const nextSnaps = [
+      {
+        id: `snap_${Date.now()}`,
+        label: `Saved · ${timeLabel}`,
+        createdAt: nowIso,
+        slides: JSON.parse(JSON.stringify(activeDeck.slides)),
+        themeId: activeDeck.themeId,
+      },
+      ...(activeDeck.snapshots || []),
+    ].slice(0, 20)
+
+    const nextDecks = decks.map((d) =>
+      d.id === activeDeck.id ? { ...d, updatedAt: nowIso, snapshots: nextSnaps } : d
+    )
+    setDecks(nextDecks)
+    saveStudioDecks(user, nextDecks)
+
+    const linked = diskHandlesRef.current.get(activeDeck.id)
+    if (linked?.handle && linked.fileName.toLowerCase().endsWith(".clnslide")) {
+      const pkgJson = buildConnectLnSlidePackage({
+        ...activeDeck,
+        updatedAt: nowIso,
+        snapshots: nextSnaps,
+      })
+      const wroteDisk = await writeContentToDiskHandle(linked.handle, pkgJson)
+      if (wroteDisk) {
+        setSavedLabel(`Saved to disk · ${timeLabel}`)
+        notify(`Saved "${linked.fileName}" directly to your computer & ConnectLn Vault`)
+        return
+      }
+    }
+    setSavedLabel(`Saved · ${timeLabel}`)
+    notify(`Saved "${activeDeck.title}.clnslide"`)
+  }
+  handleSaveNowRef.current = () => {
+    void handleSaveNow()
+  }
+
+  const handleSaveAsCopyInVault = (newTitle: string, newCategory: string) => {
+    if (!activeDeck) return
+    const nowIso = new Date().toISOString()
+    const copy: StudioDeckRecord = {
+      ...activeDeck,
+      id: `deck_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: newTitle.trim() || `${activeDeck.title} (Copy)`,
+      category: newCategory || activeDeck.category || "Presentation",
+      slides: JSON.parse(JSON.stringify(activeDeck.slides)),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      starred: false,
+      snapshots: [
+        {
+          id: `snap_${Date.now()}`,
+          label: "Initial Save As Copy",
+          createdAt: nowIso,
+          slides: JSON.parse(JSON.stringify(activeDeck.slides)),
+          themeId: activeDeck.themeId,
+        },
+      ],
+    }
+    const next = [copy, ...decks]
+    setDecks(next)
+    saveStudioDecks(user, next)
+    setActiveDeckId(copy.id)
+    setActiveSlideIndex(0)
+    setIsDeckClosed(false)
+    notify(`Saved copy "${copy.title}.clnslide"`)
+  }
+
+  const handleSaveDeckSnapshot = (customLabel?: string) => {
+    if (!activeDeck) return
+    const nowIso = new Date().toISOString()
+    const label =
+      (customLabel && customLabel.trim()) ||
+      `Checkpoint ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    const nextSnaps = [
+      {
+        id: `snap_${Date.now()}`,
+        label,
+        createdAt: nowIso,
+        slides: JSON.parse(JSON.stringify(activeDeck.slides)),
+        themeId: activeDeck.themeId,
+      },
+      ...(activeDeck.snapshots || []),
+    ].slice(0, 20)
+    setDecks((prev) =>
+      prev.map((d) => (d.id === activeDeck.id ? { ...d, snapshots: nextSnaps, updatedAt: nowIso } : d))
+    )
+    notify(`Saved version "${label}"`)
+  }
+
+  const handleCloseDeck = () => {
+    if (activeDeck && !isDeckClosed) {
+      void handleSaveNow()
+    }
+    setIsDeckClosed(true)
+    setBackstageSection("home")
+    setShowFileBackstage(true)
+    notify("Presentation saved & closed")
+  }
+
+  const openParsedLocalSlideFile = async (file: File, diskHandle: any | null = null) => {
+    const now = new Date().toISOString()
+    try {
+      const text = await file.text()
+      const pkg = parseConnectLnSlidePackage(text)
+      if (!pkg) {
+        notify("Invalid .clnslide / presentation JSON file")
+        return
+      }
+      const newDeck: StudioDeckRecord = {
+        id: `deck_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        title: pkg.title || file.name.replace(/\.[^.]+$/, ""),
+        category: pkg.category || "Presentation",
+        themeId: pkg.themeId || "executive-navy",
+        slides: pkg.slides,
+        createdAt: pkg.createdAt || now,
+        updatedAt: now,
+        authorName: pkg.authorName || user.name || "ConnectLn Member",
+        aspectRatio: pkg.aspectRatio || "16:9",
+        footerText: pkg.footerText,
+        showSlideNumbers: pkg.showSlideNumbers ?? true,
+        showDateFooter: pkg.showDateFooter ?? false,
+        snapshots: pkg.snapshots,
+      }
+      if (diskHandle) {
+        diskHandlesRef.current.set(newDeck.id, { handle: diskHandle, fileName: file.name })
+        setLinkedDiskFileName(file.name)
+      } else {
+        setLinkedDiskFileName(null)
+      }
+      setDecks((prev) => [newDeck, ...prev])
+      setActiveDeckId(newDeck.id)
+      setActiveSlideIndex(0)
+      setIsDeckClosed(false)
+      setShowFileBackstage(false)
+      setSidebarTab("slides")
+      notify(
+        diskHandle
+          ? `Opened "${file.name}" directly in ConnectLn Slides (Ctrl+S saves back to disk)`
+          : `Opened "${file.name}"`
+      )
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Could not open presentation file")
+    }
+  }
+
+  const openParsedLocalSlideRef = useRef(openParsedLocalSlideFile)
+  openParsedLocalSlideRef.current = openParsedLocalSlideFile
+
+  useEffect(() => {
+    initConnectLnFileHandler()
+    const syncInstall = () => {
+      setIsDesktopApp(isStandaloneDesktopApp())
+      setCanInstallDesktopApp(canTriggerInstallPrompt())
+    }
+    syncInstall()
+
+    const processQueue = async () => {
+      const launched: LaunchedLocalFile[] = consumePendingLaunchedSlideFiles()
+      for (const item of launched) {
+        await openParsedLocalSlideRef.current(item.file, item.handle)
+      }
+    }
+    void processQueue()
+
+    const onSlideLaunch = () => {
+      void processQueue()
+    }
+    window.addEventListener(CONNECTLN_OS_SLIDE_OPENED_EVENT, onSlideLaunch)
+    window.addEventListener(CONNECTLN_INSTALL_STATE_CHANGED_EVENT, syncInstall)
+    return () => {
+      window.removeEventListener(CONNECTLN_OS_SLIDE_OPENED_EVENT, onSlideLaunch)
+      window.removeEventListener(CONNECTLN_INSTALL_STATE_CHANGED_EVENT, syncInstall)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!activeDeck?.id || isDeckClosed) {
+      setLinkedDiskFileName(null)
+      return
+    }
+    const linked = diskHandlesRef.current.get(activeDeck.id)
+    setLinkedDiskFileName(linked?.fileName || null)
+  }, [activeDeck?.id, isDeckClosed])
+
+  const handleInstallDesktopApp = async () => {
+    const outcome = await promptInstallConnectLnApp()
+    if (outcome === "accepted") {
+      setIsDesktopApp(true)
+      setCanInstallDesktopApp(false)
+      notify("ConnectLn Desktop App installed! Double-clicking .clnslide files now opens ConnectLn directly.")
+    } else if (outcome === "manual") {
+      notify("Click the Install App icon in your Chrome/Edge address bar → Install ConnectLn.")
+    }
+  }
+
+  const handleBrowseLocalDeck = async () => {
+    const picked = await openLocalSlideWithPicker()
+    if (picked === "unsupported") {
+      deckFileInputRef.current?.click()
+      return
+    }
+    if (picked && picked.file) {
+      await openParsedLocalSlideFile(picked.file, picked.handle)
+    }
+  }
+
+  const handleImportDeckFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    await openParsedLocalSlideFile(file, null)
   }
 
   const handleSlideImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -640,40 +895,78 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
     reader.readAsDataURL(file)
   }
 
-  const handleExport = (kind: "pptx" | "html" | "print") => {
+  const handleExport = async (
+    kind: "clnslide" | "odp" | "html" | "json" | "print",
+    customFileName?: string
+  ) => {
     if (!activeDeck) return
     setShowExportMenu(false)
-    const slug = safeSlug(activeDeck.title)
+    const effectiveTitle = (customFileName || activeDeck.title || "connectln-presentation").trim()
+    const slug = safeSlug(effectiveTitle)
 
-    if (kind === "pptx") {
-      const bytes = buildPptxBytes(
-        activeDeck.title,
-        activeDeck.slides,
-        theme,
-        activeDeck.aspectRatio || "16:9"
-      )
-      downloadStudioFile(
-        bytes,
-        `${slug}.pptx`,
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-      )
-      notify(`Exported ${slug}.pptx`)
+    if (kind === "print") {
+      setShowPrintModal(true)
       return
     }
 
-    if (kind === "html") {
+    let payload: string | Uint8Array = ""
+    let mime = "application/json;charset=utf-8"
+
+    if (kind === "clnslide") {
+      payload = buildConnectLnSlidePackage({
+        ...activeDeck,
+        title: effectiveTitle,
+        updatedAt: new Date().toISOString(),
+      })
+      mime = "application/vnd.connectln.slide+json;charset=utf-8"
+    } else if (kind === "odp") {
       const visible = activeDeck.slides.filter((s) => !s.hidden)
-      const html = buildStandaloneHtmlDeck(
-        activeDeck.title,
+      payload = buildOdpBytes(
+        effectiveTitle,
+        visible.length > 0 ? visible : activeDeck.slides,
+        activeDeck.authorName
+      )
+      mime = "application/vnd.oasis.opendocument.presentation"
+    } else if (kind === "html") {
+      const visible = activeDeck.slides.filter((s) => !s.hidden)
+      payload = buildStandaloneHtmlDeck(
+        effectiveTitle,
         visible.length > 0 ? visible : activeDeck.slides,
         theme
       )
-      downloadStudioFile(html, `${slug}-deck.html`, "text/html;charset=utf-8")
-      notify(`Exported ${slug}-deck.html`)
+      mime = "text/html;charset=utf-8"
+    } else {
+      payload = JSON.stringify({ ...activeDeck, title: effectiveTitle }, null, 2)
+      mime = "application/json;charset=utf-8"
+    }
+
+    const picked = await saveAsSlideToLocalDiskWithPicker({
+      suggestedName: slug,
+      ext: kind,
+      data: payload,
+    })
+    if (picked !== "unsupported") {
+      if (picked.saved) {
+        if (kind === "clnslide" && picked.handle) {
+          diskHandlesRef.current.set(activeDeck.id, {
+            handle: picked.handle,
+            fileName: picked.fileName,
+          })
+          setLinkedDiskFileName(picked.fileName)
+        }
+        notify(`Saved "${picked.fileName}" directly to your computer`)
+      }
       return
     }
 
-    setShowPrintModal(true)
+    downloadStudioFile(payload, `${slug}.${kind}`, mime)
+    notify(
+      kind === "clnslide"
+        ? `Saved ${slug}.clnslide (ConnectLn Native)`
+        : kind === "odp"
+        ? `Exported ${slug}.odp (OpenDocument ISO)`
+        : `Exported ${slug}.${kind}`
+    )
   }
 
   const handleShareDeck = () => {
@@ -1030,8 +1323,243 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
   }
 
+  if (showFileBackstage || isDeckClosed) {
+    return (
+      <>
+        <input
+          ref={deckFileInputRef}
+          type="file"
+          accept=".clnslide,.json,application/json"
+          onChange={handleImportDeckFile}
+          className="hidden"
+        />
+        <ConnectLnStudioFileBackstage
+          app="slides"
+          activeSection={backstageSection}
+          onChangeSection={setBackstageSection}
+          onBackToEditor={() => {
+            if (!isDeckClosed && activeDeck) setShowFileBackstage(false)
+          }}
+          hasOpenItem={Boolean(activeDeck && !isDeckClosed)}
+          activeItem={
+            activeDeck && !isDeckClosed
+              ? {
+                  id: activeDeck.id,
+                  title: activeDeck.title,
+                  category: activeDeck.category,
+                  authorName: activeDeck.authorName,
+                  createdAt: activeDeck.createdAt,
+                  updatedAt: activeDeck.updatedAt,
+                  starred: activeDeck.starred,
+                  metaLine: `${activeDeck.slides.length} slide(s) · ${activeDeck.aspectRatio || "16:9"} · ${theme.name}`,
+                }
+              : null
+          }
+          items={decks.map((d) => ({
+            id: d.id,
+            title: d.title,
+            category: d.category,
+            authorName: d.authorName,
+            createdAt: d.createdAt,
+            updatedAt: d.updatedAt,
+            starred: d.starred,
+            metaLine: `${d.slides.length} slide(s) · ${d.category} · ${d.authorName}`,
+          }))}
+          templates={DECK_TEMPLATES.map((t) => ({
+            id: t.id,
+            name: t.name,
+            category: t.category,
+            description: t.description,
+          }))}
+          snapshots={(activeDeck?.snapshots || []).map((s) => ({
+            id: s.id,
+            label: s.label,
+            createdAt: s.createdAt,
+          }))}
+          properties={[
+            ["Format", "ConnectLn Native Presentation (connectln-slide/v1)"],
+            ["Total Slides", `${deckStats.slideCount}`],
+            ["Aspect Ratio", activeDeck?.aspectRatio || "16:9"],
+            ["Theme", theme.name],
+            ["Total Words", `${deckStats.totalWords}`],
+            ["Est. Present Time", `${deckStats.estimatedMinutes} min`],
+            ["Author", activeDeck?.authorName || "ConnectLn Member"],
+            ["Last Modified", activeDeck ? new Date(activeDeck.updatedAt).toLocaleString() : "—"],
+          ]}
+          exportOptions={[
+            {
+              kind: "clnslide",
+              ext: ".clnslide",
+              title: "ConnectLn Native Deck (.clnslide)",
+              badge: "NATIVE · RECOMMENDED",
+              desc: "ConnectLn's own self-contained presentation format. Preserves all slides, themes, animations, speaker notes & history with 100% lossless re-open.",
+              recommended: true,
+            },
+            {
+              kind: "print",
+              ext: ".pdf",
+              title: "ConnectLn PDF Slides / Handouts (.pdf)",
+              badge: "ISO 32000",
+              desc: "Universal read-only slide deck or 4-up printable handouts.",
+            },
+            {
+              kind: "odp",
+              ext: ".odp",
+              title: "OpenDocument Presentation (.odp)",
+              badge: "ISO/IEC 26300",
+              desc: "Open international presentation standard (LibreOffice Impress, Google Slides, Apple Keynote) — zero Microsoft PowerPoint.",
+            },
+            {
+              kind: "html",
+              ext: ".html",
+              title: "Interactive Web Deck (.html)",
+              badge: "W3C HTML5",
+              desc: "Self-contained interactive slideshow playable in any browser.",
+            },
+            {
+              kind: "json",
+              ext: ".json",
+              title: "Presentation Data (.json)",
+              badge: "OPEN JSON",
+              desc: "Portable JSON deck package for automation & archiving.",
+            },
+          ]}
+          savedLabel={savedLabel}
+          isReadOnly={deckReadOnly}
+          onToggleReadOnly={() => {
+            setDeckReadOnly((r) => !r)
+            notify(deckReadOnly ? "Presentation unlocked for editing" : "Presentation locked (Read-Only)")
+          }}
+          onSelectItem={(id) => {
+            setActiveDeckId(id)
+            setActiveSlideIndex(0)
+            setIsDeckClosed(false)
+            setShowFileBackstage(false)
+            setSidebarTab("slides")
+          }}
+          onToggleStarItem={(id) =>
+            setDecks((prev) =>
+              prev.map((d) => (d.id === id ? { ...d, starred: !d.starred } : d))
+            )
+          }
+          onCreateFromTemplate={(tid) => {
+            const tpl = DECK_TEMPLATES.find((t) => t.id === tid)
+            if (tpl) handleCreateDeckFromTemplate(tpl)
+          }}
+          onTriggerOpenLocalFile={() => {
+            void handleBrowseLocalDeck()
+          }}
+          onSaveNow={() => {
+            void handleSaveNow()
+          }}
+          onSaveAsCopyInVault={handleSaveAsCopyInVault}
+          onExportAs={(kind, customName) => {
+            void handleExport(kind as "clnslide" | "odp" | "html" | "json" | "print", customName)
+          }}
+          onSaveSnapshot={(label) => handleSaveDeckSnapshot(label)}
+          onRestoreSnapshot={(snapId) => {
+            const snap = activeDeck?.snapshots?.find((s) => s.id === snapId)
+            if (!snap || !activeDeck) return
+            setDecks((prev) =>
+              prev.map((d) =>
+                d.id === activeDeck.id
+                  ? {
+                      ...d,
+                      slides: JSON.parse(JSON.stringify(snap.slides)),
+                      themeId: snap.themeId,
+                      updatedAt: new Date().toISOString(),
+                    }
+                  : d
+              )
+            )
+            setActiveSlideIndex(0)
+            notify(`Restored "${snap.label}"`)
+          }}
+          onDeleteSnapshot={(snapId) => {
+            if (!activeDeck) return
+            setDecks((prev) =>
+              prev.map((d) =>
+                d.id === activeDeck.id
+                  ? { ...d, snapshots: (d.snapshots || []).filter((s) => s.id !== snapId) }
+                  : d
+              )
+            )
+          }}
+          onOpenPrintModal={() => setShowPrintModal(true)}
+          onShareToFeed={onShareToFeed ? handleShareDeck : undefined}
+          onSecondaryAction={{
+            label: "Launch Presenter View",
+            description: "Open full-screen slideshow with speaker notes and live timer.",
+            onClick: () => {
+              setShowFileBackstage(false)
+              setPresenterViewMode(true)
+              setIsPresenting(true)
+            },
+          }}
+          onCopyShareLink={async (asPdf) => {
+            if (!activeDeck) return
+            const base = `${typeof window !== "undefined" ? window.location.origin : "https://conectln.com"}/connectin?tab=slides&item=${encodeURIComponent(activeDeck.id)}`
+            const url = asPdf ? `${base}&view=pdf` : base
+            try {
+              await navigator.clipboard.writeText(url)
+              notify(asPdf ? "Copied ConnectLn Slides PDF link" : "Copied ConnectLn Slides link")
+            } catch {
+              notify(`Share URL: ${url}`)
+            }
+          }}
+          onCloseItem={handleCloseDeck}
+          onDuplicateItem={() => {
+            if (activeDeck) {
+              handleSaveAsCopyInVault(`${activeDeck.title} (Copy)`, activeDeck.category)
+              setShowFileBackstage(false)
+            }
+          }}
+          onDeleteItem={() => {
+            if (!activeDeck) return
+            if (decks.length <= 1) {
+              notify("Keep at least one presentation in your library")
+              return
+            }
+            const remaining = decks.filter((d) => d.id !== activeDeck.id)
+            setDecks(remaining)
+            setActiveDeckId(remaining[0]?.id || "")
+            setActiveSlideIndex(0)
+            notify("Presentation deleted")
+          }}
+          isDesktopApp={isDesktopApp}
+          canInstallDesktopApp={canInstallDesktopApp}
+          linkedDiskFileName={linkedDiskFileName}
+          onInstallDesktopApp={() => {
+            void handleInstallDesktopApp()
+          }}
+        />
+        {activeDeck && !isDeckClosed && (
+          <ConnectLnStudioPrintModal
+            mode="slides"
+            isOpen={showPrintModal}
+            onClose={() => setShowPrintModal(false)}
+            title={activeDeck.title}
+            slides={activeDeck.slides}
+            currentSlideIndex={safeSlideIndex}
+            theme={theme}
+            onDownloadOpenXml={() => {
+              void handleExport("clnslide")
+            }}
+          />
+        )}
+      </>
+    )
+  }
+
   return (
     <div className="flex flex-col lg:flex-row rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm min-h-[780px]">
+      <input
+        ref={deckFileInputRef}
+        type="file"
+        accept=".clnslide,.json,application/json"
+        onChange={handleImportDeckFile}
+        className="hidden"
+      />
       {/* Left Filmstrip / Deck Library Sidebar */}
       {sidebarOpen && (
         <aside className="w-full lg:w-[270px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2]/80 dark:bg-zinc-950/60 flex flex-col">
@@ -1304,6 +1832,35 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
               <span className="hidden sm:inline">Presenter View</span>
             </button>
 
+            {!isDesktopApp && (
+              <button
+                type="button"
+                data-testid="slides-topbar-install-app-btn"
+                onClick={() => {
+                  void handleInstallDesktopApp()
+                }}
+                title="Install ConnectLn Desktop App so double-clicking .clnslide files opens ConnectLn automatically"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-orange-400/50 bg-[#0B1F3A] hover:bg-[#132D52] px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-orange-300" />
+                <span className="hidden xl:inline">Install App (.clnslide)</span>
+                <span className="xl:hidden">Install App</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="slides-topbar-save-btn"
+              onClick={() => {
+                void handleSaveNow()
+              }}
+              title="Save Presentation (Ctrl+S)"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              Save
+            </button>
+
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
@@ -1324,18 +1881,26 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
                 Export
               </button>
               {showExportMenu && (
-                <div className="absolute right-0 top-10 z-30 w-56 rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 shadow-xl space-y-1">
-                  <button type="button" onClick={() => handleExport("pptx")} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
-                    <span>Standard Deck (.pptx)</span>
-                    <span className="text-[10px] font-mono text-[#C84B28]">OpenXML</span>
+                <div className="absolute right-0 top-10 z-30 w-64 rounded-xl border border-[#E7E2DA] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 shadow-xl space-y-1">
+                  <button type="button" onClick={() => { void handleExport("clnslide") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-bold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                    <span>ConnectLn Deck (.clnslide)</span>
+                    <span className="text-[10px] font-mono text-[#C84B28]">Native</span>
                   </button>
-                  <button type="button" onClick={() => handleExport("html")} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                  <button type="button" onClick={() => { void handleExport("print") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                    <span>ConnectLn PDF (.pdf)</span>
+                    <span className="text-[10px] font-mono text-rose-600">ISO PDF</span>
+                  </button>
+                  <button type="button" onClick={() => { void handleExport("odp") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                    <span>OpenDocument Deck (.odp)</span>
+                    <span className="text-[10px] font-mono text-emerald-600">ISO Open</span>
+                  </button>
+                  <button type="button" onClick={() => { void handleExport("html") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
                     <span>Interactive Web Deck (.html)</span>
                     <span className="text-[10px] font-mono text-zinc-400">HTML5</span>
                   </button>
-                  <button type="button" onClick={() => handleExport("print")} className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
-                    <Printer className="h-3.5 w-3.5 text-[#C84B28]" />
-                    <span>Print Slides / Handouts</span>
+                  <button type="button" onClick={() => { void handleExport("json") }} className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 cursor-pointer">
+                    <span>Presentation Data (.json)</span>
+                    <span className="text-[10px] font-mono text-zinc-400">JSON</span>
                   </button>
                 </div>
               )}
@@ -1357,6 +1922,17 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
         {/* ConnectLn Floating Pill Command Deck */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2] dark:bg-zinc-950">
           <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-[#EFECE6]/90 dark:bg-zinc-900 p-1 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              data-testid="slides-file-backstage-btn"
+              onClick={() => {
+                setBackstageSection("home")
+                setShowFileBackstage(true)
+              }}
+              className="px-3.5 py-1.5 text-xs font-extrabold rounded-xl bg-[#C84B28] hover:bg-[#a93c1e] text-white shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+            >
+              File
+            </button>
             {(
               [
                 { id: "home", label: "Home" },
@@ -2791,7 +3367,9 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
           slides={activeDeck.slides}
           currentSlideIndex={safeSlideIndex}
           theme={theme}
-          onDownloadOpenXml={() => handleExport("pptx")}
+          onDownloadOpenXml={() => {
+            void handleExport("clnslide")
+          }}
         />
       )}
 
@@ -2849,7 +3427,7 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
                     layout: "cover",
                     title: "Welcome to ConnectLn Slides 360",
                     subtitle: "Design crisp executive decks with Presenter View & 16:9 exports",
-                    bullets: ["Presenter Timer", "Slide Sorter", ".pptx OpenXML"],
+                    bullets: ["Presenter Timer", "Slide Sorter", "Native .clnslide"],
                     notes: "Welcome your audience and introduce key metrics cleanly.",
                   },
                   {
@@ -2859,7 +3437,7 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
                     bullets: [
                       "Switch full ConnectLn color themes under Design",
                       "Use Slide Sorter Grid to reorder narrative flow fast",
-                      "Print 4-up Handouts or export standard .pptx anytime",
+                      "Print 4-up Handouts or save native .clnslide & ISO .odp anytime",
                     ],
                   },
                 ],
@@ -2874,9 +3452,13 @@ export function ConnectLnSlidesEditor({ user, onShareToFeed }: ConnectLnSlidesEd
             const tpl = DECK_TEMPLATES.find((t) => t.id === tid)
             if (tpl) handleCreateDeckFromTemplate(tpl)
           }}
-          onTriggerImport={() => setShowTemplatesModal(true)}
+          onTriggerImport={() => {
+            void handleBrowseLocalDeck()
+          }}
           onTriggerPrint={() => setShowPrintModal(true)}
-          onTriggerExportPrimary={() => handleExport("pptx")}
+          onTriggerExportPrimary={() => {
+            void handleExport("clnslide")
+          }}
         />
       )}
 

@@ -182,6 +182,10 @@ export function ConnectLnStudioSuiteView({
                 ? "First-party professional workflow app — draw or type signatures, route approvals & seal contracts with SHA-256 certificates."
                 : activeApp === "docs"
                 ? "First-party proprietary workspace — own your documents with native .clndoc, ConnectLn PDF & ISO .odt export (zero Microsoft .doc dependency)."
+                : activeApp === "sheets"
+                ? "First-party proprietary workspace — own your formula workbooks with native .clnsheet, ConnectLn PDF & ISO .ods export (zero Microsoft .xlsx dependency)."
+                : activeApp === "slides"
+                ? "First-party proprietary workspace — own your pitch decks with native .clnslide, ConnectLn PDF & ISO .odp export (zero Microsoft .pptx dependency)."
                 : "First-party proprietary workspace — own your documents, formula sheets & decks with native ConnectLn & open-standard export."}
             </p>
           </div>

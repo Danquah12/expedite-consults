@@ -2700,3 +2700,323 @@ export async function extractTextHtmlFromOdtBytes(bytes: Uint8Array): Promise<st
   }
   return out.length > 0 ? out.join('\n') : '<p>Imported OpenDocument (.odt) file.</p>'
 }
+
+export interface ConnectLnSheetPackageV1 {
+  format: 'connectln-sheet/v1'
+  extension: '.clnsheet'
+  generator: 'ConnectLn Forge Sheets'
+  title: string
+  category: string
+  authorName: string
+  createdAt: string
+  updatedAt: string
+  activeSheetId: string
+  sheets: any[]
+  snapshots?: Array<{ id: string; label: string; createdAt: string; sheets: any[]; activeSheetId: string }>
+}
+
+export function buildConnectLnSheetPackage(wb: {
+  title: string
+  category?: string
+  authorName?: string
+  createdAt?: string
+  updatedAt?: string
+  activeSheetId: string
+  sheets: any[]
+  snapshots?: Array<{ id: string; label: string; createdAt: string; sheets: any[]; activeSheetId: string }>
+}): string {
+  const payload: ConnectLnSheetPackageV1 = {
+    format: 'connectln-sheet/v1',
+    extension: '.clnsheet',
+    generator: 'ConnectLn Forge Sheets',
+    title: wb.title || 'Untitled Workbook',
+    category: wb.category || 'General',
+    authorName: wb.authorName || 'ConnectLn Member',
+    createdAt: wb.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    activeSheetId: wb.activeSheetId,
+    sheets: wb.sheets,
+    snapshots: Array.isArray(wb.snapshots) ? wb.snapshots.slice(0, 20) : undefined,
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+export function parseConnectLnSheetPackage(rawText: string): ConnectLnSheetPackageV1 | null {
+  try {
+    const parsed = JSON.parse(rawText)
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.sheets) || parsed.sheets.length === 0) {
+      return null
+    }
+    return {
+      format: 'connectln-sheet/v1',
+      extension: '.clnsheet',
+      generator: 'ConnectLn Forge Sheets',
+      title: String(parsed.title || 'ConnectLn Workbook'),
+      category: String(parsed.category || 'General'),
+      authorName: String(parsed.authorName || 'ConnectLn Member'),
+      createdAt: String(parsed.createdAt || new Date().toISOString()),
+      updatedAt: String(parsed.updatedAt || new Date().toISOString()),
+      activeSheetId: String(parsed.activeSheetId || parsed.sheets[0]?.id || 'sheet_1'),
+      sheets: parsed.sheets,
+      snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * ISO/IEC 26300 OpenDocument Spreadsheet (.ods) builder — 100% open international standard, zero Microsoft .xlsx dependency.
+ */
+export function buildOdsBytes(
+  title: string,
+  tabs: SheetExportTab[],
+  author = 'ConnectLn Member'
+): Uint8Array {
+  const safeTitle = escapeXml(title || 'ConnectLn Workbook')
+  const safeAuthor = escapeXml(author || 'ConnectLn Member')
+  const isoNow = new Date().toISOString()
+
+  const tablesXml = tabs
+    .map((tab) => {
+      let maxRow = 0
+      let maxCol = 0
+      for (const k of Object.keys(tab.cells || {})) {
+        const pos = parseCellKey(k)
+        if (!pos) continue
+        if (pos.row > maxRow) maxRow = pos.row
+        if (pos.col > maxCol) maxCol = pos.col
+      }
+      const rowsXml: string[] = []
+      for (let r = 0; r <= maxRow; r++) {
+        const cellsXml: string[] = []
+        for (let c = 0; c <= maxCol; c++) {
+          const key = `${colIndexToLabel(c)}${r + 1}`
+          const cell = tab.cells?.[key]
+          if (!cell || (!cell.raw && cell.evaluated === undefined)) {
+            cellsXml.push(`<table:table-cell/>`)
+            continue
+          }
+          const ev = cell.evaluated !== undefined ? cell.evaluated : cell.raw
+          if (cell.isNumeric && typeof ev === 'number' && Number.isFinite(ev)) {
+            cellsXml.push(
+              `<table:table-cell office:value-type="float" office:value="${ev}"><text:p>${ev}</text:p></table:table-cell>`
+            )
+          } else {
+            const textVal = escapeXml(String(ev ?? ''))
+            cellsXml.push(
+              `<table:table-cell office:value-type="string"><text:p>${textVal}</text:p></table:table-cell>`
+            )
+          }
+        }
+        rowsXml.push(`<table:table-row>${cellsXml.join('')}</table:table-row>`)
+      }
+      return `<table:table table:name="${escapeXml(tab.name || 'Sheet1')}">${rowsXml.join('')}</table:table>`
+    })
+    .join('\n      ')
+
+  const mimetype = 'application/vnd.oasis.opendocument.spreadsheet'
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/>
+  <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`
+
+  const metaXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" office:version="1.2">
+  <office:meta>
+    <meta:generator>ConnectLn Forge Sheets</meta:generator>
+    <dc:title>${safeTitle}</dc:title>
+    <dc:creator>${safeAuthor}</dc:creator>
+    <dc:date>${isoNow}</dc:date>
+  </office:meta>
+</office:document-meta>`
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
+  <office:body>
+    <office:spreadsheet>
+      ${tablesXml}
+    </office:spreadsheet>
+  </office:body>
+</office:document-content>`
+
+  return buildStoredZipBytes([
+    { name: 'mimetype', data: mimetype },
+    { name: 'META-INF/manifest.xml', data: manifestXml },
+    { name: 'meta.xml', data: metaXml },
+    { name: 'content.xml', data: contentXml },
+  ])
+}
+
+export interface ConnectLnSlidePackageV1 {
+  format: 'connectln-slide/v1'
+  extension: '.clnslide'
+  generator: 'ConnectLn Forge Slides'
+  title: string
+  category: string
+  themeId: string
+  authorName: string
+  createdAt: string
+  updatedAt: string
+  aspectRatio?: '16:9' | '4:3'
+  footerText?: string
+  showSlideNumbers?: boolean
+  showDateFooter?: boolean
+  slides: any[]
+  snapshots?: Array<{ id: string; label: string; createdAt: string; slides: any[]; themeId: string }>
+}
+
+export function buildConnectLnSlidePackage(deck: {
+  title: string
+  category?: string
+  themeId: string
+  authorName?: string
+  createdAt?: string
+  updatedAt?: string
+  aspectRatio?: '16:9' | '4:3'
+  footerText?: string
+  showSlideNumbers?: boolean
+  showDateFooter?: boolean
+  slides: any[]
+  snapshots?: Array<{ id: string; label: string; createdAt: string; slides: any[]; themeId: string }>
+}): string {
+  const payload: ConnectLnSlidePackageV1 = {
+    format: 'connectln-slide/v1',
+    extension: '.clnslide',
+    generator: 'ConnectLn Forge Slides',
+    title: deck.title || 'Untitled Presentation',
+    category: deck.category || 'Presentation',
+    themeId: deck.themeId || 'executive-navy',
+    authorName: deck.authorName || 'ConnectLn Member',
+    createdAt: deck.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    aspectRatio: deck.aspectRatio || '16:9',
+    footerText: deck.footerText,
+    showSlideNumbers: deck.showSlideNumbers,
+    showDateFooter: deck.showDateFooter,
+    slides: deck.slides,
+    snapshots: Array.isArray(deck.snapshots) ? deck.snapshots.slice(0, 20) : undefined,
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+export function parseConnectLnSlidePackage(rawText: string): ConnectLnSlidePackageV1 | null {
+  try {
+    const parsed = JSON.parse(rawText)
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.slides) || parsed.slides.length === 0) {
+      return null
+    }
+    return {
+      format: 'connectln-slide/v1',
+      extension: '.clnslide',
+      generator: 'ConnectLn Forge Slides',
+      title: String(parsed.title || 'ConnectLn Presentation'),
+      category: String(parsed.category || 'Presentation'),
+      themeId: String(parsed.themeId || 'executive-navy'),
+      authorName: String(parsed.authorName || 'ConnectLn Member'),
+      createdAt: String(parsed.createdAt || new Date().toISOString()),
+      updatedAt: String(parsed.updatedAt || new Date().toISOString()),
+      aspectRatio: parsed.aspectRatio === '4:3' ? '4:3' : '16:9',
+      footerText: typeof parsed.footerText === 'string' ? parsed.footerText : undefined,
+      showSlideNumbers: typeof parsed.showSlideNumbers === 'boolean' ? parsed.showSlideNumbers : true,
+      showDateFooter: typeof parsed.showDateFooter === 'boolean' ? parsed.showDateFooter : false,
+      slides: parsed.slides,
+      snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * ISO/IEC 26300 OpenDocument Presentation (.odp) builder — 100% open international standard, zero Microsoft .pptx dependency.
+ */
+export function buildOdpBytes(
+  title: string,
+  slides: SlideExportItem[],
+  author = 'ConnectLn Member'
+): Uint8Array {
+  const safeTitle = escapeXml(title || 'ConnectLn Presentation')
+  const safeAuthor = escapeXml(author || 'ConnectLn Member')
+  const isoNow = new Date().toISOString()
+
+  const pagesXml = slides
+    .map((sl, idx) => {
+      const lines: string[] = []
+      if (sl.subtitle) lines.push(sl.subtitle)
+      if (Array.isArray(sl.bullets)) lines.push(...sl.bullets.map((b) => `• ${b}`))
+      if (Array.isArray(sl.leftBullets)) lines.push(...sl.leftBullets.map((b) => `• ${b}`))
+      if (Array.isArray(sl.rightBullets)) lines.push(...sl.rightBullets.map((b) => `• ${b}`))
+      if (Array.isArray(sl.metrics)) lines.push(...sl.metrics.map((m) => `${m.value} — ${m.label}`))
+      if (sl.quote) lines.push(`"${sl.quote}"${sl.quoteAuthor ? ` — ${sl.quoteAuthor}` : ''}`)
+      const bodyPs = lines.map((l) => `<text:p>${escapeXml(l)}</text:p>`).join('')
+      const notesXml = sl.notes
+        ? `<presentation:notes><draw:frame svg:x="2cm" svg:y="14cm" svg:width="17cm" svg:height="8cm"><draw:text-box><text:p>${escapeXml(sl.notes)}</text:p></draw:text-box></draw:frame></presentation:notes>`
+        : ''
+      return `<draw:page draw:name="Slide_${idx + 1}" draw:master-page-name="Default">
+        <draw:frame svg:x="1.5cm" svg:y="1.5cm" svg:width="25cm" svg:height="2.6cm">
+          <draw:text-box><text:p text:style-name="SlideTitle">${escapeXml(sl.title || `Slide ${idx + 1}`)}</text:p></draw:text-box>
+        </draw:frame>
+        <draw:frame svg:x="1.5cm" svg:y="4.6cm" svg:width="25cm" svg:height="10cm">
+          <draw:text-box>${bodyPs || '<text:p/>'}</draw:text-box>
+        </draw:frame>
+        ${notesXml}
+      </draw:page>`
+    })
+    .join('\n      ')
+
+  const mimetype = 'application/vnd.oasis.opendocument.presentation'
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.presentation"/>
+  <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+  <manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`
+
+  const metaXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" office:version="1.2">
+  <office:meta>
+    <meta:generator>ConnectLn Forge Slides</meta:generator>
+    <dc:title>${safeTitle}</dc:title>
+    <dc:creator>${safeAuthor}</dc:creator>
+    <dc:date>${isoNow}</dc:date>
+  </office:meta>
+</office:document-meta>`
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+  <office:styles>
+    <style:style style:name="SlideTitle" style:family="paragraph">
+      <style:text-properties fo:font-size="28pt" fo:font-weight="bold" fo:color="#0B1F3A"/>
+    </style:style>
+  </office:styles>
+  <office:automatic-styles>
+    <style:page-layout style:name="PM0">
+      <style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm" style:print-orientation="landscape"/>
+    </style:page-layout>
+  </office:automatic-styles>
+  <office:master-styles>
+    <style:master-page style:name="Default" style:page-layout-name="PM0"/>
+  </office:master-styles>
+</office:document-styles>`
+
+  const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
+  <office:body>
+    <office:presentation>
+      ${pagesXml}
+    </office:presentation>
+  </office:body>
+</office:document-content>`
+
+  return buildStoredZipBytes([
+    { name: 'mimetype', data: mimetype },
+    { name: 'META-INF/manifest.xml', data: manifestXml },
+    { name: 'meta.xml', data: metaXml },
+    { name: 'styles.xml', data: stylesXml },
+    { name: 'content.xml', data: contentXml },
+  ])
+}

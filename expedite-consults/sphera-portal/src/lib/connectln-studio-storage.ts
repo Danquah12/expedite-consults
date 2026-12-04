@@ -107,6 +107,14 @@ export interface StudioSheetTab {
   comments?: Record<string, string>
 }
 
+export interface WorkbookSnapshotItem {
+  id: string
+  label: string
+  createdAt: string
+  sheets: StudioSheetTab[]
+  activeSheetId: string
+}
+
 export interface StudioWorkbookRecord {
   id: string
   title: string
@@ -117,6 +125,7 @@ export interface StudioWorkbookRecord {
   createdAt: string
   authorName: string
   starred?: boolean
+  snapshots?: WorkbookSnapshotItem[]
 }
 
 export type SlideLayoutType =
@@ -186,6 +195,14 @@ export interface StudioSlideItem {
   comments?: SlideCommentItem[]
 }
 
+export interface DeckSnapshotItem {
+  id: string
+  label: string
+  createdAt: string
+  slides: StudioSlideItem[]
+  themeId: string
+}
+
 export interface StudioDeckRecord {
   id: string
   title: string
@@ -200,6 +217,7 @@ export interface StudioDeckRecord {
   footerText?: string
   showSlideNumbers?: boolean
   showDateFooter?: boolean
+  snapshots?: DeckSnapshotItem[]
 }
 
 export interface DocTemplateItem {

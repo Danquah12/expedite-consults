@@ -21,6 +21,8 @@ import { RightSidebarNews } from "@/components/connectln/RightSidebarNews"
 import { FloatingMessagingDock, DirectMessageRecipient } from "@/components/connectln/FloatingMessagingDock"
 import {
   CONNECTLN_OS_FILE_OPENED_EVENT,
+  CONNECTLN_OS_SHEET_OPENED_EVENT,
+  CONNECTLN_OS_SLIDE_OPENED_EVENT,
   initConnectLnFileHandler,
 } from "@/lib/connectln-file-handler"
 
@@ -1028,9 +1030,19 @@ export default function ConnectLnPage() {
     const onOsFileOpened = () => {
       setActiveTab("docs")
     }
+    const onOsSheetOpened = () => {
+      setActiveTab("sheets")
+    }
+    const onOsSlideOpened = () => {
+      setActiveTab("slides")
+    }
     window.addEventListener(CONNECTLN_OS_FILE_OPENED_EVENT, onOsFileOpened)
+    window.addEventListener(CONNECTLN_OS_SHEET_OPENED_EVENT, onOsSheetOpened)
+    window.addEventListener(CONNECTLN_OS_SLIDE_OPENED_EVENT, onOsSlideOpened)
     return () => {
       window.removeEventListener(CONNECTLN_OS_FILE_OPENED_EVENT, onOsFileOpened)
+      window.removeEventListener(CONNECTLN_OS_SHEET_OPENED_EVENT, onOsSheetOpened)
+      window.removeEventListener(CONNECTLN_OS_SLIDE_OPENED_EVENT, onOsSlideOpened)
     }
   }, [])
   const [inviteClaimModal, setInviteClaimModal] = useState<{
