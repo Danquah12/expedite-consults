@@ -1299,6 +1299,22 @@ export function ConnectLnWhatsAppCallModal({
   const [galleryPage, setGalleryPage] = useState<number>(0)
   const [gallerySearch, setGallerySearch] = useState<string>("")
   const [showAllGalleryCards, setShowAllGalleryCards] = useState<boolean>(false)
+  const [callParticipantLayout, setCallParticipantLayout] = useState<"grid" | "top" | "right">(() => {
+    if (typeof window === "undefined") return "grid"
+    try {
+      const saved = window.localStorage.getItem("connectln_call_participant_layout_v1")
+      if (saved === "top" || saved === "right" || saved === "grid") return saved
+    } catch {}
+    return "grid"
+  })
+  const updateCallParticipantLayout = (next: "grid" | "top" | "right") => {
+    setCallParticipantLayout(next)
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("connectln_call_participant_layout_v1", next)
+      } catch {}
+    }
+  }
   const [isAddingPerson, setIsAddingPerson] = useState<boolean>(false)
   const [addFeedbackMsg, setAddFeedbackMsg] = useState<string>("")
   const explicitInvitedIdsRef = useRef<Set<string>>(new Set())
@@ -4293,7 +4309,7 @@ export function ConnectLnWhatsAppCallModal({
         el.play().catch(() => {})
       }
     }
-  }, [localPreviewStream, selectedBgId, isVideoOn, hasLocalVideoTrack, isGroupGridMode])
+  }, [localPreviewStream, selectedBgId, isVideoOn, hasLocalVideoTrack, isGroupGridMode, callParticipantLayout])
 
   const handleFlipCamera = async () => {
     const nextFacing = cameraFacing === "user" ? "environment" : "user"
@@ -5665,13 +5681,153 @@ export function ConnectLnWhatsAppCallModal({
                 (safeGalleryPage + 1) * GALLERY_PAGE_SIZE
               )
             : filteredCellLegs
+        const stageTileCount =
+          1 +
+          Math.max(
+            remoteWebRtcPeers.length + (callParticipantLayout === "grid" ? visibleCellLegs.length : 0),
+            notetaker.notetakerActive ? 1 : 0
+          ) +
+          (notetaker.notetakerActive ? 1 : 0)
         const modalTileCount =
           1 +
           Math.max(remoteWebRtcPeers.length + visibleCellLegs.length, notetaker.notetakerActive ? 1 : 0) +
           (notetaker.notetakerActive ? 1 : 0)
+        const activeGridTileCount = callParticipantLayout === "grid" ? modalTileCount : stageTileCount
         return (
-        <div className="flex-1 pt-16 pb-24 px-3 sm:px-5 overflow-y-auto">
-          {cellLegs.length > GALLERY_PAGE_SIZE && (
+        <div
+          className={`flex-1 pt-16 pb-24 px-3 sm:px-5 ${
+            callParticipantLayout === "right"
+              ? "flex flex-col lg:flex-row gap-3 overflow-y-auto lg:overflow-hidden"
+              : "overflow-y-auto"
+          }`}
+        >
+          <div className={callParticipantLayout === "right" ? "flex-1 min-w-0 lg:overflow-y-auto flex flex-col" : "h-full flex flex-col"}>
+          {/* MICROSOFT TEAMS-STYLE TOP FILMSTRIP BAR (When `callParticipantLayout === "top"`) */}
+          {callParticipantLayout === "top" && cellLegs.length > 0 && (
+            <div
+              data-testid="call-participants-top-bar"
+              className="mb-3 rounded-2xl bg-[#141A21]/95 border border-white/15 p-2.5 shadow-xl space-y-2 shrink-0"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2">
+                  <Users className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                    Invited Participants ({filteredCellLegs.length}
+                    {cleanGalleryQ ? ` of ${cellLegs.length}` : ""})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {cellLegs.length > 8 && (
+                    <input
+                      type="text"
+                      value={gallerySearch}
+                      onChange={(e) => {
+                        setGallerySearch(e.target.value)
+                        setGalleryPage(0)
+                      }}
+                      placeholder="Filter top bar..."
+                      className="rounded-lg bg-[#1F2C34] border border-white/15 px-2.5 py-1 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 w-36"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openLeaveMessageModal({
+                        scope: cellLegs.length > 1 ? "group_unjoined" : "individual",
+                        individualId: cellLegs.length === 1 ? cellLegs[0].id : undefined,
+                        mode: "text",
+                      })
+                    }
+                    className="rounded-lg bg-amber-600 hover:bg-amber-500 px-2.5 py-1 text-[10.5px] font-extrabold text-white cursor-pointer"
+                  >
+                    💬 Message Unjoined ({cellLegs.length})
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
+                {filteredCellLegs.map((leg) => {
+                  const isMessaged = messagedParticipantIds.includes(leg.id)
+                  return (
+                    <div
+                      key={`top-${leg.id}`}
+                      data-testid="call-invited-participant-card"
+                      data-participant-name={leg.name}
+                      className="w-48 shrink-0 rounded-xl bg-[#0F2027] border border-emerald-400/35 px-2.5 py-2 flex flex-col justify-between gap-1.5"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="relative shrink-0">
+                          <img
+                            src={
+                              leg.avatar ||
+                              `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+                                leg.name
+                              )}&backgroundColor=7c4225`
+                            }
+                            alt={leg.name}
+                            className="h-8 w-8 rounded-full object-cover border border-emerald-400/70"
+                          />
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-[#0F2027] ${
+                              leg.status === "in-progress" ? "bg-emerald-400" : "bg-amber-400 animate-pulse"
+                            }`}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-extrabold text-white truncate">{leg.name}</p>
+                          <p className="text-[9.5px] text-emerald-300/90 truncate">
+                            {isMessaged ? "✓ Messaged" : leg.status === "in-progress" ? "Connected" : "Ringing..."}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeCellLegParticipant(leg, true)}
+                          className="h-5 w-5 rounded-full bg-white/10 hover:bg-rose-600 text-[10px] text-white flex items-center justify-center shrink-0 cursor-pointer"
+                          title={`Remove ${leg.name}`}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          data-testid="card-leave-message-btn"
+                          onClick={() =>
+                            openLeaveMessageModal({
+                              scope: "individual",
+                              individualId: leg.id,
+                              mode: "text",
+                            })
+                          }
+                          className={`flex-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold text-white cursor-pointer ${
+                            isMessaged ? "bg-teal-700 hover:bg-teal-600" : "bg-amber-600 hover:bg-amber-500"
+                          }`}
+                        >
+                          {isMessaged ? "✓ Msg" : "💬 Msg"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isAddingPerson}
+                          onClick={() =>
+                            addPersonToActiveCall({
+                              targetPhone: leg.phone || undefined,
+                              targetName: leg.name,
+                              targetEmail: leg.email || undefined,
+                              targetAvatar: leg.avatar || undefined,
+                            })
+                          }
+                          className="flex-1 rounded-md bg-emerald-600 hover:bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white cursor-pointer"
+                        >
+                          🔄 Ring
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {callParticipantLayout === "grid" && cellLegs.length > GALLERY_PAGE_SIZE && (
             <div
               data-testid="large-group-gallery-controls"
               className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#111B21]/90 border border-emerald-500/30 px-3.5 py-2 text-xs text-white"
@@ -5729,12 +5885,14 @@ export function ConnectLnWhatsAppCallModal({
           )}
           <div
             data-testid="group-call-participants-grid"
-            className={`${modalTileCount <= 6 ? "h-full " : ""}min-h-[70vh] grid gap-3 auto-rows-[minmax(200px,1fr)] ${
-              modalTileCount === 3
+            className={`${activeGridTileCount <= 6 ? "flex-1 " : ""}min-h-[60vh] grid gap-3 auto-rows-[minmax(200px,1fr)] ${
+              activeGridTileCount <= 2
+                ? "grid-cols-1 md:grid-cols-2"
+                : activeGridTileCount === 3
                 ? "grid-cols-1 md:grid-cols-3"
-                : modalTileCount <= 4
+                : activeGridTileCount <= 4
                 ? "grid-cols-1 sm:grid-cols-2"
-                : modalTileCount <= 6
+                : activeGridTileCount <= 6
                 ? "grid-cols-2 lg:grid-cols-3"
                 : "grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
             }`}
@@ -6024,8 +6182,8 @@ export function ConnectLnWhatsAppCallModal({
               )
             })}
 
-            {/* Invited ConnectLn Internet Participant Tiles (+ User-Borne SIM/SMS Handoff) */}
-            {visibleCellLegs.map((leg) => {
+            {/* Invited ConnectLn Internet Participant Tiles (Rendered inside Grid when layout === "grid") */}
+            {callParticipantLayout === "grid" && visibleCellLegs.map((leg) => {
               const legDigits = (leg.phone || "").replace(/[^\d]/g, "")
               const legCamLink =
                 joinLinkUrl ||
@@ -6172,6 +6330,238 @@ export function ConnectLnWhatsAppCallModal({
               )
             })}
           </div>
+          </div>
+
+          {/* MICROSOFT TEAMS-STYLE RIGHT-HAND PARTICIPANTS PANEL (When `callParticipantLayout === "right"`) */}
+          {callParticipantLayout === "right" && (
+            <aside
+              data-testid="call-participants-right-rail"
+              className="w-full lg:w-[335px] xl:w-[365px] shrink-0 rounded-2xl border border-white/15 bg-[#141A21]/95 backdrop-blur-md shadow-2xl flex flex-col overflow-hidden max-h-[65vh] lg:max-h-none"
+            >
+              {/* Teams Panel Header */}
+              <div className="px-3.5 py-3 border-b border-white/10 bg-[#1B232C]/90 space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Users className="h-4 w-4 text-emerald-400 shrink-0" />
+                    <h3 className="text-xs sm:text-sm font-extrabold text-white truncate">
+                      People ({totalRemoteCount + 1})
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {cellLegs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openLeaveMessageModal({
+                            scope: cellLegs.length > 1 ? "group_unjoined" : "individual",
+                            individualId: cellLegs.length === 1 ? cellLegs[0].id : undefined,
+                            mode: "text",
+                          })
+                        }
+                        className="rounded-lg bg-amber-600 hover:bg-amber-500 px-2 py-1 text-[10px] font-extrabold text-white cursor-pointer"
+                        title="Leave a message for all unjoined members"
+                      >
+                        💬 Msg All ({cellLegs.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeAllCallDrawers()
+                        setShowAddPeopleDrawer(true)
+                      }}
+                      className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2 py-1 text-[10px] font-extrabold text-white cursor-pointer"
+                      title="Invite more people (up to 200)"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={gallerySearch}
+                    onChange={(e) => {
+                      setGallerySearch(e.target.value)
+                      setGalleryPage(0)
+                    }}
+                    placeholder="Type a name to filter people..."
+                    className="w-full rounded-xl bg-[#0E141B] border border-white/15 pl-8 pr-3 py-1.5 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+
+              {/* Teams Roster List: In This Meeting + Invited / Not Yet Joined */}
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-3">
+                {/* Section 1: In This Meeting */}
+                <div className="space-y-1.5">
+                  <p className="px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300/90">
+                    In this meeting ({1 + remoteWebRtcPeers.length})
+                  </p>
+                  <div className="rounded-xl bg-white/5 border border-white/10 px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="relative h-8 w-8 rounded-full bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                        {callerName.slice(0, 2).toUpperCase()}
+                        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 border border-[#141A21]" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white truncate">
+                          {callerName} <span className="text-emerald-300">(You)</span>
+                        </p>
+                        <p className="text-[10px] text-slate-400 truncate">
+                          {isLocalHost ? "Organizer · Host" : "Participant"}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-xs shrink-0">{isMicMuted ? "🔇" : "🎙️"}</span>
+                  </div>
+
+                  {remoteWebRtcPeers.map((rp) => (
+                    <div
+                      key={`rail-peer-${rp.peerId}`}
+                      className="rounded-xl bg-white/5 border border-emerald-500/25 px-2.5 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="relative shrink-0">
+                          <img
+                            src={
+                              rp.avatar ||
+                              `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+                                rp.name
+                              )}&backgroundColor=075e54`
+                            }
+                            alt={rp.name}
+                            className="h-8 w-8 rounded-full object-cover border border-emerald-400/70"
+                          />
+                          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 border border-[#141A21]" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">{rp.name}</p>
+                          <p className="text-[10px] text-emerald-300 truncate">
+                            {rp.isCoHost ? "Co-Host · Live" : "Connected · Live"}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs shrink-0">{rp.isMuted ? "🔇" : "🟢"}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Section 2: Invited / Not Yet Joined (Up to 200) */}
+                {filteredCellLegs.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-300/90">
+                      Invited · Not yet joined ({filteredCellLegs.length})
+                    </p>
+                    {filteredCellLegs.map((leg) => {
+                      const isMessaged = messagedParticipantIds.includes(leg.id)
+                      const legDigits = (leg.phone || "").replace(/[^\d]/g, "")
+                      const legCamLink =
+                        joinLinkUrl ||
+                        `${
+                          typeof window !== "undefined" ? window.location.origin : "https://conectln.com"
+                        }/connectin?waCall=${encodeURIComponent(callId)}&mode=${
+                          isVideoOn ? "video" : "audio"
+                        }&invitedName=${encodeURIComponent(leg.name)}&autoAnswer=1`
+                      const legInviteBody = `${
+                        isVideoOn ? "📹" : "📞"
+                      } ${callerName} is calling you on ConnectLn! Tap to join live: ${legCamLink}`
+                      const legWaHref = legDigits
+                        ? `https://wa.me/${legDigits}?text=${encodeURIComponent(legInviteBody)}`
+                        : ""
+                      return (
+                        <div
+                          key={`rail-${leg.id}`}
+                          data-testid="call-invited-participant-card"
+                          data-participant-name={leg.name}
+                          className="rounded-xl bg-[#0F1B21] border border-white/10 hover:border-emerald-400/40 px-2.5 py-2 space-y-1.5 transition-colors"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="relative shrink-0">
+                                <img
+                                  src={
+                                    leg.avatar ||
+                                    `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+                                      leg.name
+                                    )}&backgroundColor=7c4225`
+                                  }
+                                  alt={leg.name}
+                                  className="h-8 w-8 rounded-full object-cover border border-amber-400/60"
+                                />
+                                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 border border-[#0F1B21] animate-pulse" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-white truncate">{leg.name}</p>
+                                <p className="text-[10px] font-mono text-slate-400 truncate">
+                                  {leg.phone ? prettyClientPhone(leg.phone) : "ConnectLn Member"} ·{" "}
+                                  <span className={isMessaged ? "text-teal-300" : "text-amber-300"}>
+                                    {isMessaged ? "Messaged" : "Ringing"}
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeCellLegParticipant(leg, true)}
+                              className="h-6 w-6 rounded-full bg-white/5 hover:bg-rose-600 text-[10px] text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                              title={`Remove ${leg.name}`}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 pl-10">
+                            <button
+                              type="button"
+                              data-testid="card-leave-message-btn"
+                              onClick={() =>
+                                openLeaveMessageModal({
+                                  scope: "individual",
+                                  individualId: leg.id,
+                                  mode: "text",
+                                })
+                              }
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold text-white cursor-pointer ${
+                                isMessaged ? "bg-teal-700 hover:bg-teal-600" : "bg-amber-600 hover:bg-amber-500"
+                              }`}
+                            >
+                              {isMessaged ? "✓ Messaged" : "💬 Leave Msg"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isAddingPerson}
+                              onClick={() =>
+                                addPersonToActiveCall({
+                                  targetPhone: leg.phone || undefined,
+                                  targetName: leg.name,
+                                  targetEmail: leg.email || undefined,
+                                  targetAvatar: leg.avatar || undefined,
+                                })
+                              }
+                              className="rounded-md bg-emerald-600 hover:bg-emerald-500 px-2 py-0.5 text-[10px] font-extrabold text-white cursor-pointer"
+                            >
+                              🔄 Ring
+                            </button>
+                            {legWaHref && (
+                              <a
+                                href={legWaHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-md bg-emerald-800 hover:bg-emerald-700 px-2 py-0.5 text-[10px] font-extrabold text-white no-underline"
+                              >
+                                WA
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
         </div>
         )
       })() : (() => {
@@ -6331,6 +6721,51 @@ export function ConnectLnWhatsAppCallModal({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {isGroupGridMode && (
+            <div
+              data-testid="call-layout-switcher"
+              className="flex items-center rounded-full bg-black/55 border border-white/20 p-0.5 shadow-lg"
+              title="Choose Participant Layout: Grid, Top Bar, or Right Sidebar (Teams style)"
+            >
+              <button
+                type="button"
+                data-testid="call-layout-grid-btn"
+                onClick={() => updateCallParticipantLayout("grid")}
+                className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                  callParticipantLayout === "grid"
+                    ? "bg-emerald-600 text-white"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                ⊞ Grid
+              </button>
+              <button
+                type="button"
+                data-testid="call-layout-top-btn"
+                onClick={() => updateCallParticipantLayout("top")}
+                className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                  callParticipantLayout === "top"
+                    ? "bg-emerald-600 text-white"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                ⬆ Top
+              </button>
+              <button
+                type="button"
+                data-testid="call-layout-right-btn"
+                onClick={() => updateCallParticipantLayout("right")}
+                className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                  callParticipantLayout === "right"
+                    ? "bg-emerald-600 text-white"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                ◧ Right
+              </button>
+            </div>
+          )}
+
           {cellLegs.length > 0 && (
             <button
               type="button"
