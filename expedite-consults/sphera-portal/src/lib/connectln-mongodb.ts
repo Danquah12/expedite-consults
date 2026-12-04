@@ -78,6 +78,12 @@ export async function getConnectLnMongoDb(): Promise<Db | null> {
         .collection("connectln_learning_videos")
         .createIndex({ youtubeId: 1 }, { unique: true, sparse: true, background: true }),
       db
+        .collection("connectln_global_videos")
+        .createIndex({ sourceProvider: 1, sourceLanguage: 1, syncedAtMs: -1 }, { background: true }),
+      db
+        .collection("connectln_global_videos")
+        .createIndex({ enclaveId: 1, syncedAtMs: -1 }, { background: true }),
+      db
         .collection("connectln_lesson_workspace")
         .createIndex({ updatedAtMs: -1 }, { background: true }),
       db

@@ -1686,9 +1686,15 @@ export function FeedPostCard({
               url: post.media.url,
               title: post.media.title,
             })
+            const hasExternalGlobalProvider = Boolean(
+              post.media.embedUrl ||
+                (post.media.sourceProvider &&
+                  post.media.sourceProvider !== "connectln_native")
+            )
             const isDirectMp4OrBlob =
               Boolean(geminiOriginal) ||
-              (!post.media.youtubeId &&
+              (!hasExternalGlobalProvider &&
+                !post.media.youtubeId &&
                 Boolean(post.media.url) &&
                 (/\.mp4(\?|$)/i.test(post.media.url) || /^blob:/i.test(post.media.url)))
             if (!isDirectMp4OrBlob) return null
@@ -1785,6 +1791,11 @@ export function FeedPostCard({
               videoTitle={post.media.title || "ConnectLn Briefing"}
               videoSubtitle={post.media.description || resolvedAuthorHeadline}
               youtubeId={post.media.youtubeId}
+              sourceProvider={post.media.sourceProvider}
+              embedUrl={post.media.embedUrl}
+              directVideoUrl={post.media.directVideoUrl}
+              sourceVideoUrl={post.media.sourceVideoUrl || post.media.url}
+              licenseLabel={post.media.licenseLabel}
               thumbnailUrl={post.media.thumbnailUrl}
               videoUrl={post.media.url}
               duration={post.media.duration || "5:00"}

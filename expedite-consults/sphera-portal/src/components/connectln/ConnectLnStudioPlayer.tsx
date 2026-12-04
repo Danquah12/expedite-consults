@@ -184,7 +184,10 @@ function inferProviderFromUrls(
 ): LearnVideoSourceProvider {
   if (explicit) return explicit
   if (directVideoUrl) {
-    if (embedUrl && embedUrl.includes("archive.org")) return "archive_org"
+    const lowDirect = directVideoUrl.toLowerCase()
+    if (lowDirect.includes("nasa.gov")) return "nasa"
+    if (lowDirect.includes("wikimedia.org")) return "wikimedia"
+    if (lowDirect.includes("archive.org") || (embedUrl && embedUrl.includes("archive.org"))) return "archive_org"
     return "connectln_native"
   }
   if (embedUrl) {
@@ -192,6 +195,8 @@ function inferProviderFromUrls(
     if (low.includes("vimeo.com")) return "vimeo"
     if (low.includes("archive.org")) return "archive_org"
     if (low.includes("ted.com")) return "ted"
+    if (low.includes("nasa.gov")) return "nasa"
+    if (low.includes("wikimedia.org")) return "wikimedia"
     if (low.includes("dailymotion.com") || low.includes("dmcdn.net")) return "dailymotion"
     if (low.includes("makertube") || low.includes("tilvids") || low.includes("peertube") || low.includes("/videos/embed/")) {
       return "peertube"
@@ -228,8 +233,18 @@ function getProviderMeta(provider: LearnVideoSourceProvider): {
       }
     case "dailymotion":
       return {
-        badge: "Creator Stream",
+        badge: "Dailymotion",
         pillClass: "bg-indigo-500/20 text-indigo-200 border-indigo-400/40",
+      }
+    case "nasa":
+      return {
+        badge: "NASA Public",
+        pillClass: "bg-blue-500/20 text-blue-200 border-blue-400/40",
+      }
+    case "wikimedia":
+      return {
+        badge: "Wikimedia Open",
+        pillClass: "bg-teal-500/20 text-teal-200 border-teal-400/40",
       }
     case "connectln_native":
       return {

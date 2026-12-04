@@ -168,6 +168,13 @@ import {
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
 import { buildGeminiOriginalFeedPosts, resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
 import { buildAllProfessionsRealVideoFeedPosts } from "@/lib/connectln-real-profession-feed"
+import {
+  GLOBAL_MAJOR_LANGUAGES,
+  GLOBAL_VIDEO_SOURCE_META,
+  buildFeedPostFromGlobalVideo,
+  type GlobalProfessionVideo,
+  type GlobalVideoSourceProvider,
+} from "@/lib/connectln-global-video-types"
 import { recordLocalBilateralDirectMessage } from "@/lib/direct-mailbox-sync"
 import {
   loadStoredHarvestedItems,
@@ -175,7 +182,7 @@ import {
   HARVESTER_EVENT_NAME,
   HarvestedMediaItem
 } from "@/lib/connectin-media-harvester"
-import { SlidersHorizontal, Sparkles, Bell, CheckCircle2, ShieldCheck, Filter, Bookmark, Vote, BookOpen, ExternalLink, ChevronDown, ChevronUp, RefreshCw } from "lucide-react"
+import { SlidersHorizontal, Sparkles, Bell, CheckCircle2, ShieldCheck, Filter, Bookmark, Vote, BookOpen, ExternalLink, ChevronDown, ChevronUp, RefreshCw, Globe } from "lucide-react"
 import { useLanguage } from "@/context/LanguageContext"
 import {
   applyInteractionToPost,
@@ -616,6 +623,39 @@ export default function ConnectLnPage() {
     loadPersonalizationPrefs()
   )
   const [contentEnginePosts, setContentEnginePosts] = useState<Post[]>([])
+  const [globalMultiSourceVideos, setGlobalMultiSourceVideos] = useState<GlobalProfessionVideo[]>([])
+  const [globalVideoSourceFilter, setGlobalVideoSourceFilter] = useState<"all" | GlobalVideoSourceProvider>("all")
+  const [globalVideoLangFilter, setGlobalVideoLangFilter] = useState<string>("all")
+  const [globalVideoMeta, setGlobalVideoMeta] = useState<{
+    totalVideos: number
+    sourceBreakdown: Record<string, number>
+    languageBreakdown: Record<string, number>
+  } | null>(null)
+  const [isPullingGlobalVideos, setIsPullingGlobalVideos] = useState(false)
+  const [globalPullNote, setGlobalPullNote] = useState<string>("")
+
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/connectin/global-videos", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok) return
+        if (Array.isArray(data.videos)) {
+          setGlobalMultiSourceVideos(data.videos)
+        }
+        if (data.meta) {
+          setGlobalVideoMeta({
+            totalVideos: Number(data.meta.totalVideos || data.videos?.length || 0),
+            sourceBreakdown: data.meta.sourceBreakdown || {},
+            languageBreakdown: data.meta.languageBreakdown || {},
+          })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     const syncEnginePosts = () => {
@@ -672,6 +712,8 @@ export default function ConnectLnPage() {
   const getPostMediaDedupeSignature = (p: Post): string => {
     const yt = (p.media?.youtubeId || "").trim().toLowerCase()
     if (yt) return `yt:${yt}`
+    const ext = (p.media?.embedUrl || p.media?.directVideoUrl || "").trim().toLowerCase()
+    if (ext) return `ext:${ext}`
     const mTitle = (p.media?.title || "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, " ")
@@ -719,9 +761,19 @@ export default function ConnectLnPage() {
           ? {
               type: "video",
               url:
+                item.directVideoUrl ||
+                item.embedUrl ||
                 item.videoUrl ||
                 (item.youtubeId ? `https://www.youtube.com/watch?v=${item.youtubeId}` : "/status-videos/agentic_flywheel.mp4"),
               youtubeId: item.youtubeId,
+              sourceProvider: item.sourceProvider,
+              embedUrl: item.embedUrl,
+              directVideoUrl: item.directVideoUrl,
+              sourceVideoUrl: item.sourceVideoUrl || item.videoUrl,
+              licenseLabel: item.licenseLabel,
+              sourceLanguage: item.sourceLanguage,
+              sourceLanguageLabel: item.sourceLanguageLabel,
+              countryOrRegion: item.countryOrRegion,
               thumbnailUrl: item.imageUrl,
               title: item.title,
               description: item.summary,
@@ -787,6 +839,56 @@ export default function ConnectLnPage() {
       setLastFeedVideoSyncNote("Scheduled every 24h · All videos preserved")
     } finally {
       setIsSyncingFeedVideos(false)
+    }
+  }
+
+  const handlePullGlobalVideos = async (opts?: {
+    language?: string
+    source?: "all" | GlobalVideoSourceProvider
+    enclave?: string
+  }) => {
+    if (isPullingGlobalVideos) return
+    setIsPullingGlobalVideos(true)
+    const reqLang = opts?.language ?? globalVideoLangFilter
+    const reqSource = opts?.source ?? globalVideoSourceFilter
+    const reqEnclave = opts?.enclave
+    try {
+      const res = await fetch("/api/connectin/global-videos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: reqLang && reqLang !== "all" ? reqLang : undefined,
+          source: reqSource && reqSource !== "all" ? reqSource : undefined,
+          enclave: reqEnclave && reqEnclave !== "all" ? reqEnclave : undefined,
+          triggeredBy: "home-global-video-pull",
+        }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data?.videos)) {
+          setGlobalMultiSourceVideos(data.videos)
+        }
+        if (data?.meta) {
+          setGlobalVideoMeta({
+            totalVideos: Number(data.meta.totalVideos || data.videos?.length || 0),
+            sourceBreakdown: data.meta.sourceBreakdown || {},
+            languageBreakdown: data.meta.languageBreakdown || {},
+          })
+        }
+        const added = Number(data?.addedCount || 0)
+        const total = Number(data?.totalCatalogCount || data?.videos?.length || 0)
+        const srcCount = Object.keys(data?.meta?.sourceBreakdown || {}).length
+        const langCount = Object.keys(data?.meta?.languageBreakdown || {}).length
+        setGlobalPullNote(
+          added > 0
+            ? `✓ Pulled +${added} new global videos (${total} total · ${srcCount} sources · ${langCount} languages)`
+            : `✓ Global catalog synced (${total} videos · ${srcCount} sources · ${langCount} languages)`
+        )
+      }
+    } catch {
+      setGlobalPullNote("Global multi-source sync ready")
+    } finally {
+      setIsPullingGlobalVideos(false)
     }
   }
 
@@ -3002,9 +3104,12 @@ export default function ConnectLnPage() {
             p.id !== 'post_dstrike_wheel_masterclass' &&
             !p.id.startsWith('post_prof_')))
     )
+    const globalMultiSourcePosts = globalMultiSourceVideos.map((v, idx) =>
+      buildFeedPostFromGlobalVideo(v, idx)
+    )
     const allProfessionsRealVideoPosts = buildAllProfessionsRealVideoFeedPosts()
     const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
-    for (const p of [...userCreatedPosts, ...contentEnginePosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts, ...CURATED_ECOSYSTEM_CATEGORY_POSTS]) {
+    for (const p of [...userCreatedPosts, ...contentEnginePosts, ...globalMultiSourcePosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts, ...CURATED_ECOSYSTEM_CATEGORY_POSTS]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
       if (seenMediaSigs.has(mediaSig)) continue
@@ -3027,6 +3132,7 @@ export default function ConnectLnPage() {
     return merged
   }, [
     harvestedHomeItems,
+    globalMultiSourceVideos,
     contentEnginePosts,
     followedMemberSyntheticPosts,
     posts,
@@ -3160,6 +3266,22 @@ export default function ConnectLnPage() {
         return false
       }
 
+      // 0c. Global Multi-Source & Spoken Language Video Filters
+      if (globalVideoSourceFilter !== "all") {
+        if (post.media?.type !== "video") return false
+        const resolvedProv =
+          post.media.sourceProvider ||
+          (post.media.youtubeId ? "youtube" : "connectln_native")
+        if (resolvedProv !== globalVideoSourceFilter) return false
+      }
+      if (globalVideoLangFilter !== "all") {
+        if (post.media?.type !== "video") return false
+        const postLang = String(post.media.sourceLanguage || "en")
+          .toLowerCase()
+          .split(/[-_]/)[0]
+        if (postLang !== globalVideoLangFilter.toLowerCase()) return false
+      }
+
       // 1. Feed Stream Category
       if (activeFeedCategory === 'products') {
         if (post.feedCategory !== 'products' && !post.embeddedProduct && post.postType !== 'product_announcement') return false
@@ -3267,6 +3389,11 @@ export default function ConnectLnPage() {
         if (p.id?.startsWith('harvest_post_') || p.isProfessionTiered) {
           return 20 + isVideoBonus + personalizationBonus
         }
+        if (p.id?.startsWith('global_vid_post_')) {
+          const enclaveBoost = matchesUserEnclave ? 30 : 12
+          const nonYtBoost = p.media?.sourceProvider && p.media.sourceProvider !== 'youtube' ? 20 : 8
+          return 95 + enclaveBoost + nonYtBoost + personalizationBonus
+        }
         return isVideoBonus + personalizationBonus
       }
       const diff = score(b) - score(a)
@@ -3283,6 +3410,8 @@ export default function ConnectLnPage() {
     searchQuery,
     selectedTagFilter,
     selectedTopicId,
+    globalVideoSourceFilter,
+    globalVideoLangFilter,
     personalizationPrefs,
     feedTypeFilter,
     activeFeedSubCategory,
@@ -4089,8 +4218,19 @@ export default function ConnectLnPage() {
                       <RefreshCw className={`h-3 w-3 ${isSyncingFeedVideos ? "animate-spin text-[#0A66C2]" : "text-zinc-600 dark:text-zinc-300"}`} />
                       <span>{isSyncingFeedVideos ? "Syncing..." : "Sync New Videos"}</span>
                     </button>
+                    <button
+                      type="button"
+                      data-testid="pull-global-videos-btn"
+                      onClick={() => handlePullGlobalVideos()}
+                      disabled={isPullingGlobalVideos}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#0A66C2]/35 bg-[#0A66C2]/10 hover:bg-[#0A66C2]/15 dark:bg-sky-950/50 dark:border-sky-700/60 px-3 py-1 text-xs font-bold text-[#0A66C2] dark:text-sky-300 transition-colors cursor-pointer disabled:opacity-60"
+                      title="Pull verified global videos across all professions & 21 major languages from Dailymotion, PeerTube, NASA, Internet Archive, Wikimedia, Vimeo & YouTube"
+                    >
+                      <Globe className={`h-3 w-3 ${isPullingGlobalVideos ? "animate-spin" : ""}`} />
+                      <span>{isPullingGlobalVideos ? "Pulling Global..." : "Pull Global Videos"}</span>
+                    </button>
                     <span className="text-[11px] text-[#666666] dark:text-zinc-400">
-                      {lastFeedVideoSyncNote}
+                      {globalPullNote || lastFeedVideoSyncNote}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
@@ -4112,6 +4252,104 @@ export default function ConnectLnPage() {
                       Learning Tab →
                     </button>
                   </div>
+                </div>
+
+                {/* Global Multi-Source & 21-Language Profession Video Filter Bar */}
+                <div
+                  data-testid="global-video-filter-bar"
+                  className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-1.5 text-[11px]"
+                >
+                  <span className="font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide text-[10px] mr-0.5">
+                    World Sources:
+                  </span>
+                  <select
+                    aria-label="Filter videos by language"
+                    data-testid="global-video-lang-select"
+                    value={globalVideoLangFilter}
+                    onChange={(e) => {
+                      const nextLang = e.target.value
+                      setGlobalVideoLangFilter(nextLang)
+                      if (
+                        nextLang !== "all" &&
+                        !globalMultiSourceVideos.some((v) => v.sourceLanguage === nextLang)
+                      ) {
+                        handlePullGlobalVideos({ language: nextLang })
+                      }
+                    }}
+                    className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100 cursor-pointer"
+                  >
+                    <option value="all">
+                      🌍 All Languages ({GLOBAL_MAJOR_LANGUAGES.length})
+                    </option>
+                    {GLOBAL_MAJOR_LANGUAGES.map((lang) => {
+                      const cnt = globalVideoMeta?.languageBreakdown?.[lang.code] || 0
+                      return (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.label}
+                          {cnt > 0 ? ` (${cnt})` : ""}
+                        </option>
+                      )
+                    })}
+                  </select>
+                  {(
+                    [
+                      { id: "all", label: "All Sources", icon: "✨" },
+                      { id: "dailymotion", label: "Dailymotion", icon: "🌐" },
+                      { id: "peertube", label: "PeerTube", icon: "📡" },
+                      { id: "nasa", label: "NASA", icon: "🚀" },
+                      { id: "archive_org", label: "Archive.org", icon: "🏛️" },
+                      { id: "wikimedia", label: "Wikimedia", icon: "📚" },
+                      { id: "vimeo", label: "Vimeo", icon: "🎬" },
+                      { id: "youtube", label: "YouTube", icon: "▶️" },
+                    ] as Array<{ id: "all" | GlobalVideoSourceProvider; label: string; icon: string }>
+                  ).map((src) => {
+                    const active = globalVideoSourceFilter === src.id
+                    const count =
+                      src.id === "all"
+                        ? globalVideoMeta?.totalVideos || globalMultiSourceVideos.length
+                        : globalVideoMeta?.sourceBreakdown?.[src.id] || 0
+                    return (
+                      <button
+                        key={src.id}
+                        type="button"
+                        data-testid={`global-source-pill-${src.id}`}
+                        onClick={() => {
+                          setGlobalVideoSourceFilter(src.id)
+                          if (
+                            src.id !== "all" &&
+                            !globalMultiSourceVideos.some((v) => v.sourceProvider === src.id)
+                          ) {
+                            handlePullGlobalVideos({ source: src.id })
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#0A66C2] text-white border-[#0A66C2]"
+                            : "bg-zinc-50 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                        }`}
+                      >
+                        <span>{src.icon}</span>
+                        <span>{src.label}</span>
+                        {count > 0 && (
+                          <span className={active ? "text-sky-100" : "text-zinc-500 dark:text-zinc-400"}>
+                            ({count})
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                  {(globalVideoSourceFilter !== "all" || globalVideoLangFilter !== "all") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGlobalVideoSourceFilter("all")
+                        setGlobalVideoLangFilter("all")
+                      }}
+                      className="rounded-full px-2 py-0.5 text-[10.5px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
                 </div>
               </div>
 

@@ -7,6 +7,8 @@ export type LearnVideoSourceProvider =
   | 'ted'
   | 'peertube'
   | 'dailymotion'
+  | 'nasa'
+  | 'wikimedia'
   | 'connectln_native'
 
 export type SkilledTradesCategory =

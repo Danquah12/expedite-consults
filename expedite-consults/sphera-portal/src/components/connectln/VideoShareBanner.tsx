@@ -5,6 +5,7 @@ import { Play, ShieldCheck, Share2, Copy, Check, Mail, Send, VolumeX } from "luc
 import { resolveUserProfilePicture, isDefaultPlaceholderAvatar, generatePersonalSignatureAvatar, isForeignPersonaAvatar } from "@/lib/connectin-storage"
 import { buildSharePreviewUrl, useSharePic } from "@/lib/connectin-share"
 import { ConnectLnStudioPlayer, CONNECTLN_VIDEO_PLAY_EVENT, notifyExclusiveVideoPlay } from "./ConnectLnStudioPlayer"
+import type { LearnVideoSourceProvider } from "@/lib/skilled-trades-learn-by-doing-data"
 import { NoctisVideoInterpreterPopup } from "./NoctisVideoInterpreterPopup"
 import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
 import {
@@ -37,6 +38,16 @@ export interface VideoShareBannerProps {
   videoSubtitle?: string
   /** YouTube ID if playable via YouTube iframe */
   youtubeId?: string
+  /** Legitimate global source provider (vimeo, dailymotion, peertube, archive_org, nasa, wikimedia, youtube, ted) */
+  sourceProvider?: LearnVideoSourceProvider
+  /** External verified embed URL (Vimeo, Dailymotion, PeerTube, Internet Archive, TED) */
+  embedUrl?: string
+  /** Direct open-licensed MP4 / WebM URL (NASA, Internet Archive, Wikimedia Commons) */
+  directVideoUrl?: string
+  /** Canonical creator/source watch URL for transparent attribution */
+  sourceVideoUrl?: string
+  /** License / attribution label */
+  licenseLabel?: string
   /** Direct video URL or thumbnail URL */
   thumbnailUrl?: string
   /** Video URL to open or play */
@@ -73,6 +84,11 @@ export function VideoShareBanner({
   videoTitle,
   videoSubtitle,
   youtubeId,
+  sourceProvider,
+  embedUrl,
+  directVideoUrl,
+  sourceVideoUrl,
+  licenseLabel,
   thumbnailUrl,
   videoUrl,
   duration = "5:00",
@@ -182,7 +198,7 @@ export function VideoShareBanner({
       typeof videoUrl === "string" &&
       videoUrl.startsWith("blob:") &&
       (typeof window === "undefined" || !videoUrl.startsWith(`blob:${window.location.origin}`))
-    const playable = Boolean(resolvedYtId || videoUrl) && !isDeadBlob
+    const playable = Boolean(resolvedYtId || embedUrl || directVideoUrl || videoUrl) && !isDeadBlob
     if (!playable) return
 
     return registerViewportVideoSlot({
@@ -201,7 +217,7 @@ export function VideoShareBanner({
         setIsPlayingInline(false)
       },
     })
-  }, [autoPlayOnScroll, resolvedPlayHandler, resolvedYtId, videoUrl])
+  }, [autoPlayOnScroll, resolvedPlayHandler, resolvedYtId, embedUrl, directVideoUrl, videoUrl])
 
   // Ensure direct HTML5 <video> unmutes ONLY when Noctis translation is NOT active
   useEffect(() => {
@@ -453,16 +469,22 @@ export function VideoShareBanner({
       style={editorialFeedMode ? undefined : { backgroundColor: "#171513", color: "#F5F0EB" }}
     >
       {/* FULL-WIDTH WSJ / LINKEDIN EDITORIAL INLINE VIDEO STAGE (100% Unclouded Canvas — 0px height jump between poster and playing!) */}
-      {(resolvedYtId || videoUrl || resolvedThumb) && (
+      {(resolvedYtId || embedUrl || directVideoUrl || videoUrl || resolvedThumb) && (
         <div
           ref={videoStageRef}
           className={`relative w-full overflow-hidden bg-black group/stage ${
             editorialFeedMode ? "" : "border-b border-white/10"
           }`}
         >
-          {resolvedYtId ? (
+          {(resolvedYtId || embedUrl || directVideoUrl) ? (
             <ConnectLnStudioPlayer
-              youtubeId={resolvedYtId}
+              youtubeId={resolvedYtId || ""}
+              sourceProvider={sourceProvider}
+              embedUrl={embedUrl}
+              directVideoUrl={directVideoUrl}
+              sourceVideoUrl={sourceVideoUrl || videoUrl}
+              licenseLabel={licenseLabel}
+              posterImageUrl={resolvedThumb || undefined}
               title={cleanTitle}
               serialPlate={serialPlate || "CLN-VID"}
               sourceLanguage={sourceLanguage}

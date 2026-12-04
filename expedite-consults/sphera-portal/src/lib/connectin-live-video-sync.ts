@@ -13,6 +13,10 @@ import {
   appendNewVideosToCloudArchive,
   DailyVideoScheduleMeta,
 } from "./connectin-cloud-video-archive"
+import {
+  getOrPullGlobalProfessionVideos,
+  buildHarvestedItemFromGlobalVideo,
+} from "./connectln-global-video-engine"
 
 export interface LiveRssChannelConfig {
   channelId: string
@@ -829,9 +833,22 @@ export async function getOrRunAdditive24HourVideoArchive(options?: {
   let addedItems: HarvestedMediaItem[] = []
 
   if (isDueFor24HourSync) {
-    const liveRssItems = await fetchAllLiveRssChannelVideos()
+    const [liveRssItems, globalPull] = await Promise.all([
+      fetchAllLiveRssChannelVideos(),
+      getOrPullGlobalProfessionVideos({
+        forceSync,
+        triggeredBy: `live-video-sync:${triggeredBy}`,
+      }).catch(() => ({ videos: [], addedVideos: [], meta: null as any, mongoConnected: false })),
+    ])
+    const globalHarvestedItems = (globalPull.videos || []).map((v) =>
+      buildHarvestedItemFromGlobalVideo(v)
+    )
     const foundational = getFoundationalPreservedSeedItems()
-    const candidateItems = dedupeHarvestedItems([...liveRssItems, ...foundational])
+    const candidateItems = dedupeHarvestedItems([
+      ...globalHarvestedItems,
+      ...liveRssItems,
+      ...foundational,
+    ])
 
     const appended = await appendNewVideosToCloudArchive({
       existingCloudItems: MEMORY_ARCHIVED_ITEMS,

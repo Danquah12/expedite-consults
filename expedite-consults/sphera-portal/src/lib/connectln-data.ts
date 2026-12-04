@@ -212,6 +212,12 @@ export interface Post {
     domain?: string
     description?: string
     youtubeId?: string
+    sourceProvider?: 'youtube' | 'vimeo' | 'archive_org' | 'ted' | 'peertube' | 'dailymotion' | 'nasa' | 'wikimedia' | 'connectln_native'
+    embedUrl?: string
+    directVideoUrl?: string
+    sourceVideoUrl?: string
+    licenseLabel?: string
+    countryOrRegion?: string
     thumbnailUrl?: string
     duration?: string
     serialPlate?: string

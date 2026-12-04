@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getOrRunAdditive24HourVideoArchive } from "@/lib/connectin-live-video-sync"
 import { getOrSync24HourLearningVideos } from "@/lib/connectln-learning-video-sync"
+import { getOrPullGlobalProfessionVideos } from "@/lib/connectln-global-video-engine"
 import { persistDailyPlatformCronRun } from "@/lib/connectin-cloud-video-archive"
 import { connectinDb } from "@/lib/connectin-db"
 import {
@@ -54,13 +55,17 @@ export async function GET(req: NextRequest) {
 
     const triggeredBy = isVercelCronHeader ? "vercel-24h-cron" : "scheduled-24h-endpoint"
 
-    // 1. Additive 24h Live Video Sync across all 12 RSS channels + permanent Cloud Archive
-    const [videoResult, learningVideoResult] = await Promise.all([
+    // 1. Additive 24h Live Video Sync across all RSS channels, Global Multi-Source/Multi-Language Engine & Learning Archive
+    const [videoResult, learningVideoResult, globalVideoResult] = await Promise.all([
       getOrRunAdditive24HourVideoArchive({
         forceSync: true,
         triggeredBy,
       }),
       getOrSync24HourLearningVideos({
+        forceSync: true,
+        triggeredBy,
+      }),
+      getOrPullGlobalProfessionVideos({
         forceSync: true,
         triggeredBy,
       }),
@@ -123,6 +128,12 @@ export async function GET(req: NextRequest) {
       videos: {
         newlyAddedThisRun: videoResult.addedItems.length,
         totalArchivedPreserved: videoResult.items.length,
+        globalMultiSource: {
+          newlyAddedThisRun: globalVideoResult.addedVideos.length,
+          totalGlobalVideos: globalVideoResult.videos.length,
+          sourceBreakdown: globalVideoResult.meta.sourceBreakdown,
+          languageBreakdown: globalVideoResult.meta.languageBreakdown,
+        },
       },
       jobs: {
         newlyInsertedLiveStore: jobsInsertedCount,
@@ -181,6 +192,12 @@ export async function GET(req: NextRequest) {
           newlyAddedThisRun: learningVideoResult.addedCount,
           totalSyncedPreserved: learningVideoResult.lessons.length,
           nextScheduledSyncIso: learningVideoResult.meta.nextSyncIso,
+        },
+        globalMultiSourceVideos: {
+          newlyAddedThisRun: globalVideoResult.addedVideos.length,
+          totalGlobalVideos: globalVideoResult.videos.length,
+          sourceBreakdown: globalVideoResult.meta.sourceBreakdown,
+          languageBreakdown: globalVideoResult.meta.languageBreakdown,
         },
         platformSummary,
       },

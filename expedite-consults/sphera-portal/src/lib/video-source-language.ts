@@ -30,6 +30,7 @@ function getCatalogLangMap(): Map<string, VideoSourceLanguageInfo> {
 }
 
 const LANG_LABEL_MAP: Record<string, string> = {
+  en: "🇺🇸 English",
   es: "🇪🇸 Español",
   fr: "🇫🇷 Français",
   pt: "🇧🇷 Português",
@@ -38,9 +39,13 @@ const LANG_LABEL_MAP: Record<string, string> = {
   ja: "🇯🇵 日本語",
   zh: "🇨🇳 中文",
   ko: "🇰🇷 한국어",
-  ar: "🇪🇬 العربية",
+  ar: "🇸🇦 العربية",
   hi: "🇮🇳 हिन्दी",
+  bn: "🇧🇩 বাংলা",
+  ur: "🇵🇰 اردو",
   vi: "🇻🇳 Tiếng Việt",
+  th: "🇹🇭 ไทย",
+  id: "🇮🇩 Bahasa Indonesia",
   pl: "🇵🇱 Polski",
   sw: "🇹🇿 Kiswahili",
   ru: "🇷🇺 Русский",
@@ -61,6 +66,8 @@ export function detectNonEnglishLanguageFromText(sample: string): string | null 
   if (/[\u3040-\u30FF]/.test(raw)) return "ja"
   if (/[\uAC00-\uD7AF]/.test(raw)) return "ko"
   if (/[\u4E00-\u9FFF]/.test(raw)) return "zh"
+  if (/[\u0980-\u09FF]/.test(raw)) return "bn"
+  if (/[\u0E00-\u0E7F]/.test(raw)) return "th"
   if (/[\u0600-\u06FF]/.test(raw)) return "ar"
   if (/[\u0900-\u097F]/.test(raw)) return "hi"
   if (/[\u0400-\u04FF]/.test(raw)) return "ru"

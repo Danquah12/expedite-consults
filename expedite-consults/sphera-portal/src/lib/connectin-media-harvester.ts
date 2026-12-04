@@ -10,6 +10,14 @@ export interface HarvestedMediaItem {
   summary: string
   videoUrl?: string
   youtubeId?: string
+  sourceProvider?: "youtube" | "vimeo" | "archive_org" | "ted" | "peertube" | "dailymotion" | "nasa" | "wikimedia" | "connectln_native"
+  embedUrl?: string
+  directVideoUrl?: string
+  sourceVideoUrl?: string
+  licenseLabel?: string
+  sourceLanguage?: string
+  sourceLanguageLabel?: string
+  countryOrRegion?: string
   imageUrl: string
   authorName: string
   authorRole: string
@@ -79,12 +87,12 @@ export function isLegacySyntheticOrAiMediaItem(
   item: Partial<HarvestedMediaItem> | null | undefined
 ): boolean {
   if (!item) return true
-  const vUrl = String(item.videoUrl || "").trim()
+  const vUrl = String(item.videoUrl || item.directVideoUrl || item.embedUrl || "").trim()
   const iUrl = String(item.imageUrl || "").trim()
   if (vUrl.includes("/status-videos/")) return true
   if (iUrl.includes("/images/connectln-studies/")) return true
-  if (!item.youtubeId && item.kind === "picture") return true
-  if (!item.youtubeId && !vUrl.startsWith("http")) return true
+  if (!item.youtubeId && !item.embedUrl && !item.directVideoUrl && item.kind === "picture") return true
+  if (!item.youtubeId && !item.embedUrl && !item.directVideoUrl && !vUrl.startsWith("http")) return true
   return false
 }
 
@@ -97,6 +105,14 @@ interface SeedMediaTemplate {
   summary: string
   videoUrl?: string
   youtubeId?: string
+  sourceProvider?: "youtube" | "vimeo" | "archive_org" | "ted" | "peertube" | "dailymotion" | "nasa" | "wikimedia" | "connectln_native"
+  embedUrl?: string
+  directVideoUrl?: string
+  sourceVideoUrl?: string
+  licenseLabel?: string
+  sourceLanguage?: string
+  sourceLanguageLabel?: string
+  countryOrRegion?: string
   imageUrl: string
   authorName: string
   authorRole: string
