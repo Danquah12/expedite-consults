@@ -30,6 +30,8 @@ let ringtoneBuffer: AudioBuffer | null = null
 let keepAliveSource: AudioBufferSourceNode | null = null
 let activeRingSource: AudioBufferSourceNode | null = null
 let activeRingGain: GainNode | null = null
+const activeRingSources = new Set<AudioBufferSourceNode>()
+const activeRingGains = new Set<GainNode>()
 
 let keepAliveHtmlAudio: HTMLAudioElement | null = null
 let fallbackWavRingAudio: HTMLAudioElement | null = null
@@ -37,6 +39,8 @@ let outgoingRingbackAudio: HTMLAudioElement | null = null
 let outgoingRingbackBuffer: AudioBuffer | null = null
 let activeOutgoingRingbackSource: AudioBufferSourceNode | null = null
 let activeOutgoingRingbackGain: GainNode | null = null
+const activeOutgoingRingbackSources = new Set<AudioBufferSourceNode>()
+const activeOutgoingRingbackGains = new Set<GainNode>()
 let isIncomingRingtoneActive = false
 let ringSessionSeq = 0
 let incomingRingWatchdogTimer: ReturnType<typeof setInterval> | null = null
@@ -632,9 +636,23 @@ function ensureLiveAudioPipelineStarted(): void {
       fallbackWavRingAudio.style.cssText =
         "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.01;pointer-events:none;"
       fallbackWavRingAudio.addEventListener("ended", () => {
+        const expectedSeq = ringSessionSeq
         if (isIncomingRingtoneActive && fallbackWavRingAudio) {
-          fallbackWavRingAudio.currentTime = 0
-          fallbackWavRingAudio.play().catch(() => {})
+          const refEl = fallbackWavRingAudio
+          refEl.currentTime = 0
+          refEl
+            .play()
+            .then(() => {
+              if (!isIncomingRingtoneActive || expectedSeq !== ringSessionSeq) {
+                try {
+                  refEl.muted = true
+                  refEl.volume = 0
+                  refEl.pause()
+                  refEl.currentTime = 0
+                } catch {}
+              }
+            })
+            .catch(() => {})
         }
       })
       if (typeof document !== "undefined" && document.body) {
@@ -651,16 +669,32 @@ function ensureLiveAudioPipelineStarted(): void {
     if (!outgoingRingbackAudio) {
       outgoingRingbackAudio = new Audio(getOutgoingRingbackWavUri())
       outgoingRingbackAudio.dataset.connectlnCallAudio = "true"
+      outgoingRingbackAudio.dataset.connectlnRingback = "true"
       outgoingRingbackAudio.loop = true
+      outgoingRingbackAudio.muted = true
       outgoingRingbackAudio.volume = 0.92
       outgoingRingbackAudio.preload = "auto"
       outgoingRingbackAudio.setAttribute("playsinline", "true")
       outgoingRingbackAudio.style.cssText =
         "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.01;pointer-events:none;"
       outgoingRingbackAudio.addEventListener("ended", () => {
+        const expectedSeq = outgoingRingbackSeq
         if (isOutgoingRingbackActive && outgoingRingbackAudio) {
-          outgoingRingbackAudio.currentTime = 0
-          outgoingRingbackAudio.play().catch(() => {})
+          const refEl = outgoingRingbackAudio
+          refEl.currentTime = 0
+          refEl
+            .play()
+            .then(() => {
+              if (!isOutgoingRingbackActive || expectedSeq !== outgoingRingbackSeq) {
+                try {
+                  refEl.muted = true
+                  refEl.volume = 0
+                  refEl.pause()
+                  refEl.currentTime = 0
+                } catch {}
+              }
+            })
+            .catch(() => {})
         }
       })
       if (typeof document !== "undefined" && document.body) {
@@ -714,29 +748,37 @@ export function unlockBackgroundRingingSession(): void {
     ensureLiveAudioPipelineStarted()
     void requestScreenWakeLock()
     if (fallbackWavRingAudio && !fallbackAudioGestureUnlocked && !isIncomingRingtoneActive) {
-      fallbackWavRingAudio.muted = true
-      fallbackWavRingAudio
+      const refEl = fallbackWavRingAudio
+      const seqAtUnlock = ringSessionSeq
+      refEl.muted = true
+      refEl
         .play()
         .then(() => {
           fallbackAudioGestureUnlocked = true
-          if (!isIncomingRingtoneActive && fallbackWavRingAudio) {
-            fallbackWavRingAudio.pause()
-            fallbackWavRingAudio.currentTime = 0
-            fallbackWavRingAudio.muted = false
+          if (!isIncomingRingtoneActive || seqAtUnlock !== ringSessionSeq) {
+            try {
+              refEl.muted = true
+              refEl.pause()
+              refEl.currentTime = 0
+            } catch {}
           }
         })
         .catch(() => {})
     }
     if (outgoingRingbackAudio && !outgoingRingbackGestureUnlocked && !isOutgoingRingbackActive) {
-      outgoingRingbackAudio.muted = true
-      outgoingRingbackAudio
+      const refEl = outgoingRingbackAudio
+      const seqAtUnlock = outgoingRingbackSeq
+      refEl.muted = true
+      refEl
         .play()
         .then(() => {
           outgoingRingbackGestureUnlocked = true
-          if (!isOutgoingRingbackActive && outgoingRingbackAudio) {
-            outgoingRingbackAudio.pause()
-            outgoingRingbackAudio.currentTime = 0
-            outgoingRingbackAudio.muted = false
+          if (!isOutgoingRingbackActive || seqAtUnlock !== outgoingRingbackSeq) {
+            try {
+              refEl.muted = true
+              refEl.pause()
+              refEl.currentTime = 0
+            } catch {}
           }
         })
         .catch(() => {})
@@ -759,18 +801,33 @@ let ringInteractionListenersBound = false
 
 function stopWebAudioRingSource(): void {
   if (activeRingSource) {
-    try {
-      activeRingSource.stop()
-      activeRingSource.disconnect()
-    } catch {}
+    activeRingSources.add(activeRingSource)
     activeRingSource = null
   }
   if (activeRingGain) {
-    try {
-      activeRingGain.disconnect()
-    } catch {}
+    activeRingGains.add(activeRingGain)
     activeRingGain = null
   }
+  activeRingGains.forEach((gain) => {
+    try {
+      if (liveAudioCtx) {
+        gain.gain.cancelScheduledValues(liveAudioCtx.currentTime)
+        gain.gain.setValueAtTime(0, liveAudioCtx.currentTime)
+      }
+      gain.gain.value = 0
+      gain.disconnect()
+    } catch {}
+  })
+  activeRingGains.clear()
+  activeRingSources.forEach((src) => {
+    try {
+      src.stop()
+    } catch {}
+    try {
+      src.disconnect()
+    } catch {}
+  })
+  activeRingSources.clear()
 }
 
 function stopPipWindowRingAudio(win: Window | null | undefined): void {
@@ -801,6 +858,7 @@ function stopLoudPhoneRingtoneLocalOnly(): void {
   if (fallbackWavRingAudio) {
     try {
       fallbackWavRingAudio.muted = true
+      fallbackWavRingAudio.volume = 0
       fallbackWavRingAudio.pause()
       fallbackWavRingAudio.currentTime = 0
     } catch {}
@@ -810,6 +868,7 @@ function stopLoudPhoneRingtoneLocalOnly(): void {
       document.querySelectorAll('audio[data-connectln-ringtone="true"]').forEach((el) => {
         if (el instanceof HTMLAudioElement) {
           el.muted = true
+          el.volume = 0
           el.pause()
           el.currentTime = 0
         }
@@ -925,6 +984,8 @@ function startWebAudioRingBuffer(expectedSeq?: number): boolean {
     src.start(0)
     activeRingSource = src
     activeRingGain = gain
+    activeRingSources.add(src)
+    activeRingGains.add(gain)
     return true
   } catch {
     return false
@@ -1130,18 +1191,33 @@ let outgoingRingbackInteractionBound = false
 
 function stopWebAudioOutgoingRingbackSource(): void {
   if (activeOutgoingRingbackSource) {
-    try {
-      activeOutgoingRingbackSource.stop()
-      activeOutgoingRingbackSource.disconnect()
-    } catch {}
+    activeOutgoingRingbackSources.add(activeOutgoingRingbackSource)
     activeOutgoingRingbackSource = null
   }
   if (activeOutgoingRingbackGain) {
-    try {
-      activeOutgoingRingbackGain.disconnect()
-    } catch {}
+    activeOutgoingRingbackGains.add(activeOutgoingRingbackGain)
     activeOutgoingRingbackGain = null
   }
+  activeOutgoingRingbackGains.forEach((gain) => {
+    try {
+      if (liveAudioCtx) {
+        gain.gain.cancelScheduledValues(liveAudioCtx.currentTime)
+        gain.gain.setValueAtTime(0, liveAudioCtx.currentTime)
+      }
+      gain.gain.value = 0
+      gain.disconnect()
+    } catch {}
+  })
+  activeOutgoingRingbackGains.clear()
+  activeOutgoingRingbackSources.forEach((src) => {
+    try {
+      src.stop()
+    } catch {}
+    try {
+      src.disconnect()
+    } catch {}
+  })
+  activeOutgoingRingbackSources.clear()
 }
 
 function startWebAudioOutgoingRingback(expectedSeq: number): boolean {
@@ -1158,6 +1234,7 @@ function startWebAudioOutgoingRingback(expectedSeq: number): boolean {
   try {
     if (outgoingRingbackAudio && !outgoingRingbackAudio.paused) {
       outgoingRingbackAudio.muted = true
+      outgoingRingbackAudio.volume = 0
       outgoingRingbackAudio.pause()
       outgoingRingbackAudio.currentTime = 0
     }
@@ -1171,6 +1248,8 @@ function startWebAudioOutgoingRingback(expectedSeq: number): boolean {
     src.start(0)
     activeOutgoingRingbackSource = src
     activeOutgoingRingbackGain = gain
+    activeOutgoingRingbackSources.add(src)
+    activeOutgoingRingbackGains.add(gain)
     return true
   } catch {
     return false
@@ -1312,7 +1391,9 @@ export function startOutgoingCallerRingbackTone(): void {
       if (!isOutgoingRingbackActive) return
       if (
         ev?.target instanceof Element &&
-        ev.target.closest("[data-connectln-call-action='hangup'], [data-connectln-call-action='decline']")
+        ev.target.closest(
+          "[data-connectln-call-action='hangup'], [data-connectln-call-action='decline'], [data-connectln-call-action='leave'], [data-connectln-call-action='close'], [data-connectln-call-action='cancel'], [data-testid='close-call-modal-top-btn'], [data-testid='close-voicemail-panel-btn'], [data-testid='huddle-end-or-leave-voicemail-btn']"
+        )
       ) {
         return
       }
@@ -1349,10 +1430,72 @@ export function stopOutgoingCallerRingbackTone(): void {
   if (outgoingRingbackAudio) {
     try {
       outgoingRingbackAudio.muted = true
+      outgoingRingbackAudio.volume = 0
       outgoingRingbackAudio.pause()
       outgoingRingbackAudio.currentTime = 0
     } catch {}
   }
+  if (typeof document !== "undefined") {
+    try {
+      document.querySelectorAll('audio[data-connectln-ringback="true"]').forEach((el) => {
+        if (el instanceof HTMLAudioElement) {
+          el.muted = true
+          el.volume = 0
+          el.pause()
+          el.currentTime = 0
+        }
+      })
+    } catch {}
+  }
+}
+
+/**
+ * Master silence switch: immediately kills ALL outgoing ringback tones, incoming ringtones,
+ * ringtone previews, title flashes, vibration, and floating call popups, and optionally
+ * broadcasts stop-all to every other open ConnectLn tab.
+ */
+export function stopAllConnectLnCallTones(
+  broadcastToOtherTabs = true,
+  callId?: string
+): void {
+  stopOutgoingCallerRingbackTone()
+  stopLoudPhoneRingtoneLocalOnly()
+  stopPreviewConnectLnRingtone()
+  stopTitleCallFlash()
+  dismissFloatingCallPopups()
+  if (broadcastToOtherTabs) {
+    broadcastStopRingtoneAcrossTabs(callId, true)
+  }
+}
+
+export function getConnectLnRingAudioState(): {
+  isOutgoingRingbackActive: boolean
+  isIncomingRingtoneActive: boolean
+  outgoingWebAudioSourcesCount: number
+  incomingWebAudioSourcesCount: number
+  outgoingHtmlPlaying: boolean
+  incomingHtmlPlaying: boolean
+  outgoingWatchdogActive: boolean
+  incomingWatchdogActive: boolean
+} {
+  return {
+    isOutgoingRingbackActive,
+    isIncomingRingtoneActive,
+    outgoingWebAudioSourcesCount: activeOutgoingRingbackSources.size,
+    incomingWebAudioSourcesCount: activeRingSources.size,
+    outgoingHtmlPlaying: Boolean(
+      outgoingRingbackAudio && !outgoingRingbackAudio.paused && !outgoingRingbackAudio.muted
+    ),
+    incomingHtmlPlaying: Boolean(
+      fallbackWavRingAudio && !fallbackWavRingAudio.paused && !fallbackWavRingAudio.muted
+    ),
+    outgoingWatchdogActive: Boolean(outgoingRingbackWatchdogTimer),
+    incomingWatchdogActive: Boolean(incomingRingWatchdogTimer),
+  }
+}
+
+if (typeof window !== "undefined") {
+  ;(window as any).__connectlnGetRingAudioState = getConnectLnRingAudioState
 }
 
 export function startTitleCallFlash(callerName: string): void {

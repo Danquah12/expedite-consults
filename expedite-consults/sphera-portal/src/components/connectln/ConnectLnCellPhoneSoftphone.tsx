@@ -21,7 +21,10 @@ import {
   formatInternationalPhonePretty,
   buildGlobalE164Phone,
 } from "@/lib/connectin-international-phones"
-import { startOutgoingCallerRingbackTone } from "@/lib/connectin-background-ring"
+import {
+  startOutgoingCallerRingbackTone,
+  stopOutgoingCallerRingbackTone,
+} from "@/lib/connectin-background-ring"
 
 const LOCAL_PHONEBOOK_KEY = "connectln_contact_phonebook_v1"
 
@@ -121,6 +124,7 @@ export function ConnectLnCellPhoneSoftphoneModal({
       Number((window as any).__connectlnOpenCallModalCount || 0) + 1
     window.dispatchEvent(new Event("connectln_call_modal_change"))
     return () => {
+      stopOutgoingCallerRingbackTone()
       ;(window as any).__connectlnOpenCallModalCount = Math.max(
         0,
         Number((window as any).__connectlnOpenCallModalCount || 1) - 1
@@ -131,6 +135,7 @@ export function ConnectLnCellPhoneSoftphoneModal({
 
   useEffect(() => {
     if (!open) {
+      stopOutgoingCallerRingbackTone()
       setStatusNote("")
       return
     }
@@ -254,7 +259,12 @@ export function ConnectLnCellPhoneSoftphoneModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            data-connectln-call-action="hangup"
+            onPointerDown={() => stopOutgoingCallerRingbackTone()}
+            onClick={() => {
+              stopOutgoingCallerRingbackTone()
+              onClose()
+            }}
             className="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
             title="Close"
           >

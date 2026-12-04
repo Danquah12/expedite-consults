@@ -1727,6 +1727,19 @@ async function endEntireCallRoom(params: {
     userIdsToDelete.add(body.user_id.trim())
   }
 
+  const emailsToSilence: Array<string | undefined> = [
+    existing.target_recipient_email,
+    typeof body.target_recipient_email === "string" ? body.target_recipient_email : undefined,
+    ...(existing.invited_roster || []).map((m) => m.email),
+    ...(Array.isArray(body.invited_emails) ? body.invited_emails : []),
+  ]
+  const namesToSilence: Array<string | undefined> = [
+    existing.target_recipient_name,
+    typeof body.target_recipient_name === "string" ? body.target_recipient_name : undefined,
+    ...(existing.invited_roster || []).map((m) => m.name),
+    ...(Array.isArray(body.invited_names) ? body.invited_names : []),
+  ]
+
   const cloudOps: Promise<any>[] = [
     upsertTwilioSyncItem(
       "firebase-kv",
@@ -1752,6 +1765,8 @@ async function endEntireCallRoom(params: {
       targetName:
         existing.target_recipient_name ||
         (typeof body.target_recipient_name === "string" ? body.target_recipient_name : undefined),
+      targetEmails: emailsToSilence,
+      targetNames: namesToSilence,
     }).catch(() => {}),
     pushCloudSharedStage(callId, null, true).catch(() => {}),
   ]

@@ -47,6 +47,7 @@ import {
   setCallMediaSilenceActive,
   startOutgoingCallerRingbackTone,
   stopOutgoingCallerRingbackTone,
+  stopAllConnectLnCallTones,
 } from "@/lib/connectin-background-ring"
 import {
   isPlaceholderCallAvatar,
@@ -1787,7 +1788,7 @@ export function VibeVideoCallStudio({
 
   // Cleanup hardware tracks, WebRTC PeerConnections, and fallback audio playback
   const releaseAllMediaDevices = useCallback(() => {
-    stopOutgoingCallerRingbackTone()
+    stopAllConnectLnCallTones(false)
     if (fallbackSelfViewAnimRef.current) {
       cancelAnimationFrame(fallbackSelfViewAnimRef.current)
       fallbackSelfViewAnimRef.current = null
@@ -4944,12 +4945,12 @@ export function VibeVideoCallStudio({
   }
 
   const handleEndCall = () => {
+    isCallEndedRef.current = true
+    stopAllConnectLnCallTones(true, callId)
     if (notetaker.notetakerActive || notetaker.transcriptEntries.length > 0) {
       void notetaker.saveRecapToCloud()
     }
     notetaker.setNotetakerActive(false)
-    isCallEndedRef.current = true
-    stopOutgoingCallerRingbackTone()
     activeDataConnsRef.current.forEach((conn) => {
       if (conn?.open) {
         try {

@@ -36,6 +36,7 @@ import {
   startLoudPhoneRingtone,
   stopLoudPhoneRingtone,
   stopOutgoingCallerRingbackTone,
+  stopAllConnectLnCallTones,
   startTitleCallFlash,
   stopTitleCallFlash,
   triggerSystemIncomingCallAlert,
@@ -293,9 +294,7 @@ export function ConnectLnIncomingCallBanner({
     }
     markConnectLnCallHandled(cleanId)
     setCallMediaSilenceActive(false, "incoming-call-banner")
-    stopLoudPhoneRingtone()
-    stopTitleCallFlash()
-    dismissFloatingCallPopups()
+    stopAllConnectLnCallTones(true, cleanId)
     setIncomingCall((prev) => (prev && prev.id === cleanId ? null : prev))
     if (notifyServer) {
       let localPeerId = "declined_recipient"
@@ -549,7 +548,7 @@ export function ConnectLnIncomingCallBanner({
             markConnectLnCallHandled(p.callId)
             return
           }
-          realtimeRingRef.current = { call: callObj, untilMs: Date.now() + 45000 }
+          realtimeRingRef.current = { call: callObj, untilMs: Date.now() + 8000 }
           consecutiveEmptyPollsRef.current = 0
           activeIncomingCallIdRef.current = callObj.id
           triggerImmediateIncomingCallRinging(callObj)
@@ -798,12 +797,13 @@ export function ConnectLnIncomingCallBanner({
               !isConnectLnCallHandled(c.id) &&
               !shouldSilenceIncomingCall(c).silence
           ) || null
-        // A pushed/real-time pre-ring covers the startup window (<8s) before server poll sees the call.
-        // Clear when ended, declined, handled, or startup window expires.
+        // A pushed/real-time pre-ring covers ONLY the short startup window (<8s) before server poll first sees the call.
+        // Once seen by server poll (or once ended/declined/handled/expired), never keep ringing a cancelled call.
         const rt = realtimeRingRef.current
         if (!active && rt) {
           const rtId = rt.call.id
           if (
+            seenInServerPollRef.current.has(rtId) ||
             declinedIdsRef.current.has(rtId) ||
             isConnectLnCallHandled(rtId) ||
             endedIds.includes(rtId) ||
@@ -820,23 +820,48 @@ export function ConnectLnIncomingCallBanner({
           triggerImmediateIncomingCallRinging(active)
         } else {
           const curId = activeIncomingCallIdRef.current
-          const explicitlyEnded =
+          let explicitlyEnded =
             !curId ||
             endedIds.includes(curId) ||
             declinedIdsRef.current.has(curId) ||
             isConnectLnCallHandled(curId)
+          if (!explicitlyEnded && curId) {
+            try {
+              const verifyRes = await fetch(
+                `/api/v1/calls?call_id=${encodeURIComponent(curId)}`,
+                { cache: "no-store" }
+              )
+              if (verifyRes.ok) {
+                const verifyData = await verifyRes.json()
+                const vCall = verifyData?.call
+                const vEnded: string[] = Array.isArray(verifyData?.ended_call_ids)
+                  ? verifyData.ended_call_ids
+                  : []
+                if (
+                  !vCall ||
+                  vCall.state === "ENDED" ||
+                  vEnded.includes(curId)
+                ) {
+                  explicitlyEnded = true
+                  declinedIdsRef.current.add(curId)
+                  markConnectLnCallHandled(curId)
+                  if (realtimeRingRef.current?.call.id === curId) {
+                    realtimeRingRef.current = null
+                  }
+                }
+              }
+            } catch {}
+          }
           if (!explicitlyEnded) {
             consecutiveEmptyPollsRef.current += 1
-            if (consecutiveEmptyPollsRef.current < 3) {
+            if (consecutiveEmptyPollsRef.current < 2) {
               return
             }
           }
           consecutiveEmptyPollsRef.current = 0
           activeIncomingCallIdRef.current = ""
           setCallMediaSilenceActive(false, "incoming-call-banner")
-          stopLoudPhoneRingtone()
-          stopTitleCallFlash()
-          dismissFloatingCallPopups()
+          stopAllConnectLnCallTones(true, curId || undefined)
         }
         setIncomingCall((prev) => {
           if (!active) return null
@@ -905,7 +930,7 @@ export function ConnectLnIncomingCallBanner({
               markConnectLnCallHandled(call.id)
               return
             }
-            realtimeRingRef.current = { call, untilMs: Date.now() + 45000 }
+            realtimeRingRef.current = { call, untilMs: Date.now() + 8000 }
             consecutiveEmptyPollsRef.current = 0
             activeIncomingCallIdRef.current = call.id
             triggerImmediateIncomingCallRinging(call)
@@ -938,9 +963,7 @@ export function ConnectLnIncomingCallBanner({
             if (realtimeRingRef.current?.call.id === d?.callId) realtimeRingRef.current = null
             setIncomingCall((prev) => (prev && prev.id === d?.callId ? null : prev))
             setCallMediaSilenceActive(false, "incoming-call-banner")
-            stopLoudPhoneRingtone()
-            stopTitleCallFlash()
-            dismissFloatingCallPopups()
+            stopAllConnectLnCallTones(true, d?.callId ? String(d.callId) : undefined)
             void checkIncoming()
           })
           ch.bind("call-answered", (d: any) => {
@@ -1028,6 +1051,7 @@ export function ConnectLnIncomingCallBanner({
           const endedId = String(d.callId)
           declinedIdsRef.current.add(endedId)
           markConnectLnCallHandled(endedId)
+          stopAllConnectLnCallTones(true, endedId)
           if (typeof window !== "undefined") {
             window.dispatchEvent(
               new CustomEvent("connectln-call-ended", { detail: { callId: endedId } })
@@ -1049,7 +1073,7 @@ export function ConnectLnIncomingCallBanner({
   useEffect(() => {
     if (!incomingCall || hasOpenModal) {
       setCallMediaSilenceActive(false, "incoming-call-banner")
-      stopLoudPhoneRingtone()
+      stopLoudPhoneRingtone(true)
       stopTitleCallFlash()
       dismissFloatingCallPopups()
       return
@@ -1057,6 +1081,54 @@ export function ConnectLnIncomingCallBanner({
 
     triggerImmediateIncomingCallRinging(incomingCall)
   }, [incomingCall?.id, incomingCall?.initiator_avatar, incomingCall?.participants?.[0]?.avatar, hasOpenModal])
+
+  // Fast 1.5s cancellation watchdog while actively ringing so if caller cancels the call,
+  // recipient's ringtone silences immediately even if Pusher/WebPush is unavailable or delayed.
+  useEffect(() => {
+    const activeId = incomingCall?.id
+    if (!activeId || hasOpenModal || isAlreadyInCallStudio) return
+    let cancelled = false
+    const checkStillActive = async () => {
+      if (cancelled) return
+      try {
+        const res = await fetch(
+          `/api/v1/calls?call_id=${encodeURIComponent(activeId)}`,
+          { cache: "no-store" }
+        )
+        if (!res.ok || cancelled) return
+        const data = await res.json()
+        const callObj = data?.call
+        const endedList: string[] = Array.isArray(data?.ended_call_ids)
+          ? data.ended_call_ids
+          : []
+        const isCancelledOrEnded =
+          endedList.includes(activeId) ||
+          callObj?.state === "ENDED" ||
+          (!callObj && seenInServerPollRef.current.has(activeId))
+        if (isCancelledOrEnded) {
+          declinedIdsRef.current.add(activeId)
+          markConnectLnCallHandled(activeId)
+          if (realtimeRingRef.current?.call.id === activeId) {
+            realtimeRingRef.current = null
+          }
+          if (activeIncomingCallIdRef.current === activeId) {
+            activeIncomingCallIdRef.current = ""
+            consecutiveEmptyPollsRef.current = 0
+          }
+          setCallMediaSilenceActive(false, "incoming-call-banner")
+          stopAllConnectLnCallTones(true, activeId)
+          setIncomingCall((prev) => (prev && prev.id === activeId ? null : prev))
+        }
+      } catch {}
+    }
+    const timer = window.setInterval(() => {
+      void checkStillActive()
+    }, 1500)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [incomingCall?.id, hasOpenModal, isAlreadyInCallStudio])
 
   useEffect(() => {
     return () => {

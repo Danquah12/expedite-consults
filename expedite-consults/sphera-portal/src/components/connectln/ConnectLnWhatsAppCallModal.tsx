@@ -77,6 +77,7 @@ import {
   resumeOutgoingCallerRingbackIfActive,
   stopOutgoingCallerRingbackTone,
   stopLoudPhoneRingtone,
+  stopAllConnectLnCallTones,
   stopTitleCallFlash,
   dismissFloatingCallPopups,
   broadcastStopRingtoneAcrossTabs,
@@ -1473,6 +1474,8 @@ export function ConnectLnWhatsAppCallModal({
   const isLocalScreenSharingRef = useRef<boolean>(false)
   const isVideoOnRef = useRef<boolean>(initialMode === "video")
   const hasLocalVideoTrackRef = useRef<boolean>(false)
+  const hasHungUpRef = useRef<boolean>(false)
+  const ringbackResumeTimeoutRef = useRef<number | null>(null)
   const isMicMutedRef = useRef<boolean>(false)
   const remoteStreamsMapRef = useRef<Record<string, MediaStream>>({})
   const hasAnyWebRtcStreamRef = useRef<boolean>(false)
@@ -1909,9 +1912,14 @@ export function ConnectLnWhatsAppCallModal({
 
   const stopAllMedia = useCallback(() => {
     isCallOpenRef.current = false
+    hasHungUpRef.current = true
+    isWaitingForAnswerRef.current = false
     mediaAcquireSeqRef.current += 1
-    stopPreviewConnectLnRingtone()
-    stopOutgoingCallerRingbackTone()
+    if (ringbackResumeTimeoutRef.current !== null) {
+      window.clearTimeout(ringbackResumeTimeoutRef.current)
+      ringbackResumeTimeoutRef.current = null
+    }
+    stopAllConnectLnCallTones(false)
     if (meetingRecorderRef.current && meetingRecorderRef.current.state !== "inactive") {
       try {
         meetingRecorderRef.current.stop()
@@ -2568,10 +2576,14 @@ export function ConnectLnWhatsAppCallModal({
           dialPeerNowRef.current?.(pid, true)
         }
       })
-      if (isWaitingForAnswerRef.current) {
+      if (isCallOpenRef.current && !hasHungUpRef.current && isWaitingForAnswerRef.current) {
         resumeOutgoingCallerRingbackIfActive()
-        window.setTimeout(() => {
-          if (isWaitingForAnswerRef.current) {
+        if (ringbackResumeTimeoutRef.current !== null) {
+          window.clearTimeout(ringbackResumeTimeoutRef.current)
+        }
+        ringbackResumeTimeoutRef.current = window.setTimeout(() => {
+          ringbackResumeTimeoutRef.current = null
+          if (isCallOpenRef.current && !hasHungUpRef.current && isWaitingForAnswerRef.current) {
             resumeOutgoingCallerRingbackIfActive()
           }
         }, 350)
@@ -2989,6 +3001,7 @@ export function ConnectLnWhatsAppCallModal({
 
     let cancelled = false
     isCallOpenRef.current = true
+    hasHungUpRef.current = false
     markConnectLnCallHandled(callId)
     stopLoudPhoneRingtone(Boolean(isIncomingAnswer))
     stopTitleCallFlash()
@@ -3086,6 +3099,30 @@ export function ConnectLnWhatsAppCallModal({
           } catch {}
         }
       })
+      const allInvitedPhones = Array.from(
+        new Set(
+          [
+            ...cellLegsRef.current.map((l) => l.phone),
+            ...(initialGroupInvitees || []).map((i) => i.phone),
+          ].filter(Boolean)
+        )
+      )
+      const allInvitedEmails = Array.from(
+        new Set(
+          [
+            ...cellLegsRef.current.map((l) => l.email),
+            ...(initialGroupInvitees || []).map((i) => i.email),
+          ].filter(Boolean)
+        )
+      )
+      const allInvitedNames = Array.from(
+        new Set(
+          [
+            ...cellLegsRef.current.map((l) => l.name),
+            ...(initialGroupInvitees || []).map((i) => i.name),
+          ].filter(Boolean)
+        )
+      )
       fetch("/api/v1/calls", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -3102,6 +3139,9 @@ export function ConnectLnWhatsAppCallModal({
                 target_recipient_phone: recipientPhoneRef.current || undefined,
                 target_recipient_email: targetEmailRef.current || undefined,
                 target_recipient_name: recipientNameRef.current || undefined,
+                invited_phones: allInvitedPhones,
+                invited_emails: allInvitedEmails,
+                invited_names: allInvitedNames,
               }
             : {
                 action: "leave",
@@ -3112,6 +3152,7 @@ export function ConnectLnWhatsAppCallModal({
               }
         ),
       }).catch(() => {})
+      stopAllConnectLnCallTones(true, callId)
       stopAllMedia()
     }
     window.addEventListener("connectln-call-ended", onGlobalCallEnded as EventListener)
@@ -4369,6 +4410,7 @@ export function ConnectLnWhatsAppCallModal({
   // Play standard telephone ringback tone ONLY on the caller's side while dialing until answered or 45s standby limit
   const isWaitingForAnswer =
     open &&
+    !hasHungUpRef.current &&
     !isIncomingAnswer &&
     callStatus !== "connected" &&
     callStatus !== "ended" &&
@@ -4376,7 +4418,7 @@ export function ConnectLnWhatsAppCallModal({
     !hasAnyWebRtcStream
   isWaitingForAnswerRef.current = Boolean(isWaitingForAnswer)
   useEffect(() => {
-    if (!isWaitingForAnswer || typeof window === "undefined") {
+    if (!isWaitingForAnswer || hasHungUpRef.current || typeof window === "undefined") {
       stopOutgoingCallerRingbackTone()
       return
     }
@@ -4387,17 +4429,48 @@ export function ConnectLnWhatsAppCallModal({
   }, [isWaitingForAnswer])
 
   const handleHangup = (forceEndForAll = false) => {
+    hasHungUpRef.current = true
+    isCallOpenRef.current = false
+    isWaitingForAnswerRef.current = false
+    setCallStatus("ended")
+    stopAllConnectLnCallTones(true, callId)
     if (notetaker.notetakerActive || notetaker.transcriptEntries.length > 0) {
       void notetaker.saveRecapToCloud()
     }
     notetaker.setNotetakerActive(false)
-    isWaitingForAnswerRef.current = false
-    stopOutgoingCallerRingbackTone()
     markConnectLnCallHandled(callId)
     const myPhone = getMyLinkedConnectLnPhone()
     const hostEndsAll = !isIncomingAnswer
     const shouldEndForAll =
       forceEndForAll || hostEndsAll || remoteWebRtcPeersRef.current.length <= 1
+
+    const allInvitedPhones = Array.from(
+      new Set(
+        [
+          ...cellLegs.map((l) => l.phone),
+          ...cellLegsRef.current.map((l) => l.phone),
+          ...(initialGroupInvitees || []).map((i) => i.phone),
+        ].filter(Boolean)
+      )
+    )
+    const allInvitedEmails = Array.from(
+      new Set(
+        [
+          ...cellLegs.map((l) => l.email),
+          ...cellLegsRef.current.map((l) => l.email),
+          ...(initialGroupInvitees || []).map((i) => i.email),
+        ].filter(Boolean)
+      )
+    )
+    const allInvitedNames = Array.from(
+      new Set(
+        [
+          ...cellLegs.map((l) => l.name),
+          ...cellLegsRef.current.map((l) => l.name),
+          ...(initialGroupInvitees || []).map((i) => i.name),
+        ].filter(Boolean)
+      )
+    )
 
     activeDataConnsRef.current.forEach((conn) => {
       if (conn?.open) {
@@ -4427,7 +4500,9 @@ export function ConnectLnWhatsAppCallModal({
               target_recipient_phone: recipientPhoneRef.current || recipientPhone || undefined,
               target_recipient_email: targetEmailRef.current || targetEmail || undefined,
               target_recipient_name: recipientNameRef.current || recipientName || undefined,
-              invited_phones: cellLegs.map((l) => l.phone).filter(Boolean),
+              invited_phones: allInvitedPhones,
+              invited_emails: allInvitedEmails,
+              invited_names: allInvitedNames,
             }
           : {
               action: "leave",
@@ -4443,8 +4518,11 @@ export function ConnectLnWhatsAppCallModal({
   }
 
   const handleLeaveOnly = () => {
+    hasHungUpRef.current = true
+    isCallOpenRef.current = false
     isWaitingForAnswerRef.current = false
-    stopOutgoingCallerRingbackTone()
+    setCallStatus("ended")
+    stopAllConnectLnCallTones(true, callId)
     markConnectLnCallHandled(callId)
     const myPhone = getMyLinkedConnectLnPhone()
     activeDataConnsRef.current.forEach((conn) => {
@@ -6821,6 +6899,12 @@ export function ConnectLnWhatsAppCallModal({
 
           <button
             type="button"
+            data-connectln-call-action="hangup"
+            onPointerDown={() => {
+              hasHungUpRef.current = true
+              isWaitingForAnswerRef.current = false
+              stopAllConnectLnCallTones(true, callId)
+            }}
             onClick={() => handleHangup(false)}
             className="h-9 w-9 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 flex items-center justify-center text-white cursor-pointer"
             title={totalRemoteCount >= 2 ? "Leave Group Call" : "Close Call"}
@@ -7382,6 +7466,12 @@ export function ConnectLnWhatsAppCallModal({
                   <>
                     <button
                       type="button"
+                      data-connectln-call-action="hangup"
+                      onPointerDown={() => {
+                        hasHungUpRef.current = true
+                        isWaitingForAnswerRef.current = false
+                        stopAllConnectLnCallTones(true, callId)
+                      }}
                       onClick={() => handleHangup(true)}
                       style={{ color: "#FFFFFF" }}
                       className="rounded-xl bg-rose-700 hover:bg-rose-600 px-3 py-1.5 text-xs font-extrabold cursor-pointer shrink-0 flex items-center gap-1"
@@ -7391,6 +7481,12 @@ export function ConnectLnWhatsAppCallModal({
                     </button>
                     <button
                       type="button"
+                      data-connectln-call-action="leave"
+                      onPointerDown={() => {
+                        hasHungUpRef.current = true
+                        isWaitingForAnswerRef.current = false
+                        stopAllConnectLnCallTones(true, callId)
+                      }}
                       onClick={handleLeaveOnly}
                       style={{ color: "#FFFFFF" }}
                       className="rounded-xl bg-slate-700 hover:bg-slate-600 px-3 py-1.5 text-xs font-extrabold cursor-pointer shrink-0"
@@ -8194,6 +8290,11 @@ export function ConnectLnWhatsAppCallModal({
           <button
             type="button"
             data-connectln-call-action="hangup"
+            onPointerDown={() => {
+              hasHungUpRef.current = true
+              isWaitingForAnswerRef.current = false
+              stopAllConnectLnCallTones(true, callId)
+            }}
             onClick={() => handleHangup(false)}
             style={{ color: "#FFFFFF" }}
             className="h-10 w-12 shrink-0 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center shadow-lg cursor-pointer transition-transform active:scale-95"

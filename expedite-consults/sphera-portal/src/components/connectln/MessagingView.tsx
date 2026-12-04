@@ -69,6 +69,7 @@ import {
     startOutgoingCallerRingbackTone,
     resumeOutgoingCallerRingbackIfActive,
     stopOutgoingCallerRingbackTone,
+    stopAllConnectLnCallTones,
 } from '@/lib/connectin-background-ring';
 import {
     PresencePickerPill,
@@ -1388,9 +1389,11 @@ export function MessagingView({
     }, [resumeCallSession, onConsumeResumeCall]);
 
     // Start/stop initial media when call modal opens or closes (zero 1s parent state re-renders!)
+    const [showUnansweredVoicemailPanel, setShowUnansweredVoicemailPanel] = useState(false);
     const isCallModalOpen = Boolean(activeCallMode);
     const waitingForHuddleRemote =
         isCallModalOpen &&
+        !showUnansweredVoicemailPanel &&
         remoteHuddleParticipants.length === 0 &&
         Object.keys(huddleRemoteStreams).length === 0;
     const waitingForHuddleRemoteRef = useRef<boolean>(false);
@@ -1418,6 +1421,7 @@ export function MessagingView({
 
     useEffect(() => {
         if (!isCallModalOpen || !activeCallMode) {
+            stopAllConnectLnCallTones(false);
             setIsScreenSharing(false);
             setShowHuddleBgPicker(false);
             setHasLocalStream(false);
@@ -1432,14 +1436,17 @@ export function MessagingView({
             return;
         }
 
+        let cancelled = false;
+        let resumeTimerId: number | null = null;
         callStartMsRef.current = Date.now();
         isHandingOffToStudioRef.current = false;
         isFirstHuddleHeartbeatRef.current = true;
         void startCallMedia(activeCallMode).finally(() => {
-            if (waitingForHuddleRemoteRef.current) {
+            if (!cancelled && waitingForHuddleRemoteRef.current) {
                 resumeOutgoingCallerRingbackIfActive();
-                window.setTimeout(() => {
-                    if (waitingForHuddleRemoteRef.current) {
+                resumeTimerId = window.setTimeout(() => {
+                    resumeTimerId = null;
+                    if (!cancelled && waitingForHuddleRemoteRef.current) {
                         resumeOutgoingCallerRingbackIfActive();
                     }
                 }, 350);
@@ -1447,6 +1454,12 @@ export function MessagingView({
         });
 
         return () => {
+            cancelled = true;
+            if (resumeTimerId !== null) {
+                window.clearTimeout(resumeTimerId);
+                resumeTimerId = null;
+            }
+            stopAllConnectLnCallTones(false);
             stopCurrentCallMedia();
         };
     }, [isCallModalOpen]);
@@ -1608,7 +1621,6 @@ export function MessagingView({
         }
     };
 
-    const [showUnansweredVoicemailPanel, setShowUnansweredVoicemailPanel] = useState(false);
     const [unansweredVmRecording, setUnansweredVmRecording] = useState(false);
     const [unansweredVmSec, setUnansweredVmSec] = useState(0);
     const [unansweredVmAudioDataUrl, setUnansweredVmAudioDataUrl] = useState('');
@@ -7978,8 +7990,14 @@ export function MessagingView({
 
                                 <button
                                     type="button"
+                                    data-connectln-call-action="hangup"
                                     data-testid="close-call-modal-top-btn"
+                                    onPointerDown={() => {
+                                        waitingForHuddleRemoteRef.current = false;
+                                        stopAllConnectLnCallTones(true, activeThread?.id);
+                                    }}
                                     onClick={() => {
+                                        waitingForHuddleRemoteRef.current = false;
                                         if (unansweredVmSessionRef.current) {
                                             try {
                                                 unansweredVmSessionRef.current.cancel();
@@ -7992,10 +8010,23 @@ export function MessagingView({
                                         }
                                         setUnansweredVmRecording(false);
                                         setShowUnansweredVoicemailPanel(false);
-                                        stopOutgoingCallerRingbackTone();
+                                        stopAllConnectLnCallTones(true, activeThread?.id);
                                         setCallMediaSilenceActive(false, 'messaging-huddle-call');
                                         stopCurrentCallMedia();
                                         setActiveCallMode(null);
+                                        if (activeThread?.id) {
+                                            fetch('/api/v1/calls', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                keepalive: true,
+                                                body: JSON.stringify({
+                                                    action: 'end',
+                                                    call_id: activeThread.id,
+                                                    user_id: huddleLocalPeerId,
+                                                    end_for_all: true,
+                                                }),
+                                            }).catch(() => {});
+                                        }
                                     }}
                                     className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-black text-white cursor-pointer flex items-center gap-1 shadow-sm"
                                     title="Close Call Window"
@@ -8487,8 +8518,14 @@ export function MessagingView({
                                         </button>
                                         <button
                                             type="button"
+                                            data-connectln-call-action="hangup"
                                             data-testid="close-voicemail-panel-btn"
+                                            onPointerDown={() => {
+                                                waitingForHuddleRemoteRef.current = false;
+                                                stopAllConnectLnCallTones(true, activeThread?.id);
+                                            }}
                                             onClick={() => {
+                                                waitingForHuddleRemoteRef.current = false;
                                                 if (unansweredVmSessionRef.current) {
                                                     try {
                                                         unansweredVmSessionRef.current.cancel();
@@ -8501,10 +8538,23 @@ export function MessagingView({
                                                 }
                                                 setUnansweredVmRecording(false);
                                                 setShowUnansweredVoicemailPanel(false);
-                                                stopOutgoingCallerRingbackTone();
+                                                stopAllConnectLnCallTones(true, activeThread?.id);
                                                 setCallMediaSilenceActive(false, 'messaging-huddle-call');
                                                 stopCurrentCallMedia();
                                                 setActiveCallMode(null);
+                                                if (activeThread?.id) {
+                                                    fetch('/api/v1/calls', {
+                                                        method: 'POST',
+                                                        headers: { 'Content-Type': 'application/json' },
+                                                        keepalive: true,
+                                                        body: JSON.stringify({
+                                                            action: 'end',
+                                                            call_id: activeThread.id,
+                                                            user_id: huddleLocalPeerId,
+                                                            end_for_all: true,
+                                                        }),
+                                                    }).catch(() => {});
+                                                }
                                             }}
                                             className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-black text-white cursor-pointer flex items-center gap-1"
                                             title="Close Voicemail & Call Window"
@@ -8846,7 +8896,12 @@ export function MessagingView({
 
                             <button
                                 type="button"
+                                data-connectln-call-action="hangup"
                                 data-testid="huddle-end-or-leave-voicemail-btn"
+                                onPointerDown={() => {
+                                    waitingForHuddleRemoteRef.current = false;
+                                    stopAllConnectLnCallTones(true, activeThread?.id);
+                                }}
                                 onClick={handleEndCallAndLog}
                                 className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-black cursor-pointer flex items-center gap-1.5"
                                 style={{ color: '#FFFFFF', border: '1px solid rgba(251, 113, 133, 0.5)' }}

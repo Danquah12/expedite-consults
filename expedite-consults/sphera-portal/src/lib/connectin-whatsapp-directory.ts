@@ -917,6 +917,8 @@ export async function sendCallEndedWebPush(params: {
   phones?: Array<string | undefined>
   targetEmail?: string
   targetName?: string
+  targetEmails?: Array<string | undefined>
+  targetNames?: Array<string | undefined>
 }): Promise<void> {
   const cleanCallId = String(params.callId || "").trim()
   if (!cleanCallId) return
@@ -933,20 +935,34 @@ export async function sendCallEndedWebPush(params: {
     }
   }
 
-  const targetEmail = (params.targetEmail || "").trim().toLowerCase()
-  const targetNameLower = (params.targetName || "").trim().toLowerCase()
+  const targetEmailsSet = new Set<string>()
+  if (params.targetEmail && params.targetEmail.trim()) {
+    targetEmailsSet.add(params.targetEmail.trim().toLowerCase())
+  }
+  for (const em of params.targetEmails || []) {
+    if (em && em.trim()) targetEmailsSet.add(em.trim().toLowerCase())
+  }
+  const targetNamesSet = new Set<string>()
+  if (params.targetName && params.targetName.trim()) {
+    targetNamesSet.add(params.targetName.trim().toLowerCase())
+  }
+  for (const nm of params.targetNames || []) {
+    if (nm && nm.trim()) targetNamesSet.add(nm.trim().toLowerCase())
+  }
+
   for (const m of cache.values()) {
     const emailMatches = Boolean(
-      (targetEmail && m.email && isSamePhoneOwnerEmail(m.email, targetEmail)) ||
+      (m.email &&
+        Array.from(targetEmailsSet).some((te) => isSamePhoneOwnerEmail(m.email!, te))) ||
         Array.from(matchedMembersMap.values()).some(
           (seed) => seed.email && m.email && isSamePhoneOwnerEmail(m.email, seed.email)
         )
     )
     const nameMatches = Boolean(
-      targetNameLower &&
+      targetNamesSet.size > 0 &&
         m.name &&
         !looksLikePhoneNumber(m.name) &&
-        m.name.trim().toLowerCase() === targetNameLower
+        targetNamesSet.has(m.name.trim().toLowerCase())
     )
     if (rawPhonesSet.has(m.phone) || emailMatches || nameMatches) {
       matchedMembersMap.set(m.phone, m)

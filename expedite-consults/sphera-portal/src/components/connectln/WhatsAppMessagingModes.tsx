@@ -25,6 +25,7 @@ import {
     getCustomDeviceRingtoneName,
     previewConnectLnRingtone,
     startOutgoingCallerRingbackTone,
+    stopAllConnectLnCallTones,
 } from '@/lib/connectin-background-ring';
 import {
     parseSocialVideoUrl,
@@ -6494,7 +6495,10 @@ export function WhatsAppModeWorkspace({
                         <ConnectLnWhatsAppCallModal
                             key={activeWhatsAppCall.callId}
                             open={true}
-                            onClose={() => setActiveWhatsAppCall(null)}
+                            onClose={() => {
+                                stopAllConnectLnCallTones(true, activeWhatsAppCall.callId);
+                                setActiveWhatsAppCall(null);
+                            }}
                             initialCallId={activeWhatsAppCall.callId}
                             initialMode={activeWhatsAppCall.mode}
                             targetLabel={activeWhatsAppCall.label}
@@ -6507,6 +6511,7 @@ export function WhatsAppModeWorkspace({
                             initialGroupInvitees={activeWhatsAppCall.groupInvitees}
                             initialGroupConfig={activeWhatsAppCall.groupConfig}
                             onBridgeCarrierFallback={(phoneOrName) => {
+                                stopAllConnectLnCallTones(false, activeWhatsAppCall.callId);
                                 setActiveWhatsAppCall(null);
                                 launchCellPhoneCall(phoneOrName);
                             }}
@@ -6516,7 +6521,10 @@ export function WhatsAppModeWorkspace({
                     {/* Live Carrier Browser-to-Cell-Phone Softphone Console */}
                     <ConnectLnCellPhoneSoftphoneModal
                         open={Boolean(activeSoftphoneTarget)}
-                        onClose={() => setActiveSoftphoneTarget(null)}
+                        onClose={() => {
+                            stopAllConnectLnCallTones(false);
+                            setActiveSoftphoneTarget(null);
+                        }}
                         targetLabel={activeSoftphoneTarget?.label || ''}
                         targetPhone={activeSoftphoneTarget?.phone}
                         targetEmail={activeSoftphoneTarget?.email}

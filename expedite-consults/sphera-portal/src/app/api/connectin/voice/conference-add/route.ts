@@ -233,7 +233,7 @@ export async function POST(req: NextRequest) {
 
       // 1. Atomic single write of ALL invitees (up to 200) into the shared call store (zero Firebase KV race!)
       const first = resolvedList[0]
-      await withTimeout(
+      const upsertBatchRes = await withTimeout(
         fetch(`${origin}/api/v1/calls`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -255,10 +255,30 @@ export async function POST(req: NextRequest) {
             target_recipient_email: first.recipientEmail || undefined,
             invited_roster_updates: rosterPayload,
           }),
-        }).catch(() => null),
+        })
+          .then((r) => r.json())
+          .catch(() => null),
         4500,
         null
       )
+
+      // If caller already cancelled/ended the call while invitees were resolving, NEVER blast Web Push or email rings!
+      if (
+        upsertBatchRes?.event_type === "call.ended" ||
+        upsertBatchRes?.call?.state === "ENDED"
+      ) {
+        return NextResponse.json({
+          ok: true,
+          cancelled: true,
+          internetOnly: true,
+          batch: true,
+          count: 0,
+          callId,
+          conferenceName,
+          callMode,
+          results: [],
+        })
+      }
 
       // 2. Ring ALL invitees in bounded chunks of 20 within a 3.5s total budget so 200-person launches stay fast
       const ringDeadlineMs = Date.now() + 3500
@@ -375,7 +395,7 @@ export async function POST(req: NextRequest) {
     )
 
     // 1. Sync invitee to the shared call store FIRST so polling sees the room before push/Pusher wakes devices
-    await withTimeout(
+    const upsertSingleRes = await withTimeout(
       fetch(`${origin}/api/v1/calls`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -403,10 +423,45 @@ export async function POST(req: NextRequest) {
             updated_at_ms: Date.now(),
           },
         }),
-      }).catch(() => null),
+      })
+        .then((r) => r.json())
+        .catch(() => null),
       4000,
       null
     )
+
+    // Never ring a recipient via Push/Email if the caller already cancelled this call!
+    if (
+      upsertSingleRes?.event_type === "call.ended" ||
+      upsertSingleRes?.call?.state === "ENDED"
+    ) {
+      return NextResponse.json({
+        ok: true,
+        cancelled: true,
+        internetOnly: true,
+        callId,
+        conferenceName,
+        callMode,
+        joinUrl: resolved.joinUrl,
+        isRegisteredOnConnectLn: resolved.effectiveRegistered,
+        pushDeliveredCount: 0,
+        mobilePushDeliveredCount: 0,
+        pushAttemptedCount: 0,
+        emailAlertSent: false,
+        smsAlertSent: false,
+        recipient: {
+          id: resolved.inviteeId,
+          name: resolved.recipientName,
+          phone: resolved.recipientPhone,
+          prettyPhone: resolved.recipientPhone ? formatPrettyPhoneDisplay(resolved.recipientPhone) : "",
+          email: resolved.recipientEmail,
+          avatar: resolved.recipientAvatar,
+        },
+        whatsappShareUrl: resolved.whatsappShareUrl,
+        nativeSmsHref: resolved.nativeSmsHref,
+        nativeTelHref: resolved.nativeTelHref,
+      })
+    }
 
     // 2. Ring recipient's ConnectLn devices via free Web Push & Pusher + Email alert (bounded timeout)
     const [pushRes, ringCellData] = await Promise.all([
