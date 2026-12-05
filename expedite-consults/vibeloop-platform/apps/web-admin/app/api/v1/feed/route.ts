@@ -69,17 +69,27 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-eats-w4-'))
       .sort();
+    const organicWave5Ids = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-org-w5-'))
+      .sort();
     const flagshipCommercialIds = Array.from(
       new Set([
         'vid-kling-prod-01',
+        'vid-org-w5-07',
         'vid-omni-w3-01',
         'vid-eats-w4-01',
+        'vid-org-w5-01',
         'vid-omni-prod-01',
+        'vid-org-w5-05',
         'vid-omni-w3-09',
         'vid-eats-w4-13',
+        'vid-org-w5-09',
         'vid-kling-prod-02',
         'vid-omni-w3-02',
+        'vid-org-w5-14',
         'vid-eats-w4-11',
+        'vid-org-w5-15',
         'vid-omni-prod-02',
         'vid-omni-w3-19',
         'vid-eats-w4-17',
@@ -98,6 +108,7 @@ export async function GET(req: NextRequest) {
         'vid-omni-prod-08',
         'vid-omni-prod-09',
         'vid-omni-prod-10',
+        ...organicWave5Ids,
         ...wave3CommercialIds,
         ...eatsWave4Ids,
         ...wave2CommercialIds,

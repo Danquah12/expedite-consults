@@ -7,6 +7,7 @@ const printfulAdapter = require('./adapters/printful');
 const { getInventoryMap } = require('./_lib/inventory');
 const { getStaticVideoMap, getMergedVideoMap } = require('./_lib/videos');
 const { listUserListings } = require('./_lib/seller-listings');
+const { ORGANIC_MARKET_ITEMS } = require('./_lib/organic-market');
 
 const BASE_URL = 'https://bazaar-standalone.vercel.app';
 const FEED_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -268,7 +269,7 @@ async function getFeedItems() {
 
   const seen = new Set();
   const items = [];
-  for (const raw of [...userListings, ...seasonal, ...vital, ...roots, ...printful]) {
+  for (const raw of [...userListings, ...ORGANIC_MARKET_ITEMS, ...seasonal, ...vital, ...roots, ...printful]) {
     const invRec = (invMap && (invMap.get(String(raw.id || '')) || invMap.get(String(raw.sku || '')))) || null;
     const norm = _normalizeItem(raw, invRec);
     if (!norm || seen.has(norm.id)) continue;
@@ -344,19 +345,23 @@ function _buildMetaCsv(items) {
 function _buildPinterestCsv(items, vidMapInput) {
   const vidMap = vidMapInput || getStaticVideoMap();
   const header = 'id,title,description,link,image_link,price,availability,condition,brand,google_product_category,video_link';
-  const rows = items.map(it => [
-    _csvEsc(it.id),
-    _csvEsc(it.title),
-    _csvEsc(it.description),
-    _csvEsc(_withUtm(it.link, 'pinterest')),
-    _csvEsc(it.image_link),
-    `${it.price} USD`,
-    it.availability === 'in_stock' ? 'in stock' : 'out of stock',
-    it.condition,
-    _csvEsc(it.brand),
-    _csvEsc(it.google_product_category),
-    _csvEsc(vidMap[it.id]?.videoUrl || '')
-  ].join(','));
+  const rows = items.map(it => {
+    const vUrl = String(vidMap[it.id]?.videoUrl || '').trim();
+    const safeVideoUrl = /^https:\/\//i.test(vUrl) ? vUrl : '';
+    return [
+      _csvEsc(it.id),
+      _csvEsc(it.title),
+      _csvEsc(it.description),
+      _csvEsc(_withUtm(it.link, 'pinterest')),
+      _csvEsc(it.image_link),
+      `${it.price} USD`,
+      it.availability === 'in_stock' ? 'in stock' : 'out of stock',
+      it.condition,
+      _csvEsc(it.brand),
+      _csvEsc(it.google_product_category),
+      _csvEsc(safeVideoUrl)
+    ].join(',');
+  });
   return [header, ...rows].join('\n');
 }
 

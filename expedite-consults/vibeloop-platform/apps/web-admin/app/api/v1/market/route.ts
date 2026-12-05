@@ -10,6 +10,9 @@ import {
 import { resolveEffectiveEmailProvider } from '@/lib/email-service';
 import { dispatchServerEmail } from '@/lib/email-smtp-server';
 import { BAZAAR_CATALOG_VIDEOS } from '@/lib/bazaar-catalog-videos';
+import { BAZAAR_DEPT_MARKET_PRODUCTS } from '@/lib/bazaar-dept-catalog';
+import { ORGANIC_MARKET_PRODUCTS } from '@/lib/organic-market-catalog';
+import { WORLD_REGIONAL_MARKET_PRODUCTS } from '@/lib/global-locales';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
@@ -39,6 +42,7 @@ export interface BazaarCompanyEntry {
  */
 const BAZAAR_55_COMPANIES: BazaarCompanyEntry[] = [
   // A. General wholesale and dropshipping suppliers (13)
+  { id: 'GREENLEAF-ORGANIC', name: 'GreenLeaf Organic Market', cat: 'A', catName: 'Certified Organic Grocery, Seafood, Bulk & Apothecary', products: '250+ banned ingredients, 100% certified organic produce, sustainable seafood, small-farm eggs, GOTS cotton & SBO probiotics', url: 'https://bazaar-standalone.vercel.app/?cat=organic', protocols: ['REST API', 'JSON Feed', 'XML/CSV'], priority: 6, priorityReason: 'Certified organic full-storefront sync across VibeLoop & Bazaar', estCatalog: 1200 },
   { id: 'Wholesale2B', name: 'Wholesale2B', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Over 1.5M advertised products, multiple categories', url: 'https://www.wholesale2b.com', protocols: ['REST API', 'XML/CSV', 'Webhooks'], priority: 1, priorityReason: 'Custom platform API, inventory sync, order processing & white-label SaaS', estCatalog: 42500 },
   { id: 'CJdropshipping', name: 'CJdropshipping', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Electronics, clothing, home goods, accessories', url: 'https://cjdropshipping.com', protocols: ['REST API', 'Webhooks'], priority: 2, priorityReason: 'International sourcing and fulfillment automation', estCatalog: 35000 },
   { id: 'Doba', name: 'Doba', cat: 'A', catName: 'General Wholesale & Dropshipping', products: 'Electronics, furniture, fashion, general merchandise', url: 'https://www.doba.com', protocols: ['REST API', 'XML/CSV'], priority: 3, priorityReason: 'Broad curated US & global product selection', estCatalog: 28000 },
@@ -543,18 +547,192 @@ function resolveBazaarCompanyForListing(rawNameOrTitle: string, idxHint = 0): Ba
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl?.searchParams;
   const view = sp?.get('view') || '';
+  if (view === 'my_location') {
+    const safeDecode = (v: string | null) => {
+      const s = String(v || '').trim();
+      if (!s) return '';
+      try { return decodeURIComponent(s); } catch { return s; }
+    };
+    const lat = parseFloat(String(req.headers.get('x-vercel-ip-latitude') || ''));
+    const lng = parseFloat(String(req.headers.get('x-vercel-ip-longitude') || ''));
+    const city = safeDecode(req.headers.get('x-vercel-ip-city'));
+    const region = safeDecode(req.headers.get('x-vercel-ip-country-region'));
+    const country = safeDecode(req.headers.get('x-vercel-ip-country')).toUpperCase();
+    const rawPostal = safeDecode(req.headers.get('x-vercel-ip-postal-code'));
+    const zip = country === 'US' || !country ? rawPostal.replace(/\D+/g, '').slice(0, 5) : rawPostal;
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+    const label = [city, region, zip, country && country !== 'US' ? country : ''].filter(Boolean).join(', ');
+    return NextResponse.json(
+      {
+        ok: true,
+        detected: hasCoords || Boolean(zip || city),
+        lat: hasCoords ? lat : null,
+        lng: hasCoords ? lng : null,
+        city,
+        region,
+        zip,
+        postal: zip,
+        country,
+        distanceUnit: ['US', 'GB'].includes(country) ? 'mi' : (country ? 'km' : 'mi'),
+        label,
+        source: 'vercel_geo'
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, no-store, max-age=0'
+        }
+      }
+    );
+  }
+  if (view === 'delivery_verify') {
+    const sessionId = (sp?.get('session_id') || '').trim();
+    if (!sessionId || !sessionId.startsWith('cs_')) {
+      return NextResponse.json({ ok: false, error: 'Missing or invalid Stripe session_id.' }, { status: 400 });
+    }
+    try {
+      const upstream = await fetch(
+        `https://bazaar-standalone.vercel.app/api/stripe-checkout?action=verify&session_id=${encodeURIComponent(sessionId)}`,
+        { signal: AbortSignal.timeout(15000), cache: 'no-store' }
+      );
+      const data = await upstream.json().catch(() => ({}));
+      return NextResponse.json(data, { status: upstream.status });
+    } catch (err: any) {
+      return NextResponse.json(
+        { ok: false, error: err?.message || 'Unable to verify Stripe payment.' },
+        { status: 502 }
+      );
+    }
+  }
+  if (view === 'delivery_track') {
+    const bookingCode = (sp?.get('bookingCode') || '').trim().toUpperCase();
+    const orderNumber = (sp?.get('orderNumber') || '').trim().toUpperCase();
+    const sessionId = (sp?.get('sessionId') || sp?.get('session_id') || '').trim();
+    const email = (sp?.get('email') || '').trim();
+    const phone = (sp?.get('phone') || '').trim();
+    const name = (sp?.get('name') || '').trim();
+    let qs: URLSearchParams;
+    if (bookingCode) {
+      qs = new URLSearchParams({ action: 'courier_messages', bookingCode });
+    } else if (orderNumber || sessionId) {
+      qs = new URLSearchParams({ action: 'courier_by_order' });
+      if (orderNumber) qs.set('orderNumber', orderNumber);
+      if (sessionId) qs.set('sessionId', sessionId);
+    } else {
+      qs = new URLSearchParams({ action: 'courier_track' });
+      if (email) qs.set('email', email);
+      if (phone) qs.set('phone', phone);
+      if (name) qs.set('name', name);
+    }
+    try {
+      const upstream = await fetch(`https://bazaar-standalone.vercel.app/api/delivery-estimate?${qs.toString()}`, {
+        signal: AbortSignal.timeout(12000),
+        cache: 'no-store',
+      });
+      const data = await upstream.json().catch(() => ({}));
+      return NextResponse.json(data, { status: upstream.status });
+    } catch (err: any) {
+      return NextResponse.json(
+        { ok: false, error: err?.message || 'Unable to fetch delivery status.' },
+        { status: 502 }
+      );
+    }
+  }
+  if (view === 'address_suggest') {
+    const qs = new URLSearchParams({ action: 'address_suggest' });
+    const qVal = (sp?.get('q') || '').trim();
+    if (qVal) qs.set('q', qVal);
+    const ccVal = (sp?.get('country') || req.headers.get('x-vercel-ip-country') || '').trim().toUpperCase();
+    if (ccVal) qs.set('country', ccVal);
+    let latVal = (sp?.get('lat') || '').trim();
+    let lngVal = (sp?.get('lng') || '').trim();
+    if (!latVal || !lngVal) {
+      const hLat = parseFloat(String(req.headers.get('x-vercel-ip-latitude') || ''));
+      const hLng = parseFloat(String(req.headers.get('x-vercel-ip-longitude') || ''));
+      if (Number.isFinite(hLat) && Number.isFinite(hLng) && !(hLat === 0 && hLng === 0)) {
+        latVal = String(hLat);
+        lngVal = String(hLng);
+      }
+    }
+    if (latVal && lngVal) {
+      qs.set('lat', latVal);
+      qs.set('lng', lngVal);
+    }
+    try {
+      const upstream = await fetch(`https://bazaar-standalone.vercel.app/api/order-email?${qs.toString()}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      const data = await upstream.json().catch(() => ({}));
+      return NextResponse.json(data, { status: upstream.status });
+    } catch (err: any) {
+      return NextResponse.json(
+        { ok: false, suggestions: [], error: err?.message || 'Unable to fetch address suggestions.' },
+        { status: 502 }
+      );
+    }
+  }
+  if (view === 'route_steps') {
+    const qs = new URLSearchParams({ action: 'route_steps' });
+    const keys = ['origin', 'originLat', 'originLng', 'destination', 'destName', 'destLat', 'destLng', 'mode', 'country', 'unit'];
+    for (const k of keys) {
+      const val = (sp?.get(k) || '').trim();
+      if (val) qs.set(k, val);
+    }
+    if (!qs.get('origin') && !qs.get('originLat') && !qs.get('originLng')) {
+      const hLat = parseFloat(String(req.headers.get('x-vercel-ip-latitude') || ''));
+      const hLng = parseFloat(String(req.headers.get('x-vercel-ip-longitude') || ''));
+      if (Number.isFinite(hLat) && Number.isFinite(hLng) && !(hLat === 0 && hLng === 0)) {
+        qs.set('originLat', String(hLat));
+        qs.set('originLng', String(hLng));
+        let hCity = '';
+        let hRegion = '';
+        try { hCity = decodeURIComponent(String(req.headers.get('x-vercel-ip-city') || '').trim()); } catch {}
+        try { hRegion = decodeURIComponent(String(req.headers.get('x-vercel-ip-country-region') || '').trim()); } catch {}
+        const hZip = String(req.headers.get('x-vercel-ip-postal-code') || '').trim();
+        const lbl = [hCity, hRegion, hZip].filter(Boolean).join(', ');
+        if (lbl) qs.set('origin', lbl);
+      }
+    }
+    try {
+      const upstream = await fetch(`https://bazaar-standalone.vercel.app/api/order-email?${qs.toString()}`, {
+        signal: AbortSignal.timeout(14000),
+        cache: 'no-store',
+      });
+      const data = await upstream.json().catch(() => ({}));
+      return NextResponse.json(data, {
+        status: upstream.status,
+        headers: { 'Cache-Control': 'private, no-store, max-age=0' },
+      });
+    } catch (err: any) {
+      return NextResponse.json(
+        { ok: false, error: err?.message || 'Unable to compute route steps.' },
+        { status: 502, headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
+      );
+    }
+  }
   if (view === 'eats') {
     const qs = new URLSearchParams({ action: 'eats_catalog' });
     const zip = (sp?.get('zip') || '').trim();
+    const location = (sp?.get('location') || '').trim();
+    const country = (sp?.get('country') || req.headers.get('x-vercel-ip-country') || '').trim().toUpperCase();
+    const lat = (sp?.get('lat') || '').trim();
+    const lng = (sp?.get('lng') || '').trim();
+    const venue = (sp?.get('venue') || '').trim();
     const cuisine = (sp?.get('cuisine') || '').trim();
     const q = (sp?.get('q') || '').trim();
     if (zip) qs.set('zip', zip);
+    if (location) qs.set('location', location);
+    if (country) qs.set('country', country);
+    if (lat && lng) {
+      qs.set('lat', lat);
+      qs.set('lng', lng);
+    }
+    if (venue) qs.set('venue', venue);
     if (cuisine) qs.set('cuisine', cuisine);
     if (q) qs.set('q', q);
 
     try {
       const upstream = await fetch(`https://bazaar-standalone.vercel.app/api/order-email?${qs.toString()}`, {
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(15000),
         cache: 'no-store',
       });
       const data = await upstream.json().catch(() => ({}));
@@ -567,6 +745,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         source: 'bazaar_eat_live',
+        zip: data.zip || '',
+        location: data.location || '',
+        country: data.country || country || 'US',
+        distance_unit: data.distance_unit || 'mi',
+        quick_cities: Array.isArray(data.quick_cities) ? data.quick_cities : [],
+        zip_meta: data.zip_meta || null,
+        counts: data.counts || null,
+        live_local_count: Number(data.live_local_count || 0),
         count: Number(data.count || 0),
         total_dishes: Number(data.total_dishes || 0),
         zip_matched_count: Number(data.zip_matched_count || 0),
@@ -575,6 +761,31 @@ export async function GET(req: NextRequest) {
     } catch (err: any) {
       return NextResponse.json(
         { ok: false, error: err?.message || 'Failed to load Bazaar Eat partner kitchens.' },
+        { status: 502 }
+      );
+    }
+  }
+  if (view === 'local_places') {
+    const qs = new URLSearchParams({ action: 'local_places' });
+    const keys = ['vertical', 'location', 'q', 'zip', 'postal', 'country', 'lat', 'lng', 'radiusKm'];
+    for (const k of keys) {
+      const val = (sp?.get(k) || '').trim();
+      if (val) qs.set(k, val);
+    }
+    if (!qs.get('country')) {
+      const cc = (req.headers.get('x-vercel-ip-country') || '').trim().toUpperCase();
+      if (cc) qs.set('country', cc);
+    }
+    try {
+      const upstream = await fetch(`https://bazaar-standalone.vercel.app/api/order-email?${qs.toString()}`, {
+        signal: AbortSignal.timeout(15000),
+        cache: 'no-store',
+      });
+      const data = await upstream.json().catch(() => ({}));
+      return NextResponse.json(data, { status: upstream.status || 200 });
+    } catch (err: any) {
+      return NextResponse.json(
+        { ok: false, places: [], error: err?.message || 'Unable to load local places.' },
         { status: 502 }
       );
     }
@@ -610,6 +821,9 @@ export async function GET(req: NextRequest) {
 
   const bazaarLiveProducts = buildLiveBazaarCatalogProducts();
   const bazaarCompanyProducts = [
+    ...ORGANIC_MARKET_PRODUCTS,
+    ...WORLD_REGIONAL_MARKET_PRODUCTS,
+    ...BAZAAR_DEPT_MARKET_PRODUCTS,
     ...bazaarLiveProducts,
     ...buildBazaar55CompanyProducts(),
   ];
@@ -620,6 +834,11 @@ export async function GET(req: NextRequest) {
     ok: true,
     companiesCount: BAZAAR_55_COMPANIES.length,
     companies: BAZAAR_55_COMPANIES,
+    organicMarketProductsCount: ORGANIC_MARKET_PRODUCTS.length,
+    bazaarDeptProductsCount: BAZAAR_DEPT_MARKET_PRODUCTS.length,
+    worldProductsCount: WORLD_REGIONAL_MARKET_PRODUCTS.length,
+    supportedCountriesCount: 36,
+    supportedLanguagesCount: 22,
     bazaarLiveProductsCount: bazaarLiveProducts.length,
     bazaarCompanyProducts,
     sellerListings,
@@ -1735,6 +1954,14 @@ export async function POST(req: NextRequest) {
         deliveryFee,
         shippingLabel: 'Bazaar Eat Local Delivery (30–45 min)',
         deliveryEstimate: '30–45 min local kitchen delivery',
+        orderType: 'bazaar_eat',
+        provisionDelivery: true,
+        restaurantName: kitchenName,
+        pickupAddress: String(body.pickupAddress || kitchenName).trim().slice(0, 240),
+        pickupPhone: String(body.pickupPhone || '').trim().slice(0, 40),
+        pickupLat: body.pickupLat != null ? Number(body.pickupLat) : undefined,
+        pickupLng: body.pickupLng != null ? Number(body.pickupLng) : undefined,
+        returnOrigin: req.nextUrl.origin,
         trafficSource: 'VibeLoop Bazaar Eat',
         sessionId: String(body.sessionId || ''),
         items,
@@ -1943,6 +2170,36 @@ export async function POST(req: NextRequest) {
       mode: stripeData.mode || 'live',
       order: newOrder,
     });
+  }
+
+  // 7c. Bazaar Delivery Live Chat Proxy -> Bazaar Delivery Hub
+  if (action === 'delivery_send_message') {
+    const bookingCode = String(body.bookingCode || '').trim().toUpperCase();
+    const text = String(body.body || body.message || '').trim();
+    if (!bookingCode || !text) {
+      return NextResponse.json({ ok: false, error: 'Missing bookingCode or message.' }, { status: 400 });
+    }
+    try {
+      const upstream = await fetch('https://bazaar-standalone.vercel.app/api/delivery-estimate', {
+        method: 'POST',
+        signal: AbortSignal.timeout(12000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'courier_send_message',
+          bookingCode,
+          senderRole: 'customer',
+          senderName: hydrated?.profile?.displayName || String(body.senderName || 'Customer'),
+          body: text,
+        }),
+      });
+      const data = await upstream.json().catch(() => ({}));
+      return NextResponse.json(data, { status: upstream.status });
+    } catch (err: any) {
+      return NextResponse.json(
+        { ok: false, error: err?.message || 'Unable to send driver message.' },
+        { status: 502 }
+      );
+    }
   }
 
   // 8. Bazaar Eat Partner Kitchen Onboarding & Cleanup (forwarded to Bazaar Live DB)

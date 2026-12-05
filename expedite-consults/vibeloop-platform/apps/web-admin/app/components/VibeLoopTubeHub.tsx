@@ -10,6 +10,7 @@ const LIKES_KEY = 'vl_tube_likes_v1';
 
 const TUBE_CATEGORIES = [
   { id: 'all', label: 'All' },
+  { id: 'organic', label: '🌿 Organic Market' },
   { id: 'movies', label: '🎬 Movies & Series' },
   { id: 'shoppable', label: '🛍️ Product Commercials' },
   { id: 'music', label: '🎧 Music & Beats' },
@@ -61,6 +62,13 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
       text.includes('#movies') ||
       (Number(v.duration || 0) >= 60 && !v?.linkedProduct) ||
       /film|movie|cinema|series|episode|trailer|action|animation|documentary|shortfilm|barbershop|sintel|laundromat|tears of steel|blender/.test(text)
+    );
+  }
+  if (cat === 'organic') {
+    return (
+      String(v?.id || '').startsWith('vid-org-w5-') ||
+      v?.linkedProduct?.brand === 'GreenLeaf Organic Market' ||
+      /organic|kombucha|probiotic|biodynamic|pasture-raised|wildflower honey|gots|scallops|sockeye|matcha/.test(text)
     );
   }
   if (cat === 'shoppable') return Boolean(v?.linkedProduct?.title);

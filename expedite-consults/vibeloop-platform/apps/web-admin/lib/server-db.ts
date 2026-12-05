@@ -21,6 +21,7 @@ import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
 import { EATS_WAVE4_VIDEOS } from './eats-wave4-videos';
+import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
 import { VL_TUBE_CURATED_PACK } from './vl-tube-curated-pack';
 import { FASTSTART_VIDEO_UPGRADES } from './faststart-video-upgrades';
 import {
@@ -2172,20 +2173,23 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     alex: uAlex,
     kenji: uKenji,
   };
-  const allOmniWaveVideos = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS, ...EATS_WAVE4_VIDEOS];
+  const allOmniWaveVideos = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS, ...EATS_WAVE4_VIDEOS, ...ORGANIC_WAVE5_VIDEOS];
   for (let i = 0; i < allOmniWaveVideos.length; i++) {
     const wv = allOmniWaveVideos[i];
     const priceFmt = `$${Number(wv.priceUsd).toFixed(2)}`;
     const isEat = wv.brand === 'BAZAAR EAT';
+    const isOrganic = wv.brand === 'GreenLeaf Organic Market' || wv.category === 'organic';
     const caption = isEat
       ? `🍽️ ${wv.title} — Fresh Local Delivery (${priceFmt} on Bazaar Eat & VibeLoop) ✨ Tap 🍽️ Order below! #bazaareat #food #restaurant #shoppable #vltube`
-      : `🎬 ${wv.title} — 1080p Cinema Drop (${priceFmt} on VibeLoop Market & SPHERA-BAZAAR) ✨ Tap ⚡ Quick Buy below! #newarrival #vibeloopmarket #spherabazaar #shoppable #${wv.category}`;
+      : isOrganic
+        ? `🌿 ${wv.title} — Certified Organic · 250+ Banned Ingredients (${priceFmt} on Bazaar & VibeLoop Market) ✨ Tap 🌿 Shop Organic below! #organicmarket #certifiedorganic #cleaningredients #shoppable #vltube`
+        : `🎬 ${wv.title} — 1080p Cinema Drop (${priceFmt} on VibeLoop Market & SPHERA-BAZAAR) ✨ Tap ⚡ Quick Buy below! #newarrival #vibeloopmarket #spherabazaar #shoppable #${wv.category}`;
     const linkedProduct = {
       id: wv.productId,
       title: wv.title,
       priceUsd: wv.priceUsd,
       imageUrl: wv.productImageUrl || wv.coverUrl,
-      ctaText: isEat ? 'Order Fresh' : 'Quick Buy',
+      ctaText: isEat ? 'Order Fresh' : isOrganic ? 'Shop Organic' : 'Quick Buy',
       brand: wv.brand,
       sku: wv.productId.toUpperCase(),
     };
@@ -2198,12 +2202,14 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
         caption,
         hashtags: isEat
           ? ['bazaareat', 'food', 'restaurant', 'shoppable', 'vltube']
-          : ['newarrival', 'vibeloopmarket', 'spherabazaar', 'shoppable', wv.category],
+          : isOrganic
+            ? ['organicmarket', 'certifiedorganic', 'cleaningredients', 'shoppable', 'vltube']
+            : ['newarrival', 'vibeloopmarket', 'spherabazaar', 'shoppable', wv.category],
         visibility: 'public',
         status: 'published',
         videoUrl: wv.videoUrl,
         coverUrl: wv.coverUrl,
-        duration: isEat ? 9 : 10,
+        duration: isEat || isOrganic ? 9 : 10,
         hue1: wv.hue1,
         hue2: wv.hue2,
         viewsCount: 19400 + ((i * 521) % 12000),

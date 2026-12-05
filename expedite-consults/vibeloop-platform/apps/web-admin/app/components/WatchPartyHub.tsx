@@ -61,7 +61,7 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
     return (
       Boolean(v?.linkedProduct?.title) &&
       v?.linkedProduct?.brand !== 'BAZAAR EAT' &&
-      (id.startsWith('vid-omni-') || id.startsWith('vid-kling-') || /tech|bundle|pro|wireless|charger|sleeve|case/.test(hay))
+      (id.startsWith('vid-omni-') || id.startsWith('vid-kling-') || id.startsWith('vid-org-w5-') || /tech|bundle|pro|wireless|charger|sleeve|case|organic/.test(hay))
     );
   }
   if (roomCode === 'AFRO-LOUNGE') {
@@ -76,8 +76,10 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
   if (roomCode === 'CHEF-TABLE') {
     return (
       id.startsWith('vid-eats-w4-') ||
+      id.startsWith('vid-org-w5-') ||
       v?.linkedProduct?.brand === 'BAZAAR EAT' ||
-      /food|jollof|jerk|oxtail|doro|injera|suqaar|griot|waakye|chai|curry|kitchen|chef|cook|pantry|culinary/.test(hay)
+      v?.linkedProduct?.brand === 'GreenLeaf Organic Market' ||
+      /food|jollof|jerk|oxtail|doro|injera|suqaar|griot|waakye|chai|curry|kitchen|chef|cook|pantry|culinary|organic/.test(hay)
     );
   }
   return true;

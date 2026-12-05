@@ -1,5 +1,6 @@
 // Real Global Roots Market Live Catalog Adapter (African, Caribbean & International Groceries)
 const { filterAndRankProducts } = require('../_lib/search');
+const { ORGANIC_MARKET_ITEMS } = require('../_lib/organic-market');
 const CATALOG_CACHE_TTL_MS = 30 * 60 * 1000;
 
 let _globalRootsCache = { ts: 0, items: [], subCounts: {} };
@@ -236,7 +237,10 @@ async function getGlobalRootsCatalog() {
   }
 
   const settled = await Promise.allSettled(GLOBAL_ROOTS_STORES.map(fetchStoreCatalog));
-  const buckets = [];
+  const organicPantryBucket = ORGANIC_MARKET_ITEMS
+    .filter(p => p.cat === 'pantry')
+    .map(p => ({ ...p, cat: 'pantry' }));
+  const buckets = organicPantryBucket.length ? [organicPantryBucket] : [];
   for (const res of settled) {
     if (res.status === 'fulfilled' && Array.isArray(res.value) && res.value.length) {
       buckets.push(res.value);

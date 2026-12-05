@@ -2442,27 +2442,61 @@ export function VibeLoopCenterHubView({
   const [globalSearch, setGlobalSearch] = useState('');
   const [globalModalContinent, setGlobalModalContinent] = useState<'ALL' | 'NA' | 'EU' | 'AF' | 'ME' | 'APAC' | 'LATAM'>('ALL');
   useEffect(() => {
+    const normalizeWorkspaceLang = (raw: string): string => {
+      const low = String(raw || '').toLowerCase();
+      if (low === 'zh-cn' || low === 'zh-tw' || low === 'zh') return 'zh';
+      if (low === 'ak' || low === 'tw') return 'tw';
+      return low;
+    };
     try {
+      let hydratedCountry = '';
+      let hydratedLang = '';
       const saved = localStorage.getItem('vlGlobalLocale');
       if (saved) {
         const p = JSON.parse(saved);
-        if (p?.country && GLOBAL_COUNTRIES.some((c) => c.code === p.country)) setGlobalCountry(p.country);
-        if (p?.lang && GLOBAL_LANGUAGES.some((l) => l.code === p.lang)) setGlobalLang(p.lang);
+        if (p?.country && GLOBAL_COUNTRIES.some((c) => c.code === p.country)) hydratedCountry = p.country;
+        const norm = normalizeWorkspaceLang(p?.lang);
+        if (norm && GLOBAL_LANGUAGES.some((l) => l.code === norm)) hydratedLang = norm;
+      }
+      if (!hydratedCountry) {
+        const sc = (localStorage.getItem('vl_global_country_v1') || '').toUpperCase();
+        if (sc && GLOBAL_COUNTRIES.some((c) => c.code === sc)) hydratedCountry = sc;
+      }
+      if (!hydratedLang) {
+        const sl = normalizeWorkspaceLang(localStorage.getItem('vl_global_lang_v1') || '');
+        if (sl && GLOBAL_LANGUAGES.some((l) => l.code === sl)) hydratedLang = sl;
       }
       const sp = new URLSearchParams(window.location.search);
       const qc = (sp.get('country') || '').toUpperCase();
-      const ql = (sp.get('lang') || '').toLowerCase();
-      if (qc && GLOBAL_COUNTRIES.some((c) => c.code === qc)) setGlobalCountry(qc);
-      if (ql && GLOBAL_LANGUAGES.some((l) => l.code === ql)) setGlobalLang(ql);
+      const ql = normalizeWorkspaceLang(sp.get('lang') || '');
+      if (qc && GLOBAL_COUNTRIES.some((c) => c.code === qc)) hydratedCountry = qc;
+      if (ql && GLOBAL_LANGUAGES.some((l) => l.code === ql)) hydratedLang = ql;
+      if (hydratedCountry) setGlobalCountry(hydratedCountry);
+      if (hydratedLang) setGlobalLang(hydratedLang);
     } catch (_) {}
+
+    const onLocaleChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ country?: string; lang?: string }>).detail;
+      if (!detail) return;
+      const nc = String(detail.country || '').toUpperCase();
+      const nl = normalizeWorkspaceLang(detail.lang || '');
+      if (nc && GLOBAL_COUNTRIES.some((c) => c.code === nc)) setGlobalCountry(nc);
+      if (nl && GLOBAL_LANGUAGES.some((l) => l.code === nl)) setGlobalLang(nl);
+    };
+    window.addEventListener('vl:locale-changed', onLocaleChanged);
+    return () => window.removeEventListener('vl:locale-changed', onLocaleChanged);
   }, []);
   const applyVlGlobalLocale = (nextCountry: string, nextLang?: string) => {
     const found = GLOBAL_COUNTRIES.find((c) => c.code === nextCountry) || GLOBAL_COUNTRIES[0];
     const resolvedLang = nextLang && GLOBAL_LANGUAGES.some((l) => l.code === nextLang) ? nextLang : found.defaultLang;
+    const shellLang = resolvedLang === 'zh' ? 'zh-CN' : resolvedLang === 'tw' ? 'ak' : resolvedLang;
     setGlobalCountry(found.code);
     setGlobalLang(resolvedLang);
     try {
       localStorage.setItem('vlGlobalLocale', JSON.stringify({ country: found.code, lang: resolvedLang }));
+      localStorage.setItem('vl_global_country_v1', found.code);
+      localStorage.setItem('vl_global_lang_v1', shellLang);
+      window.dispatchEvent(new CustomEvent('vl:workspace-locale-changed', { detail: { country: found.code, lang: shellLang } }));
     } catch (_) {}
     const langMeta = GLOBAL_LANGUAGES.find((l) => l.code === resolvedLang);
     onNotify(`${found.flag} VibeLoop Market switched to ${found.nativeName} (${langMeta?.nativeName || resolvedLang.toUpperCase()} · ${found.currency})`);
@@ -2504,6 +2538,27 @@ export function VibeLoopCenterHubView({
   };
   const [marketSubView, setMarketSubView] = useState<'store' | 'bazaar_dept' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
   const marketViewRef = useRef<HTMLDivElement | null>(null);
+  const marketResultsGridRef = useRef<HTMLDivElement | null>(null);
+  const scrollMarketResultsIntoView = () => {
+    if (typeof window === 'undefined') return;
+    const doScroll = () => {
+      marketResultsGridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    requestAnimationFrame(doScroll);
+    window.setTimeout(doScroll, 90);
+  };
+  const selectMarketCategoryAndJump = (nextCat: string) => {
+    setMarketCategory(nextCat);
+    setSelectedCompanyId('ALL');
+    setMarketSearch('');
+    if (nextCat !== 'Global World' && globalRegionFilter !== 'ALL') {
+      setGlobalRegionFilter('ALL');
+    }
+    if (marketSubView !== 'store' && marketSubView !== 'auctions') {
+      setMarketSubView('store');
+    }
+    scrollMarketResultsIntoView();
+  };
   const jumpToMarketView = (nextView: 'store' | 'bazaar_dept' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions') => {
     setMarketSubView(nextView);
     if (typeof window !== 'undefined') {
@@ -4278,6 +4333,7 @@ export function VibeLoopCenterHubView({
               <button
                 type="button"
                 data-vl-global-locale-btn="true"
+                data-no-translate="true"
                 onClick={() => setGlobalModalOpen(true)}
                 title="Switch Worldwide Country Storefront, Language & Currency (36 Countries · 22 Languages)"
                 style={{
@@ -4397,8 +4453,7 @@ export function VibeLoopCenterHubView({
                   aria-label="Search department category"
                   value={marketCategory}
                   onChange={(e) => {
-                    setMarketCategory(e.target.value);
-                    if (marketSubView !== 'store') setMarketSubView('store');
+                    selectMarketCategoryAndJump(e.target.value);
                   }}
                   style={{
                     padding: '9px 10px',
@@ -4412,9 +4467,9 @@ export function VibeLoopCenterHubView({
                     maxWidth: 140,
                   }}
                 >
-                  {['All', 'Global World', 'Bazaar Dept', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Collector Vault', 'Icebox Jewelry', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((c) => (
+                  {['All', 'Organic Market', 'Global World', 'Bazaar Dept', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Collector Vault', 'Icebox Jewelry', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((c) => (
                     <option key={c} value={c}>
-                      {c === 'All' ? 'All Depts' : c}
+                      {c === 'All' ? 'All Depts' : c === 'Organic Market' ? '🌿 Organic Market' : c}
                     </option>
                   ))}
                 </select>
@@ -4874,8 +4929,11 @@ export function VibeLoopCenterHubView({
                 data-vl-company-select="true"
                 value={selectedCompanyId}
                 onChange={(e) => {
-                  setSelectedCompanyId(e.target.value);
+                  const val = e.target.value;
+                  setSelectedCompanyId(val);
+                  if (val !== 'ALL') setMarketCategory('All');
                   if (marketSubView !== 'store' && marketSubView !== 'auctions') setMarketSubView('store');
+                  scrollMarketResultsIntoView();
                 }}
                 style={{
                   padding: '8px 14px',
@@ -4911,25 +4969,39 @@ export function VibeLoopCenterHubView({
           >
             {/* Category Pills */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              {['All', 'Global World', 'Bazaar Dept', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((cat) => {
+              {['All', 'Organic Market', 'Global World', 'Bazaar Dept', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Collector Vault', 'Icebox Jewelry', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((cat) => {
                 const active = marketCategory === cat;
+                const isOrg = cat === 'Organic Market';
                 return (
                   <button
                     key={cat}
                     type="button"
-                    onClick={() => setMarketCategory(cat)}
+                    data-vl-category-pill={cat}
+                    onClick={() => selectMarketCategoryAndJump(cat)}
                     style={{
                       padding: '8px 16px',
                       borderRadius: 999,
-                      border: active ? '1px solid #F8FAFC' : '1px solid #2B3248',
-                      background: active ? '#F8FAFC' : '#111522',
-                      color: active ? '#0F172A' : '#CBD5E1',
+                      border: active
+                        ? isOrg
+                          ? '1px solid #34D399'
+                          : '1px solid #F8FAFC'
+                        : isOrg
+                          ? '1px solid rgba(52,211,153,0.45)'
+                          : '1px solid #2B3248',
+                      background: active
+                        ? isOrg
+                          ? 'linear-gradient(135deg,#059669,#047857)'
+                          : '#F8FAFC'
+                        : isOrg
+                          ? 'rgba(16,185,129,0.14)'
+                          : '#111522',
+                      color: active ? (isOrg ? '#FFFFFF' : '#0F172A') : isOrg ? '#6EE7B7' : '#CBD5E1',
                       fontSize: 12.5,
-                      fontWeight: active ? 800 : 600,
+                      fontWeight: active || isOrg ? 800 : 600,
                       cursor: 'pointer',
                     }}
                   >
-                    {cat}
+                    {isOrg ? '🌿 Organic Market' : cat}
                   </button>
                 );
               })}
@@ -4951,6 +5023,8 @@ export function VibeLoopCenterHubView({
                     onClick={() => {
                       setRetailerFilter(store);
                       setSelectedCompanyId('ALL');
+                      if (marketSubView !== 'store' && marketSubView !== 'auctions') setMarketSubView('store');
+                      scrollMarketResultsIntoView();
                     }}
                     style={{
                       padding: '7px 14px',
@@ -4967,6 +5041,100 @@ export function VibeLoopCenterHubView({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Certified Organic Market Spotlight Strip (250+ Banned Ingredients · All 12 Pillars) */}
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '12px 16px',
+              borderRadius: 14,
+              background: 'linear-gradient(135deg, rgba(6,78,59,0.92) 0%, rgba(20,83,45,0.88) 55%, rgba(15,118,110,0.85) 100%)',
+              border: '1px solid rgba(52,211,153,0.42)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            <div style={{ minWidth: 240, flex: '1 1 380px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    padding: '2px 9px',
+                    borderRadius: 999,
+                    background: 'rgba(254,240,138,0.2)',
+                    border: '1px solid rgba(254,240,138,0.5)',
+                    color: '#FEF08A',
+                    fontSize: 10.5,
+                    fontWeight: 900,
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  250+ BANNED INGREDIENTS · CERTIFIED ORGANIC
+                </span>
+                <span style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF' }}>
+                  🌿 GreenLeaf Certified Organic Market (40 Verified Items · 12 Departments)
+                </span>
+              </div>
+              <div style={{ fontSize: 11.5, color: '#D1FAE5', marginTop: 4, lineHeight: 1.4 }}>
+                Sales Flyer Deals · 100% Sustainable Seafood · Certified Organic Produce · Small-Farm Brown Eggs · Zero-Waste Bulk · GOTS Cotton Apparel &amp; Plush · Direct-Trade Coffee · Clay Beauty &amp; SBO Probiotics
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  selectMarketCategoryAndJump(marketCategory === 'Organic Market' ? 'All' : 'Organic Market');
+                }}
+                style={{
+                  padding: '7px 13px',
+                  borderRadius: 9,
+                  border: '1px solid #6EE7B7',
+                  background: marketCategory === 'Organic Market' ? '#FEF08A' : '#10B981',
+                  color: '#064E3B',
+                  fontSize: 12,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                }}
+              >
+                {marketCategory === 'Organic Market' ? '✓ Viewing Organic (Show All)' : '🌿 Shop 40 Organic Items'}
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToMarketView('bazaar_eat')}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 9,
+                  border: '1px solid rgba(254,240,138,0.55)',
+                  background: 'rgba(254,240,138,0.16)',
+                  color: '#FEF08A',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                🥗 Naked Lunch Kitchen
+              </button>
+              <a
+                href={`https://bazaar-standalone.vercel.app/?cat=organic&country=${encodeURIComponent(globalCountry)}&lang=${encodeURIComponent(globalLang)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 9,
+                  border: '1px solid rgba(255,255,255,0.35)',
+                  background: 'rgba(255,255,255,0.14)',
+                  color: '#FFFFFF',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                }}
+              >
+                Open on Bazaar ↗
+              </a>
             </div>
           </div>
 
@@ -4989,7 +5157,11 @@ export function VibeLoopCenterHubView({
             </span>
             <button
               type="button"
-              onClick={() => setGlobalRegionFilter('ALL')}
+              onClick={() => {
+                setGlobalRegionFilter('ALL');
+                if (marketSubView !== 'store' && marketSubView !== 'auctions') setMarketSubView('store');
+                scrollMarketResultsIntoView();
+              }}
               style={{
                 padding: '4px 10px',
                 borderRadius: 999,
@@ -5005,7 +5177,13 @@ export function VibeLoopCenterHubView({
             </button>
             <button
               type="button"
-              onClick={() => setGlobalRegionFilter('LOCAL')}
+              onClick={() => {
+                setGlobalRegionFilter('LOCAL');
+                setMarketCategory('All');
+                setSelectedCompanyId('ALL');
+                if (marketSubView !== 'store' && marketSubView !== 'auctions') setMarketSubView('store');
+                scrollMarketResultsIntoView();
+              }}
               style={{
                 padding: '4px 10px',
                 borderRadius: 999,
@@ -5033,7 +5211,16 @@ export function VibeLoopCenterHubView({
                 <button
                   key={reg.code}
                   type="button"
-                  onClick={() => setGlobalRegionFilter(active ? 'ALL' : reg.code)}
+                  onClick={() => {
+                    const nextReg = active ? 'ALL' : reg.code;
+                    setGlobalRegionFilter(nextReg);
+                    if (nextReg !== 'ALL') {
+                      setMarketCategory('All');
+                      setSelectedCompanyId('ALL');
+                    }
+                    if (marketSubView !== 'store' && marketSubView !== 'auctions') setMarketSubView('store');
+                    scrollMarketResultsIntoView();
+                  }}
                   style={{
                     padding: '4px 10px',
                     borderRadius: 999,
@@ -5260,6 +5447,8 @@ export function VibeLoopCenterHubView({
           </div>
         </div>
         )}
+
+        <div ref={marketResultsGridRef} id="vl-market-results-anchor" style={{ scrollMarginTop: 18 }} />
 
         {marketSubView === 'new_arrivals' ? (
           <div
@@ -6254,7 +6443,104 @@ export function VibeLoopCenterHubView({
           </div>
         ) : (
           /* Clean, Spacious Unified Editorial Catalog Grid */
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div
+              data-vl-active-category-bar="true"
+              style={{
+                padding: '11px 16px',
+                borderRadius: 14,
+                background:
+                  marketCategory === 'Organic Market'
+                    ? 'linear-gradient(135deg, rgba(6,78,59,0.9), rgba(20,83,45,0.85))'
+                    : '#131828',
+                border:
+                  marketCategory === 'Organic Market'
+                    ? '1px solid rgba(52,211,153,0.45)'
+                    : '1px solid #252E46',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 15, fontWeight: 900, color: '#F8FAFC' }}>
+                  {marketCategory === 'All'
+                    ? '🛍️ All Departments & Studio Gear'
+                    : marketCategory === 'Organic Market'
+                      ? '🌿 GreenLeaf Certified Organic Market'
+                      : `✨ ${marketCategory}`}
+                </span>
+                <span
+                  style={{
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                    background: 'rgba(16,185,129,0.16)',
+                    border: '1px solid rgba(52,211,153,0.4)',
+                    color: '#6EE7B7',
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                  }}
+                >
+                  {allCatalogProducts.length} {allCatalogProducts.length === 1 ? 'Product' : 'Products'}
+                </span>
+                {globalRegionFilter !== 'ALL' && (
+                  <span
+                    style={{
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                      background: 'rgba(56,189,248,0.15)',
+                      color: '#7DD3FC',
+                      fontSize: 11,
+                      fontWeight: 800,
+                    }}
+                  >
+                    Region: {globalRegionFilter}
+                  </span>
+                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {(marketCategory !== 'All' || globalRegionFilter !== 'ALL' || selectedCompanyId !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMarketCategory('All');
+                      setGlobalRegionFilter('ALL');
+                      setSelectedCompanyId('ALL');
+                    }}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(248,250,252,0.28)',
+                      background: 'rgba(255,255,255,0.1)',
+                      color: '#F8FAFC',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Show All ({combinedPool.length}) ×
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => marketViewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 999,
+                    border: '1px solid #303A56',
+                    background: '#192036',
+                    color: '#CBD5E1',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ↑ All Category Pills
+                </button>
+              </div>
+            </div>
             <div
               style={{
                 display: 'grid',

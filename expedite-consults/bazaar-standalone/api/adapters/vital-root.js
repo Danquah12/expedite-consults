@@ -1,5 +1,6 @@
 // Real VitalRoot Market Live Catalog Adapter (Honey Blends, Herbal Energy, Supplements, Teas & Tonics, Oils & Extracts)
 const { filterAndRankProducts } = require('../_lib/search');
+const { ORGANIC_MARKET_ITEMS } = require('../_lib/organic-market');
 const CATALOG_CACHE_TTL_MS = 30 * 60 * 1000;
 
 let _vitalRootCache = { ts: 0, items: [], subCounts: {} };
@@ -221,7 +222,10 @@ async function getVitalRootCatalog() {
   }
 
   const settled = await Promise.allSettled(VITAL_ROOT_STORES.map(fetchStoreCatalog));
-  const buckets = [];
+  const organicVitalBucket = ORGANIC_MARKET_ITEMS
+    .filter(p => p.cat === 'vitalroot' || p.organic_dept === 'beauty')
+    .map(p => ({ ...p, cat: 'vitalroot' }));
+  const buckets = organicVitalBucket.length ? [organicVitalBucket] : [];
   for (const res of settled) {
     if (res.status === 'fulfilled' && Array.isArray(res.value) && res.value.length) {
       buckets.push(res.value);
@@ -262,12 +266,52 @@ module.exports = async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
+      const mode = (req.query?.mode || '').trim().toLowerCase();
       const page = Math.max(parseInt(req.query?.page || '1', 10) || 1, 1);
-      const maxLimit = req.query?.feed === '1' ? 1000 : 48;
+      const maxLimit = req.query?.feed === '1' ? 1000 : 60;
       const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 1), maxLimit);
       const sub = (req.query?.sub || 'all').trim().toLowerCase();
       const q = (req.query?.q || '').trim().toLowerCase();
       const sortParam = (req.query?.sort || 'id:asc').trim().toLowerCase();
+
+      if (mode === 'organic') {
+        const deptCounts = { all: ORGANIC_MARKET_ITEMS.length };
+        for (const it of ORGANIC_MARKET_ITEMS) {
+          const d = it.organic_dept || 'flyer';
+          deptCounts[d] = (deptCounts[d] || 0) + 1;
+        }
+        let orgPool = ORGANIC_MARKET_ITEMS.map(p => ({ ...p, cat: 'organic' }));
+        if (sub && sub !== 'all') {
+          orgPool = orgPool.filter(p => p.organic_dept === sub || (Array.isArray(p.sub_tags) && p.sub_tags.includes(sub)));
+        }
+        if (q) {
+          orgPool = filterAndRankProducts(orgPool, q, sortParam);
+        }
+        if (sortParam === 'price:asc') orgPool = [...orgPool].sort((a, b) => (a.numeric_price || 0) - (b.numeric_price || 0));
+        else if (sortParam === 'price:desc') orgPool = [...orgPool].sort((a, b) => (b.numeric_price || 0) - (a.numeric_price || 0));
+        else if (sortParam === 'name:asc') orgPool = [...orgPool].sort((a, b) => a.name.localeCompare(b.name));
+        else if (sortParam === 'name:desc') orgPool = [...orgPool].sort((a, b) => b.name.localeCompare(a.name));
+        else if (sortParam === 'id:desc') orgPool = [...orgPool].reverse();
+
+        const totalOrg = orgPool.length;
+        const totalOrgPages = Math.max(1, Math.ceil(totalOrg / limit));
+        const safeOrgPage = Math.min(page, totalOrgPages);
+        const startOrg = (safeOrgPage - 1) * limit;
+        const orgProducts = orgPool.slice(startOrg, startOrg + limit);
+        res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=1800');
+        return res.status(200).json({
+          ok: true,
+          source: 'Bazaar Certified Organic Market (250+ Banned Ingredients)',
+          page: safeOrgPage,
+          limit,
+          total: totalOrg,
+          total_pages: totalOrgPages,
+          total_catalog: ORGANIC_MARKET_ITEMS.length,
+          sub_counts: deptCounts,
+          count: orgProducts.length,
+          products: orgProducts
+        });
+      }
 
       const catalog = await getVitalRootCatalog();
       let pool = catalog.items;

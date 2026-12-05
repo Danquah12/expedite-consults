@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="google" content="notranslate"/>
 <meta name="google-site-verification" content="1osWUadNIux4MtKSi7dBdHPxcrqZNRJGekDO33DGlpM" />
 <meta name="p:domain_verify" content="5d9d97411d7f126b24a5b3216f3ab152"/>
 <!-- Meta Pixel Code -->
@@ -758,7 +759,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
 <div class="bg-grid"><div class="orb"></div><div class="orb"></div><div class="orb"></div></div>
 
 <div class="page" id="pageAuth">
-<div id="bzrGlobalSiteBar" style="background:#0f172a;color:#f8fafc;border-bottom:1px solid rgba(255,255,255,0.10);padding:6px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px">
+<div id="bzrGlobalSiteBar" data-no-translate="true" style="background:#0f172a;color:#f8fafc;border-bottom:1px solid rgba(255,255,255,0.10);padding:6px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px">
   <div id="bzrGlobalSiteBarText">🇺🇸 <strong>BAZAAR UNITED STATES</strong> · New York / Washington DC Hub · English · USD ($) · Shipping Worldwide</div>
   <button type="button" id="bzrGlobalSiteSwitchBtn" onclick="window.BZR_GLOBAL && window.BZR_GLOBAL.openModal()" style="background:#6e0d3a;color:#ffffff;border:none;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:800;cursor:pointer">Switch Country / Language (36 Countries · 22 Languages)</button>
 </div>
@@ -772,6 +773,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
       <select id="bzrSearchScope" class="bb-search-scope" aria-label="Search department" onchange="bzrOnSearchScopeChange(this.value)">
         <option value="">All Departments</option>
         <option value="dept">🏬 Bazaar Dept</option>
+        <option value="organic">🌿 Organic Market</option>
         <option value="tech">TechVault</option>
         <option value="threads">Threads &amp; Fits</option>
         <option value="home">HomeBase</option>
@@ -795,7 +797,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
       <div id="bzrSearchDropdown" role="listbox" aria-label="Search suggestions"></div>
     </div>
     <div class="bb-header-actions">
-      <button type="button" class="bb-util-btn" id="bzrGlobalLocaleBtn" onclick="window.BZR_GLOBAL && window.BZR_GLOBAL.openModal()" title="Switch Country, Language &amp; Currency">
+      <button type="button" class="bb-util-btn" id="bzrGlobalLocaleBtn" data-no-translate="true" onclick="window.BZR_GLOBAL && window.BZR_GLOBAL.openModal()" title="Switch Country, Language &amp; Currency">
         <span style="font-size:15px;line-height:1">🇺🇸</span>
         <span>
           <span class="bb-util-sub">United States</span>
@@ -830,7 +832,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
       <button class="bb-cart-btn" id="bzrCartBtnA" onclick="openCart()">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
         <span>Cart</span>
-        <span id="bzrCartTotalA" style="font-size:11.5px;font-weight:700;opacity:.92">$0.00</span>
+        <span id="bzrCartTotalA" data-no-translate="true" style="font-size:11.5px;font-weight:700;opacity:.92">$0.00</span>
         <span class="bb-cart-badge" id="bzrCartBadgeA">0</span>
       </button>
       <button id="bzrSignOutBtn" onclick="doLogout()" style="display:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;padding:6px 11px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0">Sign Out</button>
@@ -855,6 +857,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
   <div class="bb-subbar-inner">
     <button class="bb-sub-link" onclick="filterCat(document.querySelector('.cat[data-cat=\'\']'),'')">All Departments</button>
     <button class="bb-sub-link bzr-dept-tab" onclick="bzrOpenDeptHub()" style="background:#6e0d3a;color:#ffffff;border-radius:6px;padding:4px 11px;font-weight:800">🏬 Bazaar Dept</button>
+    <button class="bb-sub-link" onclick="bzrOpenOrganicMarket()" style="background:#15803d;color:#ffffff;border-radius:6px;padding:4px 11px;font-weight:800">🌿 Organic Market</button>
     <button class="bb-sub-link bzr-holiday-tab" onclick="bzrOpenHolidayDeals()">🎁 Winter Edit</button>
     <button class="bb-sub-link" onclick="bzrNavDeals()">Current Deals</button>
     <button class="bb-sub-link" onclick="bzrOpenGamingHub()">🎮 Gaming</button>
@@ -1869,6 +1872,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
       <div class="bb-cat-list">
         <a class="cat active" href="#" data-cat="" onclick="return filterCat(this,'')">All Departments</a>
         <a class="cat" href="#" data-cat="dept" onclick="bzrOpenDeptHub();return false" style="color:#6e0d3a;font-weight:800">🏬 Bazaar Dept · Super Deals</a>
+        <a class="cat" href="#" data-cat="organic" onclick="return filterCat(this,'organic')" style="color:#15803d;font-weight:800">🌿 Organic Market</a>
         <a class="cat" href="#" data-cat="holiday" onclick="return filterCat(this,'holiday')">Holiday &amp; Winter</a>
         <a class="cat" href="#" data-cat="tech" onclick="return filterCat(this,'tech')">TechVault</a>
         <a class="cat" href="#" data-cat="threads" onclick="return filterCat(this,'threads')">Threads &amp; Fits</a>
@@ -2130,8 +2134,8 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
       <div style="background:#f3efe9;border:1px solid rgba(28,25,23,.10);border-radius:14px;padding:16px 18px;margin-bottom:14px">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px">
           <div>
-            <div id="bzrFoodMapHeading" style="font-family:var(--serif);font-size:18px;font-weight:700;color:#1c1917">🗺️ Find Nearby Food Markets &amp; Specialty Stores — Any US ZIP</div>
-            <div style="font-size:12px;color:#6b655e;margin-top:2px">Search any 5-digit US ZIP to discover nearby stores &amp; get turn-by-turn routes, or shop Bazaar products below for nationwide delivery.</div>
+            <div id="bzrFoodMapHeading" style="font-family:var(--serif);font-size:18px;font-weight:700;color:#1c1917">🗺️ Find Nearby Food Markets &amp; Specialty Stores — Worldwide</div>
+            <div style="font-size:12px;color:#6b655e;margin-top:2px">Search any city or postal code globally to discover nearby African, Caribbean, Asian &amp; international food stores, or shop Bazaar products below.</div>
           </div>
           <div id="bzrFoodZipStatus" style="font-size:12px;font-weight:700;color:#3f6b54;align-self:center">Detecting nearby food stores…</div>
         </div>
@@ -2139,26 +2143,20 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
           <div style="display:flex;align-items:center;background:#ffffff;border:1px solid rgba(28,25,23,.18);border-radius:10px;padding:4px 6px 4px 12px;gap:6px">
             <span style="font-size:14px">📍</span>
-            <input id="bzrFoodZipInput" type="text" inputmode="numeric" maxlength="5" placeholder="Any US 5-digit ZIP (e.g. 20707)"
-              style="border:none;outline:none;font-size:13px;font-weight:600;color:#1c1917;width:215px;background:transparent"
-              oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,5);if(this.value.length===5||this.value.length===0)bzrSearchFoodByZip()"
+            <input id="bzrFoodZipInput" type="text" placeholder="Any city or postal code (e.g. Accra, London, 20707)"
+              style="border:none;outline:none;font-size:13px;font-weight:600;color:#1c1917;width:255px;background:transparent"
+              oninput="if(this.value.length===0)bzrSearchFoodByZip()"
               onkeydown="if(event.key==='Enter')bzrSearchFoodByZip()"/>
             <button type="button" onclick="bzrSearchFoodByZip()" style="background:#1c1917;border:none;color:#fff;border-radius:7px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer">Find Local</button>
           </div>
           <button type="button" id="bzrFoodGeoBtn" onclick="bzrFoodDetectZip()" style="background:#ffffff;border:1px solid rgba(28,25,23,.16);color:#1c1917;border-radius:10px;padding:9px 13px;font-size:12px;font-weight:600;cursor:pointer">🎯 Use My Location</button>
-          <button type="button" onclick="bzrClearFoodZip()" style="background:#ffffff;border:1px solid rgba(28,25,23,.14);color:#6b655e;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:600;cursor:pointer">Clear ZIP</button>
+          <button type="button" onclick="bzrClearFoodZip()" style="background:#ffffff;border:1px solid rgba(28,25,23,.14);color:#6b655e;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:600;cursor:pointer">Clear Location</button>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          <span style="font-size:11px;font-weight:700;color:#6b655e;text-transform:uppercase;letter-spacing:.04em;margin-right:4px">Try US ZIP:</span>
+        <div id="bzrFoodQuickCities" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <span style="font-size:11px;font-weight:700;color:#6b655e;text-transform:uppercase;letter-spacing:.04em;margin-right:4px">Local Cities:</span>
           <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('20707')">20707 · Laurel MD</button>
           <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('10001')">10001 · NYC</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('30345')">30345 · Atlanta</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('77036')">77036 · Houston</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('78701')">78701 · Austin TX</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('60611')">60611 · Chicago</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('90210')">90210 · Beverly Hills</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('33139')">33139 · Miami</button>
         </div>
       </div>
 
@@ -2294,8 +2292,8 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
       <div style="background:#f3efe9;border:1px solid rgba(28,25,23,.10);border-radius:14px;padding:18px 20px;margin-bottom:18px">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:12px">
           <div>
-            <div style="font-family:var(--serif);font-size:20px;font-weight:600;color:#1c1917">Bazaar Eat — Nationwide US Restaurants, Bars &amp; Local Markets</div>
-            <div style="font-size:12.5px;color:#6b655e;margin-top:3px">Enter any of the 41,000+ US 5-digit ZIP codes to discover real local restaurants, bars, markets &amp; partner kitchens near you.</div>
+            <div style="font-family:var(--serif);font-size:20px;font-weight:600;color:#1c1917">Bazaar Eat — Worldwide Local Restaurants, Bars &amp; Local Markets</div>
+            <div style="font-size:12.5px;color:#6b655e;margin-top:3px">Enter any city, neighborhood, or postal code across the world to discover nearby restaurants, bars, markets &amp; partner kitchens near you.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" onclick="bzrOpenLiveDeliveryTracker()" style="background:#3f6b54;border:none;color:#fff;border-radius:8px;padding:7px 13px;font-size:11.5px;font-weight:700;cursor:pointer">🛵 Track My Delivery</button>
@@ -2307,9 +2305,9 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">
           <div style="display:flex;align-items:center;background:#ffffff;border:1px solid rgba(28,25,23,.18);border-radius:10px;padding:4px 6px 4px 12px;gap:6px">
             <span style="font-size:14px">📍</span>
-            <input id="bzrEatZipCode" type="text" inputmode="numeric" maxlength="5" placeholder="Any US 5-digit ZIP (e.g. 78701)"
-              style="border:none;outline:none;font-size:13.5px;font-weight:600;color:#1c1917;width:225px;background:transparent"
-              oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,5);if(this.value.length===5||this.value.length===0)bzrSearchByZip()"
+            <input id="bzrEatZipCode" type="text" placeholder="Any city, area, or postal code (e.g. Accra, Paris 75001, 20707)"
+              style="border:none;outline:none;font-size:13.5px;font-weight:600;color:#1c1917;width:270px;background:transparent"
+              oninput="if(this.value.length===0)bzrSearchByZip()"
               onkeydown="if(event.key==='Enter')bzrSearchByZip()"/>
             <button type="button" onclick="bzrSearchByZip()" style="background:#1c1917;border:none;color:#fff;border-radius:7px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer">Find Local</button>
           </div>
@@ -2319,16 +2317,10 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
             oninput="bzrSearchRestaurants()" onkeydown="if(event.key==='Enter')bzrSearchRestaurants()"/>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px">
-          <span style="font-size:11px;font-weight:700;color:#6b655e;text-transform:uppercase;letter-spacing:.04em;margin-right:4px">Try US ZIP:</span>
+        <div id="bzrEatQuickCities" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px">
+          <span style="font-size:11px;font-weight:700;color:#6b655e;text-transform:uppercase;letter-spacing:.04em;margin-right:4px">Local Cities:</span>
           <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('10001')">10001 · NYC</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('78701')">78701 · Austin TX</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('90210')">90210 · Beverly Hills</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('60611')">60611 · Chicago</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('30345')">30345 · Atlanta</button>
           <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('20707')">20707 · Laurel MD</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('33139')">33139 · Miami</button>
-          <button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('98104')">98104 · Seattle</button>
         </div>
 
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding-top:8px;border-top:1px solid rgba(28,25,23,.08)">
@@ -2549,6 +2541,35 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
     </div>
   </div>
 
+  <!-- Certified Organic Market (All 12 Departments + Sales Flyer) -->
+  <div id="bzrOrganicExtras" style="display:none;margin-bottom:20px">
+    <div style="background:linear-gradient(135deg,#14532d 0%,#064e3b 60%,#0f766e 100%);border-radius:16px;padding:20px 22px;color:#ffffff;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;box-shadow:0 12px 30px rgba(6,78,59,.18)">
+      <div style="max-width:780px">
+        <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);border-radius:999px;padding:3px 11px;font-size:11px;font-weight:800;letter-spacing:.04em;margin-bottom:8px">🌿 250+ BANNED INGREDIENTS · 100% CERTIFIED ORGANIC PRODUCE &amp; SUSTAINABLE SEAFOOD</div>
+        <div style="font-family:var(--serif);font-size:22px;font-weight:700;line-height:1.2">GreenLeaf Certified Organic Market &amp; Weekly Sales Flyer</div>
+        <div style="font-size:12.5px;color:#d1fae5;margin-top:5px;line-height:1.45">Shop all 12 clean-ingredient pillars: Weekly Sales Flyer Staples, 100% Sustainable Seafood (right down to the canned tuna), Certified Organic Produce, Small-Farm Brown Eggs &amp; Grass-Fed Dairy, Zero-Waste Bulk Refills, GOTS Organic Cotton Apparel &amp; Plush, Direct-Trade Coffee, Biodynamic Vineyard &amp; Craft Brews, French Green Clay Apothecary, and SBO Probiotics &amp; Vitamins.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+        <button type="button" onclick="bzrNavEats()" style="background:#fef08a;color:#14532d;border:none;border-radius:10px;padding:10px 16px;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.18)">🥗 Order Naked Lunch Organic Kitchen →</button>
+        <span style="font-size:11px;color:#a7f3d0;font-weight:600">Scratch-made 100% organic bowls &amp; cold-pressed juices in Bazaar Eat</span>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:7px;padding:2px 0 6px">
+      <button class="bzr-vr-pill active" data-orgsub="all"      onclick="bzrOrganicFilter(this,'all')">All Organic (40)</button>
+      <button class="bzr-vr-pill"        data-orgsub="flyer"    onclick="bzrOrganicFilter(this,'flyer')">🏷️ Sales Flyer &amp; Grocery</button>
+      <button class="bzr-vr-pill"        data-orgsub="seafood"  onclick="bzrOrganicFilter(this,'seafood')">🐟 Sustainable Seafood</button>
+      <button class="bzr-vr-pill"        data-orgsub="produce"  onclick="bzrOrganicFilter(this,'produce')">🥬 100% Organic Produce</button>
+      <button class="bzr-vr-pill"        data-orgsub="meat"     onclick="bzrOrganicFilter(this,'meat')">🥩 Meat &amp; Poultry</button>
+      <button class="bzr-vr-pill"        data-orgsub="dairy"    onclick="bzrOrganicFilter(this,'dairy')">🥚 Dairy, Eggs &amp; Cheese</button>
+      <button class="bzr-vr-pill"        data-orgsub="bulk"     onclick="bzrOrganicFilter(this,'bulk')">🫙 Zero-Waste Bulk</button>
+      <button class="bzr-vr-pill"        data-orgsub="apparel"  onclick="bzrOrganicFilter(this,'apparel')">👕 GOTS Apparel &amp; Plush</button>
+      <button class="bzr-vr-pill"        data-orgsub="coffee"   onclick="bzrOrganicFilter(this,'coffee')">☕ Direct-Trade Coffee &amp; Tea</button>
+      <button class="bzr-vr-pill"        data-orgsub="brews"    onclick="bzrOrganicFilter(this,'brews')">🍷 Biodynamic &amp; Craft Brews</button>
+      <button class="bzr-vr-pill"        data-orgsub="beauty"   onclick="bzrOrganicFilter(this,'beauty')">🧼 Clay &amp; Clean Beauty</button>
+      <button class="bzr-vr-pill"        data-orgsub="vitamins" onclick="bzrOrganicFilter(this,'vitamins')">💊 Vitamins &amp; Probiotics</button>
+    </div>
+  </div>
+
   <!-- VitalRoot Market -->
   <div id="bzrVitalRootExtras" style="display:none">
     <div style="display:flex;flex-wrap:wrap;gap:8px;padding:0 0 20px">
@@ -2560,6 +2581,29 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
       <button class="bzr-vr-pill"        data-vrsub="oils"        onclick="bzrVitalFilter(this,'oils')">Oils &amp; Extracts</button>
       <button class="bzr-vr-pill"        data-vrsub="wholesale"   onclick="bzrVitalFilter(this,'wholesale')">Wholesale Directory</button>
       <button class="bzr-vr-pill"        data-vrsub="retailers"   onclick="bzrVitalFilter(this,'retailers')">Retail Partners</button>
+    </div>
+
+    <!-- Worldwide Local VitalRoot Wellness & Herbal Shops Finder -->
+    <div id="bzrVitalLocalBar" style="background:#f3efe9;border:1px solid rgba(28,25,23,.10);border-radius:14px;padding:14px 16px;margin-bottom:20px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <div>
+          <div style="font-family:var(--serif);font-size:17px;font-weight:700;color:#1c1917">🌿 Local VitalRoot Wellness, Herbal &amp; Honey Shops Near You</div>
+          <div style="font-size:12px;color:#6b655e;margin-top:2px">Find nearby herbal apothecaries, natural vitamin shops, pharmacies &amp; regional VitalRoot hubs anywhere worldwide.</div>
+        </div>
+        <div id="bzrVitalLocStatus" style="font-size:11.5px;font-weight:700;color:#3f6b54">Ready to discover local wellness shops</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <div style="display:flex;align-items:center;background:#ffffff;border:1px solid rgba(28,25,23,.18);border-radius:10px;padding:4px 6px 4px 12px;gap:6px">
+          <span style="font-size:14px">📍</span>
+          <input id="bzrVitalLocInput" type="text" placeholder="Any city or postal code worldwide (e.g. Tokyo, Accra, London, 20707)"
+            style="border:none;outline:none;font-size:13px;font-weight:600;color:#1c1917;width:270px;background:transparent"
+            onkeydown="if(event.key==='Enter')bzrLoadVitalLocalShops(this.value)"/>
+          <button type="button" onclick="bzrLoadVitalLocalShops(document.getElementById('bzrVitalLocInput')?.value||'')" style="background:#1c1917;border:none;color:#fff;border-radius:7px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer">Find Nearby Wellness</button>
+        </div>
+        <button type="button" id="bzrVitalGeoBtn" onclick="bzrDetectVitalLocalShops()" style="background:#ffffff;border:1px solid rgba(28,25,23,.16);color:#1c1917;border-radius:10px;padding:9px 13px;font-size:12px;font-weight:600;cursor:pointer">🎯 Use My Location</button>
+      </div>
+      <div id="bzrVitalQuickCities" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"></div>
+      <div id="bzrVitalLocalGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px"></div>
     </div>
 
     <div id="bzrWholesalePanel" style="display:none;margin-bottom:28px">
@@ -2889,43 +2933,113 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
   <div id="bzrOrderModal">
     <div id="bzrOrderPanel">
       <div id="bzrOrderHeader">
-        <button onclick="bzrCloseRestaurant()" style="background:#ffffff;border:1px solid rgba(28,25,23,.12);color:#1c1917;border-radius:50%;width:36px;height:36px;font-size:16px;cursor:pointer;flex-shrink:0">←</button>
-        <div id="bzrOrderRestaurantImg" style="font-size:34px;flex-shrink:0">🍛</div>
-        <div style="flex:1;min-width:0">
-          <div id="bzrOrderRestaurantName" style="font-family:var(--serif);font-size:17px;font-weight:600;color:#1c1917;margin-bottom:2px">Restaurant</div>
-          <div id="bzrOrderRestaurantMeta" style="font-size:11px;color:#6b655e"></div>
-          <div style="display:flex;gap:6px;margin-top:5px">
-            <span id="bzrOrderRating" style="background:#ffffff;border:1px solid rgba(28,25,23,.10);border-radius:20px;padding:2px 8px;font-size:10px;font-weight:600;color:#b85c38"></span>
-            <span id="bzrOrderTime" style="background:#ffffff;border:1px solid rgba(28,25,23,.10);border-radius:20px;padding:2px 8px;font-size:10px;color:#6b655e"></span>
-            <span style="background:rgba(63,107,84,.10);border:1px solid rgba(63,107,84,.25);border-radius:20px;padding:2px 8px;font-size:10px;font-weight:600;color:#3f6b54">✓ Partner Kitchen</span>
+        <div class="bzr-order-bar-left">
+          <button type="button" class="bzr-order-back-btn" onclick="bzrCloseRestaurant()">← Back to Bazaar</button>
+          <span class="bzr-order-bar-sep" aria-hidden="true"></span>
+          <div class="bzr-order-brand-lockup" data-no-translate="true">
+            <img src="/brand/bazaar-logo-dark.svg" alt="Bazaar Logo" class="bzr-order-brand-logo"/>
+            <span class="bzr-order-brand-wordmark">BAZAAR</span>
+            <span class="bzr-order-brand-badge">EATS</span>
           </div>
+        </div>
+        <div class="bzr-order-bar-right">
+          <span class="bzr-order-trust-pill">🛵 Free Delivery $35+ · Live GPS</span>
+          <button type="button" class="bzr-order-close-btn" onclick="bzrCloseRestaurant()" aria-label="Close restaurant menu">✕</button>
         </div>
       </div>
 
       <div id="bzrMenuScroll">
-        <div id="bzrOrderLocationCard" style="background:#ffffff;border:1px solid rgba(28,25,23,.10);border-radius:12px;padding:12px 14px;margin-bottom:14px">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <div>
-              <div style="font-size:11px;font-weight:800;color:#1c1917">📍 GO PHYSICALLY VS. BAZAAR DELIVERY</div>
-              <div id="bzrOrderDistText" style="font-size:12px;color:#57534e;margin-top:2px">Check live distance &amp; directions from where you are located</div>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <a id="bzrOrderDirBtn" href="https://www.google.com/maps" target="_blank" rel="noopener" onclick="event.preventDefault();bzrStartVoiceNavForOrderModal()" style="background:#1c1917;color:#fff;border-radius:8px;padding:6px 11px;font-size:11px;font-weight:700;text-decoration:none;cursor:pointer">🔊🚗 Go Physically — Voice Directions</a>
-              <button type="button" onclick="bzrToggleOrderMap()" style="background:#f3efe9;border:1px solid rgba(28,25,23,.12);color:#1c1917;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer">🗺️ Toggle Map</button>
+        <div class="bzr-order-shell">
+          <div class="bzr-order-hero">
+            <div class="bzr-order-hero-bar"></div>
+            <div class="bzr-order-hero-body">
+              <div class="bzr-order-hero-main">
+                <div class="bzr-order-hero-emblem">
+                  <div id="bzrOrderRestaurantImg">🍛</div>
+                </div>
+                <div style="flex:1;min-width:0">
+                  <div class="bzr-order-hero-kicker" data-no-translate="true">
+                    <img src="/brand/bazaar-logo.svg" alt="Bazaar" style="width:14px;height:14px;display:block"/>
+                    <span>BAZAAR EATS · VERIFIED PARTNER KITCHEN</span>
+                  </div>
+                  <div id="bzrOrderRestaurantName">Restaurant</div>
+                  <div id="bzrOrderRestaurantMeta"></div>
+                  <div class="bzr-order-badges">
+                    <span id="bzrOrderRating" class="bzr-order-pill rating"></span>
+                    <span id="bzrOrderTime" class="bzr-order-pill time"></span>
+                    <span class="bzr-order-pill partner">✓ Verified Bazaar Partner Kitchen</span>
+                    <span class="bzr-order-pill secure">🔒 Stripe Protected</span>
+                  </div>
+                </div>
+              </div>
+              <div class="bzr-order-hero-pillars">
+                <div class="bzr-order-pillar-item"><span class="bzr-order-pillar-dot"></span><span>Bazaar Delivery</span></div>
+                <div class="bzr-order-pillar-item"><span class="bzr-order-pillar-dot"></span><span>Live Voice Nav</span></div>
+                <div class="bzr-order-pillar-item"><span class="bzr-order-pillar-dot"></span><span>Direct Kitchen Pricing</span></div>
+              </div>
             </div>
           </div>
-          <iframe id="bzrOrderMapIframe" title="Venue Location Map" style="width:100%;height:300px;border:0;border-radius:10px;margin-top:8px;display:block;background:#e7e1d8" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+
+          <div id="bzrOrderLocationCard" class="bzr-order-loc-card">
+            <div class="bzr-order-loc-head">
+              <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1">
+                <div class="bzr-order-loc-emblem">
+                  <img src="/brand/bazaar-logo.svg" alt="Bazaar Route" style="width:18px;height:18px;display:block"/>
+                </div>
+                <div style="min-width:0">
+                  <div class="bzr-order-loc-eyebrow">📍 GO PHYSICALLY VS. BAZAAR DELIVERY</div>
+                  <div id="bzrOrderDistText" class="bzr-order-loc-sub">Check live distance &amp; directions from where you are located</div>
+                </div>
+              </div>
+              <div class="bzr-order-loc-actions">
+                <a id="bzrOrderDirBtn" href="https://www.google.com/maps" target="_blank" rel="noopener" onclick="event.preventDefault();bzrStartVoiceNavForOrderModal()" class="bzr-order-dir-btn">🔊🚗 Go Physically — Voice Directions</a>
+                <button type="button" onclick="bzrToggleOrderMap()" class="bzr-order-map-btn">🗺️ Toggle Map</button>
+              </div>
+            </div>
+            <div class="bzr-order-map-body">
+              <iframe id="bzrOrderMapIframe" title="Venue Location Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+            </div>
+          </div>
+
+          <div class="bzr-order-menu-header">
+            <div class="bzr-order-menu-title-row">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <h2 class="bzr-order-menu-title">Kitchen Menu</h2>
+                <span id="bzrOrderMenuCount" class="bzr-order-menu-count">Menu</span>
+              </div>
+              <div class="bzr-order-menu-sub">Freshly prepared • Tap + to build your Bazaar Delivery order</div>
+            </div>
+            <div class="bzr-order-menu-rule"></div>
+          </div>
+
+          <div id="bzrMenuItemsGrid"></div>
+
+          <div class="bzr-order-footer-card">
+            <div class="bzr-order-footer-brand">
+              <img src="/brand/bazaar-logo-dark.svg" alt="Bazaar Guarantee" class="bzr-order-footer-logo"/>
+              <div>
+                <div class="bzr-order-footer-title" data-no-translate="true">BAZAAR EATS GUARANTEE</div>
+                <div class="bzr-order-footer-sub">Every local kitchen order includes transparent pricing, live GPS courier tracking, and protected Stripe checkout.</div>
+              </div>
+            </div>
+            <div class="bzr-order-footer-pillars">
+              <div class="bzr-order-footer-pill"><span>🛵</span><span>Bazaar Live GPS Delivery</span></div>
+              <div class="bzr-order-footer-pill"><span>🔊</span><span>Audible Turn-by-Turn Directions</span></div>
+              <div class="bzr-order-footer-pill"><span>✓</span><span>Verified Local Kitchen Pricing</span></div>
+            </div>
+          </div>
         </div>
-        <div style="font-size:11px;font-weight:700;color:#6b655e;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px">Menu</div>
-        <div id="bzrMenuItemsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px"></div>
       </div>
 
       <div id="bzrCartBar" class="hidden">
-        <div>
-          <div id="bzrCartCount" style="font-size:12px;font-weight:600;color:rgba(255,255,255,.85)"></div>
-          <div id="bzrCartTotal" style="font-size:18px;font-weight:700;color:#ffffff"></div>
+        <div class="bzr-cart-left">
+          <img src="/brand/bazaar-logo-dark.svg" alt="Bazaar Cart" class="bzr-cart-logo"/>
+          <div>
+            <div id="bzrCartCount" style="font-size:12px;font-weight:600;color:rgba(250,248,245,.82)"></div>
+            <div id="bzrCartTotal" style="font-family:var(--serif);font-size:20px;font-weight:700;color:#ffffff"></div>
+          </div>
         </div>
-        <button onclick="bzrOpenCheckout()" style="background:#ffffff;color:#1c1917;border:none;border-radius:9px;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer">Review Order →</button>
+        <button type="button" class="bzr-cart-review-btn" onclick="bzrOpenCheckout()">Review Bazaar Order →</button>
       </div>
     </div>
   </div>
@@ -3004,29 +3118,42 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
   <!-- Restaurant Checkout Sub-Modal -->
   <div id="bzrFoodCheckoutModal" class="hidden">
     <div id="bzrCheckoutBox">
-      <div style="font-family:var(--serif);font-size:19px;font-weight:600;color:#1c1917;margin-bottom:4px">Confirm Food Order</div>
-      <div id="bzrCheckoutRestaurant" style="font-size:12px;color:#6b655e;margin-bottom:16px"></div>
-      <div id="bzrCheckoutItems" style="border:1px solid rgba(28,25,23,.09);border-radius:10px;padding:12px;margin-bottom:14px;max-height:200px;overflow-y:auto"></div>
-      <div style="display:flex;justify-content:space-between;font-size:13px;color:#6b655e;margin-bottom:6px"><span>Subtotal</span><span id="bzrCheckoutSubtotal" style="color:#1c1917;font-weight:600"></span></div>
-      <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:700;color:#1c1917;margin-bottom:14px"><span>Total (excl. $4.99 delivery under $35)</span><span id="bzrCheckoutTotal" style="color:#b85c38"></span></div>
-      <div style="margin-bottom:12px">
-        <input id="bzrDeliveryEmail" type="email" placeholder="Email for Stripe receipt" style="width:100%;box-sizing:border-box;background:#faf8f5;border:1px solid rgba(28,25,23,.12);color:#1c1917;border-radius:9px;padding:10px 13px;font-size:13px;outline:none;margin-bottom:8px" />
-        <div class="cln-addr-wrap" style="margin-bottom:8px">
-          <input id="bzrDeliveryAddr" autocomplete="off" placeholder="Delivery address (start typing to select)" style="width:100%;box-sizing:border-box;background:#faf8f5;border:1px solid rgba(28,25,23,.12);color:#1c1917;border-radius:9px;padding:10px 13px;font-size:13px;outline:none" />
+      <div class="bzr-checkout-header">
+        <div style="display:flex;align-items:center;gap:10px">
+          <img src="/brand/bazaar-logo-dark.svg" alt="Bazaar Logo" style="width:26px;height:26px;display:block;flex-shrink:0"/>
+          <div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span style="font-family:var(--serif);font-size:16px;font-weight:700;color:#faf8f5">Confirm Food Order</span>
+              <span data-no-translate="true" style="font-size:9.5px;font-weight:800;letter-spacing:.08em;background:#b85c38;color:#ffffff;padding:2px 7px;border-radius:999px">BAZAAR EATS CHECKOUT</span>
+            </div>
+            <div id="bzrCheckoutRestaurant" style="font-size:11.5px;color:#d6d0c6;margin-top:2px"></div>
+          </div>
         </div>
-        <input id="bzrDeliveryPhone" placeholder="Phone number" style="width:100%;box-sizing:border-box;background:#faf8f5;border:1px solid rgba(28,25,23,.12);color:#1c1917;border-radius:9px;padding:10px 13px;font-size:13px;outline:none" />
+        <button type="button" onclick="bzrCloseCheckout()" aria-label="Close checkout" style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#faf8f5;width:30px;height:30px;border-radius:50%;font-size:14px;cursor:pointer;flex-shrink:0">✕</button>
       </div>
-      <div id="bzrFoodCheckoutErr" style="display:none;color:#b9382c;font-size:12px;margin-bottom:10px"></div>
-      <div style="background:#f3efe9;border:1px solid rgba(63,107,84,.28);border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
-        <img src="/brand/bazaar-logo.svg" alt="Bazaar Delivery" style="width:28px;height:28px;display:block;flex-shrink:0"/>
-        <div style="font-size:11.5px;color:#1c1917;line-height:1.35">
-          <strong>🛵 Bazaar Delivery Auto-Provisioned</strong><br/>
-          <span style="color:#57534e">Once payment completes, Bazaar Delivery is dispatched for pickup with live driver GPS map, in-app chat &amp; calling.</span>
+      <div class="bzr-checkout-body">
+        <div id="bzrCheckoutItems" style="border:1.5px solid rgba(28,25,23,.10);border-radius:12px;padding:12px;margin-bottom:14px;max-height:200px;overflow-y:auto;background:#faf8f5"></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:#6b655e;margin-bottom:6px"><span>Subtotal</span><span id="bzrCheckoutSubtotal" style="color:#1c1917;font-weight:600"></span></div>
+        <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:700;color:#1c1917;margin-bottom:14px"><span>Total (excl. $4.99 delivery under $35)</span><span id="bzrCheckoutTotal" style="color:#b85c38"></span></div>
+        <div style="margin-bottom:12px">
+          <input id="bzrDeliveryEmail" type="email" placeholder="Email for Stripe receipt" style="width:100%;box-sizing:border-box;background:#faf8f5;border:1.5px solid rgba(28,25,23,.12);color:#1c1917;border-radius:9px;padding:10px 13px;font-size:13px;outline:none;margin-bottom:8px" />
+          <div class="cln-addr-wrap" style="margin-bottom:8px">
+            <input id="bzrDeliveryAddr" autocomplete="off" placeholder="Delivery address (start typing to select)" style="width:100%;box-sizing:border-box;background:#faf8f5;border:1.5px solid rgba(28,25,23,.12);color:#1c1917;border-radius:9px;padding:10px 13px;font-size:13px;outline:none" />
+          </div>
+          <input id="bzrDeliveryPhone" placeholder="Phone number" style="width:100%;box-sizing:border-box;background:#faf8f5;border:1.5px solid rgba(28,25,23,.12);color:#1c1917;border-radius:9px;padding:10px 13px;font-size:13px;outline:none" />
         </div>
-      </div>
-      <div style="display:flex;gap:10px">
-        <button onclick="bzrCloseCheckout()" style="flex:1;background:#f3efe9;border:1px solid rgba(28,25,23,.10);color:#1c1917;border-radius:9px;padding:11px;font-size:13px;font-weight:600;cursor:pointer">← Back</button>
-        <button id="bzrFoodPayBtn" onclick="bzrConfirmOrder()" style="flex:2;background:#1c1917;border:none;color:#fff;border-radius:9px;padding:11px;font-size:13px;font-weight:700;cursor:pointer">💳 Pay with Stripe →</button>
+        <div id="bzrFoodCheckoutErr" style="display:none;color:#b9382c;font-size:12px;margin-bottom:10px"></div>
+        <div style="background:#f3efe9;border:1.5px solid rgba(63,107,84,.28);border-radius:10px;padding:10px 12px;margin-bottom:14px;display:flex;align-items:center;gap:10px">
+          <img src="/brand/bazaar-logo.svg" alt="Bazaar Delivery" style="width:28px;height:28px;display:block;flex-shrink:0"/>
+          <div style="font-size:11.5px;color:#1c1917;line-height:1.35">
+            <strong>🛵 Bazaar Delivery Auto-Provisioned</strong><br/>
+            <span style="color:#57534e">Once payment completes, Bazaar Delivery is dispatched for pickup with live driver GPS map, in-app chat &amp; calling.</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button onclick="bzrCloseCheckout()" style="flex:1;background:#f3efe9;border:1.5px solid rgba(28,25,23,.12);color:#1c1917;border-radius:9px;padding:11px;font-size:13px;font-weight:600;cursor:pointer">← Back</button>
+          <button id="bzrFoodPayBtn" onclick="bzrConfirmOrder()" style="flex:2;background:#b85c38;border:none;color:#fff;border-radius:9px;padding:11px;font-size:13px;font-weight:700;cursor:pointer">💳 Pay with Stripe →</button>
+        </div>
       </div>
     </div>
   </div>
@@ -3136,22 +3263,105 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
   .bzr-market-card .mkt-btn-secondary{background:#f3efe9;border:1px solid rgba(28,25,23,.10);color:#1c1917}
   .bzr-market-card .mkt-btn-secondary:hover{background:#e7e1d8}
 
-  #bzrOrderModal{position:fixed;inset:0;z-index:99998;display:none;flex-direction:column;background:rgba(28,25,23,.5);backdrop-filter:blur(6px)}
+  #bzrOrderModal{position:fixed;inset:0;z-index:99998;display:none;flex-direction:column;background:rgba(28,25,23,.55);backdrop-filter:blur(6px)}
   #bzrOrderModal.open{display:flex}
-  #bzrOrderPanel{position:absolute;inset:0;background:#faf8f5;display:flex;flex-direction:column;overflow:hidden;animation:bzrSlideUp .3s ease;color:#1c1917}
+  #bzrOrderPanel{position:absolute;inset:0;background:radial-gradient(circle at 12% 10%,rgba(184,92,56,.06),transparent 42%),radial-gradient(circle at 88% 18%,rgba(212,163,115,.08),transparent 45%),linear-gradient(180deg,#f7f3ec 0%,#faf8f5 42%,#f4efe6 100%);display:flex;flex-direction:column;overflow:hidden;animation:bzrSlideUp .3s ease;color:#1c1917}
   @keyframes bzrSlideUp{from{transform:translateY(32px);opacity:0}to{transform:translateY(0);opacity:1}}
-  #bzrOrderHeader{background:#ffffff;padding:18px 20px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(28,25,23,.09);flex-shrink:0}
-  #bzrMenuScroll{flex:1;overflow-y:auto;padding:16px 16px 120px}
-  .bzr-menu-item{background:#ffffff;border:1px solid rgba(28,25,23,.09);border-radius:12px;overflow:hidden;transition:all .2s;margin-bottom:12px}
-  .bzr-menu-item:hover{border-color:rgba(28,25,23,.2)}
-  .bzr-menu-item img{width:100%;height:160px;object-fit:cover}
-  .bzr-qty-btn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(28,25,23,.14);background:#faf8f5;color:#1c1917;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .18s}
+  #bzrOrderHeader{background:linear-gradient(135deg,#171512 0%,#241e18 65%,#2f231b 100%);padding:12px 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:2.5px solid #b85c38;box-shadow:inset 0 -1px 0 rgba(212,163,115,.35),0 6px 20px rgba(23,21,18,.18);flex-shrink:0;color:#faf8f5}
+  .bzr-order-bar-left{display:flex;align-items:center;gap:14px;min-width:0}
+  .bzr-order-back-btn{background:rgba(255,255,255,.10);border:1px solid rgba(212,163,115,.30);color:#faf8f5;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:all .18s;white-space:nowrap}
+  .bzr-order-back-btn:hover{background:rgba(184,92,56,.28);border-color:#d4a373}
+  .bzr-order-bar-sep{width:1px;height:22px;background:rgba(255,255,255,.16);flex-shrink:0}
+  .bzr-order-brand-lockup{display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .bzr-order-brand-logo{width:28px;height:28px;display:block;flex-shrink:0}
+  .bzr-order-brand-wordmark{font-family:var(--serif);font-size:17px;font-weight:700;letter-spacing:.08em;color:#faf8f5}
+  .bzr-order-brand-badge{background:linear-gradient(135deg,#b85c38,#9c4328);border:1px solid rgba(212,163,115,.45);color:#ffffff;font-size:10px;font-weight:800;letter-spacing:.10em;padding:3px 9px;border-radius:999px}
+  .bzr-order-bar-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+  .bzr-order-trust-pill{background:rgba(63,107,84,.24);border:1px solid rgba(110,231,183,.32);color:#d1fae5;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;white-space:nowrap}
+  .bzr-order-close-btn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);color:#faf8f5;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .18s}
+  .bzr-order-close-btn:hover{background:#b85c38;border-color:#d4a373}
+  #bzrMenuScroll{flex:1;overflow-y:auto;padding:22px 20px 120px}
+  .bzr-order-shell{max-width:1220px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+  .bzr-order-hero{position:relative;background:#ffffff;border:1.5px solid rgba(184,92,56,.26);border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(28,25,23,.07),0 0 0 1px rgba(28,25,23,.04)}
+  .bzr-order-hero-bar{height:4px;background:linear-gradient(90deg,#171512 0%,#b85c38 55%,#d4a373 100%)}
+  .bzr-order-hero-body{padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  .bzr-order-hero-main{display:flex;align-items:center;gap:16px;flex:1;min-width:280px}
+  .bzr-order-hero-emblem{width:64px;height:64px;border-radius:16px;background:linear-gradient(145deg,#faf4eb,#f2e6d8);border:1.5px solid rgba(184,92,56,.34);box-shadow:inset 0 0 0 3px #ffffff,0 4px 14px rgba(184,92,56,.12);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  #bzrOrderRestaurantImg{font-size:34px;line-height:1}
+  .bzr-order-hero-kicker{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;letter-spacing:.08em;color:#b85c38;text-transform:uppercase;margin-bottom:4px}
+  #bzrOrderRestaurantName{font-family:var(--serif);font-size:24px;font-weight:700;color:#1c1917;line-height:1.18;margin-bottom:4px}
+  #bzrOrderRestaurantMeta{font-size:12px;color:#57534e;line-height:1.4}
+  .bzr-order-badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+  .bzr-order-pill{border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:4px}
+  .bzr-order-pill.rating{background:#fdf6ee;border:1px solid rgba(184,92,56,.30);color:#9c4328}
+  .bzr-order-pill.time{background:#faf8f5;border:1px solid rgba(28,25,23,.12);color:#57534e;font-weight:600}
+  .bzr-order-pill.partner{background:rgba(63,107,84,.10);border:1px solid rgba(63,107,84,.30);color:#2f5944}
+  .bzr-order-pill.secure{background:rgba(28,25,23,.05);border:1px solid rgba(28,25,23,.12);color:#1c1917}
+  .bzr-order-hero-pillars{display:flex;flex-direction:column;gap:6px;padding:12px 16px;background:#faf8f5;border:1px solid rgba(184,92,56,.18);border-radius:14px;flex-shrink:0}
+  .bzr-order-pillar-item{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;color:#44403c;white-space:nowrap}
+  .bzr-order-pillar-dot{width:7px;height:7px;border-radius:50%;background:#b85c38;flex-shrink:0}
+  .bzr-order-loc-card{background:#ffffff;border:1.5px solid rgba(28,25,23,.14);border-left:4px solid #b85c38;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(28,25,23,.06)}
+  .bzr-order-loc-head{background:linear-gradient(90deg,#f7f2ea 0%,#faf8f5 100%);padding:14px 18px;border-bottom:1px solid rgba(28,25,23,.09);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .bzr-order-loc-emblem{width:34px;height:34px;border-radius:10px;background:#ffffff;border:1.5px solid rgba(184,92,56,.30);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+  .bzr-order-loc-eyebrow{font-size:11.5px;font-weight:800;letter-spacing:.05em;color:#9c4328;text-transform:uppercase}
+  .bzr-order-loc-sub{font-size:12.5px;color:#44403c;margin-top:2px;font-weight:500}
+  .bzr-order-loc-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .bzr-order-dir-btn{background:linear-gradient(135deg,#171512,#2d2721);color:#faf8f5;border:1px solid rgba(212,163,115,.35);border-radius:10px;padding:8px 14px;font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;transition:all .18s;white-space:nowrap}
+  .bzr-order-dir-btn:hover{background:#b85c38;border-color:#b85c38}
+  .bzr-order-map-btn{background:#ffffff;border:1.5px solid rgba(28,25,23,.16);color:#1c1917;border-radius:10px;padding:8px 13px;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .18s;white-space:nowrap}
+  .bzr-order-map-btn:hover{border-color:#b85c38;color:#9c4328}
+  .bzr-order-map-body{padding:12px 16px 14px;background:#faf8f5}
+  #bzrOrderMapIframe{width:100%;height:310px;border:1.5px solid rgba(184,92,56,.26);border-radius:14px;display:block;background:#e7e1d8;box-shadow:inset 0 0 0 1px rgba(28,25,23,.06),0 4px 14px rgba(28,25,23,.06)}
+  .bzr-order-menu-header{padding-top:4px}
+  .bzr-order-menu-title-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+  .bzr-order-menu-title{font-family:var(--serif);font-size:22px;font-weight:700;color:#1c1917;margin:0}
+  .bzr-order-menu-count{background:#f3e8dd;border:1px solid rgba(184,92,56,.30);color:#9c4328;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px}
+  .bzr-order-menu-sub{font-size:12px;color:#6b655e;font-weight:500}
+  .bzr-order-menu-rule{height:2px;background:linear-gradient(90deg,#b85c38 0%,rgba(212,163,115,.55) 38%,transparent 100%);border-radius:999px}
+  #bzrMenuItemsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:18px}
+  .bzr-menu-item{background:#ffffff;border:1.5px solid rgba(28,25,23,.11);border-radius:16px;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(28,25,23,.05)}
+  .bzr-menu-item:hover{transform:translateY(-3px);border-color:rgba(184,92,56,.45);box-shadow:0 14px 30px rgba(28,25,23,.10)}
+  .bzr-menu-item.in-cart{border-color:#b85c38;box-shadow:0 0 0 2px rgba(184,92,56,.18),0 12px 26px rgba(184,92,56,.12)}
+  .bzr-menu-img-wrap{position:relative;overflow:hidden;background:#f3efe9;border-bottom:1px solid rgba(28,25,23,.08);height:168px}
+  .bzr-menu-item .bzr-menu-img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .32s ease}
+  .bzr-menu-item:hover .bzr-menu-img{transform:scale(1.04)}
+  .bzr-menu-tag{position:absolute;top:10px;left:10px;background:rgba(23,21,18,.82);color:#faf8f5;border:1px solid rgba(212,163,115,.40);font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;backdrop-filter:blur(4px)}
+  .bzr-menu-card-body{padding:14px 16px 16px;display:flex;flex-direction:column;flex:1;justify-content:space-between}
+  .bzr-menu-divider{border-top:1px dashed rgba(28,25,23,.14);margin:10px 0 12px}
+  .bzr-qty-stepper{display:inline-flex;align-items:center;gap:8px;background:#faf8f5;border:1.5px solid rgba(28,25,23,.12);border-radius:999px;padding:3px 4px}
+  .bzr-qty-btn{width:28px;height:28px;border-radius:50%;border:1px solid rgba(28,25,23,.14);background:#ffffff;color:#1c1917;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .18s}
   .bzr-qty-btn:hover{background:#1c1917;color:#fff;border-color:#1c1917}
-  #bzrCartBar{position:absolute;bottom:0;left:0;right:0;background:#1c1917;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 -4px 24px rgba(28,25,23,.18)}
+  .bzr-qty-btn.plus{background:#b85c38;color:#ffffff;border-color:#b85c38}
+  .bzr-qty-btn.plus:hover{background:#9c4328;border-color:#9c4328}
+  .bzr-order-footer-card{background:linear-gradient(135deg,#171512 0%,#241e18 70%,#2e221b 100%);border:1.5px solid rgba(184,92,56,.42);border-radius:16px;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;color:#faf8f5;box-shadow:0 10px 28px rgba(23,21,18,.14)}
+  .bzr-order-footer-brand{display:flex;align-items:center;gap:13px;flex:1;min-width:250px}
+  .bzr-order-footer-logo{width:34px;height:34px;flex-shrink:0}
+  .bzr-order-footer-title{font-family:var(--serif);font-size:14px;font-weight:700;letter-spacing:.05em;color:#f6e7d8}
+  .bzr-order-footer-sub{font-size:12px;color:#d6d0c6;line-height:1.4;margin-top:2px}
+  .bzr-order-footer-pillars{display:flex;gap:10px;flex-wrap:wrap}
+  .bzr-order-footer-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.07);border:1px solid rgba(212,163,115,.26);border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:600;color:#f2ede3;white-space:nowrap}
+  #bzrCartBar{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(135deg,#171512 0%,#241e18 100%);border-top:2px solid #b85c38;padding:13px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -8px 28px rgba(23,21,18,.26)}
   #bzrCartBar.hidden{display:none}
-  #bzrFoodCheckoutModal{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(28,25,23,.5);backdrop-filter:blur(6px)}
+  .bzr-cart-left{display:flex;align-items:center;gap:12px}
+  .bzr-cart-logo{width:28px;height:28px;flex-shrink:0}
+  .bzr-cart-review-btn{background:linear-gradient(135deg,#b85c38,#9c4328);color:#ffffff;border:1px solid rgba(212,163,115,.45);border-radius:10px;padding:11px 22px;font-size:13px;font-weight:700;cursor:pointer;transition:all .18s;white-space:nowrap}
+  .bzr-cart-review-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  #bzrFoodCheckoutModal{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(28,25,23,.58);backdrop-filter:blur(6px)}
   #bzrFoodCheckoutModal.open{display:flex}
-  #bzrCheckoutBox{background:#ffffff;border:1px solid rgba(28,25,23,.12);border-radius:16px;padding:26px;width:min(440px,92vw);box-shadow:0 20px 60px rgba(28,25,23,.2);color:#1c1917}
+  #bzrCheckoutBox{background:#ffffff;border:1.5px solid rgba(184,92,56,.34);border-radius:18px;padding:0;width:min(460px,93vw);overflow:hidden;box-shadow:0 24px 64px rgba(28,25,23,.28);color:#1c1917}
+  .bzr-checkout-header{background:linear-gradient(135deg,#171512 0%,#241e18 100%);padding:16px 20px;border-bottom:2px solid #b85c38;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .bzr-checkout-body{padding:20px 22px 22px}
+  @media (max-width:720px){
+    #bzrOrderHeader{padding:10px 14px}
+    .bzr-order-trust-pill{display:none}
+    .bzr-order-brand-wordmark{font-size:15px}
+    #bzrMenuScroll{padding:14px 12px 110px}
+    .bzr-order-hero-body{padding:16px}
+    #bzrOrderRestaurantName{font-size:20px}
+    .bzr-order-hero-pillars{width:100%;flex-direction:row;flex-wrap:wrap;gap:10px}
+    #bzrOrderMapIframe{height:240px}
+    #bzrCartBar{padding:12px 14px}
+  }
   </style>
   <div id="bzrSearchResultsBar" style="display:none"></div>
   <div class="products-grid" id="productsGrid"></div>
@@ -3787,7 +3997,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
         </button>
         <div style="display:flex;flex-direction:column;font-size:12px;color:#1c1917;padding:4px 8px">
           <span><strong>★ <span id="bzrDeptStoreLabel">Bazaar Local Hub</span></strong></span>
-          <button type="button" onclick="openDeliveryHub()" style="background:none;border:none;padding:0;text-align:left;color:#6e0d3a;font-size:11.5px;font-weight:700;text-decoration:underline;cursor:pointer">Change Store / Address</button>
+          <button type="button" onclick="bzrOpenDeptStorePicker()" style="background:none;border:none;padding:0;text-align:left;color:#6e0d3a;font-size:11.5px;font-weight:700;text-decoration:underline;cursor:pointer">Change Store / Address</button>
         </div>
       </div>
 
@@ -9989,6 +10199,56 @@ async function fetchGlobalRootsPage(pageNum, limit, sub, q, sort) {
   }
 }
 
+let _bzrOrganicSub = 'all';
+
+async function fetchOrganicMarketPage(pageNum, limit, sub, q, sort) {
+  try {
+    const qs = new URLSearchParams({
+      mode: 'organic',
+      page: String(pageNum || 1),
+      limit: String(limit || 48),
+      sub: sub || 'all',
+      q: q || '',
+      sort: sort || 'id:asc'
+    });
+    const r = await fetch('/api/adapters/vital-root?' + qs.toString(), { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return { ok: false, total: 0, total_pages: 1, total_catalog: 0, sub_counts: {}, products: [] };
+    const data = await r.json();
+    const clean = (data.products || []).filter(_isRealVerifiedProduct);
+    _rememberRealProducts(clean);
+    if (data.total_catalog) window._bzrOrganicTotal = Number(data.total_catalog);
+    return {
+      ok: true,
+      total: Number(data.total || clean.length),
+      total_catalog: Number(data.total_catalog || data.total || 0),
+      total_pages: Number(data.total_pages || 1),
+      sub_counts: data.sub_counts || {},
+      products: clean
+    };
+  } catch (e) {
+    console.warn('[BAZAAR] Organic Market page fetch error:', e);
+    return { ok: false, total: 0, total_pages: 1, total_catalog: 0, sub_counts: {}, products: [] };
+  }
+}
+
+function bzrOrganicFilter(el, sub) {
+  _bzrOrganicSub = sub || 'all';
+  document.querySelectorAll('#bzrOrganicExtras .bzr-vr-pill[data-orgsub]').forEach(p => p.classList.remove('active'));
+  if (el) el.classList.add('active');
+  currentPage = 0;
+  loadProducts();
+  setTimeout(() => document.getElementById('productsGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+}
+
+function bzrOpenOrganicMarket(initialSub) {
+  if (typeof _bzrHideFullHubs === 'function') _bzrHideFullHubs();
+  _bzrOrganicSub = initialSub || 'all';
+  const catEl = document.querySelector('.cat[data-cat="organic"]');
+  filterCat(catEl, 'organic');
+  const gridWrap = document.getElementById('bzrOrganicExtras') || document.getElementById('productsGrid');
+  if (gridWrap) gridWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 async function fetchVitalRootPage(pageNum, limit, sub, q, sort) {
   try {
     const qs = new URLSearchParams({
@@ -10283,6 +10543,7 @@ function bbClearFilters() {
   const allCat = document.querySelector('.cat[data-cat=""]');
   if (allCat) allCat.classList.add('active');
   const extras = document.getElementById('bzrPantryExtras'); if (extras) extras.style.display = 'none';
+  const orgExtras = document.getElementById('bzrOrganicExtras'); if (orgExtras) orgExtras.style.display = 'none';
   const vrExtras = document.getElementById('bzrVitalRootExtras'); if (vrExtras) vrExtras.style.display = 'none';
   loadProducts();
 }
@@ -10327,7 +10588,7 @@ function _bbUpdateHeaderMeta(totalCount) {
     '':'Featured Goods','garage':'The Garage','threads':'Threads & Fits',
     'arena':'The Arena','tech':'TechVault','icebox':'The IceBox',
     'vault':'The Vault','home':'HomeBase','beauty':'Glow Up','books':'Bazaar Books (Digital & Print)',
-    'pantry':'Global Roots Market','eats':'Bazaar Eat','vitalroot':'VitalRoot Market','holiday':'Holiday & Winter','deals':'Current Deals'
+    'pantry':'Global Roots Market','organic':'Certified Organic Market','eats':'Bazaar Eat','vitalroot':'VitalRoot Market','holiday':'Holiday & Winter','deals':'Current Deals'
   };
   if (titleEl) {
     if (currentSearch && currentCat) titleEl.textContent = `"${currentSearch}" in ${catNames[currentCat] || currentCat}`;
@@ -10593,6 +10854,21 @@ async function loadProducts() {
     window._bzrApiProducts = pageItems;
     window._bzrRealTotal = combinedTotal;
     _updateSyncBadge(0, 0, grRes.total_catalog, 0);
+    renderProducts(pageItems);
+    _bbUpdateHeaderMeta(combinedTotal);
+    updateStats(combinedTotal);
+    renderPagination();
+    return;
+  }
+
+  if (currentCat === 'organic') {
+    const orgRes = await fetchOrganicMarketPage(currentPage + 1, 48, _bzrOrganicSub || 'all', currentSearch, currentSort);
+    const pageItems = _bbApplyFilters(orgRes.products || []);
+    const combinedTotal = Number(orgRes.total || pageItems.length);
+    _rememberRealProducts(pageItems);
+    window._bzrApiProducts = pageItems;
+    window._bzrRealTotal = combinedTotal;
+    _updateSyncBadge(0, 0, 0, orgRes.total_catalog);
     renderProducts(pageItems);
     _bbUpdateHeaderMeta(combinedTotal);
     updateStats(combinedTotal);
@@ -10985,13 +11261,20 @@ function filterCat(el, cat) {
     '':'Featured Goods','garage':'The Garage','threads':'Threads & Fits',
     'arena':'The Arena','tech':'TechVault','icebox':'The IceBox',
     'vault':'The Vault','home':'HomeBase','beauty':'Glow Up','books':'Bazaar Books (Digital & Print)',
-    'pantry':'Global Roots Market','eats':'Bazaar Eat','vitalroot':'VitalRoot Market','holiday':'Holiday & Winter','deals':'Current Deals'
+    'pantry':'Global Roots Market','organic':'Certified Organic Market','eats':'Bazaar Eat','vitalroot':'VitalRoot Market','holiday':'Holiday & Winter','deals':'Current Deals'
   };
   _bbUpdateHeaderMeta(getFilteredDemo().length);
   // Show/hide pantry extras
   const extras = document.getElementById('bzrPantryExtras');
   if (extras) extras.style.display = cat === 'pantry' ? 'block' : 'none';
-  // Show/hide VitalRoot extras
+  // Show/hide Organic Market & VitalRoot extras
+  const orgExtras = document.getElementById('bzrOrganicExtras');
+  if (orgExtras) {
+    orgExtras.style.display = cat === 'organic' ? 'block' : 'none';
+    if (cat === 'organic') {
+      document.querySelectorAll('#bzrOrganicExtras .bzr-vr-pill[data-orgsub]').forEach(p => p.classList.toggle('active', p.dataset.orgsub === (_bzrOrganicSub || 'all')));
+    }
+  }
   const vrExtras = document.getElementById('bzrVitalRootExtras');
   if (vrExtras) vrExtras.style.display = cat === 'vitalroot' ? 'block' : 'none';
   // Show/hide Holiday, Beauty, Fashion, Automotive & Tech showcases
@@ -11216,6 +11499,9 @@ function bzrVitalFilter(el, sub) {
   }
   if (prodGrid) prodGrid.style.display = '';
   if (pagBar) pagBar.style.display = '';
+  if (typeof window.bzrLoadVitalLocalShops === 'function' && (!window._bzrVitalLocalLoadedCountry || window._bzrVitalLocalLoadedCountry !== (window.BZR_GLOBAL?.getCountry?.()?.code || 'US'))) {
+    window.bzrLoadVitalLocalShops();
+  }
   currentPage = 0;
   loadProducts();
 }
@@ -11684,28 +11970,23 @@ function bzrResetEatFilters() {
 function bzrSearchByZip() {
   const zEl = document.getElementById('bzrEatZipCode');
   const qEl = document.getElementById('bzrZipInput');
-  const rawZip = (zEl?.value || '').replace(/[^0-9]/g, '').slice(0, 5);
-  if (zEl && zEl.value !== rawZip) zEl.value = rawZip;
-  if (rawZip.length === 5) {
-    try { localStorage.setItem('bzrLastEatZip', rawZip); } catch (_) {}
-  } else if (rawZip.length > 0 && rawZip.length < 5) {
-    showBzrToast('Enter a full 5-digit US ZIP code (e.g. 20707)', '#b85c38');
-    return;
+  const rawLoc = String(zEl?.value || '').trim();
+  if (rawLoc) {
+    try { localStorage.setItem('bzrLastEatZip', rawLoc); } catch (_) {}
   }
-  bzrLoadRestaurants(qEl?.value || '', rawZip);
+  bzrLoadRestaurants(qEl?.value || '', rawLoc);
 }
 
 function bzrSearchRestaurants() {
   const q = document.getElementById('bzrZipInput')?.value || '';
-  const z = (document.getElementById('bzrEatZipCode')?.value || '').replace(/[^0-9]/g, '');
-  // If user typed a 5-digit ZIP directly in the dish box, route it as ZIP too
+  const z = String(document.getElementById('bzrEatZipCode')?.value || '').trim();
   if (/^\d{5}$/.test(q.trim()) && !z) {
     const zEl = document.getElementById('bzrEatZipCode');
     if (zEl) zEl.value = q.trim();
     bzrLoadRestaurants('', q.trim());
     return;
   }
-  bzrLoadRestaurants(q, z.length === 5 ? z : '');
+  bzrLoadRestaurants(q, z);
 }
 
 window._bzrUserCoords = window._bzrUserCoords || null;
@@ -11823,8 +12104,11 @@ async function bzrSetCustomLocation() {
   if (clearBtn) clearBtn.style.display = 'inline-block';
 
   let foundLat = null, foundLng = null, foundPost = '';
+  const activeCc = (window.BZR_GLOBAL?.getCountry?.()?.code || '').toUpperCase();
+  const activeCountryName = window.BZR_GLOBAL?.getCountry?.()?.name || '';
+  const phQuery = activeCountryName && !raw.toLowerCase().includes(activeCountryName.toLowerCase()) ? `${raw}, ${activeCountryName}` : raw;
   try {
-    const phRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(raw + ', USA')}&limit=1`, { signal: AbortSignal.timeout(5000) });
+    const phRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(phQuery)}&limit=1`, { signal: AbortSignal.timeout(5000) });
     if (phRes.ok) {
       const phData = await phRes.json();
       const feat = Array.isArray(phData?.features) ? phData.features[0] : null;
@@ -11832,21 +12116,22 @@ async function bzrSetCustomLocation() {
       if (Array.isArray(coords) && coords.length >= 2) {
         foundLng = parseFloat(coords[0]);
         foundLat = parseFloat(coords[1]);
-        foundPost = String(feat?.properties?.postcode || '').replace(/\D+/g, '').slice(0, 5);
+        foundPost = String(feat?.properties?.postcode || feat?.properties?.city || '').trim();
       }
     }
   } catch (_) {}
 
   if (foundLat == null || Number.isNaN(foundLat)) {
     try {
-      const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(raw)}&countrycodes=us&format=json&addressdetails=1&limit=1`, { signal: AbortSignal.timeout(5000) });
+      const ccParam = activeCc ? `&countrycodes=${encodeURIComponent(activeCc.toLowerCase())}` : '';
+      const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(raw)}${ccParam}&format=json&addressdetails=1&limit=1`, { signal: AbortSignal.timeout(5000) });
       if (nomRes.ok) {
         const nomRows = await nomRes.json();
         const hit = Array.isArray(nomRows) ? nomRows[0] : null;
         if (hit && hit.lat && hit.lon) {
           foundLat = parseFloat(hit.lat);
           foundLng = parseFloat(hit.lon);
-          foundPost = String(hit.address?.postcode || '').replace(/\D+/g, '').slice(0, 5);
+          foundPost = String(hit.address?.postcode || hit.address?.city || hit.address?.town || '').trim();
         }
       }
     } catch (_) {}
@@ -11855,23 +12140,20 @@ async function bzrSetCustomLocation() {
   if (foundLat != null && !Number.isNaN(foundLat) && foundLng != null && !Number.isNaN(foundLng)) {
     window._bzrUserCoords = { lat: foundLat, lng: foundLng, source: 'custom', label: raw };
   }
-  if (!foundPost && /^\d{5}$/.test(raw)) foundPost = raw;
+  if (!foundPost) foundPost = raw;
 
   window._bzrMapRouteMode = true;
   window._bzrMapViewMode = 'route';
   if (btn) { btn.disabled = false; btn.textContent = 'Set'; }
 
   const zEl = document.getElementById('bzrEatZipCode');
-  const curZip = (zEl?.value || '').replace(/\D+/g, '').slice(0, 5);
-  if (foundPost.length === 5 && curZip.length !== 5) {
-    if (zEl) zEl.value = foundPost;
-    await bzrLoadRestaurants(document.getElementById('bzrZipInput')?.value || '', foundPost);
-  } else if (window._bzrLastEatMatches?.length) {
-    bzrRenderEatCards();
-    bzrUpdateEatMap(null);
-  } else {
-    await bzrLoadRestaurants(document.getElementById('bzrZipInput')?.value || '', curZip);
+  const nextLoc = raw || foundPost;
+  if (zEl && nextLoc) zEl.value = nextLoc;
+  if ((window._bzrEatVenue === 'bar' || window._bzrEatVenue === 'market') && window._bzrEatCuisine && window._bzrEatCuisine !== 'all') {
+    window._bzrEatCuisine = 'all';
+    document.querySelectorAll('.bzr-eat-cuis').forEach(b => b.classList.toggle('active', b.dataset.cuis === 'all'));
   }
+  await bzrLoadRestaurants(document.getElementById('bzrZipInput')?.value || '', nextLoc);
 }
 
 function bzrClearCustomLocation() {
@@ -12240,50 +12522,42 @@ async function bzrDetectZip() {
       const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 6000 }));
       const lat = pos.coords.latitude, lng = pos.coords.longitude;
       const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`, { signal: AbortSignal.timeout(5000) }).then(r => r.json()).catch(() => ({}));
-      const post = String(rev.postcode || '').replace(/\D+/g, '').slice(0, 5);
+      const post = String(rev.postcode || '').trim();
       const city = String(rev.city || rev.locality || '').trim();
       const st = String(rev.principalSubdivisionCode || '').replace(/^US-/i, '') || String(rev.principalSubdivision || '').trim();
-      const lbl = [city, st, post].filter(Boolean).join(', ');
-      window._bzrUserCoords = { lat, lng, city, state: st, zip: post, label: lbl, source: 'gps' };
+      const cc = String(rev.countryCode || window.BZR_GLOBAL?.getCountry?.()?.code || '').toUpperCase();
+      const locStr = city || post;
+      const lbl = [city, st, post, cc && cc !== 'US' ? cc : ''].filter(Boolean).join(', ');
+      window._bzrUserCoords = { lat, lng, city, state: st, zip: post, country: cc, label: lbl, source: 'gps' };
       const inp = document.getElementById('bzrMyLocInput');
       if (inp && !window._bzrCustomLocationLabel && lbl) inp.placeholder = `GPS: ${lbl}`;
-      if (post.length === 5) {
-        bzrSetEatZip(post);
+      if (locStr) {
+        bzrSetEatZip(locStr);
         if (btn) { btn.disabled = false; btn.textContent = 'Use My Location'; }
         return;
       }
-      if (window._bzrLastEatMatches?.length) {
-        bzrRenderEatCards();
-        bzrUpdateEatMap(null);
-      }
-      let nearest = null, bestD = 99999;
-      for (const r of _BZR_RESTAURANTS) {
-        const d = _eatDistMiles(lat, lng, r.lat, r.lng);
-        if (d != null && d < bestD) { bestD = d; nearest = r; }
-      }
-      if (nearest && nearest.zip && nearest.zip[0]) {
-        bzrSetEatZip(nearest.zip[0]);
-        if (btn) { btn.disabled = false; btn.textContent = 'Use My Location'; }
-        return;
-      }
+      await bzrLoadRestaurants(document.getElementById('bzrZipInput')?.value || '', '');
+      if (btn) { btn.disabled = false; btn.textContent = 'Use My Location'; }
+      return;
     }
   } catch (_) {}
   try {
     const ip = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(4500) }).then(r => r.json());
     if (ip && ip.latitude && ip.longitude) {
-      const z = String(ip.postal || '').replace(/\D+/g, '').slice(0, 5);
+      const z = String(ip.postal || ip.city || '').trim();
       const st = ip.region_code || ip.region || '';
-      const lbl = [ip.city, st, z].filter(Boolean).join(', ');
-      window._bzrUserCoords = { lat: Number(ip.latitude), lng: Number(ip.longitude), city: ip.city || '', state: st, zip: z, label: lbl, source: 'ip' };
-    }
-    if (ip && ip.postal && /^\d{5}/.test(ip.postal)) {
-      bzrSetEatZip(ip.postal.slice(0, 5));
-      if (btn) { btn.disabled = false; btn.textContent = 'Use My Location'; }
-      return;
+      const cc = String(ip.country_code || '').toUpperCase();
+      const lbl = [ip.city, st, z, cc && cc !== 'US' ? cc : ''].filter(Boolean).join(', ');
+      window._bzrUserCoords = { lat: Number(ip.latitude), lng: Number(ip.longitude), city: ip.city || '', state: st, zip: z, country: cc, label: lbl, source: 'ip' };
+      if (ip.city || z) {
+        bzrSetEatZip(ip.city || z);
+        if (btn) { btn.disabled = false; btn.textContent = 'Use My Location'; }
+        return;
+      }
     }
   } catch (_) {}
   if (btn) { btn.disabled = false; btn.textContent = 'Use My Location'; }
-  showBzrToast('Could not detect ZIP automatically — punch your 5-digit ZIP above', '#b85c38');
+  showBzrToast('Enter any city or postal code above (e.g. Accra, Paris, Tokyo, 20707)', '#b85c38');
 }
 
 window._bzrCustomKitchensLoaded = window._bzrCustomKitchensLoaded || false;
@@ -12375,25 +12649,38 @@ async function bzrLoadRestaurants(query, explicitZip) {
   const grid = document.getElementById('bzrRestaurantGrid');
   const rawQ = String(query || '').trim();
   const q = rawQ.toLowerCase();
-  const zInput = String(explicitZip || document.getElementById('bzrEatZipCode')?.value || '').trim();
-  const activeZip = /^\d{5}$/.test(zInput) ? zInput : (/^\d{5}$/.test(rawQ) ? rawQ : '');
-  const dishQ = /^\d{5}$/.test(rawQ) ? '' : q;
+  const zInput = String(explicitZip !== undefined ? explicitZip : (document.getElementById('bzrEatZipCode')?.value || '')).trim();
+  const activeCountry = (window.BZR_GLOBAL?.getCountry?.()?.code || 'US').toUpperCase();
+  const activeLoc = zInput || (/^\d{5}$/.test(rawQ) ? rawQ : '');
+  const dishQ = (/^\d{5}$/.test(rawQ) && !zInput) ? '' : q;
   const cuis = window._bzrEatCuisine || 'all';
   const venue = window._bzrEatVenue || 'all';
+  const hasGps = Boolean(window._bzrUserCoords && Number.isFinite(Number(window._bzrUserCoords.lat)) && Number.isFinite(Number(window._bzrUserCoords.lng)));
+  const useGlobalApi = Boolean(activeLoc || activeCountry !== 'US' || hasGps);
 
   let matches = [];
   let zipMeta = null;
   let localBannerHtml = '';
 
-  if (activeZip) {
-    if (status) status.textContent = `Discovering local restaurants, bars & markets in ZIP ${activeZip}…`;
+  if (useGlobalApi) {
+    const scanTarget = activeLoc || window.BZR_GLOBAL?.getCountry?.()?.primaryCity || activeCountry;
+    if (status) status.textContent = `Discovering local restaurants, bars & markets in ${scanTarget}…`;
     if (grid) {
       grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:34px;background:#faf8f5;border-radius:12px;color:#6b655e;font-size:13px">
-        📍 Scanning restaurants, local eateries, bars &amp; markets near US ZIP <strong>${_eatEsc(activeZip)}</strong>…
+        📍 Scanning restaurants, local eateries, bars &amp; markets near <strong>${_eatEsc(scanTarget)}</strong>…
       </div>`;
     }
     try {
-      const qs = new URLSearchParams({ action: 'eats_catalog', zip: activeZip, venue, cuisine: cuis });
+      const qs = new URLSearchParams({ action: 'eats_catalog', country: activeCountry, venue, cuisine: cuis });
+      if (activeLoc) {
+        qs.set('location', activeLoc);
+        const embZ = (activeLoc.match(/\b(\d{5})(?:-\d{4})?\b/) || [])[1] || '';
+        if (embZ) qs.set('zip', embZ);
+      }
+      if (hasGps && (window._bzrUserCoords.source === 'custom' || !activeLoc) && activeCountry === (window._bzrUserCoords.country || activeCountry)) {
+        qs.set('lat', String(window._bzrUserCoords.lat));
+        qs.set('lng', String(window._bzrUserCoords.lng));
+      }
       if (dishQ) qs.set('q', rawQ);
       const apiRes = await fetch('/api/order-email?' + qs.toString(), { signal: AbortSignal.timeout(14000) });
       const apiData = await apiRes.json().catch(() => ({}));
@@ -12401,7 +12688,9 @@ async function bzrLoadRestaurants(query, explicitZip) {
         matches = apiData.kitchens;
         zipMeta = apiData.zip_meta || null;
         const cnts = apiData.counts || {};
-        const placeLabel = (zipMeta && zipMeta.city) ? `${zipMeta.city}, ${zipMeta.state} (${activeZip})` : `ZIP ${activeZip}`;
+        const placeLabel = (zipMeta && (zipMeta.label || zipMeta.city))
+          ? (zipMeta.label || `${zipMeta.city}, ${zipMeta.state || zipMeta.country || ''}`)
+          : scanTarget;
         if (apiData.counts) {
           document.querySelectorAll('.bzr-eat-venue').forEach(btn => {
             const v = btn.dataset.venue;
@@ -12415,17 +12704,17 @@ async function bzrLoadRestaurants(query, explicitZip) {
         if (status) {
           status.textContent = `📍 ${placeLabel} · ${cnts.restaurant || 0} Restaurants · ${cnts.bar || 0} Bars · ${cnts.market || 0} Markets (${cnts.partner || 0} Partners)`;
         }
-        if (zipMeta && zipMeta.city) {
+        if (zipMeta && (zipMeta.city || zipMeta.label)) {
           localBannerHtml = `<div style="grid-column:1/-1;background:#f0fdfa;border:1px solid rgba(13,148,136,.28);border-radius:10px;padding:10px 14px;font-size:12px;color:#115e59;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
             <span><strong>📍 ${_eatEsc(placeLabel)}:</strong> Showing ${matches.length} local restaurants, bars, markets &amp; partner kitchens (${Number(apiData.total_dishes || 0)} orderable items).</span>
-            <span style="font-size:11px;font-weight:700">Live US ZIP Discovery · Instant Checkout</span>
+            <span style="font-size:11px;font-weight:700">Worldwide Local Discovery · Instant Checkout</span>
           </div>`;
         }
       }
     } catch (_) {}
   }
 
-  if (!activeZip || (!matches.length && !zipMeta)) {
+  if (!useGlobalApi || (!matches.length && !zipMeta)) {
     document.querySelectorAll('.bzr-eat-venue').forEach(btn => {
       const v = btn.dataset.venue;
       const base = { all: 'All Places', restaurant: '🍽️ Restaurants', bar: '🍸 Bars & Lounges', market: '🛒 Local Markets', partner: '⭐ Partner Kitchens' }[v] || v;
@@ -12456,10 +12745,10 @@ async function bzrLoadRestaurants(query, explicitZip) {
       });
     }
     matches = list.map(r => ({ ...r, _tier: 0, _distMi: r.distanceMi ?? null, _deliveryLabel: '' }));
-    if (status && !activeZip) {
+    if (status && !activeLoc) {
       status.textContent = dishQ
         ? `Found ${matches.length} of ${_BZR_RESTAURANTS.length} partner kitchens for "${rawQ}"`
-        : `Showing ${matches.length} partner kitchens — enter ANY US 5-digit ZIP above for local restaurants, bars & markets`;
+        : `Showing ${matches.length} partner kitchens — enter ANY city or postal code above for local venues worldwide`;
     }
   }
 
@@ -12504,14 +12793,17 @@ function bzrRenderEatCards() {
     const distInfo = _bzrCalcVenueDist(r);
     const travelStr = distInfo ? _bzrFormatTravel(distInfo.miles, window._bzrMapTravelMode).split(' · ')[0] : '';
     const isFar = Boolean(distInfo && distInfo.fromUser && distInfo.miles > 45);
+    const distFormatted = distInfo
+      ? (window.BZR_GLOBAL?.formatDistance ? window.BZR_GLOBAL.formatDistance(distInfo.miles) : `${distInfo.miles.toFixed(1)} mi`)
+      : '';
     let distBadge = '';
     if (distInfo) {
       if (distInfo.fromUser) {
         const bg = isFar ? 'rgba(245,158,11,.16)' : 'rgba(63,107,84,.14)';
         const col = isFar ? '#92400e' : '#2e523f';
-        distBadge = `<span style="background:${bg};border-radius:20px;padding:2px 8px;font-size:10px;font-weight:700;color:${col}">📍 ${distInfo.miles.toFixed(1)} mi from you${travelStr ? ' · ' + travelStr : ''}</span>`;
+        distBadge = `<span style="background:${bg};border-radius:20px;padding:2px 8px;font-size:10px;font-weight:700;color:${col}">📍 ${distFormatted} from you${travelStr ? ' · ' + travelStr : ''}</span>`;
       } else {
-        distBadge = `<span style="background:rgba(100,116,139,.13);border-radius:20px;padding:2px 8px;font-size:10px;font-weight:700;color:#475569">📍 ${distInfo.miles.toFixed(1)} mi from ZIP center</span>`;
+        distBadge = `<span style="background:rgba(100,116,139,.13);border-radius:20px;padding:2px 8px;font-size:10px;font-weight:700;color:#475569">📍 ${distFormatted} from area center</span>`;
       }
     } else if (r._deliveryLabel) {
       distBadge = `<span style="background:rgba(63,107,84,.14);border-radius:20px;padding:2px 8px;font-size:10px;font-weight:700;color:#2e523f">📍 ${_eatEsc(r._deliveryLabel)}</span>`;
@@ -12549,7 +12841,7 @@ function bzrRenderEatCards() {
                 <div style="font-size:10px;color:#6b655e;line-height:1.4">${_eatEsc(m.desc)}</div>
               </div>
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0">
-                <span style="font-size:13px;font-weight:800;color:#b85c38">${_eatEsc(m.price)}</span>
+                <span style="font-size:13px;font-weight:800;color:#b85c38">${_eatEsc(window.BZR_GLOBAL?.formatPrice ? window.BZR_GLOBAL.formatPrice(m.numPrice || parseFloat(String(m.price||'0').replace(/[^0-9.]/g,'')) || 14) : m.price)}</span>
                 <div style="display:flex;gap:4px;align-items:center">
                   <button onclick="event.stopPropagation();bzrOpenRestaurantById('${jsId}')" style="background:#b85c38;border:none;color:#fff;border-radius:20px;padding:4px 10px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap">+ Add</button>
                   ${restIdx >= 0 ? `<button class="ebay-btn" onclick="event.stopPropagation();bzrListMenuItemOnEbay(${restIdx},${i})" style="padding:4px 8px;border-radius:20px;font-size:10px;white-space:nowrap" title="List on eBay">eBay</button>` : ''}
@@ -13296,21 +13588,39 @@ function _bzrOpenRestaurantObj(r) {
       : _bzrBuildMapEmbedUrl(dest, 16);
   }
 
+  const menuArr = Array.isArray(r.menu) ? r.menu : [];
+  const countEl = document.getElementById('bzrOrderMenuCount');
+  if (countEl) {
+    countEl.textContent = `${menuArr.length} Signature Dish${menuArr.length === 1 ? '' : 'es'}`;
+  }
+
   const grid = document.getElementById('bzrMenuItemsGrid');
-  grid.innerHTML = (r.menu || []).map((m, i) => {
+  grid.innerHTML = menuArr.map((m, i) => {
     const domKey = `${String(r.id || 'rest').replace(/[^a-z0-9_]/gi, '_')}__${i}`;
+    const numPrice = typeof m.numPrice === 'number' ? m.numPrice : (parseFloat(String(m.price || '0').replace(/[^0-9.]/g, '')) || 0);
+    const displayPrice = (window.BZR_GLOBAL?.formatPrice && numPrice > 0)
+      ? window.BZR_GLOBAL.formatPrice(numPrice)
+      : (m.price || '');
     return `
-    <div class="bzr-menu-item">
-      <img src="${_eatEsc(m.img)}" alt="${_eatEsc(m.item)}" onerror="this.style.display='none'" loading="lazy">
-      <div style="padding:12px 14px 14px">
-        <div style="font-size:13px;font-weight:600;color:#1c1917;margin-bottom:4px">${_eatEsc(m.item)}</div>
-        <div style="font-size:11px;color:#6b655e;line-height:1.5;margin-bottom:10px">${_eatEsc(m.desc)}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between">
-          <span style="font-size:16px;font-weight:900;color:#b85c38">${_eatEsc(m.price)}</span>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="bzr-qty-btn" onclick="bzrChangeQty('${_eatJsStr(domKey)}','${_eatJsStr(r.name)}','${_eatJsStr(m.item)}','${_eatJsStr(m.price)}',-1)">−</button>
-            <span id="bzrQty_${domKey}" style="font-size:14px;font-weight:600;color:#1c1917;min-width:16px;text-align:center">0</span>
-            <button class="bzr-qty-btn" onclick="bzrChangeQty('${_eatJsStr(domKey)}','${_eatJsStr(r.name)}','${_eatJsStr(m.item)}','${_eatJsStr(m.price)}',1)">+</button>
+    <div class="bzr-menu-item" id="bzrMenuCard_${domKey}">
+      <div class="bzr-menu-img-wrap">
+        <img class="bzr-menu-img" src="${_eatEsc(m.img)}" alt="${_eatEsc(m.item)}" onerror="this.style.display='none'" loading="lazy">
+        <span class="bzr-menu-tag">Fresh to Order</span>
+      </div>
+      <div class="bzr-menu-card-body">
+        <div>
+          <div style="font-family:var(--serif);font-size:15px;font-weight:700;color:#1c1917;margin-bottom:5px;line-height:1.25">${_eatEsc(m.item)}</div>
+          <div style="font-size:11.5px;color:#6b655e;line-height:1.5">${_eatEsc(m.desc)}</div>
+        </div>
+        <div>
+          <div class="bzr-menu-divider"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span style="font-family:var(--serif);font-size:18px;font-weight:800;color:#b85c38">${_eatEsc(displayPrice)}</span>
+            <div class="bzr-qty-stepper">
+              <button type="button" class="bzr-qty-btn" onclick="bzrChangeQty('${_eatJsStr(domKey)}','${_eatJsStr(r.name)}','${_eatJsStr(m.item)}','${_eatJsStr(m.price)}',-1)">−</button>
+              <span id="bzrQty_${domKey}" style="font-size:13.5px;font-weight:700;color:#1c1917;min-width:18px;text-align:center">0</span>
+              <button type="button" class="bzr-qty-btn plus" onclick="bzrChangeQty('${_eatJsStr(domKey)}','${_eatJsStr(r.name)}','${_eatJsStr(m.item)}','${_eatJsStr(m.price)}',1)">+</button>
+            </div>
           </div>
         </div>
       </div>
@@ -13333,11 +13643,14 @@ function bzrChangeQty(key, restaurantName, item, price, delta) {
   const numPrice = parseFloat(price.replace(/[^0-9.]/g,'')) || 0;
   if (!_bzrFoodCart[key]) _bzrFoodCart[key] = { item, price, numPrice, qty: 0, restaurantName };
   _bzrFoodCart[key].qty = Math.max(0, _bzrFoodCart[key].qty + delta);
-  if (_bzrFoodCart[key].qty === 0) delete _bzrFoodCart[key];
+  const nextQty = _bzrFoodCart[key].qty;
+  if (nextQty === 0) delete _bzrFoodCart[key];
 
-  // Update qty display
+  // Update qty display & card highlight
   const el = document.getElementById(`bzrQty_${key}`);
-  if (el) el.textContent = (_bzrFoodCart[key]?.qty || 0);
+  if (el) el.textContent = nextQty;
+  const cardEl = document.getElementById(`bzrMenuCard_${key}`);
+  if (cardEl) cardEl.classList.toggle('in-cart', nextQty > 0);
 
   bzrUpdateCartBar();
 }
@@ -13352,7 +13665,9 @@ function bzrUpdateCartBar() {
   const totalPrice = items.reduce((s, x) => s + x.qty * x.numPrice, 0);
 
   document.getElementById('bzrCartCount').textContent = `${totalItems} item${totalItems > 1 ? 's' : ''} in your order`;
-  document.getElementById('bzrCartTotal').textContent = `$${totalPrice.toFixed(2)}`;
+  document.getElementById('bzrCartTotal').textContent = window.BZR_GLOBAL?.formatPrice
+    ? window.BZR_GLOBAL.formatPrice(totalPrice)
+    : `$${totalPrice.toFixed(2)}`;
 }
 
 function bzrOpenCheckout() {
@@ -14174,21 +14489,17 @@ function bzrToggleFoodMap() {
 
 function bzrSetFoodZip(z) {
   const el = document.getElementById('bzrFoodZipInput');
-  if (el) el.value = String(z || '').replace(/\D+/g, '').slice(0, 5);
+  if (el) el.value = String(z || '').trim();
   bzrSearchFoodByZip();
 }
 
 function bzrSearchFoodByZip() {
   const zEl = document.getElementById('bzrFoodZipInput');
-  const rawZip = (zEl?.value || '').replace(/\D+/g, '').slice(0, 5);
-  if (zEl && zEl.value !== rawZip) zEl.value = rawZip;
-  if (rawZip.length === 5) {
-    try { localStorage.setItem('bzrLastEatZip', rawZip); } catch (_) {}
-  } else if (rawZip.length > 0 && rawZip.length < 5) {
-    showBzrToast('Enter a full 5-digit US ZIP code (e.g. 20707)', '#b85c38');
-    return;
+  const rawLoc = String(zEl?.value || '').trim();
+  if (rawLoc) {
+    try { localStorage.setItem('bzrLastEatZip', rawLoc); } catch (_) {}
   }
-  bzrLoadFoodLocalStores(_bzrFoodSub || 'all', rawZip);
+  bzrLoadFoodLocalStores(_bzrFoodSub || 'all', rawLoc);
 }
 
 function bzrClearFoodZip() {
@@ -14209,20 +14520,21 @@ async function bzrFoodDetectZip() {
       const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 6000 }));
       const lat = pos.coords.latitude, lng = pos.coords.longitude;
       const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`, { signal: AbortSignal.timeout(5000) }).then(r => r.json()).catch(() => ({}));
-      const post = String(rev.postcode || '').replace(/\D+/g, '').slice(0, 5);
+      const post = String(rev.postcode || '').trim();
       const city = String(rev.city || rev.locality || '').trim();
       const st = String(rev.principalSubdivisionCode || '').replace(/^US-/i, '') || String(rev.principalSubdivision || '').trim();
-      const lbl = [city, st, post].filter(Boolean).join(', ');
-      window._bzrUserCoords = { lat, lng, city, state: st, zip: post, label: lbl, source: 'gps' };
+      const cc = String(rev.countryCode || window.BZR_GLOBAL?.getCountry?.()?.code || '').toUpperCase();
+      const locStr = city || post;
+      const lbl = [city, st, post, cc && cc !== 'US' ? cc : ''].filter(Boolean).join(', ');
+      window._bzrUserCoords = { lat, lng, city, state: st, zip: post, country: cc, label: lbl, source: 'gps' };
       const foodInp = document.getElementById('bzrFoodFromInput');
       if (foodInp && !window._bzrCustomLocationLabel && lbl) foodInp.placeholder = `GPS: ${lbl}`;
-      if (post.length === 5) {
-        bzrSetFoodZip(post);
+      if (locStr) {
+        bzrSetFoodZip(locStr);
         if (btn) { btn.disabled = false; btn.textContent = '🎯 Use My Location'; }
         return;
       }
-      bzrRenderFoodNearbyStrip();
-      bzrUpdateFoodMap(null);
+      await bzrLoadFoodLocalStores(_bzrFoodSub || 'all', '');
       if (btn) { btn.disabled = false; btn.textContent = '🎯 Use My Location'; }
       return;
     }
@@ -14230,19 +14542,20 @@ async function bzrFoodDetectZip() {
   try {
     const ip = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(4500) }).then(r => r.json());
     if (ip && ip.latitude && ip.longitude) {
-      const z = String(ip.postal || '').replace(/\D+/g, '').slice(0, 5);
+      const z = String(ip.postal || ip.city || '').trim();
       const st = ip.region_code || ip.region || '';
-      const lbl = [ip.city, st, z].filter(Boolean).join(', ');
-      window._bzrUserCoords = { lat: Number(ip.latitude), lng: Number(ip.longitude), city: ip.city || '', state: st, zip: z, label: lbl, source: 'ip' };
-      if (z.length === 5) {
-        bzrSetFoodZip(z);
+      const cc = String(ip.country_code || '').toUpperCase();
+      const lbl = [ip.city, st, z, cc && cc !== 'US' ? cc : ''].filter(Boolean).join(', ');
+      window._bzrUserCoords = { lat: Number(ip.latitude), lng: Number(ip.longitude), city: ip.city || '', state: st, zip: z, country: cc, label: lbl, source: 'ip' };
+      if (ip.city || z) {
+        bzrSetFoodZip(ip.city || z);
         if (btn) { btn.disabled = false; btn.textContent = '🎯 Use My Location'; }
         return;
       }
     }
   } catch (_) {}
   if (btn) { btn.disabled = false; btn.textContent = '🎯 Use My Location'; }
-  showBzrToast('Could not detect ZIP automatically — type any 5-digit US ZIP above', '#b85c38');
+  showBzrToast('Enter any city or postal code above (e.g. London, Accra, 20707)', '#b85c38');
 }
 
 async function bzrSetFoodCustomLocation() {
@@ -14251,7 +14564,7 @@ async function bzrSetFoodCustomLocation() {
   const clearBtn = document.getElementById('bzrFoodFromClearBtn');
   const raw = String(inp?.value || '').trim();
   if (!raw) {
-    showBzrToast('Enter your street address, landmark, hotel, or ZIP code', '#b85c38');
+    showBzrToast('Enter your street address, landmark, hotel, or postal code', '#b85c38');
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = 'Locating…'; }
@@ -14259,8 +14572,11 @@ async function bzrSetFoodCustomLocation() {
   if (clearBtn) clearBtn.style.display = 'inline-block';
 
   let foundLat = null, foundLng = null, foundPost = '';
+  const activeCc = (window.BZR_GLOBAL?.getCountry?.()?.code || '').toUpperCase();
+  const activeCountryName = window.BZR_GLOBAL?.getCountry?.()?.name || '';
+  const phQuery = activeCountryName && !raw.toLowerCase().includes(activeCountryName.toLowerCase()) ? `${raw}, ${activeCountryName}` : raw;
   try {
-    const phRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(raw + ', USA')}&limit=1`, { signal: AbortSignal.timeout(5000) });
+    const phRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(phQuery)}&limit=1`, { signal: AbortSignal.timeout(5000) });
     if (phRes.ok) {
       const phData = await phRes.json();
       const feat = Array.isArray(phData?.features) ? phData.features[0] : null;
@@ -14268,21 +14584,22 @@ async function bzrSetFoodCustomLocation() {
       if (Array.isArray(coords) && coords.length >= 2) {
         foundLng = parseFloat(coords[0]);
         foundLat = parseFloat(coords[1]);
-        foundPost = String(feat?.properties?.postcode || '').replace(/\D+/g, '').slice(0, 5);
+        foundPost = String(feat?.properties?.postcode || feat?.properties?.city || '').trim();
       }
     }
   } catch (_) {}
 
   if (foundLat == null || Number.isNaN(foundLat)) {
     try {
-      const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(raw)}&countrycodes=us&format=json&addressdetails=1&limit=1`, { signal: AbortSignal.timeout(5000) });
+      const ccParam = activeCc ? `&countrycodes=${encodeURIComponent(activeCc.toLowerCase())}` : '';
+      const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(raw)}${ccParam}&format=json&addressdetails=1&limit=1`, { signal: AbortSignal.timeout(5000) });
       if (nomRes.ok) {
         const nomRows = await nomRes.json();
         const hit = Array.isArray(nomRows) ? nomRows[0] : null;
         if (hit && hit.lat && hit.lon) {
           foundLat = parseFloat(hit.lat);
           foundLng = parseFloat(hit.lon);
-          foundPost = String(hit.address?.postcode || '').replace(/\D+/g, '').slice(0, 5);
+          foundPost = String(hit.address?.postcode || hit.address?.city || hit.address?.town || '').trim();
         }
       }
     } catch (_) {}
@@ -14291,14 +14608,14 @@ async function bzrSetFoodCustomLocation() {
   if (foundLat != null && !Number.isNaN(foundLat) && foundLng != null && !Number.isNaN(foundLng)) {
     window._bzrUserCoords = { lat: foundLat, lng: foundLng, source: 'custom', label: raw };
   }
-  if (!foundPost && /^\d{5}$/.test(raw)) foundPost = raw;
+  if (!foundPost) foundPost = raw;
 
   window._bzrFoodMapMode = 'route';
   if (btn) { btn.disabled = false; btn.textContent = 'Set'; }
 
   const zEl = document.getElementById('bzrFoodZipInput');
-  const curZip = (zEl?.value || '').replace(/\D+/g, '').slice(0, 5);
-  if (foundPost.length === 5 && curZip.length !== 5) {
+  const curZip = String(zEl?.value || '').trim();
+  if (foundPost && !curZip) {
     if (zEl) zEl.value = foundPost;
     await bzrLoadFoodLocalStores(_bzrFoodSub || 'all', foundPost);
   } else {
@@ -14529,15 +14846,16 @@ function bzrRenderFoodNearbyStrip() {
   const meta = _BZR_FOOD_SUB_META[sub] || _BZR_FOOD_SUB_META.all;
   const stores = window._bzrFoodStores || [];
   const zm = window._bzrFoodZipMeta;
-  const activeZip = (document.getElementById('bzrFoodZipInput')?.value || '').replace(/\D+/g, '').slice(0, 5);
+  const activeZip = String(document.getElementById('bzrFoodZipInput')?.value || '').trim();
+  const activeCountryName = window.BZR_GLOBAL?.getCountry?.()?.name || 'World';
 
   if (heading) {
-    const locTxt = zm?.city ? `near ${zm.city}, ${zm.state} (${zm.zip})` : (activeZip.length === 5 ? `in ZIP ${activeZip}` : 'Across the US');
+    const locTxt = zm?.label || (zm?.city ? `${zm.city}, ${zm.state || zm.country || ''}` : (activeZip || activeCountryName));
     heading.textContent = `🏪 Nearby ${meta.label} (${locTxt})`;
   }
 
   if (!stores.length) {
-    grid.innerHTML = `<div style="grid-column:1/-1;font-size:12px;color:#6b655e;padding:8px 0">Enter a 5-digit US ZIP above to load nearby markets &amp; specialty food stores.</div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1;font-size:12px;color:#6b655e;padding:8px 0">Enter any city or postal code worldwide above to load nearby markets &amp; specialty food stores.</div>`;
     return;
   }
 
@@ -14545,11 +14863,12 @@ function bzrRenderFoodNearbyStrip() {
     const jsId = _eatJsStr(s.id);
     const distInfo = _bzrCalcVenueDist(s);
     const isFar = Boolean(distInfo && distInfo.fromUser && distInfo.miles > 45);
+    const fmtDist = distInfo ? (window.BZR_GLOBAL?.formatDistance ? window.BZR_GLOBAL.formatDistance(distInfo.miles) : `${distInfo.miles.toFixed(1)} mi`) : '';
     const distPill = distInfo
       ? distInfo.fromUser
-        ? `<span style="background:${isFar ? 'rgba(245,158,11,.16)' : 'rgba(63,107,84,.14)'};color:${isFar ? '#92400e' : '#2e523f'};border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700">📍 ${distInfo.miles.toFixed(1)} mi from you</span>`
-        : `<span style="background:rgba(100,116,139,.13);color:#475569;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700">📍 ${distInfo.miles.toFixed(1)} mi from ZIP center</span>`
-      : (s.zip ? `<span style="background:rgba(100,116,139,.13);color:#475569;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700">ZIP ${_eatEsc(s.zip)}</span>` : '');
+        ? `<span style="background:${isFar ? 'rgba(245,158,11,.16)' : 'rgba(63,107,84,.14)'};color:${isFar ? '#92400e' : '#2e523f'};border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700">📍 ${fmtDist} from you</span>`
+        : `<span style="background:rgba(100,116,139,.13);color:#475569;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700">📍 ${fmtDist} from area center</span>`
+      : (s.zip ? `<span style="background:rgba(100,116,139,.13);color:#475569;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700">${_eatEsc(s.zip)}</span>` : '');
     const destStr = `${s.name}${s.address ? ', ' + s.address : ''}`;
     const dirUrl = _bzrFoodBuildDirectionsUrl(destStr);
     const telHref = s.phone && s.phone !== 'Contact via website' ? `tel:${s.phone.replace(/[^0-9+]/g, '')}` : '';
@@ -14575,20 +14894,22 @@ async function bzrLoadFoodLocalStores(sub, explicitZip) {
   const meta = _BZR_FOOD_SUB_META[activeSub] || _BZR_FOOD_SUB_META.all;
   const headingEl = document.getElementById('bzrFoodMapHeading');
   const statusEl = document.getElementById('bzrFoodZipStatus');
+  const activeCountry = (window.BZR_GLOBAL?.getCountry?.()?.code || 'US').toUpperCase();
+  const activeCountryObj = window.BZR_GLOBAL?.getCountry?.();
   if (headingEl) {
-    headingEl.textContent = `🗺️ Find Nearby ${meta.label} — Any US ZIP`;
+    headingEl.textContent = `🗺️ Find Nearby ${meta.label} — Worldwide (${activeCountryObj?.name || activeCountry})`;
   }
 
   const zEl = document.getElementById('bzrFoodZipInput');
-  let rawZip = explicitZip !== undefined ? String(explicitZip).replace(/\D+/g, '').slice(0, 5) : (zEl?.value || '').replace(/\D+/g, '').slice(0, 5);
-  if (explicitZip === undefined && rawZip.length !== 5) {
+  let rawLoc = explicitZip !== undefined ? String(explicitZip || '').trim() : String(zEl?.value || '').trim();
+  if (explicitZip === undefined && !rawLoc) {
     try {
       const saved = localStorage.getItem('bzrLastEatZip') || '';
-      if (/^\d{5}$/.test(saved)) rawZip = saved;
+      if (saved) rawLoc = saved;
     } catch (_) {}
   }
-  if (zEl && zEl.value !== rawZip && (explicitZip !== undefined || rawZip.length === 5)) {
-    zEl.value = rawZip;
+  if (zEl && zEl.value !== rawLoc && (explicitZip !== undefined || rawLoc)) {
+    zEl.value = rawLoc;
   }
 
   const scoreMatch = (storeObj) => {
@@ -14601,24 +14922,33 @@ async function bzrLoadFoodLocalStores(sub, explicitZip) {
 
   let stores = [];
   let zipMeta = null;
+  const hasGps = Boolean(window._bzrUserCoords && Number.isFinite(Number(window._bzrUserCoords.lat)) && Number.isFinite(Number(window._bzrUserCoords.lng)));
+  const useGlobalApi = Boolean(rawLoc || activeCountry !== 'US' || hasGps);
 
-  if (rawZip.length === 5) {
-    if (statusEl) statusEl.textContent = `Discovering ${meta.label.toLowerCase()} in ZIP ${rawZip}…`;
+  if (useGlobalApi) {
+    const locLabel = rawLoc || activeCountryObj?.primaryCity || activeCountry;
+    if (statusEl) statusEl.textContent = `Discovering ${meta.label.toLowerCase()} in ${locLabel}…`;
     let liveMarkets = [];
     try {
-      const apiRes = await fetch(`/api/order-email?action=eats_catalog&zip=${rawZip}&venue=market`, { signal: AbortSignal.timeout(12000) });
+      const qs = new URLSearchParams({ action: 'local_places', vertical: 'global_roots', country: activeCountry });
+      if (rawLoc) qs.set('location', rawLoc);
+      else if (hasGps && activeCountry === (window._bzrUserCoords.country || activeCountry)) {
+        qs.set('lat', String(window._bzrUserCoords.lat));
+        qs.set('lng', String(window._bzrUserCoords.lng));
+      }
+      const apiRes = await fetch(`/api/order-email?${qs.toString()}`, { signal: AbortSignal.timeout(12000) });
       const apiData = await apiRes.json().catch(() => ({}));
       if (apiRes.ok && apiData && apiData.ok) {
-        zipMeta = apiData.zip_meta || null;
-        liveMarkets = (apiData.kitchens || []).map((k, idx) => ({
-          id: k.id || `live_mkt_${rawZip}_${idx}`,
+        zipMeta = apiData.place ? { city: apiData.place.city, state: apiData.place.state || apiData.place.country, zip: apiData.place.postal || rawLoc, label: apiData.place.label, lat: apiData.place.lat, lng: apiData.place.lng } : null;
+        liveMarkets = (apiData.places || []).map((k, idx) => ({
+          id: k.id || `live_gr_${idx}`,
           name: k.name,
           address: k.address || '',
-          zip: rawZip,
-          state: zipMeta?.state || '',
+          zip: k.postalCode || rawLoc,
+          state: zipMeta?.state || k.countryCode || '',
           phone: k.phone || '',
-          type: /halal/i.test(k.name + ' ' + k.cuisine) ? 'international' : 'international',
-          cuisine: k.cuisine || 'Local Market & Grocery',
+          type: 'international',
+          cuisine: k.categoryLabel || 'Global Roots & Local Market',
           lat: k.lat ? Number(k.lat) : null,
           lng: k.lng ? Number(k.lng) : null,
           distanceMi: k.distanceMi ?? null
@@ -14626,22 +14956,25 @@ async function bzrLoadFoodLocalStores(sub, explicitZip) {
       }
     } catch (_) {}
 
-    const z3 = rawZip.slice(0, 3);
-    const dirMatched = _BZR_MARKETS
-      .filter(m => m.zip === rawZip || String(m.zip || '').startsWith(z3))
-      .map((m, idx) => ({
-        id: `dir_zip_${idx}_${String(m.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
-        name: m.name,
-        address: m.address || '',
-        zip: m.zip || rawZip,
-        state: m.state || '',
-        phone: m.phone || '',
-        type: m.type || 'african',
-        cuisine: (m.products || []).slice(0, 3).join(', '),
-        lat: m.zip === rawZip && zipMeta?.lat ? zipMeta.lat : null,
-        lng: m.zip === rawZip && zipMeta?.lng ? zipMeta.lng : null,
-        distanceMi: m.zip === rawZip ? 0 : null
-      }));
+    const rawZipDigits = /^\d{5}$/.test(rawLoc) ? rawLoc : '';
+    const z3 = rawZipDigits ? rawZipDigits.slice(0, 3) : '';
+    const dirMatched = (activeCountry === 'US' && rawZipDigits)
+      ? _BZR_MARKETS
+        .filter(m => m.zip === rawZipDigits || String(m.zip || '').startsWith(z3))
+        .map((m, idx) => ({
+          id: `dir_zip_${idx}_${String(m.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+          name: m.name,
+          address: m.address || '',
+          zip: m.zip || rawZipDigits,
+          state: m.state || '',
+          phone: m.phone || '',
+          type: m.type || 'african',
+          cuisine: (m.products || []).slice(0, 3).join(', '),
+          lat: m.zip === rawZipDigits && zipMeta?.lat ? zipMeta.lat : null,
+          lng: m.zip === rawZipDigits && zipMeta?.lng ? zipMeta.lng : null,
+          distanceMi: m.zip === rawZipDigits ? 0 : null
+        }))
+      : [];
 
     const seen = new Set();
     for (const item of [...dirMatched, ...liveMarkets]) {
@@ -14660,8 +14993,8 @@ async function bzrLoadFoodLocalStores(sub, explicitZip) {
     });
 
     if (statusEl) {
-      const placeTxt = zipMeta?.city ? `${zipMeta.city}, ${zipMeta.state} (${rawZip})` : `ZIP ${rawZip}`;
-      statusEl.textContent = `📍 ${placeTxt} · ${stores.length} nearby stores & markets`;
+      const placeTxt = zipMeta?.label || (zipMeta?.city ? `${zipMeta.city}, ${zipMeta.state}` : locLabel);
+      statusEl.textContent = `📍 ${placeTxt} · ${stores.length} nearby Global Roots & local markets`;
     }
   } else {
     const userSt = String(window._bzrUserCoords?.state || '').trim().toUpperCase();
@@ -14684,7 +15017,7 @@ async function bzrLoadFoodLocalStores(sub, explicitZip) {
     }).slice(0, 24);
 
     if (statusEl) {
-      statusEl.textContent = `Enter any 5-digit US ZIP or tap 🎯 Use My Location for local ${meta.label.toLowerCase()}`;
+      statusEl.textContent = `Enter any city or postal code worldwide or tap 🎯 Use My Location for local ${meta.label.toLowerCase()}`;
     }
   }
 
@@ -23521,6 +23854,7 @@ async function _bzrRunUnifiedSearch(rawQ, scope) {
     const pfSupported = !sc || ['tech', 'threads', 'home', 'icebox', 'beauty', 'arena', 'garage', 'vault', 'deals'].includes(sc);
     const grSupported = !sc || sc === 'pantry';
     const vrSupported = !sc || sc === 'vitalroot';
+    const orgSupported = !sc || sc === 'organic' || sc === 'pantry' || sc === 'vitalroot';
     const bkSupported = !sc || sc === 'books';
     const catParam = sc ? ('&cat=' + encodeURIComponent(sc)) : '';
 
@@ -23530,12 +23864,14 @@ async function _bzrRunUnifiedSearch(rawQ, scope) {
       grSupported ? fetch('/api/adapters/global-roots?q=' + qEnc + '&limit=24').then(r => r.ok ? r.json() : null) : Promise.resolve(null),
       vrSupported ? fetch('/api/adapters/vital-root?q=' + qEnc + '&limit=24').then(r => r.ok ? r.json() : null) : Promise.resolve(null),
       bkSupported ? fetch('/api/adapters/seasonal-tech?mode=ebooks&q=' + qEnc + '&limit=12').then(r => r.ok ? r.json() : null) : Promise.resolve(null),
-      fetch('/api/business-market').then(r => r.ok ? r.json() : null)
+      fetch('/api/business-market').then(r => r.ok ? r.json() : null),
+      orgSupported ? fetch('/api/adapters/vital-root?mode=organic&q=' + qEnc + '&limit=40').then(r => r.ok ? r.json() : null) : Promise.resolve(null)
     ]);
 
     const rawCollected = [];
     const pushList = (arr) => { if (Array.isArray(arr)) arr.forEach(item => { if (item && item.id !== undefined) rawCollected.push(item); }); };
 
+    pushList(fetches[6]?.status === 'fulfilled' ? fetches[6].value?.products : null);
     pushList(fetches[0].status === 'fulfilled' ? fetches[0].value?.products : null);
     pushList(fetches[1].status === 'fulfilled' ? fetches[1].value?.products : null);
     pushList(fetches[2].status === 'fulfilled' ? fetches[2].value?.products : null);
@@ -25187,13 +25523,252 @@ async function bzrRunBatchGeminiAds(count) {
     setTimeout(bzrHydrateHeroCarouselImages, 2600);
     setTimeout(bzrHydrateHeroCarouselImages, 5500);
     try {
-      const vp = new URLSearchParams(window.location.search).get('view');
+      const spInit = new URLSearchParams(window.location.search);
+      const vp = spInit.get('view');
+      const cp = spInit.get('cat');
       if (vp === 'eats' && typeof bzrNavEats === 'function') {
         setTimeout(() => bzrNavEats(), 250);
+      } else if ((vp === 'organic' || cp === 'organic') && typeof bzrOpenOrganicMarket === 'function') {
+        setTimeout(() => bzrOpenOrganicMarket(), 220);
       } else if (vp === 'dept' && typeof bzrOpenDeptHub === 'function') {
         setTimeout(() => bzrOpenDeptHub(), 220);
       }
     } catch (_) {}
+    setTimeout(() => {
+      if (typeof window.bzrRefreshLocaleLocalWidgets === 'function') window.bzrRefreshLocaleLocalWidgets();
+    }, 120);
+  });
+})();
+</script>
+<script>
+// Worldwide Local Discovery Helpers (Bazaar Eat Quick Cities, Global Roots, VitalRoot Shops & Dept Store Picker)
+(function () {
+  function _esc(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  window.bzrRefreshLocaleLocalWidgets = function (fromLocaleEvent) {
+    const g = window.BZR_GLOBAL;
+    const country = g?.getCountry?.() || { code: 'US', name: 'United States', flag: '🇺🇸', primaryCity: 'Laurel / DC' };
+    const cities = g?.getQuickCities?.(country.code) || [{ q: '20707', label: '20707 · Laurel MD' }];
+
+    const eatWrap = document.getElementById('bzrEatQuickCities');
+    if (eatWrap) {
+      eatWrap.innerHTML = `<span style="font-size:11px;font-weight:700;color:#6b655e;text-transform:uppercase;letter-spacing:.04em;margin-right:4px">${_esc(country.flag)} ${_esc(country.name)} Cities:</span>` +
+        cities.map(c => `<button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetEatZip('${_esc(c.q)}')">${_esc(c.label)}</button>`).join('');
+    }
+
+    const foodWrap = document.getElementById('bzrFoodQuickCities');
+    if (foodWrap) {
+      foodWrap.innerHTML = `<span style="font-size:11px;font-weight:700;color:#6b655e;text-transform:uppercase;letter-spacing:.04em;margin-right:4px">${_esc(country.flag)} ${_esc(country.name)} Cities:</span>` +
+        cities.map(c => `<button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="bzrSetFoodZip('${_esc(c.q)}')">${_esc(c.label)}</button>`).join('');
+    }
+
+    const vrWrap = document.getElementById('bzrVitalQuickCities');
+    if (vrWrap) {
+      vrWrap.innerHTML = `<span style="font-size:11px;font-weight:700;color:#6b655e;text-transform:uppercase;letter-spacing:.04em;margin-right:4px">${_esc(country.flag)} ${_esc(country.name)} Cities:</span>` +
+        cities.map(c => `<button type="button" class="bb-pill" style="padding:4px 10px;font-size:11px" onclick="document.getElementById('bzrVitalLocInput').value='${_esc(c.q)}';bzrLoadVitalLocalShops('${_esc(c.q)}')">${_esc(c.label)}</button>`).join('');
+    }
+
+    const deptLabel = document.getElementById('bzrDeptStoreLabel');
+    if (deptLabel) {
+      let savedStore = null;
+      try {
+        const raw = localStorage.getItem('bzrSelectedDeptStore');
+        if (raw) savedStore = JSON.parse(raw);
+      } catch (_) {}
+      if (savedStore && savedStore.countryCode === country.code && savedStore.name) {
+        deptLabel.textContent = savedStore.name;
+      } else {
+        const flagship = g?.getDeptStore?.(country.code);
+        deptLabel.textContent = flagship?.name || `${country.flag} Bazaar ${country.primaryCity || country.name} Hub`;
+      }
+    }
+
+    if (fromLocaleEvent) {
+      const eatPanel = document.getElementById('bzrRestaurantPanel');
+      if (eatPanel && eatPanel.style.display !== 'none' && typeof bzrLoadRestaurants === 'function') {
+        bzrLoadRestaurants(document.getElementById('bzrZipInput')?.value || '', document.getElementById('bzrEatZipCode')?.value || '');
+      }
+      const foodPanel = document.getElementById('bzrFoodExtras');
+      if (foodPanel && foodPanel.style.display !== 'none' && typeof bzrLoadFoodLocalStores === 'function') {
+        bzrLoadFoodLocalStores(window._bzrFoodSub || 'all', document.getElementById('bzrFoodZipInput')?.value || '');
+      }
+      const vrPanel = document.getElementById('bzrVitalRootExtras');
+      if (vrPanel && vrPanel.style.display !== 'none') {
+        window.bzrLoadVitalLocalShops();
+      }
+    }
+  };
+
+  window.bzrLoadVitalLocalShops = async function (explicitLoc, explicitCoords) {
+    const grid = document.getElementById('bzrVitalLocalGrid');
+    const stEl = document.getElementById('bzrVitalLocStatus');
+    const inp = document.getElementById('bzrVitalLocInput');
+    if (!grid) return;
+    const country = window.BZR_GLOBAL?.getCountry?.() || { code: 'US', name: 'United States', primaryCity: 'Laurel / DC' };
+    const locVal = explicitLoc !== undefined ? String(explicitLoc || '').trim() : String(inp?.value || '').trim();
+    if (inp && explicitLoc !== undefined) inp.value = locVal;
+    window._bzrVitalLocalLoadedCountry = country.code;
+
+    if (stEl) stEl.textContent = `Discovering herbal & wellness shops in ${locVal || country.primaryCity || country.name}…`;
+    grid.innerHTML = `<div style="grid-column:1/-1;font-size:12px;color:#6b655e;padding:6px 0">🌿 Scanning local VitalRoot herbal shops, health stores &amp; pharmacies…</div>`;
+    try {
+      const qs = new URLSearchParams({ action: 'local_places', vertical: 'vitalroot', country: country.code });
+      if (locVal) qs.set('location', locVal);
+      if (explicitCoords && explicitCoords.lat && explicitCoords.lng) {
+        qs.set('lat', String(explicitCoords.lat));
+        qs.set('lng', String(explicitCoords.lng));
+      }
+      const r = await fetch('/api/order-email?' + qs.toString(), { signal: AbortSignal.timeout(12000) });
+      const d = await r.json().catch(() => ({}));
+      const places = Array.isArray(d?.places) ? d.places : [];
+      if (stEl) stEl.textContent = `📍 ${d?.place?.label || locVal || country.name} · ${places.length} wellness shops (${d.live_local_count || 0} live OSM venues)`;
+      if (!places.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1;font-size:12px;color:#6b655e">No local shops returned for this query — try a larger nearby city.</div>`;
+        return;
+      }
+      grid.innerHTML = places.slice(0, 6).map(p => {
+        const distBadge = p.distanceText ? `<span style="background:rgba(63,107,84,.12);color:#2e523f;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:700">📍 ${_esc(p.distanceText)}</span>` : '';
+        const hubBadge = p.isFlagship ? `<span style="background:#fdf2f8;color:#6e0d3a;border:1px solid rgba(110,13,58,.2);border-radius:999px;padding:2px 7px;font-size:9.5px;font-weight:800">★ REGIONAL HUB</span>` : '';
+        const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p.name || '') + ' ' + (p.address || ''))}`;
+        return `<div style="background:#ffffff;border:1px solid rgba(28,25,23,.10);border-radius:11px;padding:11px;display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
+            <div style="font-size:12.5px;font-weight:800;color:#1c1917;line-height:1.25">${_esc(p.name)}</div>
+            ${distBadge}
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">${hubBadge}<span style="font-size:10.5px;color:#57534e">${_esc(p.categoryLabel || 'Wellness Shop')}</span></div>
+          <div style="font-size:11px;color:#6b655e;line-height:1.35">📍 ${_esc(p.address)}</div>
+          <div style="margin-top:auto;padding-top:4px;display:flex;gap:6px">
+            <a href="${_esc(mapHref)}" target="_blank" rel="noopener" style="background:#1c1917;color:#fff;text-decoration:none;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700">🗺️ Directions</a>
+            ${p.pickup2hr ? '<span style="font-size:10.5px;font-weight:700;color:#15803d;align-self:center">✓ 2hr Pickup Ready</span>' : ''}
+          </div>
+        </div>`;
+      }).join('');
+    } catch (_) {
+      if (stEl) stEl.textContent = 'Could not load nearby wellness shops right now';
+      grid.innerHTML = '';
+    }
+  };
+
+  window.bzrDetectVitalLocalShops = async function () {
+    const btn = document.getElementById('bzrVitalGeoBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Locating…'; }
+    try {
+      if (navigator.geolocation) {
+        const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 6000 }));
+        await window.bzrLoadVitalLocalShops('', { lat: pos.coords.latitude, lng: pos.coords.longitude });
+        if (btn) { btn.disabled = false; btn.textContent = '🎯 Use My Location'; }
+        return;
+      }
+    } catch (_) {}
+    await window.bzrLoadVitalLocalShops('');
+    if (btn) { btn.disabled = false; btn.textContent = '🎯 Use My Location'; }
+  };
+
+  window.bzrCloseDeptStorePicker = function () {
+    const m = document.getElementById('bzrDeptStoreModal');
+    if (m) m.remove();
+  };
+
+  window.bzrSelectDeptStore = function (name, address, countryCode) {
+    try {
+      localStorage.setItem('bzrSelectedDeptStore', JSON.stringify({ name, address, countryCode }));
+    } catch (_) {}
+    const lbl = document.getElementById('bzrDeptStoreLabel');
+    if (lbl) lbl.textContent = name;
+    window.bzrCloseDeptStorePicker();
+    if (typeof window.showBzrToast === 'function') {
+      window.showBzrToast(`🏪 Active Store: ${name}`, '#6e0d3a');
+    }
+  };
+
+  window.bzrLoadDeptStores = async function (explicitLoc, explicitCoords) {
+    const body = document.getElementById('bzrDeptStoreList');
+    const st = document.getElementById('bzrDeptStoreStatus');
+    const inp = document.getElementById('bzrDeptStoreSearch');
+    if (!body) return;
+    const country = window.BZR_GLOBAL?.getCountry?.() || { code: 'US', name: 'United States', primaryCity: 'Laurel / DC' };
+    const locVal = explicitLoc !== undefined ? String(explicitLoc || '').trim() : String(inp?.value || '').trim();
+    if (inp && explicitLoc !== undefined) inp.value = locVal;
+
+    if (st) st.textContent = `Finding Bazaar Dept stores & pickup hubs in ${locVal || country.primaryCity || country.name}…`;
+    body.innerHTML = '<div style="padding:20px;text-align:center;font-size:13px;color:#57534e">🏬 Scanning local department stores &amp; pickup hubs…</div>';
+    try {
+      const qs = new URLSearchParams({ action: 'local_places', vertical: 'department_store', country: country.code });
+      if (locVal) qs.set('location', locVal);
+      if (explicitCoords && explicitCoords.lat && explicitCoords.lng) {
+        qs.set('lat', String(explicitCoords.lat));
+        qs.set('lng', String(explicitCoords.lng));
+      }
+      const r = await fetch('/api/order-email?' + qs.toString(), { signal: AbortSignal.timeout(12000) });
+      const d = await r.json().catch(() => ({}));
+      const places = Array.isArray(d?.places) ? d.places : [];
+      if (st) st.textContent = `📍 ${d?.place?.label || country.name} · ${places.length} stores & pickup locations`;
+      if (!places.length) {
+        body.innerHTML = '<div style="padding:18px;font-size:13px;color:#57534e">No local stores found for that location — try a major city nearby.</div>';
+        return;
+      }
+      body.innerHTML = places.slice(0, 18).map(p => {
+        const sName = String(p.name || '').replace(/'/g, "\\'");
+        const sAddr = String(p.address || '').replace(/'/g, "\\'");
+        const sCc = String(p.countryCode || country.code).replace(/'/g, "\\'");
+        return `<div style="border:1px solid #e7e5e4;border-radius:11px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fafaf9">
+          <div style="flex:1;min-width:200px">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong style="font-size:13.5px;color:#1c1917">${_esc(p.name)}</strong>
+              ${p.isFlagship ? '<span style="background:#6e0d3a;color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px">★ FLAGSHIP HUB</span>' : ''}
+              ${p.distanceText ? `<span style="background:#e7e5e4;color:#1c1917;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px">📍 ${_esc(p.distanceText)}</span>` : ''}
+            </div>
+            <div style="font-size:12px;color:#57534e;margin-top:3px">📍 ${_esc(p.address)}</div>
+            <div style="font-size:11px;color:#15803d;font-weight:700;margin-top:3px">${p.pickup2hr ? '✓ Free 2-Hour Local Pickup Ready' : '✓ 3–5 Day Ship to Store'}</div>
+          </div>
+          <button type="button" onclick="window.bzrSelectDeptStore('${sName}','${sAddr}','${sCc}')" style="background:#6e0d3a;color:#fff;border:none;border-radius:999px;padding:8px 15px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">Set as My Store</button>
+        </div>`;
+      }).join('');
+    } catch (_) {
+      body.innerHTML = '<div style="padding:18px;font-size:13px;color:#b91c1c">Unable to reach store finder right now.</div>';
+    }
+  };
+
+  window.bzrOpenDeptStorePicker = function () {
+    window.bzrCloseDeptStorePicker();
+    const country = window.BZR_GLOBAL?.getCountry?.() || { code: 'US', name: 'United States', flag: '🇺🇸' };
+    const cities = window.BZR_GLOBAL?.getQuickCities?.(country.code) || [];
+    const ov = document.createElement('div');
+    ov.id = 'bzrDeptStoreModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)';
+    ov.onclick = function (e) { if (e.target === ov) window.bzrCloseDeptStorePicker(); };
+    ov.innerHTML = `
+      <div style="background:#fff;color:#1c1917;border-radius:16px;max-width:720px;width:100%;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.35);border-top:5px solid #6e0d3a">
+        <div style="padding:16px 20px;border-bottom:1px solid #e7e5e4;display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <div style="font-size:18px;font-weight:900;color:#6e0d3a">🏬 Choose Your Local Bazaar Department Store</div>
+            <div style="font-size:12px;color:#57534e;margin-top:2px">Showing pickup hubs &amp; nearby stores in ${_esc(country.flag)} ${_esc(country.name)} (or search any city worldwide).</div>
+          </div>
+          <button type="button" onclick="window.bzrCloseDeptStorePicker()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#44403c">✕</button>
+        </div>
+        <div style="padding:12px 20px;border-bottom:1px solid #f5f5f4;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="bzrDeptStoreSearch" placeholder="City, neighborhood, or postal code (e.g. Paris, Accra, London, Tokyo, 20707)…" onkeydown="if(event.key==='Enter')window.bzrLoadDeptStores(this.value)" style="flex:1;min-width:220px;border:1.5px solid #d6d3d1;border-radius:9px;padding:9px 12px;font-size:13px;outline:none"/>
+            <button type="button" onclick="window.bzrLoadDeptStores(document.getElementById('bzrDeptStoreSearch')?.value||'')" style="background:#1c1917;color:#fff;border:none;border-radius:9px;padding:9px 15px;font-size:12.5px;font-weight:700;cursor:pointer">Find Stores</button>
+            <button type="button" onclick="if(navigator.geolocation){navigator.geolocation.getCurrentPosition(p=>window.bzrLoadDeptStores('',{lat:p.coords.latitude,lng:p.coords.longitude}),()=>window.bzrLoadDeptStores(''));}" style="background:#f5f5f4;color:#1c1917;border:1px solid #d6d3d1;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer">🎯 GPS</button>
+            <button type="button" onclick="window.bzrCloseDeptStorePicker();if(typeof openDeliveryHub==='function')openDeliveryHub()" style="background:#fdf2f8;color:#6e0d3a;border:1px solid #fbcfe8;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer">🛵 Courier Hub</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            ${cities.map(c => `<button type="button" class="bb-pill" style="padding:3px 10px;font-size:11px" onclick="window.bzrLoadDeptStores('${_esc(c.q)}')">${_esc(c.label)}</button>`).join('')}
+          </div>
+          <div id="bzrDeptStoreStatus" style="font-size:11.5px;font-weight:700;color:#3f6b54"></div>
+        </div>
+        <div id="bzrDeptStoreList" style="padding:14px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1"></div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    window.bzrLoadDeptStores('');
+  };
+
+  window.addEventListener('bzr:localechange', function () {
+    window.bzrRefreshLocaleLocalWidgets(true);
   });
 })();
 </script>

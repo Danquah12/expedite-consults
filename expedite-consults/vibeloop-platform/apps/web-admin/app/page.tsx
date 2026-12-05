@@ -810,6 +810,7 @@ export default function VibeLoopWebFeedPage() {
       const id = String(v.id || '');
       return (
         id.startsWith('vid-kling-prod-') ||
+        id.startsWith('vid-org-w5-') ||
         id.startsWith('vid-omni-w3-') ||
         id.startsWith('vid-eats-w4-') ||
         id.startsWith('vid-omni-prod-') ||
