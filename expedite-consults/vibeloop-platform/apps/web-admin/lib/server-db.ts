@@ -22,6 +22,7 @@ import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
 import { EATS_WAVE4_VIDEOS } from './eats-wave4-videos';
 import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
+import { EXCITING_CINEMA_CATALOG } from './exciting-cinema-catalog';
 import { VL_TUBE_CURATED_PACK } from './vl-tube-curated-pack';
 import { FASTSTART_VIDEO_UPGRADES } from './faststart-video-upgrades';
 import {
@@ -1149,18 +1150,18 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     {
       id: 'vid-starter-06',
       creatorId: uNora,
-      caption: '🐰 Big Buck Bunny — 5-Minute Open Studio Animation & Comedy Feature Cut 😂🎬 #comedy #animation #shortmovie #cinema',
-      hashtags: ['comedy', 'animation', 'shortmovie', 'cinema'],
-      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_09_big_buck_bunny.mp4',
+      caption: '🐰 Big Buck Bunny (Full 9:57 Uncut Open Studio Animated Comedy Feature) 😂🎬 #comedy #animation #shortmovie #cinema #movies',
+      hashtags: ['comedy', 'animation', 'shortmovie', 'cinema', 'movies'],
+      videoUrl: 'https://archive.org/download/BigBuckBunny_124/Content%2Fbig_buck_bunny_720p_surround.mp4',
       coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_09_big_buck_bunny.jpg',
-      duration: 300,
+      duration: 597,
       hue1: 38,
       hue2: 320,
-      viewsCount: 11480,
-      completionRate: 0.96,
-      likesCount: 3640,
-      bookmarksCount: 610,
-      sharesCount: 285,
+      viewsCount: 38480,
+      completionRate: 0.98,
+      likesCount: 11640,
+      bookmarksCount: 2810,
+      sharesCount: 1485,
       soundTrackId: 'original',
     },
 
@@ -1993,18 +1994,18 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     {
       id: 'vid-movie-01',
       creatorId: uMaya,
-      caption: '🎬 Tears of Steel (5-Min Feature Cut) — Cyberpunk Sci-Fi Robot Battle & VFX Short Movie 🤖⚡ #cinema #scifi #shortmovie #vfx #filmmaking',
-      hashtags: ['cinema', 'scifi', 'shortmovie', 'vfx', 'filmmaking'],
-      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_01_tears_of_steel.mp4',
+      caption: '🎬 Tears of Steel (Full 12:14 Uncut 1080p Sci-Fi Movie) — Cyberpunk Robot Battle & VFX Blockbuster 🤖⚡ #cinema #scifi #shortmovie #vfx #movies',
+      hashtags: ['cinema', 'scifi', 'shortmovie', 'vfx', 'movies'],
+      videoUrl: 'https://archive.org/download/Tears-of-Steel/tears_of_steel_1080p.mp4',
       coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_01_tears_of_steel.jpg',
-      duration: 300,
+      duration: 734,
       hue1: 198,
       hue2: 245,
-      viewsCount: 31420,
-      completionRate: 0.97,
-      likesCount: 9120,
-      bookmarksCount: 2410,
-      sharesCount: 1340,
+      viewsCount: 41420,
+      completionRate: 0.98,
+      likesCount: 13120,
+      bookmarksCount: 3410,
+      sharesCount: 1940,
       soundTrackId: 'original',
     },
     {
@@ -2078,25 +2079,25 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     {
       id: 'vid-movie-06',
       creatorId: uNora,
-      caption: '🌀 Cosmos Laundromat (5-Min Feature Cut) — Award-Winning Surreal Animated Cinema 🎬✨ #animation #cinema #shortmovie #filmmaking',
-      hashtags: ['animation', 'cinema', 'shortmovie', 'filmmaking'],
-      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_06_cosmos_laundromat.mp4',
+      caption: '🌀 Cosmos Laundromat (Full 12:11 Uncut Director’s Edition) — Award-Winning Surreal Animated Cinema 🎬✨ #animation #cinema #shortmovie #movies',
+      hashtags: ['animation', 'cinema', 'shortmovie', 'movies'],
+      videoUrl: 'https://archive.org/download/cosmos-laundromat-first-cycle/Cosmos%20Laundromat%20-%20First%20Cycle.mp4',
       coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_06_cosmos_laundromat.jpg',
-      duration: 300,
+      duration: 731,
       hue1: 262,
       hue2: 192,
-      viewsCount: 24780,
-      completionRate: 0.96,
-      likesCount: 7340,
-      bookmarksCount: 1790,
-      sharesCount: 910,
+      viewsCount: 34780,
+      completionRate: 0.97,
+      likesCount: 10340,
+      bookmarksCount: 2790,
+      sharesCount: 1510,
       soundTrackId: 'original',
     },
     {
       id: 'vid-movie-07',
       creatorId: uAlex,
-      caption: '⚙️ Elephants Dream (5-Min Feature Cut) — Surreal Steampunk Sci-Fi Open Movie 🎬🌌 #scifi #animation #shortmovie #cinema',
-      hashtags: ['scifi', 'animation', 'shortmovie', 'cinema'],
+      caption: '⚙️ Elephants Dream — Surreal Steampunk Sci-Fi Open Movie 🎬🌌 #scifi #animation #shortmovie #cinema #movies',
+      hashtags: ['scifi', 'animation', 'shortmovie', 'cinema', 'movies'],
       videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_07_elephants_dream.mp4',
       coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_07_elephants_dream.jpg',
       duration: 300,
@@ -2112,20 +2113,44 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     {
       id: 'vid-movie-08',
       creatorId: uMaya,
-      caption: '🐉 Sintel (5-Min Feature Cut) — Epic Dragon Quest & Cavern Battle Open Movie ⚔️🎬 #fantasy #dragon #shortmovie #cinema #animation',
-      hashtags: ['fantasy', 'dragon', 'shortmovie', 'cinema', 'animation'],
-      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_08_sintel_dragon.mp4',
+      caption: '🐉 Sintel (Full 14:48 Uncut Dragon Fantasy Movie) — Epic Dragon Quest & Cavern Battle Masterpiece ⚔️🎬 #fantasy #dragon #shortmovie #cinema #movies',
+      hashtags: ['fantasy', 'dragon', 'shortmovie', 'cinema', 'movies'],
+      videoUrl: 'https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4',
       coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-open-movies-v2/movie_08_sintel_dragon.jpg',
-      duration: 300,
+      duration: 888,
       hue1: 18,
       hue2: 242,
-      viewsCount: 33280,
+      viewsCount: 53280,
       completionRate: 0.99,
-      likesCount: 9640,
-      bookmarksCount: 2580,
-      sharesCount: 1420,
+      likesCount: 17640,
+      bookmarksCount: 4580,
+      sharesCount: 2620,
       soundTrackId: 'original',
     },
+    ...EXCITING_CINEMA_CATALOG.map((ec) => ({
+      id: ec.id,
+      creatorId:
+        ec.creatorSlot === 'nora'
+          ? uNora
+          : ec.creatorSlot === 'alex'
+            ? uAlex
+            : ec.creatorSlot === 'kenji'
+              ? uKenji
+              : uMaya,
+      caption: ec.caption,
+      hashtags: ec.hashtags,
+      videoUrl: ec.videoUrl,
+      coverUrl: ec.coverUrl,
+      duration: ec.duration,
+      hue1: ec.hue1,
+      hue2: ec.hue2,
+      viewsCount: ec.viewsCount,
+      completionRate: 0.98,
+      likesCount: ec.likesCount,
+      bookmarksCount: ec.bookmarksCount,
+      sharesCount: ec.sharesCount,
+      soundTrackId: 'original',
+    })),
   ];
 
   for (let i = 0; i < STARTER_SHOWCASE_VIDEOS.length; i++) {

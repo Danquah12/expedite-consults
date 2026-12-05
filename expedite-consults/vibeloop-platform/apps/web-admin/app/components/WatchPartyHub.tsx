@@ -50,11 +50,12 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
   if (roomCode === 'CINEMA-NIGHT') {
     return (
       id.startsWith('vid-movie-') ||
+      id.startsWith('vid-cinema-') ||
       hay.includes('#movies') ||
       hay.includes('#cinema') ||
       hay.includes('#shortfilm') ||
       hay.includes('#animation') ||
-      /movie|film|sintel|tears of steel|laundromat|barbershop|sprite fright|blender/.test(hay)
+      /movie|film|sintel|tears of steel|laundromat|barbershop|sprite fright|blender|superman|nasa|artemis|charade/.test(hay)
     );
   }
   if (roomCode === 'DROP-SQUAD') {
