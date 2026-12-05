@@ -21,6 +21,7 @@ import {
   versionInRanges
 } from './staticSemantics.js'
 import { analyzeDataflow } from './dataflowEngine.js'
+import { type JavaProjectIndex, buildJavaProjectIndex } from './javaDataflow.js'
 import { analyzePythonProject, type PythonProjectFile } from './pythonDataflow.js'
 import { misuseFindings } from './misuseRules.js'
 import { isLockfilePath, parseSupplyChain, matchLocalAdvisories, matchOsvAdvisories, dedupeMatches, buildCycloneDxSbom, type AdvisoryMatch, type OsvStatus } from './supplyChain.js'
@@ -157,6 +158,9 @@ function isEligibleSourcePath(p: string): boolean {
 }
 
 export interface AnalyzeFileContext {
+  /** key=value pairs from the project's .properties files (resolves getProperty(key, default) calls) */
+  projectProperties?: Record<string, string>
+  javaIndex?: JavaProjectIndex
   repositoryUrl?: string
   commitSha?: string
   xtrikeJobId?: string
@@ -413,7 +417,7 @@ export function analyzeFileContent(
         { finding_class: 'PATTERN_CANDIDATE', semantic_basis: `${mf.basis} Attacker reachability was NOT analyzed (line-level rule).`, confidence: 'HIGH' }
       )
     }
-    const df = analyzeDataflow(filePath, content)
+    const df = analyzeDataflow(filePath, content, { properties: ctx.projectProperties, index: ctx.javaIndex })
     for (const sk of df.suppressedSinkLines) {
       suppressedSinkKeys.add(sk)
     }
@@ -894,6 +898,7 @@ interface TarballAcquisitionResult {
     sbom_artifact: string | null
     sbom_sha256: string | null
   }
+  javaProject?: { java_files: number; classes_indexed: number; properties_files: number; property_keys: number; files_reanalyzed: number; files_with_changed_findings: number; findings_delta: number; ms: number }
   crossFile?: { python_files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   /** why acquisition stopped: COMPLETE | FILE_BUDGET | TIME_OR_BYTE_BUDGET | SLICE_BUDGET */
   stopReason: 'COMPLETE' | 'FILE_BUDGET' | 'TIME_OR_BYTE_BUDGET' | 'SLICE_BUDGET'
@@ -1029,6 +1034,9 @@ export async function acquireRepoSourceFromTarGz(
     const pyProject: PythonProjectFile[] = [...(opts.preloaded?.py || [])]
     const lockTexts: Array<{ path: string; content: string }> = [...(opts.preloaded?.locks || [])]
     let pyProjectBytes = 0
+    const javaFiles: Array<{ path: string; content: string }> = []
+    let javaBytes = 0
+    const propTexts: Array<{ path: string; content: string }> = []
     const tStart = Date.now()
     let analysisMs = 0
     let bytesWalked = 0
@@ -1108,6 +1116,7 @@ export async function acquireRepoSourceFromTarGz(
             continue
           }
         }
+        if (/\.properties$/i.test(relPath) && size <= 256 * 1024 && propTexts.length < 60) propTexts.push({ path: relPath, content: payload.toString('utf8') })
         if (size > maxFileBytes) {
           result.excludedReasonsCounts.oversized_binary++
           continue
@@ -1167,6 +1176,10 @@ export async function acquireRepoSourceFromTarGz(
         if (/\.py$/i.test(relPath) && pyProject.length < 1500 && pyProjectBytes < 24 * 1024 * 1024) {
           pyProject.push({ path: relPath, content: text })
           pyProjectBytes += size
+        }
+        if (/\.java$/i.test(relPath) && javaFiles.length < 3000 && javaBytes < 24 * 1024 * 1024) {
+          javaFiles.push({ path: relPath, content: text })
+          javaBytes += size
         }
         let fFindings: SastScaFinding[] = []
         const tAnalysis0 = Date.now()
@@ -1265,6 +1278,61 @@ export async function acquireRepoSourceFromTarGz(
     if (result.stopReason === 'TIME_OR_BYTE_BUDGET') result.nextCursor = lastProcessedOrdinal
     if (opts.resumable && result.nextCursor !== null) {
       result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts }
+    }
+    // TP228: Java project pass — resolve calls into helper classes of OTHER files and getProperty() values from the
+    // project's .properties files, then re-analyze only the Java files that depend on them.
+    try {
+      if (javaFiles.length > 0 && (propTexts.length > 0 || javaFiles.length > 1)) {
+        const tJ0 = Date.now()
+        const props: Record<string, string> = {}
+        for (const pf of propTexts) {
+          for (const ln of pf.content.split(/\r?\n/)) {
+            const m = /^\s*([\w.\-]+)\s*[=:]\s*(.*?)\s*$/.exec(ln)
+            if (m && !/^\s*[#!]/.test(ln)) props[m[1]] = m[2]
+          }
+        }
+        const jIndex = buildJavaProjectIndex(javaFiles)
+        const classNames = new Set(jIndex.classes.keys())
+        let reanalyzed = 0
+        let replaced = 0
+        let delta = 0
+        for (const jf of javaFiles) {
+          if (Date.now() - tJ0 > 20000 || reanalyzed >= 600) break
+          const base = jf.path.split('/').pop()!.replace(/\.java$/i, '')
+          let uses = /getProperty\(/.test(jf.content)
+          if (!uses) {
+            for (const id of new Set(jf.content.match(/\b[A-Z][A-Za-z0-9_]*\b/g) || [])) {
+              if (id !== base && classNames.has(id)) { uses = true; break }
+            }
+          }
+          if (!uses) continue
+          const fm = result.filesManifest.find((x) => x.file_path === jf.path)
+          if (!fm) continue
+          reanalyzed++
+          const nf = analyzeFileContent(jf.path, jf.content, {
+            repositoryUrl: ctxBase.repositoryUrl,
+            commitSha: ctxBase.commitSha,
+            xtrikeJobId: ctxBase.xtrikeJobId,
+            fileSha256: fm.sha256,
+            maxFindingsPerFile,
+            projectProperties: props,
+            javaIndex: jIndex
+          })
+          const old = result.findings.filter((f) => f.file_path === jf.path)
+          const oldKeys = old.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+          const newKeys = nf.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+          if (oldKeys === newKeys) continue
+          result.findings = result.findings.filter((f) => f.file_path !== jf.path)
+          const room = Math.max(0, maxFindings - result.findings.length)
+          result.findings.push(...nf.slice(0, room))
+          fm.findings_count = nf.length
+          delta += nf.length - old.length
+          replaced++
+        }
+        result.javaProject = { java_files: javaFiles.length, classes_indexed: classNames.size, properties_files: propTexts.length, property_keys: Object.keys(props).length, files_reanalyzed: reanalyzed, files_with_changed_findings: replaced, findings_delta: delta, ms: Date.now() - tJ0 }
+      }
+    } catch {
+      /* the project pass is best effort; per-file results stand */
     }
     const tXf0 = Date.now()
     // TP228-P1-06: whole-project Python taint (module summaries visible across imports)
@@ -1407,7 +1475,7 @@ export function tarOptsForMode(scanMode: XtrikeScanMode) {
   return scanMode === 'deep'
     ? {
         timeoutMs: 120000,
-        maxCompressedBytes: 180 * 1024 * 1024,
+        maxCompressedBytes: 700 * 1024 * 1024,
         maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in deep mode (time/byte budgets are reported via stop_reason)
         osv: true,
         maxManifestFiles: 400,
@@ -1418,7 +1486,7 @@ export function tarOptsForMode(scanMode: XtrikeScanMode) {
     : scanMode === 'comprehensive'
     ? {
         timeoutMs: 60000,
-        maxCompressedBytes: 120 * 1024 * 1024,
+        maxCompressedBytes: 400 * 1024 * 1024,
         maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in comprehensive mode
         osv: true,
         maxManifestFiles: 250,
@@ -1790,6 +1858,7 @@ export async function executeXtrikeRepoRouting(
         manifest_files_analyzed_count: manifestFilesCount,
         pending_files_count: Math.max(0, eligibleFilesDiscovered - filesAnalyzed.length - filesFailed.length),
         cross_file_analysis: tarRes?.crossFile ?? { skipped_reason: 'NOT_RUN' },
+        java_project_analysis: tarRes?.javaProject ?? null,
         supply_chain: tarRes?.supplyChain ?? null,
         files_failed_count: filesFailed.length,
         files_failed: filesFailed.slice(0, 25),

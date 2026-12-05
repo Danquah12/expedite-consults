@@ -13,6 +13,7 @@ import zlib from 'node:zlib'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { analyzeFileContent } from '../src/xtrikeRepoEngine.js'
+import { buildJavaProjectIndex } from '../src/javaDataflow.js'
 
 const REPO = 'OWASP-Benchmark/BenchmarkJava'
 const SHA = 'cf1a3e951c25e07dee587d5d6f5474f22f81928c'
@@ -51,10 +52,13 @@ while (off + 512 <= tar.length) {
   else if (type === 'L') longName = tar.subarray(start, start + size).toString('utf8').replace(/\0.*$/, '')
   else if (type === '0' || type === '\0') {
     const clean = name.replace(/^[^/]+\//, '')
-    if (clean === 'expectedresults-1.2.csv' || /^src\/main\/java\/org\/owasp\/benchmark\/testcode\/BenchmarkTest\d+\.java$/.test(clean)) files.set(clean, tar.subarray(start, start + size).toString('utf8'))
+    if (clean === 'expectedresults-1.2.csv' || /(^|\/)(?:src\/main\/resources\/)?benchmark\.properties$/.test(clean) || /^src\/main\/java\/org\/owasp\/benchmark\/testcode\/BenchmarkTest\d+\.java$/.test(clean) || /^src\/main\/java\/(?!org\/owasp\/benchmark\/testcode\/).*\.java$/.test(clean)) files.set(clean, tar.subarray(start, start + size).toString('utf8'))
   }
   off = next
 }
+const projectProperties: Record<string, string> = {}
+for (const [p, txt] of files) if (/\.properties$/.test(p)) for (const ln of txt.split(/\r?\n/)) { const m = /^\s*([\w.\-]+)\s*=\s*(.*?)\s*$/.exec(ln); if (m && !ln.trim().startsWith('#')) projectProperties[m[1]] = m[2] }
+const javaIndex = buildJavaProjectIndex([...files].filter(([p]) => /\.java$/.test(p) && !/\/testcode\//.test(p)).map(([path, content]) => ({ path, content })))
 const csv = files.get('expectedresults-1.2.csv')
 if (!csv) throw new Error('expected results CSV not found')
 
@@ -63,6 +67,7 @@ const z = (): T => ({ tp: 0, tn: 0, fp: 0, fn: 0 })
 const tot = { development: z(), held_out: z(), all: z() }
 const byCat: Record<string, { development: T; held_out: T }> = {}
 let n = 0, missing = 0
+const devFails: Array<{ test: string; cat: string; key: string; found: string }> = []
 for (const raw of csv.split(/\r?\n/)) {
   const line = raw.trim()
   if (!line || line.startsWith('#')) continue
@@ -71,10 +76,11 @@ for (const raw of csv.split(/\r?\n/)) {
   if (!cwe) continue
   const code = files.get(`src/main/java/org/owasp/benchmark/testcode/${test}.java`)
   if (code === undefined) { missing++; continue }
-  const fs_ = analyzeFileContent(`${test}.java`, code, { repositoryUrl: `https://github.com/${REPO}`, commitSha: SHA, xtrikeJobId: 'EXT-BENCH-OWASP-JAVA' })
+  const fs_ = analyzeFileContent(`${test}.java`, code, { repositoryUrl: `https://github.com/${REPO}`, commitSha: SHA, xtrikeJobId: 'EXT-BENCH-OWASP-JAVA', projectProperties, javaIndex })
   const detected = fs_.some((f: any) => f.cwe_id === cwe)
   const split = parseInt(test.replace(/\D/g, ''), 10) % 2 === 0 ? 'development' : 'held_out'
   const key = real === 'true' ? (detected ? 'tp' : 'fn') : detected ? 'fp' : 'tn'
+  if (split === 'development' && (key === 'fn' || key === 'fp')) devFails.push({ test, cat, key, found: fs_.map((f: any) => f.cwe_id).join('|') })
   tot[split][key]++
   tot.all[key]++
   ;(byCat[cat] ??= { development: z(), held_out: z() })[split][key]++
@@ -91,7 +97,13 @@ const out = {
   all: m(tot.all),
   by_category: Object.fromEntries(Object.entries(byCat).map(([k, v]) => [k, { development: m(v.development), held_out: m(v.held_out) }]))
 }
-fs.writeFileSync(path.resolve(here, '../src/javaBaselineResults.json'), JSON.stringify(out, null, 2))
+fs.writeFileSync(path.resolve(here, '../src/javaBenchmarkResults.json'), JSON.stringify(out, null, 2))
 console.log(`cases=${n} missing=${missing}`)
 for (const s of ['development', 'held_out', 'all'] as const) console.log(s, JSON.stringify(m(tot[s])))
 for (const [k, v] of Object.entries(byCat)) console.log(' ', k.padEnd(13), 'held', JSON.stringify(m(v.held_out)))
+
+fs.mkdirSync(path.resolve(here, '../scratch-java'), { recursive: true })
+fs.writeFileSync(path.resolve(here, '../scratch-java/dev-failures.json'), JSON.stringify(devFails, null, 1))
+const bk: Record<string, number> = {}
+for (const d of devFails) bk[d.cat + ':' + d.key] = (bk[d.cat + ':' + d.key] ?? 0) + 1
+console.log('DEV failures by category:', JSON.stringify(bk))

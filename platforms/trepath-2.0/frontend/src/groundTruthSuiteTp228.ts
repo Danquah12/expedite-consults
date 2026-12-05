@@ -362,5 +362,149 @@ export const GROUND_TRUTH_CASES_TP228: GtCase[] = [
     id: 'T228-POS-PHP-CURL-VERIFY-OFF', category: 'Cryptography', description: 'PHP cURL verification off',
     filePath: 'app/c.php', content: `<?php\ncurl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);\n`,
     expect: { kind: 'DETECT', cwes: ['CWE-295'] }
+  },
+  {
+    id: 'T228-POS-JAVA-SQLI', category: 'Server-side security', description: 'Java: request parameter concatenated into Statement.executeQuery',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    java.sql.Statement st = conn.createStatement();\n    st.executeQuery(\"SELECT * FROM u WHERE n='\" + param + \"'\");\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-JAVA-SQLI-CONST-TERNARY', category: 'Server-side security', description: 'Java: constant-folded ternary selects the safe constant',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    String bar = (7 * 42) - 86 > 200 ? \"safe\" : param;\n    java.sql.Statement st = conn.createStatement();\n    st.executeQuery(\"SELECT * FROM u WHERE n='\" + bar + \"'\");\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'T228-POS-JAVA-LIST-INDEX', category: 'Server-side security', description: 'Java: list index selects the tainted element',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    List<String> l = new ArrayList<String>();\n    l.add(\"safe\"); l.add(param);\n    String bar = l.get(1);\n    response.getWriter().println(bar);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-LIST-INDEX', category: 'Server-side security', description: 'Java: list index selects the constant element',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    List<String> l = new ArrayList<String>();\n    l.add(\"safe\"); l.add(param);\n    String bar = l.get(0);\n    response.getWriter().println(bar);\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-POS-JAVA-MAP-KEY', category: 'Server-side security', description: 'Java: map key lookup returns the tainted value',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    Map<String,String> m = new HashMap<String,String>();\n    m.put(\"a\", \"x\"); m.put(\"b\", param);\n    response.getWriter().println(m.get(\"b\"));\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-MAP-KEY', category: 'Server-side security', description: 'Java: map key lookup returns the constant value',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    Map<String,String> m = new HashMap<String,String>();\n    m.put(\"a\", \"x\"); m.put(\"b\", param);\n    response.getWriter().println(m.get(\"a\"));\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-POS-JAVA-CMDI', category: 'Server-side security', description: 'Java: request data reaches Runtime.exec',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    Runtime.getRuntime().exec(\"echo \" + param);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-CMDI-SWITCH-CONST', category: 'Server-side security', description: 'Java: constant switch selector takes the constant branch',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    String sel = \"ABC\"; char c = sel.charAt(1);\n    String bar;\n    switch (c) { case 'A': bar = param; break; case 'B': bar = \"const\"; break; default: bar = param; }\n    Runtime.getRuntime().exec(\"echo \" + bar);\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'T228-POS-JAVA-XSS', category: 'Server-side security', description: 'Java: request parameter written to the response',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    response.getWriter().println(\"Hi \" + param);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-XSS-HTML-ENCODER', category: 'Server-side security', description: 'Java: HTML encoder neutralizes CWE-79',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    response.getWriter().println(org.owasp.esapi.ESAPI.encoder().encodeForHTML(param));\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-POS-JAVA-XSS-WRONG-ENCODER', category: 'Server-side security', description: 'Java: an SQL encoder does NOT neutralize XSS',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    response.getWriter().println(org.owasp.esapi.ESAPI.encoder().encodeForSQL(codec, param));\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-POS-JAVA-PATH', category: 'Server-side security', description: 'Java: request data used as a file path',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    java.io.FileInputStream f = new java.io.FileInputStream(\"/data/\" + param);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-22'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-PATH-CONST', category: 'Server-side security', description: 'Java: constant file path',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    java.io.FileInputStream f = new java.io.FileInputStream(\"/data/app.cfg\");\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-22'] }
+  },
+  {
+    id: 'T228-POS-JAVA-TRUSTBOUND', category: 'Server-side security', description: 'Java: request data stored in the session under a tainted key',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    request.getSession().setAttribute(param, \"v\");\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-501'] }
+  },
+  {
+    id: 'T228-POS-JAVA-HASH-MD5', category: 'Cryptography', description: 'Java: MD5 MessageDigest',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    java.security.MessageDigest md = java.security.MessageDigest.getInstance(\"MD5\");\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-HASH-SHA256', category: 'Cryptography', description: 'Java: SHA-256 MessageDigest',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    java.security.MessageDigest md = java.security.MessageDigest.getInstance(\"SHA-256\");\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-POS-JAVA-CIPHER-DES', category: 'Cryptography', description: 'Java: DES cipher',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    javax.crypto.Cipher c = javax.crypto.Cipher.getInstance(\"DES/CBC/PKCS5Padding\");\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-327'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-CIPHER-GCM', category: 'Cryptography', description: 'Java: AES-GCM cipher',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    javax.crypto.Cipher c = javax.crypto.Cipher.getInstance(\"AES/GCM/NoPadding\");\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-327'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-CIPHER-RSA-ECB-NAMING', category: 'Cryptography', description: 'Java: RSA transformation names carry a legacy ECB token but are not block-cipher ECB',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    javax.crypto.Cipher c = javax.crypto.Cipher.getInstance(\"RSA/ECB/OAEPWithSHA-512AndMGF1Padding\");\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-327'] }
+  },
+  {
+    id: 'T228-POS-JAVA-WEAKRAND', category: 'Cryptography', description: 'Java: java.util.Random',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    int x = new java.util.Random().nextInt();\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-330'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-SECURERANDOM', category: 'Cryptography', description: 'Java: SecureRandom',
+    filePath: 'src/T.java',
+    content: `import javax.servlet.http.*;\nimport java.util.*;\npublic class T extends HttpServlet {\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String param = request.getParameter(\"p\");\n    int x = new java.security.SecureRandom().nextInt();\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-330'] }
+  },
+  {
+    id: 'T228-POS-JAVA-SPRING-SQLI', category: 'Server-side security', description: 'Java: @RequestParam reaches JdbcTemplate.queryForList by concatenation',
+    filePath: 'src/C.java',
+    content: `@RestController\npublic class C {\n  @GetMapping("/q")\n  public Object q(@RequestParam String name) {\n    return jdbcTemplate.queryForList("SELECT * FROM u WHERE n='" + name + "'");\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-POS-JAVA-INTERPROC', category: 'Server-side security', description: 'Java: taint flows through a same-file helper method into the sink',
+    filePath: 'src/H.java',
+    content: `import javax.servlet.http.*;\npublic class H extends HttpServlet {\n  private String passthrough(String s) { return s.trim(); }\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String p = passthrough(request.getParameter("p"));\n    response.getWriter().println(p);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-INTERPROC-CONSTANT', category: 'Server-side security', description: 'Java: helper method returns a constant, so the sink is safe',
+    filePath: 'src/H.java',
+    content: `import javax.servlet.http.*;\npublic class H extends HttpServlet {\n  private String pick(String s) { return "fixed"; }\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String p = pick(request.getParameter("p"));\n    response.getWriter().println(p);\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
   }
 ]

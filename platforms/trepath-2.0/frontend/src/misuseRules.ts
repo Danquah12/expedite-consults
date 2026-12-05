@@ -62,7 +62,7 @@ const PHP_RULES: Rule[] = [
 
 const JAVA_RULES: Rule[] = [
   { id: 'JAVA-HASH', cwe: 'CWE-328', severity: 'MEDIUM', re: /MessageDigest\.getInstance\(\s*"(?:MD5|MD2|MD4|SHA-?1)"/i, basis: 'MessageDigest selects a collision-broken hash.', fix: 'Use SHA-256+; use bcrypt/argon2 for passwords.' },
-  { id: 'JAVA-CIPHER', cwe: 'CWE-327', severity: 'MEDIUM', re: /Cipher\.getInstance\(\s*"(?:(?:DES|DESede|RC2|RC4|Blowfish)(?:"|\/)|[A-Za-z0-9]+\/ECB\/[A-Za-z0-9]+|AES")/, basis: 'Cipher selects a broken algorithm or ECB mode (bare "AES" defaults to ECB).', fix: 'Use AES/GCM/NoPadding with a unique nonce.' },
+  { id: 'JAVA-CIPHER', cwe: 'CWE-327', severity: 'MEDIUM', re: /Cipher\.getInstance\(\s*"(?:(?:DES|DESede|RC2|RC4|Blowfish)(?:"|\/)|(?!RSA)[A-Za-z0-9]+\/ECB\/[A-Za-z0-9]+|AES")/, basis: 'Cipher selects a broken algorithm or ECB mode (bare "AES" defaults to ECB).', fix: 'Use AES/GCM/NoPadding with a unique nonce.' },
   { id: 'JAVA-COOKIE', cwe: 'CWE-614', severity: 'MEDIUM', re: /\.setSecure\(\s*false\s*\)/, basis: 'Cookie explicitly marked non-Secure.', fix: 'setSecure(true).' },
   { id: 'JAVA-TLS', cwe: 'CWE-295', severity: 'MEDIUM', re: /ALLOW_ALL_HOSTNAME_VERIFIER|TrustAllCerts|InsecureTrustManager|setHostnameVerifier\([^)]*->\s*true\)|checkServerTrusted\([^)]*\)\s*\{\s*\}/, basis: 'Certificate/hostname verification is disabled.', fix: 'Use the platform trust store and default hostname verifier.' }
 ]

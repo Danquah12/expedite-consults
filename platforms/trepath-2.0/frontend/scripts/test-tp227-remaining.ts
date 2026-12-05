@@ -182,6 +182,28 @@ async function main() {
 
     const pdfDefaultText = await defaultReport.blob.text()
     assert.ok(pdfDefaultText.includes('2.9B Independent Third-Party SAST Benchmark'), 'Expected Section 2.9B in PDF')
+    assert.ok(pdfDefaultText.includes('2.9B-Java'), 'Expected the Java benchmark paragraph in PDF')
+
+    // TP228: Section 2.7C execution telemetry renders from a job record and keeps the text-violation gate clean
+    const telRecord = {
+      routed_to_xtrike: true, xtrike_job_id: 'XTRIKE-JOB-TEL', original_url: 'https://github.com/o/r', lifecycle_status: 'SAST_SCA_COMPLETED', sast_sca_execution_state: 'SAST_PARTIAL_COMPLETED',
+      repository_metadata: { repo_availability: 'REPOSITORY_AVAILABLE', http_status: 200, default_branch: 'main' },
+      acquisition_and_inventory: {
+        scan_mode: 'deep', stop_reason: 'COMPLETE', commit_sha: 'a'.repeat(40), files_analyzed_count: 22, eligible_files_count: 22, pending_files_count: 0, files_failed_count: 0,
+        unsupported_security_relevant_files_count: 2164, total_files_in_archive_walked: 2399, source_files_analyzed_count: 20, manifest_files_analyzed_count: 2, bytes_analyzed: 53177,
+        cross_file_analysis: { participants: 3, findings_count: 1 },
+        supply_chain: { components_count: 10, advisories_count: 2, osv: { ok: true } },
+        java_project_analysis: { java_files: 5, files_reanalyzed: 2, property_keys: 4 },
+        execution_telemetry: { acquisition_total_ms: 3298, analysis_ms: 32, bytes_analyzed: 53177, bytes_walked_uncompressed: 14858356, peak_rss_mb: 306 },
+        checkpoint: { resumable: false }
+      },
+      sast_sca_results: { findings_count: 1, findings: [] }
+    }
+    const telReport = generateVerifiedClientPdfReport({ ...params, xtrikeRecords: [telRecord] } as any)
+    assert.equal(telReport.pdfTextViolations.length, 0, `PDF text violations: ${JSON.stringify(telReport.pdfTextViolations.slice(0, 3))}`)
+    assert.equal(telReport.gateReport.total_gates, 40)
+    const telText = await telReport.blob.text()
+    assert.ok(telText.includes('2.7C Execution Telemetry'), 'Expected Section 2.7C in PDF')
 
     // Valid external attestation + isolation verification
     const extKeys = crypto.generateKeyPairSync('ed25519')

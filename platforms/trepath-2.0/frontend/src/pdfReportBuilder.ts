@@ -2647,6 +2647,38 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       })
     }
 
+    if (xtrikeRoutedReposOnly.length > 0) {
+      elements.push({
+        type: 'H2',
+        text: '2.7C Execution Telemetry & Coverage Completeness (per repository)'
+      })
+      elements.push({
+        type: 'BODY',
+        text: 'Every row is read from the persisted XTRIKE job record. Coverage counts are exact: FULL completion requires a complete archive walk with zero pending, failed and unsupported security-relevant files. Timing/byte figures are per acquisition slice; "legacy record" means the job predates telemetry capture. Cross-file Python analysis, supply-chain/SBOM extraction and the Java project pass (helper-class and .properties resolution) are reported where they ran.'
+      })
+      elements.push({
+        type: 'TABLE',
+        headers: ['Repository', 'Mode / Stop / State', 'Coverage (analyzed/eligible)', 'Timing & Bytes', 'Cross-file / SBOM / Java'],
+        colWidths: [108, 104, 120, 104, 104],
+        rows: xtrikeRoutedReposOnly.map((xr: any) => {
+          const acq = xr.acquisition_and_inventory || {}
+          const tel = acq.execution_telemetry
+          const cf = acq.cross_file_analysis || {}
+          const sc = acq.supply_chain
+          const jp = acq.java_project_analysis
+          const osvLabel = sc ? (sc.osv ? (sc.osv.ok ? 'osv=ok' : 'osv=FAILED') : 'osv=off') : ''
+          return [
+            String(xr.original_url || ''),
+            `${acq.scan_mode || 'rapid'} | ${acq.stop_reason || 'N/A'} | ${xr.sast_sca_execution_state || xr.lifecycle_status || 'N/A'}`,
+            `${acq.files_analyzed_count ?? 0}/${acq.eligible_files_count ?? 0} | pend ${acq.pending_files_count ?? 0} | fail ${acq.files_failed_count ?? 0} | unsupported ${acq.unsupported_security_relevant_files_count ?? 0}${acq.checkpoint?.resumable ? ' | RESUMABLE' : ''}`,
+            tel
+              ? `acq ${tel.acquisition_total_ms}ms / analysis ${tel.analysis_ms}ms | ${tel.bytes_analyzed}B analyzed of ${tel.bytes_walked_uncompressed}B walked | rss ${tel.peak_rss_mb}MB`
+              : 'legacy record (no telemetry)',
+            `py-xfile ${cf.participants ?? 0} part/${cf.findings_count ?? 0} find | ${sc ? `SBOM ${sc.components_count} comp/${sc.advisories_count} adv ${osvLabel}` : 'no lockfile'} | ${jp ? `java ${jp.files_reanalyzed}/${jp.java_files} reanalyzed, ${jp.property_keys} prop keys` : 'no java pass'}`
+          ]
+        })
+      })
+    }
     if (allXtrikeStaticFindings.length > 0) {
       elements.push({
         type: 'H2',
@@ -2851,10 +2883,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
             ? ([['DEVELOPMENT SPLIT (even test numbers; failures inspected)', extBench.development_split], ['HELD-OUT SPLIT (odd test numbers; never inspected)', extBench.held_out_split]] as Array<[string, any]>).map(([label, sp]) => [
                 label,
                 String(sp.cases),
-                ` / ${sp.aggregate.tn} / ${sp.aggregate.fp} / ${sp.aggregate.fn}`,
+                `${sp.aggregate.tp} / ${sp.aggregate.tn} / ${sp.aggregate.fp} / ${sp.aggregate.fn}`,
                 fmtCi(sp.aggregate.recall_ci95),
                 fmtCi(sp.aggregate.specificity_ci95),
-                ` (Prec ${sp.aggregate.precision}, F1 ${sp.aggregate.f1}, BalAcc ${sp.aggregate.balanced_accuracy})`
+                `J=${sp.aggregate.youden_j} (Prec ${sp.aggregate.precision}, F1 ${sp.aggregate.f1}, BalAcc ${sp.aggregate.balanced_accuracy})`
               ])
             : [])
         ]
@@ -2863,7 +2895,14 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         type: 'BODY',
         text: `Provenance & Unedited Honesty Disclosure: Evaluated ${extBench.in_scope_cases_evaluated}/${extBench.total_benchmark_cases} cases from commit ${String(extBench.commit_sha).slice(0, 12)} (tarball SHA-256 ${String(extBench.tarball_sha256).slice(0, 16)}..., engine SHA-256 ${String(extBench.engine_source_sha256).slice(0, 16)}...) with zero cherry-picking or post-hoc case suppression. ${extBench.out_of_scope_cases} benchmark cases belong to unimplemented CWE families (${oosSummary}) and remain marked NOT_IMPLEMENTED_IN_PRODUCTION_SCAN.`
       })
-    }
+      const jb: any = (capSummaryNow as any).external_benchmark_java
+      const jbBase: any = (capSummaryNow as any).external_benchmark_java_baseline
+      if (jb && jb.held_out) {
+        elements.push({
+          type: 'BODY',
+          text: `2.9B-Java Independent Java benchmark (${jb.benchmark.repo} @ ${String(jb.benchmark.commit_sha).slice(0, 12)}, ${jb.benchmark.cases_evaluated} cases, ${jb.benchmark.expected_results}): BEFORE the TP228 Java taint analyzer the engine scored recall ${jbBase?.all?.recall ?? 'N/A'} / precision ${jbBase?.all?.precision ?? 'N/A'} / specificity ${jbBase?.all?.specificity ?? 'N/A'}. WITH the analyzer: development split TP/TN/FP/FN = ${jb.development.tp}/${jb.development.tn}/${jb.development.fp}/${jb.development.fn} (recall ${jb.development.recall}, precision ${jb.development.precision}); held-out split = ${jb.held_out.tp}/${jb.held_out.tn}/${jb.held_out.fp}/${jb.held_out.fn} (recall ${jb.held_out.recall}, precision ${jb.held_out.precision}, specificity ${jb.held_out.specificity}). Held-out cases were never inspected individually. Caution: this benchmark is synthetic and uses idioms (constant-folded branches, list/map index selection, helper classes, .properties-driven algorithms) that a precise abstract interpreter resolves; results on real-world Java will be lower and have not been measured. Not covered: reflection and framework wiring beyond annotated Spring parameters, dynamic dispatch not resolvable from the project's own classes, and categories outside the 11 benchmark families.`
+        })
+      }    }
   }
 
   // SECTION 3A: CONSOLIDATED SECURITY FINDINGS

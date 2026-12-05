@@ -18,6 +18,7 @@
 import { parse as parseTsEstree } from '@typescript-eslint/typescript-estree'
 import { classifySqlConstruction, readBalancedArgs, splitTopLevelArgs } from './staticSemantics.js'
 import { analyzePythonDataflow } from './pythonDataflow.js'
+import { analyzeJavaDataflow, type JavaProjectIndex } from './javaDataflow.js'
 
 export interface TaintState {
   tainted: boolean
@@ -55,7 +56,7 @@ export interface DataflowAnalysisResult {
   suppressions: DataflowSuppression[]
   /** Keys `${cwe_id}:${line_number}` whose sinks are dead, guarded, or proven reassigned clean. */
   suppressedSinkLines: Set<string>
-  analyzedLanguage: 'js_ts' | 'python' | 'php' | 'none'
+  analyzedLanguage: 'js_ts' | 'python' | 'php' | 'java' | 'none'
 }
 
 type Env = Map<string, TaintState>
@@ -1681,13 +1682,16 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
 // PUBLIC ENTRYPOINT
 // ===========================================================================================================
 
-export function analyzeDataflow(filePath: string, content: string): DataflowAnalysisResult {
+export function analyzeDataflow(filePath: string, content: string, projectCtx: { properties?: Record<string, string>; index?: JavaProjectIndex } = {}): DataflowAnalysisResult {
   const lp = filePath.toLowerCase()
   if (/\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(lp) && !lp.endsWith('.d.ts')) {
     return analyzeJsTsDataflow(filePath, content)
   }
   if (/\.py$/i.test(lp) || lp.includes('.py#')) {
     return analyzePythonDataflow(filePath, content)
+  }
+  if (/\.java$/i.test(lp)) {
+    return analyzeJavaDataflow(filePath, content, projectCtx)
   }
   if (/\.php$/i.test(lp) || lp.includes('.php#')) {
     return analyzeStructuredDataflow(filePath, content, 'php')
