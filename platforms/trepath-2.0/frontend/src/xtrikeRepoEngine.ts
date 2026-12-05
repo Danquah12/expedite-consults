@@ -1391,10 +1391,11 @@ export async function acquireRepoSourceFromTarGz(
     result.telemetry.acquisition_total_ms = Date.now() - tStart
     result.telemetry.analysis_ms = analysisMs
     result.telemetry.bytes_walked_uncompressed = bytesWalked
-    result.telemetry.bytes_analyzed = result.filesManifest.reduce((a, f) => a + ((f as any).size_bytes ?? 0), 0)
+    result.telemetry.bytes_analyzed = result.bytesAnalyzed
     result.telemetry.bytes_skipped = Math.max(0, bytesWalked - result.telemetry.bytes_analyzed)
-    result.telemetry.files_failed = (result as any).filesFailed ?? 0
-    result.telemetry.peak_rss_mb = Math.max(peakRss, Math.round(process.memoryUsage().rss / 1048576))
+    result.telemetry.files_failed = result.filesFailed.length
+    result.telemetry.compressed_bytes_read = result.compressedBytesRead
+    result.telemetry.peak_rss_mb = Math.round(Math.max(peakRss, process.memoryUsage().rss) / 1048576)
     return result
   } catch {
     clearTimeout(timer)
