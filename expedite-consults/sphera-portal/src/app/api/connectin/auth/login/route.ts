@@ -59,7 +59,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Email and mobile phone number are required." }, { status: 400 })
     }
 
-    await withTimeout(pullCloudUsersIntoDb(), 3500, [])
+    // Run cloud user sync + WhatsApp phone directory refresh in parallel once (2.5s cap) so login stays fast
+    const [, dirCache] = await Promise.all([
+      withTimeout(pullCloudUsersIntoDb(), 2500, []),
+      withTimeout(refreshWhatsAppDirectoryCache(false), 2500, new Map()),
+    ])
     const geo = resolveRequestGeoLocation(req, clientTimezone, body.location)
     const cleanTarget = (email || body.phone || "").toLowerCase().trim()
     const isPhoneInput = !cleanTarget.includes("@") && /^[+\d\s().-]+$/.test(cleanTarget)
@@ -124,18 +128,21 @@ export async function POST(req: NextRequest) {
       )
     })
 
-    const dirCache = await withTimeout(refreshWhatsAppDirectoryCache(true), 3500, new Map())
     const dirMemberPre = normSubmittedPhone ? dirCache.get(normSubmittedPhone) : undefined
 
     // Strict One-Phone-Per-Account Guard:
     // If a user enters an email or name along with a phone number already registered to a DIFFERENT account,
     // immediately block with 409 and prompt them to change the phone number (without penalizing the real owner's lockout counter).
+    let preCheckedPhoneKey = ""
     if (normSubmittedPhone && (!isPhoneInput || incomingName)) {
+      const preEmail = !isPhoneInput ? cleanTarget : ""
       const preOwnership = await checkPhoneOwnershipConflict({
         phone: normSubmittedPhone,
-        claimantEmail: !isPhoneInput ? cleanTarget : undefined,
+        claimantEmail: preEmail || undefined,
         claimantName: incomingName || undefined,
+        existingCache: dirCache,
       })
+      preCheckedPhoneKey = `${normSubmittedPhone}|${preEmail}|${incomingName}`
       if (preOwnership.conflict) {
         return NextResponse.json(
           {
@@ -273,13 +280,18 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Single-time phone validation policy: check if this phone was already validated on any device!
+    // Single-time phone validation policy: reuse cached dirCache to avoid duplicate network round-trips!
     const dirMember = dirCache.get(dispatchPhone)
-    const ownership = await checkPhoneOwnershipConflict({
-      phone: dispatchPhone,
-      claimantEmail: candidateEmail,
-      claimantName: incomingName,
-    })
+    const currentCheckKey = `${dispatchPhone}|${candidateEmail}|${incomingName}`
+    const ownership =
+      preCheckedPhoneKey && preCheckedPhoneKey === currentCheckKey
+        ? { conflict: false }
+        : await checkPhoneOwnershipConflict({
+            phone: dispatchPhone,
+            claimantEmail: candidateEmail,
+            claimantName: incomingName,
+            existingCache: dirCache,
+          })
     if (ownership.conflict) {
       return NextResponse.json(
         {

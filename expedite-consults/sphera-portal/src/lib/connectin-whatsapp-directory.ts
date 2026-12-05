@@ -73,6 +73,7 @@ const globalForWhatsAppDir = globalThis as unknown as {
   __connectlnWhatsAppPhoneCache?: Map<string, WhatsAppDirectoryMember>
   __connectlnWhatsAppDeletedPhones?: Set<string>
   __connectlnWhatsAppCacheLoadedAt?: number
+  __connectlnWhatsAppRefreshInFlight?: Promise<Map<string, WhatsAppDirectoryMember>> | null
 }
 
 if (!globalForWhatsAppDir.__connectlnWhatsAppPhoneCache) {
@@ -142,6 +143,13 @@ export async function getOrCreateConnectLnVapidKeys(): Promise<VapidKeyPair> {
   return createdPair
 }
 
+function withDirTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ])
+}
+
 export async function refreshWhatsAppDirectoryCache(force = false): Promise<Map<string, WhatsAppDirectoryMember>> {
   const cache = globalForWhatsAppDir.__connectlnWhatsAppPhoneCache!
   const deletedPhones = globalForWhatsAppDir.__connectlnWhatsAppDeletedPhones!
@@ -150,33 +158,41 @@ export async function refreshWhatsAppDirectoryCache(force = false): Promise<Map<
     !force &&
     cache.size > 0 &&
     globalForWhatsAppDir.__connectlnWhatsAppCacheLoadedAt &&
-    nowMs - globalForWhatsAppDir.__connectlnWhatsAppCacheLoadedAt < 8_000
+    nowMs - globalForWhatsAppDir.__connectlnWhatsAppCacheLoadedAt < 30_000
   ) {
     return cache
   }
-  globalForWhatsAppDir.__connectlnWhatsAppCacheLoadedAt = nowMs
+  if (!force && globalForWhatsAppDir.__connectlnWhatsAppRefreshInFlight) {
+    return globalForWhatsAppDir.__connectlnWhatsAppRefreshInFlight
+  }
 
-  // 0. Pull cloud WhatsApp directory items + deleted tombstones (`deleted__*`) from Firebase KV first
-  let kvItems: Array<{ key: string; data: any; updatedAtMs: number }> = []
-  try {
-    kvItems = await firebaseKvListItems<any>(WHATSAPP_DIR_MAP, force)
-    for (const item of kvItems) {
-      const key = String(item?.key || "")
-      if (key.startsWith("deleted__")) {
-        const rawPhone = item?.data?.phone || `+${key.replace(/^deleted__/, "")}`
-        if (looksLikePhoneNumber(rawPhone)) {
-          const norm = normalizeDialablePhone(rawPhone)
-          deletedPhones.add(norm)
-          cache.delete(norm)
+  const refreshTask = (async () => {
+    globalForWhatsAppDir.__connectlnWhatsAppCacheLoadedAt = Date.now()
+
+    // Pull Firebase KV items + cloud users in parallel with a tight 2.5s budget so auth never times out
+    const [kvItems] = await Promise.all([
+      withDirTimeout(firebaseKvListItems<any>(WHATSAPP_DIR_MAP, force), 2500, []),
+      withDirTimeout(pullCloudUsersIntoDb(), 2500, []),
+    ])
+
+    // 0. Apply deleted tombstones (`deleted__*`) from Firebase KV first
+    try {
+      for (const item of kvItems) {
+        const key = String(item?.key || "")
+        if (key.startsWith("deleted__")) {
+          const rawPhone = item?.data?.phone || `+${key.replace(/^deleted__/, "")}`
+          if (looksLikePhoneNumber(rawPhone)) {
+            const norm = normalizeDialablePhone(rawPhone)
+            deletedPhones.add(norm)
+            cache.delete(norm)
+          }
         }
       }
-    }
-  } catch {}
+    } catch {}
 
-  // 1. Seed registered ConnectLn users who have phones in DB / Cloud Users
-  try {
-    await pullCloudUsersIntoDb()
-    const users = connectinDb.getAllUsersWithProfiles()
+    // 1. Seed registered ConnectLn users who have phones in DB / Cloud Users
+    try {
+      const users = connectinDb.getAllUsersWithProfiles()
     for (const u of users) {
       if (u.phone && looksLikePhoneNumber(u.phone)) {
         const norm = normalizeDialablePhone(u.phone)
@@ -311,7 +327,13 @@ export async function refreshWhatsAppDirectoryCache(force = false): Promise<Map<
     // non-fatal
   }
 
-  return cache
+    return cache
+  })().finally(() => {
+    globalForWhatsAppDir.__connectlnWhatsAppRefreshInFlight = null
+  })
+
+  globalForWhatsAppDir.__connectlnWhatsAppRefreshInFlight = refreshTask
+  return refreshTask
 }
 
 const SYNTHETIC_EMAIL_DOMAINS = [
@@ -362,6 +384,7 @@ export async function checkPhoneOwnershipConflict(params: {
   claimantEmail?: string
   claimantName?: string
   claimantUserId?: string
+  existingCache?: Map<string, WhatsAppDirectoryMember>
 }): Promise<{
   conflict: boolean
   code?: "PHONE_ALREADY_IN_USE"
@@ -374,7 +397,14 @@ export async function checkPhoneOwnershipConflict(params: {
   const normPhone = normalizeDialablePhone(params.phone)
   if (!normPhone) return { conflict: false }
 
-  const cache = await refreshWhatsAppDirectoryCache(true)
+  const cache =
+    params.existingCache && params.existingCache.size > 0
+      ? params.existingCache
+      : await withDirTimeout(
+          refreshWhatsAppDirectoryCache(false),
+          2500,
+          globalForWhatsAppDir.__connectlnWhatsAppPhoneCache || new Map()
+        )
   const owners: Array<{ email: string; name: string; userId?: string }> = []
 
   const dirOwner = cache.get(normPhone)
