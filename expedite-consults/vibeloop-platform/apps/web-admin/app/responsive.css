@@ -679,6 +679,15 @@ html[data-vl-bg-active="1"] header[style*="rgb(16, 19, 29)"] {
   .vl-bg-fab-label {
     display: none !important;
   }
+  .vl-global-locale-fab {
+    bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+    left: 10px !important;
+  }
+  .vl-global-locale-fab > button {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    min-height: 34px !important;
+  }
   /* VibeLoop Suite public landing header & hero fit cleanly above the fold on phones */
   .vl-suite-nav {
     flex-wrap: nowrap !important;

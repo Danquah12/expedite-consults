@@ -16,7 +16,7 @@
     { "source": "/business/(.*)", "destination": "/business.html" },
     { "source": "/p", "destination": "/api/product-feed?format=directory" },
     { "source": "/p/:id", "destination": "/api/product-feed?format=page&id=:id" },
-    { "source": "/((?!api/|business|business-app\\.js|catalog-videos\\.json).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|brand/|business|business-app\\.js|global-i18n\\.js|catalog-videos\\.json).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

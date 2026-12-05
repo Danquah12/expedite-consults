@@ -3,6 +3,7 @@ import type { Viewport } from 'next';
 import { BRAND_CONFIG } from '@vibeloop/shared';
 import './responsive.css';
 import { GlobalPlatformBackgroundShell } from './components/PlatformBackgroundPicker';
+import { GlobalCountryLanguageShell } from './components/GlobalCountryLanguageShell';
 import { PlatformVisitTracker } from './components/PlatformVisitTracker';
 
 export const metadata = {
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         }}
       >
         <GlobalPlatformBackgroundShell />
+        <GlobalCountryLanguageShell />
         <PlatformVisitTracker />
         <div style={{ position: 'relative', zIndex: 1 }}>{children}</div>
       </body>
