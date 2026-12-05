@@ -489,6 +489,10 @@ export function OrdersSavedHub({
                         src={v.coverUrl || lp?.imageUrl}
                         alt={lp?.title || v.caption || 'Saved'}
                         loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.src =
+                            'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
+                        }}
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                       />
                     ) : (

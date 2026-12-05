@@ -712,16 +712,23 @@ export function VibeLoopTubeHub({
               <div style={{ fontSize: 14, fontWeight: 900, color: '#6EE7B7' }}>
                 ▶ Now Playing: {activePodcast.title || 'Podcast Episode'}
               </div>
-              {activePodcast.videoUrl ? (
+              {activePodcast.mediaKind === 'video' || activePodcast.videoUrl || /\.mp4(\?|$)/i.test(String(activePodcast.mediaUrl || '')) ? (
                 <video
-                  src={activePodcast.videoUrl}
+                  key={activePodcast.mediaUrl || activePodcast.videoUrl}
+                  src={activePodcast.mediaUrl || activePodcast.videoUrl}
                   controls
                   autoPlay
                   playsInline
-                  style={{ width: '100%', maxHeight: 360, borderRadius: 12, background: '#000' }}
+                  style={{ width: '100%', maxHeight: 380, borderRadius: 12, background: '#000' }}
                 />
-              ) : activePodcast.audioUrl ? (
-                <audio src={activePodcast.audioUrl} controls autoPlay style={{ width: '100%' }} />
+              ) : activePodcast.mediaUrl || activePodcast.audioUrl ? (
+                <audio
+                  key={activePodcast.mediaUrl || activePodcast.audioUrl}
+                  src={activePodcast.mediaUrl || activePodcast.audioUrl}
+                  controls
+                  autoPlay
+                  style={{ width: '100%' }}
+                />
               ) : null}
             </div>
           )}
@@ -1135,6 +1142,10 @@ export function VibeLoopTubeHub({
                           <img
                             src={thumb}
                             alt={lp?.title || item.caption || 'Clip'}
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
+                            }}
                             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                           />
                         ) : (
@@ -1236,6 +1247,10 @@ export function VibeLoopTubeHub({
                           src={thumb}
                           alt={lp?.title || v.caption || 'Video'}
                           loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.src =
+                              'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
+                          }}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
                       ) : (

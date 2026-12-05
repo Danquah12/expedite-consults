@@ -100,8 +100,8 @@ export function MusicBooksAudioHub({
   const [podcasts, setPodcasts] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
 
-  // Persistent Now-Playing Audio Player
-  const [nowPlaying, setNowPlaying] = useState<TrackItem | null>(null);
+  // Persistent Now-Playing Audio/Video Player
+  const [nowPlaying, setNowPlaying] = useState<(TrackItem & { isVideo?: boolean }) | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const [readingBook, setReadingBook] = useState<BookItem | null>(null);
   const [speakingAloud, setSpeakingAloud] = useState<boolean>(false);
@@ -110,19 +110,11 @@ export function MusicBooksAudioHub({
   const fetchItunes = async (term: string, entity: 'song' | 'audiobook') => {
     setLoading(true);
     try {
-      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=${entity}&limit=24`;
-      const res = await fetch(url);
+      const res = await fetch(
+        `/api/v1/audio-catalog?kind=${entity}&q=${encodeURIComponent(term)}`
+      );
       const data = await res.json();
-      const mapped: TrackItem[] = (Array.isArray(data?.results) ? data.results : [])
-        .filter((r: any) => r.previewUrl)
-        .map((r: any, idx: number) => ({
-          id: String(r.trackId || r.collectionId || `${entity}-${idx}`),
-          title: String(r.trackName || r.collectionName || 'Untitled'),
-          artist: String(r.artistName || 'Artist'),
-          album: String(r.collectionName || ''),
-          artwork: String(r.artworkUrl100 || '').replace('100x100bb', '300x300bb'),
-          previewUrl: String(r.previewUrl),
-        }));
+      const mapped: TrackItem[] = Array.isArray(data?.items) ? data.items : [];
       if (entity === 'song') setTracks(mapped);
       else setAudiobooks(mapped);
     } catch {
@@ -136,24 +128,10 @@ export function MusicBooksAudioHub({
     setLoading(true);
     try {
       const res = await fetch(
-        `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=16`
+        `/api/v1/audio-catalog?kind=book&q=${encodeURIComponent(q)}`
       );
       const data = await res.json();
-      const docs = Array.isArray(data?.docs) ? data.docs : [];
-      const mapped: BookItem[] = docs.slice(0, 16).map((d: any, idx: number) => ({
-        id: String(d.key || `ol-${idx}`),
-        title: String(d.title || 'Book Edition'),
-        author: Array.isArray(d.author_name) ? d.author_name[0] : 'Author',
-        cover: d.cover_i
-          ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`
-          : 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=600&q=80',
-        summary: d.first_sentence
-          ? Array.isArray(d.first_sentence)
-            ? String(d.first_sentence[0])
-            : String(d.first_sentence)
-          : `Published ${d.first_publish_year || ''} · Available in VibeLoop & Bazaar Reading Room.`,
-        readUrl: d.key ? `https://openlibrary.org${d.key}` : undefined,
-      }));
+      const mapped: BookItem[] = Array.isArray(data?.items) ? data.items : [];
       if (mapped.length > 0) setBooks(mapped);
     } catch {
     } finally {
@@ -314,15 +292,26 @@ export function MusicBooksAudioHub({
             <div style={{ fontSize: 14, fontWeight: 900, color: '#FFFFFF' }}>{nowPlaying.title}</div>
             <div style={{ fontSize: 11.5, color: '#94A3B8' }}>{nowPlaying.artist}</div>
           </div>
-          <audio
-            ref={audioRef}
-            src={nowPlaying.previewUrl}
-            controls
-            autoPlay={isPlayingAudio}
-            onPlay={() => setIsPlayingAudio(true)}
-            onPause={() => setIsPlayingAudio(false)}
-            style={{ flex: 2, minWidth: 240, height: 38 }}
-          />
+          {nowPlaying.isVideo ? (
+            <video
+              key={nowPlaying.previewUrl}
+              src={nowPlaying.previewUrl}
+              controls
+              autoPlay
+              playsInline
+              style={{ width: '100%', maxHeight: 320, borderRadius: 10, background: '#000' }}
+            />
+          ) : (
+            <audio
+              ref={audioRef}
+              src={nowPlaying.previewUrl}
+              controls
+              autoPlay={isPlayingAudio}
+              onPlay={() => setIsPlayingAudio(true)}
+              onPause={() => setIsPlayingAudio(false)}
+              style={{ flex: 2, minWidth: 240, height: 38 }}
+            />
+          )}
         </div>
       )}
 
@@ -714,54 +703,62 @@ export function MusicBooksAudioHub({
             gap: 14,
           }}
         >
-          {podcasts.map((ep: any, idx: number) => (
-            <div
-              key={ep.id || idx}
-              style={{
-                padding: 14,
-                borderRadius: 14,
-                background: '#13192B',
-                border: '1px solid #232E47',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#FFFFFF' }}>
-                {ep.title || `Podcast Episode #${idx + 1}`}
+          {podcasts.map((ep: any, idx: number) => {
+            const mediaSrc = ep.mediaUrl || ep.audioUrl || ep.videoUrl || '';
+            const isVid = ep.mediaKind === 'video' || /\.mp4(\?|$)/i.test(mediaSrc);
+            return (
+              <div
+                key={ep.id || idx}
+                style={{
+                  padding: 14,
+                  borderRadius: 14,
+                  background: '#13192B',
+                  border: nowPlaying?.id === ep.id ? '1.5px solid #10B981' : '1px solid #232E47',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7' }}>
+                  {ep.showTitle || ep.category || 'VIBELOOP PODCAST'}
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#FFFFFF' }}>
+                  {ep.title || `Podcast Episode #${idx + 1}`}
+                </div>
+                <div style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.45 }}>
+                  {ep.description || ep.summary || 'VibeLoop Creator Episode'}
+                </div>
+                {mediaSrc && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNowPlaying({
+                        id: ep.id || `pod-${idx}`,
+                        title: ep.title || `Episode #${idx + 1}`,
+                        artist: ep.creatorDisplayName || ep.showTitle || 'VibeLoop Podcasts',
+                        artwork: ep.coverUrl || '',
+                        previewUrl: mediaSrc,
+                        isVideo: isVid,
+                      })
+                    }
+                    style={{
+                      marginTop: 'auto',
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      border: 'none',
+                      background: '#10B981',
+                      color: '#042F2E',
+                      fontSize: 12,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ▶ Play {isVid ? 'Video ' : ''}Episode
+                  </button>
+                )}
               </div>
-              <div style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.45 }}>
-                {ep.description || ep.summary || 'VibeLoop Creator Episode'}
-              </div>
-              {ep.audioUrl && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    playTrack({
-                      id: ep.id || `pod-${idx}`,
-                      title: ep.title || `Episode #${idx + 1}`,
-                      artist: ep.hostName || 'VibeLoop Podcasts',
-                      artwork: ep.coverUrl || '',
-                      previewUrl: ep.audioUrl,
-                    })
-                  }
-                  style={{
-                    marginTop: 'auto',
-                    padding: '8px 12px',
-                    borderRadius: 8,
-                    border: 'none',
-                    background: '#10B981',
-                    color: '#042F2E',
-                    fontSize: 12,
-                    fontWeight: 900,
-                    cursor: 'pointer',
-                  }}
-                >
-                  ▶ Play Episode
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

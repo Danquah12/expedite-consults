@@ -3,11 +3,34 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VlViewMode } from './VibeLoopWorkspace';
 
+const FALLBACK_CINEMA_POSTER =
+  'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
+
 const FEATURED_PARTY_ROOMS = [
-  { code: 'CINEMA-NIGHT', label: '🎬 Sci-Fi & Open Cinema Night', vibe: 'Movies & Short Films' },
-  { code: 'DROP-SQUAD', label: '🔥 Live Shopping & Tech Drops', vibe: 'Shoppable Commercials' },
-  { code: 'AFRO-LOUNGE', label: '🎧 Afrobeats & Lofi Chill Room', vibe: 'Music & Beats' },
-  { code: 'CHEF-TABLE', label: '🍽️ Bazaar Eat & Foodie Watch', vibe: 'Culinary & Kitchens' },
+  {
+    code: 'CINEMA-NIGHT',
+    label: '🎬 Sci-Fi & Open Cinema Night',
+    theme: 'cinema' as const,
+    preferredIds: ['vid-movie-01', 'vid-movie-08', 'vid-movie-02', 'vid-movie-06', 'vid-movie-03'],
+  },
+  {
+    code: 'DROP-SQUAD',
+    label: '🔥 Live Shopping & Tech Drops',
+    theme: 'shopping' as const,
+    preferredIds: ['vid-omni-w3-01', 'vid-omni-w3-02', 'vid-omni-w3-04', 'vid-omni-w3-07', 'vid-kling-prod-01'],
+  },
+  {
+    code: 'AFRO-LOUNGE',
+    label: '🎧 Afrobeats & Lofi Chill Room',
+    theme: 'music' as const,
+    preferredIds: ['vid-vl100-05', 'vid-vl100-04', 'vid-vl100-06', 'vid-starter-01', 'vid-tube-pack-18'],
+  },
+  {
+    code: 'CHEF-TABLE',
+    label: '🍽️ Bazaar Eat & Foodie Watch',
+    theme: 'food' as const,
+    preferredIds: ['vid-eats-w4-01', 'vid-eats-w4-13', 'vid-eats-w4-11', 'vid-eats-w4-17', 'vid-omni-w3-09'],
+  },
 ];
 
 const REACTION_EMOJIS = ['🔥', '😂', '❤️', '👏', '🛍️', '🎉', '🚀'];
@@ -18,6 +41,59 @@ function extractYtId(url?: string | null): string | null {
     /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
   );
   return m ? m[1] : null;
+}
+
+function matchesRoomTheme(v: any, roomCode: string): boolean {
+  const id = String(v?.id || '');
+  const hay = `${v?.caption || ''} ${(v?.hashtags || []).join(' ')} ${v?.linkedProduct?.title || ''} ${v?.linkedProduct?.brand || ''} ${v?.linkedProduct?.category || ''}`.toLowerCase();
+
+  if (roomCode === 'CINEMA-NIGHT') {
+    return (
+      id.startsWith('vid-movie-') ||
+      hay.includes('#movies') ||
+      hay.includes('#cinema') ||
+      hay.includes('#shortfilm') ||
+      hay.includes('#animation') ||
+      /movie|film|sintel|tears of steel|laundromat|barbershop|sprite fright|blender/.test(hay)
+    );
+  }
+  if (roomCode === 'DROP-SQUAD') {
+    return (
+      Boolean(v?.linkedProduct?.title) &&
+      v?.linkedProduct?.brand !== 'BAZAAR EAT' &&
+      (id.startsWith('vid-omni-') || id.startsWith('vid-kling-') || /tech|bundle|pro|wireless|charger|sleeve|case/.test(hay))
+    );
+  }
+  if (roomCode === 'AFRO-LOUNGE') {
+    return (
+      id === 'vid-vl100-04' ||
+      id === 'vid-vl100-05' ||
+      id === 'vid-vl100-06' ||
+      id === 'vid-starter-01' ||
+      /music|afro|dance|beat|lofi|dj|jazz|synthwave|concert|audio|groove/.test(hay)
+    );
+  }
+  if (roomCode === 'CHEF-TABLE') {
+    return (
+      id.startsWith('vid-eats-w4-') ||
+      v?.linkedProduct?.brand === 'BAZAAR EAT' ||
+      /food|jollof|jerk|oxtail|doro|injera|suqaar|griot|waakye|chai|curry|kitchen|chef|cook|pantry|culinary/.test(hay)
+    );
+  }
+  return true;
+}
+
+function pickStarterForRoom(roomCode: string, list: any[]): any | null {
+  if (!list.length) return null;
+  const spec = FEATURED_PARTY_ROOMS.find((r) => r.code === roomCode);
+  if (spec) {
+    for (const pid of spec.preferredIds) {
+      const exact = list.find((v) => v.id === pid);
+      if (exact) return exact;
+    }
+  }
+  const themed = list.filter((v) => matchesRoomTheme(v, roomCode));
+  return themed[0] || list[0];
 }
 
 export function WatchPartyHub({
@@ -32,6 +108,7 @@ export function WatchPartyHub({
   onOpenProductInMarket?: (prod: any) => void;
 }) {
   const [roomCode, setRoomCode] = useState<string>('CINEMA-NIGHT');
+  const [showAllLibrary, setShowAllLibrary] = useState<boolean>(false);
   const [joinInput, setJoinInput] = useState<string>('');
   const [displayName, setDisplayName] = useState<string>('Creator');
   const [peerId, setPeerId] = useState<string>('peer');
@@ -44,6 +121,7 @@ export function WatchPartyHub({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const seenBurstIdsRef = useRef<Set<string>>(new Set());
+  const initializedStarterRef = useRef<boolean>(false);
 
   const playableVideos = useMemo(
     () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
@@ -64,21 +142,66 @@ export function WatchPartyHub({
     setPeerId(pid);
   }, []);
 
+  // Pick initial themed starter video once playableVideos arrive
   useEffect(() => {
-    if (!activeVideoId && playableVideos.length > 0) {
-      const starter =
-        playableVideos.find((v) => Number(v.duration || 0) >= 60 && !extractYtId(v.videoUrl)) ||
-        playableVideos[0];
+    if (!initializedStarterRef.current && playableVideos.length > 0) {
+      initializedStarterRef.current = true;
+      const starter = pickStarterForRoom(roomCode, playableVideos);
       if (starter) setActiveVideoId(starter.id);
     }
-  }, [activeVideoId, playableVideos]);
+  }, [playableVideos, roomCode]);
+
+  const roomThemedVideos = useMemo(() => {
+    const matches = playableVideos.filter((v) => matchesRoomTheme(v, roomCode));
+    return matches.length > 0 ? matches : playableVideos;
+  }, [playableVideos, roomCode]);
 
   const activeVideo = useMemo(
-    () => playableVideos.find((v) => v.id === activeVideoId) || playableVideos[0] || null,
-    [playableVideos, activeVideoId]
+    () =>
+      playableVideos.find((v) => v.id === activeVideoId) ||
+      roomThemedVideos[0] ||
+      playableVideos[0] ||
+      null,
+    [playableVideos, roomThemedVideos, activeVideoId]
   );
 
-  // Poll room state every 2.5s for synced videoId, viewer count, emoji bursts & live party chat
+  const broadcastVideoChange = useCallback(
+    async (targetRoom: string, nextVideoId: string) => {
+      setActiveVideoId(nextVideoId);
+      try {
+        await fetch('/api/v1/cowatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            room: targetRoom,
+            peer: peerId,
+            action: 'sync_state',
+            videoId: nextVideoId,
+            isPlaying: true,
+            currentTime: 0,
+          }),
+        });
+      } catch {}
+    },
+    [peerId]
+  );
+
+  const switchRoom = useCallback(
+    (nextRoomCode: string) => {
+      const clean = nextRoomCode.trim().toUpperCase();
+      if (!clean) return;
+      setRoomCode(clean);
+      setShowAllLibrary(false);
+      setChatMessages([]);
+      const starter = pickStarterForRoom(clean, playableVideos);
+      if (starter) {
+        broadcastVideoChange(clean, starter.id);
+      }
+    },
+    [playableVideos, broadcastVideoChange]
+  );
+
+  // Poll room state every 2.5s for multi-viewer sync, emoji bursts & live party chat
   useEffect(() => {
     if (!roomCode || !peerId) return;
     let alive = true;
@@ -86,15 +209,20 @@ export function WatchPartyHub({
     const syncTick = async () => {
       try {
         const res = await fetch(
-          `/api/v1/cowatch?room=${encodeURIComponent(roomCode)}&peer=${encodeURIComponent(peerId)}&videoId=${encodeURIComponent(
-            activeVideoId || ''
-          )}`,
+          `/api/v1/cowatch?room=${encodeURIComponent(roomCode)}&peer=${encodeURIComponent(peerId)}`,
           { cache: 'no-store' }
         );
         if (!res.ok || !alive) return;
         const d = await res.json();
         if (typeof d.viewersCount === 'number') setViewersCount(d.viewersCount);
-        if (d.videoId && d.videoId !== activeVideoId && d.updatedBy && d.updatedBy !== peerId) {
+        // Only adopt remote videoId if ANOTHER peer actively updated it recently
+        if (
+          d.videoId &&
+          d.videoId !== activeVideoId &&
+          d.updatedBy &&
+          d.updatedBy !== peerId &&
+          Number(d.viewersCount || 1) > 1
+        ) {
           setActiveVideoId(d.videoId);
         }
         if (Array.isArray(d.messages)) {
@@ -125,27 +253,6 @@ export function WatchPartyHub({
       window.clearInterval(timer);
     };
   }, [roomCode, peerId, activeVideoId]);
-
-  const broadcastVideoChange = useCallback(
-    async (nextVideoId: string) => {
-      setActiveVideoId(nextVideoId);
-      try {
-        await fetch('/api/v1/cowatch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            room: roomCode,
-            peer: peerId,
-            action: 'sync_state',
-            videoId: nextVideoId,
-            isPlaying: true,
-            currentTime: 0,
-          }),
-        });
-      } catch {}
-    },
-    [roomCode, peerId]
-  );
 
   const sendEmojiBurst = async (emoji: string) => {
     try {
@@ -180,7 +287,7 @@ export function WatchPartyHub({
 
   const createNewRoom = () => {
     const code = `PARTY-${Math.floor(100 + Math.random() * 900)}`;
-    setRoomCode(code);
+    switchRoom(code);
     onNotify(`🎉 Created live Watch Party room #${code}! Copy the invite link to bring friends in.`);
   };
 
@@ -191,17 +298,26 @@ export function WatchPartyHub({
     onNotify(`🔗 Copied Watch Party invite link for #${roomCode}!`);
   };
 
+  const basePickerPool = showAllLibrary ? playableVideos : roomThemedVideos;
+
   const filteredPicker = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
-    if (!q) return playableVideos.slice(0, 24);
-    return playableVideos
+    if (!q) return basePickerPool.slice(0, 32);
+    return basePickerPool
       .filter((v) =>
         `${v.caption || ''} ${v.linkedProduct?.title || ''} ${v.creatorUsername || ''}`
           .toLowerCase()
           .includes(q)
       )
-      .slice(0, 24);
-  }, [playableVideos, pickerSearch]);
+      .slice(0, 32);
+  }, [basePickerPool, pickerSearch]);
+
+  const handleEndedAutoAdvance = () => {
+    if (!activeVideo || roomThemedVideos.length < 2) return;
+    const idx = roomThemedVideos.findIndex((v) => v.id === activeVideo.id);
+    const next = roomThemedVideos[(idx + 1) % roomThemedVideos.length];
+    if (next) broadcastVideoChange(roomCode, next.id);
+  };
 
   const ytId = extractYtId(activeVideo?.videoUrl);
   const lp = activeVideo?.linkedProduct;
@@ -254,7 +370,7 @@ export function WatchPartyHub({
             🤝 Live Synced Watch Party &amp; Group Shopping
           </h1>
           <div style={{ fontSize: 12.5, color: '#CBD5E1', marginTop: 3 }}>
-            Watch movies, music, or shop drops in real-time sync with friends — everyone sees the same video, reactions &amp; chat!
+            Click any themed party room below to switch channels instantly — or copy the room link to watch &amp; shop together in sync!
           </div>
         </div>
 
@@ -295,6 +411,12 @@ export function WatchPartyHub({
             <input
               value={joinInput}
               onChange={(e) => setJoinInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && joinInput.trim()) {
+                  switchRoom(joinInput);
+                  setJoinInput('');
+                }
+              }}
               placeholder="Room code…"
               style={{
                 width: 115,
@@ -309,9 +431,9 @@ export function WatchPartyHub({
             <button
               type="button"
               onClick={() => {
-                const clean = joinInput.trim().toUpperCase();
-                if (clean) {
-                  setRoomCode(clean);
+                if (joinInput.trim()) {
+                  const clean = joinInput.trim().toUpperCase();
+                  switchRoom(clean);
                   setJoinInput('');
                   onNotify(`Joined Watch Party room #${clean}!`);
                 }
@@ -333,7 +455,7 @@ export function WatchPartyHub({
         </div>
       </div>
 
-      {/* Featured Community Rooms */}
+      {/* Featured Community Rooms (Switching Rooms Immediately Loads Its Curated Stream & Playlist!) */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
         {FEATURED_PARTY_ROOMS.map((rm) => {
           const active = roomCode === rm.code;
@@ -341,16 +463,19 @@ export function WatchPartyHub({
             <button
               key={rm.code}
               type="button"
-              onClick={() => setRoomCode(rm.code)}
+              onClick={() => {
+                switchRoom(rm.code);
+                onNotify(`Switched to ${rm.label}!`);
+              }}
               style={{
                 flexShrink: 0,
-                padding: '8px 14px',
+                padding: '9px 15px',
                 borderRadius: 12,
                 border: active ? '1.5px solid #34D399' : '1px solid #26314E',
-                background: active ? 'rgba(16, 185, 129, 0.18)' : '#13192B',
+                background: active ? 'rgba(16, 185, 129, 0.22)' : '#13192B',
                 color: active ? '#FFFFFF' : '#CBD5E1',
-                fontSize: 12,
-                fontWeight: 800,
+                fontSize: 12.5,
+                fontWeight: 900,
                 cursor: 'pointer',
               }}
             >
@@ -401,6 +526,7 @@ export function WatchPartyHub({
                   controls
                   autoPlay
                   playsInline
+                  onEnded={handleEndedAutoAdvance}
                   style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                 />
               ))}
@@ -425,7 +551,7 @@ export function WatchPartyHub({
             </div>
           </div>
 
-          {/* Emoji Reaction Bar + Shoppable Featured Button */}
+          {/* Now Playing Title + Emoji Reaction Bar + Shoppable Featured Button */}
           <div
             style={{
               padding: '10px 14px',
@@ -433,57 +559,81 @@ export function WatchPartyHub({
               background: '#13192B',
               border: '1px solid #242E49',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 10,
+              flexDirection: 'column',
+              gap: 8,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', marginRight: 4 }}>
-                React Live:
-              </span>
-              {REACTION_EMOJIS.map((em) => (
-                <button
-                  key={em}
-                  type="button"
-                  onClick={() => sendEmojiBurst(em)}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: 9,
-                    border: '1px solid #2E3A59',
-                    background: '#1A233A',
-                    fontSize: 16,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {em}
-                </button>
-              ))}
-            </div>
-
-            {lp && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 14, fontWeight: 900, color: '#FFFFFF' }}>
+                ▶ Now Playing: {lp?.title || activeVideo?.caption?.split(' #')[0] || 'Watch Party Stream'}
+              </div>
               <button
                 type="button"
-                onClick={() =>
-                  lp.brand === 'BAZAAR EAT'
-                    ? onSelectView('bazaar_eat')
-                    : onOpenProductInMarket?.(lp)
-                }
+                onClick={handleEndedAutoAdvance}
                 style={{
-                  padding: '8px 15px',
-                  borderRadius: 999,
-                  border: 'none',
-                  background: '#10B981',
-                  color: '#042F2E',
-                  fontSize: 12,
-                  fontWeight: 900,
+                  padding: '5px 11px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(52, 211, 153, 0.5)',
+                  background: 'rgba(16, 185, 129, 0.14)',
+                  color: '#6EE7B7',
+                  fontSize: 11.5,
+                  fontWeight: 800,
                   cursor: 'pointer',
                 }}
               >
-                ⚡ Shop Together: {lp.title.slice(0, 24)} (${Number(lp.priceUsd || 0).toFixed(2)}) →
+                ⏭ Next in Room
               </button>
-            )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', marginRight: 4 }}>
+                  React Live:
+                </span>
+                {REACTION_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => sendEmojiBurst(em)}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 9,
+                      border: '1px solid #2E3A59',
+                      background: '#1A233A',
+                      fontSize: 16,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+
+              {lp && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    lp.brand === 'BAZAAR EAT'
+                      ? onSelectView('bazaar_eat')
+                      : onOpenProductInMarket?.(lp)
+                  }
+                  style={{
+                    padding: '8px 15px',
+                    borderRadius: 999,
+                    border: 'none',
+                    background: lp.brand === 'BAZAAR EAT' ? '#F97316' : '#10B981',
+                    color: lp.brand === 'BAZAAR EAT' ? '#FFFFFF' : '#042F2E',
+                    fontSize: 12,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {lp.brand === 'BAZAAR EAT'
+                    ? `🍽️ Order Meal ($${Number(lp.priceUsd || 0).toFixed(2)}) →`
+                    : `⚡ Shop Together: ${lp.title.slice(0, 24)} ($${Number(lp.priceUsd || 0).toFixed(2)}) →`}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -586,11 +736,45 @@ export function WatchPartyHub({
         </div>
       </div>
 
-      {/* Room Video Picker: Switch What Everyone Watches Together */}
+      {/* Room Video Picker: Filtered to Match Active Room Theme (or Toggle All Library) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ fontSize: 15, fontWeight: 900, color: '#FFFFFF' }}>
-            🎬 Pick Next Video for Room #{roomCode}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 15, fontWeight: 900, color: '#FFFFFF' }}>
+              🎬 Pick Next Video for Room #{roomCode}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAllLibrary(false)}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                border: !showAllLibrary ? '1px solid #34D399' : '1px solid #26314E',
+                background: !showAllLibrary ? 'rgba(16, 185, 129, 0.2)' : '#141A2C',
+                color: !showAllLibrary ? '#6EE7B7' : '#94A3B8',
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Room Picks ({roomThemedVideos.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAllLibrary(true)}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                border: showAllLibrary ? '1px solid #38BDF8' : '1px solid #26314E',
+                background: showAllLibrary ? 'rgba(56, 189, 248, 0.2)' : '#141A2C',
+                color: showAllLibrary ? '#7DD3FC' : '#94A3B8',
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              All Library ({playableVideos.length})
+            </button>
           </div>
           <input
             type="search"
@@ -627,7 +811,7 @@ export function WatchPartyHub({
               <button
                 key={v.id}
                 type="button"
-                onClick={() => broadcastVideoChange(v.id)}
+                onClick={() => broadcastVideoChange(roomCode, v.id)}
                 style={{
                   padding: 8,
                   borderRadius: 12,
@@ -641,9 +825,17 @@ export function WatchPartyHub({
                   gap: 6,
                 }}
               >
-                <div style={{ aspectRatio: '16 / 9', borderRadius: 8, overflow: 'hidden', background: '#000', width: '100%' }}>
+                <div style={{ aspectRatio: '16 / 9', borderRadius: 8, overflow: 'hidden', background: '#090D18', width: '100%' }}>
                   {thumb ? (
-                    <img src={thumb} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <img
+                      src={thumb}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = FALLBACK_CINEMA_POSTER;
+                      }}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
                   ) : (
                     <video src={v.videoUrl} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   )}
