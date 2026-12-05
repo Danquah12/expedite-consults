@@ -1,0 +1,262 @@
+{
+  "schema": "XTRIKE-JAVA-BASELINE-v1",
+  "status": "UNFAVORABLE_BASELINE_NOT_TUNED",
+  "note": "Engine run as shipped; no Java dataflow analyzer exists; engine was not modified using these cases. Detection = a finding with the category CWE on the file.",
+  "benchmark": {
+    "repo": "OWASP-Benchmark/BenchmarkJava",
+    "commit_sha": "cf1a3e951c25e07dee587d5d6f5474f22f81928c",
+    "expected_results": "expectedresults-1.2.csv",
+    "tarball_sha256": "564be49808d4c9080302dcc3bdc30a7e5dbf4f09b0cf730084400931673255a5",
+    "cases_evaluated": 2740,
+    "missing_files": 0
+  },
+  "development": {
+    "tp": 209,
+    "tn": 561,
+    "fp": 105,
+    "fn": 495,
+    "recall": 0.2969,
+    "precision": 0.6656,
+    "specificity": 0.8423
+  },
+  "held_out": {
+    "tp": 229,
+    "tn": 558,
+    "fp": 101,
+    "fn": 482,
+    "recall": 0.3221,
+    "precision": 0.6939,
+    "specificity": 0.8467
+  },
+  "all": {
+    "tp": 438,
+    "tn": 1119,
+    "fp": 206,
+    "fn": 977,
+    "recall": 0.3095,
+    "precision": 0.6801,
+    "specificity": 0.8445
+  },
+  "by_category": {
+    "pathtraver": {
+      "development": {
+        "tp": 0,
+        "tn": 72,
+        "fp": 0,
+        "fn": 60,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 0,
+        "tn": 63,
+        "fp": 0,
+        "fn": 73,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      }
+    },
+    "hash": {
+      "development": {
+        "tp": 41,
+        "tn": 58,
+        "fp": 0,
+        "fn": 21,
+        "recall": 0.6613,
+        "precision": 1,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 48,
+        "tn": 49,
+        "fp": 0,
+        "fn": 19,
+        "recall": 0.7164,
+        "precision": 1,
+        "specificity": 1
+      }
+    },
+    "trustbound": {
+      "development": {
+        "tp": 0,
+        "tn": 21,
+        "fp": 0,
+        "fn": 44,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 0,
+        "tn": 22,
+        "fp": 0,
+        "fn": 39,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      }
+    },
+    "crypto": {
+      "development": {
+        "tp": 38,
+        "tn": 56,
+        "fp": 0,
+        "fn": 27,
+        "recall": 0.5846,
+        "precision": 1,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 34,
+        "tn": 60,
+        "fp": 0,
+        "fn": 31,
+        "recall": 0.5231,
+        "precision": 1,
+        "specificity": 1
+      }
+    },
+    "cmdi": {
+      "development": {
+        "tp": 0,
+        "tn": 64,
+        "fp": 0,
+        "fn": 64,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 0,
+        "tn": 61,
+        "fp": 0,
+        "fn": 62,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      }
+    },
+    "sqli": {
+      "development": {
+        "tp": 117,
+        "tn": 11,
+        "fp": 105,
+        "fn": 21,
+        "recall": 0.8478,
+        "precision": 0.527,
+        "specificity": 0.0948
+      },
+      "held_out": {
+        "tp": 124,
+        "tn": 15,
+        "fp": 101,
+        "fn": 10,
+        "recall": 0.9254,
+        "precision": 0.5511,
+        "specificity": 0.1293
+      }
+    },
+    "weakrand": {
+      "development": {
+        "tp": 0,
+        "tn": 135,
+        "fp": 0,
+        "fn": 113,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 0,
+        "tn": 140,
+        "fp": 0,
+        "fn": 105,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      }
+    },
+    "ldapi": {
+      "development": {
+        "tp": 0,
+        "tn": 16,
+        "fp": 0,
+        "fn": 15,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 0,
+        "tn": 16,
+        "fp": 0,
+        "fn": 12,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      }
+    },
+    "xss": {
+      "development": {
+        "tp": 0,
+        "tn": 102,
+        "fp": 0,
+        "fn": 120,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 0,
+        "tn": 107,
+        "fp": 0,
+        "fn": 126,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      }
+    },
+    "securecookie": {
+      "development": {
+        "tp": 13,
+        "tn": 18,
+        "fp": 0,
+        "fn": 0,
+        "recall": 1,
+        "precision": 1,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 23,
+        "tn": 13,
+        "fp": 0,
+        "fn": 0,
+        "recall": 1,
+        "precision": 1,
+        "specificity": 1
+      }
+    },
+    "xpathi": {
+      "development": {
+        "tp": 0,
+        "tn": 8,
+        "fp": 0,
+        "fn": 10,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 0,
+        "tn": 12,
+        "fp": 0,
+        "fn": 5,
+        "recall": 0,
+        "precision": null,
+        "specificity": 1
+      }
+    }
+  }
+}

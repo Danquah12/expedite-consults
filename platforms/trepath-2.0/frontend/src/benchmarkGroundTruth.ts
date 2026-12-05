@@ -1,5 +1,6 @@
 import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
 import externalBenchmark from './externalBenchmarkResults.json' with { type: 'json' }
+import javaBaseline from './javaBaselineResults.json' with { type: 'json' }
 
 /**
  * TrePath — Independent Benchmark Ground Truth Specification
@@ -132,5 +133,6 @@ export const BENCHMARK_GROUND_TRUTH = {
     }
   ],
   rtex_remediation_targets: ['GT-TP-002', 'GT-TP-004', 'GT-TP-005'],
-  external_sast_benchmark: externalBenchmark
+  external_sast_benchmark: externalBenchmark,
+  external_sast_benchmark_java_baseline: javaBaseline
 } as const

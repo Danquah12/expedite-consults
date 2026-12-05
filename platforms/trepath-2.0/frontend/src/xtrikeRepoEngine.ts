@@ -4,7 +4,7 @@ import { Readable } from 'node:stream'
 import { parse as parseTsEstree } from '@typescript-eslint/typescript-estree'
 import { classifySubmittedTarget } from './targetClassifier.js'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
-import { writePrivateJson } from './blobStore.js'
+import { writePrivateJson, readPrivateJson } from './blobStore.js'
 import { validateFindingCweSemantics } from './cweTaxonomyValidator.js'
 import {
   findExecSink,
@@ -931,7 +931,7 @@ function parseNullString(b: Buffer, start: number, end: number): string {
   return slice.subarray(0, z >= 0 ? z : slice.length).toString('utf8')
 }
 
-async function acquireRepoSourceFromTarGz(
+export async function acquireRepoSourceFromTarGz(
   owner: string,
   repo: string,
   ref: string,
@@ -1043,6 +1043,7 @@ async function acquireRepoSourceFromTarGz(
     let stoppingEarly = false
 
     const processTarChunks = () => {
+      if (result.stopReason === 'SLICE_BUDGET') return // slice already ended; later chunks must not advance the cursor
       let off = 0
       while (off + 512 <= gunzipBuf.length) {
         const hdr = gunzipBuf.subarray(off, off + 512)
@@ -1262,6 +1263,9 @@ async function acquireRepoSourceFromTarGz(
 
     if (!result.archiveComplete && result.stopReason === 'COMPLETE') result.stopReason = 'TIME_OR_BYTE_BUDGET'
     if (result.stopReason === 'TIME_OR_BYTE_BUDGET') result.nextCursor = lastProcessedOrdinal
+    if (opts.resumable && result.nextCursor !== null) {
+      result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts }
+    }
     const tXf0 = Date.now()
     // TP228-P1-06: whole-project Python taint (module summaries visible across imports)
     try {
@@ -1398,6 +1402,40 @@ async function acquireRepoSourceFromTarGz(
   }
 }
 
+export function tarOptsForMode(scanMode: XtrikeScanMode) {
+  return scanMode === 'deep'
+    ? {
+        timeoutMs: 120000,
+        maxCompressedBytes: 180 * 1024 * 1024,
+        maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in deep mode (time/byte budgets are reported via stop_reason)
+        osv: true,
+        maxManifestFiles: 400,
+        maxFindingsPerRepo: 500,
+        maxFileBytes: 4 * 1024 * 1024,
+        maxFindingsPerFile: 50
+      }
+    : scanMode === 'comprehensive'
+    ? {
+        timeoutMs: 60000,
+        maxCompressedBytes: 120 * 1024 * 1024,
+        maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in comprehensive mode
+        osv: true,
+        maxManifestFiles: 250,
+        maxFindingsPerRepo: 300,
+        maxFileBytes: 2 * 1024 * 1024,
+        maxFindingsPerFile: 40
+      }
+    : {
+        timeoutMs: 12000,
+        maxCompressedBytes: 12 * 1024 * 1024,
+        maxSourceFiles: 120,
+        maxManifestFiles: 25,
+        maxFindingsPerRepo: 50,
+        maxFileBytes: 256 * 1024,
+        maxFindingsPerFile: 15
+      }
+}
+
 export async function executeXtrikeRepoRouting(
   rawUrls: string[],
   options: {
@@ -1407,6 +1445,8 @@ export async function executeXtrikeRepoRouting(
     persistJobs?: boolean
     maxTargets?: number
     maxAnalyzed?: number
+    /** stop (resumably) after this many eligible files; used for incremental slices and tests */
+    eligibleBudget?: number
   } = {}
 ) {
   const executeSastSca = options.executeSastSca !== false
@@ -1566,38 +1606,8 @@ export async function executeXtrikeRepoRouting(
     let archiveComplete = false
     let lifecycleStatus: 'SAST_SCA_COMPLETED' | 'ROUTED_PENDING_SAST_SCA' | 'SOURCE_ACQUISITION_FAILED' = 'ROUTED_PENDING_SAST_SCA'
 
-    const tarOpts =
-      scanMode === 'deep'
-        ? {
-            timeoutMs: 120000,
-            maxCompressedBytes: 180 * 1024 * 1024,
-            maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in deep mode (time/byte budgets are reported via stop_reason)
-            osv: true,
-            maxManifestFiles: 400,
-            maxFindingsPerRepo: 500,
-            maxFileBytes: 4 * 1024 * 1024,
-            maxFindingsPerFile: 50
-          }
-        : scanMode === 'comprehensive'
-        ? {
-            timeoutMs: 60000,
-            maxCompressedBytes: 120 * 1024 * 1024,
-            maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in comprehensive mode
-            osv: true,
-            maxManifestFiles: 250,
-            maxFindingsPerRepo: 300,
-            maxFileBytes: 2 * 1024 * 1024,
-            maxFindingsPerFile: 40
-          }
-        : {
-            timeoutMs: 12000,
-            maxCompressedBytes: 12 * 1024 * 1024,
-            maxSourceFiles: 120,
-            maxManifestFiles: 25,
-            maxFindingsPerRepo: 50,
-            maxFileBytes: 256 * 1024,
-            maxFindingsPerFile: 15
-          }
+    const tarOpts = tarOptsForMode(scanMode)
+    let checkpointBlob: string | null = null
 
     const shouldAnalyze = executeSastSca && activeAnalyzeCount < maxAnalyzed
     if (shouldAnalyze) {
@@ -1612,8 +1622,24 @@ export async function executeXtrikeRepoRouting(
           commitSha: commitSha || refForFetch,
           xtrikeJobId
         },
-        tarOpts
+        { ...tarOpts, resumable: scanMode !== 'rapid', eligibleBudget: options.eligibleBudget }
       )
+      if (tarRes.checkpoint) {
+        checkpointBlob = `trepath-xtrike/checkpoints/${xtrikeJobId}.json`
+        await writePrivateJson(checkpointBlob, {
+          schema: 'XTRIKE-CHECKPOINT-v1',
+          xtrike_job_id: xtrikeJobId,
+          owner,
+          repo,
+          ref: refForFetch,
+          repository_url: rawUrl,
+          commit_sha: commitSha || refForFetch,
+          scan_mode: scanMode,
+          cursor: tarRes.checkpoint.cursor,
+          py: tarRes.checkpoint.py,
+          locks: tarRes.checkpoint.locks
+        }).catch(() => { checkpointBlob = null })
+      }
 
       if (tarRes.filesAnalyzed.length > 0) {
         acquisitionMethod = 'GITHUB_TARBALL_STREAM_AT_COMMIT'
@@ -1767,6 +1793,10 @@ export async function executeXtrikeRepoRouting(
         files_failed_count: filesFailed.length,
         files_failed: filesFailed.slice(0, 25),
         stop_reason: stopReason,
+        execution_telemetry: tarRes?.telemetry ?? null,
+        checkpoint: checkpointBlob
+          ? { resumable: true, cursor: tarRes?.nextCursor ?? null, blob: checkpointBlob, owner, repo, ref: commitSha || defaultBranch || 'HEAD' }
+          : { resumable: false, cursor: null, blob: null },
         unsupported_security_relevant_files_count: unsupportedSecurityRelevantCount,
         unsupported_security_relevant_samples: unsupportedSecurityRelevantSamples,
         exclusions_by_disposition: excludedReasonsCounts.by_disposition ?? {},
@@ -1925,4 +1955,117 @@ export async function executeXtrikeRepoRouting(
     },
     workflow_lifecycle
   }
+}
+
+
+/**
+ * TP228-P1-05: resume a non-rapid repo job that stopped on a time/byte/slice budget. Re-streams the archive at the pinned
+ * commit, skips the eligible files already analyzed (cursor), analyzes the next slice, merges results (dedupe by
+ * evidence_sha256), and recomputes the execution state. FULL is only claimed when the archive walk completes with zero
+ * pending/failed/unsupported files.
+ */
+export async function resumeXtrikeRepoJob(
+  jobId: string,
+  opts: { eligibleBudget?: number } = {}
+): Promise<{ ok: boolean; error?: string; record?: any; slice?: { analyzed_this_slice: number; cursor_before: number; cursor_after: number | null; complete: boolean } }> {
+  const record: any = await readPrivateJson<any>(`trepath-xtrike/jobs/${jobId}.json`, null)
+  if (!record) return { ok: false, error: 'JOB_NOT_FOUND' }
+  const cpPath = record.acquisition_and_inventory?.checkpoint?.blob
+  if (!cpPath) return { ok: false, error: 'JOB_NOT_RESUMABLE' }
+  const cp: any = await readPrivateJson<any>(cpPath, null)
+  if (!cp || cp.schema !== 'XTRIKE-CHECKPOINT-v1') return { ok: false, error: 'CHECKPOINT_MISSING' }
+  const scanMode: XtrikeScanMode = cp.scan_mode
+  if (scanMode === 'rapid') return { ok: false, error: 'RAPID_MODE_NOT_RESUMABLE' }
+
+  const tarOpts = tarOptsForMode(scanMode)
+  const res = await acquireRepoSourceFromTarGz(
+    cp.owner,
+    cp.repo,
+    cp.ref,
+    { repositoryUrl: cp.repository_url, commitSha: cp.commit_sha, xtrikeJobId: jobId },
+    { ...tarOpts, resumable: true, skipEligible: cp.cursor, eligibleBudget: opts.eligibleBudget, preloaded: { py: cp.py, locks: cp.locks } }
+  )
+  if (res.totalFilesWalked === 0) return { ok: false, error: 'ARCHIVE_UNAVAILABLE' }
+
+  const inv = record.acquisition_and_inventory
+  const prevFindings: any[] = record.sast_sca_results?.findings ?? []
+  const seen = new Set(prevFindings.map((f) => f.evidence_sha256))
+  const merged = [...prevFindings]
+  for (const sf of res.findings) {
+    if (seen.has(sf.evidence_sha256)) continue
+    seen.add(sf.evidence_sha256)
+    merged.push({
+      ...sf,
+      cwe_semantic_validation: validateFindingCweSemantics({ finding_key: sf.rule_id, title: `${sf.category} ${sf.rule_id} (${sf.cwe_name})`, cwe_id: sf.cwe_id })
+    })
+  }
+  const analyzedTotal = (inv.files_analyzed_count as number) + res.filesAnalyzed.length
+  const failedTotal = (inv.files_failed_count as number) + res.filesFailed.length
+  const eligible = res.eligibleFilesDiscovered
+  const complete = res.archiveComplete && res.stopReason === 'COMPLETE'
+  const state: XtrikeExecutionStateDetail =
+    complete && failedTotal === 0 && res.unsupportedSecurityRelevantCount === 0 && analyzedTotal >= eligible
+      ? 'SAST_FULL_COMPLETED'
+      : 'SAST_PARTIAL_COMPLETED'
+
+  inv.files_analyzed = [...(inv.files_analyzed ?? []), ...res.filesAnalyzed]
+  inv.files_analyzed_manifest = [...(inv.files_analyzed_manifest ?? []), ...res.filesManifest].slice(0, 40)
+  inv.files_analyzed_count = analyzedTotal
+  inv.source_files_analyzed_count += res.sourceFilesAnalyzedCount
+  inv.manifest_files_analyzed_count += res.manifestFilesAnalyzedCount
+  inv.bytes_analyzed += res.bytesAnalyzed
+  inv.files_failed_count = failedTotal
+  inv.files_failed = [...(inv.files_failed ?? []), ...res.filesFailed].slice(0, 25)
+  inv.total_files_in_archive_walked = res.totalFilesWalked
+  inv.discovered_files_count = res.totalFilesWalked
+  inv.eligible_files_count = eligible
+  inv.pending_files_count = Math.max(0, eligible - analyzedTotal - failedTotal)
+  inv.archive_complete = res.archiveComplete
+  inv.stop_reason = res.stopReason
+  inv.unsupported_security_relevant_files_count = res.unsupportedSecurityRelevantCount
+  inv.unsupported_security_relevant_samples = res.unsupportedSecurityRelevantSamples
+  inv.cross_file_analysis = res.crossFile ?? inv.cross_file_analysis
+  inv.supply_chain = res.supplyChain ?? inv.supply_chain
+  inv.execution_telemetry = {
+    ...res.telemetry,
+    slices: ((inv.execution_telemetry?.slices as number) ?? 1) + 1,
+    acquisition_total_ms: ((inv.execution_telemetry?.acquisition_total_ms as number) ?? 0) + res.telemetry.acquisition_total_ms,
+    analysis_ms: ((inv.execution_telemetry?.analysis_ms as number) ?? 0) + res.telemetry.analysis_ms
+  }
+  inv.coverage_completeness = {
+    ...inv.coverage_completeness,
+    eligible_supported_files: eligible,
+    analyzed: analyzedTotal,
+    pending: inv.pending_files_count,
+    failed: failedTotal,
+    unsupported_security_relevant: res.unsupportedSecurityRelevantCount,
+    archive_walk_complete: res.archiveComplete,
+    fully_analyzed: state === 'SAST_FULL_COMPLETED',
+    partial_reason:
+      state === 'SAST_FULL_COMPLETED'
+        ? null
+        : !res.archiveComplete
+        ? `ARCHIVE_WALK_INCOMPLETE:${res.stopReason}`
+        : failedTotal > 0
+        ? 'ANALYZER_FAILURES'
+        : res.unsupportedSecurityRelevantCount > 0
+        ? 'SECURITY_RELEVANT_FILES_IN_UNSUPPORTED_LANGUAGES'
+        : 'PENDING_ELIGIBLE_FILES'
+  }
+  inv.checkpoint = complete
+    ? { resumable: false, cursor: null, blob: cpPath, completed_at: new Date().toISOString() }
+    : { resumable: true, cursor: res.nextCursor, blob: cpPath, owner: cp.owner, repo: cp.repo, ref: cp.ref }
+  record.sast_sca_execution_state = state
+  record.sast_sca_results = {
+    ...record.sast_sca_results,
+    findings_count: merged.length,
+    execution_scope: state,
+    is_partial_assessment: state !== 'SAST_FULL_COMPLETED',
+    findings: merged
+  }
+  if (res.checkpoint) {
+    await writePrivateJson(cpPath, { ...cp, cursor: res.checkpoint.cursor, py: res.checkpoint.py, locks: res.checkpoint.locks })
+  }
+  await writePrivateJson(`trepath-xtrike/jobs/${jobId}.json`, record)
+  return { ok: true, record, slice: { analyzed_this_slice: res.filesAnalyzed.length, cursor_before: cp.cursor, cursor_after: res.nextCursor, complete } }
 }
