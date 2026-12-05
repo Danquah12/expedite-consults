@@ -59,11 +59,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Email and mobile phone number are required." }, { status: 400 })
     }
 
-    // Run cloud user sync + WhatsApp phone directory refresh in parallel once (2.5s cap) so login stays fast
-    const [, dirCache] = await Promise.all([
-      withTimeout(pullCloudUsersIntoDb(), 2500, []),
-      withTimeout(refreshWhatsAppDirectoryCache(false), 2500, new Map()),
-    ])
     const geo = resolveRequestGeoLocation(req, clientTimezone, body.location)
     const cleanTarget = (email || body.phone || "").toLowerCase().trim()
     const isPhoneInput = !cleanTarget.includes("@") && /^[+\d\s().-]+$/.test(cleanTarget)
@@ -84,10 +79,28 @@ export async function POST(req: NextRequest) {
         ? formatE164Phone(submittedRawPhone)
         : ""
 
-    const lockCheck = await checkLoginLockout({
-      email: !isPhoneInput ? cleanTarget : undefined,
-      phone: normSubmittedPhone || undefined,
-    })
+    // Run cloud user sync, phone directory refresh, and lockout check in ONE parallel pass (2.0s cap) so sign-in NEVER times out
+    const [, dirCache, lockCheck] = await Promise.all([
+      withTimeout(pullCloudUsersIntoDb(), 2000, []),
+      withTimeout(refreshWhatsAppDirectoryCache(false), 2000, new Map()),
+      withTimeout(
+        checkLoginLockout({
+          email: !isPhoneInput ? cleanTarget : undefined,
+          phone: normSubmittedPhone || undefined,
+        }),
+        1800,
+        {
+          locked: false,
+          attempts: 0,
+          maxAttempts: 3,
+          remainingAttempts: 3,
+          lockedUntilMs: null,
+          lockedUntilIso: null,
+          retryAfterSeconds: 0,
+          message: "",
+        }
+      ),
+    ])
     if (lockCheck.locked) {
       return NextResponse.json(
         {
@@ -141,6 +154,7 @@ export async function POST(req: NextRequest) {
         claimantEmail: preEmail || undefined,
         claimantName: incomingName || undefined,
         existingCache: dirCache,
+        skipRefresh: true,
       })
       preCheckedPhoneKey = `${normSubmittedPhone}|${preEmail}|${incomingName}`
       if (preOwnership.conflict) {
@@ -291,6 +305,7 @@ export async function POST(req: NextRequest) {
             claimantEmail: candidateEmail,
             claimantName: incomingName,
             existingCache: dirCache,
+            skipRefresh: true,
           })
     if (ownership.conflict) {
       return NextResponse.json(
@@ -323,7 +338,6 @@ export async function POST(req: NextRequest) {
     // log the user straight in on this or any other device without blocking or re-validating!
     const activeProfile = connectinDb.findProfileByUserId(user.id)
     if (isPhoneAlreadyValidated && activeProfile) {
-      await clearLoginLockout({ email: user.email, phone: dispatchPhone })
       user.phone = dispatchPhone
       ;(user as any).phoneVerified = true
       if (typeof connectinDb.updateUser === "function") {
@@ -350,7 +364,8 @@ export async function POST(req: NextRequest) {
       const timeStr = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
 
       await withTimeout(
-        Promise.all([
+        Promise.allSettled([
+          clearLoginLockout({ email: user.email, phone: dispatchPhone }).catch(() => {}),
           registerWhatsAppMemberNumber({
             phone: dispatchPhone,
             name: activeProfile.name,
@@ -401,7 +416,7 @@ export async function POST(req: NextRequest) {
             },
           }).catch(() => {}),
         ]),
-        3000,
+        900,
         undefined
       )
 

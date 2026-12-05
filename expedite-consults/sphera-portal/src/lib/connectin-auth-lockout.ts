@@ -81,9 +81,14 @@ export async function checkLoginLockout(params: {
   }
 
   const now = Date.now()
-  const records = await Promise.all(
-    keys.map((k) => firebaseKvGetItem<LoginLockoutRecord>(LOCKOUT_KV_MAP, k).catch(() => null))
-  )
+  const records = await Promise.race([
+    Promise.all(
+      keys.map((k) => firebaseKvGetItem<LoginLockoutRecord>(LOCKOUT_KV_MAP, k).catch(() => null))
+    ),
+    new Promise<Array<LoginLockoutRecord | null>>((resolve) =>
+      setTimeout(() => resolve(keys.map(() => null)), 1800)
+    ),
+  ])
 
   let activeLockedUntilMs: number | null = null
   let activeLockedAttempts = 0
@@ -263,9 +268,10 @@ export async function clearLoginLockout(params: {
 }): Promise<void> {
   const keys = buildLockoutKeys(params)
   if (keys.length === 0) return
-  await Promise.allSettled(
-    keys.map((key) => firebaseKvDeleteItem(LOCKOUT_KV_MAP, key))
-  )
+  await Promise.race([
+    Promise.allSettled(keys.map((key) => firebaseKvDeleteItem(LOCKOUT_KV_MAP, key))),
+    new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+  ])
 }
 
 export async function lockAccountImmediately(params: {

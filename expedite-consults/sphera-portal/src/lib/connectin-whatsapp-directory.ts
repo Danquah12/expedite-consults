@@ -385,6 +385,7 @@ export async function checkPhoneOwnershipConflict(params: {
   claimantName?: string
   claimantUserId?: string
   existingCache?: Map<string, WhatsAppDirectoryMember>
+  skipRefresh?: boolean
 }): Promise<{
   conflict: boolean
   code?: "PHONE_ALREADY_IN_USE"
@@ -400,11 +401,13 @@ export async function checkPhoneOwnershipConflict(params: {
   const cache =
     params.existingCache && params.existingCache.size > 0
       ? params.existingCache
-      : await withDirTimeout(
-          refreshWhatsAppDirectoryCache(false),
-          2500,
-          globalForWhatsAppDir.__connectlnWhatsAppPhoneCache || new Map()
-        )
+      : params.skipRefresh
+        ? globalForWhatsAppDir.__connectlnWhatsAppPhoneCache || new Map()
+        : await withDirTimeout(
+            refreshWhatsAppDirectoryCache(false),
+            2000,
+            globalForWhatsAppDir.__connectlnWhatsAppPhoneCache || new Map()
+          )
   const owners: Array<{ email: string; name: string; userId?: string }> = []
 
   const dirOwner = cache.get(normPhone)
