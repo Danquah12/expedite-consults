@@ -12,6 +12,8 @@ import {
   classifySqlConstruction,
   classifySecretLine,
   redactSecretValue,
+  classifyProviderKey,
+  SECRET_SUPPRESS_ANNOT_RE,
   TAINT_SOURCE_RE,
   VERIFIED_NPM_ADVISORIES,
   VERIFIED_PYPI_ADVISORIES,
@@ -19,6 +21,9 @@ import {
   versionInRanges
 } from './staticSemantics.js'
 import { analyzeDataflow } from './dataflowEngine.js'
+import { analyzePythonProject, type PythonProjectFile } from './pythonDataflow.js'
+import { misuseFindings } from './misuseRules.js'
+import { isLockfilePath, parseSupplyChain, matchLocalAdvisories, matchOsvAdvisories, dedupeMatches, buildCycloneDxSbom, type AdvisoryMatch, type OsvStatus } from './supplyChain.js'
 
 /**
  * TrePath 2.27.0 (TP227.0) — XTRIKE Deep GitHub Tarball Acquisition, TypeScript Compiler AST & Multi-Mode SAST/SCA/IaC/Secret Engine.
@@ -86,7 +91,10 @@ export interface SastScaFinding {
     | 'INTERPROCEDURAL_TAINT_CONFIRMED'
     | 'DANGEROUS_API_OBSERVATION'
     | 'FIXTURE_CREDENTIAL'
+    | 'DEVELOPMENT_CREDENTIAL'
     | 'DEPENDENCY_POLICY_OBSERVATION'
+  /** production | development | fixture classification of a credential literal */
+  secret_context?: string
   /** Human-readable basis for the classification (what was and was not established). */
   semantic_basis?: string
   /** True when a secret literal was replaced by a redaction marker in `evidence_line`. */
@@ -110,6 +118,7 @@ const UNSUPPORTED_SECURITY_RELEVANT_RE = /\.(jsp|jspx|jspf|asp|aspx|ascx|ashx|cs
 
 export type FileDisposition =
   | 'MANIFEST'
+  | 'LOCKFILE_SUPPLY_CHAIN'
   | 'ANALYZABLE_SOURCE'
   | 'EXCLUDED_VENDOR_OR_BUILD_DIRECTORY'
   | 'EXCLUDED_TEST_DIRECTORY'
@@ -121,6 +130,7 @@ export type FileDisposition =
 
 /** Every archive entry receives exactly one disposition so coverage can be audited (no silent narrowing of 'eligible'). */
 export function classifyFileDisposition(p: string): FileDisposition {
+  if (isLockfilePath(p) && !/(^|\/)requirements[\w.-]*\.txt$/i.test(p)) return 'LOCKFILE_SUPPLY_CHAIN'
   if (isManifestPath(p)) return 'MANIFEST'
   if (/(^|\/)(node_modules|vendor|\.git|dist|build|target|coverage|bower_components|site-packages|__pycache__)\//i.test(p)) return 'EXCLUDED_VENDOR_OR_BUILD_DIRECTORY'
   if (/\.(min\.js|min\.css|map|bundle\.js|chunk\.js)$/i.test(p)) return 'EXCLUDED_GENERATED_OR_MINIFIED'
@@ -332,6 +342,7 @@ export function analyzeFileContent(
       /** Display line override (e.g. secret value redacted). The evidence hash is still computed from the RAW line. */
       displayLine?: string
       evidence_redacted?: boolean
+      secret_context?: string
       bypassSuppressionCheck?: boolean
     }
   ) => {
@@ -376,6 +387,7 @@ export function analyzeFileContent(
         opts?.semantic_basis ??
         'Line-level pattern match; attacker reachability and guards were NOT verified (no CFG/def-use/interprocedural dataflow).',
       evidence_redacted: opts?.evidence_redacted,
+      secret_context: opts?.secret_context,
       remediation,
       xtrike_job_id: jobId,
       evidence_sha256: sha256(`${repoUrl}@${commitSha}:${filePath}:${lineNumber}:${rawTrimmed}`)
@@ -386,6 +398,21 @@ export function analyzeFileContent(
   const isDocOrTest = lowerPath.endsWith('.md') || lowerPath.endsWith('.txt')
 
   if (!isDocOrTest) {
+    for (const mf of misuseFindings(filePath, content)) {
+      add(
+        `XTRIKE-MISUSE-${mf.rule_suffix}`,
+        'SAST',
+        mf.severity,
+        mf.cwe_id,
+        mf.cwe_name,
+        mf.line_number,
+        mf.evidence_line,
+        `Deterministic insecure-API usage in ${filePath}:${mf.line_number}: ${mf.basis}`,
+        mf.remediation,
+        undefined,
+        { finding_class: 'PATTERN_CANDIDATE', semantic_basis: `${mf.basis} Attacker reachability was NOT analyzed (line-level rule).`, confidence: 'HIGH' }
+      )
+    }
     const df = analyzeDataflow(filePath, content)
     for (const sk of df.suppressedSinkLines) {
       suppressedSinkKeys.add(sk)
@@ -415,7 +442,7 @@ export function analyzeFileContent(
         {
           finding_class: dfFinding.finding_class,
           semantic_basis: dfFinding.semantic_basis,
-          confidence: 'HIGH',
+          confidence: dfFinding.confidence ?? 'HIGH',
           bypassSuppressionCheck: true
         }
       )
@@ -595,6 +622,29 @@ export function analyzeFileContent(
             `User-controlled path parameter flows to file read/include sink in ${filePath}:${ln}`,
             'Canonicalize resolved file paths and enforce strict base-directory containment allowlists.'
           )
+        } else if (classifyProviderKey(line) && !SECRET_SUPPRESS_ANNOT_RE.test(line)) {
+          const pk = classifyProviderKey(line)!
+          const fixtureLike = /(^|\/)(tests?|__tests__|spec|fixtures?|samples?|examples?|mocks?|demo)(\/|\.|_)/i.test(filePath)
+          add(
+            'XTRIKE-SEC-002',
+            'SECRET_SCAN',
+            fixtureLike ? 'LOW' : 'HIGH',
+            'CWE-798',
+            'Use of Hard-coded Credentials',
+            ln,
+            line,
+            `Literal matching the published token format of ${pk.provider} in ${filePath}:${ln} (format validation only; NOT tested against the provider)`,
+            'Revoke/rotate the credential, remove it from history, and load it from a secret store at runtime.',
+            undefined,
+            {
+              finding_class: fixtureLike ? 'FIXTURE_CREDENTIAL' : 'PATTERN_CANDIDATE',
+              semantic_basis: `Matches the ${pk.provider} format; liveness/scope were NOT verified (no provider call is made).`,
+              confidence: 'HIGH',
+              displayLine: redactSecretValue(line, pk.value, sha256(pk.value).slice(0, 8)),
+              evidence_redacted: true,
+              secret_context: fixtureLike ? 'FIXTURE_CREDENTIAL' : 'PRODUCTION_CANDIDATE'
+            }
+          )
         } else if (
           secretVerdict &&
           secretVerdict.kind === 'SECRET' &&
@@ -606,7 +656,7 @@ export function analyzeFileContent(
           add(
             'XTRIKE-SEC-001',
             'SECRET_SCAN',
-            secretVerdict.fixture ? 'LOW' : 'HIGH',
+            secretVerdict.context === 'PRODUCTION_CANDIDATE' ? 'HIGH' : 'LOW',
             'CWE-798',
             'Use of Hard-coded Credentials',
             ln,
@@ -617,11 +667,14 @@ export function analyzeFileContent(
             'Move secrets out of source control into runtime secret stores / environment injection.',
             undefined,
             {
-              finding_class: secretVerdict.fixture ? 'FIXTURE_CREDENTIAL' : 'PATTERN_CANDIDATE',
-              semantic_basis: secretVerdict.fixture
+              finding_class: secretVerdict.context === 'FIXTURE_CREDENTIAL' ? 'FIXTURE_CREDENTIAL' : secretVerdict.context === 'DEVELOPMENT_CREDENTIAL' ? 'DEVELOPMENT_CREDENTIAL' : 'PATTERN_CANDIDATE',
+              secret_context: secretVerdict.context,
+              semantic_basis: secretVerdict.context === 'FIXTURE_CREDENTIAL'
                 ? 'Literal located in a test/fixture/sample path; classified as fixture credential, not an active secret.'
+                : secretVerdict.context === 'DEVELOPMENT_CREDENTIAL'
+                ? 'Literal located in a development/local configuration path or equals a well-known development default; classified as development credential (rotate if reused outside development).'
                 : 'String literal (not a variable, bind placeholder, masked value or documented placeholder) assigned to a credential-named identifier; actual use for authentication NOT verified.',
-              confidence: secretVerdict.fixture ? 'MEDIUM' : 'HIGH',
+              confidence: secretVerdict.context === 'PRODUCTION_CANDIDATE' ? 'HIGH' : 'MEDIUM',
               displayLine: redactSecretValue(line, secretVerdict.value, valueHash8),
               evidence_redacted: true
             }
@@ -824,8 +877,44 @@ interface TarballAcquisitionResult {
   }
   /** analyzer exceptions (file seen but not analyzed) */
   filesFailed: Array<{ file_path: string; error: string }>
-  /** why acquisition stopped: COMPLETE | FILE_BUDGET | TIME_OR_BYTE_BUDGET */
-  stopReason: 'COMPLETE' | 'FILE_BUDGET' | 'TIME_OR_BYTE_BUDGET'
+  /** cross-file (whole-project) Python taint analysis summary (TP228-P1-06) */
+  supplyChain?: {
+    components_count: number
+    direct_count: number
+    transitive_count: number
+    ecosystems: Record<string, number>
+    lockfiles: string[]
+    unsupported_lockfiles: string[]
+    unpinned_requirements_count: number
+    advisory_sources: string[]
+    osv: OsvStatus | null
+    vulnerable_components_count: number
+    advisories_count: number
+    findings_added: number
+    sbom_artifact: string | null
+    sbom_sha256: string | null
+  }
+  crossFile?: { python_files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
+  /** why acquisition stopped: COMPLETE | FILE_BUDGET | TIME_OR_BYTE_BUDGET | SLICE_BUDGET */
+  stopReason: 'COMPLETE' | 'FILE_BUDGET' | 'TIME_OR_BYTE_BUDGET' | 'SLICE_BUDGET'
+  /** number of eligible files already processed (resume point) when the walk stopped early in a resumable mode */
+  nextCursor: number | null
+  /** state needed to resume (and to run whole-project analyses once every slice has completed) */
+  checkpoint?: { cursor: number; py: PythonProjectFile[]; locks: Array<{ path: string; content: string }> }
+  telemetry: {
+    acquisition_total_ms: number
+    analysis_ms: number
+    cross_file_ms: number
+    supply_chain_ms: number
+    osv_ms: number
+    bytes_walked_uncompressed: number
+    bytes_analyzed: number
+    bytes_skipped: number
+    compressed_bytes_read: number
+    files_failed: number
+    cache: { hits: number; fresh_executions: number; note: string }
+    peak_rss_mb: number
+  }
   unsupportedSecurityRelevantCount: number
   unsupportedSecurityRelevantSamples: string[]
   filesAnalyzed: string[]
@@ -855,6 +944,16 @@ async function acquireRepoSourceFromTarGz(
     maxFindingsPerRepo?: number
     maxFileBytes?: number
     maxFindingsPerFile?: number
+    /** query the OSV.dev authoritative advisory dataset for resolved lockfile versions */
+    osv?: boolean
+    /** resume: number of eligible files already processed in earlier slices (skipped, not re-analyzed) */
+    skipEligible?: number
+    /** stop (resumably) after analyzing this many eligible files in this invocation */
+    eligibleBudget?: number
+    /** non-rapid modes can be resumed: whole-project analyses are deferred until the final slice */
+    resumable?: boolean
+    /** Python/lock files retained from earlier slices (cross-file + supply-chain analyses need the whole project) */
+    preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }> }
   } = {}
 ): Promise<TarballAcquisitionResult> {
   const archiveUrl = `https://codeload.github.com/${owner}/${repo}/tar.gz/${encodeURIComponent(ref)}`
@@ -889,6 +988,21 @@ async function acquireRepoSourceFromTarGz(
     },
     filesFailed: [],
     stopReason: 'COMPLETE',
+    nextCursor: null,
+    telemetry: {
+      acquisition_total_ms: 0,
+      analysis_ms: 0,
+      cross_file_ms: 0,
+      supply_chain_ms: 0,
+      osv_ms: 0,
+      bytes_walked_uncompressed: 0,
+      bytes_analyzed: 0,
+      bytes_skipped: 0,
+      compressed_bytes_read: 0,
+      files_failed: 0,
+      cache: { hits: 0, fresh_executions: 0, note: 'NO_RESULT_CACHE (every file is analyzed fresh)' },
+      peak_rss_mb: 0
+    },
     unsupportedSecurityRelevantCount: 0,
     unsupportedSecurityRelevantSamples: [],
     filesAnalyzed: [],
@@ -912,6 +1026,17 @@ async function acquireRepoSourceFromTarGz(
 
     const result = emptyResult(200)
     const seenPaths = new Set<string>()
+    const pyProject: PythonProjectFile[] = [...(opts.preloaded?.py || [])]
+    const lockTexts: Array<{ path: string; content: string }> = [...(opts.preloaded?.locks || [])]
+    let pyProjectBytes = 0
+    const tStart = Date.now()
+    let analysisMs = 0
+    let bytesWalked = 0
+    let peakRss = 0
+    let eligibleOrdinal = 0
+    let lastProcessedOrdinal = 0
+    let analyzedThisSlice = 0
+    const skipEligible = opts.skipEligible ?? 0
     let gunzipBuf: Buffer<ArrayBufferLike> = Buffer.alloc(0)
     let gnuLongName: string | null = null
     let paxPath: string | null = null
@@ -964,6 +1089,7 @@ async function acquireRepoSourceFromTarGz(
         if (!relPath || relPath.endsWith('/')) continue
 
         result.totalFilesWalked++
+        bytesWalked += size
         if (relPath === '.gitmodules' || relPath.endsWith('/.gitmodules')) {
           const gmText = payload.toString('utf8')
           const smMatches = [...gmText.matchAll(/path\s*=\s*([^\r\n]+)/g)].map(mm => mm[1].trim()).filter(Boolean)
@@ -972,6 +1098,15 @@ async function acquireRepoSourceFromTarGz(
           continue
         }
         if (seenPaths.has(relPath) || size === 0) continue
+        // TP228-P1-07: lockfiles feed the supply-chain engine (resolved/transitive versions, SBOM) regardless of the per-file size cap
+        if (isLockfilePath(relPath) && size <= 12 * 1024 * 1024 && lockTexts.length < 60) {
+          lockTexts.push({ path: relPath, content: payload.toString('utf8') })
+          if (!/(^|\/)requirements[\w.-]*\.txt$/i.test(relPath)) {
+            const bdl = (result.excludedReasonsCounts.by_disposition ??= {})
+            bdl['LOCKFILE_SUPPLY_CHAIN'] = (bdl['LOCKFILE_SUPPLY_CHAIN'] ?? 0) + 1
+            continue
+          }
+        }
         if (size > maxFileBytes) {
           result.excludedReasonsCounts.oversized_binary++
           continue
@@ -1000,6 +1135,16 @@ async function acquireRepoSourceFromTarGz(
         }
 
         result.eligibleFilesDiscovered++
+        eligibleOrdinal++
+        if (eligibleOrdinal <= skipEligible) continue // analyzed in an earlier slice
+        if (opts.eligibleBudget !== undefined && analyzedThisSlice >= opts.eligibleBudget) {
+          result.stopReason = 'SLICE_BUDGET'
+          result.nextCursor = eligibleOrdinal - 1
+          stoppingEarly = true
+          ctrl.abort()
+          break
+        }
+        lastProcessedOrdinal = eligibleOrdinal
         if (isMan && result.manifestFilesAnalyzedCount >= maxManifestFiles) continue
         if (isSrc && result.sourceFilesAnalyzedCount >= maxSourceFiles) {
           if (result.manifestFilesAnalyzedCount >= 4 && opts.maxSourceFiles !== undefined && opts.maxSourceFiles <= 120) {
@@ -1018,7 +1163,12 @@ async function acquireRepoSourceFromTarGz(
           result.syntaxAwareChunkedFilesCount++
         }
         const lineCount = text.split(/\r?\n/).length
+        if (/\.py$/i.test(relPath) && pyProject.length < 1500 && pyProjectBytes < 24 * 1024 * 1024) {
+          pyProject.push({ path: relPath, content: text })
+          pyProjectBytes += size
+        }
         let fFindings: SastScaFinding[] = []
+        const tAnalysis0 = Date.now()
         try {
           fFindings = analyzeFileContent(relPath, text, {
             repositoryUrl: ctxBase.repositoryUrl,
@@ -1038,6 +1188,9 @@ async function acquireRepoSourceFromTarGz(
 
         if (isMan) result.manifestFilesAnalyzedCount++
         else result.sourceFilesAnalyzedCount++
+        analyzedThisSlice++
+        analysisMs += Date.now() - tAnalysis0
+        peakRss = Math.max(peakRss, process.memoryUsage().rss)
 
         result.bytesAnalyzed += size
         result.filesAnalyzed.push(relPath)
@@ -1108,6 +1261,136 @@ async function acquireRepoSourceFromTarGz(
     })
 
     if (!result.archiveComplete && result.stopReason === 'COMPLETE') result.stopReason = 'TIME_OR_BYTE_BUDGET'
+    if (result.stopReason === 'TIME_OR_BYTE_BUDGET') result.nextCursor = lastProcessedOrdinal
+    const tXf0 = Date.now()
+    // TP228-P1-06: whole-project Python taint (module summaries visible across imports)
+    try {
+      const xf = analyzePythonProject(pyProject)
+      let added = 0
+      let dropped = 0
+      for (const [p, fl] of xf.findings) {
+        for (const df of fl) {
+          if (result.findings.length >= maxFindings) {
+            dropped++
+            continue
+          }
+          const fm = result.filesManifest.find((x) => x.file_path === p)
+          result.findings.push({
+            rule_id: df.rule_id,
+            scanner_name: 'XTRIKE-Dataflow-AST',
+            scanner_version: TREPATH_BUILD_MANIFEST.platform_version,
+            category: 'SAST',
+            severity: df.severity,
+            confidence: 'HIGH',
+            cwe_id: df.cwe_id,
+            cwe_name: df.cwe_name,
+            repository_url: ctxBase.repositoryUrl,
+            commit_sha: ctxBase.commitSha,
+            file_path: p,
+            line_number: df.line_number,
+            file_sha256: fm?.sha256 || sha256(pyProject.find((x) => x.path === p)?.content || ''),
+            evidence_line: df.evidence_line,
+            source_to_sink_trace: df.source_to_sink_trace,
+            dependency_name: null,
+            installed_version: null,
+            advisory_ref: null,
+            verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED',
+            finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
+            semantic_basis: 'Whole-project Python dataflow: attacker input crosses a module boundary through imported function summaries into this sink; no feasible-path sanitizer or validator kills it.',
+            remediation: 'Sanitize or strictly validate tainted input along all paths before it reaches the sink (parameterized queries / allowlists / escaping).',
+            xtrike_job_id: ctxBase.xtrikeJobId,
+            evidence_sha256: sha256(`${ctxBase.repositoryUrl}@${ctxBase.commitSha}:${p}:${df.line_number}:${df.evidence_line}`)
+          })
+          added++
+        }
+      }
+      result.crossFile = { python_files_considered: xf.pythonFilesConsidered, participants: xf.participants, rounds: xf.rounds, exported_functions: xf.exportedFunctions, skipped_reason: xf.skippedReason, findings_count: added, findings_dropped_by_cap: dropped }
+    } catch {
+      result.crossFile = { python_files_considered: pyProject.length, participants: 0, rounds: 0, exported_functions: 0, skipped_reason: 'ANALYSIS_ERROR', findings_count: 0, findings_dropped_by_cap: 0 }
+    }
+    const tSc0 = Date.now()
+    result.telemetry.cross_file_ms = tSc0 - tXf0
+    // TP228-P1-07: supply chain (lockfile-resolved versions, transitive graph, SBOM, advisory matching)
+    try {
+      if (lockTexts.length > 0) {
+        const sc = parseSupplyChain(lockTexts)
+        let matches: AdvisoryMatch[] = matchLocalAdvisories(sc.components)
+        const sources = ['LOCAL_VERIFIED_TABLE']
+        let osvStatus: OsvStatus | null = null
+        if (opts.osv) {
+          const osv = await matchOsvAdvisories(sc.components, (u, i) => fetch(u, { ...i, signal: AbortSignal.timeout(15000) }) as any, { timeoutMs: 25000 })
+          osvStatus = osv.status
+          matches = dedupeMatches([...osv.matches, ...matches])
+          if (osv.status.ok) sources.push('OSV.dev')
+        }
+        let added = 0
+        const idOrAlias = (m: AdvisoryMatch) => [m.advisory_id, ...m.aliases].find((x) => /^(CVE|GHSA)-/i.test(x)) || m.advisory_id
+        for (const m of matches) {
+          if (result.findings.length >= maxFindings) break
+          const lockText = lockTexts.find((x) => x.path === m.component.source_file)?.content || ''
+          const adv = idOrAlias(m)
+          result.findings.push({
+            rule_id: 'XTRIKE-SCA-010',
+            scanner_name: 'XTRIKE-SAST-SCA',
+            scanner_version: TREPATH_BUILD_MANIFEST.platform_version,
+            category: 'SCA',
+            severity: m.severity,
+            confidence: 'HIGH',
+            cwe_id: 'CWE-1395',
+            cwe_name: 'Dependency on Vulnerable Third-Party Component',
+            repository_url: ctxBase.repositoryUrl,
+            commit_sha: ctxBase.commitSha,
+            file_path: m.component.source_file,
+            line_number: 1,
+            file_sha256: sha256(lockText),
+            evidence_line: `${m.component.name}@${m.component.version} (${m.component.direct ? 'direct' : 'transitive'}${m.component.dev ? ', dev-only' : ''})`,
+            source_to_sink_trace: `Resolved ${m.component.ecosystem} component ${m.component.name}@${m.component.version} from lockfile ${m.component.source_file} matches ${adv} (${m.source})${m.fixed_in ? `; fixed in ${m.fixed_in}` : ''}`,
+            dependency_name: m.component.name,
+            installed_version: m.component.version,
+            advisory_ref: adv,
+            verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED',
+            finding_class: 'PATTERN_CANDIDATE',
+            semantic_basis: `Exact resolved version (from lockfile, ${m.component.direct ? 'direct' : 'transitive'} dependency) is inside the affected range of ${adv} per ${m.source}. Reachability of the vulnerable API was NOT analyzed.`,
+            remediation: `Upgrade ${m.component.name} to a fixed release${m.fixed_in ? ` (${m.fixed_in})` : ''} and regenerate the lockfile.`,
+            xtrike_job_id: ctxBase.xtrikeJobId,
+            evidence_sha256: sha256(`${ctxBase.repositoryUrl}@${ctxBase.commitSha}:${m.component.source_file}:${m.component.name}@${m.component.version}:${adv}`)
+          })
+          added++
+        }
+        const sbom = buildCycloneDxSbom(sc.components, { serialNumber: `urn:uuid:${crypto.randomUUID()}`, timestamp: new Date().toISOString(), subjectName: ctxBase.repositoryUrl, toolVersion: TREPATH_BUILD_MANIFEST.platform_version, subjectVersion: ctxBase.commitSha })
+        const sbomJson = JSON.stringify(sbom)
+        const sbomPath = `trepath-xtrike/sbom/${ctxBase.xtrikeJobId}.cdx.json`
+        const persisted = await writePrivateJson(sbomPath, sbom).catch(() => null)
+        const ecos: Record<string, number> = {}
+        for (const c of sc.components) ecos[c.ecosystem] = (ecos[c.ecosystem] ?? 0) + 1
+        result.supplyChain = {
+          components_count: sc.components.length,
+          direct_count: sc.components.filter((c) => c.direct).length,
+          transitive_count: sc.components.filter((c) => !c.direct).length,
+          ecosystems: ecos,
+          lockfiles: sc.lockfiles,
+          unsupported_lockfiles: sc.unsupported_lockfiles,
+          unpinned_requirements_count: sc.unpinned_requirements.length,
+          advisory_sources: sources,
+          osv: osvStatus,
+          vulnerable_components_count: new Set(matches.map((m) => `${m.component.name}@${m.component.version}`)).size,
+          advisories_count: matches.length,
+          findings_added: added,
+          sbom_artifact: persisted ? sbomPath : null,
+          sbom_sha256: sha256(sbomJson)
+        }
+      }
+    } catch {
+      /* supply-chain analysis is best effort; absence is reported via supply_chain: null */
+    }
+    result.telemetry.supply_chain_ms = Date.now() - tSc0
+    result.telemetry.acquisition_total_ms = Date.now() - tStart
+    result.telemetry.analysis_ms = analysisMs
+    result.telemetry.bytes_walked_uncompressed = bytesWalked
+    result.telemetry.bytes_analyzed = result.filesManifest.reduce((a, f) => a + ((f as any).size_bytes ?? 0), 0)
+    result.telemetry.bytes_skipped = Math.max(0, bytesWalked - result.telemetry.bytes_analyzed)
+    result.telemetry.files_failed = (result as any).filesFailed ?? 0
+    result.telemetry.peak_rss_mb = Math.max(peakRss, Math.round(process.memoryUsage().rss / 1048576))
     return result
   } catch {
     clearTimeout(timer)
@@ -1289,6 +1572,7 @@ export async function executeXtrikeRepoRouting(
             timeoutMs: 120000,
             maxCompressedBytes: 180 * 1024 * 1024,
             maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in deep mode (time/byte budgets are reported via stop_reason)
+            osv: true,
             maxManifestFiles: 400,
             maxFindingsPerRepo: 500,
             maxFileBytes: 4 * 1024 * 1024,
@@ -1299,6 +1583,7 @@ export async function executeXtrikeRepoRouting(
             timeoutMs: 60000,
             maxCompressedBytes: 120 * 1024 * 1024,
             maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in comprehensive mode
+            osv: true,
             maxManifestFiles: 250,
             maxFindingsPerRepo: 300,
             maxFileBytes: 2 * 1024 * 1024,
@@ -1477,6 +1762,8 @@ export async function executeXtrikeRepoRouting(
         source_files_analyzed_count: sourceFilesCount,
         manifest_files_analyzed_count: manifestFilesCount,
         pending_files_count: Math.max(0, eligibleFilesDiscovered - filesAnalyzed.length - filesFailed.length),
+        cross_file_analysis: tarRes?.crossFile ?? { skipped_reason: 'NOT_RUN' },
+        supply_chain: tarRes?.supplyChain ?? null,
         files_failed_count: filesFailed.length,
         files_failed: filesFailed.slice(0, 25),
         stop_reason: stopReason,

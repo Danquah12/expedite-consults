@@ -1,0 +1,366 @@
+/**
+ * TP228 regression fixtures for the additional vulnerability families (SSRF, open redirect, XPath/LDAP injection, XXE,
+ * trust boundary, cryptography, authentication, authorization, API security, business logic/concurrency, AI security,
+ * secret classification, multi-language misuse rules). All fixtures are synthetic and were written independently of any
+ * external benchmark.
+ */
+import type { GtCase } from './groundTruthSuite.js'
+
+export const GROUND_TRUTH_CASES_TP228: GtCase[] = [
+  // ---- SSRF / open redirect ---------------------------------------------------------------------------------
+  {
+    id: 'T228-POS-SSRF-REQUESTS', category: 'Server-side security', description: 'Attacker-controlled URL fetched server-side',
+    filePath: 'web/fetch.py',
+    content: `import requests\ndef fetch(request):\n    u = request.args.get('u')\n    return requests.get(u).text\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-918'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-SSRF-CONSTANT-URL', category: 'Server-side security', description: 'Constant URL is not SSRF',
+    filePath: 'web/fetch.py',
+    content: `import requests\ndef fetch(request):\n    return requests.get('https://api.example.com/v1/status').text\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-918'] }
+  },
+  {
+    id: 'T228-NEG-SSRF-HOST-ALLOWLIST', category: 'Server-side security', description: 'Parsed host checked against an allowlist before the request',
+    filePath: 'web/fetch.py',
+    content: `import requests\nfrom urllib.parse import urlparse\ndef fetch(request):\n    u = request.args.get('u')\n    p = urlparse(u)\n    if p.netloc not in ['api.example.com']:\n        return 'blocked'\n    return requests.get(u).text\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-918'] }
+  },
+  {
+    id: 'T228-POS-OPEN-REDIRECT', category: 'Server-side security', description: 'Redirect target taken from the request',
+    filePath: 'web/nav.py',
+    content: `from flask import redirect\n@app.route('/go')\ndef go():\n    return redirect(request.args.get('next'))\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-601'] }
+  },
+  {
+    id: 'T228-NEG-OPEN-REDIRECT-ALLOWLIST', category: 'Server-side security', description: 'Redirect host validated against an allowlist',
+    filePath: 'web/nav.py',
+    content: `from flask import redirect\nfrom urllib.parse import urlparse\n@app.route('/go')\ndef go():\n    nxt = request.args.get('next')\n    u = urlparse(nxt)\n    if u.netloc not in ['example.com']:\n        return 'bad'\n    return redirect(nxt)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-601'] }
+  },
+  // ---- XPath / LDAP / XXE / trust boundary ------------------------------------------------------------------
+  {
+    id: 'T228-POS-XPATH', category: 'Injection', description: 'Request value concatenated into an XPath expression',
+    filePath: 'web/x.py',
+    content: `import lxml.etree\ndef find(request, root):\n    v = request.args.get('id')\n    q = f"/emp[@id='{v}']"\n    return lxml.etree.XPath(q)(root)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-643'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-XPATH-QUOTE-ESCAPED', category: 'Injection', description: 'Quote characters neutralised before use in a quoted XPath predicate',
+    filePath: 'web/x.py',
+    content: `import lxml.etree\ndef find(request, root):\n    v = request.args.get('id')\n    safe = v.replace("'", "&apos;")\n    q = f"/emp[@id='{safe}']"\n    return lxml.etree.XPath(q)(root)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-643'] }
+  },
+  {
+    id: 'T228-POS-LDAP', category: 'Injection', description: 'Request value concatenated into an LDAP filter',
+    filePath: 'web/l.py',
+    content: `import ldap3\ndef lookup(request, conn):\n    uid = request.args.get('uid')\n    flt = f'(&(objectclass=person)(uid={uid}))'\n    conn.search('ou=users,dc=x', flt)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-90'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-LDAP-ESCAPED', category: 'Injection', description: 'LDAP filter value escaped',
+    filePath: 'web/l.py',
+    content: `import ldap3\nfrom ldap3.utils.conv import escape_filter_chars\ndef lookup(request, conn):\n    uid = escape_filter_chars(request.args.get('uid'))\n    flt = f'(&(objectclass=person)(uid={uid}))'\n    conn.search('ou=users,dc=x', flt)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-90'] }
+  },
+  {
+    id: 'T228-POS-XXE', category: 'Server-side security', description: 'Parser with entity resolution enabled parses request data',
+    filePath: 'web/xml.py',
+    content: `import lxml.etree\ndef parse(request):\n    body = request.get_data()\n    parser = lxml.etree.XMLParser(resolve_entities=True)\n    return lxml.etree.fromstring(body, parser)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-611'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-XXE-ENTITIES-OFF', category: 'Server-side security', description: 'Parser with entity resolution disabled',
+    filePath: 'web/xml.py',
+    content: `import lxml.etree\ndef parse(request):\n    body = request.get_data()\n    parser = lxml.etree.XMLParser(resolve_entities=False)\n    return lxml.etree.fromstring(body, parser)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-611'] }
+  },
+  {
+    id: 'T228-POS-TRUST-BOUNDARY', category: 'Server-side security', description: 'Request data chooses the session key',
+    filePath: 'web/s.py',
+    content: `import flask\ndef store(request):\n    k = request.args.get('k')\n    flask.session[k] = '1'\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-501'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-TRUST-BOUNDARY-FIXED-KEY', category: 'Server-side security', description: 'Constant session key and constant value',
+    filePath: 'web/s.py',
+    content: `import flask\ndef store(request):\n    flask.session['seen'] = '1'\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-501'] }
+  },
+  // ---- Cryptography ----------------------------------------------------------------------------------------
+  {
+    id: 'T228-POS-WEAK-HASH-MD5', category: 'Cryptography', description: 'MD5 used to hash a password',
+    filePath: 'auth/h.py',
+    content: `import hashlib\ndef h(pw):\n    return hashlib.md5(pw.encode()).hexdigest()\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-POS-WEAK-HASH-NEW-SHA1', category: 'Cryptography', description: 'hashlib.new selects sha1',
+    filePath: 'auth/h.py',
+    content: `import hashlib\ndef h(pw):\n    alg = 'sha1'\n    m = hashlib.new(alg)\n    m.update(pw)\n    return m.digest()\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-NEG-STRONG-HASH', category: 'Cryptography', description: 'SHA-256 is acceptable',
+    filePath: 'auth/h.py',
+    content: `import hashlib\ndef h(pw):\n    return hashlib.sha256(pw.encode()).hexdigest()\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-NEG-MD5-NOT-FOR-SECURITY', category: 'Cryptography', description: 'MD5 explicitly flagged usedforsecurity=False (cache key)',
+    filePath: 'auth/h.py',
+    content: `import hashlib\ndef key(s):\n    return hashlib.md5(s, usedforsecurity=False).hexdigest()\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-POS-ECB-MODE', category: 'Cryptography', description: 'AES in ECB mode',
+    filePath: 'crypto/c.py',
+    content: `from Crypto.Cipher import AES\ndef enc(key, data):\n    return AES.new(key, AES.MODE_ECB).encrypt(data)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-327'] }
+  },
+  {
+    id: 'T228-NEG-GCM-MODE', category: 'Cryptography', description: 'AES-GCM is acceptable',
+    filePath: 'crypto/c.py',
+    content: `from Crypto.Cipher import AES\ndef enc(key, nonce, data):\n    return AES.new(key, AES.MODE_GCM, nonce=nonce).encrypt(data)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-327'] }
+  },
+  {
+    id: 'T228-POS-WEAK-PRNG-TOKEN', category: 'Cryptography', description: 'Session token generated with random',
+    filePath: 'auth/t.py',
+    content: `import random\ndef issue(sessions, user):\n    token = str(random.getrandbits(64))\n    sessions[user] = token\n    return token\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-330'] }
+  },
+  {
+    id: 'T228-NEG-CSPRNG-TOKEN', category: 'Cryptography', description: 'Session token generated with secrets',
+    filePath: 'auth/t.py',
+    content: `import secrets\ndef issue(sessions, user):\n    token = secrets.token_hex(32)\n    sessions[user] = token\n    return token\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-330'] }
+  },
+  {
+    id: 'T228-NEG-PRNG-NONSECURITY', category: 'Cryptography', description: 'random used for a non-security shuffle',
+    filePath: 'ui/shuffle.py',
+    content: `import random\ndef order(items):\n    random.shuffle(items)\n    return items\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-330'] }
+  },
+  {
+    id: 'T228-POS-TLS-VERIFY-OFF', category: 'Cryptography', description: 'requests with verify=False',
+    filePath: 'net/c.py',
+    content: `import requests\ndef get():\n    return requests.get('https://internal.example.com', verify=False)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-295'] }
+  },
+  {
+    id: 'T228-NEG-TLS-VERIFY-DEFAULT', category: 'Cryptography', description: 'requests with default verification',
+    filePath: 'net/c.py',
+    content: `import requests\ndef get():\n    return requests.get('https://internal.example.com')\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-295'] }
+  },
+  // ---- Authentication --------------------------------------------------------------------------------------
+  {
+    id: 'T228-POS-COOKIE-NO-SECURE', category: 'Authentication', description: 'Session cookie without Secure',
+    filePath: 'auth/ck.py',
+    content: `from flask import make_response\ndef login():\n    r = make_response('ok')\n    r.set_cookie('sid', 'abc', httponly=True)\n    return r\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-614'] }
+  },
+  {
+    id: 'T228-NEG-COOKIE-SECURE', category: 'Authentication', description: 'Cookie with Secure and HttpOnly',
+    filePath: 'auth/ck.py',
+    content: `from flask import make_response\ndef login():\n    r = make_response('ok')\n    r.set_cookie('sid', 'abc', secure=True, httponly=True)\n    return r\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-614', 'CWE-1004'] }
+  },
+  {
+    id: 'T228-POS-JWT-VERIFY-OFF', category: 'Authentication', description: 'JWT decoded without signature verification',
+    filePath: 'auth/j.py',
+    content: `import jwt\ndef who(tok):\n    return jwt.decode(tok, options={'verify_signature': False})\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-347'] }
+  },
+  {
+    id: 'T228-NEG-JWT-VERIFIED', category: 'Authentication', description: 'JWT verified with a pinned algorithm',
+    filePath: 'auth/j.py',
+    content: `import jwt\ndef who(tok, key):\n    return jwt.decode(tok, key, algorithms=['HS256'])\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-347'] }
+  },
+  {
+    id: 'T228-POS-HARDCODED-SECRET-KEY', category: 'Authentication', description: 'Flask secret key is a literal',
+    filePath: 'app/cfg.py',
+    content: `from flask import Flask\napp = Flask(__name__)\napp.secret_key = 'super-secret-literal-value'\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-798'] }
+  },
+  {
+    id: 'T228-NEG-SECRET-KEY-FROM-ENV', category: 'Authentication', description: 'Flask secret key loaded from the environment',
+    filePath: 'app/cfg.py',
+    content: `import os\nfrom flask import Flask\napp = Flask(__name__)\napp.secret_key = os.environ['SECRET_KEY']\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-798'] }
+  },
+  {
+    id: 'T228-POS-CSRF-DISABLED', category: 'Authentication', description: 'CSRF protection disabled globally',
+    filePath: 'app/cfg.py',
+    content: `from flask import Flask\napp = Flask(__name__)\napp.config['WTF_CSRF_ENABLED'] = False\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-352'] }
+  },
+  {
+    id: 'T228-POS-ADMIN-ROUTE-NO-AUTH', category: 'Authentication', description: 'Administrative route with no authentication',
+    filePath: 'app/admin.py',
+    content: `@app.route('/admin/export')\ndef export_all():\n    return dump_everything()\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-306'] }
+  },
+  {
+    id: 'T228-NEG-ADMIN-ROUTE-LOGIN-REQUIRED', category: 'Authentication', description: 'Administrative route protected by login_required',
+    filePath: 'app/admin.py',
+    content: `@app.route('/admin/export')\n@login_required\ndef export_all():\n    return dump_everything()\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-306'] }
+  },
+  // ---- Authorization / API security ------------------------------------------------------------------------
+  {
+    id: 'T228-POS-IDOR', category: 'Authorization', description: 'Object fetched by request-supplied id with no ownership check',
+    filePath: 'api/docs.py',
+    content: `@app.route('/doc')\ndef doc():\n    d = Doc.query.get(request.args.get('id'))\n    return d.body\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-639'] }
+  },
+  {
+    id: 'T228-NEG-IDOR-OWNER-SCOPED', category: 'Authorization', description: 'Lookup scoped to the current user',
+    filePath: 'api/docs.py',
+    content: `@app.route('/doc')\n@login_required\ndef doc():\n    d = Doc.query.filter_by(id=request.args.get('id'), owner=current_user.id).first()\n    return d.body\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-639'] }
+  },
+  {
+    id: 'T228-POS-MASS-ASSIGNMENT', category: 'API security', description: 'Request JSON expanded into a model constructor',
+    filePath: 'api/users.py',
+    content: `@app.route('/users', methods=['POST'])\n@login_required\ndef create():\n    u = User(**request.get_json())\n    return u.id\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-915'] }
+  },
+  {
+    id: 'T228-NEG-EXPLICIT-FIELDS', category: 'API security', description: 'Explicit field mapping',
+    filePath: 'api/users.py',
+    content: `@app.route('/users', methods=['POST'])\n@login_required\ndef create():\n    data = request.get_json()\n    u = User(name=data['name'])\n    return u.id\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-915'] }
+  },
+  {
+    id: 'T228-POS-CORS-WILDCARD-CREDENTIALS', category: 'API security', description: 'CORS allows all origins with credentials',
+    filePath: 'api/cors.py',
+    content: `from flask_cors import CORS\nCORS(app, origins='*', supports_credentials=True)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-942'], minSeverity: 'HIGH' }
+  },
+  {
+    id: 'T228-NEG-CORS-ALLOWLIST', category: 'API security', description: 'CORS limited to an explicit origin',
+    filePath: 'api/cors.py',
+    content: `from flask_cors import CORS\nCORS(app, origins=['https://app.example.com'], supports_credentials=True)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-942'] }
+  },
+  // ---- Business logic / concurrency ------------------------------------------------------------------------
+  {
+    id: 'T228-POS-CLIENT-PRICE', category: 'Business logic', description: 'Order price taken from the request',
+    filePath: 'shop/order.py',
+    content: `@app.route('/buy', methods=['POST'])\n@login_required\ndef buy():\n    price = request.form.get('price')\n    return charge(price)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-472'] }
+  },
+  {
+    id: 'T228-NEG-SERVER-SIDE-PRICE', category: 'Business logic', description: 'Order price looked up server-side',
+    filePath: 'shop/order.py',
+    content: `@app.route('/buy', methods=['POST'])\n@login_required\ndef buy():\n    sku = request.form.get('sku')\n    price = lookup_price(sku)\n    return charge(price)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-472'] }
+  },
+  {
+    id: 'T228-POS-TOCTOU', category: 'Business logic', description: 'exists() check followed by open() on the same path',
+    filePath: 'files/t.py',
+    content: `import os\ndef read(path):\n    if os.path.exists(path):\n        return open(path).read()\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-367'] }
+  },
+  {
+    id: 'T228-NEG-NO-CHECK-THEN-USE', category: 'Business logic', description: 'Direct open without a preceding check',
+    filePath: 'files/t.py',
+    content: `def read(path):\n    try:\n        return open(path).read()\n    except FileNotFoundError:\n        return ''\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-367'] }
+  },
+  // ---- AI security -----------------------------------------------------------------------------------------
+  {
+    id: 'T228-POS-LLM-OUTPUT-EVAL', category: 'AI security', description: 'Model response executed with eval (insecure output handling)',
+    filePath: 'ai/agent.py',
+    content: `import openai\nclient = openai.OpenAI()\ndef run(prompt):\n    r = client.chat.completions.create(model='m', messages=[{'role': 'user', 'content': prompt}])\n    return eval(r.choices[0].message.content)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-94'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-LLM-OUTPUT-LITERAL-EVAL', category: 'AI security', description: 'Model response parsed with ast.literal_eval',
+    filePath: 'ai/agent.py',
+    content: `import ast\nimport openai\nclient = openai.OpenAI()\ndef run(prompt):\n    r = client.chat.completions.create(model='m', messages=[{'role': 'user', 'content': prompt}])\n    return ast.literal_eval(r.choices[0].message.content)\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-94'] }
+  },
+  {
+    id: 'T228-POS-PROMPT-INJECTION-SYSTEM', category: 'AI security', description: 'Request data placed in the system prompt',
+    filePath: 'ai/chat.py',
+    content: `import openai\nclient = openai.OpenAI()\ndef chat(request):\n    persona = request.args.get('persona')\n    return client.chat.completions.create(model='m', messages=[{'role': 'system', 'content': f'You are {persona}'}, {'role': 'user', 'content': 'hi'}])\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-1427'] }
+  },
+  {
+    id: 'T228-NEG-USER-CONTENT-IS-INTENDED', category: 'AI security', description: 'Request data in the user message of a fixed system prompt is the intended channel',
+    filePath: 'ai/chat.py',
+    content: `import openai\nclient = openai.OpenAI()\ndef chat(request):\n    q = request.args.get('q')\n    return client.chat.completions.create(model='m', messages=[{'role': 'system', 'content': 'You are a helpful assistant'}, {'role': 'user', 'content': q}])\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-1427'] }
+  },
+  {
+    id: 'T228-POS-LLM-TOOL-SHELL', category: 'AI security', description: 'Agent tool passes the model-controlled argument to a shell',
+    filePath: 'ai/tools.py',
+    content: `import os\n@tool\ndef run_shell(cmd: str):\n    return os.system(cmd)\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-78'] }
+  },
+  // ---- Secrets: provider formats, contexts, documented suppression -----------------------------------------
+  {
+    id: 'T228-POS-AWS-KEY-FORMAT', category: 'Secrets', description: 'Literal matching the AWS access key id format',
+    filePath: 'infra/deploy.py',
+    content: `AWS_ACCESS_KEY_ID = "AKIAZ4ABCDEFGHIJKLMN"\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-798'], findingClass: 'PATTERN_CANDIDATE', minSeverity: 'HIGH' }
+  },
+  {
+    id: 'T228-NEG-KEY-FROM-ENV', category: 'Secrets', description: 'Key read from the environment',
+    filePath: 'infra/deploy.py',
+    content: `import os\nAWS_ACCESS_KEY_ID = os.environ['AWS_ACCESS_KEY_ID']\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-798'] }
+  },
+  {
+    id: 'T228-NEG-DOCUMENTED-SUPPRESSION', category: 'Secrets', description: 'Reviewed literal carrying an allowlist annotation',
+    filePath: 'config/settings.py',
+    content: `DB_PASSWORD = "Tr0ub4dor&3xyz"  # pragma: allowlist secret\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-798'] }
+  },
+  {
+    id: 'T228-POS-DEV-CREDENTIAL-CONTEXT', category: 'Secrets', description: 'Credential literal in a development settings module is classified as development credential',
+    filePath: 'config/settings_dev.py',
+    content: `DB_PASSWORD = "devpassword9"\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-798'], findingClass: 'DEVELOPMENT_CREDENTIAL' }
+  },
+  // ---- Multi-language misuse rules -------------------------------------------------------------------------
+  {
+    id: 'T228-POS-JS-MD5', category: 'Cryptography', description: 'Node crypto md5',
+    filePath: 'src/h.js', content: `const crypto = require('crypto');\nconst h = crypto.createHash('md5').update(pw).digest('hex');\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-NEG-JS-SHA256', category: 'Cryptography', description: 'Node crypto sha256',
+    filePath: 'src/h.js', content: `const crypto = require('crypto');\nconst h = crypto.createHash('sha256').update(pw).digest('hex');\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-328'] }
+  },
+  {
+    id: 'T228-POS-JS-TLS-OFF', category: 'Cryptography', description: 'rejectUnauthorized false',
+    filePath: 'src/c.js', content: `const agent = new https.Agent({ rejectUnauthorized: false });\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-295'] }
+  },
+  {
+    id: 'T228-POS-JAVA-ECB', category: 'Cryptography', description: 'Java bare AES (ECB default)',
+    filePath: 'src/C.java', content: `Cipher c = Cipher.getInstance("AES");\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-327'] }
+  },
+  {
+    id: 'T228-NEG-JAVA-GCM', category: 'Cryptography', description: 'Java AES/GCM',
+    filePath: 'src/C.java', content: `Cipher c = Cipher.getInstance("AES/GCM/NoPadding");\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-327'] }
+  },
+  {
+    id: 'T228-POS-GO-INSECURE-SKIP-VERIFY', category: 'Cryptography', description: 'Go InsecureSkipVerify',
+    filePath: 'main.go', content: `cfg := &tls.Config{InsecureSkipVerify: true}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-295'] }
+  },
+  {
+    id: 'T228-POS-PHP-CURL-VERIFY-OFF', category: 'Cryptography', description: 'PHP cURL verification off',
+    filePath: 'app/c.php', content: `<?php\ncurl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-295'] }
+  }
+]

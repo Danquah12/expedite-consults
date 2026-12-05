@@ -11,6 +11,7 @@
  * real-world code.
  */
 import { analyzeFileContent, type SastScaFinding } from './xtrikeRepoEngine.js'
+import { GROUND_TRUTH_CASES_TP228 } from './groundTruthSuiteTp228.js'
 
 export type GtCategory =
   | 'Injection'
@@ -19,6 +20,12 @@ export type GtCategory =
   | 'Server-side security'
   | 'Supply chain'
   | 'Cloud security'
+  | 'Authentication'
+  | 'Authorization'
+  | 'API security'
+  | 'Cryptography'
+  | 'Business logic'
+  | 'AI security'
 
 export type GtExpect =
   | { kind: 'DETECT'; cwes: string[]; findingClass?: SastScaFinding['finding_class']; minSeverity?: SastScaFinding['severity'] }
@@ -39,7 +46,7 @@ export interface GtCase {
 
 const SEV_ORDER: Record<SastScaFinding['severity'], number> = { INFO: 0, LOW: 1, MEDIUM: 2, HIGH: 3 }
 
-export const GROUND_TRUTH_CASES: GtCase[] = [
+const BASE_GROUND_TRUTH_CASES: GtCase[] = [
   // ---- Injection -------------------------------------------------------------------------------------------
   {
     id: 'INJ-NEG-CONST-SHELL-PHP', reviewerRef: 'GT-01', category: 'Injection',
@@ -646,6 +653,8 @@ export const GROUND_TRUTH_CASES: GtCase[] = [
     expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
   }
 ]
+
+export const GROUND_TRUTH_CASES: GtCase[] = [...BASE_GROUND_TRUTH_CASES, ...GROUND_TRUTH_CASES_TP228]
 
 export interface GtCaseResult {
   id: string

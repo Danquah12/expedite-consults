@@ -18,7 +18,15 @@ export const CATEGORY_TO_CWE: Record<string, string> = {
   codeinj: 'CWE-94',
   xss: 'CWE-79',
   deserialization: 'CWE-502',
-  pathtraver: 'CWE-22'
+  pathtraver: 'CWE-22',
+  weakrand: 'CWE-330',
+  hash: 'CWE-328',
+  securecookie: 'CWE-614',
+  trustbound: 'CWE-501',
+  redirect: 'CWE-601',
+  xpathi: 'CWE-643',
+  ldapi: 'CWE-90',
+  xxe: 'CWE-611'
 }
 
 export type Split = 'development' | 'held_out'

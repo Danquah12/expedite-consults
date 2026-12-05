@@ -20,6 +20,7 @@ export type CanonicalClass =
   | 'SANITIZED_FLOW'
   | 'SAFE_API_USAGE'
   | 'TEST_FIXTURE_CREDENTIAL'
+  | 'DEVELOPMENT_CREDENTIAL'
   | 'HARDCODED_SECRET_CANDIDATE'
   | 'DEPENDENCY_POLICY_VIOLATION'
   | 'ADVISORY_MATCHED_VULNERABILITY'
@@ -68,6 +69,7 @@ export function canonicalizeFinding(raw: any): CanonicalFinding {
   else if (fc === 'SAME_LINE_TAINT_SOURCE') cls = 'STATIC_DATAFLOW_CANDIDATE'
   else if (fc === 'DANGEROUS_API_OBSERVATION') cls = 'SAFE_API_USAGE'
   else if (fc === 'FIXTURE_CREDENTIAL') cls = 'TEST_FIXTURE_CREDENTIAL'
+  else if (fc === 'DEVELOPMENT_CREDENTIAL') cls = 'DEVELOPMENT_CREDENTIAL'
   else if (fc === 'DEPENDENCY_POLICY_OBSERVATION') cls = 'DEPENDENCY_POLICY_VIOLATION'
   else if (fc === 'PATTERN_CANDIDATE') {
     if (f.category === 'SECRET_SCAN') cls = 'HARDCODED_SECRET_CANDIDATE'

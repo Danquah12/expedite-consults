@@ -86,14 +86,14 @@ const SPECS: Spec[] = [
     scope: 'SQL string construction, OS command and code-eval sinks with single-file intraprocedural def-use, single-file interprocedural function summaries, dominating guard checks, and dead-branch suppression. Whole-program cross-file call graphs and LDAP/XPath/template/NoSQL injection remain out of scope.'
   },
   {
-    category: 'Authentication', cwes: ['CWE-287', 'CWE-384', 'CWE-613', 'CWE-306'], staticDerived: false,
+    category: 'Authentication', cwes: ['CWE-287', 'CWE-384', 'CWE-613', 'CWE-306'], staticDerived: true,
     not_executed: ['Semgrep', 'OWASP ZAP', 'TrePath EVE'],
-    scope: 'No authentication rules in the production static scan.'
+    scope: 'Static: missing authentication on administrative/state-changing routes (decorator/in-handler heuristics; application-wide middleware NOT analyzed), JWT signature verification disabled / alg none, cookie Secure/HttpOnly flags, hard-coded secret keys, CSRF disabled/exempt. No runtime session testing, no MFA/session-fixation analysis.'
   },
   {
-    category: 'Authorization', cwes: ['CWE-285', 'CWE-639', 'CWE-862', 'CWE-863'], staticDerived: false,
+    category: 'Authorization', cwes: ['CWE-285', 'CWE-639', 'CWE-862', 'CWE-863'], staticDerived: true,
     not_executed: ['Cross-file Whole-Program Taint Engine', 'Semgrep', 'TrePath EVE'],
-    scope: 'No authorization (IDOR/BOLA/BFLA) rules in the production static scan.'
+    scope: 'Static candidates only: object lookup by request-supplied key in handlers with no ownership/identity reference (IDOR/BOLA). Role/permission model correctness (BFLA) and multi-tenant isolation are NOT verified.'
   },
   {
     category: 'Browser security', cwes: ['CWE-79'], staticDerived: true,
@@ -107,20 +107,20 @@ const SPECS: Spec[] = [
     scope: 'Path traversal (including dataflow paths to file APIs) and unsafe deserialization (pickle / yaml.load without safe loader / ObjectInputStream). Arbitrary heap-aliasing, SSRF, and XXE are NOT implemented.'
   },
   {
-    category: 'API security', cwes: ['CWE-200', 'CWE-284', 'CWE-770'], staticDerived: false,
+    category: 'API security', cwes: ['CWE-200', 'CWE-284', 'CWE-770'], staticDerived: true,
     not_executed: ['Nuclei', 'OWASP ZAP', 'Playwright', 'TrePath EVE', 'Semgrep'],
-    scope: 'No API-security rules in the production static scan; active API testing requires owner authorization and was not executed.'
+    scope: 'Static: mass assignment (model constructors expanded from request mappings), CORS wildcard-with-credentials, SSRF, XXE, open redirect. No schema/OpenAPI conformance, rate-limit, or GraphQL-specific analysis; active API testing requires owner authorization and was not executed.'
   },
   {
-    category: 'Cryptography', cwes: ['CWE-327', 'CWE-328', 'CWE-326', 'CWE-295'], staticDerived: false,
+    category: 'Cryptography', cwes: ['CWE-327', 'CWE-328', 'CWE-326', 'CWE-295'], staticDerived: true,
     httpTls: ['Raw-Wire TLS Auditor (ServerHello cipher selection; no completed authenticated handshakes)'],
     not_executed: ['OpenSSL Completed Handshake Verifier', 'Semgrep', 'XTRIKE Context Analyzer'],
-    scope: 'The production static scanner has NO cryptographic-API rules (weak hash/cipher/PRNG). TLS evidence is ServerHello cipher selection only; it does not prove completed authenticated handshakes.'
+    scope: 'Static: weak hashes (MD5/SHA-1), broken ciphers/ECB mode, non-cryptographic PRNG for security values, disabled TLS certificate verification (Python dataflow; JS/PHP/Java/Go line rules). TLS evidence is ServerHello cipher selection only; it does not prove completed authenticated handshakes. No key-length/IV-reuse/padding-oracle analysis.'
   },
   {
-    category: 'Business logic', cwes: ['CWE-362', 'CWE-840', 'CWE-841'], staticDerived: false,
+    category: 'Business logic', cwes: ['CWE-362', 'CWE-840', 'CWE-841'], staticDerived: true,
     not_executed: ['Interprocedural Control-Flow Analyzer', 'Semgrep'],
-    scope: 'No business-logic or race-condition analysis in the production scan.'
+    scope: 'Heuristics only: client-supplied price/amount/total parameters (CWE-472) and check-then-use TOCTOU on file paths (CWE-367). Workflow/state-machine abuse, coupon/limit abuse, and shared-state races are NOT analyzed.'
   },
   {
     category: 'Secrets', cwes: ['CWE-798'], staticDerived: true,
@@ -138,9 +138,9 @@ const SPECS: Spec[] = [
     scope: 'Dockerfile/compose line checks only (USER root, privileged: true, :latest base). Terraform, Kubernetes manifests and cloud IAM are NOT analyzed.'
   },
   {
-    category: 'AI security', cwes: ['CWE-77'], staticDerived: false,
+    category: 'AI security', cwes: ['CWE-77'], staticDerived: true,
     not_executed: ['RULE-AI-077 AI Agent Tool Boundary Validator', 'Untrusted Content Policy Gate', 'CodeQL', 'Semgrep'],
-    scope: 'No AI-security rules in the TrePath production static scan (the XTRIKE SAST platform has its own, separate implementation that this scan does not invoke).'
+    scope: 'Static: untrusted model output flowing into code/command/SQL/file sinks (insecure output handling), request data placed in the system prompt (prompt injection channel), model-controlled arguments of agent @tool functions reaching dangerous sinks, hard-coded provider API keys. Python only; no jailbreak/robustness testing, no RAG/data-poisoning analysis.'
   },
   {
     category: 'Infrastructure', cwes: ['CWE-16', 'CWE-200', 'CWE-215', 'CWE-693'], staticDerived: false,

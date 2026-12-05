@@ -284,20 +284,29 @@ export function classifySqlConstruction(line: string): SqlClass {
 // ---------------------------------------------------------------------------------------------------------
 // Secrets
 // ---------------------------------------------------------------------------------------------------------
+export type SecretContext = 'PRODUCTION_CANDIDATE' | 'DEVELOPMENT_CREDENTIAL' | 'FIXTURE_CREDENTIAL'
 export type SecretVerdict =
-  | { kind: "SECRET"; value: string; fixture: boolean }
+  | { kind: "SECRET"; value: string; fixture: boolean; context: SecretContext }
   | { kind: "SUPPRESS"; reason: string };
 
 const SECRET_ASSIGN_RE =
   /(password|passwd|secret|jwt_secret|api_?key|db_password|private_key)\w*\s*(?:=>|[:=])\s*(['"])([^'"\s]{6,})\2/i;
 
 const PLACEHOLDER_WORDS = /^(?:password|passwd|secret|token|api[_-]?key|yourpassword|your[_-]?\w+|enter\w*|type\w*|changeme|change[_-]?me|example\w*|placeholder|dummy|sample\w*|xxx+|todo|null|none|true|false)$/i;
+/** Documented, reviewed suppressions (the suppression is itself reported as evidence, never silently dropped). */
+export const SECRET_SUPPRESS_ANNOT_RE = /(?:#|\/\/|\/\*|--)\s*(?:nosec|noqa:?\s*S10[5-7]|pragma:\s*allowlist\s+secret|gitleaks:allow|trufflehog:ignore|NOSONAR|secret-?scan:\s*ignore|detect-secrets:\s*allow)/i
+/** Paths that hold development/local-only configuration. */
+export const DEV_CRED_PATH_RE = /(\.env\.(dev|development|local|test)|docker-compose|(^|\/)(dev|development|local)\/|[._-](dev|local|development)\.(py|js|ts|ya?ml|json|properties|cfg|ini))/i
+export const DEV_CRED_VALUES_RE = /^(admin|administrator|root|postgres|mysql|test|test123|testing|dev|devpass|guest|demo|password1|passw0rd|letmein|secret123|12345678?|qwerty)$/i
 const FIXTURE_PATH_RE = /(^|\/)(tests?|__tests__|spec|fixtures?|samples?|examples?|mocks?|demo)(\/|\.|_)|\.(test|spec)\.\w+$/i;
 
 export function classifySecretLine(line: string, filePath: string): SecretVerdict | null {
   const m = SECRET_ASSIGN_RE.exec(line);
   if (!m) return null;
   const value = m[3];
+  if (SECRET_SUPPRESS_ANNOT_RE.test(line)) {
+    return { kind: "SUPPRESS", reason: "DOCUMENTED_SUPPRESSION_ANNOTATION" };
+  }
   if (/^[*xX•#.\-_~]{3,}$/.test(value) || /^(.)\1{5,}$/.test(value)) {
     return { kind: "SUPPRESS", reason: "MASKED_PLACEHOLDER_VALUE" };
   }
@@ -310,7 +319,9 @@ export function classifySecretLine(line: string, filePath: string): SecretVerdic
   if (/process\.env|getenv|os\.environ|System\.getenv/i.test(line)) {
     return { kind: "SUPPRESS", reason: "VALUE_FROM_ENVIRONMENT" };
   }
-  return { kind: "SECRET", value, fixture: FIXTURE_PATH_RE.test(filePath) };
+  const fixture = FIXTURE_PATH_RE.test(filePath);
+  const dev = DEV_CRED_PATH_RE.test(filePath) || DEV_CRED_VALUES_RE.test(value);
+  return { kind: "SECRET", value, fixture, context: fixture ? 'FIXTURE_CREDENTIAL' : dev ? 'DEVELOPMENT_CREDENTIAL' : 'PRODUCTION_CANDIDATE' };
 }
 
 /** Replaces the secret literal with a stable redaction marker (never prints the value). */
@@ -382,4 +393,31 @@ export const VERIFIED_PYPI_ADVISORIES: Record<string, VerifiedAdvisory> = {
   pyyaml: { advisory: 'CVE-2020-14343', severity: 'HIGH', ranges: [{ lt: '5.4' }] },
   werkzeug: { advisory: 'CVE-2024-34069', severity: 'HIGH', ranges: [{ lt: '3.0.3' }] },
   jinja2: { advisory: 'CVE-2024-34064', severity: 'MEDIUM', ranges: [{ lt: '3.1.4' }] }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Provider token formats (format validation ONLY - candidates are never tested against the provider)
+// ---------------------------------------------------------------------------------------------------------
+export interface ProviderKeyMatch {
+  provider: string
+  value: string
+}
+const PROVIDER_KEY_PATTERNS: Array<{ provider: string; re: RegExp }> = [
+  { provider: 'AWS access key id', re: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/ },
+  { provider: 'GitHub token', re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b/ },
+  { provider: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
+  { provider: 'Stripe live key', re: /\b(?:sk|rk)_live_[A-Za-z0-9]{20,}\b/ },
+  { provider: 'Google API key', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+  { provider: 'Anthropic API key', re: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/ },
+  { provider: 'OpenAI API key', re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}\b/ },
+  { provider: 'Private key block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/ },
+  { provider: 'JSON Web Token', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/ }
+]
+export function classifyProviderKey(line: string): ProviderKeyMatch | null {
+  if (/process\.env|getenv|os\.environ|<\w+>|example|placeholder|your[_-]?(api|key|token)/i.test(line)) return null
+  for (const p of PROVIDER_KEY_PATTERNS) {
+    const m = p.re.exec(line)
+    if (m) return { provider: p.provider, value: m[0] }
+  }
+  return null
 }

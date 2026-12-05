@@ -754,6 +754,10 @@ interface Val {
   canon?: boolean
   /** CWE ids for which this (still tainted) value has been sanitized, with the sanitizer name */
   san?: Map<string, string>
+  /** value derived from a non-cryptographic PRNG (CWE-330 when it reaches a security-sensitive sink) */
+  weak?: { api: string; line: number }
+  /** object configuration flags (e.g. XML parser with external entities enabled) */
+  flags?: string[]
 }
 
 const unknownVal = (): Val => ({ taint: null, known: false })
@@ -807,8 +811,24 @@ function unionVals(vals: Val[]): Val {
   let san: Map<string, string> | undefined
   let known = true
   let firstTainted = true
+  let weak: Val['weak']
+  let flags: string[] | undefined
+  const findWeak = (v: Val): Val['weak'] => {
+    if (v.weak) return v.weak
+    for (const e of v.list ?? []) {
+      const w = findWeak(e)
+      if (w) return w
+    }
+    for (const e of v.kv?.values() ?? []) {
+      const w = findWeak(e)
+      if (w) return w
+    }
+    return undefined
+  }
   for (const v of vals) {
     if (!v.known) known = false
+    weak = weak ?? findWeak(v)
+    if (v.flags?.length) flags = [...new Set([...(flags ?? []), ...v.flags])]
     const leaf = taintedLeaf(v)
     if (leaf && leaf.taint) {
       if (!taint || leaf.taint.hops.length > taint.hops.length) taint = leaf.taint
@@ -821,7 +841,7 @@ function unionVals(vals: Val[]): Val {
       }
     }
   }
-  return { taint: taint ? { ...taint, hops: [...taint.hops] } : null, known: known && !taint ? true : known && !taint, san }
+  return { taint: taint ? { ...taint, hops: [...taint.hops] } : null, known: known && !taint ? true : known && !taint, san, weak, flags }
 }
 
 function addConstants(a: Val, b: Val, op: string): Const | undefined {
@@ -926,6 +946,7 @@ function sanitizerFor(full: string, last: string): Map<string, string> | null {
   if (/^(?:shlex\.quote|pipes\.quote|quote)$/.test(full)) mark(['CWE-78'])
   if (/^(?:os\.path\.basename|basename|secure_filename|werkzeug\.utils\.secure_filename|werkzeug\.security\.safe_join|safe_join)$/.test(full) || /secure_?filename|sanitize_?(file|path)/i.test(last)) mark(['CWE-22'])
   if (/^(?:ast\.literal_eval|json\.loads|json\.load)$/.test(full)) mark(['CWE-94'])
+  if (/(^|\.)(?:escape_filter_chars|escape_dn_chars)$/.test(full)) mark(['CWE-90'])
   return m.size ? m : null
 }
 
@@ -946,11 +967,42 @@ const CWE_NAMES: Record<string, string> = {
   'CWE-94': 'Improper Control of Generation of Code (Code Injection)',
   'CWE-502': 'Deserialization of Untrusted Data',
   'CWE-22': 'Improper Limitation of a Pathname to a Restricted Directory (Path Traversal)',
-  'CWE-79': 'Improper Neutralization of Input During Web Page Generation (XSS)'
+  'CWE-79': 'Improper Neutralization of Input During Web Page Generation (XSS)',
+  'CWE-501': 'Trust Boundary Violation',
+  'CWE-601': 'URL Redirection to Untrusted Site (Open Redirect)',
+  'CWE-643': 'Improper Neutralization of Data within XPath Expressions (XPath Injection)',
+  'CWE-90': 'Improper Neutralization of Special Elements used in an LDAP Query (LDAP Injection)',
+  'CWE-611': 'Improper Restriction of XML External Entity Reference (XXE)',
+  'CWE-918': 'Server-Side Request Forgery (SSRF)',
+  'CWE-330': 'Use of Insufficiently Random Values',
+  'CWE-328': 'Use of Weak Hash',
+  'CWE-327': 'Use of a Broken or Risky Cryptographic Algorithm',
+  'CWE-614': 'Sensitive Cookie in HTTPS Session Without Secure Attribute',
+  'CWE-1004': 'Sensitive Cookie Without HttpOnly Flag',
+  'CWE-295': 'Improper Certificate Validation',
+  'CWE-347': 'Improper Verification of Cryptographic Signature',
+  'CWE-489': 'Active Debug Code',
+  'CWE-798': 'Use of Hard-coded Credentials',
+  'CWE-352': 'Cross-Site Request Forgery (CSRF)',
+  'CWE-306': 'Missing Authentication for Critical Function',
+  'CWE-639': 'Authorization Bypass Through User-Controlled Key (IDOR)',
+  'CWE-915': 'Improperly Controlled Modification of Dynamically-Determined Object Attributes (Mass Assignment)',
+  'CWE-942': 'Permissive Cross-domain Policy with Untrusted Domains',
+  'CWE-367': 'Time-of-check Time-of-use (TOCTOU) Race Condition',
+  'CWE-377': 'Insecure Temporary File',
+  'CWE-1427': 'Improper Neutralization of Input Used for LLM Prompting',
+  'CWE-472': 'External Control of Assumed-Immutable Web Parameter'
 }
 const RULE_IDS: Record<string, string> = {
   'CWE-89': 'XTRIKE-DF-001', 'CWE-78': 'XTRIKE-DF-002', 'CWE-94': 'XTRIKE-DF-003',
-  'CWE-79': 'XTRIKE-DF-004', 'CWE-22': 'XTRIKE-DF-005', 'CWE-502': 'XTRIKE-DF-006'
+  'CWE-79': 'XTRIKE-DF-004', 'CWE-22': 'XTRIKE-DF-005', 'CWE-502': 'XTRIKE-DF-006',
+  'CWE-501': 'XTRIKE-DF-007', 'CWE-601': 'XTRIKE-DF-008', 'CWE-643': 'XTRIKE-DF-009',
+  'CWE-90': 'XTRIKE-DF-010', 'CWE-611': 'XTRIKE-DF-011', 'CWE-918': 'XTRIKE-DF-012',
+  'CWE-330': 'XTRIKE-DF-020', 'CWE-328': 'XTRIKE-DF-021', 'CWE-327': 'XTRIKE-DF-022', 'CWE-614': 'XTRIKE-DF-023',
+  'CWE-1004': 'XTRIKE-DF-024', 'CWE-295': 'XTRIKE-DF-025', 'CWE-347': 'XTRIKE-DF-026', 'CWE-489': 'XTRIKE-DF-027',
+  'CWE-798': 'XTRIKE-DF-028', 'CWE-352': 'XTRIKE-DF-029', 'CWE-306': 'XTRIKE-DF-030', 'CWE-639': 'XTRIKE-DF-031',
+  'CWE-915': 'XTRIKE-DF-032', 'CWE-942': 'XTRIKE-DF-033', 'CWE-367': 'XTRIKE-DF-034', 'CWE-377': 'XTRIKE-DF-035',
+  'CWE-1427': 'XTRIKE-DF-036', 'CWE-472': 'XTRIKE-DF-037'
 }
 
 const SHELL_EXES = new Set(['sh', 'bash', 'zsh', 'dash', '/bin/sh', '/bin/bash', 'cmd.exe', 'cmd', 'powershell', 'powershell.exe'])
@@ -974,8 +1026,10 @@ const DESER_FULL = new Set([
 // ---------------------------------------------------------------------------------------------------------
 // Analyzer
 // ---------------------------------------------------------------------------------------------------------
-interface FnSummary {
+export interface FnSummary {
   name: string
+  /** file the summary was computed from (cross-file reporting) */
+  file: string
   params: string[]
   returnsParams: Set<number>
   returnsFresh: Taint | null
@@ -998,7 +1052,9 @@ function joinVal(a: Val | undefined, b: Val | undefined): Val | undefined {
   const out: Val = {
     taint: null,
     known: a.known && b.known,
-    note: a.note ?? b.note
+    note: a.note ?? b.note,
+    weak: a.weak ?? b.weak,
+    flags: a.flags || b.flags ? [...new Set([...(a.flags ?? []), ...(b.flags ?? [])])] : undefined
   }
   const t = ta && tb ? (ta.hops.length >= tb.hops.length ? ta : tb) : ta || tb
   if (a.list && b.list && a.list.length === b.list.length) {
@@ -1051,10 +1107,27 @@ interface Ctx {
   isRoute: boolean
   /** literal route rule (no <converters>): request.path is fully determined by the route, so it is NOT attacker-controlled */
   staticRoutePath?: string
+  /** handler references the current user / ownership context (suppresses IDOR candidates) */
+  routeOwnershipHint?: boolean
+  /** variables checked by an exists()/access() call earlier in the function (TOCTOU) */
+  toctou?: Set<string>
 }
 
-export function analyzePythonDataflow(filePath: string, content: string): DataflowAnalysisResult {
-  const result: DataflowAnalysisResult = { findings: [], suppressions: [], suppressedSinkLines: new Set(), analyzedLanguage: 'python' }
+export interface PythonAnalysisOptions {
+  /** dotted module name of this file (enables relative-import resolution and cross-file summaries) */
+  moduleName?: string
+  /** true when this file is a package __init__ (relative imports resolve against the package itself) */
+  isPackageInit?: boolean
+  /** summaries of functions defined in OTHER files, keyed by canonical dotted name (e.g. utils.db.run_query) */
+  externals?: Map<string, FnSummary>
+}
+
+export interface PythonAnalysisResult extends DataflowAnalysisResult {
+  exportedSummaries: Map<string, FnSummary>
+}
+
+export function analyzePythonDataflow(filePath: string, content: string, opts: PythonAnalysisOptions = {}): PythonAnalysisResult {
+  const result: PythonAnalysisResult = { findings: [], suppressions: [], suppressedSinkLines: new Set(), analyzedLanguage: 'python', exportedSummaries: new Map() }
   let tree: Stmt[]
   try {
     tree = buildTree(content)
@@ -1064,7 +1137,7 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
   const srcLines = content.split(/\r?\n/)
 
   // ---- collect function definitions (any nesting) ----
-  interface FnDef { name: string; params: string[]; body: Stmt[]; line: number; isRoute: boolean; staticRoutePath?: string }
+  interface FnDef { name: string; params: string[]; body: Stmt[]; line: number; isRoute: boolean; staticRoutePath?: string; decorators: string[] }
   const fnDefs: FnDef[] = []
   const collect = (nodes: Stmt[]) => {
     for (const s of nodes) {
@@ -1077,7 +1150,7 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
           const rm = /\.(?:route|get|post|put|delete|patch)\s*\(\s*(['"])([^'"]*)\1/.exec(d)
           if (rm && !/[<>{}]/.test(rm[2])) staticRoutePath = rm[2]
         }
-        fnDefs.push({ name: m[1], params, body: s.children, line: s.line, isRoute, staticRoutePath })
+        fnDefs.push({ name: m[1], params, body: s.children, line: s.line, isRoute, staticRoutePath, decorators: s.decorators })
       }
       collect(s.children)
     }
@@ -1085,7 +1158,7 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
   collect(tree)
   const summaries = new Map<string, FnSummary>()
   const routeFns = new Set(fnDefs.filter((f) => f.isRoute).map((f) => f.name))
-  for (const f of fnDefs) summaries.set(f.name, { name: f.name, params: f.params, returnsParams: new Set(), returnsFresh: null, returnsParamSan: new Map(), sinks: [] })
+  for (const f of fnDefs) summaries.set(f.name, { name: f.name, file: filePath, params: f.params, returnsParams: new Set(), returnsFresh: null, returnsParamSan: new Map(), sinks: [] })
 
   // ---- expression evaluation ----
   const parseCache = new Map<string, Node | null>()
@@ -1102,6 +1175,33 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
   }
 
   type SinkSink = (hit: SinkHit, line: number, evidence: string) => void
+
+  const aliasMap = new Map<string, string>()
+  /** true for calls on an imported LLM SDK client (model response / prompt construction) */
+  const isLlmCall = (full: string, last: string, env: Env): boolean => {
+    const sdk = ['openai', 'anthropic', 'genai', 'langchain', 'litellm', 'ollama', 'cohere', 'groq', 'mistralai', 'vertexai'].some((m) => env.has(m) || [...aliasMap.values()].some((v) => v === m || v.startsWith(`${m}.`) || v.startsWith(`google.generativeai`) && m === 'genai'))
+    if (!sdk) return false
+    if (!/^(?:create|generate_content|generate|invoke|ainvoke|predict|complete|chat|run|stream)$/.test(last)) return false
+    return /(chat|completions|messages|responses|models|llm|client|model|chain|agent|anthropic|openai|genai)/i.test(full)
+  }
+  /** resolves rom .x import y / rom ..pkg import z against opts.moduleName */
+  const resolveModuleSpec = (spec: string): string => {
+    const lead = /^\.+/.exec(spec)?.[0].length ?? 0
+    if (lead === 0) return spec
+    const rest = spec.slice(lead)
+    const parts = (opts.moduleName ?? '').split('.').filter(Boolean)
+    const pkg = opts.isPackageInit ? parts : parts.slice(0, -1)
+    const base = pkg.slice(0, Math.max(0, pkg.length - (lead - 1)))
+    return [...base, ...(rest ? [rest] : [])].join('.')
+  }
+  const parsedFrom = new Map<string, string>()
+  const canonicalCallName = (full: string): string => {
+    if (!full) return full
+    const i = full.indexOf('.')
+    const head = i < 0 ? full : full.slice(0, i)
+    const a = aliasMap.get(head)
+    return a ? a + (i < 0 ? '' : full.slice(i)) : full
+  }
 
   function evalNode(n: Node, env: Env, line: number, onSink: SinkSink, ctx: Ctx, evidence: string): Val {
     const ev = (x: Node) => evalNode(x, env, line, onSink, ctx, evidence)
@@ -1126,17 +1226,17 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
           // fold literal + parts (order-insensitive approximation is unsafe; only fold when no literal text)
           if (n.lit.every((l) => l === '') && parts.length === 1) return { ...u, known: true, c: String(parts[0].c), note: 'CONSTANT' }
         }
-        return u.taint ? u : { taint: null, known: u.known, note: 'CONSTANT_FSTRING' }
+        return u.taint ? u : { taint: null, known: u.known && !u.weak, note: 'CONSTANT_FSTRING', weak: u.weak, flags: u.flags }
       }
       case 'attr': {
         if (ctx.staticRoutePath !== undefined && /^(?:flask\.)?request\.path$/.test(dotted(n))) return constVal(ctx.staticRoutePath, 'STATIC_ROUTE_PATH')
         const src = directSource(n)
         if (src) return { taint: { src, line, hops: [] }, known: false }
-        if (n.obj.t === 'name' && n.obj.id === 'request' && !env.has('request')) return unknownVal()
+        if (n.obj.t === 'name' && n.obj.id === 'request' && !REQUEST_SOURCE_ATTRS.has(n.name)) return unknownVal()
         const base = ev(n.obj)
         const t = taintOf(base)
         if (t) return { taint: { ...t, hops: [...t.hops] }, known: false, san: taintedLeaf(base)?.san }
-        return { taint: null, known: base.known && base.taint === null && base.c !== undefined ? false : base.known, note: base.note }
+        return { taint: null, known: base.known && base.taint === null && base.c !== undefined ? false : base.known, note: base.note, weak: unionVals([base]).weak, flags: base.flags }
       }
       case 'sub': {
         const src = directSource(n.obj)
@@ -1160,7 +1260,7 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
         }
         const t = taintOf(base)
         if (t) return { taint: { ...t, hops: [...t.hops] }, known: false, san: taintedLeaf(base)?.san }
-        return { taint: null, known: false }
+        return { taint: null, known: false, weak: unionVals([base]).weak, flags: base.flags }
       }
       case 'list':
       case 'tuple': {
@@ -1252,7 +1352,7 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
   }
 
   function evalCall(n: Extract<Node, { t: 'call' }>, env: Env, line: number, onSink: SinkSink, ctx: Ctx, evidence: string): Val {
-    const full = dotted(n.fn)
+    const full = canonicalCallName(dotted(n.fn))
     const last = n.fn.t === 'attr' ? n.fn.name : n.fn.t === 'name' ? n.fn.id : ''
     const src = directSource(n)
     const args = n.args.map((a) => evalNode(a.e, env, line, onSink, ctx, evidence))
@@ -1261,7 +1361,9 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
     const pos: Val[] = n.args.map((a, i) => (a.name || a.star ? null : args[i])).filter((v): v is Val => !!v)
     const recv: Val | null = n.fn.t === 'attr' ? evalNode(n.fn.obj, env, line, onSink, ctx, evidence) : null
     const recvName = n.fn.t === 'attr' && n.fn.obj.t === 'name' ? n.fn.obj.id : null
-    const allArgs = unionVals([...args, ...(recv ? [recv] : [])])
+    // chained call f(x)(y): the inner call must still be evaluated (sinks inside it)
+    const calleeVal: Val | null = n.fn.t === 'call' ? evalNode(n.fn, env, line, onSink, ctx, evidence) : null
+    const allArgs = unionVals([...args, ...(recv ? [recv] : []), ...(calleeVal ? [calleeVal] : [])])
 
     // ---- sinks ----
     const hit = (cwe: string, api: string, val: Val, severity: 'HIGH' | 'MEDIUM', lineRuleCovers: boolean) =>
@@ -1298,18 +1400,134 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
     if (ctx.isRoute && RESPONSE_CTOR && respBody) hit('CWE-79', full, respBody, 'MEDIUM', false)
     if (ctx.isRoute && /^(?:render_template_string|flask\.render_template_string|Markup|markupsafe\.Markup)$/.test(full) && pos[0]) hit('CWE-79', full, pos[0], 'MEDIUM', /render_template_string/.test(full))
 
+    // ---- TP228 additional vulnerability families (sinks + deterministic misuse rules) ----
+    {
+      const kwFalse = (k: string) => kw.has(k) && kw.get(k)!.c !== undefined && !truthy(kw.get(k)!.c as Const)
+      // redirect (CWE-601)
+      if (/^(?:flask\.redirect|redirect|werkzeug\.utils\.redirect|django\.shortcuts\.redirect|django\.http\.HttpResponseRedirect|HttpResponseRedirect|bottle\.redirect|fastapi\.responses\.RedirectResponse|starlette\.responses\.RedirectResponse|RedirectResponse)$/.test(full) && pos[0]) hit('CWE-601', full, pos[0], 'MEDIUM', false)
+      // SSRF (CWE-918) and certificate validation (CWE-295)
+      if (/^(?:requests|httpx)\.(?:get|post|put|delete|head|patch|options)$/.test(full) && pos[0]) hit('CWE-918', full, pos[0], 'HIGH', false)
+      if (/^(?:requests|httpx)\.request$/.test(full) && pos[1]) hit('CWE-918', full, pos[1], 'HIGH', false)
+      if (/^(?:urllib\.request\.(?:urlopen|Request)|urllib\.urlopen|urllib2\.urlopen)$/.test(full) && pos[0]) hit('CWE-918', full, pos[0], 'HIGH', false)
+      if (/^(?:requests|httpx)\.(?:get|post|put|delete|head|patch|options|request)$/.test(full) && kwFalse('verify')) {
+        emitPattern(ctx, 'CWE-295', line, full, 'MEDIUM', 'TLS certificate verification explicitly disabled (verify=False): the client will accept any certificate.', evidence)
+      }
+      if (/^ssl\._create_unverified_context$/.test(full) || (last === 'check_hostname' && false)) emitPattern(ctx, 'CWE-295', line, full, 'MEDIUM', 'ssl._create_unverified_context() disables certificate and hostname verification.', evidence)
+      // XPath (CWE-643) / LDAP (CWE-90)
+      if (/^(?:lxml\.etree\.XPath|etree\.XPath|elementpath\.Selector)$/.test(full) && pos[0]) hit('CWE-643', full, pos[0], 'HIGH', false)
+      if (/^elementpath\.(?:select|iter_select)$/.test(full) && pos[1]) hit('CWE-643', full, pos[1], 'HIGH', false)
+      if (n.fn.t === 'attr' && last === 'xpath' && pos[0]) hit('CWE-643', `${full || '.xpath'}`, pos[0], 'HIGH', false)
+      if (n.fn.t === 'attr' && last === 'search' && pos.length >= 2 && env.has('ldap3')) hit('CWE-90', full || last, pos[1], 'HIGH', false)
+      if (n.fn.t === 'attr' && /^(?:search_s|search_st|search_ext|search_ext_s)$/.test(last) && pos.length >= 3 && env.has('ldap')) hit('CWE-90', full || last, pos[2], 'HIGH', false)
+      // XML external entities (CWE-611): only when the parser was explicitly configured to resolve external entities
+      if (/^(?:xml\.dom\.minidom\.(?:parseString|parse)|xml\.dom\.pulldom\.(?:parseString|parse)|xml\.sax\.(?:parseString|parse)|lxml\.etree\.(?:fromstring|XML|parse)|etree\.(?:fromstring|XML|parse))$/.test(full) && pos[0]) {
+        const parserVal = kw.get('parser') ?? pos[1]
+        if (parserVal?.flags?.includes('XML_EXTERNAL_ENTITIES')) hit('CWE-611', full, pos[0], 'HIGH', false)
+      }
+      if (recv && n.fn.t === 'attr' && /^(?:parse|parseString|feed)$/.test(last) && recv.flags?.includes('XML_EXTERNAL_ENTITIES') && pos[0]) hit('CWE-611', full || last, pos[0], 'HIGH', false)
+      // weak hashes (CWE-328) and broken ciphers (CWE-327)
+      const WEAK_HASHES = new Set(['md5', 'md4', 'md2', 'sha1', 'sha', 'ripemd', 'ripemd128'])
+      if (/^hashlib\.(?:md5|sha1|md4|md2)$/.test(full) && !(kw.has('usedforsecurity') && kw.get('usedforsecurity')!.c === false)) {
+        emitPattern(ctx, 'CWE-328', line, full, 'MEDIUM', `${full}() uses a collision-broken hash; do not use it for integrity, signatures or password storage (use SHA-256+/bcrypt/argon2).`, evidence)
+      }
+      if (full === 'hashlib.new' && pos[0]) {
+        const algs = [...(pos[0].c !== undefined ? [pos[0].c] : []), ...(pos[0].calts ?? [])].filter((c): c is string => typeof c === 'string').map((s) => s.toLowerCase())
+        if (algs.length && algs.every((a) => WEAK_HASHES.has(a)) && !(kw.has('usedforsecurity') && kw.get('usedforsecurity')!.c === false)) {
+          emitPattern(ctx, 'CWE-328', line, full, 'MEDIUM', `hashlib.new(${JSON.stringify(algs[0])}) selects a collision-broken hash algorithm.`, evidence)
+        }
+      }
+      if (/^(?:Crypto|Cryptodome)\.Hash\.(?:MD5|SHA1|MD4|MD2)\.new$/.test(full) || /^(?:MD5|SHA1)\.new$/.test(full)) {
+        emitPattern(ctx, 'CWE-328', line, full, 'MEDIUM', `${full}() uses a collision-broken hash.`, evidence)
+      }
+      if (/^(?:(?:Crypto|Cryptodome)\.Cipher\.)?(?:DES|DES3|ARC4|ARC2|Blowfish)\.new$/.test(full) || /(^|\.)algorithms\.(?:ARC4|TripleDES|Blowfish|IDEA|CAST5|SEED)$/.test(full)) {
+        emitPattern(ctx, 'CWE-327', line, full, 'MEDIUM', `${full} is a broken/legacy block or stream cipher.`, evidence)
+      }
+      if ((last === 'new' && n.args.some((a) => /MODE_ECB$/.test(dotted(a.e)))) || /(^|\.)modes\.ECB$/.test(full)) {
+        emitPattern(ctx, 'CWE-327', line, full || last, 'MEDIUM', 'ECB mode leaks plaintext structure and must not be used for data encryption.', evidence)
+      }
+      // cookies: Secure / HttpOnly (CWE-614 / CWE-1004) and weak-PRNG values (CWE-330)
+      if (n.fn.t === 'attr' && last === 'set_cookie') {
+        const sec = kw.get('secure')
+        const ho = kw.get('httponly')
+        if (!sec || (sec.c !== undefined && !truthy(sec.c))) emitPattern(ctx, 'CWE-614', line, 'set_cookie', 'MEDIUM', 'Cookie set without the Secure attribute (secure missing or False): it can be sent over plaintext HTTP.', evidence)
+        if (!ho || (ho.c !== undefined && !truthy(ho.c))) emitPattern(ctx, 'CWE-1004', line, 'set_cookie', 'LOW', 'Cookie set without HttpOnly: it is readable by client-side script.', evidence)
+        const cv = pos[1] ?? kw.get('value')
+        if (cv && unionVals([cv]).weak) emitPattern(ctx, 'CWE-330', line, 'set_cookie', 'MEDIUM', `Cookie value derived from a non-cryptographic PRNG (${unionVals([cv]).weak!.api}); use the secrets module.`, evidence)
+      }
+      // authentication / signing (CWE-347), debug (CWE-489), temp files (CWE-377)
+      if (/^(?:jwt\.decode|jose\.jwt\.decode)$/.test(full)) {
+        const opts = kw.get('options')
+        const vs = opts?.kv?.get('verify_signature')
+        if (kwFalse('verify') || (vs && vs.c !== undefined && !truthy(vs.c))) emitPattern(ctx, 'CWE-347', line, full, 'HIGH', 'JWT decoded with signature verification disabled: tokens are accepted without authentication.', evidence)
+        const algs = kw.get('algorithms')
+        if (algs?.list?.some((e) => typeof e.c === 'string' && e.c.toLowerCase() === 'none')) emitPattern(ctx, 'CWE-347', line, full, 'HIGH', "JWT algorithm 'none' accepted.", evidence)
+      }
+      if (n.fn.t === 'attr' && last === 'run' && kw.has('debug') && kw.get('debug')!.c === true && /(^|\.)(app|application|flask_app|server)$/.test(dotted(n.fn.obj))) {
+        emitPattern(ctx, 'CWE-489', line, full || 'app.run', 'MEDIUM', 'Application started with debug=True (interactive debugger / verbose errors in production).', evidence)
+      }
+      if (full === 'tempfile.mktemp') emitPattern(ctx, 'CWE-377', line, full, 'MEDIUM', 'tempfile.mktemp() is race-prone (name returned before the file exists); use mkstemp/NamedTemporaryFile.', evidence)
+
+      // ---- authorization / API security / concurrency / AI security ----
+      const taintedSources = (vals: Val[]) => {
+        const u = unionVals(vals)
+        return taintOf(u) && !taintOf(u)!.src.startsWith('PARAM:') ? u : null
+      }
+      // IDOR (CWE-639): object looked up by an attacker-supplied key in a handler with no ownership/identity reference
+      if (ctx.isRoute && !ctx.routeOwnershipHint && n.fn.t === 'attr' && /^(?:get|get_or_404|first_or_404|find_one|find_by_id|filter_by|get_object_or_404|retrieve)$/.test(last) && /(?:query|objects|collection|Model|repository|repo)\b/i.test(dotted(n.fn.obj) || evidence)) {
+        const keyVal = taintedSources([...pos, ...kw.values()])
+        if (keyVal) hit('CWE-639', full || last, keyVal, 'MEDIUM', false)
+      }
+      // mass assignment (CWE-915): attacker-controlled mapping expanded into a model constructor / bulk update
+      if (n.args.some((a) => a.star === 2) && (/^[A-Z]/.test(last) || /^(?:update|create|insert_one|update_one|from_dict|bulk_create)$/.test(last))) {
+        const sv = taintedSources(n.args.map((a, i) => (a.star === 2 ? args[i] : null)).filter((v): v is Val => !!v))
+        if (sv) hit('CWE-915', full || last, sv, 'MEDIUM', false)
+      }
+      // CORS (CWE-942)
+      if (/(^|\.)CORS$/.test(full) || (last === 'add_middleware' && n.args.some((a) => /CORSMiddleware$/.test(dotted(a.e))))) {
+        const orig = kw.get('origins') ?? kw.get('allow_origins') ?? kw.get('origin')
+        const creds = kw.get('supports_credentials') ?? kw.get('allow_credentials')
+        const wildcard = orig && (orig.c === '*' || orig.list?.some((e) => e.c === '*'))
+        if (wildcard && creds?.c === true) emitPattern(ctx, 'CWE-942', line, full || last, 'HIGH', "CORS allows every origin ('*') together with credentials: any website can make authenticated cross-origin requests.", evidence)
+        else if (wildcard) emitPattern(ctx, 'CWE-942', line, full || last, 'LOW', "CORS allows every origin ('*') (credentials not enabled).", evidence)
+      }
+      // TOCTOU (CWE-367): check-then-use on the same path variable without a lock / atomic open
+      if (/^os\.(?:path\.(?:exists|isfile|isdir|islink|lexists)|access)$/.test(full) && n.args[0]) {
+        const cv = rootName(n.args[0].e)
+        if (cv) ctx.toctou?.add(cv)
+      }
+      if (FILE_SINK_FULL.has(full) && n.args[0]) {
+        const uv = rootName(n.args[0].e)
+        if (uv && ctx.toctou?.has(uv)) emitPattern(ctx, 'CWE-367', line, full, 'MEDIUM', `File path variable '${uv}' is checked (exists/isfile/access) and later used by ${full} without an atomic operation or lock: the file can change between check and use.`, evidence)
+      }
+      // AI security (CWE-1427): attacker data in the SYSTEM prompt of an LLM call
+      if (isLlmCall(full, last, env)) {
+        const sysV = kw.get('system') ?? kw.get('system_instruction')
+        if (sysV && taintedSources([sysV])) hit('CWE-1427', full || last, sysV, 'MEDIUM', false)
+        for (const m of kw.get('messages')?.list ?? []) {
+          const role = m.kv?.get('role')
+          const content = m.kv?.get('content')
+          if (role?.c === 'system' && content && taintedSources([content])) hit('CWE-1427', full || last, content, 'MEDIUM', false)
+        }
+      }
+    }
+
     // ---- interprocedural call into a summarised function ----
     const fnName = full.startsWith('self.') ? full.slice(5) : full
-    const sum = summaries.get(fnName)
-    if (sum && !fnName.includes('.')) {
+    const localSum = summaries.get(fnName)
+    const extSum = !localSum ? opts.externals?.get(fnName) : undefined
+    const sum = localSum ?? extSum
+    if (sum && (extSum || !fnName.includes('.'))) {
       for (const s of sum.sinks) {
         const a = pos[s.paramIndex]
         if (a) {
           const t = taintOf(a)
           if (t) {
-            const fullT: Val = { ...a, taint: { ...t, hops: [...t.hops, `CALL:${fnName}@L${line}`, ...s.innerHops] } }
-            if (ctx.summary && t.src.startsWith('PARAM:')) onSink({ ...s.hit, val: fullT }, s.line, s.evidence)
-            else if (ctx.record) onSink({ ...s.hit, val: fullT, lineRuleCovers: false }, s.line, s.evidence)
+            const innerHops = extSum ? [`XFILE:${sum.file}:L${s.line}`, ...s.innerHops] : s.innerHops
+            const fullT: Val = { ...a, taint: { ...t, hops: [...t.hops, `CALL:${fnName}@L${line}`, ...innerHops] } }
+            const atLine = extSum ? line : s.line
+            const atEvidence = extSum ? evidence : s.evidence
+            if (ctx.summary && t.src.startsWith('PARAM:')) onSink({ ...s.hit, val: fullT }, atLine, atEvidence)
+            else if (ctx.record) onSink({ ...s.hit, val: fullT, lineRuleCovers: false }, atLine, atEvidence)
           }
         }
       }
@@ -1329,6 +1547,10 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
 
     // ---- value semantics ----
     if (src && !recv) return { taint: { src, line, hops: [] }, known: false }
+    // AI security: a model response is untrusted data (insecure output handling) - taint it so it is tracked into sinks
+    if (isLlmCall(full, last, env)) return { taint: { src: 'LLM output (untrusted model response)', line, hops: [] }, known: false }
+    if (/^random\.(?:random|randint|randrange|choice|choices|getrandbits|uniform|normalvariate|gauss|sample|shuffle|betavariate|expovariate|randbytes|triangular|lognormvariate|vonmisesvariate|gammavariate|paretovariate|weibullvariate)$/.test(full)) return { taint: null, known: false, weak: { api: full, line } }
+    if (/^(?:lxml\.etree|etree)\.XMLParser$/.test(full) && ((kw.get('resolve_entities')?.c === true) || (kw.get('load_dtd')?.c === true))) return { taint: null, known: false, flags: ['XML_EXTERNAL_ENTITIES'] }
     if (RESPONSE_CTOR && respBody) return { ...cloneVal(respBody), note: 'RESPONSE_BODY' }
     if (n.fn.t === 'name' && NUMERIC_KILL.has(n.fn.id)) return cleanVal(`COERCION:${n.fn.id}`)
     if (n.fn.t === 'name' && n.fn.id === 'str' && pos[0]) return pos[0]
@@ -1362,6 +1584,11 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
       const tl = taintedLeaf(base)
       if (tl && tl.taint) return { taint: { ...tl.taint, hops: [...tl.taint.hops] }, known: false, san: tl.san ? new Map(tl.san) : undefined, canon: true }
       return base
+    }
+    // quote-escaping via str.replace("'", "&apos;"): neutralises quote-breaking in quoted XPath predicates (CWE-643 only)
+    if (recv && n.fn.t === 'attr' && last === 'replace' && typeof pos[0]?.c === 'string' && /^['"]$/.test(pos[0].c as string) && pos[1]?.c !== undefined && pos[1].c !== pos[0].c) {
+      const rl = taintedLeaf(recv)
+      if (rl && rl.taint) return { taint: { ...rl.taint, hops: [...rl.taint.hops] }, known: false, san: new Map([...(rl.san ?? []), ['CWE-643', `str.replace(${JSON.stringify(pos[0].c)}, ...)`]]) }
     }
     // container reads
     if (recv && (recv.list || recv.kv)) {
@@ -1397,6 +1624,11 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
           return e
         }
       }
+    }
+    if (recvName && last === 'setFeature' && n.args[0] && /feature_external_(?:ges|pes)$/.test(dotted(n.args[0].e)) && args[1]?.c === true) {
+      const curP = env.get(recvName) ?? unknownVal()
+      env.set(recvName, { ...cloneVal(curP), flags: [...new Set([...(curP.flags ?? []), 'XML_EXTERNAL_ENTITIES'])] })
+      return cleanVal('MUTATION')
     }
     // container mutations
     if (recvName && env.has(recvName) || (recvName && ['append', 'extend', 'insert', 'add', 'set', 'update', 'put', 'setdefault', 'push', 'appendleft', 'write'].includes(last))) {
@@ -1450,7 +1682,8 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
     }
     // generic transformers / unknown calls: conservative union of receiver and arguments
     const u = allArgs
-    if (u.taint) return { taint: u.taint, known: false, san: u.san }
+    if (u.taint) return { taint: u.taint, known: false, san: u.san, weak: u.weak }
+    if (u.weak) return { taint: null, known: false, weak: u.weak }
     // fold common pure string methods on constants
     if (recv && recv.c !== undefined && typeof recv.c === 'string' && pos.every((p) => p.c !== undefined)) {
       const s = recv.c
@@ -1468,11 +1701,15 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
   // ---- guard analysis (validators recognised by predicate SHAPE) ----
   const ALL_CWES = ['CWE-89', 'CWE-78', 'CWE-94', 'CWE-502', 'CWE-22', 'CWE-79']
   type Fact = { label: string; cwes: string[] }
+  const setFact = (out: Map<string, Fact>, v: string, f: Fact) => {
+    const e = out.get(v)
+    out.set(v, e ? { label: `${e.label} & ${f.label}`, cwes: [...new Set([...e.cwes, ...f.cwes])] } : f)
+  }
   function validatedWhen(node: Node, truth: boolean, out: Map<string, Fact>, env: Env) {
     if (node.t === 'bool' || node.t === 'un') {
       const acc = { s: new Map<string, string>(), e: new Map<string, string>(), i: new Map<string, string>() }
       plainLiteralGuards(node, truth, acc)
-      for (const [v, q] of acc.s) if (acc.e.get(v) === q && acc.i.get(v) === q) out.set(v, { label: `plain-quoted-literal check on ${v}`, cwes: ['CWE-94'] })
+      for (const [v, q] of acc.s) if (acc.e.get(v) === q && acc.i.get(v) === q) setFact(out, v, { label: `plain-quoted-literal check on ${v}`, cwes: ['CWE-94'] })
     }
     if (node.t === 'un' && node.op === 'not') return validatedWhen(node.e, !truth, out, env)
     if (node.t === 'bool') {
@@ -1484,7 +1721,8 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
     if (node.t === 'cmp' && node.ops.length === 1 && (node.ops[0] === 'in' || node.ops[0] === 'not in') && node.left.t === 'str') {
       const v = rootName(node.rights[0])
       const safeWhen = node.ops[0] === 'in' ? false : true
-      if (v && truth === safeWhen && node.left.v.includes('..')) out.set(v, { label: `traversal denylist ${JSON.stringify(node.left.v)} not in ${v}`, cwes: ['CWE-22'] })
+      if (v && truth === safeWhen && node.left.v.includes('..')) setFact(out, v, { label: `traversal denylist ${JSON.stringify(node.left.v)} not in ${v}`, cwes: ['CWE-22'] })
+      if (v && truth === safeWhen && /^['"]$/.test(node.left.v)) setFact(out, v, { label: `quote denylist ${JSON.stringify(node.left.v)} not in ${v}`, cwes: ['CWE-643'] })
       return
     }
     if (node.t === 'cmp' && node.ops.length === 1 && (node.ops[0] === 'not in' || node.ops[0] === '!=')) {
@@ -1496,7 +1734,7 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
       const last = node.fn.t === 'attr' ? node.fn.name : ''
       if (/^re\.(match|fullmatch|search)$/.test(f) && node.args.length >= 2) {
         const v = rootName(node.args[1].e)
-        if (v) out.set(v, { label: `${f}(...)`, cwes: ALL_CWES })
+        if (v) setFact(out, v, { label: `${f}(...)`, cwes: ALL_CWES })
       }
       // canonicalise-then-contain: p = (base / x).resolve(); if not str(p).startswith(str(base)): return  => CWE-22 safe
       if (last === 'startswith' && node.fn.t === 'attr') {
@@ -1504,21 +1742,21 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
         if (recvN.t === 'call' && dotted(recvN.fn) === 'str' && recvN.args[0]) recvN = recvN.args[0].e
         const v = rootName(recvN)
         const cur = v ? env.get(v) : undefined
-        if (v && cur && taintedLeaf(cur)?.canon) out.set(v, { label: `canonical-path containment check on ${v}`, cwes: ['CWE-22'] })
+        if (v && cur && taintedLeaf(cur)?.canon) setFact(out, v, { label: `canonical-path containment check on ${v}`, cwes: ['CWE-22'] })
       }
       if (['isdigit', 'isalnum', 'isalpha', 'isnumeric', 'isdecimal', 'isidentifier'].includes(last) && node.fn.t === 'attr') {
         const v = rootName(node.fn.obj)
-        if (v) out.set(v, { label: `${v}.${last}()`, cwes: ALL_CWES })
+        if (v) setFact(out, v, { label: `${v}.${last}()`, cwes: ALL_CWES })
       }
       if (f === 'isinstance' && node.args.length >= 2 && /\b(int|float|bool)\b/.test(dotted(node.args[1].e))) {
         const v = rootName(node.args[0].e)
-        if (v) out.set(v, { label: 'isinstance(numeric)', cwes: ALL_CWES })
+        if (v) setFact(out, v, { label: 'isinstance(numeric)', cwes: ALL_CWES })
       }
     }
     if (node.t === 'cmp' && node.ops.length === 1) {
       const v = rootName(node.left)
-      if (v && node.ops[0] === 'in' && isConstCollection(node.rights[0])) out.set(v, { label: `${v} in <allowlist>`, cwes: ALL_CWES })
-      if (v && node.ops[0] === '==' && isLiteral(node.rights[0])) out.set(v, { label: `${v} == <literal>`, cwes: ALL_CWES })
+      if (v && node.ops[0] === 'in' && isConstCollection(node.rights[0])) setFact(out, v, { label: `${v} in <allowlist>`, cwes: ALL_CWES })
+      if (v && node.ops[0] === '==' && isLiteral(node.rights[0])) setFact(out, v, { label: `${v} == <literal>`, cwes: ALL_CWES })
     }
   }
   /**
@@ -1542,7 +1780,12 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
       if (v) acc.i.set(v, node.left.v)
     }
   }
-  const applyFacts = (env: Env, facts: Map<string, Fact>) => {
+  const applyFacts = (env: Env, factsIn: Map<string, Fact>) => {
+    const facts = new Map(factsIn)
+    for (const [v, f] of factsIn) {
+      const srcName = parsedFrom.get(v)
+      if (srcName && !facts.has(srcName)) facts.set(srcName, { label: f.label + ' (via urlparse)', cwes: ['CWE-601', 'CWE-918'] })
+    }
     for (const [v, f] of facts) {
       const cur = env.get(v)
       if (!cur) continue
@@ -1601,6 +1844,24 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
     const re = new RegExp(`\\b${tok}\\s*\\(`)
     for (let i = line - 1; i < Math.min(srcLines.length, line + 30); i++) if (re.test(srcLines[i])) return i + 1
     return line
+  }
+
+  const emitPattern = (ctx: Ctx, cwe: string, logicalLine: number, api: string, severity: 'HIGH' | 'MEDIUM' | 'LOW', basis: string, evidence: string) => {
+    if (!ctx.record) return
+    const pl = physicalLine(logicalLine, api)
+    if (result.findings.some((f) => f.cwe_id === cwe && f.line_number === pl)) return
+    result.findings.push({
+      rule_id: RULE_IDS[cwe],
+      cwe_id: cwe,
+      cwe_name: CWE_NAMES[cwe],
+      severity,
+      finding_class: 'PATTERN_CANDIDATE',
+      line_number: pl,
+      evidence_line: (srcLines[pl - 1] || evidence).trim().slice(0, 140),
+      source_to_sink_trace: `Deterministic insecure-API usage in ${filePath}:${pl}: ${api}`,
+      semantic_basis: basis,
+      confidence: 'HIGH'
+    })
   }
 
   const makeSink = (ctx: Ctx): SinkSink => (hit, logicalLine, evidence) => {
@@ -1668,8 +1929,21 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
       if (c.taint) c.taint.hops.push(`L${line}:${name}`)
       return c
     }
+    const SENSITIVE_STORE_RE = /sess|cookie|token|secret|passw|pwd|nonce|otp|salt|csrf|auth|apikey|api_key|remember|credential|reset|captcha|\bsid\b|_key|key_/i
+    const weakStore = (label: string) => {
+      const w = unionVals([val]).weak
+      if (w && SENSITIVE_STORE_RE.test(label)) emitPattern(ctx, 'CWE-330', line, w.api, 'MEDIUM', `Value derived from a non-cryptographic PRNG (${w.api}) is stored in a security-sensitive target (${label.slice(0, 40)}); use the secrets module (CSPRNG).`, tgt)
+    }
     if (mName) {
       const name = mName[1]
+      weakStore(name)
+      // configuration / business-parameter rules on plain-name assignments
+      if (/^CORS_ALLOW_ALL_ORIGINS$/.test(name) && val.c === true) emitPattern(ctx, 'CWE-942', line, name, 'HIGH', 'CORS_ALLOW_ALL_ORIGINS=True lets any origin read cross-origin responses.', tgt)
+      if (/^DEBUG$/.test(name) && val.c === true && /settings|config/i.test(filePath)) emitPattern(ctx, 'CWE-489', line, name, 'MEDIUM', 'DEBUG=True in a settings/config module (verbose errors, debug toolbars) must not reach production.', tgt)
+      if (/^(?:SECRET_KEY|JWT_SECRET|JWT_SECRET_KEY|SESSION_SECRET)$/.test(name) && typeof val.c === 'string' && val.c.length > 0 && val.note === 'CONSTANT') emitPattern(ctx, 'CWE-798', line, name, 'HIGH', `${name} is a hard-coded string literal: anyone with the source can forge sessions/tokens (load it from the environment or a secret store).`, tgt.replace(/=.*/, '= [REDACTED]'))
+      if (/^(?:price|amount|total|discount|unit_?price|cost|balance|credit|fee)$/i.test(name) && val.taint && val.taint.hops.length === 0 && !val.taint.src.startsWith('PARAM:')) {
+        emitPattern(ctx, 'CWE-472', line, name, 'MEDIUM', `Monetary/business parameter '${name}' is taken directly from the request (${val.taint.src}) with no server-side lookup or validation: clients can tamper with assumed-immutable values.`, tgt)
+      }
       if (augment) {
         const cur = st.env.get(name)
         const merged = unionVals([cur ?? unknownVal(), val])
@@ -1680,11 +1954,32 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
       } else st.env.set(name, withHop(val, name))
       return
     }
-    const mSub = /^([A-Za-z_]\w*)\s*\[([\s\S]+)\]$/.exec(tgt)
+    const mSub = /^([A-Za-z_][\w.]*)\s*\[([\s\S]+)\]$/.exec(tgt)
     if (mSub) {
-      const name = mSub[1]
-      const cur = st.env.get(name) ?? { taint: null, known: false }
+      const baseDotted = mSub[1]
+      const name = baseDotted.split('.')[0]
       const key = evalText(mSub[2], st, line, ctx)
+      if (/(^|\.)session$/.test(baseDotted)) {
+        makeSink(ctx)({ cwe: 'CWE-501', rule: RULE_IDS['CWE-501'], cweName: CWE_NAMES['CWE-501'], severity: 'MEDIUM', api: 'session[...]', val: unionVals([key, val]), lineRuleCovers: false }, line, tgt)
+      }
+      weakStore(baseDotted + (typeof key.c === 'string' ? `[${key.c}]` : ''))
+      if (/(^|\.)config$/.test(baseDotted) && typeof key.c === 'string') {
+        if (key.c === 'WTF_CSRF_ENABLED' && val.c === false) emitPattern(ctx, 'CWE-352', line, 'config', 'MEDIUM', 'CSRF protection is globally disabled (WTF_CSRF_ENABLED=False).', tgt)
+        if (key.c === 'SESSION_COOKIE_SECURE' && val.c === false) emitPattern(ctx, 'CWE-614', line, 'config', 'MEDIUM', 'SESSION_COOKIE_SECURE=False: the session cookie is sent over plaintext HTTP.', tgt)
+        if (key.c === 'SESSION_COOKIE_HTTPONLY' && val.c === false) emitPattern(ctx, 'CWE-1004', line, 'config', 'LOW', 'SESSION_COOKIE_HTTPONLY=False: the session cookie is readable by script.', tgt)
+        if (/^(?:SECRET_KEY|JWT_SECRET_KEY)$/.test(key.c) && typeof val.c === 'string' && val.c.length > 0 && val.note === 'CONSTANT') emitPattern(ctx, 'CWE-798', line, 'config', 'HIGH', `${key.c} is a hard-coded string literal: sessions/tokens can be forged by anyone with the source.`, tgt.replace(/=.*/, '= [REDACTED]'))
+        if (key.c === 'DEBUG' && val.c === true) emitPattern(ctx, 'CWE-489', line, 'config', 'MEDIUM', 'DEBUG=True configured in application config.', tgt)
+      }
+      if (/(^|\.)headers$/.test(baseDotted) && typeof key.c === 'string' && /^access-control-allow-origin$/i.test(key.c) && taintOf(val)) {
+        makeSink(ctx)({ cwe: 'CWE-942', rule: RULE_IDS['CWE-942'], cweName: CWE_NAMES['CWE-942'], severity: 'MEDIUM', api: 'Access-Control-Allow-Origin', val, lineRuleCovers: false }, line, tgt)
+      }
+      if (baseDotted.includes('.')) {
+        const rootCur = st.env.get(name)
+        const uu = unionVals([rootCur ?? unknownVal(), val])
+        if (rootCur && uu.taint) st.env.set(name, { ...rootCur, taint: { ...uu.taint, hops: [...uu.taint.hops, `L${line}:${name}`] }, known: false })
+        return
+      }
+      const cur = st.env.get(name) ?? { taint: null, known: false }
       if (cur.list && typeof key.c === 'number') {
         const k = key.c < 0 ? cur.list.length + key.c : key.c
         if (k >= 0 && k < cur.list.length) cur.list[k] = withHop(val, name)
@@ -1701,6 +1996,9 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
     }
     const mAttr = /^([A-Za-z_]\w*)\s*\.\s*[\w.]+$/.exec(tgt)
     if (mAttr) {
+      const attrName = tgt.slice(tgt.lastIndexOf('.') + 1)
+      if (attrName === 'secret_key' && typeof val.c === 'string' && val.c.length > 0 && val.note === 'CONSTANT') emitPattern(ctx, 'CWE-798', line, attrName, 'HIGH', 'app.secret_key is a hard-coded string literal: sessions can be forged by anyone with the source.', tgt.replace(/=.*/, '= [REDACTED]'))
+      if (attrName === 'debug' && val.c === true && /(^|\.)(app|application)\./.test(tgt)) emitPattern(ctx, 'CWE-489', line, attrName, 'MEDIUM', 'app.debug=True enables the interactive debugger.', tgt)
       const cur = st.env.get(mAttr[1]) ?? { taint: null, known: false }
       const u = unionVals([cur, val])
       if (u.taint) st.env.set(mAttr[1], { ...cur, taint: { ...u.taint, hops: [...u.taint.hops, `L${line}:${mAttr[1]}`] }, known: false })
@@ -1895,14 +2193,18 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
     if (imp) {
       for (const part of splitTopLevel(imp[1])) {
         const m = /^\s*([\w.]+)(?:\s+as\s+(\w+))?\s*$/.exec(part)
-        if (m) st.env.set(m[2] || m[1].split('.')[0], { taint: null, known: true, note: 'MODULE' })
+        if (m) {
+          st.env.set(m[2] || m[1].split('.')[0], { taint: null, known: true, note: 'MODULE' })
+          if (m[2]) aliasMap.set(m[2], m[1])
+        }
       }
       return st
     }
-    const fimp = /^from\s+[\w.]+\s+import\s+([\s\S]+)$/.exec(text)
+    const fimp = /^from\s+(\.*[\w.]*)\s+import\s+([\s\S]+)$/.exec(text)
     if (fimp) {
-      for (const part of splitTopLevel(fimp[1].replace(/[()]/g, ''))) {
+      for (const part of splitTopLevel(fimp[2].replace(/[()]/g, ''))) {
         const m = /^\s*(\w+)(?:\s+as\s+(\w+))?\s*$/.exec(part)
+        if (m) aliasMap.set(m[2] || m[1], `${resolveModuleSpec(fimp[1])}.${m[1]}`)
         if (m && m[1] !== 'request') st.env.set(m[2] || m[1], { taint: null, known: true, note: 'IMPORTED_SYMBOL' })
       }
       return st
@@ -1959,6 +2261,13 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
       const v = evalText(asg.value, st, line, ctx)
       for (const t of asg.targets) assignTarget(t, v, st, line, ctx, false)
       if (asg.targets.length === 1 && /^[A-Za-z_]\w*$/.test(asg.targets[0])) {
+        const pn = parse(asg.value)
+        if (pn && pn.t === 'call' && /(^|\.)(?:urlparse|urlsplit)$/.test(dotted(pn.fn)) && pn.args[0]) {
+          const srcName = rootName(pn.args[0].e)
+          if (srcName) parsedFrom.set(asg.targets[0], srcName)
+        }
+      }
+      if (asg.targets.length === 1 && /^[A-Za-z_]\w*$/.test(asg.targets[0])) {
         const nm = asg.targets[0]
         const node = parse(asg.value)
         if (node && (node.t === 'list' || node.t === 'tuple' || node.t === 'set') && node.elts.every(isLiteral)) allowlistNames.add(nm)
@@ -1973,6 +2282,34 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
 
   // ---- analysis passes ----
   const baseCtx = (isRoute: boolean, record: boolean): Ctx => ({ record, isRoute })
+
+  const collectText = (nodes: Stmt[]): string => nodes.map((s) => `${s.text}\n${collectText(s.children)}`).join('')
+
+  /**
+   * Route-level policy checks (authentication, CSRF, authorization context). These are structural/heuristic and are
+   * reported as PATTERN_CANDIDATE with the exact evidence they rest on; application-wide middleware is NOT analyzed.
+   */
+  const routePolicyChecks = (f: FnDef) => {
+    if (!f.isRoute) return
+    const text = collectText(f.body)
+    const decos = f.decorators.join(' ')
+    const ctx: Ctx = { record: true, isRoute: true }
+    const hasAuthDeco = /login_required|jwt_required|auth_required|requires_auth|permission_required|token_required|roles?_required|admin_required|authenticated|require_login|login_manager|@(?:\w+\.)?(?:auth|login)\b|Depends\(\s*(?:get_current_user|auth|verify)/i.test(decos)
+    const hasAuthBody = /current_user|request\.user\b|g\.user\b|verify_jwt|jwt\.decode|decode_token|abort\(\s*40[13]\b|Unauthorized|Forbidden|check_auth|authenticate\(|is_authenticated|has_permission|session\[['"](?:user|uid|user_id|logged)/i.test(text)
+    const globalAuth = /before_request|before_app_request|authentication_classes|AuthMiddleware|add_middleware|@app\.middleware/.test(content)
+    const routePath = (/\.(?:route|get|post|put|delete|patch)\s*\(\s*['"]([^'"]*)['"]/.exec(decos) || [])[1] || ''
+    const methodsTxt = (/methods\s*=\s*\[([^\]]*)\]/.exec(decos) || [])[1] || (/\.(post|put|delete|patch)\s*\(/i.exec(decos) || [])[1] || ''
+    const mutatingMethod = /POST|PUT|DELETE|PATCH/i.test(methodsTxt)
+    const adminLike = /admin|internal|manage|backoffice|superuser|debug|config|export|dashboard/i.test(routePath)
+    const exempt = /login|signin|sign-in|register|signup|reset|forgot|health|ping|static|public|webhook|callback|oauth|token\b|metrics|favicon/i.test(routePath)
+    const writes = /\.commit\(|\.delete\(|os\.(?:remove|unlink|rmdir)|shutil\.rmtree|\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|DROP\s+TABLE)\b/i.test(text)
+    if (!hasAuthDeco && !hasAuthBody && !exempt && (adminLike || writes)) {
+      emitPattern(ctx, 'CWE-306', f.line, f.name, globalAuth ? 'LOW' : 'MEDIUM', `Route handler ${f.name}${routePath ? ` (${routePath})` : ''} performs a ${adminLike ? 'privileged/administrative' : 'state-changing'} operation but no authentication decorator or in-handler authentication check was found${globalAuth ? ' (an application-wide before_request/middleware exists and was NOT analyzed)' : ''}.`, f.name)
+    }
+    if (/csrf_exempt|csrf\.exempt/.test(decos) && (mutatingMethod || writes)) {
+      emitPattern(ctx, 'CWE-352', f.line, f.name, 'MEDIUM', `State-changing route ${f.name} is explicitly exempted from CSRF protection (csrf_exempt).`, f.name)
+    }
+  }
 
   // Module-level definitions (constants, allowlists, imports) are visible inside functions as globals.
   allowlistNames = new Set()
@@ -1995,10 +2332,19 @@ export function analyzePythonDataflow(filePath: string, content: string): Datafl
   execBlock(tree, { env: new Map(), terminated: false }, baseCtx(false, true))
   for (const f of fnDefs) {
     const env: Env = freshEnv()
-    f.params.forEach((p) => env.set(p, unknownVal()))
+    const isLlmTool = f.decorators.some((d) => /@(?:\w+\.)?(?:tool|function_tool|mcp_tool)\b|\.tool\s*\(/.test(d))
+    f.params.forEach((p) => env.set(p, isLlmTool ? { taint: { src: 'LLM tool argument (model-controlled)', line: f.line, hops: [] }, known: false } : p === 'request' ? { taint: { src: 'request(object)', line: f.line, hops: [] }, known: false } : unknownVal()))
     allowlistNames = new Set(moduleAllowlists)
-    execBlock(f.body, { env, terminated: false }, { ...baseCtx(f.isRoute, true), staticRoutePath: f.staticRoutePath })
+    routePolicyChecks(f)
+    const bodyText = collectText(f.body)
+    execBlock(f.body, { env, terminated: false }, {
+      ...baseCtx(f.isRoute, true),
+      staticRoutePath: f.staticRoutePath,
+      routeOwnershipHint: /current_user|request\.user\b|g\.user\b|user_id|owner|session\[|\.user\b|abort\(\s*40[13]\b/.test(bodyText),
+      toctou: new Set<string>()
+    })
   }
+  result.exportedSummaries = summaries
   return result
 }
 
@@ -2070,4 +2416,114 @@ function splitAssignment(text: string): { targets: string[]; value: string } | n
   const value = text.slice(start).trim()
   if (!value || targets.some((t) => !t || /\s(?:in|and|or|not)\s/.test(t))) return null
   return { targets, value }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Cross-file (whole-project) Python taint analysis (TP228-P1-06)
+// ---------------------------------------------------------------------------------------------------------
+export interface PythonProjectFile {
+  path: string
+  content: string
+}
+
+export interface CrossFileAnalysis {
+  /** per-file findings whose proof crosses a module boundary (trace contains XFILE hops) */
+  findings: Map<string, DataflowFinding[]>
+  pythonFilesConsidered: number
+  participants: number
+  rounds: number
+  exportedFunctions: number
+  skippedReason: string | null
+}
+
+function moduleMeta(p: string): { primary: string; names: string[]; isInit: boolean } {
+  let rel = p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\.py$/i, '')
+  const isInit = /(^|\/)__init__$/.test(rel)
+  if (isInit) rel = rel.replace(/\/?__init__$/, '')
+  const segs = rel.split('/').filter(Boolean)
+  const names: string[] = []
+  for (let i = 0; i < segs.length; i++) names.push(segs.slice(i).join('.'))
+  return { primary: segs.join('.'), names, isInit }
+}
+
+/**
+ * Runs the Python abstract interpreter over a whole project: function summaries of every module are exported and made
+ * visible to every importer (absolute and relative imports, aliases), iterated so call chains of depth > 1 resolve.
+ * Only findings whose proof crosses a file boundary are returned (single-file findings come from per-file analysis).
+ *
+ * Honest limits: top-level functions only (no class-method dispatch), no dynamic imports/getattr, no framework
+ * dependency injection, summaries are context-insensitive.
+ */
+export function analyzePythonProject(files: PythonProjectFile[], options: { rounds?: number; maxParticipants?: number } = {}): CrossFileAnalysis {
+  const py = files.filter((f) => /\.py$/i.test(f.path))
+  const out: CrossFileAnalysis = { findings: new Map(), pythonFilesConsidered: py.length, participants: 0, rounds: 0, exportedFunctions: 0, skippedReason: null }
+  if (py.length < 2) {
+    out.skippedReason = 'FEWER_THAN_TWO_PYTHON_FILES'
+    return out
+  }
+  const meta = new Map(py.map((f) => [f.path, moduleMeta(f.path)]))
+  const nameCount = new Map<string, number>()
+  for (const m of meta.values()) for (const nm of new Set(m.names)) nameCount.set(nm, (nameCount.get(nm) ?? 0) + 1)
+  const projectNames = new Set([...nameCount.entries()].filter(([, c]) => c === 1).map(([n]) => n))
+
+  // participants: files that import a project module, or are imported by one
+  const importRe = /^\s*(?:from\s+(\.*[\w.]*)\s+import\s+([\w, ()*]+)|import\s+([\w., ]+))/gm
+  const importedModules = new Set<string>()
+  const importers = new Set<string>()
+  for (const f of py) {
+    const m = meta.get(f.path)!
+    importRe.lastIndex = 0
+    let mm: RegExpExecArray | null
+    while ((mm = importRe.exec(f.content)) !== null) {
+      const specs: string[] = []
+      if (mm[1] !== undefined) {
+        const lead = /^\.+/.exec(mm[1])?.[0].length ?? 0
+        const rest = mm[1].slice(lead)
+        let resolved = rest
+        if (lead > 0) {
+          const parts = m.primary.split('.').filter(Boolean)
+          const pkg = m.isInit ? parts : parts.slice(0, -1)
+          resolved = [...pkg.slice(0, Math.max(0, pkg.length - (lead - 1))), ...(rest ? [rest] : [])].join('.')
+        }
+        specs.push(resolved)
+        for (const item of (mm[2] || '').split(',').map((s) => s.replace(/[()]/g, '').trim().split(/\s+as\s+/)[0])) if (item) specs.push(`${resolved}.${item}`)
+      } else if (mm[3]) {
+        for (const item of mm[3].split(',').map((s) => s.trim().split(/\s+as\s+/)[0])) if (item) specs.push(item)
+      }
+      for (const s of specs) {
+        if (projectNames.has(s)) {
+          importers.add(f.path)
+          importedModules.add(s)
+        }
+      }
+    }
+  }
+  const participants = py.filter((f) => importers.has(f.path) || meta.get(f.path)!.names.some((n) => importedModules.has(n))).slice(0, options.maxParticipants ?? 400)
+  out.participants = participants.length
+  if (participants.length < 2) {
+    out.skippedReason = 'NO_INTER_MODULE_IMPORTS_RESOLVED'
+    return out
+  }
+
+  const rounds = options.rounds ?? 3
+  let externals = new Map<string, FnSummary>()
+  let final = new Map<string, PythonAnalysisResult>()
+  for (let r = 0; r < rounds; r++) {
+    const next = new Map<string, FnSummary>()
+    final = new Map()
+    for (const f of participants) {
+      const m = meta.get(f.path)!
+      const res = analyzePythonDataflow(f.path, f.content, { moduleName: m.primary, isPackageInit: m.isInit, externals })
+      final.set(f.path, res)
+      for (const [fn, sum] of res.exportedSummaries) for (const nm of m.names) if (projectNames.has(nm)) next.set(`${nm}.${fn}`, sum)
+    }
+    externals = next
+    out.rounds = r + 1
+  }
+  out.exportedFunctions = externals.size
+  for (const [p, res] of final) {
+    const x = res.findings.filter((f) => f.source_to_sink_trace.includes('XFILE:'))
+    if (x.length) out.findings.set(p, x)
+  }
+  return out
 }

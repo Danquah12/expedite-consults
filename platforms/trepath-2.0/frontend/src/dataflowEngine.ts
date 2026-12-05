@@ -33,7 +33,8 @@ export interface DataflowFinding {
   cwe_id: string
   cwe_name: string
   severity: 'HIGH' | 'MEDIUM' | 'LOW'
-  finding_class: 'DATAFLOW_TAINT_CONFIRMED' | 'INTERPROCEDURAL_TAINT_CONFIRMED'
+  finding_class: 'DATAFLOW_TAINT_CONFIRMED' | 'INTERPROCEDURAL_TAINT_CONFIRMED' | 'PATTERN_CANDIDATE'
+  confidence?: 'HIGH' | 'MEDIUM'
   line_number: number
   evidence_line: string
   source_to_sink_trace: string

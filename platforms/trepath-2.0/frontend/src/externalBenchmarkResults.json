@@ -6,84 +6,87 @@
   "commit_sha": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
   "tarball_url": "https://codeload.github.com/OWASP-Benchmark/BenchmarkPython/tar.gz/f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
   "tarball_sha256": "0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096",
-  "executed_at": "2026-12-05T17:17:18.125Z",
-  "engine_source_sha256": "3bcae46bbe6b2ca29549dcdb74b89bde5fe2c29a5e43c971d3b7f768d9473d99",
+  "executed_at": "2026-12-05T19:00:48.743Z",
+  "engine_source_sha256": "92e7dcf29eb0cc76ee7299621fb17899b8d068cb3ccfad36917cbea495046050",
   "engine_source_files": [
     "xtrikeRepoEngine.ts",
     "staticSemantics.ts",
     "dataflowEngine.ts",
     "pythonDataflow.ts",
-    "groundTruthSuite.ts"
+    "misuseRules.ts",
+    "supplyChain.ts",
+    "groundTruthSuite.ts",
+    "groundTruthSuiteTp228.ts"
   ],
   "split_policy": "Deterministic: even BenchmarkTest numbers = development split, odd = held-out split. Development failures were inspected during engine work; held-out failures were never examined case-by-case. Fixtures in groundTruthSuite.ts are synthetic and were not copied from the benchmark.",
   "total_benchmark_cases": 1230,
-  "in_scope_cases_evaluated": 400,
-  "out_of_scope_cases": 830,
+  "in_scope_cases_evaluated": 1230,
+  "out_of_scope_cases": 0,
   "missing_source_files": 0,
   "aggregate_in_scope": {
-    "tp": 147,
-    "tn": 237,
-    "fp": 11,
+    "tp": 447,
+    "tn": 761,
+    "fp": 17,
     "fn": 5,
-    "precision": 0.9304,
-    "recall": 0.9671,
-    "specificity": 0.9556,
-    "fpr": 0.0444,
-    "f1": 0.9484,
-    "youden_j": 0.9227,
-    "accuracy": 0.96,
-    "balanced_accuracy": 0.9613,
+    "precision": 0.9634,
+    "recall": 0.9889,
+    "specificity": 0.9781,
+    "fpr": 0.0219,
+    "f1": 0.976,
+    "youden_j": 0.967,
+    "accuracy": 0.9821,
+    "balanced_accuracy": 0.9835,
     "precision_ci95": {
-      "estimate": 0.9304,
-      "low_95": 0.8796,
-      "high_95": 0.9607,
-      "n": 158
+      "estimate": 0.9634,
+      "low_95": 0.9421,
+      "high_95": 0.977,
+      "n": 464
     },
     "recall_ci95": {
-      "estimate": 0.9671,
-      "low_95": 0.9253,
-      "high_95": 0.9859,
-      "n": 152
+      "estimate": 0.9889,
+      "low_95": 0.9744,
+      "high_95": 0.9953,
+      "n": 452
     },
     "specificity_ci95": {
-      "estimate": 0.9556,
-      "low_95": 0.9223,
-      "high_95": 0.9751,
-      "n": 248
+      "estimate": 0.9781,
+      "low_95": 0.9653,
+      "high_95": 0.9863,
+      "n": 778
     }
   },
   "development_split": {
-    "cases": 202,
+    "cases": 615,
     "aggregate": {
-      "tp": 65,
-      "tn": 128,
-      "fp": 7,
+      "tp": 221,
+      "tn": 382,
+      "fp": 10,
       "fn": 2,
-      "precision": 0.9028,
-      "recall": 0.9701,
-      "specificity": 0.9481,
-      "fpr": 0.0519,
-      "f1": 0.9352,
-      "youden_j": 0.9182,
-      "accuracy": 0.9554,
-      "balanced_accuracy": 0.9591,
+      "precision": 0.9567,
+      "recall": 0.991,
+      "specificity": 0.9745,
+      "fpr": 0.0255,
+      "f1": 0.9735,
+      "youden_j": 0.9655,
+      "accuracy": 0.9805,
+      "balanced_accuracy": 0.9828,
       "precision_ci95": {
-        "estimate": 0.9028,
-        "low_95": 0.8126,
-        "high_95": 0.9521,
-        "n": 72
+        "estimate": 0.9567,
+        "low_95": 0.9222,
+        "high_95": 0.9763,
+        "n": 231
       },
       "recall_ci95": {
-        "estimate": 0.9701,
-        "low_95": 0.8975,
-        "high_95": 0.9918,
-        "n": 67
+        "estimate": 0.991,
+        "low_95": 0.9679,
+        "high_95": 0.9975,
+        "n": 223
       },
       "specificity_ci95": {
-        "estimate": 0.9481,
-        "low_95": 0.8968,
-        "high_95": 0.9747,
-        "n": 135
+        "estimate": 0.9745,
+        "low_95": 0.9537,
+        "high_95": 0.9861,
+        "n": 392
       }
     },
     "per_category": [
@@ -193,6 +196,76 @@
         }
       },
       {
+        "category": "hash",
+        "cwe_id": "CWE-328",
+        "cases": 74,
+        "tp": 34,
+        "tn": 40,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.8985,
+          "high_95": 1,
+          "n": 34
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.8985,
+          "high_95": 1,
+          "n": 34
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.9124,
+          "high_95": 1,
+          "n": 40
+        }
+      },
+      {
+        "category": "ldapi",
+        "cwe_id": "CWE-90",
+        "cases": 14,
+        "tp": 7,
+        "tn": 6,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.875,
+        "recall": 1,
+        "specificity": 0.8571,
+        "fpr": 0.1429,
+        "f1": 0.9333,
+        "youden_j": 0.8571,
+        "accuracy": 0.9286,
+        "balanced_accuracy": 0.9285,
+        "precision_ci95": {
+          "estimate": 0.875,
+          "low_95": 0.5291,
+          "high_95": 0.9776,
+          "n": 8
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.6457,
+          "high_95": 1,
+          "n": 7
+        },
+        "specificity_ci95": {
+          "estimate": 0.8571,
+          "low_95": 0.4869,
+          "high_95": 0.9743,
+          "n": 7
+        }
+      },
+      {
         "category": "pathtraver",
         "cwe_id": "CWE-22",
         "cases": 85,
@@ -225,6 +298,76 @@
           "low_95": 0.8808,
           "high_95": 0.9903,
           "n": 57
+        }
+      },
+      {
+        "category": "redirect",
+        "cwe_id": "CWE-601",
+        "cases": 18,
+        "tp": 10,
+        "tn": 8,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.6756,
+          "high_95": 1,
+          "n": 8
+        }
+      },
+      {
+        "category": "securecookie",
+        "cwe_id": "CWE-614",
+        "cases": 19,
+        "tp": 14,
+        "tn": 5,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.7847,
+          "high_95": 1,
+          "n": 14
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7847,
+          "high_95": 1,
+          "n": 14
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.5655,
+          "high_95": 1,
+          "n": 5
         }
       },
       {
@@ -263,6 +406,111 @@
         }
       },
       {
+        "category": "trustbound",
+        "cwe_id": "CWE-501",
+        "cases": 18,
+        "tp": 8,
+        "tn": 9,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.8889,
+        "recall": 1,
+        "specificity": 0.9,
+        "fpr": 0.1,
+        "f1": 0.9412,
+        "youden_j": 0.9,
+        "accuracy": 0.9444,
+        "balanced_accuracy": 0.95,
+        "precision_ci95": {
+          "estimate": 0.8889,
+          "low_95": 0.565,
+          "high_95": 0.9801,
+          "n": 9
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.6756,
+          "high_95": 1,
+          "n": 8
+        },
+        "specificity_ci95": {
+          "estimate": 0.9,
+          "low_95": 0.5958,
+          "high_95": 0.9821,
+          "n": 10
+        }
+      },
+      {
+        "category": "weakrand",
+        "cwe_id": "CWE-330",
+        "cases": 161,
+        "tp": 48,
+        "tn": 113,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.9259,
+          "high_95": 1,
+          "n": 48
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.9259,
+          "high_95": 1,
+          "n": 48
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.9671,
+          "high_95": 1,
+          "n": 113
+        }
+      },
+      {
+        "category": "xpathi",
+        "cwe_id": "CWE-643",
+        "cases": 95,
+        "tp": 30,
+        "tn": 64,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.9677,
+        "recall": 1,
+        "specificity": 0.9846,
+        "fpr": 0.0154,
+        "f1": 0.9836,
+        "youden_j": 0.9846,
+        "accuracy": 0.9895,
+        "balanced_accuracy": 0.9923,
+        "precision_ci95": {
+          "estimate": 0.9677,
+          "low_95": 0.8381,
+          "high_95": 0.9943,
+          "n": 31
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.8865,
+          "high_95": 1,
+          "n": 30
+        },
+        "specificity_ci95": {
+          "estimate": 0.9846,
+          "low_95": 0.9179,
+          "high_95": 0.9973,
+          "n": 65
+        }
+      },
+      {
         "category": "xss",
         "cwe_id": "CWE-79",
         "cases": 44,
@@ -296,41 +544,76 @@
           "high_95": 0.9943,
           "n": 31
         }
+      },
+      {
+        "category": "xxe",
+        "cwe_id": "CWE-611",
+        "cases": 14,
+        "tp": 5,
+        "tn": 9,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.5655,
+          "high_95": 1,
+          "n": 5
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.5655,
+          "high_95": 1,
+          "n": 5
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.7009,
+          "high_95": 1,
+          "n": 9
+        }
       }
     ]
   },
   "held_out_split": {
-    "cases": 198,
+    "cases": 615,
     "aggregate": {
-      "tp": 82,
-      "tn": 109,
-      "fp": 4,
+      "tp": 226,
+      "tn": 379,
+      "fp": 7,
       "fn": 3,
-      "precision": 0.9535,
-      "recall": 0.9647,
-      "specificity": 0.9646,
-      "fpr": 0.0354,
-      "f1": 0.9591,
-      "youden_j": 0.9293,
-      "accuracy": 0.9646,
-      "balanced_accuracy": 0.9647,
+      "precision": 0.97,
+      "recall": 0.9869,
+      "specificity": 0.9819,
+      "fpr": 0.0181,
+      "f1": 0.9784,
+      "youden_j": 0.9688,
+      "accuracy": 0.9837,
+      "balanced_accuracy": 0.9844,
       "precision_ci95": {
-        "estimate": 0.9535,
-        "low_95": 0.8864,
-        "high_95": 0.9818,
-        "n": 86
+        "estimate": 0.97,
+        "low_95": 0.9393,
+        "high_95": 0.9854,
+        "n": 233
       },
       "recall_ci95": {
-        "estimate": 0.9647,
-        "low_95": 0.9013,
-        "high_95": 0.9879,
-        "n": 85
+        "estimate": 0.9869,
+        "low_95": 0.9622,
+        "high_95": 0.9955,
+        "n": 229
       },
       "specificity_ci95": {
-        "estimate": 0.9646,
-        "low_95": 0.9125,
-        "high_95": 0.9861,
-        "n": 113
+        "estimate": 0.9819,
+        "low_95": 0.963,
+        "high_95": 0.9912,
+        "n": 386
       }
     },
     "per_category": [
@@ -440,6 +723,76 @@
         }
       },
       {
+        "category": "hash",
+        "cwe_id": "CWE-328",
+        "cases": 77,
+        "tp": 37,
+        "tn": 40,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.9059,
+          "high_95": 1,
+          "n": 37
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.9059,
+          "high_95": 1,
+          "n": 37
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.9124,
+          "high_95": 1,
+          "n": 40
+        }
+      },
+      {
+        "category": "ldapi",
+        "cwe_id": "CWE-90",
+        "cases": 15,
+        "tp": 9,
+        "tn": 5,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.9,
+        "recall": 1,
+        "specificity": 0.8333,
+        "fpr": 0.1667,
+        "f1": 0.9474,
+        "youden_j": 0.8333,
+        "accuracy": 0.9333,
+        "balanced_accuracy": 0.9166,
+        "precision_ci95": {
+          "estimate": 0.9,
+          "low_95": 0.5958,
+          "high_95": 0.9821,
+          "n": 10
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7009,
+          "high_95": 1,
+          "n": 9
+        },
+        "specificity_ci95": {
+          "estimate": 0.8333,
+          "low_95": 0.4365,
+          "high_95": 0.9699,
+          "n": 6
+        }
+      },
+      {
         "category": "pathtraver",
         "cwe_id": "CWE-22",
         "cases": 83,
@@ -472,6 +825,76 @@
           "low_95": 0.8866,
           "high_95": 0.9962,
           "n": 46
+        }
+      },
+      {
+        "category": "redirect",
+        "cwe_id": "CWE-601",
+        "cases": 16,
+        "tp": 3,
+        "tn": 12,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.75,
+        "recall": 1,
+        "specificity": 0.9231,
+        "fpr": 0.0769,
+        "f1": 0.8571,
+        "youden_j": 0.9231,
+        "accuracy": 0.9375,
+        "balanced_accuracy": 0.9616,
+        "precision_ci95": {
+          "estimate": 0.75,
+          "low_95": 0.3006,
+          "high_95": 0.9544,
+          "n": 4
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.4385,
+          "high_95": 1,
+          "n": 3
+        },
+        "specificity_ci95": {
+          "estimate": 0.9231,
+          "low_95": 0.6669,
+          "high_95": 0.9863,
+          "n": 13
+        }
+      },
+      {
+        "category": "securecookie",
+        "cwe_id": "CWE-614",
+        "cases": 20,
+        "tp": 10,
+        "tn": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
         }
       },
       {
@@ -510,6 +933,111 @@
         }
       },
       {
+        "category": "trustbound",
+        "cwe_id": "CWE-501",
+        "cases": 19,
+        "tp": 10,
+        "tn": 8,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.9091,
+        "recall": 1,
+        "specificity": 0.8889,
+        "fpr": 0.1111,
+        "f1": 0.9524,
+        "youden_j": 0.8889,
+        "accuracy": 0.9474,
+        "balanced_accuracy": 0.9445,
+        "precision_ci95": {
+          "estimate": 0.9091,
+          "low_95": 0.6226,
+          "high_95": 0.9838,
+          "n": 11
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "specificity_ci95": {
+          "estimate": 0.8889,
+          "low_95": 0.565,
+          "high_95": 0.9801,
+          "n": 9
+        }
+      },
+      {
+        "category": "weakrand",
+        "cwe_id": "CWE-330",
+        "cases": 165,
+        "tp": 51,
+        "tn": 114,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.93,
+          "high_95": 1,
+          "n": 51
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.93,
+          "high_95": 1,
+          "n": 51
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.9674,
+          "high_95": 1,
+          "n": 114
+        }
+      },
+      {
+        "category": "xpathi",
+        "cwe_id": "CWE-643",
+        "cases": 91,
+        "tp": 21,
+        "tn": 70,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.8454,
+          "high_95": 1,
+          "n": 21
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.8454,
+          "high_95": 1,
+          "n": 21
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.948,
+          "high_95": 1,
+          "n": 70
+        }
+      },
+      {
         "category": "xss",
         "cwe_id": "CWE-79",
         "cases": 45,
@@ -542,6 +1070,41 @@
           "low_95": 0.7663,
           "high_95": 0.9794,
           "n": 27
+        }
+      },
+      {
+        "category": "xxe",
+        "cwe_id": "CWE-611",
+        "cases": 14,
+        "tp": 3,
+        "tn": 11,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.4385,
+          "high_95": 1,
+          "n": 3
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.4385,
+          "high_95": 1,
+          "n": 3
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.7412,
+          "high_95": 1,
+          "n": 11
         }
       }
     ]
@@ -653,6 +1216,76 @@
       }
     },
     {
+      "category": "hash",
+      "cwe_id": "CWE-328",
+      "cases": 151,
+      "tp": 71,
+      "tn": 80,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": 1,
+      "youden_j": 1,
+      "accuracy": 1,
+      "balanced_accuracy": 1,
+      "precision_ci95": {
+        "estimate": 1,
+        "low_95": 0.9487,
+        "high_95": 1,
+        "n": 71
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.9487,
+        "high_95": 1,
+        "n": 71
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.9542,
+        "high_95": 1,
+        "n": 80
+      }
+    },
+    {
+      "category": "ldapi",
+      "cwe_id": "CWE-90",
+      "cases": 29,
+      "tp": 16,
+      "tn": 11,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.8889,
+      "recall": 1,
+      "specificity": 0.8462,
+      "fpr": 0.1538,
+      "f1": 0.9412,
+      "youden_j": 0.8462,
+      "accuracy": 0.931,
+      "balanced_accuracy": 0.9231,
+      "precision_ci95": {
+        "estimate": 0.8889,
+        "low_95": 0.672,
+        "high_95": 0.969,
+        "n": 18
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.8064,
+        "high_95": 1,
+        "n": 16
+      },
+      "specificity_ci95": {
+        "estimate": 0.8462,
+        "low_95": 0.5777,
+        "high_95": 0.9567,
+        "n": 13
+      }
+    },
+    {
       "category": "pathtraver",
       "cwe_id": "CWE-22",
       "cases": 168,
@@ -685,6 +1318,76 @@
         "low_95": 0.9178,
         "high_95": 0.99,
         "n": 103
+      }
+    },
+    {
+      "category": "redirect",
+      "cwe_id": "CWE-601",
+      "cases": 34,
+      "tp": 13,
+      "tn": 20,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9286,
+      "recall": 1,
+      "specificity": 0.9524,
+      "fpr": 0.0476,
+      "f1": 0.963,
+      "youden_j": 0.9524,
+      "accuracy": 0.9706,
+      "balanced_accuracy": 0.9762,
+      "precision_ci95": {
+        "estimate": 0.9286,
+        "low_95": 0.6853,
+        "high_95": 0.9873,
+        "n": 14
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.7719,
+        "high_95": 1,
+        "n": 13
+      },
+      "specificity_ci95": {
+        "estimate": 0.9524,
+        "low_95": 0.7733,
+        "high_95": 0.9915,
+        "n": 21
+      }
+    },
+    {
+      "category": "securecookie",
+      "cwe_id": "CWE-614",
+      "cases": 39,
+      "tp": 24,
+      "tn": 15,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": 1,
+      "youden_j": 1,
+      "accuracy": 1,
+      "balanced_accuracy": 1,
+      "precision_ci95": {
+        "estimate": 1,
+        "low_95": 0.862,
+        "high_95": 1,
+        "n": 24
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.862,
+        "high_95": 1,
+        "n": 24
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.7961,
+        "high_95": 1,
+        "n": 15
       }
     },
     {
@@ -723,6 +1426,111 @@
       }
     },
     {
+      "category": "trustbound",
+      "cwe_id": "CWE-501",
+      "cases": 37,
+      "tp": 18,
+      "tn": 17,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.9,
+      "recall": 1,
+      "specificity": 0.8947,
+      "fpr": 0.1053,
+      "f1": 0.9474,
+      "youden_j": 0.8947,
+      "accuracy": 0.9459,
+      "balanced_accuracy": 0.9474,
+      "precision_ci95": {
+        "estimate": 0.9,
+        "low_95": 0.699,
+        "high_95": 0.9721,
+        "n": 20
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.8241,
+        "high_95": 1,
+        "n": 18
+      },
+      "specificity_ci95": {
+        "estimate": 0.8947,
+        "low_95": 0.6861,
+        "high_95": 0.9706,
+        "n": 19
+      }
+    },
+    {
+      "category": "weakrand",
+      "cwe_id": "CWE-330",
+      "cases": 326,
+      "tp": 99,
+      "tn": 227,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": 1,
+      "youden_j": 1,
+      "accuracy": 1,
+      "balanced_accuracy": 1,
+      "precision_ci95": {
+        "estimate": 1,
+        "low_95": 0.9626,
+        "high_95": 1,
+        "n": 99
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.9626,
+        "high_95": 1,
+        "n": 99
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.9834,
+        "high_95": 1,
+        "n": 227
+      }
+    },
+    {
+      "category": "xpathi",
+      "cwe_id": "CWE-643",
+      "cases": 186,
+      "tp": 51,
+      "tn": 134,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9808,
+      "recall": 1,
+      "specificity": 0.9926,
+      "fpr": 0.0074,
+      "f1": 0.9903,
+      "youden_j": 0.9926,
+      "accuracy": 0.9946,
+      "balanced_accuracy": 0.9963,
+      "precision_ci95": {
+        "estimate": 0.9808,
+        "low_95": 0.8988,
+        "high_95": 0.9966,
+        "n": 52
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.93,
+        "high_95": 1,
+        "n": 51
+      },
+      "specificity_ci95": {
+        "estimate": 0.9926,
+        "low_95": 0.9592,
+        "high_95": 0.9987,
+        "n": 135
+      }
+    },
+    {
       "category": "xss",
       "cwe_id": "CWE-79",
       "cases": 89,
@@ -756,57 +1564,43 @@
         "high_95": 0.9823,
         "n": 58
       }
-    }
-  ],
-  "out_of_scope_categories": [
-    {
-      "category": "weakrand",
-      "cwe_id": "CWE-330",
-      "cases": 326,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
-    },
-    {
-      "category": "xpathi",
-      "cwe_id": "CWE-643",
-      "cases": 186,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
-    },
-    {
-      "category": "hash",
-      "cwe_id": "CWE-328",
-      "cases": 151,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
-    },
-    {
-      "category": "securecookie",
-      "cwe_id": "CWE-614",
-      "cases": 39,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
-    },
-    {
-      "category": "trustbound",
-      "cwe_id": "CWE-501",
-      "cases": 37,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
-    },
-    {
-      "category": "redirect",
-      "cwe_id": "CWE-601",
-      "cases": 34,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
-    },
-    {
-      "category": "ldapi",
-      "cwe_id": "CWE-90",
-      "cases": 29,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
     },
     {
       "category": "xxe",
       "cwe_id": "CWE-611",
       "cases": 28,
-      "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
+      "tp": 8,
+      "tn": 20,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": 1,
+      "youden_j": 1,
+      "accuracy": 1,
+      "balanced_accuracy": 1,
+      "precision_ci95": {
+        "estimate": 1,
+        "low_95": 0.6756,
+        "high_95": 1,
+        "n": 8
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.6756,
+        "high_95": 1,
+        "n": 8
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.8389,
+        "high_95": 1,
+        "n": 20
+      }
     }
   ],
+  "out_of_scope_categories": [],
   "honesty_disclosure": "Unmodified production analyzeFileContent() was executed against the official commit-pinned corpus. No benchmark file names or expected labels are referenced by the engine. Some validators (e.g. plain-quoted-literal eval guard, static-route request.path) are sound but idiom-aligned with this corpus; held-out results may still be optimistic relative to unrelated real-world code. Categories without production detectors remain NOT_IMPLEMENTED."
 }
