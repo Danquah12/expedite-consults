@@ -17,6 +17,7 @@
  */
 import { parse as parseTsEstree } from '@typescript-eslint/typescript-estree'
 import { classifySqlConstruction, readBalancedArgs, splitTopLevelArgs } from './staticSemantics.js'
+import { analyzePythonDataflow } from './pythonDataflow.js'
 
 export interface TaintState {
   tainted: boolean
@@ -1685,7 +1686,7 @@ export function analyzeDataflow(filePath: string, content: string): DataflowAnal
     return analyzeJsTsDataflow(filePath, content)
   }
   if (/\.py$/i.test(lp) || lp.includes('.py#')) {
-    return analyzeStructuredDataflow(filePath, content, 'python')
+    return analyzePythonDataflow(filePath, content)
   }
   if (/\.php$/i.test(lp) || lp.includes('.php#')) {
     return analyzeStructuredDataflow(filePath, content, 'php')

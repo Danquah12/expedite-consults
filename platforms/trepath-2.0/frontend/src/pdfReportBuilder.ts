@@ -25,6 +25,14 @@ import {
   type DiagnosticEvent
 } from './diagnosticEvents.js'
 import {
+  CANONICAL_FINDING_SCHEMA,
+  canonicalizeFinding,
+  summarizeCanonicalInventory,
+  reconcileInventory,
+  computeAssuranceComponents,
+  type AssuranceComponent
+} from './canonicalFindings.js'
+import {
   detectDuplicateOrMisclassifiedFindings,
   validateCausalAttackPaths
 } from './activeAssuranceHelpers.js'
@@ -120,6 +128,8 @@ export interface ReleaseGateEvaluationSummary {
   failed: number
   blocking_failures: string[]
   disposition: 'READY_FOR_REVIEW' | 'LIMITED_PASSIVE_REPORT_NOT_A_PENTEST' | 'FAIL_RELEASE_BLOCKED'
+  /** Independent per-component release dispositions (TP228-P0-04). Report-consistency gates never imply detection accuracy. */
+  assurance_components?: AssuranceComponent[]
   lifecycle_status?: AssessmentLifecycleStatus
   diagnostic_events?: DiagnosticEvent[]
   gate_groups?: ReleaseGateGroupSummary[]
@@ -1821,6 +1831,30 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   releaseGate25.detail = `Disposition: ${gateSummary.disposition} | Blocking Failures: ${gateSummary.blocking_failures.length} (${gateSummary.blocking_failures.join(', ') || 'None'}).`
   gateSummary = computeGateSummary(gates)
 
+  // ---- TP228: canonical finding inventory + independent assurance components (single source of truth for all sections) ----
+  const canonicalInventoryList = (allXtrikeStaticFindings as any[]).map((w) => canonicalizeFinding(w))
+  const canonicalSummary = summarizeCanonicalInventory(canonicalInventoryList)
+  const activeLedger = (effectiveSensorLedger as any[]).filter((s) => s?.is_active_scanner)
+  const assuranceComponents: AssuranceComponent[] = computeAssuranceComponents({
+    isLimitedPassive,
+    reportConsistencyFailed: gateSummary.failed,
+    blockingFailures: gateSummary.blocking_failures.length,
+    staticFindingsTotal: canonicalSummary.total,
+    inventory: canonicalSummary,
+    evidenceIntegrityOk: allXtrikeFindingsComplete && !anyXtrikeContradiction,
+    externalBenchmark: getCapabilityMatrixSummary().external_benchmark,
+    activeEnginesExecuted: activeLedger.filter((s) => isEngineRecordVerifiedExecuted(s)).length,
+    activeEnginesRegistered: activeLedger.length,
+    hasValidExternalAttestation,
+    attestationRejected: Boolean(externalAttestation) && !hasValidExternalAttestation
+  })
+  {
+    const semDisp = assuranceComponents.find((c) => c.component === 'SAST semantic validation')?.disposition
+    const accDisp = assuranceComponents.find((c) => c.component === 'SAST detection accuracy')?.disposition
+    releaseGate25.detail += `  Component dispositions (Section 2.9C): SAST semantic validation=${semDisp}, SAST detection accuracy=${accDisp}, overall enterprise assurance=${assuranceComponents.find((c) => c.component === 'Overall enterprise assurance')?.disposition}. Passing report-consistency gates does NOT imply detection accuracy.`
+    gateSummary = computeGateSummary(gates)
+  }
+
   const diagEval = evaluateAssessmentDiagnostics({
     scanId,
     requestedTargetHint: scan?.target_url || null,
@@ -2673,8 +2707,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     const capSummaryNow = getCapabilityMatrixSummary()
     const gt = capSummaryNow.ground_truth
     const extBench = capSummaryNow.external_benchmark
-    const staticF: any[] = allXtrikeStaticFindings as any[]
-    const hasAll = staticF.every((f) => !!f.finding_class && !!f.semantic_basis)
+    // TP228-P0-03: gates must consume the SAME canonical finding inventory the report renders. The inventory wraps each
+    // finding as {repo, commit, jobId, finding}; unwrap it so classification / secret / SCA gates see real fields.
+    const staticF: any[] = (allXtrikeStaticFindings as any[]).map((w) => (w && typeof w === 'object' && w.finding ? w.finding : w))
+    const hasAll = canonicalSummary.quarantined === 0
     const obsPromoted = staticF.filter((f) => f.finding_class === 'DANGEROUS_API_OBSERVATION' && f.severity !== 'INFO')
     const secrets = staticF.filter((f) => f.category === 'SECRET_SCAN')
     const unredacted = secrets.filter((f) => f.evidence_redacted !== true)
@@ -2682,7 +2718,21 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     const badCve = cveFindings.filter((f) => !/^(CVE|GHSA)-/.test(String(f.advisory_ref || '')))
     const policyAsCve = staticF.filter((f) => f.finding_class === 'DEPENDENCY_POLICY_OBSERVATION' && f.cwe_id === 'CWE-1395')
     const classCounts: Record<string, number> = {}
-    for (const f of staticF) classCounts[f.finding_class || 'UNCLASSIFIED'] = (classCounts[f.finding_class || 'UNCLASSIFIED'] || 0) + 1
+    for (const [k, v] of Object.entries(canonicalSummary.by_class)) classCounts[k] = v
+    const reconRoutedCount = xtrikeRoutedReposOnly.reduce((a: number, xr: any) => a + Number(xr?.sast_sca_results?.findings_count || 0), 0)
+    const recon = reconcileInventory(allXtrikeStaticFindings as any[], reconRoutedCount)
+    const reconSecretRaw = recon.secretRaw
+    const reconOk = recon.ok
+    const coverageRecords: any[] = xtrikeRoutedReposOnly
+    const coverageWithData = coverageRecords.filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness).length
+    const coverageFull = coverageRecords.filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness?.fully_analyzed === true).length
+    const coveragePartial: string[] = coverageRecords
+      .filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness && xr.acquisition_and_inventory.coverage_completeness.fully_analyzed !== true)
+      .map((xr) => String(xr.acquisition_and_inventory.coverage_completeness.partial_reason || 'UNSPECIFIED'))
+    const coverageViolations = coverageRecords.filter((xr) => {
+      const cc = xr?.acquisition_and_inventory?.coverage_completeness
+      return cc && cc.fully_analyzed === true && (cc.pending > 0 || cc.failed > 0 || cc.unsupported_security_relevant > 0)
+    })
     const gateRows: Array<[string, string, string]> = [
       [
         'SEMANTIC-041',
@@ -2692,7 +2742,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       [
         'SEMANTIC-042',
         staticF.length === 0 ? 'NOT_APPLICABLE' : hasAll ? 'PASS' : 'FAIL',
-        staticF.length === 0 ? '0 static findings.' : `Finding classes: ${Object.entries(classCounts).map(([k, v]) => `${k}=${v}`).join(', ')}. ${hasAll ? 'Every finding carries a finding_class and semantic_basis stating what was and was not established.' : 'Some findings lack finding_class/semantic_basis (produced by an older engine).'}`
+        staticF.length === 0 ? '0 static findings.' : `Canonical classes (${CANONICAL_FINDING_SCHEMA}): ${Object.entries(classCounts).map(([k, v]) => `${k}=${v}`).join(', ')}. ${hasAll ? 'Every finding carries a finding_class and semantic_basis stating what was and was not established.' : `QUARANTINED ${canonicalSummary.quarantined}/${canonicalSummary.total} (reasons: ${Object.entries(canonicalSummary.quarantine_reasons).map(([k, v]) => `${k}=${v}`).join('; ')}); quarantined records are excluded from confirmed counts and never promoted.`}`
       ],
       [
         'SEMANTIC-043',
@@ -2728,8 +2778,20 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         'BENCHMARK-053',
         extBench && extBench.in_scope_cases_evaluated > 0 ? 'LIMITED_PASS' : 'NOT_EXERCISED',
         extBench && extBench.in_scope_cases_evaluated > 0
-          ? `Executed commit-pinned ${extBench.benchmark_name} v${extBench.benchmark_version} (${String(extBench.commit_sha).slice(0, 10)}) in-scope ${extBench.in_scope_cases_evaluated}/${extBench.total_benchmark_cases} cases: TP=${extBench.aggregate_in_scope.tp}, TN=${extBench.aggregate_in_scope.tn}, FP=${extBench.aggregate_in_scope.fp}, FN=${extBench.aggregate_in_scope.fn}; Rec=${extBench.aggregate_in_scope.recall} (95% CI ${extBench.aggregate_in_scope.recall_ci95?.low_95}-${extBench.aggregate_in_scope.recall_ci95?.high_95}), Spec=${extBench.aggregate_in_scope.specificity} (95% CI ${extBench.aggregate_in_scope.specificity_ci95?.low_95}-${extBench.aggregate_in_scope.specificity_ci95?.high_95}), YoudenJ=${extBench.aggregate_in_scope.youden_j}.`
+          ? `Held-out split (odd test numbers, never inspected): TP=${extBench.held_out_split?.aggregate?.tp}, TN=${extBench.held_out_split?.aggregate?.tn}, FP=${extBench.held_out_split?.aggregate?.fp}, FN=${extBench.held_out_split?.aggregate?.fn}, Rec=${extBench.held_out_split?.aggregate?.recall}, Prec=${extBench.held_out_split?.aggregate?.precision}, Spec=${extBench.held_out_split?.aggregate?.specificity}, F1=${extBench.held_out_split?.aggregate?.f1}. Executed commit-pinned ${extBench.benchmark_name} v${extBench.benchmark_version} (${String(extBench.commit_sha).slice(0, 10)}) in-scope ${extBench.in_scope_cases_evaluated}/${extBench.total_benchmark_cases} cases (all splits): TP=${extBench.aggregate_in_scope.tp}, TN=${extBench.aggregate_in_scope.tn}, FP=${extBench.aggregate_in_scope.fp}, FN=${extBench.aggregate_in_scope.fn}; Rec=${extBench.aggregate_in_scope.recall} (95% CI ${extBench.aggregate_in_scope.recall_ci95?.low_95}-${extBench.aggregate_in_scope.recall_ci95?.high_95}), Spec=${extBench.aggregate_in_scope.specificity} (95% CI ${extBench.aggregate_in_scope.specificity_ci95?.low_95}-${extBench.aggregate_in_scope.specificity_ci95?.high_95}), YoudenJ=${extBench.aggregate_in_scope.youden_j}.`
           : 'No independently sourced, previously unseen positive/negative controls have been executed.'
+      ],
+      [
+        'RECON-054',
+        reconOk ? 'PASS' : 'FAIL',
+        `Cross-section reconciliation on the canonical inventory: routed-repo findings_count sum=${reconRoutedCount}, inventory=${canonicalSummary.total}; secret findings (raw wrapper)=${reconSecretRaw}, secret findings (canonical)=${canonicalSummary.secrets}. Every gate and section consumes the same unwrapped canonical dataset.`
+      ],
+      [
+        'COVERAGE-055',
+        coverageRecords.length === 0 ? 'NOT_APPLICABLE' : coverageViolations.length > 0 ? 'FAIL' : coveragePartial.length > 0 ? 'LIMITED_PASS' : 'PASS',
+        coverageRecords.length === 0
+          ? 'No routed repositories.'
+          : `coverage_completeness present on ${coverageWithData}/${coverageRecords.length} repo record(s); fully analyzed=${coverageFull}, partial=${coveragePartial.length}${coveragePartial.length ? `(reasons: ${[...new Set(coveragePartial)].join(', ')})` : ''}; invariant violations (FULL while pending/failed/unsupported)=${coverageViolations.length}. Records produced by older engines without coverage_completeness are NOT treated as complete.`
       ]
     ]
     elements.push({
@@ -2741,6 +2803,17 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       headers: ['Gate', 'Status', 'Evidence / Limitation'],
       colWidths: [80, 80, 380],
       rows: gateRows.map(([id, status, detail]) => [id, status, detail])
+    })
+
+    elements.push({
+      type: 'H2',
+      text: '2.9C Independent Assurance Component Dispositions (report consistency is NOT detection accuracy)'
+    })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Assurance Component', 'Disposition', 'Basis'],
+      colWidths: [120, 130, 290],
+      rows: assuranceComponents.map((c) => [c.component, c.disposition, c.basis])
     })
 
     if (extBench && Array.isArray(extBench.per_category) && extBench.per_category.length > 0) {
@@ -2773,7 +2846,17 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
             fmtCi(agg.recall_ci95),
             fmtCi(agg.specificity_ci95),
             agg.youden_j !== null && agg.youden_j !== undefined ? String(agg.youden_j) : 'N/A'
-          ]
+          ],
+          ...(extBench.development_split && extBench.held_out_split
+            ? ([['DEVELOPMENT SPLIT (even test numbers; failures inspected)', extBench.development_split], ['HELD-OUT SPLIT (odd test numbers; never inspected)', extBench.held_out_split]] as Array<[string, any]>).map(([label, sp]) => [
+                label,
+                String(sp.cases),
+                ` / ${sp.aggregate.tn} / ${sp.aggregate.fp} / ${sp.aggregate.fn}`,
+                fmtCi(sp.aggregate.recall_ci95),
+                fmtCi(sp.aggregate.specificity_ci95),
+                ` (Prec ${sp.aggregate.precision}, F1 ${sp.aggregate.f1}, BalAcc ${sp.aggregate.balanced_accuracy})`
+              ])
+            : [])
         ]
       })
       elements.push({
@@ -3851,7 +3934,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
   return {
     blob: new Blob([bytes], { type: 'application/pdf' }),
-    gateReport: gateSummary,
+    gateReport: { ...gateSummary, assurance_components: assuranceComponents },
     pdfTextViolations
   }
 }

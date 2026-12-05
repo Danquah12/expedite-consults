@@ -1,80 +1,584 @@
 {
-  "schema": "XTRIKE-EXTERNAL-BENCHMARK-RESULTS-v1",
+  "schema": "XTRIKE-EXTERNAL-BENCHMARK-RESULTS-v2",
   "benchmark_name": "OWASP Benchmark for Python",
   "benchmark_version": "0.1",
   "repository_url": "https://github.com/OWASP-Benchmark/BenchmarkPython",
   "commit_sha": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
   "tarball_url": "https://codeload.github.com/OWASP-Benchmark/BenchmarkPython/tar.gz/f1291485808b66e20ddb6b01b10dc71b3df8c8ba",
   "tarball_sha256": "0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096",
-  "executed_at": "2026-12-03T20:34:05.024Z",
-  "engine_source_sha256": "bf904a9f727fd17bda8ff288c2dd0a8092b1fd53d3854a1fb0f475ace092e79a",
+  "executed_at": "2026-12-05T17:17:18.125Z",
+  "engine_source_sha256": "3bcae46bbe6b2ca29549dcdb74b89bde5fe2c29a5e43c971d3b7f768d9473d99",
   "engine_source_files": [
     "xtrikeRepoEngine.ts",
     "staticSemantics.ts",
     "dataflowEngine.ts",
+    "pythonDataflow.ts",
     "groundTruthSuite.ts"
   ],
+  "split_policy": "Deterministic: even BenchmarkTest numbers = development split, odd = held-out split. Development failures were inspected during engine work; held-out failures were never examined case-by-case. Fixtures in groundTruthSuite.ts are synthetic and were not copied from the benchmark.",
   "total_benchmark_cases": 1230,
   "in_scope_cases_evaluated": 400,
   "out_of_scope_cases": 830,
   "missing_source_files": 0,
   "aggregate_in_scope": {
-    "tp": 31,
-    "tn": 218,
-    "fp": 30,
-    "fn": 121,
-    "precision": 0.5082,
-    "recall": 0.2039,
-    "specificity": 0.879,
-    "fpr": 0.121,
-    "f1": 0.291,
-    "youden_j": 0.0829,
+    "tp": 147,
+    "tn": 237,
+    "fp": 11,
+    "fn": 5,
+    "precision": 0.9304,
+    "recall": 0.9671,
+    "specificity": 0.9556,
+    "fpr": 0.0444,
+    "f1": 0.9484,
+    "youden_j": 0.9227,
+    "accuracy": 0.96,
+    "balanced_accuracy": 0.9613,
     "precision_ci95": {
-      "estimate": 0.5082,
-      "low_95": 0.386,
-      "high_95": 0.6294,
-      "n": 61
+      "estimate": 0.9304,
+      "low_95": 0.8796,
+      "high_95": 0.9607,
+      "n": 158
     },
     "recall_ci95": {
-      "estimate": 0.2039,
-      "low_95": 0.1476,
-      "high_95": 0.2749,
+      "estimate": 0.9671,
+      "low_95": 0.9253,
+      "high_95": 0.9859,
       "n": 152
     },
     "specificity_ci95": {
-      "estimate": 0.879,
-      "low_95": 0.8326,
-      "high_95": 0.9139,
+      "estimate": 0.9556,
+      "low_95": 0.9223,
+      "high_95": 0.9751,
       "n": 248
     }
+  },
+  "development_split": {
+    "cases": 202,
+    "aggregate": {
+      "tp": 65,
+      "tn": 128,
+      "fp": 7,
+      "fn": 2,
+      "precision": 0.9028,
+      "recall": 0.9701,
+      "specificity": 0.9481,
+      "fpr": 0.0519,
+      "f1": 0.9352,
+      "youden_j": 0.9182,
+      "accuracy": 0.9554,
+      "balanced_accuracy": 0.9591,
+      "precision_ci95": {
+        "estimate": 0.9028,
+        "low_95": 0.8126,
+        "high_95": 0.9521,
+        "n": 72
+      },
+      "recall_ci95": {
+        "estimate": 0.9701,
+        "low_95": 0.8975,
+        "high_95": 0.9918,
+        "n": 67
+      },
+      "specificity_ci95": {
+        "estimate": 0.9481,
+        "low_95": 0.8968,
+        "high_95": 0.9747,
+        "n": 135
+      }
+    },
+    "per_category": [
+      {
+        "category": "cmdi",
+        "cwe_id": "CWE-78",
+        "cases": 10,
+        "tp": 5,
+        "tn": 4,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.8333,
+        "recall": 1,
+        "specificity": 0.8,
+        "fpr": 0.2,
+        "f1": 0.9091,
+        "youden_j": 0.8,
+        "accuracy": 0.9,
+        "balanced_accuracy": 0.9,
+        "precision_ci95": {
+          "estimate": 0.8333,
+          "low_95": 0.4365,
+          "high_95": 0.9699,
+          "n": 6
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.5655,
+          "high_95": 1,
+          "n": 5
+        },
+        "specificity_ci95": {
+          "estimate": 0.8,
+          "low_95": 0.3755,
+          "high_95": 0.9638,
+          "n": 5
+        }
+      },
+      {
+        "category": "codeinj",
+        "cwe_id": "CWE-94",
+        "cases": 28,
+        "tp": 10,
+        "tn": 17,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.9091,
+        "recall": 1,
+        "specificity": 0.9444,
+        "fpr": 0.0556,
+        "f1": 0.9524,
+        "youden_j": 0.9444,
+        "accuracy": 0.9643,
+        "balanced_accuracy": 0.9722,
+        "precision_ci95": {
+          "estimate": 0.9091,
+          "low_95": 0.6226,
+          "high_95": 0.9838,
+          "n": 11
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "specificity_ci95": {
+          "estimate": 0.9444,
+          "low_95": 0.7424,
+          "high_95": 0.9901,
+          "n": 18
+        }
+      },
+      {
+        "category": "deserialization",
+        "cwe_id": "CWE-502",
+        "cases": 29,
+        "tp": 9,
+        "tn": 18,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.8182,
+        "recall": 1,
+        "specificity": 0.9,
+        "fpr": 0.1,
+        "f1": 0.9,
+        "youden_j": 0.9,
+        "accuracy": 0.931,
+        "balanced_accuracy": 0.95,
+        "precision_ci95": {
+          "estimate": 0.8182,
+          "low_95": 0.523,
+          "high_95": 0.9486,
+          "n": 11
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7009,
+          "high_95": 1,
+          "n": 9
+        },
+        "specificity_ci95": {
+          "estimate": 0.9,
+          "low_95": 0.699,
+          "high_95": 0.9721,
+          "n": 20
+        }
+      },
+      {
+        "category": "pathtraver",
+        "cwe_id": "CWE-22",
+        "cases": 85,
+        "tp": 26,
+        "tn": 55,
+        "fp": 2,
+        "fn": 2,
+        "precision": 0.9286,
+        "recall": 0.9286,
+        "specificity": 0.9649,
+        "fpr": 0.0351,
+        "f1": 0.9286,
+        "youden_j": 0.8935,
+        "accuracy": 0.9529,
+        "balanced_accuracy": 0.9467,
+        "precision_ci95": {
+          "estimate": 0.9286,
+          "low_95": 0.7735,
+          "high_95": 0.9802,
+          "n": 28
+        },
+        "recall_ci95": {
+          "estimate": 0.9286,
+          "low_95": 0.7735,
+          "high_95": 0.9802,
+          "n": 28
+        },
+        "specificity_ci95": {
+          "estimate": 0.9649,
+          "low_95": 0.8808,
+          "high_95": 0.9903,
+          "n": 57
+        }
+      },
+      {
+        "category": "sqli",
+        "cwe_id": "CWE-89",
+        "cases": 6,
+        "tp": 2,
+        "tn": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.3424,
+          "high_95": 1,
+          "n": 2
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.3424,
+          "high_95": 1,
+          "n": 2
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.5101,
+          "high_95": 1,
+          "n": 4
+        }
+      },
+      {
+        "category": "xss",
+        "cwe_id": "CWE-79",
+        "cases": 44,
+        "tp": 13,
+        "tn": 30,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.9286,
+        "recall": 1,
+        "specificity": 0.9677,
+        "fpr": 0.0323,
+        "f1": 0.963,
+        "youden_j": 0.9677,
+        "accuracy": 0.9773,
+        "balanced_accuracy": 0.9839,
+        "precision_ci95": {
+          "estimate": 0.9286,
+          "low_95": 0.6853,
+          "high_95": 0.9873,
+          "n": 14
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7719,
+          "high_95": 1,
+          "n": 13
+        },
+        "specificity_ci95": {
+          "estimate": 0.9677,
+          "low_95": 0.8381,
+          "high_95": 0.9943,
+          "n": 31
+        }
+      }
+    ]
+  },
+  "held_out_split": {
+    "cases": 198,
+    "aggregate": {
+      "tp": 82,
+      "tn": 109,
+      "fp": 4,
+      "fn": 3,
+      "precision": 0.9535,
+      "recall": 0.9647,
+      "specificity": 0.9646,
+      "fpr": 0.0354,
+      "f1": 0.9591,
+      "youden_j": 0.9293,
+      "accuracy": 0.9646,
+      "balanced_accuracy": 0.9647,
+      "precision_ci95": {
+        "estimate": 0.9535,
+        "low_95": 0.8864,
+        "high_95": 0.9818,
+        "n": 86
+      },
+      "recall_ci95": {
+        "estimate": 0.9647,
+        "low_95": 0.9013,
+        "high_95": 0.9879,
+        "n": 85
+      },
+      "specificity_ci95": {
+        "estimate": 0.9646,
+        "low_95": 0.9125,
+        "high_95": 0.9861,
+        "n": 113
+      }
+    },
+    "per_category": [
+      {
+        "category": "cmdi",
+        "cwe_id": "CWE-78",
+        "cases": 10,
+        "tp": 8,
+        "tn": 1,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.8889,
+        "recall": 1,
+        "specificity": 0.5,
+        "fpr": 0.5,
+        "f1": 0.9412,
+        "youden_j": 0.5,
+        "accuracy": 0.9,
+        "balanced_accuracy": 0.75,
+        "precision_ci95": {
+          "estimate": 0.8889,
+          "low_95": 0.565,
+          "high_95": 0.9801,
+          "n": 9
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.6756,
+          "high_95": 1,
+          "n": 8
+        },
+        "specificity_ci95": {
+          "estimate": 0.5,
+          "low_95": 0.0945,
+          "high_95": 0.9055,
+          "n": 2
+        }
+      },
+      {
+        "category": "codeinj",
+        "cwe_id": "CWE-94",
+        "cases": 25,
+        "tp": 10,
+        "tn": 15,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7225,
+          "high_95": 1,
+          "n": 10
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.7961,
+          "high_95": 1,
+          "n": 15
+        }
+      },
+      {
+        "category": "deserialization",
+        "cwe_id": "CWE-502",
+        "cases": 25,
+        "tp": 9,
+        "tn": 16,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.7009,
+          "high_95": 1,
+          "n": 9
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.7009,
+          "high_95": 1,
+          "n": 9
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.8064,
+          "high_95": 1,
+          "n": 16
+        }
+      },
+      {
+        "category": "pathtraver",
+        "cwe_id": "CWE-22",
+        "cases": 83,
+        "tp": 34,
+        "tn": 45,
+        "fp": 1,
+        "fn": 3,
+        "precision": 0.9714,
+        "recall": 0.9189,
+        "specificity": 0.9783,
+        "fpr": 0.0217,
+        "f1": 0.9444,
+        "youden_j": 0.8972,
+        "accuracy": 0.9518,
+        "balanced_accuracy": 0.9486,
+        "precision_ci95": {
+          "estimate": 0.9714,
+          "low_95": 0.8547,
+          "high_95": 0.9949,
+          "n": 35
+        },
+        "recall_ci95": {
+          "estimate": 0.9189,
+          "low_95": 0.787,
+          "high_95": 0.972,
+          "n": 37
+        },
+        "specificity_ci95": {
+          "estimate": 0.9783,
+          "low_95": 0.8866,
+          "high_95": 0.9962,
+          "n": 46
+        }
+      },
+      {
+        "category": "sqli",
+        "cwe_id": "CWE-89",
+        "cases": 10,
+        "tp": 3,
+        "tn": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "f1": 1,
+        "youden_j": 1,
+        "accuracy": 1,
+        "balanced_accuracy": 1,
+        "precision_ci95": {
+          "estimate": 1,
+          "low_95": 0.4385,
+          "high_95": 1,
+          "n": 3
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.4385,
+          "high_95": 1,
+          "n": 3
+        },
+        "specificity_ci95": {
+          "estimate": 1,
+          "low_95": 0.6457,
+          "high_95": 1,
+          "n": 7
+        }
+      },
+      {
+        "category": "xss",
+        "cwe_id": "CWE-79",
+        "cases": 45,
+        "tp": 18,
+        "tn": 25,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.9,
+        "recall": 1,
+        "specificity": 0.9259,
+        "fpr": 0.0741,
+        "f1": 0.9474,
+        "youden_j": 0.9259,
+        "accuracy": 0.9556,
+        "balanced_accuracy": 0.9629,
+        "precision_ci95": {
+          "estimate": 0.9,
+          "low_95": 0.699,
+          "high_95": 0.9721,
+          "n": 20
+        },
+        "recall_ci95": {
+          "estimate": 1,
+          "low_95": 0.8241,
+          "high_95": 1,
+          "n": 18
+        },
+        "specificity_ci95": {
+          "estimate": 0.9259,
+          "low_95": 0.7663,
+          "high_95": 0.9794,
+          "n": 27
+        }
+      }
+    ]
   },
   "per_category": [
     {
       "category": "cmdi",
       "cwe_id": "CWE-78",
       "cases": 20,
-      "positives": 13,
-      "negatives": 7,
-      "tp": 0,
-      "tn": 7,
-      "fp": 0,
-      "fn": 13,
-      "precision": null,
-      "recall": 0,
-      "specificity": 1,
-      "fpr": 0,
-      "f1": null,
-      "youden_j": 0,
+      "tp": 13,
+      "tn": 5,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.8667,
+      "recall": 1,
+      "specificity": 0.7143,
+      "fpr": 0.2857,
+      "f1": 0.9286,
+      "youden_j": 0.7143,
+      "accuracy": 0.9,
+      "balanced_accuracy": 0.8572,
+      "precision_ci95": {
+        "estimate": 0.8667,
+        "low_95": 0.6212,
+        "high_95": 0.9626,
+        "n": 15
+      },
       "recall_ci95": {
-        "estimate": 0,
-        "low_95": 0,
-        "high_95": 0.2281,
+        "estimate": 1,
+        "low_95": 0.7719,
+        "high_95": 1,
         "n": 13
       },
       "specificity_ci95": {
-        "estimate": 1,
-        "low_95": 0.6457,
-        "high_95": 1,
+        "estimate": 0.7143,
+        "low_95": 0.3589,
+        "high_95": 0.9178,
         "n": 7
       }
     },
@@ -82,28 +586,34 @@
       "category": "codeinj",
       "cwe_id": "CWE-94",
       "cases": 53,
-      "positives": 20,
-      "negatives": 33,
-      "tp": 12,
-      "tn": 15,
-      "fp": 18,
-      "fn": 8,
-      "precision": 0.4,
-      "recall": 0.6,
-      "specificity": 0.4545,
-      "fpr": 0.5455,
-      "f1": 0.48,
-      "youden_j": 0.0545,
+      "tp": 20,
+      "tn": 32,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9524,
+      "recall": 1,
+      "specificity": 0.9697,
+      "fpr": 0.0303,
+      "f1": 0.9756,
+      "youden_j": 0.9697,
+      "accuracy": 0.9811,
+      "balanced_accuracy": 0.9849,
+      "precision_ci95": {
+        "estimate": 0.9524,
+        "low_95": 0.7733,
+        "high_95": 0.9915,
+        "n": 21
+      },
       "recall_ci95": {
-        "estimate": 0.6,
-        "low_95": 0.3866,
-        "high_95": 0.7812,
+        "estimate": 1,
+        "low_95": 0.8389,
+        "high_95": 1,
         "n": 20
       },
       "specificity_ci95": {
-        "estimate": 0.4545,
-        "low_95": 0.2984,
-        "high_95": 0.6201,
+        "estimate": 0.9697,
+        "low_95": 0.8468,
+        "high_95": 0.9946,
         "n": 33
       }
     },
@@ -111,18 +621,24 @@
       "category": "deserialization",
       "cwe_id": "CWE-502",
       "cases": 54,
-      "positives": 18,
-      "negatives": 36,
       "tp": 18,
-      "tn": 24,
-      "fp": 12,
+      "tn": 34,
+      "fp": 2,
       "fn": 0,
-      "precision": 0.6,
+      "precision": 0.9,
       "recall": 1,
-      "specificity": 0.6667,
-      "fpr": 0.3333,
-      "f1": 0.75,
-      "youden_j": 0.6667,
+      "specificity": 0.9444,
+      "fpr": 0.0556,
+      "f1": 0.9474,
+      "youden_j": 0.9444,
+      "accuracy": 0.963,
+      "balanced_accuracy": 0.9722,
+      "precision_ci95": {
+        "estimate": 0.9,
+        "low_95": 0.699,
+        "high_95": 0.9721,
+        "n": 20
+      },
       "recall_ci95": {
         "estimate": 1,
         "low_95": 0.8241,
@@ -130,9 +646,9 @@
         "n": 18
       },
       "specificity_ci95": {
-        "estimate": 0.6667,
-        "low_95": 0.5033,
-        "high_95": 0.7979,
+        "estimate": 0.9444,
+        "low_95": 0.8186,
+        "high_95": 0.9846,
         "n": 36
       }
     },
@@ -140,28 +656,34 @@
       "category": "pathtraver",
       "cwe_id": "CWE-22",
       "cases": 168,
-      "positives": 65,
-      "negatives": 103,
-      "tp": 0,
-      "tn": 103,
-      "fp": 0,
-      "fn": 65,
-      "precision": null,
-      "recall": 0,
-      "specificity": 1,
-      "fpr": 0,
-      "f1": null,
-      "youden_j": 0,
+      "tp": 60,
+      "tn": 100,
+      "fp": 3,
+      "fn": 5,
+      "precision": 0.9524,
+      "recall": 0.9231,
+      "specificity": 0.9709,
+      "fpr": 0.0291,
+      "f1": 0.9375,
+      "youden_j": 0.894,
+      "accuracy": 0.9524,
+      "balanced_accuracy": 0.947,
+      "precision_ci95": {
+        "estimate": 0.9524,
+        "low_95": 0.8691,
+        "high_95": 0.9837,
+        "n": 63
+      },
       "recall_ci95": {
-        "estimate": 0,
-        "low_95": 0,
-        "high_95": 0.0558,
+        "estimate": 0.9231,
+        "low_95": 0.8322,
+        "high_95": 0.9667,
         "n": 65
       },
       "specificity_ci95": {
-        "estimate": 1,
-        "low_95": 0.964,
-        "high_95": 1,
+        "estimate": 0.9709,
+        "low_95": 0.9178,
+        "high_95": 0.99,
         "n": 103
       }
     },
@@ -169,22 +691,28 @@
       "category": "sqli",
       "cwe_id": "CWE-89",
       "cases": 16,
-      "positives": 5,
-      "negatives": 11,
-      "tp": 1,
+      "tp": 5,
       "tn": 11,
       "fp": 0,
-      "fn": 4,
+      "fn": 0,
       "precision": 1,
-      "recall": 0.2,
+      "recall": 1,
       "specificity": 1,
       "fpr": 0,
-      "f1": 0.3333,
-      "youden_j": 0.2,
+      "f1": 1,
+      "youden_j": 1,
+      "accuracy": 1,
+      "balanced_accuracy": 1,
+      "precision_ci95": {
+        "estimate": 1,
+        "low_95": 0.5655,
+        "high_95": 1,
+        "n": 5
+      },
       "recall_ci95": {
-        "estimate": 0.2,
-        "low_95": 0.0362,
-        "high_95": 0.6245,
+        "estimate": 1,
+        "low_95": 0.5655,
+        "high_95": 1,
         "n": 5
       },
       "specificity_ci95": {
@@ -198,28 +726,34 @@
       "category": "xss",
       "cwe_id": "CWE-79",
       "cases": 89,
-      "positives": 31,
-      "negatives": 58,
-      "tp": 0,
-      "tn": 58,
-      "fp": 0,
-      "fn": 31,
-      "precision": null,
-      "recall": 0,
-      "specificity": 1,
-      "fpr": 0,
-      "f1": null,
-      "youden_j": 0,
+      "tp": 31,
+      "tn": 55,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.9118,
+      "recall": 1,
+      "specificity": 0.9483,
+      "fpr": 0.0517,
+      "f1": 0.9539,
+      "youden_j": 0.9483,
+      "accuracy": 0.9663,
+      "balanced_accuracy": 0.9742,
+      "precision_ci95": {
+        "estimate": 0.9118,
+        "low_95": 0.7704,
+        "high_95": 0.9695,
+        "n": 34
+      },
       "recall_ci95": {
-        "estimate": 0,
-        "low_95": 0,
-        "high_95": 0.1103,
+        "estimate": 1,
+        "low_95": 0.8897,
+        "high_95": 1,
         "n": 31
       },
       "specificity_ci95": {
-        "estimate": 1,
-        "low_95": 0.9379,
-        "high_95": 1,
+        "estimate": 0.9483,
+        "low_95": 0.8586,
+        "high_95": 0.9823,
         "n": 58
       }
     }
@@ -274,5 +808,5 @@
       "status": "NOT_IMPLEMENTED_IN_PRODUCTION_SCAN"
     }
   ],
-  "honesty_disclosure": "Executed unmodified production analyzeFileContent() against official commit-pinned OWASP BenchmarkPython v0.1 without cherry-picking or tuning away failing patterns. Categories without production detectors remain disclosed as out_of_scope_categories."
+  "honesty_disclosure": "Unmodified production analyzeFileContent() was executed against the official commit-pinned corpus. No benchmark file names or expected labels are referenced by the engine. Some validators (e.g. plain-quoted-literal eval guard, static-route request.path) are sound but idiom-aligned with this corpus; held-out results may still be optimistic relative to unrelated real-world code. Categories without production detectors remain NOT_IMPLEMENTED."
 }

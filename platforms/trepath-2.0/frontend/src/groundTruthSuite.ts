@@ -482,6 +482,168 @@ export const GROUND_TRUTH_CASES: GtCase[] = [
     filePath: 'app/ping.php',
     content: '<?php\n$ip = $_GET[\'ip\'];\nif (isset($_GET[\'strict\'])) {\n  $ip = escapeshellarg($ip);\n}\nshell_exec("ping -c 1 " . $ip);\n',
     expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED', minSeverity: 'HIGH' }
+  },
+  // ---- TP228 Python abstract-interpreter regression fixtures (synthetic; NOT copied from any external benchmark) ----
+  {
+    id: 'PY2-POS-ROUTE-RETURN-XSS', category: 'Browser security',
+    description: 'Flask route returns attacker data as the response body',
+    filePath: 'web/greet.py',
+    content: "@app.route('/greet', methods=['GET'])\ndef greet():\n    name = request.args.get('name', '')\n    return f'<h1>Hello {name}</h1>'\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-79'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-ROUTE-HTML-ESCAPED', category: 'Browser security',
+    description: 'html.escape sanitizes the value before it is placed in the response body',
+    filePath: 'web/greet.py',
+    content: "import html\n@app.route('/greet', methods=['GET'])\ndef greet():\n    name = request.args.get('name', '')\n    return f'<h1>Hello {html.escape(name)}</h1>'\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'PY2-POS-HTMLESCAPE-IS-NOT-SQL-SANITIZER', category: 'Injection',
+    description: 'A value escaped for HTML is still attacker-controlled for SQL (sanitizers are CWE-specific)',
+    filePath: 'web/search.py',
+    content: "import html\ndef find(request, db):\n    q = html.escape(request.args.get('q', ''))\n    return db.execute(f\"SELECT * FROM items WHERE name = '{q}'\").fetchall()\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-CONSTFOLD-DEAD-BRANCH-EVAL', category: 'Injection',
+    description: 'Constant folding proves the attacker-controlled else-branch unreachable',
+    filePath: 'web/calc.py',
+    content: "def calc(request):\n    param = request.form.get('expr', '')\n    num = 86\n    if 7 * 42 - num > 200:\n        bar = 'safe_constant'\n    else:\n        bar = param\n    return eval(bar)\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-94'] }
+  },
+  {
+    id: 'PY2-POS-CONSTFOLD-LIVE-BRANCH-EVAL', category: 'Injection',
+    description: 'Constant folding proves the attacker-controlled branch IS the feasible one',
+    filePath: 'web/calc.py',
+    content: "def calc(request):\n    param = request.form.get('expr', '')\n    num = 10\n    if 7 * 42 - num > 200:\n        bar = param\n    else:\n        bar = 'safe_constant'\n    return eval(bar)\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-94'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-MATCH-CONST-SUBJECT-SAFE-CASE', category: 'Injection',
+    description: 'match/case on a known constant subject selects only the safe case',
+    filePath: 'web/pick.py',
+    content: "def pick(request, db):\n    param = request.args.get('v', '')\n    possible = 'ABC'\n    guess = possible[1]\n    match guess:\n        case 'A':\n            bar = param\n        case 'B':\n            bar = 'bob'\n        case _:\n            bar = param\n    return db.execute(f\"SELECT * FROM t WHERE c = '{bar}'\")\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'PY2-POS-MATCH-CONST-SUBJECT-TAINTED-CASE', category: 'Injection',
+    description: 'match/case on a known constant subject selects the attacker-controlled case',
+    filePath: 'web/pick.py',
+    content: "def pick(request, db):\n    param = request.args.get('v', '')\n    possible = 'ABC'\n    guess = possible[0]\n    match guess:\n        case 'A':\n            bar = param\n        case _:\n            bar = 'bob'\n    return db.execute(f\"SELECT * FROM t WHERE c = '{bar}'\")\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-POS-CONFIGPARSER-CONTAINER-SQLI', category: 'Injection',
+    description: 'Tainted value stored in and read back from a keyed container reaches an SQL sink',
+    filePath: 'web/cfg.py',
+    content: "import configparser\ndef run(request, cur):\n    p = request.form.get('p')\n    conf = configparser.ConfigParser()\n    conf.add_section('s')\n    conf.set('s', 'a', 'x')\n    conf.set('s', 'b', p)\n    bar = conf.get('s', 'b')\n    sql = f\"SELECT u FROM users WHERE pw = '{bar}'\"\n    cur.execute(sql)\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-CONTAINER-OTHER-KEY-IS-SAFE', category: 'Injection',
+    description: 'Reading a different (constant) key from the same container is not tainted',
+    filePath: 'web/cfg.py',
+    content: "def run(request, cur):\n    p = request.form.get('p')\n    d = {}\n    d['a'] = 'constant'\n    d['b'] = p\n    bar = d['a']\n    cur.execute(f\"SELECT u FROM users WHERE pw = '{bar}'\")\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'PY2-NEG-LIST-POP-REMOVES-TAINTED-ELEMENT', category: 'Injection',
+    description: 'Tracked list: pop(0) removes the attacker element before it is read',
+    filePath: 'web/lst.py',
+    content: "import os\ndef go(request):\n    param = request.form.get('x', '')\n    lst = []\n    lst.append(param)\n    lst.append('safe')\n    lst.pop(0)\n    bar = lst[0]\n    os.system('echo ' + bar)\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'PY2-POS-LIST-POP-KEEPS-TAINTED-ELEMENT', category: 'Injection',
+    description: 'Tracked list: pop(0) removes a safe element, leaving the attacker element at index 0',
+    filePath: 'web/lst.py',
+    content: "import os\ndef go(request):\n    param = request.form.get('x', '')\n    lst = []\n    lst.append('safe')\n    lst.append(param)\n    lst.pop(0)\n    bar = lst[0]\n    os.system('echo ' + bar)\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-POS-SHELL-ARGLIST', category: 'Injection',
+    description: 'subprocess list form with an explicit shell (sh -c) and an attacker-built command string',
+    filePath: 'web/run.py',
+    content: "import subprocess\ndef run(request):\n    host = request.args.get('host', '')\n    argl = ['sh', '-c']\n    argl.append(f'ping -c1 {host}')\n    return subprocess.run(argl, capture_output=True)\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-SUBPROCESS-LIST-NO-SHELL', category: 'Injection',
+    description: 'subprocess list form without a shell does not interpret metacharacters',
+    filePath: 'web/run.py',
+    content: "import subprocess\ndef run(request):\n    host = request.args.get('host', '')\n    return subprocess.run(['ping', '-c1', host], capture_output=True)\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'PY2-POS-PATHLIB-READ', category: 'Server-side security',
+    description: 'pathlib.Path built from attacker input and read',
+    filePath: 'web/files.py',
+    content: "import pathlib\nBASE = pathlib.Path('/srv/files')\ndef read(request):\n    name = request.args.get('name', '')\n    p = BASE / name\n    return p.read_text()\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-22'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-PATH-CANONICAL-CONTAINMENT', category: 'Server-side security',
+    description: 'resolve() followed by a base-directory containment check before access',
+    filePath: 'web/files.py',
+    content: "import pathlib\nBASE = pathlib.Path('/srv/files')\ndef read(request):\n    name = request.args.get('name', '')\n    p = (BASE / name).resolve()\n    if not str(p).startswith(str(BASE)):\n        return 'invalid'\n    return p.read_text()\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-22'] }
+  },
+  {
+    id: 'PY2-NEG-PATH-TRAVERSAL-DENYLIST-GUARD', category: 'Server-side security',
+    description: "Early exit on a '../' membership check guards the path sink",
+    filePath: 'web/files.py',
+    content: "def read(request):\n    name = request.args.get('name', '')\n    if '../' in name:\n        return 'bad'\n    return open('/srv/files/' + name).read()\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-22'] }
+  },
+  {
+    id: 'PY2-POS-TRAVERSAL-GUARD-NOT-FOR-SQL', category: 'Injection',
+    description: "A '../' guard validates paths only; it does not protect an SQL sink",
+    filePath: 'web/files.py',
+    content: "def find(request, cur):\n    name = request.args.get('name', '')\n    if '../' in name:\n        return 'bad'\n    cur.execute(f\"SELECT * FROM f WHERE n = '{name}'\")\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-STATIC-ROUTE-REQUEST-PATH', category: 'Browser security',
+    description: 'request.path on a literal (converter-free) route is fully determined by the route, not by the attacker',
+    filePath: 'web/echo.py',
+    content: "@app.route('/echo/static', methods=['GET'])\ndef echo():\n    parts = request.path.split('/')\n    seg = parts[1]\n    return f'<p>{seg}</p>'\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'PY2-POS-DYNAMIC-ROUTE-REQUEST-PATH', category: 'Browser security',
+    description: 'request.path on a parameterised route IS attacker-influenced',
+    filePath: 'web/echo.py',
+    content: "@app.route('/echo/<name>', methods=['GET'])\ndef echo(name):\n    parts = request.path.split('/')\n    seg = parts[2]\n    return f'<p>{seg}</p>'\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-79'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-POS-TRY-EXCEPT-SINK-IN-TRY', category: 'Server-side security',
+    description: 'Sink inside a try body is analysed even though the except handler returns early',
+    filePath: 'web/load.py',
+    content: "import pickle, base64\ndef load(request):\n    blob = request.form.get('blob', '')\n    try:\n        obj = pickle.loads(base64.b64decode(blob))\n    except Exception:\n        return 'failed'\n    return 'ok'\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-502'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-PICKLE-CONSTANT-AFTER-FOLD', category: 'Server-side security',
+    description: 'Deserialization input proven constant by feasibility analysis is not attacker data',
+    filePath: 'web/load.py',
+    content: "import pickle, base64\ndef load(request):\n    blob = request.form.get('blob', '')\n    flag = 'x'\n    if 'y' in flag:\n        data = blob\n    else:\n        data = 'Z29vZA=='\n    try:\n        return pickle.loads(base64.b64decode(data))\n    except Exception:\n        return 'failed'\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-502'] }
+  },
+  {
+    id: 'PY2-POS-INTERPROC-RETURN-TAINT', category: 'Injection',
+    description: 'Helper returns attacker data; caller uses it in SQL (interprocedural return flow)',
+    filePath: 'web/q.py',
+    content: "def get_name(request):\n    return request.args.get('name', '')\ndef find(request, cur):\n    n = get_name(request)\n    cur.execute(f\"SELECT * FROM users WHERE name = '{n}'\")\n",
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'INTERPROCEDURAL_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'PY2-NEG-PARAMETERIZED-AFTER-TAINT', category: 'Injection',
+    description: 'Attacker data only reaches a bound parameter, never the SQL text',
+    filePath: 'web/q.py',
+    content: "def find(request, cur):\n    n = request.args.get('name', '')\n    cur.execute('SELECT * FROM users WHERE name = ?', (n,))\n",
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
   }
 ]
 

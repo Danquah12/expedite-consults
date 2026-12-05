@@ -105,6 +105,33 @@ export function isManifestPath(p: string): boolean {
   return /^(package\.json|package-lock\.json|requirements.*\.txt|composer\.json|pom\.xml|go\.mod|Gemfile|Dockerfile.*|docker-compose\.ya?ml|\.env.*)$/i.test(base)
 }
 
+/** Languages/templates with NO analyzer in this engine: security-relevant but unsupported (must be disclosed, never silently dropped). */
+const UNSUPPORTED_SECURITY_RELEVANT_RE = /\.(jsp|jspx|jspf|asp|aspx|ascx|ashx|cshtml|vbhtml|erb|ejs|hbs|handlebars|twig|phtml|tpl|vue|svelte|html?|kt|kts|scala|groovy|swift|rs|c|cc|cpp|cxx|h|hpp|m|mm|pl|pm|lua|dart|ex|exs|clj|vb|fs|ps1|bat|cmd|tf|tfvars|gradle|properties|ini|conf|xml|json|toml)$/i
+
+export type FileDisposition =
+  | 'MANIFEST'
+  | 'ANALYZABLE_SOURCE'
+  | 'EXCLUDED_VENDOR_OR_BUILD_DIRECTORY'
+  | 'EXCLUDED_TEST_DIRECTORY'
+  | 'EXCLUDED_GENERATED_OR_MINIFIED'
+  | 'EXCLUDED_BINARY_OR_MEDIA'
+  | 'EXCLUDED_DOCUMENTATION'
+  | 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'
+  | 'EXCLUDED_OTHER'
+
+/** Every archive entry receives exactly one disposition so coverage can be audited (no silent narrowing of 'eligible'). */
+export function classifyFileDisposition(p: string): FileDisposition {
+  if (isManifestPath(p)) return 'MANIFEST'
+  if (/(^|\/)(node_modules|vendor|\.git|dist|build|target|coverage|bower_components|site-packages|__pycache__)\//i.test(p)) return 'EXCLUDED_VENDOR_OR_BUILD_DIRECTORY'
+  if (/\.(min\.js|min\.css|map|bundle\.js|chunk\.js)$/i.test(p)) return 'EXCLUDED_GENERATED_OR_MINIFIED'
+  if (/\.(png|jpe?g|gif|svg|ico|webp|bmp|woff2?|ttf|eot|otf|pdf|jar|war|ear|zip|gz|tgz|bz2|7z|class|exe|dll|so|dylib|bin|mp[34]|mov|avi|wav|ogg)$/i.test(p)) return 'EXCLUDED_BINARY_OR_MEDIA'
+  if (/\.(md|markdown|txt|rst|adoc|rtf|csv|log)$/i.test(p) || /(^|\/)(LICENSE|NOTICE|CHANGELOG|AUTHORS|CONTRIBUTING)(\..*)?$/i.test(p)) return 'EXCLUDED_DOCUMENTATION'
+  if (/(^|\/)(test|tests|__tests__|spec|cypress|e2e)\//i.test(p) || /\.(spec|test)\.(ts|tsx|js|jsx)$/i.test(p)) return 'EXCLUDED_TEST_DIRECTORY'
+  if (/\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|go|rb|cs|yml|yaml|sql|sh)$/i.test(p)) return 'ANALYZABLE_SOURCE'
+  if (UNSUPPORTED_SECURITY_RELEVANT_RE.test(p)) return 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'
+  return 'EXCLUDED_OTHER'
+}
+
 function isEligibleSourcePath(p: string): boolean {
   if (
     /(^|\/)(node_modules|vendor|\.git|dist|build|target|coverage|assets|images|static\/vendor|fonts|test|tests|__tests__|spec|cypress|e2e|i18n|locales)\//i.test(
@@ -792,7 +819,15 @@ interface TarballAcquisitionResult {
     oversized_binary: number
     submodules: number
     lfs_pointers: number
+    /** TP228 per-disposition accounting (every walked archive entry is counted in exactly one bucket) */
+    by_disposition?: Record<string, number>
   }
+  /** analyzer exceptions (file seen but not analyzed) */
+  filesFailed: Array<{ file_path: string; error: string }>
+  /** why acquisition stopped: COMPLETE | FILE_BUDGET | TIME_OR_BYTE_BUDGET */
+  stopReason: 'COMPLETE' | 'FILE_BUDGET' | 'TIME_OR_BYTE_BUDGET'
+  unsupportedSecurityRelevantCount: number
+  unsupportedSecurityRelevantSamples: string[]
   filesAnalyzed: string[]
   filesManifest: AnalyzedFileManifestEntry[]
   findings: SastScaFinding[]
@@ -849,8 +884,13 @@ async function acquireRepoSourceFromTarGz(
       docs: 0,
       oversized_binary: 0,
       submodules: 0,
-      lfs_pointers: 0
+      lfs_pointers: 0,
+      by_disposition: {}
     },
+    filesFailed: [],
+    stopReason: 'COMPLETE',
+    unsupportedSecurityRelevantCount: 0,
+    unsupportedSecurityRelevantSamples: [],
     filesAnalyzed: [],
     filesManifest: [],
     findings: [],
@@ -937,10 +977,17 @@ async function acquireRepoSourceFromTarGz(
           continue
         }
 
-        const isMan = isManifestPath(relPath)
-        const isSrc = !isMan && isEligibleSourcePath(relPath)
+        const disposition = classifyFileDisposition(relPath)
+        const bd = (result.excludedReasonsCounts.by_disposition ??= {})
+        bd[disposition] = (bd[disposition] ?? 0) + 1
+        const isMan = disposition === 'MANIFEST'
+        const isSrc = disposition === 'ANALYZABLE_SOURCE' && isEligibleSourcePath(relPath)
+        if (disposition === 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE') {
+          result.unsupportedSecurityRelevantCount++
+          if (result.unsupportedSecurityRelevantSamples.length < 12) result.unsupportedSecurityRelevantSamples.push(relPath)
+        }
         if (!isMan && !isSrc) {
-          if (/(\.md|\.txt|\.rst|\.png|\.jpg|\.svg|\.pdf)$/i.test(relPath)) result.excludedReasonsCounts.docs++
+          if (disposition === 'EXCLUDED_DOCUMENTATION') result.excludedReasonsCounts.docs++
           else result.excludedReasonsCounts.vendor_assets++
           continue
         }
@@ -956,6 +1003,7 @@ async function acquireRepoSourceFromTarGz(
         if (isMan && result.manifestFilesAnalyzedCount >= maxManifestFiles) continue
         if (isSrc && result.sourceFilesAnalyzedCount >= maxSourceFiles) {
           if (result.manifestFilesAnalyzedCount >= 4 && opts.maxSourceFiles !== undefined && opts.maxSourceFiles <= 120) {
+            result.stopReason = 'FILE_BUDGET'
             stoppingEarly = true
             ctrl.abort()
             break
@@ -970,17 +1018,23 @@ async function acquireRepoSourceFromTarGz(
           result.syntaxAwareChunkedFilesCount++
         }
         const lineCount = text.split(/\r?\n/).length
-        const fFindings = analyzeFileContent(relPath, text, {
-          repositoryUrl: ctxBase.repositoryUrl,
-          commitSha: ctxBase.commitSha,
-          xtrikeJobId: ctxBase.xtrikeJobId,
-          fileSha256: fileSha,
-          maxFindingsPerFile,
-          onSemanticSuppression: (rec) => {
-            result.semanticSuppressionCount++
-            if (result.semanticSuppressions.length < 200) result.semanticSuppressions.push(rec)
-          }
-        })
+        let fFindings: SastScaFinding[] = []
+        try {
+          fFindings = analyzeFileContent(relPath, text, {
+            repositoryUrl: ctxBase.repositoryUrl,
+            commitSha: ctxBase.commitSha,
+            xtrikeJobId: ctxBase.xtrikeJobId,
+            fileSha256: fileSha,
+            maxFindingsPerFile,
+            onSemanticSuppression: (rec) => {
+              result.semanticSuppressionCount++
+              if (result.semanticSuppressions.length < 200) result.semanticSuppressions.push(rec)
+            }
+          })
+        } catch (err: any) {
+          result.filesFailed.push({ file_path: relPath, error: String(err?.message || err).slice(0, 160) })
+          continue
+        }
 
         if (isMan) result.manifestFilesAnalyzedCount++
         else result.sourceFilesAnalyzedCount++
@@ -1000,6 +1054,7 @@ async function acquireRepoSourceFromTarGz(
         }
 
         if (result.sourceFilesAnalyzedCount >= maxSourceFiles && result.manifestFilesAnalyzedCount >= 3) {
+          result.stopReason = 'FILE_BUDGET'
           stoppingEarly = true
           ctrl.abort()
           break
@@ -1022,6 +1077,7 @@ async function acquireRepoSourceFromTarGz(
       webStream.on('data', (chunk: Buffer) => {
         result.compressedBytesRead += chunk.length
         if (result.compressedBytesRead > maxCompressedBytes && !stoppingEarly) {
+          result.stopReason = 'TIME_OR_BYTE_BUDGET'
           stoppingEarly = true
           ctrl.abort()
         }
@@ -1051,6 +1107,7 @@ async function acquireRepoSourceFromTarGz(
       webStream.pipe(gunzip)
     })
 
+    if (!result.archiveComplete && result.stopReason === 'COMPLETE') result.stopReason = 'TIME_OR_BYTE_BUDGET'
     return result
   } catch {
     clearTimeout(timer)
@@ -1218,7 +1275,11 @@ export async function executeXtrikeRepoRouting(
     let syntaxAwareChunkedFilesCount = 0
     let submodulesDetected: string[] = []
     let lfsPointersDetected: string[] = []
-    let excludedReasonsCounts = { vendor_assets: 0, docs: 0, oversized_binary: 0, submodules: 0, lfs_pointers: 0 }
+    let excludedReasonsCounts: TarballAcquisitionResult['excludedReasonsCounts'] = { vendor_assets: 0, docs: 0, oversized_binary: 0, submodules: 0, lfs_pointers: 0, by_disposition: {} }
+    let filesFailed: Array<{ file_path: string; error: string }> = []
+    let stopReason: TarballAcquisitionResult['stopReason'] = 'COMPLETE'
+    let unsupportedSecurityRelevantCount = 0
+    let unsupportedSecurityRelevantSamples: string[] = []
     let archiveComplete = false
     let lifecycleStatus: 'SAST_SCA_COMPLETED' | 'ROUTED_PENDING_SAST_SCA' | 'SOURCE_ACQUISITION_FAILED' = 'ROUTED_PENDING_SAST_SCA'
 
@@ -1227,7 +1288,7 @@ export async function executeXtrikeRepoRouting(
         ? {
             timeoutMs: 120000,
             maxCompressedBytes: 180 * 1024 * 1024,
-            maxSourceFiles: 10000,
+            maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in deep mode (time/byte budgets are reported via stop_reason)
             maxManifestFiles: 400,
             maxFindingsPerRepo: 500,
             maxFileBytes: 4 * 1024 * 1024,
@@ -1237,7 +1298,7 @@ export async function executeXtrikeRepoRouting(
         ? {
             timeoutMs: 60000,
             maxCompressedBytes: 120 * 1024 * 1024,
-            maxSourceFiles: 6000,
+            maxSourceFiles: Number.MAX_SAFE_INTEGER, // TP228: no fixed source-file cap in comprehensive mode
             maxManifestFiles: 250,
             maxFindingsPerRepo: 300,
             maxFileBytes: 2 * 1024 * 1024,
@@ -1284,6 +1345,10 @@ export async function executeXtrikeRepoRouting(
         lfsPointersDetected = tarRes.lfsPointersDetected
         excludedReasonsCounts = tarRes.excludedReasonsCounts
         archiveComplete = tarRes.archiveComplete
+        filesFailed = tarRes.filesFailed
+        stopReason = tarRes.stopReason
+        unsupportedSecurityRelevantCount = tarRes.unsupportedSecurityRelevantCount
+        unsupportedSecurityRelevantSamples = tarRes.unsupportedSecurityRelevantSamples
       } else {
         // Fallback probe checks ONLY actual code/manifests — NEVER marks README-only repos as SAST_SCA_COMPLETED
         acquisitionMethod = 'RAW_GITHUB_FALLBACK'
@@ -1344,7 +1409,12 @@ export async function executeXtrikeRepoRouting(
         ? 'MANIFEST_ONLY_ANALYZED'
         : scanMode === 'rapid'
         ? 'SAST_PARTIAL_COMPLETED'
-        : archiveComplete && (eligibleFilesDiscovered === 0 || filesAnalyzed.length >= eligibleFilesDiscovered)
+        : // TP228-P1-05: FULL requires a complete archive walk, zero pending eligible files, zero analyzer failures and zero
+          // security-relevant files in languages this engine cannot analyze (those are disclosed, never silently narrowed away).
+          archiveComplete &&
+          filesFailed.length === 0 &&
+          unsupportedSecurityRelevantCount === 0 &&
+          (eligibleFilesDiscovered === 0 || filesAnalyzed.length >= eligibleFilesDiscovered)
         ? 'SAST_FULL_COMPLETED'
         : 'SAST_PARTIAL_COMPLETED'
 
@@ -1406,7 +1476,35 @@ export async function executeXtrikeRepoRouting(
         files_analyzed_count: filesAnalyzed.length,
         source_files_analyzed_count: sourceFilesCount,
         manifest_files_analyzed_count: manifestFilesCount,
-        pending_files_count: Math.max(0, eligibleFilesDiscovered - filesAnalyzed.length),
+        pending_files_count: Math.max(0, eligibleFilesDiscovered - filesAnalyzed.length - filesFailed.length),
+        files_failed_count: filesFailed.length,
+        files_failed: filesFailed.slice(0, 25),
+        stop_reason: stopReason,
+        unsupported_security_relevant_files_count: unsupportedSecurityRelevantCount,
+        unsupported_security_relevant_samples: unsupportedSecurityRelevantSamples,
+        exclusions_by_disposition: excludedReasonsCounts.by_disposition ?? {},
+        coverage_completeness: {
+          scan_mode: scanMode,
+          eligible_supported_files: eligibleFilesDiscovered,
+          analyzed: filesAnalyzed.length,
+          pending: Math.max(0, eligibleFilesDiscovered - filesAnalyzed.length - filesFailed.length),
+          failed: filesFailed.length,
+          unsupported_security_relevant: unsupportedSecurityRelevantCount,
+          archive_walk_complete: archiveComplete,
+          fully_analyzed: sastScaExecutionState === 'SAST_FULL_COMPLETED',
+          partial_reason:
+            sastScaExecutionState === 'SAST_FULL_COMPLETED'
+              ? null
+              : scanMode === 'rapid'
+              ? 'RAPID_MODE_FILE_BUDGET'
+              : !archiveComplete
+              ? `ARCHIVE_WALK_INCOMPLETE:${stopReason}`
+              : filesFailed.length > 0
+              ? 'ANALYZER_FAILURES'
+              : unsupportedSecurityRelevantCount > 0
+              ? 'SECURITY_RELEVANT_FILES_IN_UNSUPPORTED_LANGUAGES'
+              : 'PENDING_ELIGIBLE_FILES'
+        },
         excluded_reasons_counts: excludedReasonsCounts,
         submodules_detected: submodulesDetected,
         lfs_pointers_detected: lfsPointersDetected,

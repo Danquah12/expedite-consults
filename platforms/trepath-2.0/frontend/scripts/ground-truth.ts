@@ -17,7 +17,7 @@ const srcDir = path.resolve(here, '../src')
 const RESULTS = path.join(srcDir, 'groundTruthResults.json')
 
 /** Hash of every file that defines scanning behaviour, so results are tied to an exact source revision. */
-const ENGINE_FILES = ['xtrikeRepoEngine.ts', 'staticSemantics.ts', 'dataflowEngine.ts', 'groundTruthSuite.ts']
+const ENGINE_FILES = ['xtrikeRepoEngine.ts', 'staticSemantics.ts', 'dataflowEngine.ts', 'pythonDataflow.ts', 'groundTruthSuite.ts']
 function engineSourceSha256(): string {
   const h = crypto.createHash('sha256')
   for (const f of ENGINE_FILES) {

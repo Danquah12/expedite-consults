@@ -874,6 +874,7 @@ function buildScoredFinding(params: {
   chain_trusted?: boolean | null
   hostname_verified?: boolean | null
   weak_cipher_handshake_transcripts?: unknown[]
+  tls_evidence_semantics?: Record<string, unknown>
   cipher_enumeration_summary?: Record<string, unknown> | null
 }) {
   // Deterministic FIRST.org CVSS v3.1 calculation — ZERO hardcoded scores! (P0-05 / TP-AT-005)
@@ -1964,7 +1965,7 @@ export async function POST(request: Request): Promise<Response> {
               title: acceptsLegacyTls
                 ? `Deprecated TLS Protocol Accepted (${tlsInfo.tls10_downgrade_probe === 'HANDSHAKE_SUCCEEDED' ? 'TLSv1.0' : 'TLSv1.1'}) on ${host}`
                 : weakCiphersAccepted
-                ? `Weak TLS Ciphers Accepted (${weakCipherTitle}) on ${host}`
+                ? `Weak TLS Cipher Suite Selected by Server in ServerHello (${weakCipherTitle}) on ${host}`
                 : expiredCert
                 ? `Expired X.509 TLS Certificate on ${host}`
                 : weakKey
@@ -1989,6 +1990,17 @@ export async function POST(request: Request): Promise<Response> {
                 : 'TLS_CHAIN_UNTRUSTED',
               chain_trusted: tlsInfo.chain_trusted,
               hostname_verified: tlsInfo.hostname_verified,
+              // TP228-P1-09: explicit evidence semantics (ServerHello selection is NOT a completed authenticated handshake)
+              tls_evidence_semantics: {
+                evidence_depth: weakCiphersAccepted ? 'SERVER_HELLO_CIPHER_SELECTION_ONLY' : 'RAW_WIRE_PROTOCOL_AND_CERTIFICATE_OBSERVATION',
+                completed_authenticated_handshake: 'NOT_VERIFIED',
+                forward_secrecy: weakCiphersAccepted && (enumRes?.no_forward_secrecy_accepted?.length || 0) > 0 ? 'NOT_PROVIDED_BY_SELECTED_SUITE' : 'NOT_ASSESSED_FOR_THIS_FINDING',
+                broken_primitive_accepted: (enumRes?.insecure_accepted?.length || 0) > 0 ? 'YES_INSECURE_SUITE_SELECTED' : 'NO_BROKEN_PRIMITIVE_OBSERVED',
+                demonstrated_exploitation: 'NONE',
+                tls_probe_destination_ip: tlsInfo.destination_ip || null,
+                sni: host,
+                probe_observed_at: new Date().toISOString()
+              },
               weak_cipher_handshake_transcripts: combinedWeakCipherTranscripts,
               cipher_enumeration_summary: enumRes
                 ? {
