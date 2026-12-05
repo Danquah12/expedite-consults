@@ -118,21 +118,21 @@ export async function GET(req: NextRequest) {
       ])
     );
     const headlinerEntertainmentIds = [
-      'vid-vl100-04',   // Midnight Neon Club DJ Drop (Music)
       'vid-movie-08',   // Sintel: Epic Dragon Cavern Battle (Open Movie)
-      'vid-movie-02',   // Agent 327: Operation Barbershop (Spy Action Short)
-      'vid-vl100-05',   // Rooftop Afrobeats Dance (Music & Dance)
-      'vid-movie-01',   // Tears of Steel (Cyberpunk Sci-Fi Robot Battle)
-      'vid-starter-12', // Sintel Trailer (Dragon Fantasy Cinema)
-      'vid-movie-04',   // Wing It! (Animated Comedy Short)
-      'vid-vl100-06',   // Late-Night Studio Keys & Synth Jam (Music)
+      'vid-movie-02',   // Agent 327: Operation Barbershop (Spy Action Movie)
+      'vid-movie-01',   // Tears of Steel (Cyberpunk Sci-Fi Robot Movie)
+      'vid-movie-04',   // Wing It! (Animated Comedy Short Film)
       'vid-movie-03',   // Sprite Fright (Forest Animated Comedy-Thriller)
       'vid-starter-06', // Big Buck Bunny (Open Studio Comedy Short)
-      'vid-movie-05',   // Caminandes 2: Gran Dillama (Animated Comedy)
-      'vid-vl100-10',   // Electric Hypercar Cinematic Showcase
       'vid-movie-06',   // Cosmos Laundromat (Award-Winning Animated Cinema)
-      'vid-starter-01', // Afrobeats & Neon Studio Dance Challenge
+      'vid-starter-12', // Sintel Trailer (Dragon Fantasy Cinema)
+      'vid-movie-05',   // Caminandes 2: Gran Dillama (Animated Comedy)
       'vid-movie-07',   // Elephants Dream (Steampunk Sci-Fi Short)
+      'vid-vl100-04',   // Midnight Neon Club DJ Drop (Music)
+      'vid-vl100-05',   // Rooftop Afrobeats Dance (Music & Dance)
+      'vid-vl100-06',   // Late-Night Studio Keys & Synth Jam (Music)
+      'vid-vl100-10',   // Electric Hypercar Cinematic Showcase
+      'vid-starter-01', // Afrobeats & Neon Studio Dance Challenge
       'vid-vl100-07',   // Flaming Wok Street Noodles ASMR
       'vid-starter-02', // Live Midnight DJ Drop & Crowd Bass
       'vid-vl100-02',   // Cinema Drone Flight
@@ -152,22 +152,29 @@ export async function GET(req: NextRequest) {
     const flagshipSet = new Set(flagshipCommercialIds);
     const headlinerSet = new Set(headlinerEntertainmentIds);
     const byId = new Map(allItems.map((it) => [it.id, it]));
+    const isEmbedUrl = (u?: string | null) =>
+      Boolean(u && /(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(String(u)));
 
-    // 1. Entertainment queue: headliners (music, short movies, dance, comedy) followed by remaining community/starter clips
+    // 1. Entertainment queue: Native HTML5 Cinema Movies & Shows FIRST (frame-accurate TV Mid-Roll pause/resume),
+    //    followed by remaining community/curated entertainment streams
     const entertainmentQueue: typeof allItems = [];
     for (const eid of headlinerEntertainmentIds) {
       const found = byId.get(eid);
       if (found) entertainmentQueue.push(found);
     }
+    const nativeCommunityEntertainment: typeof allItems = [];
+    const embedEntertainment: typeof allItems = [];
     const bazaarRaw: typeof allItems = [];
     for (const it of allItems) {
       if (flagshipSet.has(it.id)) continue;
       if (String(it.id || '').startsWith('vid-bzr-')) {
         bazaarRaw.push(it);
       } else if (!headlinerSet.has(it.id)) {
-        entertainmentQueue.push(it);
+        if (isEmbedUrl(it.videoUrl)) embedEntertainment.push(it);
+        else nativeCommunityEntertainment.push(it);
       }
     }
+    entertainmentQueue.push(...nativeCommunityEntertainment, ...embedEntertainment);
 
     // 2. Product commercial queue: 3 flagship commercials + 190 Bazaar commercials round-robin interleaved across all 11 categories
     const byCat = new Map<string, typeof allItems>();
@@ -199,22 +206,11 @@ export async function GET(req: NextRequest) {
     }
     commercialQueue.push(...bazaarInterleaved);
 
-    // 3. Weave Entertainment + Commercials smoothly across all 305 clips:
-    //    First 30 clips: 1 Entertainment -> 1 Flagship Cinema Commercial (15 full-motion cinema commercials + 15 entertainment headliners!)
-    //    Remaining clips: 1 Entertainment -> 2 Commercials (keeps entertainment evenly mixed to the very end!)
-    const mixed: typeof allItems = [];
-    let eIdx = 0;
-    let cIdx = 0;
-    while (eIdx < entertainmentQueue.length || cIdx < commercialQueue.length) {
-      if (eIdx < entertainmentQueue.length) {
-        mixed.push(entertainmentQueue[eIdx++]);
-      }
-      const adsPerSlot = mixed.length < 30 ? 1 : 2;
-      for (let k = 0; k < adsPerSlot && cIdx < commercialQueue.length; k++) {
-        mixed.push(commercialQueue[cIdx++]);
-      }
-    }
-    allItems = mixed;
+    // 3. Broadcast TV Mode for "For You":
+    //    Lead directly with full-motion Movies, Animated Shorts, Music & Creator Shows in the primary stream,
+    //    while keeping the full 260+ Product Commercial catalog appended in `items` so the 5-second Mid-Roll TV Ad-Break Engine
+    //    inserts diverse product adverts INSIDE each movie (Movie -> 5s Ad -> Movie continues -> 5s Ad -> Movie finishes)!
+    allItems = [...entertainmentQueue, ...commercialQueue];
   }
 
   // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)

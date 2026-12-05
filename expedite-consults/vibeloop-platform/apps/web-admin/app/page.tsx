@@ -143,7 +143,7 @@ export default function VibeLoopWebFeedPage() {
   } | null>(null);
   const [vlxCutExtendActive, setVlxCutExtendActive] = useState(false);
   const [viewerSpeed, setViewerSpeed] = useState<number>(1);
-  const [autoAdvanceNext, setAutoAdvanceNext] = useState<boolean>(false);
+  const [autoAdvanceNext, setAutoAdvanceNext] = useState<boolean>(true);
   const [studioReplyComment, setStudioReplyComment] = useState<{
     commentId: string;
     authorUsername: string;
@@ -646,12 +646,15 @@ export default function VibeLoopWebFeedPage() {
             }
             return s;
           };
-          const unwatched = loadedVideos.filter((v: any) => !watchedIds.has(v.id));
-          const watched = loadedVideos.filter((v: any) => watchedIds.has(v.id));
-          // Keep top-of-feed entertainment/product variety intact while surfacing fresh unwatched clips first
-          if (unwatched.length >= 6) {
+          const isStandaloneShortAd = (v: any) =>
+            /^(vid-omni-|vid-kling-prod-|vid-eats-w4-|vid-org-w5-|vid-bzr-|vid-new-arrival-)/.test(String(v?.id || ''));
+          const entPool = loadedVideos.filter((v: any) => !isStandaloneShortAd(v));
+          const adOnlyPool = loadedVideos.filter((v: any) => isStandaloneShortAd(v));
+          const unwatched = entPool.filter((v: any) => !watchedIds.has(v.id));
+          const watched = entPool.filter((v: any) => watchedIds.has(v.id));
+          // Keep Movies & Entertainment headlining "For You" while surfacing fresh unwatched movies/shows first
+          if (unwatched.length >= 4) {
             if (hasAffinity) {
-              // Promote matching shoppable commercials subtly within unwatched product clips without disturbing Clip #1 hero
               const hero = unwatched[0];
               const rest: Array<{ v: any; idx: number; boost: number }> = unwatched
                 .slice(1)
@@ -661,14 +664,13 @@ export default function VibeLoopWebFeedPage() {
                   boost: scoreBoost(v),
                 }));
               rest.sort((a, b) => {
-                // Only reorder significantly when affinity is strong, keeping base pacing otherwise
-                const aScore = a.idx - Math.min(8, a.boost * 2);
-                const bScore = b.idx - Math.min(8, b.boost * 2);
+                const aScore = a.idx - Math.min(6, a.boost * 2);
+                const bScore = b.idx - Math.min(6, b.boost * 2);
                 return aScore - bScore;
               });
-              loadedVideos = [hero, ...rest.map((r) => r.v), ...watched];
+              loadedVideos = [hero, ...rest.map((r) => r.v), ...watched, ...adOnlyPool];
             } else {
-              loadedVideos = [...unwatched, ...watched];
+              loadedVideos = [...unwatched, ...watched, ...adOnlyPool];
             }
           }
         }
@@ -814,7 +816,8 @@ export default function VibeLoopWebFeedPage() {
         id.startsWith('vid-omni-w3-') ||
         id.startsWith('vid-eats-w4-') ||
         id.startsWith('vid-omni-prod-') ||
-        id.startsWith('vid-omni-w2-')
+        id.startsWith('vid-omni-w2-') ||
+        id.startsWith('vid-bzr-')
       );
     });
     if (flagship.length > 0) return flagship;
@@ -866,6 +869,184 @@ export default function VibeLoopWebFeedPage() {
     };
   }, [activePipCommercial]);
 
+  // ── Broadcast TV Mid-Roll Full-Advert Break Engine ("Movie -> Full Product Advert -> Movie continues -> Full Product Advert -> Movie continues to end") ──
+  const TV_MIDROLL_MIN_MS = 5000;
+  const tvAdVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [tvAdBreakActive, setTvAdBreakActive] = useState(false);
+  const [tvAdTotalMs, setTvAdTotalMs] = useState(10000);
+  const [tvAdRemainingMs, setTvAdRemainingMs] = useState(10000);
+  const [tvAdSlotLabel, setTvAdSlotLabel] = useState('Ad Break 1 of 2');
+  const [tvAdCurrentCommercial, setTvAdCurrentCommercial] = useState<any | null>(null);
+  const [tvAdCuePointsSec, setTvAdCuePointsSec] = useState<number[]>([]);
+  const [tvAdCuePcts, setTvAdCuePcts] = useState<number[]>([28, 74]);
+  const tvAdResumeTimeRef = useRef<number>(0);
+  const tvAdFiredSlotsRef = useRef<Set<number>>(new Set());
+  const tvAdGlobalStepRef = useRef<number>(0);
+  const tvAdMediaDrivenRef = useRef<boolean>(false);
+
+  const isCurrentMovieOrShow = useMemo(() => {
+    if (!current) return false;
+    return !/^(vid-omni-|vid-kling-prod-|vid-eats-w4-|vid-org-w5-|vid-bzr-|vid-new-arrival-)/.test(
+      String(current.id || '')
+    );
+  }, [current]);
+
+  const computeTvMidRollCues = useCallback((durSec: number, startSec = 0): number[] => {
+    const d = Math.max(8, Number(durSec || 20));
+    const s = Math.max(0, Math.min(d - 5, Number(startSec || 0)));
+    let raw: number[] = [];
+    if (d <= 13) {
+      raw = [Math.max(s + 3.2, d * 0.46)];
+    } else if (d <= 38) {
+      raw = [Math.max(s + 5.2, d * 0.28), Math.max(s + 11.2, d * 0.72)];
+    } else if (d <= 115) {
+      raw = [Math.max(s + 7.5, 9.5), Math.max(s + 19.5, d * 0.75)];
+    } else {
+      // Full cinema movie (2m–15m): first TV break at ~10s, mid-movie break at ~32s, and pre-finale break at 80% before ending!
+      raw = [Math.max(s + 7.5, 10), Math.max(s + 24, 32), Math.max(s + 48, d * 0.8)];
+    }
+    const valid: number[] = [];
+    for (const c of raw) {
+      if (c >= d - 2.2) continue;
+      if (valid.length === 0 || c - valid[valid.length - 1] >= 5.0) {
+        valid.push(Number(c.toFixed(2)));
+      }
+    }
+    return valid;
+  }, []);
+
+  const activeTvAdProduct: LinkedStageProduct | null = useMemo(() => {
+    const ad = tvAdCurrentCommercial || activePipCommercial;
+    const lp = ad?.linkedProduct;
+    if (!ad || !lp || !lp.title) return null;
+    return {
+      id: String(lp.id || ad.id),
+      title: String(lp.title),
+      priceUsd: Number(lp.priceUsd || 29.99),
+      imageUrl: String(lp.imageUrl || ad.coverUrl || ''),
+      ctaText: String(lp.ctaText || 'Shop Now'),
+      brand: String(lp.brand || 'VibeLoop · Bazaar'),
+      sku: String(lp.sku || lp.id || 'BZR-TV-AD'),
+      fromBusinessLinker: true,
+    };
+  }, [tvAdCurrentCommercial, activePipCommercial]);
+
+  const finishTvMidRollAdBreak = useCallback(() => {
+    if (tvAdVideoRef.current) {
+      try { tvAdVideoRef.current.pause(); } catch {}
+    }
+    tvAdMediaDrivenRef.current = false;
+    setTvAdBreakActive(false);
+    setTvAdRemainingMs(TV_MIDROLL_MIN_MS);
+    const el = feedVideoRef.current;
+    const bg = ambientVideoRef.current;
+    const vo = feedVoiceoverRef.current;
+    if (el) {
+      if (tvAdResumeTimeRef.current > 0 && Math.abs(el.currentTime - tvAdResumeTimeRef.current) > 0.4) {
+        try { el.currentTime = tvAdResumeTimeRef.current; } catch {}
+      }
+      if (isPlaying) {
+        el.play().catch(() => {});
+        bg?.play().catch(() => {});
+        if (vo && current?.voiceoverUrl) vo.play().catch(() => {});
+      }
+    }
+  }, [isPlaying, current?.voiceoverUrl]);
+
+  const triggerTvMidRollAdBreak = useCallback(
+    (slotIdx: number, totalSlots: number) => {
+      if (!current || pipCommercialPool.length === 0 || vlView !== 'for_you') return;
+      const curProdId = String((current as any)?.linkedProduct?.id || '').toLowerCase();
+      const pool = pipCommercialPool.filter(
+        (v) => v.id !== current.id && (!curProdId || String((v as any)?.linkedProduct?.id || '').toLowerCase() !== curProdId)
+      );
+      if (pool.length === 0) return;
+      const step = tvAdGlobalStepRef.current++;
+      const chosen = pool[(activeIndex * 3 + step) % pool.length] || pool[0];
+      const estAdMs = Math.max(TV_MIDROLL_MIN_MS, Math.round(Number(chosen.duration || 10) * 1000));
+      const el = feedVideoRef.current;
+      if (el) {
+        tvAdResumeTimeRef.current = el.currentTime;
+        el.pause();
+      }
+      ambientVideoRef.current?.pause();
+      feedVoiceoverRef.current?.pause();
+      tvAdMediaDrivenRef.current = false;
+      setPipRotationStep((s) => s + 1);
+      setTvAdCurrentCommercial(chosen);
+      setTvAdSlotLabel(`Ad Break ${slotIdx + 1} of ${Math.max(1, totalSlots)}`);
+      setTvAdTotalMs(estAdMs);
+      setTvAdRemainingMs(estAdMs);
+      setTvAdBreakActive(true);
+    },
+    [current, pipCommercialPool, vlView, activeIndex]
+  );
+
+  // Reset mid-roll state cleanly whenever the user switches to a different movie/clip
+  useEffect(() => {
+    tvAdMediaDrivenRef.current = false;
+    setTvAdBreakActive(false);
+    setTvAdRemainingMs(TV_MIDROLL_MIN_MS);
+    tvAdFiredSlotsRef.current.clear();
+    tvAdResumeTimeRef.current = 0;
+    const estDur = Math.max(10, Number(current?.duration || 24));
+    const initCues = computeTvMidRollCues(estDur, 0);
+    setTvAdCuePointsSec(initCues);
+    setTvAdCuePcts(initCues.map((c) => Math.min(94, Math.max(6, Math.round((c / estDur) * 100)))));
+  }, [current?.id, computeTvMidRollCues]);
+
+  // Pause & clear active TV Ad Break if user leaves For You view
+  useEffect(() => {
+    if (vlView !== 'for_you' && tvAdBreakActive) {
+      setTvAdBreakActive(false);
+    }
+  }, [vlView, tvAdBreakActive]);
+
+  // Full-Advert Broadcast TV Playback Sync & Fallback Countdown (plays 100% of advert if > 5s; never cuts advert off mid-sentence!)
+  useEffect(() => {
+    if (!tvAdBreakActive) return;
+    const adEl = tvAdVideoRef.current;
+    const drawerOpen = Boolean(quickBuyProduct);
+    if (adEl) {
+      adEl.muted = isMuted;
+      if (isPlaying && !drawerOpen && vlView === 'for_you') {
+        adEl.play().catch(() => {
+          adEl.muted = true;
+          adEl.play().catch(() => {});
+        });
+      } else {
+        adEl.pause();
+      }
+    }
+    if (!isPlaying || drawerOpen || vlView !== 'for_you') return;
+    const timer = window.setInterval(() => {
+      const elNow = tvAdVideoRef.current;
+      // When the <video> advert has real duration, let it play all the way to its natural `onEnded` completion!
+      if (elNow && Number.isFinite(elNow.duration) && elNow.duration > 0.5) {
+        const fullMs = Math.max(TV_MIDROLL_MIN_MS, Math.round(elNow.duration * 1000));
+        const curMs = Math.round(elNow.currentTime * 1000);
+        setTvAdTotalMs(fullMs);
+        setTvAdRemainingMs(Math.max(0, fullMs - curMs));
+        if (elNow.ended) {
+          window.clearInterval(timer);
+          finishTvMidRollAdBreak();
+        }
+        return;
+      }
+      // Fallback countdown only if metadata hasn't reported yet
+      setTvAdRemainingMs((prev) => {
+        const next = prev - 100;
+        if (next <= 0) {
+          window.clearInterval(timer);
+          finishTvMidRollAdBreak();
+          return 0;
+        }
+        return next;
+      });
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [tvAdBreakActive, isPlaying, isMuted, quickBuyProduct, vlView, finishTvMidRollAdBreak]);
+
   // Live In-Video Shoppable Product resolved from video's exact Bazaar linkedProduct, synced corner VL Market commercial (on movies), VL Business Linker, OR curated catalog
   const activeStageLinkedProduct: LinkedStageProduct | null = useMemo(() => {
     if (!current) return null;
@@ -881,6 +1062,9 @@ export default function VibeLoopWebFeedPage() {
         sku: String(embeddedProduct.sku || embeddedProduct.id || 'BZR-LIVE'),
         fromBusinessLinker: true,
       };
+    }
+    if (activeTvAdProduct && isCurrentMovieOrShow) {
+      return activeTvAdProduct;
     }
     if (activePipProduct) {
       return activePipProduct;
@@ -1841,7 +2025,7 @@ export default function VibeLoopWebFeedPage() {
       vo.volume = Math.min(1, Math.max(0, Number(current.voiceoverVolume ?? 1)));
       vo.playbackRate = Math.min(3, Math.max(0.25, viewerSpeed));
     }
-    if (isPlaying) {
+    if (isPlaying && !tvAdBreakActive) {
       el.play().catch(() => {
         autoMutedByBrowserRef.current = true;
         el.muted = true;
@@ -1868,6 +2052,7 @@ export default function VibeLoopWebFeedPage() {
     current?.trimStart,
     current?.effectsConfig?.playbackRate,
     isPlaying,
+    tvAdBreakActive,
     isMuted,
     videoFit,
     viewerSpeed,
@@ -6502,9 +6687,19 @@ export default function VibeLoopWebFeedPage() {
                         }
                       }
                     } catch {}
+                    // Compute exact Broadcast TV Mid-Roll Ad-Break cue points for this movie/show
+                    const realDur = Number.isFinite(v.duration) && v.duration > 0.5 ? v.duration : Number(current.duration || 24);
+                    const startAt = Math.max(0, Number(v.currentTime || 0) - Number(current.trimStart || 0));
+                    const cues = computeTvMidRollCues(realDur, startAt);
+                    setTvAdCuePointsSec(cues);
+                    setTvAdCuePcts(cues.map((c) => Math.min(94, Math.max(6, Math.round((c / Math.max(1, realDur)) * 100)))));
                   }}
                   onTimeUpdate={(e) => {
                     const el = e.currentTarget;
+                    if (tvAdBreakActive) {
+                      if (!el.paused) el.pause();
+                      return;
+                    }
                     if (!el.paused && el.readyState >= 3) {
                       if (videoBuffering) clearBufferingIndicator();
                       if (!currentVideoReady) setCurrentVideoReady(true);
@@ -6540,14 +6735,34 @@ export default function VibeLoopWebFeedPage() {
                         feedVoiceoverRef.current.currentTime = 0;
                         if (isPlaying) feedVoiceoverRef.current.play().catch(() => {});
                       }
-                    } else if (loopedNaturally && feedVoiceoverRef.current && current.voiceoverUrl) {
-                      feedVoiceoverRef.current.currentTime = 0;
-                      if (isPlaying) feedVoiceoverRef.current.play().catch(() => {});
+                    } else if (loopedNaturally) {
+                      tvAdFiredSlotsRef.current.clear();
+                      if (feedVoiceoverRef.current && current.voiceoverUrl) {
+                        feedVoiceoverRef.current.currentTime = 0;
+                        if (isPlaying) feedVoiceoverRef.current.play().catch(() => {});
+                      }
                     }
                     const curElapsed = Math.max(0, el.currentTime - tStart);
                     setClipElapsedSec(curElapsed);
                     const denom = Math.max(0.5, tEnd - tStart);
                     setProgressPct(Math.min(100, (curElapsed / denom) * 100));
+
+                    // Broadcast TV Mid-Roll Check: pause movie -> play 5s Product Advert -> resume movie -> 2nd 5s Ad before end -> finish movie!
+                    if (isCurrentMovieOrShow && vlView === 'for_you' && !el.paused && tvAdCuePointsSec.length > 0) {
+                      for (let ci = 0; ci < tvAdCuePointsSec.length; ci++) {
+                        const cueSec = tvAdCuePointsSec[ci];
+                        if (
+                          !tvAdFiredSlotsRef.current.has(ci) &&
+                          curElapsed >= cueSec &&
+                          curElapsed <= cueSec + 2.4 &&
+                          curElapsed < denom - 1.8
+                        ) {
+                          tvAdFiredSlotsRef.current.add(ci);
+                          triggerTvMidRollAdBreak(ci, tvAdCuePointsSec.length);
+                          return;
+                        }
+                      }
+                    }
                   }}
                   style={{
                     ...(useTvStage
@@ -6708,293 +6923,332 @@ export default function VibeLoopWebFeedPage() {
                   </div>
                 )}
 
-                {/* Sleek Frameless Video-in-Video Corner Ad: Always plays a DIFFERENT VL Market product commercial */}
-                {!vlzenActive && activePipCommercial && activePipProduct && (
-                  pipAdDismissed ? (
-                    <button
-                      type="button"
-                      className={useTvStage ? 'vl-pip-restore-chip' : undefined}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPipAdDismissed(false);
-                      }}
-                      style={
-                        useTvStage
-                          ? {
-                              position: 'absolute',
-                              top: 478,
-                              right: 28,
-                              zIndex: 24,
-                              padding: '4px 9px',
-                              borderRadius: 999,
-                              border: '1px solid rgba(52, 211, 153, 0.55)',
-                              background: 'rgba(10, 15, 28, 0.72)',
-                              color: '#6EE7B7',
-                              fontSize: 10.5,
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                              backdropFilter: 'blur(8px)',
-                            }
-                          : {
-                              position: 'absolute',
-                              bottom: 142,
-                              right: 68,
-                              zIndex: 24,
-                              padding: '4px 9px',
-                              borderRadius: 999,
-                              border: '1px solid rgba(52, 211, 153, 0.55)',
-                              background: 'rgba(10, 15, 28, 0.72)',
-                              color: '#6EE7B7',
-                              fontSize: 10.5,
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                              backdropFilter: 'blur(8px)',
-                            }
-                      }
-                    >
-                      🛍️ Market Ad
-                    </button>
-                  ) : (
-                    <div
-                      className="vl-pip-ad-card"
-                      data-vl-pip-showcase="true"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openProductInMarket(activePipProduct);
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openProductInMarket(activePipProduct);
-                        }
-                      }}
-                      title={`VL Market Featured Ad: ${activePipProduct.title} ($${Number(activePipProduct.priceUsd).toFixed(2)}) — Tap to Shop`}
-                      style={
-                        useTvStage
-                          ? {
-                              position: 'absolute',
-                              top: 396,
-                              right: 28,
-                              width: 192,
-                              aspectRatio: '16 / 9',
-                              borderRadius: 12,
-                              overflow: 'hidden',
-                              border: '1.5px solid rgba(52, 211, 153, 0.78)',
-                              background: '#050814',
-                              boxShadow: '0 10px 26px rgba(0, 0, 0, 0.65)',
-                              cursor: 'pointer',
-                              zIndex: 24,
-                            }
-                          : {
-                              position: 'absolute',
-                              bottom: 144,
-                              right: 68,
-                              width: 132,
-                              aspectRatio: '16 / 9',
-                              borderRadius: 10,
-                              overflow: 'hidden',
-                              border: '1.5px solid rgba(52, 211, 153, 0.78)',
-                              background: '#050814',
-                              boxShadow: '0 8px 20px rgba(0, 0, 0, 0.6)',
-                              cursor: 'pointer',
-                              zIndex: 24,
-                            }
-                      }
-                    >
-                      {/* Clean muted Video-in-Video commercial from VL Market */}
-                      {currentVideoReady ? (
-                        <video
-                          key={`pip-${activePipCommercial.id}`}
-                          src={activePipCommercial.videoUrl}
-                          poster={activePipCommercial.coverUrl || activePipProduct.imageUrl || undefined}
-                          autoPlay
-                          loop
-                          muted
-                          playsInline
-                          preload="metadata"
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover',
-                            display: 'block',
-                          }}
-                        />
-                      ) : (
-                        <img
-                          src={activePipCommercial.coverUrl || activePipProduct.imageUrl || ''}
-                          alt={activePipProduct.title}
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover',
-                            display: 'block',
-                          }}
-                        />
-                      )}
+                {/* Hidden Preloader for Upcoming 5-Second TV Mid-Roll Product Advert (ensures 0ms instant cut!) */}
+                {!tvAdBreakActive && activePipCommercial?.videoUrl && (
+                  <video
+                    key={`preload-tv-ad-${activePipCommercial.id}`}
+                    src={activePipCommercial.videoUrl}
+                    preload="auto"
+                    muted
+                    playsInline
+                    aria-hidden="true"
+                    style={{ display: 'none' }}
+                  />
+                )}
 
-                      {/* Whisper-clean top-right controls only (no heavy header bar!) */}
+                {/* Broadcast TV Mode Indicator Pill (Clean Movie Screen while movie plays; 1-click preview of 5s Ad Break anytime) */}
+                {!vlzenActive && !tvAdBreakActive && isCurrentMovieOrShow && activePipCommercial && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const nextSlot = Math.min(tvAdFiredSlotsRef.current.size, Math.max(0, tvAdCuePointsSec.length - 1));
+                      triggerTvMidRollAdBreak(nextSlot, Math.max(2, tvAdCuePointsSec.length));
+                    }}
+                    title="Broadcast TV Mode: full product adverts play automatically during the movie (click to preview next ad break now)"
+                    style={
+                      useTvStage
+                        ? {
+                            position: 'absolute',
+                            top: 78,
+                            right: 28,
+                            zIndex: 24,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(251, 191, 36, 0.5)',
+                            background: 'rgba(10, 15, 28, 0.72)',
+                            color: '#FDE68A',
+                            fontSize: 10.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            backdropFilter: 'blur(8px)',
+                          }
+                        : {
+                            position: 'absolute',
+                            top: 58,
+                            right: 12,
+                            zIndex: 24,
+                            padding: '4px 9px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(251, 191, 36, 0.5)',
+                            background: 'rgba(10, 15, 28, 0.72)',
+                            color: '#FDE68A',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            backdropFilter: 'blur(8px)',
+                          }
+                    }
+                  >
+                    📺 TV Ad Breaks ({tvAdFiredSlotsRef.current.size}/{Math.max(1, tvAdCuePointsSec.length)})
+                  </button>
+                )}
+
+                {/* ── FULL-STAGE BROADCAST TV PRODUCT ADVERT BREAK OVERLAY (Plays Full Commercial Duration!) ── */}
+                {tvAdBreakActive && (tvAdCurrentCommercial || activePipCommercial) && activeTvAdProduct && (() => {
+                  const adClip = tvAdCurrentCommercial || activePipCommercial;
+                  const effTotalMs = Math.max(TV_MIDROLL_MIN_MS, tvAdTotalMs);
+                  const secsLeft = Math.max(1, Math.ceil(tvAdRemainingMs / 1000));
+                  const adProgressPct = Math.min(100, Math.max(0, ((effTotalMs - tvAdRemainingMs) / effTotalMs) * 100));
+                  return (
+                    <div
+                      data-vl-tv-midroll-break="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProductInMarket(activeTvAdProduct);
+                      }}
+                      style={
+                        useTvStage
+                          ? {
+                              position: 'absolute',
+                              top: 66,
+                              left: 16,
+                              width: 'calc(100% - 32px)',
+                              height: 496,
+                              borderRadius: 14,
+                              overflow: 'hidden',
+                              border: '2px solid rgba(251, 191, 36, 0.85)',
+                              background: '#050814',
+                              boxShadow: '0 18px 48px rgba(0, 0, 0, 0.85)',
+                              zIndex: 32,
+                              cursor: 'pointer',
+                            }
+                          : {
+                              position: 'absolute',
+                              inset: 0,
+                              overflow: 'hidden',
+                              background: '#050814',
+                              zIndex: 32,
+                              cursor: 'pointer',
+                            }
+                      }
+                    >
+                      <video
+                        key={`tv-midroll-${adClip.id}`}
+                        ref={tvAdVideoRef}
+                        src={adClip.videoUrl}
+                        poster={adClip.coverUrl || activeTvAdProduct.imageUrl || undefined}
+                        autoPlay
+                        playsInline
+                        muted={isMuted}
+                        preload="auto"
+                        onLoadedMetadata={(e) => {
+                          const v = e.currentTarget;
+                          if (Number.isFinite(v.duration) && v.duration > 0.5) {
+                            const fullMs = Math.max(TV_MIDROLL_MIN_MS, Math.round(v.duration * 1000));
+                            tvAdMediaDrivenRef.current = true;
+                            setTvAdTotalMs(fullMs);
+                            setTvAdRemainingMs(fullMs);
+                          }
+                        }}
+                        onTimeUpdate={(e) => {
+                          const v = e.currentTarget;
+                          if (Number.isFinite(v.duration) && v.duration > 0.5) {
+                            const fullMs = Math.max(TV_MIDROLL_MIN_MS, Math.round(v.duration * 1000));
+                            const curMs = Math.round(v.currentTime * 1000);
+                            tvAdMediaDrivenRef.current = true;
+                            setTvAdTotalMs(fullMs);
+                            setTvAdRemainingMs(Math.max(0, fullMs - curMs));
+                          }
+                        }}
+                        onEnded={() => finishTvMidRollAdBreak()}
+                        onError={() => finishTvMidRollAdBreak()}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: useTvStage ? 'cover' : 'contain',
+                          background: '#050814',
+                          display: 'block',
+                        }}
+                      />
+
+                      {/* Broadcast Network Top Status Strip */}
                       <div
                         style={{
                           position: 'absolute',
-                          top: 4,
-                          left: 5,
-                          right: 5,
+                          top: 12,
+                          left: 14,
+                          right: 14,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          pointerEvents: 'none',
+                          gap: 8,
+                          flexWrap: 'wrap',
                         }}
                       >
-                        <span
+                        <div
                           style={{
-                            padding: '1.5px 6px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '6px 12px',
                             borderRadius: 999,
-                            background: 'rgba(10, 15, 28, 0.72)',
-                            color: '#6EE7B7',
-                            fontSize: 8.5,
-                            fontWeight: 900,
-                            letterSpacing: 0.4,
-                            backdropFilter: 'blur(4px)',
+                            background: 'rgba(10, 14, 26, 0.86)',
+                            border: '1px solid rgba(251, 191, 36, 0.72)',
+                            backdropFilter: 'blur(8px)',
                           }}
                         >
-                          VL MARKET
-                        </span>
-                        <div style={{ display: 'inline-flex', gap: 3, pointerEvents: 'auto' }}>
-                          {pipCommercialPool.length > 2 && (
-                            <>
-                              <button
-                                type="button"
-                                aria-label="Previous VL Market commercial"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setPipRotationStep((s) => (s - 1 + pipCommercialPool.length) % pipCommercialPool.length);
-                                }}
-                                style={{
-                                  width: 19,
-                                  height: 19,
-                                  borderRadius: 999,
-                                  border: '1px solid rgba(255,255,255,0.2)',
-                                  background: 'rgba(10, 15, 28, 0.8)',
-                                  color: '#F8FAFC',
-                                  fontSize: 12,
-                                  fontWeight: 900,
-                                  lineHeight: 1,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  cursor: 'pointer',
-                                  padding: 0,
-                                }}
-                                title="Previous product commercial"
-                              >
-                                ‹
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Next VL Market commercial"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setPipRotationStep((s) => s + 1);
-                                }}
-                                style={{
-                                  width: 19,
-                                  height: 19,
-                                  borderRadius: 999,
-                                  border: '1px solid rgba(52, 211, 153, 0.6)',
-                                  background: 'rgba(10, 15, 28, 0.85)',
-                                  color: '#6EE7B7',
-                                  fontSize: 12,
-                                  fontWeight: 900,
-                                  lineHeight: 1,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  cursor: 'pointer',
-                                  padding: 0,
-                                }}
-                                title="Next product commercial"
-                              >
-                                ›
-                              </button>
-                            </>
-                          )}
+                          <span
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: 999,
+                              background: '#F59E0B',
+                              color: '#090D16',
+                              fontSize: 10,
+                              fontWeight: 900,
+                              letterSpacing: '0.05em',
+                            }}
+                          >
+                            SPONSORED AD
+                          </span>
+                          <span style={{ fontSize: 12, fontWeight: 800, color: '#FEF3C7' }}>
+                            {tvAdSlotLabel} · Movie continues in {secsLeft}s
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                           <button
                             type="button"
-                            aria-label="Hide corner commercial"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setPipAdDismissed(true);
+                              const nextMute = !isMuted;
+                              setIsMuted(nextMute);
+                              if (tvAdVideoRef.current) tvAdVideoRef.current.muted = nextMute;
                             }}
                             style={{
-                              width: 17,
-                              height: 17,
+                              padding: '6px 10px',
                               borderRadius: 999,
-                              border: 'none',
-                              background: 'rgba(10, 15, 28, 0.72)',
-                              color: '#CBD5E1',
-                              fontSize: 9.5,
-                              fontWeight: 900,
-                              lineHeight: 1,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
+                              border: '1px solid rgba(255,255,255,0.28)',
+                              background: 'rgba(10, 14, 26, 0.82)',
+                              color: '#F8FAFC',
+                              fontSize: 11.5,
+                              fontWeight: 800,
                               cursor: 'pointer',
-                              padding: 0,
                             }}
-                            title="Hide corner video"
                           >
-                            ✕
+                            {isMuted ? '🔇 Unmute' : '🔊 Sound On'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              finishTvMidRollAdBreak();
+                            }}
+                            style={{
+                              padding: '6px 12px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(255,255,255,0.34)',
+                              background: 'rgba(10, 14, 26, 0.86)',
+                              color: '#F8FAFC',
+                              fontSize: 11.5,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Resume Movie ›
                           </button>
                         </div>
                       </div>
 
-                      {/* Subtle translucent bottom gradient label with title + price */}
+                      {/* Shoppable Broadcast Lower-Third Banner */}
                       <div
-                        className="vl-pip-footer"
+                        style={{
+                          position: 'absolute',
+                          left: 14,
+                          right: 14,
+                          bottom: 16,
+                          padding: '10px 14px',
+                          borderRadius: 14,
+                          background: 'rgba(8, 12, 24, 0.90)',
+                          border: '1px solid rgba(52, 211, 153, 0.55)',
+                          backdropFilter: 'blur(10px)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 12,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                          {activeTvAdProduct.imageUrl && (
+                            <img
+                              src={activeTvAdProduct.imageUrl}
+                              alt={activeTvAdProduct.title}
+                              style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 9,
+                                objectFit: 'cover',
+                                border: '1px solid rgba(255,255,255,0.22)',
+                                flexShrink: 0,
+                              }}
+                            />
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                              {activeTvAdProduct.brand} · FEATURED SPONSOR
+                            </div>
+                            <div
+                              style={{
+                                fontSize: 13.5,
+                                fontWeight: 900,
+                                color: '#FFFFFF',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {activeTvAdProduct.title}
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openProductInMarket(activeTvAdProduct);
+                          }}
+                          style={{
+                            padding: '9px 16px',
+                            borderRadius: 999,
+                            border: 'none',
+                            background: 'linear-gradient(135deg, #10B981, #059669)',
+                            color: '#042F2E',
+                            fontSize: 12.5,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
+                          }}
+                        >
+                          ⚡ Shop Product (${Number(activeTvAdProduct.priceUsd).toFixed(2)}) →
+                        </button>
+                      </div>
+
+                      {/* Live 5-Second Broadcast Ad Progress Bar */}
+                      <div
                         style={{
                           position: 'absolute',
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          padding: '12px 6px 4px',
-                          background: 'linear-gradient(180deg, transparent 0%, rgba(5, 8, 20, 0.92) 85%)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 5,
+                          height: 5,
+                          background: 'rgba(255,255,255,0.18)',
                         }}
                       >
-                        <span
+                        <div
                           style={{
-                            fontSize: 9.5,
-                            fontWeight: 800,
-                            color: '#F8FAFC',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            minWidth: 0,
-                            flex: 1,
+                            width: `${adProgressPct}%`,
+                            height: '100%',
+                            background: 'linear-gradient(90deg, #F59E0B, #FBBF24)',
+                            transition: 'width 0.1s linear',
                           }}
-                        >
-                          {activePipProduct.title}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 900,
-                            color: '#5EEAD4',
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                          }}
-                        >
-                          ${Number(activePipProduct.priceUsd).toFixed(2)}
-                        </span>
+                        />
                       </div>
                     </div>
-                  )
-                )}
+                  );
+                })()}
 
                 {/* Clean Zero-Clutter Floating Corner Pills: Bottom-Left In-Video Quick Buy + Bottom-Right Next Part ▶ */}
                 {!vlzenActive && (
@@ -7177,9 +7431,24 @@ export default function VibeLoopWebFeedPage() {
                       transition: 'width 0.1s linear',
                     }}
                   />
-                  {/* Chapter tick markers at 33% and 66% */}
-                  <span style={{ position: 'absolute', left: '33%', top: 0, bottom: 0, width: 2, background: 'rgba(16,19,29,0.75)' }} />
-                  <span style={{ position: 'absolute', left: '66%', top: 0, bottom: 0, width: 2, background: 'rgba(16,19,29,0.75)' }} />
+                  {/* Broadcast TV Mid-Roll Ad Break Amber Markers (Hulu / Network TV style) */}
+                  {isCurrentMovieOrShow &&
+                    tvAdCuePcts.map((pct, i) => (
+                      <span
+                        key={`tv-cue-${i}-${pct}`}
+                        title={`📺 5s TV Product Ad Break #${i + 1}`}
+                        style={{
+                          position: 'absolute',
+                          left: `${pct}%`,
+                          top: -1,
+                          bottom: -1,
+                          width: 4,
+                          borderRadius: 2,
+                          background: tvAdFiredSlotsRef.current.has(i) ? 'rgba(251, 191, 36, 0.38)' : '#FBBF24',
+                          boxShadow: tvAdFiredSlotsRef.current.has(i) ? 'none' : '0 0 6px rgba(251, 191, 36, 0.9)',
+                        }}
+                      />
+                    ))}
                   {timelineHoverPct !== null && (() => {
                     const dur =
                       feedVideoRef.current && Number.isFinite(feedVideoRef.current.duration) && feedVideoRef.current.duration > 0
