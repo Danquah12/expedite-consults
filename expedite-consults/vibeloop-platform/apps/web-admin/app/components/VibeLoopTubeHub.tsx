@@ -1,0 +1,1040 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import type { VlViewMode } from './VibeLoopWorkspace';
+
+const WATCH_LATER_KEY = 'vl_tube_watch_later_v1';
+const SUBS_KEY = 'vl_tube_subscriptions_v1';
+const LIKES_KEY = 'vl_tube_likes_v1';
+
+const TUBE_CATEGORIES = [
+  { id: 'all', label: 'All' },
+  { id: 'movies', label: '🎬 Movies & Series' },
+  { id: 'shoppable', label: '🛍️ Product Commercials' },
+  { id: 'music', label: '🎧 Music & Beats' },
+  { id: 'food', label: '🍽️ Food & Culture' },
+  { id: 'tech', label: '💻 Tech & Studio' },
+  { id: 'watch_later', label: '🔖 Watch Later' },
+];
+
+function formatDurationBadge(sec: number): string {
+  const s = Math.max(1, Math.round(Number(sec || 15)));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function formatCompactCount(n: number): string {
+  const num = Number(n || 0);
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  return String(num);
+}
+
+function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): boolean {
+  if (cat === 'all') return true;
+  if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
+  const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''}`.toLowerCase();
+  if (cat === 'movies') {
+    return (
+      Number(v.duration || 0) >= 45 ||
+      /film|movie|cinema|series|episode|trailer|action|animation|documentary|shortfilm|barbershop|agent/.test(text)
+    );
+  }
+  if (cat === 'shoppable') return Boolean(v?.linkedProduct?.title);
+  if (cat === 'music') {
+    return /music|beat|song|concert|audio|dj|afro|hiphop|piano|guitar|sing|vocal|podcast|sound|dance/.test(text);
+  }
+  if (cat === 'food') {
+    return /food|cook|chef|recipe|jollof|kitchen|eat|restaurant|grill|chai|tea|coffee|culinary|dining|spice/.test(text);
+  }
+  if (cat === 'tech') {
+    return /tech|studio|light|camera|headset|audio|keyboard|charger|laptop|gadget|desk|setup|ai|code|design/.test(text);
+  }
+  return true;
+}
+
+export function VibeLoopTubeHub({
+  videos,
+  initialVideoId,
+  onNotify,
+  onSelectView,
+  onOpenProductInMarket,
+}: {
+  videos: any[];
+  initialVideoId?: string | null;
+  onNotify: (msg: string) => void;
+  onSelectView: (v: VlViewMode) => void;
+  onOpenProductInMarket?: (prod: any) => void;
+}) {
+  const [hubMode, setHubMode] = useState<'watch' | 'music' | 'podcasts'>('watch');
+  const [category, setCategory] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(initialVideoId || null);
+  const [autoplayNext, setAutoplayNext] = useState<boolean>(true);
+  const [theaterWide, setTheaterWide] = useState<boolean>(false);
+  const [descExpanded, setDescExpanded] = useState<boolean>(false);
+  const [watchLaterIds, setWatchLaterIds] = useState<string[]>([]);
+  const [subscribedCreators, setSubscribedCreators] = useState<Record<string, boolean>>({});
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [podcasts, setPodcasts] = useState<any[]>([]);
+  const [activePodcast, setActivePodcast] = useState<any | null>(null);
+  const playerTopRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const wl = JSON.parse(localStorage.getItem(WATCH_LATER_KEY) || '[]');
+      if (Array.isArray(wl)) setWatchLaterIds(wl);
+    } catch {}
+    try {
+      const subs = JSON.parse(localStorage.getItem(SUBS_KEY) || '{}');
+      if (subs && typeof subs === 'object') setSubscribedCreators(subs);
+    } catch {}
+    try {
+      const likes = JSON.parse(localStorage.getItem(LIKES_KEY) || '{}');
+      if (likes && typeof likes === 'object') setLikedIds(likes);
+    } catch {}
+
+    fetch('/api/v1/podcasts', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        const list = Array.isArray(d?.podcasts) ? d.podcasts : Array.isArray(d?.episodes) ? d.episodes : [];
+        setPodcasts(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (initialVideoId) {
+      setSelectedVideoId(initialVideoId);
+      setHubMode('watch');
+    }
+  }, [initialVideoId]);
+
+  const playableVideos = useMemo(
+    () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
+    [videos]
+  );
+
+  const watchLaterSet = useMemo(() => new Set(watchLaterIds), [watchLaterIds]);
+
+  const filteredVideos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const effCat = hubMode === 'music' ? 'music' : category;
+    return playableVideos.filter((v) => {
+      if (!matchesTubeCategory(v, effCat, watchLaterSet)) return false;
+      if (!q) return true;
+      const hay = `${v.caption || ''} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${(v.hashtags || []).join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [playableVideos, category, hubMode, searchQuery, watchLaterSet]);
+
+  const activeVideo = useMemo(() => {
+    if (selectedVideoId) {
+      const exact = playableVideos.find((v) => v.id === selectedVideoId);
+      if (exact) return exact;
+    }
+    // Prefer a longer cinema/movie clip or first filtered clip for the YouTube hero player
+    return (
+      filteredVideos.find((v) => Number(v.duration || 0) >= 30) ||
+      filteredVideos[0] ||
+      playableVideos[0] ||
+      null
+    );
+  }, [selectedVideoId, playableVideos, filteredVideos]);
+
+  const upNextQueue = useMemo(() => {
+    const pool = filteredVideos.length > 1 ? filteredVideos : playableVideos;
+    if (!activeVideo) return pool.slice(0, 12);
+    const idx = pool.findIndex((v) => v.id === activeVideo.id);
+    if (idx < 0) return pool.filter((v) => v.id !== activeVideo.id).slice(0, 12);
+    const rotated = [...pool.slice(idx + 1), ...pool.slice(0, idx)];
+    return rotated.slice(0, 12);
+  }, [filteredVideos, playableVideos, activeVideo]);
+
+  const selectVideoAndScroll = (videoId: string) => {
+    setSelectedVideoId(videoId);
+    setDescExpanded(false);
+    setHubMode('watch');
+    playerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const toggleWatchLater = (videoId: string) => {
+    setWatchLaterIds((prev) => {
+      const exists = prev.includes(videoId);
+      const next = exists ? prev.filter((x) => x !== videoId) : [videoId, ...prev];
+      try {
+        localStorage.setItem(WATCH_LATER_KEY, JSON.stringify(next));
+      } catch {}
+      onNotify(exists ? 'Removed from Watch Later' : '🔖 Saved to Watch Later!');
+      return next;
+    });
+  };
+
+  const toggleSubscribe = (creator: string) => {
+    if (!creator) return;
+    setSubscribedCreators((prev) => {
+      const nextVal = !prev[creator];
+      const next = { ...prev, [creator]: nextVal };
+      try {
+        localStorage.setItem(SUBS_KEY, JSON.stringify(next));
+      } catch {}
+      onNotify(nextVal ? `🔔 Subscribed to @${creator}` : `Unsubscribed from @${creator}`);
+      return next;
+    });
+  };
+
+  const toggleLike = (videoId: string) => {
+    setLikedIds((prev) => {
+      const nextVal = !prev[videoId];
+      const next = { ...prev, [videoId]: nextVal };
+      try {
+        localStorage.setItem(LIKES_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleVideoEnded = () => {
+    if (autoplayNext && upNextQueue.length > 0) {
+      setSelectedVideoId(upNextQueue[0].id);
+    }
+  };
+
+  const activeCreator = activeVideo?.creatorUsername || 'vibeloop_studio';
+  const isSubscribed = Boolean(subscribedCreators[activeCreator]);
+  const isLiked = Boolean(activeVideo && likedIds[activeVideo.id]);
+  const isSaved = Boolean(activeVideo && watchLaterSet.has(activeVideo.id));
+  const activeLinkedProd = activeVideo?.linkedProduct || null;
+
+  return (
+    <div
+      ref={playerTopRef}
+      style={{
+        width: '100%',
+        maxWidth: 1420,
+        margin: '0 auto',
+        padding: '14px 18px 72px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 16,
+        color: '#F8FAFC',
+      }}
+    >
+      {/* YouTube-Style Top Search & Mode Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
+          padding: '12px 16px',
+          borderRadius: 16,
+          background: '#111626',
+          border: '1px solid #242D47',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span
+            style={{
+              width: 34,
+              height: 24,
+              borderRadius: 7,
+              background: 'linear-gradient(135deg, #EF4444, #DC2626)',
+              color: '#FFFFFF',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 13,
+              fontWeight: 900,
+              boxShadow: '0 4px 14px rgba(239, 68, 68, 0.4)',
+            }}
+          >
+            ▶
+          </span>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 900, color: '#FFFFFF', letterSpacing: -0.2 }}>
+              VL Tube <span style={{ fontSize: 11, color: '#FCA5A5', fontWeight: 800 }}>HD</span>
+            </div>
+            <div style={{ fontSize: 11, color: '#94A3B8' }}>
+              Widescreen Channels · Music · Podcasts · {playableVideos.length} Videos
+            </div>
+          </div>
+        </div>
+
+        {/* Search Input */}
+        <div style={{ flex: 1, minWidth: 220, maxWidth: 460, display: 'flex', gap: 6 }}>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search channels, movies, music, podcasts, or products…"
+            style={{
+              flex: 1,
+              padding: '9px 14px',
+              borderRadius: 999,
+              border: '1px solid #303B5A',
+              background: '#090D18',
+              color: '#F8FAFC',
+              fontSize: 12.5,
+              outline: 'none',
+            }}
+          />
+        </div>
+
+        {/* Mode Switcher: Watch / Music / Podcasts */}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {[
+            { id: 'watch' as const, label: '📺 Watch' },
+            { id: 'music' as const, label: '🎧 Music & Beats' },
+            { id: 'podcasts' as const, label: `🎙️ Podcasts (${podcasts.length})` },
+          ].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setHubMode(m.id)}
+              style={{
+                padding: '7px 12px',
+                borderRadius: 999,
+                border: hubMode === m.id ? '1.5px solid #EF4444' : '1px solid #2A3554',
+                background: hubMode === m.id ? 'rgba(239, 68, 68, 0.18)' : '#171E31',
+                color: hubMode === m.id ? '#FFFFFF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => onSelectView('ai_studio')}
+            style={{
+              padding: '7px 12px',
+              borderRadius: 999,
+              border: '1px solid rgba(99, 102, 241, 0.5)',
+              background: 'rgba(99, 102, 241, 0.15)',
+              color: '#C7D2FE',
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            + Create AI Video
+          </button>
+        </div>
+      </div>
+
+      {/* Category Chips Row (YouTube style) */}
+      {hubMode !== 'podcasts' && (
+        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
+          {TUBE_CATEGORIES.map((cat) => {
+            const active = (hubMode === 'music' ? 'music' : category) === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setHubMode('watch');
+                  setCategory(cat.id);
+                }}
+                style={{
+                  flexShrink: 0,
+                  padding: '7px 13px',
+                  borderRadius: 10,
+                  border: active ? '1px solid #F8FAFC' : '1px solid #26314E',
+                  background: active ? '#F8FAFC' : '#161D30',
+                  color: active ? '#0B0F1A' : '#E2E8F0',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {cat.label}
+                {cat.id === 'watch_later' && watchLaterIds.length > 0 ? ` (${watchLaterIds.length})` : ''}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* PODCASTS MODE */}
+      {hubMode === 'podcasts' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              padding: 18,
+              borderRadius: 16,
+              background: 'linear-gradient(135deg, rgba(16,185,129,0.14), rgba(15,23,42,0.96))',
+              border: '1px solid #26314E',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 900 }}>🎙️ VibeLoop Podcasts &amp; Spoken Audio</div>
+              <div style={{ fontSize: 12.5, color: '#94A3B8', marginTop: 3 }}>
+                Stream creator episodes, founder interviews, and music sets inline or open the full Podcast &amp; Music hubs.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Link
+                href="/podcasts"
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: 10,
+                  background: '#10B981',
+                  color: '#042F2E',
+                  fontSize: 12,
+                  fontWeight: 900,
+                  textDecoration: 'none',
+                }}
+              >
+                🎙️ Full Podcast Studio ↗
+              </Link>
+              <Link
+                href="/music"
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: 10,
+                  border: '1px solid #334155',
+                  background: '#171E31',
+                  color: '#F8FAFC',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                }}
+              >
+                🎧 Full Music Hub ↗
+              </Link>
+            </div>
+          </div>
+
+          {activePodcast && (
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 16,
+                background: '#13192B',
+                border: '1px solid rgba(52, 211, 153, 0.5)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div style={{ fontSize: 14, fontWeight: 900, color: '#6EE7B7' }}>
+                ▶ Now Playing: {activePodcast.title || 'Podcast Episode'}
+              </div>
+              {activePodcast.videoUrl ? (
+                <video
+                  src={activePodcast.videoUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  style={{ width: '100%', maxHeight: 360, borderRadius: 12, background: '#000' }}
+                />
+              ) : activePodcast.audioUrl ? (
+                <audio src={activePodcast.audioUrl} controls autoPlay style={{ width: '100%' }} />
+              ) : null}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gap: 12,
+            }}
+          >
+            {podcasts.length > 0 ? (
+              podcasts.map((ep: any, idx: number) => (
+                <div
+                  key={ep.id || idx}
+                  style={{
+                    padding: 14,
+                    borderRadius: 14,
+                    background: '#13192B',
+                    border: '1px solid #242E49',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ fontSize: 14, fontWeight: 800, color: '#FFFFFF' }}>
+                    {ep.title || `Episode #${idx + 1}`}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.45 }}>
+                    {ep.description || ep.summary || 'VibeLoop Creator Podcast Series'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActivePodcast(ep)}
+                    style={{
+                      marginTop: 'auto',
+                      padding: '8px 12px',
+                      borderRadius: 9,
+                      border: 'none',
+                      background: '#10B981',
+                      color: '#042F2E',
+                      fontSize: 12,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ▶ Play Episode
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div style={{ fontSize: 13, color: '#94A3B8', padding: 14 }}>
+                No podcast episodes loaded yet — open the{' '}
+                <Link href="/podcasts" style={{ color: '#5EEAD4', fontWeight: 800 }}>
+                  Full Podcast Studio ↗
+                </Link>{' '}
+                to record or listen live!
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* YOUTUBE-STYLE MAIN THEATER + UP NEXT QUEUE */}
+          {activeVideo && (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: theaterWide
+                  ? 'minmax(0, 1fr)'
+                  : 'repeat(auto-fit, minmax(310px, 1fr))',
+                gap: 16,
+                alignItems: 'start',
+              }}
+            >
+              {/* Left: Widescreen 16:9 Theater Player + Channel Actions */}
+              <div style={{ gridColumn: theaterWide ? '1 / -1' : 'span 2', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    aspectRatio: '16 / 9',
+                    maxHeight: theaterWide ? 620 : 500,
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    background: '#000',
+                    border: '1px solid #26314E',
+                    boxShadow: '0 20px 54px rgba(0, 0, 0, 0.65)',
+                  }}
+                >
+                  <video
+                    key={activeVideo.id}
+                    src={activeVideo.videoUrl}
+                    poster={activeVideo.coverUrl || activeLinkedProd?.imageUrl || undefined}
+                    controls
+                    autoPlay
+                    playsInline
+                    onEnded={handleVideoEnded}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                  />
+                </div>
+
+                {/* Video Title & Theater Toggle */}
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+                  <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
+                    {activeLinkedProd?.title || activeVideo.caption || 'VibeLoop Featured Broadcast'}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setTheaterWide((w) => !w)}
+                    title="Toggle Theater Wide Mode"
+                    style={{
+                      flexShrink: 0,
+                      padding: '6px 10px',
+                      borderRadius: 8,
+                      border: '1px solid #334155',
+                      background: '#161D30',
+                      color: '#CBD5E1',
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {theaterWide ? '◧ Split View' : '⬜ Theater Mode'}
+                  </button>
+                </div>
+
+                {/* Channel Bar + YouTube Action Pills */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 20,
+                        background: 'linear-gradient(135deg, #6366F1, #10B981)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 900,
+                        fontSize: 16,
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      {activeCreator.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF' }}>
+                        @{activeCreator} <span style={{ color: '#38BDF8', fontSize: 11 }}>✓</span>
+                      </div>
+                      <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                        {formatCompactCount(Number(activeVideo.viewsCount || 12400))} views ·{' '}
+                        {formatDurationBadge(activeVideo.duration)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSubscribe(activeCreator)}
+                      style={{
+                        marginLeft: 6,
+                        padding: '8px 16px',
+                        borderRadius: 999,
+                        border: isSubscribed ? '1px solid #334155' : 'none',
+                        background: isSubscribed ? '#1E293B' : '#FFFFFF',
+                        color: isSubscribed ? '#E2E8F0' : '#0B0F1A',
+                        fontSize: 12.5,
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isSubscribed ? '🔔 Subscribed' : 'Subscribe'}
+                    </button>
+                  </div>
+
+                  {/* Like, Watch Later, Share, Buy Featured Product */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => toggleLike(activeVideo.id)}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 999,
+                        border: isLiked ? '1px solid #38BDF8' : '1px solid #2A3554',
+                        background: isLiked ? 'rgba(56, 189, 248, 0.18)' : '#171E31',
+                        color: isLiked ? '#7DD3FC' : '#F8FAFC',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      👍 {formatCompactCount(Number(activeVideo.likesCount || 0) + (isLiked ? 1 : 0))}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleWatchLater(activeVideo.id)}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 999,
+                        border: isSaved ? '1px solid #F59E0B' : '1px solid #2A3554',
+                        background: isSaved ? 'rgba(245, 158, 11, 0.18)' : '#171E31',
+                        color: isSaved ? '#FCD34D' : '#F8FAFC',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isSaved ? '✓ Saved' : '🔖 Watch Later'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const shareUrl = `${window.location.origin}/v/${encodeURIComponent(activeVideo.id)}`;
+                        navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                        onNotify('🔗 Copied shareable VL Tube video link!');
+                      }}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 999,
+                        border: '1px solid #2A3554',
+                        background: '#171E31',
+                        color: '#F8FAFC',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ↗ Share
+                    </button>
+                    {activeLinkedProd && onOpenProductInMarket && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenProductInMarket(activeLinkedProd)}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: 999,
+                          border: 'none',
+                          background: 'linear-gradient(90deg, #10B981, #059669)',
+                          color: '#042F2E',
+                          fontSize: 12.5,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ⚡ Features &amp; Pay (${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}) →
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Expandable Description Box */}
+                <div
+                  onClick={() => setDescExpanded((e) => !e)}
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    background: '#141A2B',
+                    border: '1px solid #222B45',
+                    fontSize: 12.5,
+                    color: '#CBD5E1',
+                    lineHeight: 1.5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: '#E2E8F0', marginBottom: 4 }}>
+                    {formatCompactCount(Number(activeVideo.viewsCount || 12400))} views · Widescreen HD
+                  </div>
+                  <div
+                    style={
+                      descExpanded
+                        ? undefined
+                        : {
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                          }
+                    }
+                  >
+                    {activeVideo.caption}
+                  </div>
+                  <div style={{ marginTop: 6, fontSize: 11, fontWeight: 800, color: '#5EEAD4' }}>
+                    {descExpanded ? 'Show less ▲' : 'Show more ▼'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Up Next Autoplay Queue */}
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 16,
+                  background: '#111626',
+                  border: '1px solid #232D48',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  maxHeight: theaterWide ? 'none' : 660,
+                  overflowY: theaterWide ? 'visible' : 'auto',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF' }}>
+                    Up Next Queue
+                  </div>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: '#94A3B8',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={autoplayNext}
+                      onChange={(e) => setAutoplayNext(e.target.checked)}
+                    />
+                    <span>Autoplay</span>
+                  </label>
+                </div>
+
+                {upNextQueue.map((item: any) => {
+                  const lp = item?.linkedProduct;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectVideoAndScroll(item.id)}
+                      style={{
+                        display: 'flex',
+                        gap: 10,
+                        padding: 6,
+                        borderRadius: 10,
+                        border: '1px solid transparent',
+                        background: '#161D30',
+                        color: '#F8FAFC',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: 122,
+                          aspectRatio: '16 / 9',
+                          borderRadius: 8,
+                          overflow: 'hidden',
+                          background: '#000',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.coverUrl || lp?.imageUrl ? (
+                          <img
+                            src={item.coverUrl || lp?.imageUrl}
+                            alt={lp?.title || item.caption || 'Clip'}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                        ) : (
+                          <video
+                            src={item.videoUrl}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                        )}
+                        <span
+                          style={{
+                            position: 'absolute',
+                            right: 4,
+                            bottom: 4,
+                            padding: '1px 5px',
+                            borderRadius: 4,
+                            background: 'rgba(0,0,0,0.82)',
+                            color: '#FFFFFF',
+                            fontSize: 9.5,
+                            fontWeight: 800,
+                          }}
+                        >
+                          {formatDurationBadge(item.duration)}
+                        </span>
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 800,
+                            color: '#FFFFFF',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {lp?.title || item.caption || 'VibeLoop Video'}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 3 }}>
+                          @{item.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(item.viewsCount || 4200))} views
+                        </div>
+                        {lp?.priceUsd != null && (
+                          <div style={{ fontSize: 10.5, color: '#6EE7B7', fontWeight: 800, marginTop: 2 }}>
+                            ⚡ ${Number(lp.priceUsd).toFixed(2)}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* YOUTUBE-STYLE 4-COLUMN BROWSE GRID */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 900, color: '#FFFFFF' }}>
+                {hubMode === 'music'
+                  ? '🎧 Music, Beats & Live Audio Clips'
+                  : category === 'watch_later'
+                  ? `🔖 Your Watch Later Library (${filteredVideos.length})`
+                  : `📺 Recommended on VL Tube (${filteredVideos.length})`}
+              </h3>
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(265px, 1fr))',
+                gap: 14,
+              }}
+            >
+              {filteredVideos.slice(0, 36).map((v: any) => {
+                const lp = v?.linkedProduct;
+                const saved = watchLaterSet.has(v.id);
+                return (
+                  <div
+                    key={v.id}
+                    style={{
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      background: '#13192B',
+                      border: activeVideo?.id === v.id ? '1.5px solid #EF4444' : '1px solid #222C47',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <div
+                      onClick={() => selectVideoAndScroll(v.id)}
+                      style={{ position: 'relative', aspectRatio: '16 / 9', background: '#000', cursor: 'pointer' }}
+                    >
+                      {v.coverUrl || lp?.imageUrl ? (
+                        <img
+                          src={v.coverUrl || lp?.imageUrl}
+                          alt={lp?.title || v.caption || 'Video'}
+                          loading="lazy"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      ) : (
+                        <video
+                          src={v.videoUrl}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      )}
+                      <span
+                        style={{
+                          position: 'absolute',
+                          right: 8,
+                          bottom: 8,
+                          padding: '2px 6px',
+                          borderRadius: 5,
+                          background: 'rgba(0, 0, 0, 0.85)',
+                          color: '#FFFFFF',
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                        }}
+                      >
+                        {formatDurationBadge(v.duration)}
+                      </span>
+                      {lp?.priceUsd != null && (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            left: 8,
+                            bottom: 8,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: 'rgba(16, 185, 129, 0.92)',
+                            color: '#042F2E',
+                            fontSize: 10.5,
+                            fontWeight: 900,
+                          }}
+                        >
+                          ${Number(lp.priceUsd).toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+                      <div
+                        onClick={() => selectVideoAndScroll(v.id)}
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 800,
+                          color: '#FFFFFF',
+                          cursor: 'pointer',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {lp?.title || v.caption || 'VibeLoop Video'}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                        @{v.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(v.viewsCount || 5800))} views
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, marginTop: 'auto', paddingTop: 4 }}>
+                        <button
+                          type="button"
+                          onClick={() => selectVideoAndScroll(v.id)}
+                          style={{
+                            flex: 1,
+                            padding: '6px 8px',
+                            borderRadius: 8,
+                            border: '1px solid #334155',
+                            background: '#1A2238',
+                            color: '#F8FAFC',
+                            fontSize: 11.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ▶ Watch
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleWatchLater(v.id)}
+                          title="Save to Watch Later"
+                          style={{
+                            padding: '6px 9px',
+                            borderRadius: 8,
+                            border: saved ? '1px solid #F59E0B' : '1px solid #334155',
+                            background: saved ? 'rgba(245,158,11,0.16)' : '#1A2238',
+                            color: saved ? '#FCD34D' : '#CBD5E1',
+                            fontSize: 11.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {saved ? '✓' : '🔖'}
+                        </button>
+                        {lp && onOpenProductInMarket && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenProductInMarket(lp)}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              border: 'none',
+                              background: '#10B981',
+                              color: '#042F2E',
+                              fontSize: 11.5,
+                              fontWeight: 900,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            ⚡ Buy
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

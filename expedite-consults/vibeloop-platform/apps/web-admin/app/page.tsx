@@ -556,12 +556,16 @@ export default function VibeLoopWebFeedPage() {
     const initialView = sp.get('view');
     if (
       initialView === 'market' ||
+      initialView === 'bazaar_eat' ||
       initialView === 'explore' ||
       initialView === 'following' ||
       initialView === 'friends' ||
       initialView === 'series' ||
+      initialView === 'deals_earn' ||
       initialView === 'live_hub' ||
-      initialView === 'image_studio'
+      initialView === 'image_studio' ||
+      initialView === 'ai_studio' ||
+      initialView === 'vl_tube'
     ) {
       setVlView(initialView);
     }
@@ -12467,8 +12471,8 @@ export default function VibeLoopWebFeedPage() {
         />
       )}
 
-      {/* Persistent Floating Mini-Player when browsing VL Market, Image Studio, Explore, Series or Live Hub */}
-      {vlView !== 'for_you' && !miniPlayerDismissed && current?.videoUrl && !extractYouTubeId(current.videoUrl) && (
+      {/* Persistent Floating Mini-Player when browsing VL Market, Bazaar Eat, Deals & Earn, AI Studio, Image Studio, Explore, or Live Hub */}
+      {vlView !== 'for_you' && vlView !== 'vl_tube' && !miniPlayerDismissed && current?.videoUrl && !extractYouTubeId(current.videoUrl) && (
         <FloatingMiniPlayer
           video={current}
           linkedProduct={activeStageLinkedProduct}

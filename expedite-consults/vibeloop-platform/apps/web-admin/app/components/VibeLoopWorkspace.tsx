@@ -5,9 +5,22 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { BazaarEatPanel } from './BazaarEatPanel';
 import { DescribeAndSellPanel } from './DescribeAndSellPanel';
+import { GLOBAL_COUNTRIES, GLOBAL_LANGUAGES, GLOBAL_I18N, GLOBAL_REGIONS, formatGlobalPrice } from '@/lib/global-locales';
 
 const VibeLoopImageStudio = dynamic(
   () => import('./VibeLoopImageStudio').then((m) => m.VibeLoopImageStudio),
+  { ssr: false }
+);
+const AiVideoSellOrdersStudio = dynamic(
+  () => import('./AiVideoSellOrdersStudio').then((m) => m.AiVideoSellOrdersStudio),
+  { ssr: false }
+);
+const VibeLoopTubeHub = dynamic(
+  () => import('./VibeLoopTubeHub').then((m) => m.VibeLoopTubeHub),
+  { ssr: false }
+);
+const FlashDealsEarnHub = dynamic(
+  () => import('./FlashDealsEarnHub').then((m) => m.FlashDealsEarnHub),
   { ssr: false }
 );
 
@@ -19,8 +32,11 @@ export type VlViewMode =
   | 'following'
   | 'friends'
   | 'series'
+  | 'deals_earn'
   | 'live_hub'
-  | 'image_studio';
+  | 'image_studio'
+  | 'ai_studio'
+  | 'vl_tube';
 
 export type VlFlyoutBlade = null | 'messages' | 'activity' | 'more';
 
@@ -58,6 +74,10 @@ export interface RealRetailProduct {
   videoUrl?: string;
   videoCoverUrl?: string;
   isLiveBazaarProduct?: boolean;
+  isBazaarDeptProduct?: boolean;
+  regionCode?: string;
+  originCountry?: string;
+  originLabel?: string;
 }
 
 const REAL_FLASH_DEAL_PRODUCTS: RealRetailProduct[] = [
@@ -1284,13 +1304,13 @@ export function VibeLoopLeftRailAndBlades({
       ),
     },
     {
-      id: 'series',
-      label: 'VL Series',
-      isView: 'series',
+      id: 'deals_earn',
+      label: 'Deals & Earn',
+      badge: 'HOT',
+      isView: 'deals_earn',
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="4" width="20" height="16" rx="3" />
-          <path d="m10 9 5 3-5 3V9z" />
+          <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
         </svg>
       ),
     },
@@ -1318,24 +1338,25 @@ export function VibeLoopLeftRailAndBlades({
       ),
     },
     {
-      id: 'messages',
-      label: 'Messages',
-      isBlade: 'messages',
+      id: 'ai_studio',
+      label: 'AI Video & Sell',
+      badge: 'AI',
+      isView: 'ai_studio',
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m22 2-7 20-4-9-9-4Z" />
-          <path d="M22 2 11 13" />
+          <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z" />
         </svg>
       ),
     },
     {
-      id: 'activity',
-      label: 'Activity',
-      badge: unreadCount > 0 ? unreadCount : undefined,
-      isBlade: 'activity',
+      id: 'vl_tube',
+      label: 'VL Tube',
+      badge: 'PLAY',
+      isView: 'vl_tube',
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <rect x="2" y="4" width="20" height="16" rx="4" />
+          <polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" />
         </svg>
       ),
     },
@@ -1364,6 +1385,7 @@ export function VibeLoopLeftRailAndBlades({
     {
       id: 'more',
       label: 'More',
+      badge: unreadCount > 0 ? unreadCount : undefined,
       isBlade: 'more',
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -1541,15 +1563,23 @@ export function VibeLoopLeftRailAndBlades({
                       background:
                         item.id === 'market'
                           ? 'rgba(33, 201, 183, 0.2)'
-                          : item.id === 'bazaar_eat'
+                          : item.id === 'bazaar_eat' || item.id === 'deals_earn'
                             ? 'rgba(249, 115, 22, 0.22)'
-                            : '#0078D4',
+                            : item.id === 'ai_studio'
+                              ? 'rgba(129, 140, 248, 0.24)'
+                              : item.id === 'vl_tube'
+                                ? 'rgba(239, 68, 68, 0.24)'
+                                : '#0078D4',
                       color:
                         item.id === 'market'
                           ? '#5EEAD4'
-                          : item.id === 'bazaar_eat'
+                          : item.id === 'bazaar_eat' || item.id === 'deals_earn'
                             ? '#FDBA74'
-                            : '#FFFFFF',
+                            : item.id === 'ai_studio'
+                              ? '#C7D2FE'
+                              : item.id === 'vl_tube'
+                                ? '#FCA5A5'
+                                : '#FFFFFF',
                       fontSize: 10.5,
                       fontWeight: 900,
                     }}
@@ -1892,6 +1922,61 @@ export function VibeLoopLeftRailAndBlades({
                   style={{ background: 'none', border: 'none', color: '#94A3B8', fontSize: 15, cursor: 'pointer' }}
                 >
                   ✕
+                </button>
+              </div>
+
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#94A3B8', marginBottom: 6 }}>Inbox &amp; Quick Access</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 14 }}>
+                <button
+                  type="button"
+                  onClick={() => onToggleBlade('messages')}
+                  style={{
+                    padding: '9px 10px',
+                    borderRadius: 11,
+                    background: '#151A2A',
+                    border: '1px solid #262E45',
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  💬 Messages
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleBlade('activity')}
+                  style={{
+                    padding: '9px 10px',
+                    borderRadius: 11,
+                    background: '#151A2A',
+                    border: '1px solid #262E45',
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span>🔔 Activity</span>
+                  {unreadCount > 0 && (
+                    <span
+                      style={{
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        background: '#0078D4',
+                        color: '#FFFFFF',
+                        fontSize: 10,
+                        fontWeight: 900,
+                      }}
+                    >
+                      {unreadCount}
+                    </span>
+                  )}
                 </button>
               </div>
 
@@ -2312,9 +2397,76 @@ export function VibeLoopCenterHubView({
   const [marketSearchHighlightIdx, setMarketSearchHighlightIdx] = useState(0);
   const [marketCategory, setMarketCategory] = useState('All');
   const [retailerFilter, setRetailerFilter] = useState<string>('All Sources');
-  const [marketSubView, setMarketSubView] = useState<'store' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
+  const [globalCountry, setGlobalCountry] = useState('US');
+  const [globalLang, setGlobalLang] = useState('en');
+  const [globalRegionFilter, setGlobalRegionFilter] = useState<'ALL' | 'LOCAL' | 'NA' | 'EU' | 'AF' | 'ME' | 'APAC' | 'LATAM'>('ALL');
+  const [globalModalOpen, setGlobalModalOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [globalModalContinent, setGlobalModalContinent] = useState<'ALL' | 'NA' | 'EU' | 'AF' | 'ME' | 'APAC' | 'LATAM'>('ALL');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('vlGlobalLocale');
+      if (saved) {
+        const p = JSON.parse(saved);
+        if (p?.country && GLOBAL_COUNTRIES.some((c) => c.code === p.country)) setGlobalCountry(p.country);
+        if (p?.lang && GLOBAL_LANGUAGES.some((l) => l.code === p.lang)) setGlobalLang(p.lang);
+      }
+      const sp = new URLSearchParams(window.location.search);
+      const qc = (sp.get('country') || '').toUpperCase();
+      const ql = (sp.get('lang') || '').toLowerCase();
+      if (qc && GLOBAL_COUNTRIES.some((c) => c.code === qc)) setGlobalCountry(qc);
+      if (ql && GLOBAL_LANGUAGES.some((l) => l.code === ql)) setGlobalLang(ql);
+    } catch (_) {}
+  }, []);
+  const applyVlGlobalLocale = (nextCountry: string, nextLang?: string) => {
+    const found = GLOBAL_COUNTRIES.find((c) => c.code === nextCountry) || GLOBAL_COUNTRIES[0];
+    const resolvedLang = nextLang && GLOBAL_LANGUAGES.some((l) => l.code === nextLang) ? nextLang : found.defaultLang;
+    setGlobalCountry(found.code);
+    setGlobalLang(resolvedLang);
+    try {
+      localStorage.setItem('vlGlobalLocale', JSON.stringify({ country: found.code, lang: resolvedLang }));
+    } catch (_) {}
+    const langMeta = GLOBAL_LANGUAGES.find((l) => l.code === resolvedLang);
+    onNotify(`${found.flag} VibeLoop Market switched to ${found.nativeName} (${langMeta?.nativeName || resolvedLang.toUpperCase()} · ${found.currency})`);
+  };
+  const [localModalOpen, setLocalModalOpen] = useState(false);
+  const [localModalVertical, setLocalModalVertical] = useState<'department_store' | 'global_roots' | 'vitalroot' | 'restaurant'>('department_store');
+  const [localModalLocation, setLocalModalLocation] = useState('');
+  const [localModalPlaces, setLocalModalPlaces] = useState<any[]>([]);
+  const [localModalPlaceMeta, setLocalModalPlaceMeta] = useState<any>(null);
+  const [localModalBusy, setLocalModalBusy] = useState(false);
+  const [selectedLocalStoreByCountry, setSelectedLocalStoreByCountry] = useState<Record<string, { name: string; address: string }>>({});
+  const loadLocalPlaces = async (
+    vert: 'department_store' | 'global_roots' | 'vitalroot' | 'restaurant',
+    locQuery?: string,
+    coords?: { lat: number; lng: number },
+    countryOverride?: string
+  ) => {
+    setLocalModalVertical(vert);
+    setLocalModalOpen(true);
+    setLocalModalBusy(true);
+    const cc = (countryOverride || globalCountry || 'US').toUpperCase();
+    const qs = new URLSearchParams({ view: 'local_places', vertical: vert, country: cc });
+    const qStr = (locQuery !== undefined ? locQuery : localModalLocation).trim();
+    if (qStr) qs.set('location', qStr);
+    if (coords?.lat && coords?.lng) {
+      qs.set('lat', String(coords.lat));
+      qs.set('lng', String(coords.lng));
+    }
+    try {
+      const r = await fetch(`/api/v1/market?${qs.toString()}`, { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      setLocalModalPlaces(Array.isArray(d?.places) ? d.places : []);
+      setLocalModalPlaceMeta(d?.place || null);
+    } catch (_) {
+      setLocalModalPlaces([]);
+    } finally {
+      setLocalModalBusy(false);
+    }
+  };
+  const [marketSubView, setMarketSubView] = useState<'store' | 'bazaar_dept' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions'>('store');
   const marketViewRef = useRef<HTMLDivElement | null>(null);
-  const jumpToMarketView = (nextView: 'store' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions') => {
+  const jumpToMarketView = (nextView: 'store' | 'bazaar_dept' | 'new_arrivals' | 'bazaar_live' | 'bazaar_eat' | 'describe_sell' | 'orders' | 'sell' | 'coupons' | 'watchlist' | 'auctions') => {
     setMarketSubView(nextView);
     if (typeof window !== 'undefined') {
       requestAnimationFrame(() => {
@@ -2924,6 +3076,38 @@ export function VibeLoopCenterHubView({
   const [selectedLiveChannelId, setSelectedLiveChannelId] = useState<string | null>(null);
   const [liveStageMuted, setLiveStageMuted] = useState<boolean>(false);
   const liveHubStageRef = useRef<HTMLDivElement | null>(null);
+  const [tubeInitialVideoId, setTubeInitialVideoId] = useState<string | null>(null);
+
+  const openHubProductInMarket = useCallback(
+    (prod: any) => {
+      if (!prod) return;
+      const focusPayload = {
+        productId: prod.id || '',
+        productTitle: prod.title || '',
+        query: prod.title || '',
+        priceUsd: Number(prod.priceUsd || 0),
+        imageUrl: prod.imageUrl || '',
+        brand: prod.brand || '',
+        sku: prod.sku || '',
+      };
+      try {
+        sessionStorage.setItem('vl_pending_market_focus', JSON.stringify(focusPayload));
+      } catch {}
+      onSelectView('market');
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('vl:market-quick-search', { detail: focusPayload }));
+      }, 90);
+    },
+    [onSelectView]
+  );
+
+  const openVideoInTube = useCallback(
+    (videoId: string) => {
+      setTubeInitialVideoId(videoId);
+      onSelectView('vl_tube');
+    },
+    [onSelectView]
+  );
 
   useEffect(() => {
     if (view !== 'market') return;
@@ -2944,6 +3128,45 @@ export function VibeLoopCenterHubView({
         videos={videos}
         onNotify={onNotify}
         onSelectView={onSelectView}
+      />
+    );
+  }
+
+  // 0A-1. AI VIDEO LAB, DESCRIBE & SELL, AND MY ORDERS & SAVED (Option 1 + AI Video Lab)
+  if (view === 'ai_studio') {
+    return (
+      <AiVideoSellOrdersStudio
+        videos={videos}
+        onNotify={onNotify}
+        onSelectView={onSelectView}
+        onPlayInTube={openVideoInTube}
+        onOpenProductInMarket={openHubProductInMarket}
+      />
+    );
+  }
+
+  // 0A-2. VL TUBE (YouTube-Style Widescreen Watch, Channels, Music & Podcasts — Option 3)
+  if (view === 'vl_tube') {
+    return (
+      <VibeLoopTubeHub
+        videos={videos}
+        initialVideoId={tubeInitialVideoId}
+        onNotify={onNotify}
+        onSelectView={onSelectView}
+        onOpenProductInMarket={openHubProductInMarket}
+      />
+    );
+  }
+
+  // 0A-3. FLASH DEALS & EARN HUB (Option 2 — Replaces VL Series in Left Rail)
+  if (view === 'deals_earn') {
+    return (
+      <FlashDealsEarnHub
+        videos={videos}
+        onNotify={onNotify}
+        onSelectView={onSelectView}
+        onPlayInTube={openVideoInTube}
+        onOpenProductInMarket={openHubProductInMarket}
       />
     );
   }
@@ -2989,23 +3212,41 @@ export function VibeLoopCenterHubView({
             Open in VL Market →
           </button>
         </div>
-        <BazaarEatPanel
-          onNotify={onNotify}
-          onOrderCreated={() => {
-            fetch('/api/v1/market')
-              .then((r) => (r.ok ? r.json() : null))
-              .then((d) => {
-                if (d?.orders && Array.isArray(d.orders)) setOrders(d.orders);
-              })
-              .catch(() => {});
-          }}
-        />
+        {(() => {
+          const eatsCc = GLOBAL_COUNTRIES.find((c) => c.code === globalCountry) || GLOBAL_COUNTRIES[0];
+          return (
+            <BazaarEatPanel
+              countryCode={eatsCc.code}
+              countryName={eatsCc.name}
+              formatPrice={(usd) => formatGlobalPrice(usd, eatsCc)}
+              quickCities={eatsCc.cities}
+              useMiles={eatsCc.useMiles}
+              onNotify={onNotify}
+              onOrderCreated={() => {
+                fetch('/api/v1/market')
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((d) => {
+                    if (d?.orders && Array.isArray(d.orders)) setOrders(d.orders);
+                  })
+                  .catch(() => {});
+              }}
+            />
+          );
+        })()}
       </div>
     );
   }
 
   // 1. VIBELOOP MARKET (Buyer & Seller Marketplace + 55 Bazaar Connected Companies + Retail Stores)
   if (view === 'market') {
+    const activeGlobalCountry = GLOBAL_COUNTRIES.find((c) => c.code === globalCountry) || GLOBAL_COUNTRIES[0];
+    const activeGlobalLang = GLOBAL_LANGUAGES.find((l) => l.code === globalLang) || GLOBAL_LANGUAGES[0];
+    const isRtl = Boolean(activeGlobalLang.rtl);
+    const gt = (key: string, fallback?: string) => {
+      const d = GLOBAL_I18N[activeGlobalLang.code] || GLOBAL_I18N.en;
+      return d[key] || GLOBAL_I18N.en[key] || fallback || key;
+    };
+    const gFmt = (usdAmt: number) => formatGlobalPrice(usdAmt, activeGlobalCountry);
     const getEffectivePriceForCondition = (
       item: RealRetailProduct,
       cond?: 'Brand New' | 'Open Box' | 'Certified Refurbished'
@@ -3126,6 +3367,11 @@ export function VibeLoopCenterHubView({
       const effPrice = getEffectivePriceForCondition(item);
       if (maxPriceFilter < 2500 && effPrice > maxPriceFilter) return false;
       if (minRatingFilter > 0 && getNumericRating(item.rating) < minRatingFilter) return false;
+      if (globalRegionFilter === 'LOCAL') {
+        if (item.originCountry !== activeGlobalCountry.code && item.regionCode !== activeGlobalCountry.region) return false;
+      } else if (globalRegionFilter !== 'ALL') {
+        if ((item.regionCode || 'NA') !== globalRegionFilter) return false;
+      }
       if (marketSearch.trim() && computeProductSearchScore(item, marketSearch) <= 0) {
         return false;
       }
@@ -3145,6 +3391,11 @@ export function VibeLoopCenterHubView({
         if (marketSearch.trim()) {
           const scoreDiff = computeProductSearchScore(b, marketSearch) - computeProductSearchScore(a, marketSearch);
           if (scoreDiff !== 0) return scoreDiff;
+        }
+        if (activeGlobalCountry.code !== 'US' && marketSort === 'featured') {
+          const aMatch = a.originCountry === activeGlobalCountry.code ? 2 : a.regionCode === activeGlobalCountry.region ? 1 : 0;
+          const bMatch = b.originCountry === activeGlobalCountry.code ? 2 : b.regionCode === activeGlobalCountry.region ? 1 : 0;
+          if (aMatch !== bMatch) return bMatch - aMatch;
         }
         if (marketSort === 'price_asc') {
           return getEffectivePriceForCondition(a) - getEffectivePriceForCondition(b);
@@ -3717,7 +3968,7 @@ export function VibeLoopCenterHubView({
                       cursor: 'pointer',
                     }}
                   >
-                    {cond === 'Certified Refurbished' ? 'Refurb' : cond} · ${tierPrice.toFixed(0)}
+                    {cond === 'Certified Refurbished' ? 'Refurb' : cond} · {gFmt(tierPrice)}
                   </button>
                 );
               })}
@@ -3729,12 +3980,15 @@ export function VibeLoopCenterHubView({
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                 <span style={{ fontSize: 22, fontWeight: 800, color: '#F8FAFC', letterSpacing: -0.4 }}>
-                  ${condPrice.toFixed(2)}
+                  {gFmt(condPrice)}
                 </span>
                 {item.origUsd > condPrice && (
                   <span style={{ fontSize: 13, color: '#64748B', textDecoration: 'line-through' }}>
-                    ${item.origUsd.toFixed(2)}
+                    {gFmt(item.origUsd)}
                   </span>
+                )}
+                {item.originLabel && (
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#F472B6' }}>{item.originLabel}</span>
                 )}
               </div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -3797,7 +4051,7 @@ export function VibeLoopCenterHubView({
                   textAlign: 'center',
                 }}
               >
-                Buy Now ({activeCond === 'Brand New' ? 'New' : activeCond === 'Open Box' ? 'Open Box' : 'Refurb'})
+                {gt('buyNow', 'Buy Now')} ({activeCond === 'Brand New' ? 'New' : activeCond === 'Open Box' ? 'Open Box' : 'Refurb'})
               </button>
               <button
                 type="button"
@@ -3813,9 +4067,9 @@ export function VibeLoopCenterHubView({
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
-                title="Add to Cart"
+                title={gt('addToCart', 'Add to Cart')}
               >
-                + Cart
+                + {gt('cart', 'Cart')}
               </button>
             </div>
 
@@ -3873,6 +4127,7 @@ export function VibeLoopCenterHubView({
     return (
       <div
         data-vl-market="true"
+        dir={isRtl ? 'rtl' : 'ltr'}
         style={{
           width: '100%',
           display: 'flex',
@@ -3894,24 +4149,26 @@ export function VibeLoopCenterHubView({
             gap: 14,
           }}
         >
-          {/* Row 1: Navigation Tabs on Left, Account Switcher + Cart on Right */}
+          {/* Row 1: Navigation Tabs on Left, Country/Language + Account Switcher + Cart on Right */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               {(
                 [
-                  { id: 'store', label: `All Studio Gear (${combinedPool.length})` },
-                  { id: 'new_arrivals', label: '✨ New Arrivals (2026 Drop)' },
-                  { id: 'auctions', label: `🔨 Live Auctions & Offers (${combinedPool.length})` },
-                  { id: 'watchlist', label: `♥ Watchlist (${watchlistIds.length})` },
-                  { id: 'bazaar_live', label: 'Bazaar Storefront' },
-                  { id: 'bazaar_eat', label: '🍽️ Bazaar Eat' },
-                  { id: 'describe_sell', label: '✨ Describe & Sell' },
-                  { id: 'orders', label: `Orders & Returns (${orders.length})` },
+                  { id: 'store', label: `${gt('allGear', 'All Studio Gear')} (${combinedPool.length})` },
+                  { id: 'bazaar_dept', label: gt('bazaarDept', '🏬 Bazaar Dept') },
+                  { id: 'new_arrivals', label: gt('newArrivals', '✨ New Arrivals (2026 Drop)') },
+                  { id: 'auctions', label: `${gt('auctions', '🔨 Live Auctions & Offers')} (${combinedPool.length})` },
+                  { id: 'watchlist', label: `${gt('watchlist', '♥ Watchlist')} (${watchlistIds.length})` },
+                  { id: 'bazaar_live', label: gt('bazaarStorefront', 'Bazaar Storefront') },
+                  { id: 'bazaar_eat', label: gt('bazaarEat', '🍽️ Bazaar Eat') },
+                  { id: 'describe_sell', label: gt('describeSell', '✨ Describe & Sell') },
+                  { id: 'orders', label: `${gt('ordersReturns', 'Orders & Returns')} (${orders.length})` },
                   { id: 'sell', label: `Bazaar ${bazaarCompanies.length || 80} Companies (${bazaarCompanies.length || 80})` },
-                  { id: 'coupons', label: 'Member Perks' },
+                  { id: 'coupons', label: gt('perks', 'Member Perks') },
                 ] as const
               ).map((tab) => {
                 const active = marketSubView === tab.id;
+                const isDeptTab = tab.id === 'bazaar_dept';
                 return (
                   <button
                     key={tab.id}
@@ -3921,11 +4178,23 @@ export function VibeLoopCenterHubView({
                     style={{
                       padding: '9px 15px',
                       borderRadius: 10,
-                      border: active ? '1px solid #F8FAFC' : '1px solid transparent',
-                      background: active ? '#F8FAFC' : 'transparent',
-                      color: active ? '#0F172A' : '#CBD5E1',
+                      border: active
+                        ? isDeptTab
+                          ? '1px solid #F472B6'
+                          : '1px solid #F8FAFC'
+                        : isDeptTab
+                          ? '1px solid rgba(110, 13, 58, 0.7)'
+                          : '1px solid transparent',
+                      background: active
+                        ? isDeptTab
+                          ? '#6e0d3a'
+                          : '#F8FAFC'
+                        : isDeptTab
+                          ? 'rgba(110, 13, 58, 0.24)'
+                          : 'transparent',
+                      color: active ? (isDeptTab ? '#FFFFFF' : '#0F172A') : isDeptTab ? '#FBCFE8' : '#CBD5E1',
                       fontSize: 13,
-                      fontWeight: active ? 800 : 600,
+                      fontWeight: active || isDeptTab ? 800 : 600,
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
                     }}
@@ -3936,7 +4205,32 @@ export function VibeLoopCenterHubView({
               })}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, flexWrap: 'wrap' }}>
+              {/* Global 36-Country / 22-Language / Currency Switcher */}
+              <button
+                type="button"
+                data-vl-global-locale-btn="true"
+                onClick={() => setGlobalModalOpen(true)}
+                title="Switch Worldwide Country Storefront, Language & Currency (36 Countries · 22 Languages)"
+                style={{
+                  padding: '8px 13px',
+                  borderRadius: 11,
+                  border: '1px solid rgba(244, 114, 182, 0.55)',
+                  background: 'rgba(110, 13, 58, 0.35)',
+                  color: '#FDF2F8',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span>{activeGlobalCountry.flag}</span>
+                <span>{activeGlobalCountry.code} · {activeGlobalLang.code.toUpperCase()} · {activeGlobalCountry.currency}</span>
+              </button>
+
               {/* Buyer vs Seller Account Switcher */}
               <div
                 data-vl-role-switcher="true"
@@ -3965,7 +4259,7 @@ export function VibeLoopCenterHubView({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  🛍️ Buyer Account
+                  {gt('buyerAccount', '🛍️ Buyer Account')}
                 </button>
                 <button
                   type="button"
@@ -3983,7 +4277,7 @@ export function VibeLoopCenterHubView({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  🏪 Seller Account
+                  {gt('sellerAccount', '🏪 Seller Account')}
                 </button>
               </div>
 
@@ -4003,7 +4297,7 @@ export function VibeLoopCenterHubView({
                   whiteSpace: 'nowrap',
                 }}
               >
-                Cart ({totalCartCount})
+                {gt('cart', 'Cart')} ({totalCartCount})
               </button>
             </div>
           </div>
@@ -4050,7 +4344,7 @@ export function VibeLoopCenterHubView({
                     maxWidth: 140,
                   }}
                 >
-                  {['All', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Collector Vault', 'Icebox Jewelry', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((c) => (
+                  {['All', 'Global World', 'Bazaar Dept', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Collector Vault', 'Icebox Jewelry', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((c) => (
                     <option key={c} value={c}>
                       {c === 'All' ? 'All Depts' : c}
                     </option>
@@ -4266,7 +4560,7 @@ export function VibeLoopCenterHubView({
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                                 <span style={{ fontSize: 13.5, fontWeight: 900, color: '#34D399' }}>
-                                  ${prod.priceUsd.toFixed(2)}
+                                  {gFmt(prod.priceUsd)}
                                 </span>
                                 <button
                                   type="button"
@@ -4549,7 +4843,7 @@ export function VibeLoopCenterHubView({
           >
             {/* Category Pills */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              {['All', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((cat) => {
+              {['All', 'Global World', 'Bazaar Dept', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((cat) => {
                 const active = marketCategory === cat;
                 return (
                   <button
@@ -4605,6 +4899,180 @@ export function VibeLoopCenterHubView({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* World Region Filter Strip */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              flexWrap: 'wrap',
+              marginBottom: 10,
+              padding: '7px 10px',
+              borderRadius: 10,
+              background: 'rgba(13,18,32,0.72)',
+              border: '1px solid #1E293B',
+            }}
+          >
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', marginRight: 4 }}>
+              🌐 {gt('worldRegions', 'World Regions')}:
+            </span>
+            <button
+              type="button"
+              onClick={() => setGlobalRegionFilter('ALL')}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: globalRegionFilter === 'ALL' ? '1px solid #38BDF8' : '1px solid #26324B',
+                background: globalRegionFilter === 'ALL' ? 'rgba(56,189,248,0.16)' : '#101626',
+                color: globalRegionFilter === 'ALL' ? '#7DD3FC' : '#CBD5E1',
+              }}
+            >
+              🌍 {gt('allWorld', 'All World')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setGlobalRegionFilter('LOCAL')}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                border:
+                  globalRegionFilter === 'LOCAL'
+                    ? '1px solid #34D399'
+                    : '1px solid #26324B',
+                background:
+                  globalRegionFilter === 'LOCAL'
+                    ? 'rgba(52,211,153,0.15)'
+                    : '#101626',
+                color:
+                  globalRegionFilter === 'LOCAL' ? '#6EE7B7' : '#CBD5E1',
+              }}
+            >
+              📍 {gt('localPicks', 'Local Picks')} ({activeGlobalCountry.flag} {activeGlobalCountry.name})
+            </button>
+            {GLOBAL_REGIONS.map((reg) => {
+              const active = globalRegionFilter === reg.code;
+              const regIcon = reg.code === 'NA' ? '🇺🇸' : reg.code === 'EU' ? '🇪🇺' : reg.code === 'AF' ? '🌍' : reg.code === 'ME' ? '🕌' : reg.code === 'APAC' ? '🌏' : '🌎';
+              return (
+                <button
+                  key={reg.code}
+                  type="button"
+                  onClick={() => setGlobalRegionFilter(active ? 'ALL' : reg.code)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: active ? '1px solid #A78BFA' : '1px solid #26324B',
+                    background: active ? 'rgba(167,139,250,0.16)' : '#101626',
+                    color: active ? '#DDD6FE' : '#94A3B8',
+                  }}
+                >
+                  {regIcon} {reg.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Local Area Discovery Bar: Restaurants, Global Roots, VitalRoot & Department Stores in User's Area */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              flexWrap: 'wrap',
+              marginBottom: 12,
+              padding: '8px 12px',
+              borderRadius: 10,
+              background: 'rgba(16, 185, 129, 0.08)',
+              border: '1px solid rgba(52, 211, 153, 0.28)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#6EE7B7' }}>
+                ★ Local Store ({activeGlobalCountry.flag} {activeGlobalCountry.name}):
+              </span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#F8FAFC' }}>
+                {selectedLocalStoreByCountry[activeGlobalCountry.code]?.name ||
+                  activeGlobalCountry.deptStore ||
+                  `Bazaar ${activeGlobalCountry.primaryCity || activeGlobalCountry.name} Hub`}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => jumpToMarketView('bazaar_eat')}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(251, 146, 60, 0.45)',
+                  background: 'rgba(249, 115, 22, 0.14)',
+                  color: '#FDBA74',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                🍽️ Local Restaurants
+              </button>
+              <button
+                type="button"
+                onClick={() => loadLocalPlaces('global_roots', activeGlobalCountry.primaryCity)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(52, 211, 153, 0.45)',
+                  background: 'rgba(16, 185, 129, 0.14)',
+                  color: '#6EE7B7',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                🌍 Global Roots Markets
+              </button>
+              <button
+                type="button"
+                onClick={() => loadLocalPlaces('vitalroot', activeGlobalCountry.primaryCity)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(167, 139, 250, 0.45)',
+                  background: 'rgba(139, 92, 246, 0.14)',
+                  color: '#DDD6FE',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                🌿 VitalRoot Shops
+              </button>
+              <button
+                type="button"
+                onClick={() => loadLocalPlaces('department_store', activeGlobalCountry.primaryCity)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: 'rgba(56, 189, 248, 0.14)',
+                  color: '#7DD3FC',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                🏬 Change / Pick Dept Store
+              </button>
             </div>
           </div>
 
@@ -4925,7 +5393,7 @@ export function VibeLoopCenterHubView({
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 6 }}>
                               <div style={{ fontSize: 18, fontWeight: 900, color: '#5EEAD4' }}>
-                                ${Number(item.priceUsd).toFixed(2)}
+                                {gFmt(Number(item.priceUsd))}
                               </div>
                               {item.videoId && (
                                 <a
@@ -5025,6 +5493,86 @@ export function VibeLoopCenterHubView({
               })()}
             </div>
           </div>
+        ) : marketSubView === 'bazaar_dept' ? (
+          <div
+            style={{
+              borderRadius: 20,
+              overflow: 'hidden',
+              background: '#ffffff',
+              border: '1.5px solid rgba(110, 13, 58, 0.45)',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.55)',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <div
+              style={{
+                padding: '10px 16px',
+                background: '#6e0d3a',
+                borderBottom: '1px solid rgba(255,255,255,0.16)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <img src="/brand/bazaar-logo.svg" alt="Bazaar" style={{ width: 26, height: 26, borderRadius: 6, background: '#fff', padding: 2 }} />
+                <span style={{ fontSize: 13, fontWeight: 900, color: '#FFFFFF' }}>
+                  🏬 Bazaar Dept · Editorial Department Store (10 Fabric Filters · Live Facet Drawer)
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMarketCategory('Bazaar Dept');
+                    jumpToMarketView('store');
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(255,255,255,0.35)',
+                    background: 'rgba(255,255,255,0.14)',
+                    color: '#FFFFFF',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Browse in All Studio Gear
+                </button>
+                <a
+                  href={`https://bazaar-standalone.vercel.app/?view=dept&country=${encodeURIComponent(globalCountry)}&lang=${encodeURIComponent(globalLang)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    padding: '6px 13px',
+                    borderRadius: 8,
+                    background: '#FFFFFF',
+                    color: '#6e0d3a',
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Launch Full Tab ↗
+                </a>
+              </div>
+            </div>
+            <iframe
+              src={`/api/v1/bazaar-proxy?view=dept&country=${encodeURIComponent(globalCountry)}&lang=${encodeURIComponent(globalLang)}`}
+              title="Bazaar Department Storefront"
+              style={{
+                width: '100%',
+                height: 860,
+                border: 'none',
+                background: '#FFFFFF',
+              }}
+              allow="payment; clipboard-write"
+            />
+          </div>
         ) : marketSubView === 'bazaar_live' ? (
           <div
             style={{
@@ -5084,7 +5632,7 @@ export function VibeLoopCenterHubView({
                   ⚡ View Bazaar 80 Companies Gear
                 </button>
                 <a
-                  href="https://bazaar-standalone.vercel.app/?view=buyer"
+                  href={`https://bazaar-standalone.vercel.app/?view=buyer&country=${encodeURIComponent(globalCountry)}&lang=${encodeURIComponent(globalLang)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -5102,7 +5650,7 @@ export function VibeLoopCenterHubView({
               </div>
             </div>
             <iframe
-              src="/api/v1/bazaar-proxy?view=buyer"
+              src={`/api/v1/bazaar-proxy?view=buyer&country=${encodeURIComponent(globalCountry)}&lang=${encodeURIComponent(globalLang)}`}
               title="VibeLoop Bazaar Marketplace"
               style={{
                 width: '100%',
@@ -5115,6 +5663,11 @@ export function VibeLoopCenterHubView({
           </div>
         ) : marketSubView === 'bazaar_eat' ? (
           <BazaarEatPanel
+            countryCode={activeGlobalCountry.code}
+            countryName={activeGlobalCountry.name}
+            formatPrice={gFmt}
+            quickCities={activeGlobalCountry.cities}
+            useMiles={activeGlobalCountry.useMiles}
             onNotify={onNotify}
             onOrderCreated={() => {
               fetch('/api/v1/market')
@@ -7318,7 +7871,7 @@ export function VibeLoopCenterHubView({
                           <div style={{ fontSize: 12.5, fontWeight: 800 }}>{item.title}</div>
                         </div>
                         <div style={{ fontSize: 13, fontWeight: 900, color: '#34D399' }}>
-                          ×{item.qty} — ${(item.priceUsd * item.qty).toFixed(2)}
+                          ×{item.qty} — {gFmt(item.priceUsd * item.qty)}
                         </div>
                       </div>
                     ))}
@@ -8961,6 +9514,525 @@ export function VibeLoopCenterHubView({
           );
         })()}
 
+        {/* Local Area Discovery Modal (Department Stores, Global Roots, VitalRoot, Restaurants) */}
+        {localModalOpen && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setLocalModalOpen(false);
+            }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9998,
+              background: 'rgba(3, 6, 15, 0.82)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: 780,
+                maxHeight: '86vh',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                borderRadius: 16,
+                background: '#0F1524',
+                border: '1px solid #2D3B5E',
+                boxShadow: '0 24px 70px rgba(0,0,0,0.65)',
+                color: '#F1F5F9',
+              }}
+            >
+              <div
+                style={{
+                  padding: '15px 20px',
+                  borderBottom: '1px solid #1E293B',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 16.5, fontWeight: 900 }}>
+                    📍 Local Stores &amp; Pickup Hubs in {activeGlobalCountry.flag} {activeGlobalCountry.name}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>
+                    {localModalPlaceMeta?.label ? `Area: ${localModalPlaceMeta.label} · ` : ''}
+                    Search any city or postal code worldwide across Restaurants, Global Roots, VitalRoot &amp; Dept Stores
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLocalModalOpen(false)}
+                  style={{
+                    background: '#1E293B',
+                    color: '#CBD5E1',
+                    border: '1px solid #334155',
+                    borderRadius: 8,
+                    padding: '6px 12px',
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ padding: '12px 20px', borderBottom: '1px solid #1E293B', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {(
+                    [
+                      { id: 'department_store', label: '🏬 Dept Stores & Pickup' },
+                      { id: 'global_roots', label: '🌍 Global Roots Markets' },
+                      { id: 'vitalroot', label: '🌿 VitalRoot Wellness' },
+                      { id: 'restaurant', label: '🍽️ Restaurants & Eat' },
+                    ] as const
+                  ).map((vt) => {
+                    const active = localModalVertical === vt.id;
+                    return (
+                      <button
+                        key={vt.id}
+                        type="button"
+                        onClick={() => loadLocalPlaces(vt.id, localModalLocation)}
+                        style={{
+                          padding: '5px 11px',
+                          borderRadius: 999,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: active ? '1px solid #34D399' : '1px solid #26324B',
+                          background: active ? 'rgba(52,211,153,0.16)' : '#131B2E',
+                          color: active ? '#6EE7B7' : '#CBD5E1',
+                        }}
+                      >
+                        {vt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    type="text"
+                    value={localModalLocation}
+                    onChange={(e) => setLocalModalLocation(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') loadLocalPlaces(localModalVertical, localModalLocation);
+                    }}
+                    placeholder={`Enter city or postal code (e.g. ${(activeGlobalCountry.cities?.[0]?.q || activeGlobalCountry.primaryCity || 'Accra, Paris, Tokyo')})…`}
+                    style={{
+                      flex: 1,
+                      minWidth: 210,
+                      padding: '9px 12px',
+                      borderRadius: 9,
+                      background: '#090D18',
+                      border: '1px solid #2D3B5E',
+                      color: '#F8FAFC',
+                      fontSize: 13,
+                      outline: 'none',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => loadLocalPlaces(localModalVertical, localModalLocation)}
+                    style={{
+                      padding: '9px 15px',
+                      borderRadius: 9,
+                      border: 'none',
+                      background: '#10B981',
+                      color: '#042F2E',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Find Local
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          (pos) => loadLocalPlaces(localModalVertical, '', { lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                          () => loadLocalPlaces(localModalVertical, '')
+                        );
+                      }
+                    }}
+                    style={{
+                      padding: '9px 12px',
+                      borderRadius: 9,
+                      border: '1px solid #2D3B5E',
+                      background: '#131B2E',
+                      color: '#7DD3FC',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🎯 Use GPS
+                  </button>
+                </div>
+
+                {activeGlobalCountry.cities && activeGlobalCountry.cities.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>Quick Cities:</span>
+                    {activeGlobalCountry.cities.map((c) => (
+                      <button
+                        key={c.q}
+                        type="button"
+                        onClick={() => {
+                          setLocalModalLocation(c.q);
+                          loadLocalPlaces(localModalVertical, c.q);
+                        }}
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          border: '1px solid #26324B',
+                          background: '#131B2E',
+                          color: '#CBD5E1',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ padding: '14px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9, flex: 1 }}>
+                {localModalBusy ? (
+                  <div style={{ padding: 28, textAlign: 'center', color: '#94A3B8', fontSize: 13 }}>
+                    🔍 Scanning nearby venues &amp; regional Bazaar hubs in {activeGlobalCountry.name}…
+                  </div>
+                ) : localModalPlaces.length === 0 ? (
+                  <div style={{ padding: 24, textAlign: 'center', color: '#94A3B8', fontSize: 13 }}>
+                    No matching venues returned — try a major city or clear the search input.
+                  </div>
+                ) : (
+                  localModalPlaces.slice(0, 20).map((pl: any) => (
+                    <div
+                      key={pl.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 11,
+                        background: '#131B2E',
+                        border: '1px solid #232E47',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: 210 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>{pl.name}</strong>
+                          {pl.isFlagship && (
+                            <span style={{ background: '#6e0d3a', color: '#fff', fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999 }}>
+                              ★ REGIONAL HUB
+                            </span>
+                          )}
+                          {pl.distanceText && (
+                            <span style={{ background: 'rgba(56,189,248,0.16)', color: '#7DD3FC', fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 999 }}>
+                              📍 {pl.distanceText}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: '#94A3B8', marginTop: 3 }}>
+                          {pl.categoryLabel ? `${pl.categoryLabel} · ` : ''}📍 {pl.address}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${pl.name} ${pl.address}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            padding: '6px 11px',
+                            borderRadius: 8,
+                            border: '1px solid #334155',
+                            background: '#0F172A',
+                            color: '#E2E8F0',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          🗺️ Directions
+                        </a>
+                        {localModalVertical === 'department_store' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedLocalStoreByCountry((prev) => ({
+                                ...prev,
+                                [activeGlobalCountry.code]: { name: pl.name, address: pl.address },
+                              }));
+                              onNotify(`🏪 Active store set: ${pl.name}`);
+                              setLocalModalOpen(false);
+                            }}
+                            style={{
+                              padding: '6px 12px',
+                              borderRadius: 8,
+                              border: 'none',
+                              background: '#10B981',
+                              color: '#042F2E',
+                              fontSize: 11.5,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Set Store
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Global Country & Language Selector Modal */}
+        {globalModalOpen && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setGlobalModalOpen(false);
+            }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9999,
+              background: 'rgba(3, 6, 15, 0.82)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: 880,
+                maxHeight: '88vh',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                borderRadius: 16,
+                background: '#0F1524',
+                border: '1px solid #2D3B5E',
+                boxShadow: '0 24px 70px rgba(0,0,0,0.65)',
+                color: '#F1F5F9',
+              }}
+            >
+              <div
+                style={{
+                  padding: '16px 20px',
+                  borderBottom: '1px solid #1E293B',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 17, fontWeight: 900 }}>
+                    🌐 {gt('selectSite', 'Select Global Site, Country & Language')}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>
+                    {GLOBAL_COUNTRIES.length} countries • {GLOBAL_LANGUAGES.length} major languages • Local currencies & regional products
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGlobalModalOpen(false)}
+                  style={{
+                    background: '#1E293B',
+                    color: '#CBD5E1',
+                    border: '1px solid #334155',
+                    borderRadius: 8,
+                    padding: '6px 12px',
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ padding: '14px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <input
+                  id="globalSearch"
+                  type="text"
+                  value={globalSearch}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                  placeholder="Search country, city hub, currency, or language..."
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: 10,
+                    background: '#090D18',
+                    border: '1px solid #2D3B5E',
+                    color: '#F8FAFC',
+                    fontSize: 13.5,
+                    outline: 'none',
+                  }}
+                />
+
+                <div>
+                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', marginBottom: 8 }}>
+                    Languages ({GLOBAL_LANGUAGES.length})
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {GLOBAL_LANGUAGES.filter((l) => {
+                      const q = globalSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        l.name.toLowerCase().includes(q) ||
+                        l.nativeName.toLowerCase().includes(q) ||
+                        l.code.toLowerCase().includes(q)
+                      );
+                    }).map((l) => {
+                      const active = l.code === globalLang;
+                      return (
+                        <button
+                          key={l.code}
+                          type="button"
+                          onClick={() => applyVlGlobalLocale(globalCountry, l.code)}
+                          style={{
+                            padding: '5px 11px',
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: active ? '1px solid #38BDF8' : '1px solid #26324B',
+                            background: active ? 'rgba(56,189,248,0.18)' : '#131B2E',
+                            color: active ? '#7DD3FC' : '#E2E8F0',
+                          }}
+                        >
+                          {l.nativeName} <span style={{ opacity: 0.7, fontSize: 11 }}>({l.code})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+                      Countries & Regional Stores ({GLOBAL_COUNTRIES.length})
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                      <button
+                        type="button"
+                        onClick={() => setGlobalModalContinent('ALL')}
+                        style={{
+                          padding: '4px 9px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: globalModalContinent === 'ALL' ? '1px solid #A78BFA' : '1px solid #26324B',
+                          background: globalModalContinent === 'ALL' ? 'rgba(167,139,250,0.18)' : '#131B2E',
+                          color: globalModalContinent === 'ALL' ? '#DDD6FE' : '#94A3B8',
+                        }}
+                      >
+                        All Continents
+                      </button>
+                      {GLOBAL_REGIONS.map((reg) => {
+                        const active = globalModalContinent === reg.code;
+                        const regIcon = reg.code === 'NA' ? '🇺🇸' : reg.code === 'EU' ? '🇪🇺' : reg.code === 'AF' ? '🌍' : reg.code === 'ME' ? '🕌' : reg.code === 'APAC' ? '🌏' : '🌎';
+                        return (
+                          <button
+                            key={reg.code}
+                            type="button"
+                            onClick={() => setGlobalModalContinent(reg.code)}
+                            style={{
+                              padding: '4px 9px',
+                              borderRadius: 999,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: active ? '1px solid #A78BFA' : '1px solid #26324B',
+                              background: active ? 'rgba(167,139,250,0.18)' : '#131B2E',
+                              color: active ? '#DDD6FE' : '#94A3B8',
+                            }}
+                          >
+                            {regIcon} {reg.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))',
+                      gap: 8,
+                    }}
+                  >
+                    {GLOBAL_COUNTRIES.filter((c) => {
+                      if (globalModalContinent !== 'ALL' && c.region !== globalModalContinent) return false;
+                      const q = globalSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        c.name.toLowerCase().includes(q) ||
+                        c.nativeName.toLowerCase().includes(q) ||
+                        c.code.toLowerCase().includes(q) ||
+                        c.currency.toLowerCase().includes(q) ||
+                        c.hub.toLowerCase().includes(q)
+                      );
+                    }).map((c) => {
+                      const selected = c.code === globalCountry;
+                      return (
+                        <button
+                          key={c.code}
+                          type="button"
+                          onClick={() => {
+                            applyVlGlobalLocale(c.code, c.defaultLang);
+                            setGlobalModalOpen(false);
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '10px 12px',
+                            borderRadius: 10,
+                            cursor: 'pointer',
+                            border: selected ? '1.5px solid #34D399' : '1px solid #232E47',
+                            background: selected ? 'rgba(52,211,153,0.12)' : '#131B2E',
+                            color: '#F1F5F9',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 3,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: 800, fontSize: 13 }}>
+                            <span>{c.flag} {c.name}</span>
+                            <span style={{ fontSize: 10.5, color: '#34D399' }}>{c.currency}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                            {c.nativeName} · {c.hub}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 8. Amazon Side-by-Side Product Comparison Matrix Modal (2–4 Items) */}
         {compareModalOpen && (
           <div
@@ -9073,13 +10145,13 @@ export function VibeLoopCenterHubView({
                         <div style={{ fontSize: 11, fontWeight: 900, color: '#38BDF8' }}>{item.retailer} · {item.brand}</div>
                         <div style={{ fontSize: 14, fontWeight: 800, margin: '4px 0 8px', lineHeight: 1.35 }}>{item.title}</div>
                         <div style={{ fontSize: 18, fontWeight: 900, color: '#34D399', marginBottom: 8 }}>
-                          ${item.priceUsd.toFixed(2)}{' '}
-                          <span style={{ fontSize: 11.5, color: '#FCD34D' }}>(Bid: ${auc.currentBid})</span>
+                          {gFmt(item.priceUsd)}{' '}
+                          <span style={{ fontSize: 11.5, color: '#FCD34D' }}>(Bid: {gFmt(auc.currentBid)})</span>
                         </div>
                         <div style={{ fontSize: 12, color: '#CBD5E1', borderTop: '1px solid #232A3E', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
                           <div><strong>Rating:</strong> <span style={{ color: '#FACC15' }}>{item.rating}</span> ({item.reviewsCount})</div>
-                          <div><strong>Open Box Price:</strong> ${(item.priceUsd * 0.82).toFixed(2)}</div>
-                          <div><strong>Refurbished Price:</strong> ${(item.priceUsd * 0.72).toFixed(2)}</div>
+                          <div><strong>Open Box Price:</strong> {gFmt(item.priceUsd * 0.82)}</div>
+                          <div><strong>Refurbished Price:</strong> {gFmt(item.priceUsd * 0.72)}</div>
                           <div><strong>Courier Dispatch:</strong> 20–30 min VL Express</div>
                           <div><strong>Protection:</strong> 30-Day Money-Back Guarantee</div>
                           <div><strong>Specs:</strong> {item.specs}</div>
