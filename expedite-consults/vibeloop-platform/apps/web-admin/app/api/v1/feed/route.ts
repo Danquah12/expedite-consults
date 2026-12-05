@@ -65,16 +65,24 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-omni-w3-'))
       .sort();
+    const eatsWave4Ids = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-eats-w4-'))
+      .sort();
     const flagshipCommercialIds = Array.from(
       new Set([
         'vid-kling-prod-01',
         'vid-omni-w3-01',
+        'vid-eats-w4-01',
         'vid-omni-prod-01',
         'vid-omni-w3-09',
+        'vid-eats-w4-13',
         'vid-kling-prod-02',
         'vid-omni-w3-02',
+        'vid-eats-w4-11',
         'vid-omni-prod-02',
         'vid-omni-w3-19',
+        'vid-eats-w4-17',
         'vid-kling-prod-03',
         'vid-omni-w3-14',
         'vid-omni-prod-03',
@@ -91,6 +99,7 @@ export async function GET(req: NextRequest) {
         'vid-omni-prod-09',
         'vid-omni-prod-10',
         ...wave3CommercialIds,
+        ...eatsWave4Ids,
         ...wave2CommercialIds,
         'vid-new-arrival-sphera-01',
         'vid-new-arrival-kling4-01',
@@ -372,6 +381,160 @@ export async function POST(req: NextRequest) {
   const actorProfile = session
     ? ensured?.profile || db.profiles.find((p) => p.userId === session.sub)
     : null;
+
+  // VL TUBE IMPORTER: Bulk or single YouTube / Vimeo / Direct MP4 URL importer with auto oEmbed metadata & optional shoppable product link
+  if (action === 'import_tube_videos') {
+    const rawUrls: string[] = Array.isArray(body.urls)
+      ? body.urls.map((u: any) => String(u || '').trim()).filter(Boolean).slice(0, 25)
+      : typeof body.url === 'string' && body.url.trim()
+      ? [body.url.trim()]
+      : [];
+
+    if (rawUrls.length === 0) {
+      return NextResponse.json({ error: 'Provide at least one YouTube, Vimeo, or MP4 video URL.' }, { status: 400 });
+    }
+
+    const catTag = String(body.category || 'movies').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'movies';
+    const customTitle = String(body.customTitle || '').trim();
+    const linkedProd =
+      body.linkedProduct && typeof body.linkedProduct === 'object' && body.linkedProduct.title
+        ? {
+            id: String(body.linkedProduct.id || `prod-${Date.now().toString(36)}`),
+            title: String(body.linkedProduct.title),
+            priceUsd: Number(body.linkedProduct.priceUsd || 0),
+            imageUrl: String(body.linkedProduct.imageUrl || ''),
+            ctaText: String(body.linkedProduct.ctaText || 'Shop on VL Market'),
+            brand: String(body.linkedProduct.brand || 'SPHERA-BAZAAR'),
+            sku: String(body.linkedProduct.sku || ''),
+          }
+        : undefined;
+
+    const extractYt = (u: string): string | null => {
+      const m = u.match(
+        /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+      );
+      return m ? m[1] : null;
+    };
+    const extractVimeo = (u: string): string | null => {
+      const m = u.match(/vimeo\.com\/(?:video\/)?(\d{6,12})/i);
+      return m ? m[1] : null;
+    };
+
+    const creatorId =
+      ensured?.user?.id ||
+      session?.sub ||
+      db.users[0]?.id ||
+      '00000000-0000-4000-8000-000000000002';
+    const creatorUsername =
+      actorProfile?.username || session?.username || db.profiles[0]?.username || 'studio_nora';
+
+    const imported: any[] = [];
+    const existingUrlSet = new Set(db.videos.map((v) => String(v.videoUrl || '').trim()));
+
+    for (const rawUrl of rawUrls) {
+      if (!/^https?:\/\//i.test(rawUrl)) continue;
+      const ytId = extractYt(rawUrl);
+      const vimeoId = !ytId ? extractVimeo(rawUrl) : null;
+      const isDirectVideo = /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(rawUrl);
+
+      if (!ytId && !vimeoId && !isDirectVideo) continue;
+
+      const normalizedUrl = ytId
+        ? `https://www.youtube.com/watch?v=${ytId}`
+        : vimeoId
+        ? `https://vimeo.com/${vimeoId}`
+        : rawUrl;
+
+      if (existingUrlSet.has(normalizedUrl)) {
+        const existing = db.videos.find((v) => v.videoUrl === normalizedUrl);
+        if (existing) imported.push({ ...existing, creatorUsername });
+        continue;
+      }
+
+      let resolvedTitle = rawUrls.length === 1 && customTitle ? customTitle : '';
+      let resolvedCover = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '';
+      let authorChannel = '';
+
+      if (ytId && !resolvedTitle) {
+        try {
+          const oe = await fetch(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(normalizedUrl)}&format=json`,
+            { signal: AbortSignal.timeout(5000) }
+          );
+          if (oe.ok) {
+            const meta = await oe.json();
+            resolvedTitle = String(meta?.title || '').trim();
+            authorChannel = String(meta?.author_name || '').trim();
+          }
+        } catch {}
+      } else if (vimeoId) {
+        try {
+          const oe = await fetch(
+            `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(normalizedUrl)}`,
+            { signal: AbortSignal.timeout(5000) }
+          );
+          if (oe.ok) {
+            const meta = await oe.json();
+            if (!resolvedTitle) resolvedTitle = String(meta?.title || '').trim();
+            resolvedCover = String(meta?.thumbnail_url || '').trim();
+            authorChannel = String(meta?.author_name || '').trim();
+          }
+        } catch {}
+      }
+
+      if (!resolvedTitle) {
+        resolvedTitle = customTitle || `Widescreen Broadcast (${ytId || vimeoId || 'HD'})`;
+      }
+
+      const id = `vid-tube-imp-${randomUUID().slice(0, 8)}`;
+      const tagSuffix = `#vltube #${catTag} #widescreen`;
+      const fullCaption = authorChannel
+        ? `${resolvedTitle} · Channel: ${authorChannel} ${tagSuffix}`
+        : `${resolvedTitle} ${tagSuffix}`;
+
+      const newVid: any = {
+        id,
+        creatorId,
+        caption: fullCaption,
+        hashtags: ['vltube', catTag, 'widescreen'],
+        visibility: 'public',
+        status: 'published',
+        videoUrl: normalizedUrl,
+        coverUrl: resolvedCover || linkedProd?.imageUrl || '/media/new-arrival-sphera-bazaar-cover.jpg',
+        duration: 240,
+        hue1: 205,
+        hue2: 348,
+        viewsCount: 1,
+        completionRate: 0.92,
+        likesCount: 1,
+        commentsCount: 0,
+        bookmarksCount: 0,
+        sharesCount: 0,
+        soundTrackId: 'original',
+        captions: [],
+        linkedProduct: linkedProd,
+        createdAt: new Date().toISOString(),
+      };
+
+      db.videos.unshift(newVid);
+      existingUrlSet.add(normalizedUrl);
+      imported.push({ ...newVid, creatorUsername });
+    }
+
+    if (imported.length === 0) {
+      return NextResponse.json(
+        { error: 'No valid YouTube, Vimeo, or .mp4/.webm URLs detected.' },
+        { status: 400 }
+      );
+    }
+
+    await writeDbAsync(db);
+    return NextResponse.json({
+      ok: true,
+      importedCount: imported.length,
+      imported,
+    });
+  }
 
   // SOC-02: Create Comment or Threaded Reply (Supports BOTH Signed-In Users & Guest Visitors, persisted in MongoDB Atlas + Neon)
   if (action === 'comment') {

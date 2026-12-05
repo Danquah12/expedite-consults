@@ -808,6 +808,7 @@ export default function VibeLoopWebFeedPage() {
       return (
         id.startsWith('vid-kling-prod-') ||
         id.startsWith('vid-omni-w3-') ||
+        id.startsWith('vid-eats-w4-') ||
         id.startsWith('vid-omni-prod-') ||
         id.startsWith('vid-omni-w2-')
       );
@@ -1002,6 +1003,12 @@ export default function VibeLoopWebFeedPage() {
       }
       localStorage.setItem('vl_session_affinity_v1', JSON.stringify(aff));
     } catch {}
+
+    if (prod.brand === 'BAZAAR EAT') {
+      setQuickBuyProduct(null);
+      setVlView('bazaar_eat');
+      return;
+    }
 
     const focusPayload = {
       productId: prod.id || '',

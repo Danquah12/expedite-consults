@@ -13,13 +13,33 @@ const TUBE_CATEGORIES = [
   { id: 'movies', label: '🎬 Movies & Series' },
   { id: 'shoppable', label: '🛍️ Product Commercials' },
   { id: 'music', label: '🎧 Music & Beats' },
-  { id: 'food', label: '🍽️ Food & Culture' },
-  { id: 'tech', label: '💻 Tech & Studio' },
+  { id: 'food', label: '🍽️ Food & Restaurants' },
+  { id: 'tech', label: '💻 Tech & AI' },
   { id: 'watch_later', label: '🔖 Watch Later' },
 ];
 
+function extractYouTubeId(url?: string | null): string | null {
+  if (!url) return null;
+  const m = String(url).match(
+    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+  );
+  return m ? m[1] : null;
+}
+
+function extractVimeoId(url?: string | null): string | null {
+  if (!url) return null;
+  const m = String(url).match(/vimeo\.com\/(?:video\/)?(\d{6,12})/i);
+  return m ? m[1] : null;
+}
+
 function formatDurationBadge(sec: number): string {
   const s = Math.max(1, Math.round(Number(sec || 15)));
+  if (s >= 3600) {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${String(r).padStart(2, '0')}`;
@@ -35,22 +55,30 @@ function formatCompactCount(n: number): string {
 function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): boolean {
   if (cat === 'all') return true;
   if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
-  const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''}`.toLowerCase();
+  const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''} ${v.linkedProduct?.brand || ''}`.toLowerCase();
   if (cat === 'movies') {
     return (
-      Number(v.duration || 0) >= 45 ||
-      /film|movie|cinema|series|episode|trailer|action|animation|documentary|shortfilm|barbershop|agent/.test(text)
+      text.includes('#movies') ||
+      (Number(v.duration || 0) >= 60 && !v?.linkedProduct) ||
+      /film|movie|cinema|series|episode|trailer|action|animation|documentary|shortfilm|barbershop|sintel|laundromat|tears of steel|blender/.test(text)
     );
   }
   if (cat === 'shoppable') return Boolean(v?.linkedProduct?.title);
   if (cat === 'music') {
-    return /music|beat|song|concert|audio|dj|afro|hiphop|piano|guitar|sing|vocal|podcast|sound|dance/.test(text);
+    return /music|beat|song|concert|audio|dj|afro|hiphop|lofi|jazz|synthwave|piano|guitar|sing|vocal|sound|dance/.test(text);
   }
   if (cat === 'food') {
-    return /food|cook|chef|recipe|jollof|kitchen|eat|restaurant|grill|chai|tea|coffee|culinary|dining|spice/.test(text);
+    return (
+      v?.linkedProduct?.brand === 'BAZAAR EAT' ||
+      /food|cook|chef|recipe|jollof|jerk|oxtail|waakye|injera|doro|suqaar|griot|kitchen|eat|restaurant|grill|chai|tea|coffee|culinary|dining|spice|pizza|burger/.test(
+        text
+      )
+    );
   }
   if (cat === 'tech') {
-    return /tech|studio|light|camera|headset|audio|keyboard|charger|laptop|gadget|desk|setup|ai|code|design/.test(text);
+    return /tech|studio|light|camera|headset|audio|keyboard|charger|laptop|gadget|desk|setup|ai|neural|python|react|javascript|llm|gpt|code|design/.test(
+      text
+    );
   }
   return true;
 }
@@ -75,11 +103,23 @@ export function VibeLoopTubeHub({
   const [autoplayNext, setAutoplayNext] = useState<boolean>(true);
   const [theaterWide, setTheaterWide] = useState<boolean>(false);
   const [descExpanded, setDescExpanded] = useState<boolean>(false);
+  const [visibleLimit, setVisibleLimit] = useState<number>(48);
   const [watchLaterIds, setWatchLaterIds] = useState<string[]>([]);
   const [subscribedCreators, setSubscribedCreators] = useState<Record<string, boolean>>({});
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [podcasts, setPodcasts] = useState<any[]>([]);
   const [activePodcast, setActivePodcast] = useState<any | null>(null);
+  const [importedVideos, setImportedVideos] = useState<any[]>([]);
+
+  // Importer modal state
+  const [importOpen, setImportOpen] = useState<boolean>(false);
+  const [importUrlsText, setImportUrlsText] = useState<string>('');
+  const [importTitle, setImportTitle] = useState<string>('');
+  const [importCat, setImportCat] = useState<string>('movies');
+  const [importProdId, setImportProdId] = useState<string>('');
+  const [importBusy, setImportBusy] = useState<boolean>(false);
+  const [importError, setImportError] = useState<string>('');
+
   const playerTopRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -112,10 +152,29 @@ export function VibeLoopTubeHub({
     }
   }, [initialVideoId]);
 
-  const playableVideos = useMemo(
-    () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
-    [videos]
-  );
+  const playableVideos = useMemo(() => {
+    const base = Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : [];
+    if (importedVideos.length === 0) return base;
+    const seen = new Set<string>();
+    const merged: any[] = [];
+    for (const v of [...importedVideos, ...base]) {
+      if (!v?.id || seen.has(v.id)) continue;
+      seen.add(v.id);
+      merged.push(v);
+    }
+    return merged;
+  }, [videos, importedVideos]);
+
+  const attachableProducts = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const v of playableVideos) {
+      const lp = v?.linkedProduct;
+      if (lp?.id && lp?.title && !map.has(lp.id)) {
+        map.set(lp.id, lp);
+      }
+    }
+    return Array.from(map.values()).slice(0, 80);
+  }, [playableVideos]);
 
   const watchLaterSet = useMemo(() => new Set(watchLaterIds), [watchLaterIds]);
 
@@ -135,7 +194,6 @@ export function VibeLoopTubeHub({
       const exact = playableVideos.find((v) => v.id === selectedVideoId);
       if (exact) return exact;
     }
-    // Prefer a longer cinema/movie clip or first filtered clip for the YouTube hero player
     return (
       filteredVideos.find((v) => Number(v.duration || 0) >= 30) ||
       filteredVideos[0] ||
@@ -146,11 +204,11 @@ export function VibeLoopTubeHub({
 
   const upNextQueue = useMemo(() => {
     const pool = filteredVideos.length > 1 ? filteredVideos : playableVideos;
-    if (!activeVideo) return pool.slice(0, 12);
+    if (!activeVideo) return pool.slice(0, 14);
     const idx = pool.findIndex((v) => v.id === activeVideo.id);
-    if (idx < 0) return pool.filter((v) => v.id !== activeVideo.id).slice(0, 12);
+    if (idx < 0) return pool.filter((v) => v.id !== activeVideo.id).slice(0, 14);
     const rotated = [...pool.slice(idx + 1), ...pool.slice(0, idx)];
-    return rotated.slice(0, 12);
+    return rotated.slice(0, 14);
   }, [filteredVideos, playableVideos, activeVideo]);
 
   const selectVideoAndScroll = (videoId: string) => {
@@ -202,11 +260,79 @@ export function VibeLoopTubeHub({
     }
   };
 
+  const handleProductCta = (lp: any) => {
+    if (!lp) return;
+    if (lp.brand === 'BAZAAR EAT') {
+      onSelectView('bazaar_eat');
+      return;
+    }
+    onOpenProductInMarket?.(lp);
+  };
+
+  const handleImportSubmit = async () => {
+    setImportError('');
+    const urls = importUrlsText
+      .split(/[\r\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (urls.length === 0) {
+      setImportError('Paste at least one YouTube, Vimeo, or direct .mp4 video URL.');
+      return;
+    }
+    const chosenProduct = importProdId
+      ? attachableProducts.find((p) => p.id === importProdId) || null
+      : null;
+
+    setImportBusy(true);
+    try {
+      const res = await fetch('/api/v1/feed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'import_tube_videos',
+          urls,
+          customTitle: importTitle.trim(),
+          category: importCat,
+          linkedProduct: chosenProduct,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok || !Array.isArray(data.imported)) {
+        throw new Error(data?.error || 'Could not import video URL(s).');
+      }
+      setImportedVideos((prev) => [...data.imported, ...prev]);
+      if (data.imported[0]?.id) {
+        setSelectedVideoId(data.imported[0].id);
+        setCategory('all');
+        setHubMode('watch');
+      }
+      setImportUrlsText('');
+      setImportTitle('');
+      setImportProdId('');
+      setImportOpen(false);
+      onNotify(`📥 Imported ${data.importedCount} video${data.importedCount > 1 ? 's' : ''} into VL Tube!`);
+    } catch (err: any) {
+      setImportError(err?.message || 'Import failed.');
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
   const activeCreator = activeVideo?.creatorUsername || 'vibeloop_studio';
   const isSubscribed = Boolean(subscribedCreators[activeCreator]);
   const isLiked = Boolean(activeVideo && likedIds[activeVideo.id]);
   const isSaved = Boolean(activeVideo && watchLaterSet.has(activeVideo.id));
   const activeLinkedProd = activeVideo?.linkedProduct || null;
+  const activeYtId = extractYouTubeId(activeVideo?.videoUrl);
+  const activeVimeoId = !activeYtId ? extractVimeoId(activeVideo?.videoUrl) : null;
+
+  const getCardThumb = (v: any) => {
+    if (v?.coverUrl) return v.coverUrl;
+    if (v?.linkedProduct?.imageUrl) return v.linkedProduct.imageUrl;
+    const yt = extractYouTubeId(v?.videoUrl);
+    if (yt) return `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`;
+    return '';
+  };
 
   return (
     <div
@@ -222,7 +348,7 @@ export function VibeLoopTubeHub({
         color: '#F8FAFC',
       }}
     >
-      {/* YouTube-Style Top Search & Mode Header */}
+      {/* YouTube-Style Top Search, Mode Switcher & URL Importer Header */}
       <div
         style={{
           display: 'flex',
@@ -259,18 +385,18 @@ export function VibeLoopTubeHub({
               VL Tube <span style={{ fontSize: 11, color: '#FCA5A5', fontWeight: 800 }}>HD</span>
             </div>
             <div style={{ fontSize: 11, color: '#94A3B8' }}>
-              Widescreen Channels · Music · Podcasts · {playableVideos.length} Videos
+              Widescreen Movies · Music · Podcasts · {playableVideos.length} Videos
             </div>
           </div>
         </div>
 
         {/* Search Input */}
-        <div style={{ flex: 1, minWidth: 220, maxWidth: 460, display: 'flex', gap: 6 }}>
+        <div style={{ flex: 1, minWidth: 210, maxWidth: 420, display: 'flex', gap: 6 }}>
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search channels, movies, music, podcasts, or products…"
+            placeholder="Search movies, channels, music, food, AI, or products…"
             style={{
               flex: 1,
               padding: '9px 14px',
@@ -284,7 +410,7 @@ export function VibeLoopTubeHub({
           />
         </div>
 
-        {/* Mode Switcher: Watch / Music / Podcasts */}
+        {/* Mode Switcher + Import Button */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {[
             { id: 'watch' as const, label: '📺 Watch' },
@@ -311,6 +437,22 @@ export function VibeLoopTubeHub({
           ))}
           <button
             type="button"
+            onClick={() => setImportOpen((o) => !o)}
+            style={{
+              padding: '7px 13px',
+              borderRadius: 999,
+              border: '1.5px solid #10B981',
+              background: 'rgba(16, 185, 129, 0.2)',
+              color: '#6EE7B7',
+              fontSize: 12,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            📥 + Import YouTube / URL
+          </button>
+          <button
+            type="button"
             onClick={() => onSelectView('ai_studio')}
             style={{
               padding: '7px 12px',
@@ -323,12 +465,150 @@ export function VibeLoopTubeHub({
               cursor: 'pointer',
             }}
           >
-            + Create AI Video
+            ✨ AI Video
           </button>
         </div>
       </div>
 
-      {/* Category Chips Row (YouTube style) */}
+      {/* BULK YOUTUBE / VIMEO / MP4 URL IMPORTER PANEL */}
+      {importOpen && (
+        <div
+          style={{
+            padding: 18,
+            borderRadius: 16,
+            background: '#131A2E',
+            border: '1.5px solid rgba(16, 185, 129, 0.5)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#FFFFFF' }}>
+                📥 Import YouTube, Vimeo, or Direct MP4 Videos into VL Tube
+              </div>
+              <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>
+                Paste 1 or up to 25 video URLs (one per line). Titles &amp; HD thumbnails are fetched automatically — and you can optionally link any VL Market product!
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setImportOpen(false)}
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 15,
+                border: '1px solid #334155',
+                background: '#0D1323',
+                color: '#CBD5E1',
+                cursor: 'pointer',
+                fontWeight: 900,
+              }}
+            >
+              ✕
+            </button>
+          </div>
+
+          <textarea
+            rows={3}
+            value={importUrlsText}
+            onChange={(e) => setImportUrlsText(e.target.value)}
+            placeholder={`https://www.youtube.com/watch?v=...\nhttps://youtu.be/...\nhttps://vimeo.com/...\nhttps://.../video.mp4`}
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: 11,
+              borderRadius: 10,
+              border: '1px solid #334155',
+              background: '#090D18',
+              color: '#F8FAFC',
+              fontSize: 12.5,
+              fontFamily: 'monospace',
+              outline: 'none',
+            }}
+          />
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+            <input
+              value={importTitle}
+              onChange={(e) => setImportTitle(e.target.value)}
+              placeholder="Custom title (optional — auto-detected for YouTube/Vimeo)"
+              style={{
+                padding: '9px 12px',
+                borderRadius: 10,
+                border: '1px solid #334155',
+                background: '#090D18',
+                color: '#F8FAFC',
+                fontSize: 12.5,
+              }}
+            />
+            <select
+              value={importCat}
+              onChange={(e) => setImportCat(e.target.value)}
+              style={{
+                padding: '9px 12px',
+                borderRadius: 10,
+                border: '1px solid #334155',
+                background: '#090D18',
+                color: '#F8FAFC',
+                fontSize: 12.5,
+              }}
+            >
+              <option value="movies">Category: 🎬 Movies &amp; Series</option>
+              <option value="music">Category: 🎧 Music &amp; Beats</option>
+              <option value="food">Category: 🍽️ Food &amp; Restaurants</option>
+              <option value="tech">Category: 💻 Tech &amp; AI</option>
+              <option value="shoppable">Category: 🛍️ Product Commercials</option>
+            </select>
+            <select
+              value={importProdId}
+              onChange={(e) => setImportProdId(e.target.value)}
+              style={{
+                padding: '9px 12px',
+                borderRadius: 10,
+                border: '1px solid #334155',
+                background: '#090D18',
+                color: '#F8FAFC',
+                fontSize: 12.5,
+              }}
+            >
+              <option value="">Attach Shoppable Product (Optional)</option>
+              {attachableProducts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} (${Number(p.priceUsd || 0).toFixed(2)})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {importError && (
+            <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>{importError}</div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button
+              type="button"
+              disabled={importBusy}
+              onClick={handleImportSubmit}
+              style={{
+                padding: '10px 18px',
+                borderRadius: 10,
+                border: 'none',
+                background: '#10B981',
+                color: '#042F2E',
+                fontSize: 13,
+                fontWeight: 900,
+                cursor: importBusy ? 'wait' : 'pointer',
+              }}
+            >
+              {importBusy ? 'Importing & Fetching Metadata…' : '📥 Publish to VL Tube Live →'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Category Chips Row */}
       {hubMode !== 'podcasts' && (
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
           {TUBE_CATEGORIES.map((cat) => {
@@ -340,6 +620,7 @@ export function VibeLoopTubeHub({
                 onClick={() => {
                   setHubMode('watch');
                   setCategory(cat.id);
+                  setVisibleLimit(48);
                 }}
                 style={{
                   flexShrink: 0,
@@ -516,7 +797,7 @@ export function VibeLoopTubeHub({
                 alignItems: 'start',
               }}
             >
-              {/* Left: Widescreen 16:9 Theater Player + Channel Actions */}
+              {/* Left: Widescreen 16:9 Multi-Source Theater Player */}
               <div style={{ gridColumn: theaterWide ? '1 / -1' : 'span 2', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div
                   style={{
@@ -531,41 +812,81 @@ export function VibeLoopTubeHub({
                     boxShadow: '0 20px 54px rgba(0, 0, 0, 0.65)',
                   }}
                 >
-                  <video
-                    key={activeVideo.id}
-                    src={activeVideo.videoUrl}
-                    poster={activeVideo.coverUrl || activeLinkedProd?.imageUrl || undefined}
-                    controls
-                    autoPlay
-                    playsInline
-                    onEnded={handleVideoEnded}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                  />
+                  {activeYtId ? (
+                    <iframe
+                      key={`yt-${activeYtId}`}
+                      src={`https://www.youtube-nocookie.com/embed/${activeYtId}?autoplay=1&rel=0&modestbranding=1`}
+                      title={activeVideo.caption || 'VL Tube Video'}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                      style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                    />
+                  ) : activeVimeoId ? (
+                    <iframe
+                      key={`vm-${activeVimeoId}`}
+                      src={`https://player.vimeo.com/video/${activeVimeoId}?autoplay=1`}
+                      title={activeVideo.caption || 'VL Tube Video'}
+                      allow="autoplay; fullscreen; picture-in-picture"
+                      allowFullScreen
+                      style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                    />
+                  ) : (
+                    <video
+                      key={activeVideo.id}
+                      src={activeVideo.videoUrl}
+                      poster={getCardThumb(activeVideo) || undefined}
+                      controls
+                      autoPlay
+                      playsInline
+                      onEnded={handleVideoEnded}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                    />
+                  )}
                 </div>
 
                 {/* Video Title & Theater Toggle */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
-                    {activeLinkedProd?.title || activeVideo.caption || 'VibeLoop Featured Broadcast'}
+                    {activeLinkedProd?.title || activeVideo.caption?.split(' #')[0] || 'VibeLoop Featured Broadcast'}
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => setTheaterWide((w) => !w)}
-                    title="Toggle Theater Wide Mode"
-                    style={{
-                      flexShrink: 0,
-                      padding: '6px 10px',
-                      borderRadius: 8,
-                      border: '1px solid #334155',
-                      background: '#161D30',
-                      color: '#CBD5E1',
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {theaterWide ? '◧ Split View' : '⬜ Theater Mode'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    {upNextQueue.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => selectVideoAndScroll(upNextQueue[0].id)}
+                        title="Skip to next video in queue"
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(52, 211, 153, 0.5)',
+                          background: 'rgba(16, 185, 129, 0.14)',
+                          color: '#6EE7B7',
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ⏭ Next
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTheaterWide((w) => !w)}
+                      title="Toggle Theater Wide Mode"
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 8,
+                        border: '1px solid #334155',
+                        background: '#161D30',
+                        color: '#CBD5E1',
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {theaterWide ? '◧ Split View' : '⬜ Theater Mode'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Channel Bar + YouTube Action Pills */}
@@ -677,22 +998,27 @@ export function VibeLoopTubeHub({
                     >
                       ↗ Share
                     </button>
-                    {activeLinkedProd && onOpenProductInMarket && (
+                    {activeLinkedProd && (
                       <button
                         type="button"
-                        onClick={() => onOpenProductInMarket(activeLinkedProd)}
+                        onClick={() => handleProductCta(activeLinkedProd)}
                         style={{
                           padding: '8px 16px',
                           borderRadius: 999,
                           border: 'none',
-                          background: 'linear-gradient(90deg, #10B981, #059669)',
-                          color: '#042F2E',
+                          background:
+                            activeLinkedProd.brand === 'BAZAAR EAT'
+                              ? 'linear-gradient(90deg, #F97316, #EA580C)'
+                              : 'linear-gradient(90deg, #10B981, #059669)',
+                          color: activeLinkedProd.brand === 'BAZAAR EAT' ? '#FFFFFF' : '#042F2E',
                           fontSize: 12.5,
                           fontWeight: 900,
                           cursor: 'pointer',
                         }}
                       >
-                        ⚡ Features &amp; Pay (${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}) →
+                        {activeLinkedProd.brand === 'BAZAAR EAT'
+                          ? `🍽️ Order Fresh ($${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}) →`
+                          : `⚡ Features & Pay ($${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}) →`}
                       </button>
                     )}
                   </div>
@@ -775,6 +1101,7 @@ export function VibeLoopTubeHub({
 
                 {upNextQueue.map((item: any) => {
                   const lp = item?.linkedProduct;
+                  const thumb = getCardThumb(item);
                   return (
                     <button
                       key={item.id}
@@ -804,9 +1131,9 @@ export function VibeLoopTubeHub({
                           flexShrink: 0,
                         }}
                       >
-                        {item.coverUrl || lp?.imageUrl ? (
+                        {thumb ? (
                           <img
-                            src={item.coverUrl || lp?.imageUrl}
+                            src={thumb}
                             alt={lp?.title || item.caption || 'Clip'}
                             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                           />
@@ -848,7 +1175,7 @@ export function VibeLoopTubeHub({
                             lineHeight: 1.3,
                           }}
                         >
-                          {lp?.title || item.caption || 'VibeLoop Video'}
+                          {lp?.title || item.caption?.split(' #')[0] || 'VibeLoop Video'}
                         </div>
                         <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 3 }}>
                           @{item.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(item.viewsCount || 4200))} views
@@ -866,15 +1193,15 @@ export function VibeLoopTubeHub({
             </div>
           )}
 
-          {/* YOUTUBE-STYLE 4-COLUMN BROWSE GRID */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
+          {/* YOUTUBE-STYLE 4-COLUMN BROWSE GRID + LOAD MORE */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 900, color: '#FFFFFF' }}>
                 {hubMode === 'music'
-                  ? '🎧 Music, Beats & Live Audio Clips'
+                  ? `🎧 Music, Beats & Live Audio (${filteredVideos.length})`
                   : category === 'watch_later'
                   ? `🔖 Your Watch Later Library (${filteredVideos.length})`
-                  : `📺 Recommended on VL Tube (${filteredVideos.length})`}
+                  : `📺 Browse VL Tube (${filteredVideos.length} Videos)`}
               </h3>
             </div>
             <div
@@ -884,9 +1211,10 @@ export function VibeLoopTubeHub({
                 gap: 14,
               }}
             >
-              {filteredVideos.slice(0, 36).map((v: any) => {
+              {filteredVideos.slice(0, visibleLimit).map((v: any) => {
                 const lp = v?.linkedProduct;
                 const saved = watchLaterSet.has(v.id);
+                const thumb = getCardThumb(v);
                 return (
                   <div
                     key={v.id}
@@ -903,9 +1231,9 @@ export function VibeLoopTubeHub({
                       onClick={() => selectVideoAndScroll(v.id)}
                       style={{ position: 'relative', aspectRatio: '16 / 9', background: '#000', cursor: 'pointer' }}
                     >
-                      {v.coverUrl || lp?.imageUrl ? (
+                      {thumb ? (
                         <img
-                          src={v.coverUrl || lp?.imageUrl}
+                          src={thumb}
                           alt={lp?.title || v.caption || 'Video'}
                           loading="lazy"
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
@@ -942,8 +1270,8 @@ export function VibeLoopTubeHub({
                             bottom: 8,
                             padding: '2px 7px',
                             borderRadius: 999,
-                            background: 'rgba(16, 185, 129, 0.92)',
-                            color: '#042F2E',
+                            background: lp.brand === 'BAZAAR EAT' ? 'rgba(249,115,22,0.94)' : 'rgba(16, 185, 129, 0.92)',
+                            color: lp.brand === 'BAZAAR EAT' ? '#FFFFFF' : '#042F2E',
                             fontSize: 10.5,
                             fontWeight: 900,
                           }}
@@ -968,7 +1296,7 @@ export function VibeLoopTubeHub({
                           lineHeight: 1.35,
                         }}
                       >
-                        {lp?.title || v.caption || 'VibeLoop Video'}
+                        {lp?.title || v.caption?.split(' #')[0] || 'VibeLoop Video'}
                       </div>
                       <div style={{ fontSize: 11, color: '#94A3B8' }}>
                         @{v.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(v.viewsCount || 5800))} views
@@ -1008,22 +1336,22 @@ export function VibeLoopTubeHub({
                         >
                           {saved ? '✓' : '🔖'}
                         </button>
-                        {lp && onOpenProductInMarket && (
+                        {lp && (
                           <button
                             type="button"
-                            onClick={() => onOpenProductInMarket(lp)}
+                            onClick={() => handleProductCta(lp)}
                             style={{
                               padding: '6px 10px',
                               borderRadius: 8,
                               border: 'none',
-                              background: '#10B981',
-                              color: '#042F2E',
+                              background: lp.brand === 'BAZAAR EAT' ? '#F97316' : '#10B981',
+                              color: lp.brand === 'BAZAAR EAT' ? '#FFFFFF' : '#042F2E',
                               fontSize: 11.5,
                               fontWeight: 900,
                               cursor: 'pointer',
                             }}
                           >
-                            ⚡ Buy
+                            {lp.brand === 'BAZAAR EAT' ? '🍽️ Order' : '⚡ Buy'}
                           </button>
                         )}
                       </div>
@@ -1032,6 +1360,27 @@ export function VibeLoopTubeHub({
                 );
               })}
             </div>
+
+            {filteredVideos.length > visibleLimit && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((n) => n + 48)}
+                  style={{
+                    padding: '10px 24px',
+                    borderRadius: 999,
+                    border: '1px solid #38BDF8',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#7DD3FC',
+                    fontSize: 13,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Load More Videos ({filteredVideos.length - visibleLimit} remaining) ↓
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

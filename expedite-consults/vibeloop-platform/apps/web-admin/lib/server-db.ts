@@ -20,6 +20,8 @@ import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
 import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
+import { EATS_WAVE4_VIDEOS } from './eats-wave4-videos';
+import { VL_TUBE_CURATED_PACK } from './vl-tube-curated-pack';
 import { FASTSTART_VIDEO_UPGRADES } from './faststart-video-upgrades';
 import {
   mongoDeleteEducationDeck,
@@ -2170,17 +2172,20 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     alex: uAlex,
     kenji: uKenji,
   };
-  const allOmniWaveVideos = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS];
+  const allOmniWaveVideos = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS, ...EATS_WAVE4_VIDEOS];
   for (let i = 0; i < allOmniWaveVideos.length; i++) {
     const wv = allOmniWaveVideos[i];
     const priceFmt = `$${Number(wv.priceUsd).toFixed(2)}`;
-    const caption = `🎬 ${wv.title} — 1080p Cinema Drop (${priceFmt} on VibeLoop Market & SPHERA-BAZAAR) ✨ Tap ⚡ Quick Buy below! #newarrival #vibeloopmarket #spherabazaar #shoppable #${wv.category}`;
+    const isEat = wv.brand === 'BAZAAR EAT';
+    const caption = isEat
+      ? `🍽️ ${wv.title} — Fresh Local Delivery (${priceFmt} on Bazaar Eat & VibeLoop) ✨ Tap 🍽️ Order below! #bazaareat #food #restaurant #shoppable #vltube`
+      : `🎬 ${wv.title} — 1080p Cinema Drop (${priceFmt} on VibeLoop Market & SPHERA-BAZAAR) ✨ Tap ⚡ Quick Buy below! #newarrival #vibeloopmarket #spherabazaar #shoppable #${wv.category}`;
     const linkedProduct = {
       id: wv.productId,
       title: wv.title,
       priceUsd: wv.priceUsd,
       imageUrl: wv.productImageUrl || wv.coverUrl,
-      ctaText: 'Quick Buy',
+      ctaText: isEat ? 'Order Fresh' : 'Quick Buy',
       brand: wv.brand,
       sku: wv.productId.toUpperCase(),
     };
@@ -2191,12 +2196,14 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
         id: wv.id,
         creatorId: creatorBySlot[wv.creatorSlot] || uMaya,
         caption,
-        hashtags: ['newarrival', 'vibeloopmarket', 'spherabazaar', 'shoppable', wv.category],
+        hashtags: isEat
+          ? ['bazaareat', 'food', 'restaurant', 'shoppable', 'vltube']
+          : ['newarrival', 'vibeloopmarket', 'spherabazaar', 'shoppable', wv.category],
         visibility: 'public',
         status: 'published',
         videoUrl: wv.videoUrl,
         coverUrl: wv.coverUrl,
-        duration: 10,
+        duration: isEat ? 9 : 10,
         hue1: wv.hue1,
         hue2: wv.hue2,
         viewsCount: 19400 + ((i * 521) % 12000),
@@ -2215,13 +2222,53 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       existing.videoUrl = wv.videoUrl;
       existing.coverUrl = wv.coverUrl;
       existing.caption = caption;
-      existing.duration = 10;
+      existing.duration = isEat ? 9 : 10;
       existing.linkedProduct = linkedProduct;
       existing.soundTrackId = 'original';
     }
   }
 
-  // Register all 190 narrated SPHERA-BAZAAR 1080p shoppable product commercials
+  // Register Curated Widescreen VL Tube Movies, Music, AI/Tech & Culinary Pack (45 verified HD streams)
+  for (let i = 0; i < VL_TUBE_CURATED_PACK.length; i++) {
+    const tv = VL_TUBE_CURATED_PACK[i];
+    const tagList = Array.from(new Set(['vltube', tv.category, ...tv.tags]));
+    const caption = `📺 ${tv.title} · ${tv.authorName} ${tagList.map((t) => `#${t}`).join(' ')}`;
+    const existing = existingById.get(tv.id);
+    if (!existing) {
+      const pubIso = new Date(Date.now() - (i + 90) * 18 * 60 * 1000).toISOString();
+      const created: StoredVideo = {
+        id: tv.id,
+        creatorId: creatorBySlot[tv.creatorSlot] || uNora,
+        caption,
+        hashtags: tagList,
+        visibility: 'public',
+        status: 'published',
+        videoUrl: tv.videoUrl,
+        coverUrl: tv.coverUrl,
+        duration: tv.duration,
+        hue1: 210,
+        hue2: 348,
+        viewsCount: 28500 + ((i * 937) % 45000),
+        completionRate: 0.94,
+        likesCount: 6200 + ((i * 311) % 8500),
+        commentsCount: 0,
+        bookmarksCount: 1650 + ((i * 89) % 1400),
+        sharesCount: 780 + ((i * 53) % 690),
+        soundTrackId: 'original',
+        publishedAt: pubIso,
+      };
+      parsed.videos.push(created);
+      existingById.set(tv.id, created);
+    } else {
+      existing.videoUrl = tv.videoUrl;
+      existing.coverUrl = tv.coverUrl;
+      existing.caption = caption;
+      existing.duration = tv.duration;
+      existing.hashtags = tagList;
+    }
+  }
+
+  // Register all 190 studio-music SPHERA-BAZAAR 1080p shoppable product commercials
   for (let i = 0; i < BAZAAR_CATALOG_VIDEOS.length; i++) {
     const bv = BAZAAR_CATALOG_VIDEOS[i];
     const caption = `🛍️ ${bv.title} — ${bv.priceFormatted} on VibeLoop Market & SPHERA-BAZAAR (${bv.categoryLabel}) ✨ Tap Quick-Buy below for VLEF Express! #newarrival #vibeloopmarket #spherabazaar #bazaar #shoppable #${bv.category}`;
