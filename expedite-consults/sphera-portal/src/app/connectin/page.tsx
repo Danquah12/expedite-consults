@@ -47,8 +47,10 @@ const NoctisFrontiersChannelModal = dynamic(() => import("@/components/connectln
 const HomeVeteransActivityCard = dynamic(() => import("@/components/connectln/HomeVeteransActivityCard").then((m) => m.HomeVeteransActivityCard), { ssr: false })
 const AdminHomeDisplayDashboard = dynamic(() => import("@/components/connectln/AdminHomeDisplayDashboard").then((m) => m.AdminHomeDisplayDashboard), { ssr: false })
 import {
+  applyProfessionRatioMix,
   DEFAULT_HOME_DISPLAY_CONFIG,
   HOME_DISPLAY_CONFIG_EVENT,
+  isPostInUserProfessionArea,
   loadCachedHomeDisplayConfig,
   normalizeHomeDisplayConfig,
   saveCachedHomeDisplayConfig,
@@ -653,13 +655,18 @@ export default function ConnectLnPage() {
   const [homeDisplayConfig, setHomeDisplayConfig] = useState<HomeDisplayConfig>(
     DEFAULT_HOME_DISPLAY_CONFIG
   )
-  const [publishedHomeConfigJson, setPublishedHomeConfigJson] = useState<string>(() =>
+  const serializeHomeConfigForDiff = (cfg: HomeDisplayConfig) =>
     JSON.stringify({
-      sections: DEFAULT_HOME_DISPLAY_CONFIG.sections,
-      allowedVideoSources: DEFAULT_HOME_DISPLAY_CONFIG.allowedVideoSources,
-      languageMode: DEFAULT_HOME_DISPLAY_CONFIG.languageMode,
-      allowedLanguages: DEFAULT_HOME_DISPLAY_CONFIG.allowedLanguages,
+      sections: cfg.sections,
+      allowedVideoSources: cfg.allowedVideoSources,
+      languageMode: cfg.languageMode,
+      allowedLanguages: cfg.allowedLanguages,
+      autoPrioritizeLoginProfession: cfg.autoPrioritizeLoginProfession,
+      professionFeedRatio: cfg.professionFeedRatio,
     })
+
+  const [publishedHomeConfigJson, setPublishedHomeConfigJson] = useState<string>(() =>
+    serializeHomeConfigForDiff(DEFAULT_HOME_DISPLAY_CONFIG)
   )
   const [isSavingHomeDisplayConfig, setIsSavingHomeDisplayConfig] = useState(false)
   const [homeDisplaySaveNotice, setHomeDisplaySaveNotice] = useState<string | null>(null)
@@ -668,14 +675,7 @@ export default function ConnectLnPage() {
   useEffect(() => {
     const cached = loadCachedHomeDisplayConfig()
     setHomeDisplayConfig(cached)
-    setPublishedHomeConfigJson(
-      JSON.stringify({
-        sections: cached.sections,
-        allowedVideoSources: cached.allowedVideoSources,
-        languageMode: cached.languageMode,
-        allowedLanguages: cached.allowedLanguages,
-      })
-    )
+    setPublishedHomeConfigJson(serializeHomeConfigForDiff(cached))
 
     let cancelled = false
     fetch("/api/connectin/home-config", { cache: "no-store" })
@@ -685,14 +685,7 @@ export default function ConnectLnPage() {
         const norm = normalizeHomeDisplayConfig(data.config)
         setHomeDisplayConfig(norm)
         saveCachedHomeDisplayConfig(norm)
-        setPublishedHomeConfigJson(
-          JSON.stringify({
-            sections: norm.sections,
-            allowedVideoSources: norm.allowedVideoSources,
-            languageMode: norm.languageMode,
-            allowedLanguages: norm.allowedLanguages,
-          })
-        )
+        setPublishedHomeConfigJson(serializeHomeConfigForDiff(norm))
       })
       .catch(() => {})
 
@@ -734,14 +727,7 @@ export default function ConnectLnPage() {
       const saved = normalizeHomeDisplayConfig(data.config)
       setHomeDisplayConfig(saved)
       saveCachedHomeDisplayConfig(saved)
-      setPublishedHomeConfigJson(
-        JSON.stringify({
-          sections: saved.sections,
-          allowedVideoSources: saved.allowedVideoSources,
-          languageMode: saved.languageMode,
-          allowedLanguages: saved.allowedLanguages,
-        })
-      )
+      setPublishedHomeConfigJson(serializeHomeConfigForDiff(saved))
       setHomeDisplaySaveNotice(
         data.mongoConnected
           ? "Published globally to MongoDB Atlas for all users"
@@ -3726,104 +3712,138 @@ export default function ConnectLnPage() {
   const myPublishedPosts = React.useMemo(() => filteredPosts.filter(isUserCreatedFeedPost), [filteredPosts])
   const communityFeedPosts = React.useMemo(() => {
     const rawCommunity = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
-    const editorialPhotos = rawCommunity
-      .filter(p => p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_'))
-      .sort((a, b) => {
-        const idxA = Number((a.id || '').split('_').pop() || '999')
-        const idxB = Number((b.id || '').split('_').pop() || '999')
-        return idxA - idxB
-      })
-    const interactive3DPosts = rawCommunity.filter(p => p.media?.type === 'model3d')
-    const isAiGeneratedVideoPost = (p: Post) =>
-      Boolean(
-        p.media?.type === 'video' &&
-          (p.id?.startsWith('gemini_original_post_') ||
-            p.id?.startsWith('kling_prof_video_') ||
-            p.media?.url?.includes('/videos/connectln-gemini/') ||
-            p.media?.url?.includes('/videos/connectln-commercials/') ||
-            p.media?.url?.includes('/videos/connectln-professions/') ||
-            resolveGeminiOriginalForMedia({
-              youtubeId: p.media?.youtubeId,
-              url: p.media?.url,
-              title: p.media?.title,
-            }))
+
+    const blendRealVideoFirst = (bucket: Post[]): Post[] => {
+      const editorialPhotos = bucket
+        .filter(p => p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_'))
+        .sort((a, b) => {
+          const idxA = Number((a.id || '').split('_').pop() || '999')
+          const idxB = Number((b.id || '').split('_').pop() || '999')
+          return idxA - idxB
+        })
+      const interactive3DPosts = bucket.filter(p => p.media?.type === 'model3d')
+      const isAiGeneratedVideoPost = (p: Post) =>
+        Boolean(
+          p.media?.type === 'video' &&
+            (p.id?.startsWith('gemini_original_post_') ||
+              p.id?.startsWith('kling_prof_video_') ||
+              p.media?.url?.includes('/videos/connectln-gemini/') ||
+              p.media?.url?.includes('/videos/connectln-commercials/') ||
+              p.media?.url?.includes('/videos/connectln-professions/') ||
+              resolveGeminiOriginalForMedia({
+                youtubeId: p.media?.youtubeId,
+                url: p.media?.url,
+                title: p.media?.title,
+              }))
+        )
+      const rawAiVideos = bucket.filter(isAiGeneratedVideoPost)
+      const geminiAi30s = rawAiVideos.filter(
+        p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
+          (p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
       )
-    const rawAiVideos = rawCommunity.filter(isAiGeneratedVideoPost)
-    // Interleave 30s Gemini Originals with Kling Profession AI films so AI slots themselves stay varied
-    const geminiAi30s = rawAiVideos.filter(
-      p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
-        (p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
-    )
-    const geminiAiOther = rawAiVideos.filter(
-      p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
-        !(p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
-    )
-    const geminiAiAll = [...geminiAi30s, ...geminiAiOther]
-    const geminiAiIds = new Set(geminiAiAll.map(p => p.id))
-    const klingAiVideos = rawAiVideos.filter(p => !geminiAiIds.has(p.id))
-    const aiVideoPosts: Post[] = []
-    let gIdx = 0
-    let kIdx = 0
-    while (gIdx < geminiAiAll.length || kIdx < klingAiVideos.length) {
-      if (gIdx < geminiAiAll.length) aiVideoPosts.push(geminiAiAll[gIdx++])
-      if (kIdx < klingAiVideos.length) aiVideoPosts.push(klingAiVideos[kIdx++])
-    }
-    const aiIds = new Set(aiVideoPosts.map(p => p.id))
-    const realVideoPosts = rawCommunity.filter(
-      p => p.media?.type === 'video' && !aiIds.has(p.id)
-    )
-    const realVideoIds = new Set(realVideoPosts.map(p => p.id))
-    const standardPosts = rawCommunity.filter(
-      p =>
-        !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')) &&
-        p.media?.type !== 'model3d' &&
-        !aiIds.has(p.id) &&
-        !realVideoIds.has(p.id)
-    )
-    const photosAndStandard = [...editorialPhotos, ...standardPosts]
-
-    // Real-Video-First mixed cadence across the ENTIRE Home feed (3 Real Profession Videos : 1 AI Video):
-    // Top 3 featured: Real Profession Video #1 -> Real Profession Video #2 -> AI Film #1 (or Real #3)
-    // Scrolling stream: Real Video -> Real Video -> Interactive 3D / Photo -> Real Video -> AI Film -> ...
-    // Guarantees real profession demonstrations across ALL professions clearly outnumber AI videos!
-    const blended: Post[] = []
-    let rIdx = 0
-    let aIdx = 0
-    let mIdx = 0
-    let pIdx = 0
-    let round = 0
-
-    while (
-      rIdx < realVideoPosts.length ||
-      aIdx < aiVideoPosts.length ||
-      mIdx < interactive3DPosts.length ||
-      pIdx < photosAndStandard.length
-    ) {
-      if (round === 0) {
-        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-        if (
-          rIdx < realVideoPosts.length &&
-          realVideoPosts[rIdx]?.id?.startsWith("exact_prof_vid_")
-        ) {
-          blended.push(realVideoPosts[rIdx++])
-        } else if (aIdx < aiVideoPosts.length) {
-          blended.push(aiVideoPosts[aIdx++])
-        }
-        if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
-      } else {
-        // 3 Real Profession Videos per 1 AI Video across every scrolling cycle
-        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-        if (pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
-        if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-        if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
-        if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
+      const geminiAiOther = rawAiVideos.filter(
+        p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
+          !(p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
+      )
+      const geminiAiAll = [...geminiAi30s, ...geminiAiOther]
+      const geminiAiIds = new Set(geminiAiAll.map(p => p.id))
+      const klingAiVideos = rawAiVideos.filter(p => !geminiAiIds.has(p.id))
+      const aiVideoPosts: Post[] = []
+      let gIdx = 0
+      let kIdx = 0
+      while (gIdx < geminiAiAll.length || kIdx < klingAiVideos.length) {
+        if (gIdx < geminiAiAll.length) aiVideoPosts.push(geminiAiAll[gIdx++])
+        if (kIdx < klingAiVideos.length) aiVideoPosts.push(klingAiVideos[kIdx++])
       }
-      round++
+      const aiIds = new Set(aiVideoPosts.map(p => p.id))
+      const realVideoPosts = bucket.filter(
+        p => p.media?.type === 'video' && !aiIds.has(p.id)
+      )
+      const realVideoIds = new Set(realVideoPosts.map(p => p.id))
+      const standardPosts = bucket.filter(
+        p =>
+          !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')) &&
+          p.media?.type !== 'model3d' &&
+          !aiIds.has(p.id) &&
+          !realVideoIds.has(p.id)
+      )
+      const photosAndStandard = [...editorialPhotos, ...standardPosts]
+
+      const blended: Post[] = []
+      let rIdx = 0
+      let aIdx = 0
+      let mIdx = 0
+      let pIdx = 0
+      let round = 0
+
+      while (
+        rIdx < realVideoPosts.length ||
+        aIdx < aiVideoPosts.length ||
+        mIdx < interactive3DPosts.length ||
+        pIdx < photosAndStandard.length
+      ) {
+        if (round === 0) {
+          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+          if (
+            rIdx < realVideoPosts.length &&
+            realVideoPosts[rIdx]?.id?.startsWith("exact_prof_vid_")
+          ) {
+            blended.push(realVideoPosts[rIdx++])
+          } else if (aIdx < aiVideoPosts.length) {
+            blended.push(aiVideoPosts[aIdx++])
+          }
+          if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
+        } else {
+          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+          if (pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
+          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
+          if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
+          if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
+        }
+        round++
+      }
+      return blended.length > 0 ? blended : bucket
     }
-    return blended.length > 0 ? blended : rawCommunity
-  }, [filteredPosts])
+
+    // Auto-selected from Admin Home Page Control Dashboard (default: 75% User's Login Profession Area / 25% Other Areas)
+    if (homeDisplayConfig.autoPrioritizeLoginProfession) {
+      const domainCtx = {
+        professionId: activeProfId,
+        professionTitle: activeProfTitle,
+        enclaveId: resolvedUserProf?.enclaveId || userData?.professionEnclave || selectedEnclaves[0],
+        mappedVideoKey: mapHandyman250IdToProfessionVideoKey(activeProfId),
+      }
+      const myAreaRaw: Post[] = []
+      const otherAreaRaw: Post[] = []
+      for (const p of rawCommunity) {
+        if (isPostInUserProfessionArea(p, domainCtx)) {
+          myAreaRaw.push(p)
+        } else {
+          otherAreaRaw.push(p)
+        }
+      }
+      const myAreaBlended = blendRealVideoFirst(myAreaRaw)
+      const otherAreaBlended = blendRealVideoFirst(otherAreaRaw)
+      return applyProfessionRatioMix(
+        myAreaBlended,
+        otherAreaBlended,
+        homeDisplayConfig.professionFeedRatio
+      )
+    }
+
+    return blendRealVideoFirst(rawCommunity)
+  }, [
+    filteredPosts,
+    homeDisplayConfig.autoPrioritizeLoginProfession,
+    homeDisplayConfig.professionFeedRatio,
+    activeProfId,
+    activeProfTitle,
+    resolvedUserProf?.enclaveId,
+    userData?.professionEnclave,
+    selectedEnclaves,
+  ])
   const remainingStreamPosts = communityFeedPosts.slice(3)
 
   useEffect(() => {
@@ -4344,12 +4364,7 @@ export default function ConnectLnPage() {
                 <AdminHomeDisplayDashboard
                   config={homeDisplayConfig}
                   hasUnsavedChanges={
-                    JSON.stringify({
-                      sections: homeDisplayConfig.sections,
-                      allowedVideoSources: homeDisplayConfig.allowedVideoSources,
-                      languageMode: homeDisplayConfig.languageMode,
-                      allowedLanguages: homeDisplayConfig.allowedLanguages,
-                    }) !== publishedHomeConfigJson
+                    serializeHomeConfigForDiff(homeDisplayConfig) !== publishedHomeConfigJson
                   }
                   isSaving={isSavingHomeDisplayConfig}
                   saveNotice={homeDisplaySaveNotice}
@@ -4432,6 +4447,8 @@ export default function ConnectLnPage() {
                     <span className="shrink-0 rounded-full bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-bold text-white">
                       {isLoadingExactProfVideos
                         ? "Matching Videos..."
+                        : homeDisplayConfig.autoPrioritizeLoginProfession
+                        ? `🎯 ${homeDisplayConfig.professionFeedRatio}% Own Field · ${100 - homeDisplayConfig.professionFeedRatio}% Other`
                         : exactProfessionVideos.length > 0
                         ? `🎯 ${exactProfessionVideos.length} Exact Match`
                         : "Real · ConnectLn · 3D"}

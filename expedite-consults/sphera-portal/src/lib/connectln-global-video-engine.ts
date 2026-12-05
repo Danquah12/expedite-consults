@@ -1766,7 +1766,23 @@ const gProfCache = globalThis as unknown as {
 }
 
 const EXACT_PROFESSION_NOISE_RE =
-  /\b(ferret|pool party|billiards|snooker|8[- ]?ball|donbas|gaza|israel|hamas|airstrike|missile|fishing boats|war crime|microsoft access 2007|access 2007|funny|cute|pet|dog|cat|prank|music video|carpenter\s+ants?|odorous\s+house\s+ants?|ant\s+infestation|cockroach|bed\s*bugs?|mosquito|john\s+carpenter|sabrina\s+carpenter|karen\s+carpenter|halloween|child'?s\s+play|blu[- ]?ray|yify|x264|x\.264|fire\s+remix|remix|soundtrack|horror\s+movie|the\s+fog\s+1980)\b/i
+  /\b(ferret|pool party|billiards|snooker|8[- ]?ball|donbas|gaza|israel|hamas|airstrike|missile|fishing boats|war crime|microsoft access 2007|access 2007|funny|cute|pet|dog|cat|prank|music video|carpenter\s+ants?|odorous\s+house\s+ants?|ant\s+infestation|cockroach|bed\s*bugs?|mosquito|john\s+carpenter|sabrina\s+carpenter|karen\s+carpenter|halloween|child'?s\s+play|blu[- ]?ray|yify|x264|x\.264|fire\s+remix|remix|soundtrack|horror\s+movie|the\s+fog\s+1980|tromcast|over[- ]?tourism|the\s+fugitive|tv\s+series|sitcom|episode\s+\d+)\b/i
+
+const ENCLAVE_EXACT_SEARCH_FALLBACKS: Record<string, string[]> = {
+  healthcare_medicine: ["clinical medicine anatomy", "medical surgery hospital nursing"],
+  trades_construction: ["carpentry woodworking electrical", "plumbing construction framing"],
+  automotive_mechanics: ["automotive engine repair", "car mechanic diagnostic"],
+  tech_software: ["software engineering programming", "web development linux coding"],
+  tech_cybersecurity: ["cybersecurity network security", "encryption vulnerability defense"],
+  finance_accounting: ["financial accounting economics", "corporate finance investing"],
+  law_gov_defense: ["constitutional law legal", "public policy governance"],
+  science_laboratory_research: ["physics chemistry laboratory", "scientific research experiment"],
+  energy_utilities_environment: ["solar energy power grid", "renewable electrical engineering"],
+  agriculture_natural_resources: ["agriculture agronomy farming", "soil crop irrigation"],
+  manufacturing_industrial: ["cnc machining welding", "industrial robotics manufacturing"],
+  culinary_hospitality_events: ["culinary chef cooking technique", "kitchen pastry hospitality"],
+  creative_media_arts: ["architecture industrial design", "3d animation cinema production"],
+}
 
 function extractCoreProfessionKeywords(rawTitle: string, enclaveId?: string): {
   cleanTitle: string
@@ -1849,29 +1865,44 @@ export async function pullVideosForExactProfession(params: {
 
   const primaryAnchor = coreTokens[0]
   const secondaryAnchor = coreTokens[1]
+  const enclaveFallbackQueries = ENCLAVE_EXACT_SEARCH_FALLBACKS[enclaveId] || []
   const matchesExactProfession = (title: string, desc?: string): boolean => {
-    const hay = `${title} ${desc || ""}`.toLowerCase()
+    const titleLow = String(title || "").toLowerCase()
+    const hay = `${titleLow} ${String(desc || "").toLowerCase()}`
     if (EXACT_PROFESSION_NOISE_RE.test(hay)) return false
     if (enclaveId === "veterans_military") {
       return /\b(veteran|veterans|vets|skillbridge|sdvosb|service member|military family|best for vets|operation homefront)\b/i.test(
-        hay
+        titleLow
+      )
+    }
+    if (enclaveId === "healthcare_medicine") {
+      return /\b(medicine|medical|doctor|physician|clinical|surgery|surgical|hospital|nurse|nursing|anatomy|patient|cardiology|cancer|cell|heart|brain|biomedical|diagnostic|health|therapy|vaccine|pharmacology|organ|icu|dental)\b/i.test(
+        titleLow
       )
     }
     if (primaryAnchor && secondaryAnchor) {
-      // Require BOTH primary + secondary (or primary + strong trade action word) so "Pool Cleaning" never matches "Ferret Pool Party"
-      const hasPrimary = hay.includes(primaryAnchor)
+      // Require primary in title or strong domain relevance so unrelated podcasts/movies never slip through
+      const hasPrimary = titleLow.includes(primaryAnchor) || hay.includes(primaryAnchor)
       const hasSecondary =
-        hay.includes(secondaryAnchor.slice(0, 5)) ||
-        /\b(repair|install|maint|service|clean|inspect|tutorial|how to|guide|fix|work|job|trade)\b/i.test(hay)
+        titleLow.includes(secondaryAnchor.slice(0, 5)) ||
+        /\b(repair|install|maint|service|clean|inspect|tutorial|how to|guide|fix|work|job|trade|training|workshop|clinical|engineering|course)\b/i.test(
+          titleLow
+        )
       return hasPrimary && hasSecondary
     }
-    if (primaryAnchor && hay.includes(primaryAnchor)) return true
+    if (primaryAnchor && titleLow.includes(primaryAnchor)) return true
     return false
   }
 
-  const [ptResults, archiveResults] = await Promise.allSettled([
+  const ptQueryList = Array.from(
+    new Set([coreTokens.slice(0, 2).join(" "), ...searchQueries, ...enclaveFallbackQueries])
+  )
+    .filter((q) => q.trim().length >= 3)
+    .slice(0, 3)
+
+  const [ptResults, wikiResults, archiveResults] = await Promise.allSettled([
     Promise.allSettled(
-      Array.from(new Set([coreTokens.slice(0, 2).join(" "), ...searchQueries])).slice(0, 2).map(async (q) => {
+      ptQueryList.map(async (q) => {
         const url = `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(q)}&languageOneOf=${encodeURIComponent(langMeta.code)}&nsfw=false&sort=-views&count=16`
         const res = await fetch(url, {
           headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
@@ -1936,9 +1967,73 @@ export async function pullVideosForExactProfession(params: {
       })
     ),
     (async () => {
-      const qTerm = coreTokens.slice(0, 2).join(" ")
+      // Wikimedia Commons open educational HTML5 videos (especially strong for medicine, anatomy, surgery, engineering & science!)
+      const wikiQuery =
+        enclaveId === "healthcare_medicine"
+          ? `${primaryAnchor || "medical"} medicine anatomy filetype:video`
+          : `${coreTokens.slice(0, 2).join(" ")} filetype:video`
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+        wikiQuery
+      )}&gsrlimit=8&prop=imageinfo&iiprop=url|mime|extmetadata|thumburl|size&iiurlwidth=640&format=json`
+      const res = await fetch(url, {
+        headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
+        signal: AbortSignal.timeout(4000),
+        cache: "no-store",
+      })
+      if (!res.ok) return [] as GlobalProfessionVideo[]
+      const json: any = await res.json().catch(() => null)
+      const pages: any[] = Object.values(json?.query?.pages || {})
+      const out: GlobalProfessionVideo[] = []
+      for (const p of pages) {
+        if (out.length >= 4) break
+        const ii = Array.isArray(p?.imageinfo) ? p.imageinfo[0] : null
+        const fileUrl = String(ii?.url || "").trim()
+        const mime = String(ii?.mime || "").toLowerCase()
+        const thumbUrl = String(ii?.thumburl || "").trim()
+        if (!fileUrl || !thumbUrl) continue
+        if (!mime.includes("video/webm") && !mime.includes("video/mp4") && !/\.(webm|mp4)$/i.test(fileUrl)) continue
+        const rawName = String(p?.title || "").replace(/^File:/i, "").replace(/\.(webm|mp4|ogv)$/i, "").replace(/_/g, " ").trim()
+        const cleanName = decodeXmlEntities(rawName).slice(0, 125)
+        const descRaw = String(ii?.extmetadata?.ImageDescription?.value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+        if (!cleanName || !isCleanGlobalVideoTitle(cleanName, "Wikimedia Commons")) continue
+        if (!matchesExactProfession(cleanName, descRaw)) continue
+        const pageId = String(p?.pageid || cleanName.slice(0, 20))
+        out.push({
+          id: `gvid_prof_${professionId.slice(0, 18)}_wm_${pageId}`,
+          sourceProvider: "wikimedia",
+          sourceLabel: `Wikimedia · ${cleanTitle}`,
+          externalId: pageId,
+          title: cleanName,
+          description: descRaw.slice(0, 240) || `${cleanTitle} open educational video from Wikimedia Commons.`,
+          creatorName: "Wikimedia Commons Open Media",
+          creatorHeadline: `${cleanTitle} · Open Educational Video`,
+          creatorDomain: "commons.wikimedia.org",
+          enclaveId,
+          professionId,
+          categoryLabel: cleanTitle,
+          sourceLanguage: langMeta.code,
+          sourceLanguageLabel: langMeta.label,
+          countryOrRegion: "Global",
+          directVideoUrl: fileUrl.replace(/^http:\/\//i, "https://"),
+          sourceVideoUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(String(p?.title || ""))}`,
+          thumbnailUrl: thumbUrl.replace(/^http:\/\//i, "https://"),
+          duration: "2:30",
+          licenseLabel: GLOBAL_VIDEO_SOURCE_META.wikimedia.licenseDefault,
+          publishedAtIso: new Date().toISOString(),
+          syncedAtMs: Date.now(),
+          viewsCount: 640,
+          hashtags: buildHashtags(enclaveId, "wikimedia", langMeta.code),
+        })
+      }
+      return out
+    })(),
+    (async () => {
+      const qTerm =
+        enclaveId === "healthcare_medicine"
+          ? `${primaryAnchor || "medicine"} OR medical OR clinical`
+          : coreTokens.slice(0, 2).join(" ")
       if (!qTerm) return [] as GlobalProfessionVideo[]
-      const archQuery = `(${qTerm}) AND (tutorial OR training OR workshop OR construction OR engineering OR guide OR lesson OR craft OR repair) AND mediatype:(movies) AND format:(MPEG4 OR h.264)`
+      const archQuery = `(${qTerm}) AND (tutorial OR training OR workshop OR construction OR engineering OR guide OR lesson OR craft OR repair OR medical OR clinical OR anatomy) AND mediatype:(movies) AND format:(MPEG4 OR h.264)`
       const searchUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(archQuery)}&fl[]=identifier&fl[]=title&fl[]=description&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=8&output=json`
       const res = await fetch(searchUrl, {
         headers: { "User-Agent": "ConnectLnExactProfessionSync/1.0 (https://conectln.com)" },
@@ -2019,9 +2114,10 @@ export async function pullVideosForExactProfession(params: {
     ptResults.status === "fulfilled"
       ? ptResults.value.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
       : []
+  const wikiFlat = wikiResults.status === "fulfilled" ? wikiResults.value : []
   const archFlat = archiveResults.status === "fulfilled" ? archiveResults.value : []
 
-  const deduped = dedupeGlobalVideos([...ptFlat, ...archFlat]).slice(0, 8)
+  const deduped = dedupeGlobalVideos([...ptFlat, ...wikiFlat, ...archFlat]).slice(0, 10)
   if (deduped.length > 0) {
     gProfCache.__connectlnExactProfCache.set(cacheKey, {
       fetchedAtMs: Date.now(),

@@ -281,6 +281,15 @@ export function AdminHomeDisplayDashboard({
             </span>
             <span>·</span>
             <span>
+              🎯 Feed Mix:{" "}
+              <strong className="text-emerald-300">
+                {config.autoPrioritizeLoginProfession
+                  ? `${config.professionFeedRatio}% Login Profession / ${100 - config.professionFeedRatio}% Other`
+                  : "Balanced (All Areas)"}
+              </strong>
+            </span>
+            <span>·</span>
+            <span>
               🌍 Policy:{" "}
               <strong className="text-amber-200">
                 {config.languageMode === "match_user_language"
@@ -390,6 +399,101 @@ export function AdminHomeDisplayDashboard({
           {/* TAB 1: HOME PAGE CHECKLIST */}
           {activeDashboardTab === "checklist" && (
             <div className="space-y-3">
+              {/* Auto-Selected Login Profession Priority Mix (Default 75% Own Profession / 25% Other Areas) */}
+              <div
+                data-testid="admin-profession-ratio-card"
+                className="rounded-xl border border-[#0A66C2]/30 bg-gradient-to-r from-[#0A66C2]/8 via-sky-50/70 to-amber-50/50 dark:from-sky-950/40 dark:via-zinc-900 dark:to-amber-950/25 p-3 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <label className="flex items-start gap-2.5 cursor-pointer flex-1 min-w-[220px]">
+                    <input
+                      type="checkbox"
+                      data-testid="toggle-auto-prioritize-profession"
+                      checked={config.autoPrioritizeLoginProfession}
+                      onChange={() =>
+                        onChangeConfig({
+                          ...config,
+                          autoPrioritizeLoginProfession: !config.autoPrioritizeLoginProfession,
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#0A66C2] focus:ring-[#0A66C2] cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100">
+                          🎯 Auto-Prioritize Each User&apos;s Login Profession Area
+                        </span>
+                        <span className="rounded-full bg-emerald-600/15 border border-emerald-600/35 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                          Auto-Selected
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-0.5">
+                        Example: When a Doctor logs in, ~{config.professionFeedRatio}% of their Home Tab shows Medicine &amp; Healthcare and {100 - config.professionFeedRatio}% shows other professional areas.
+                      </p>
+                    </div>
+                  </label>
+                  <div className="flex items-center gap-1 flex-wrap shrink-0">
+                    {[
+                      { val: 75, label: "75% / 25% (Default)" },
+                      { val: 85, label: "85% / 15%" },
+                      { val: 100, label: "100% Own Area" },
+                      { val: 60, label: "60% / 40%" },
+                    ].map((preset) => (
+                      <button
+                        key={preset.val}
+                        type="button"
+                        disabled={!config.autoPrioritizeLoginProfession}
+                        onClick={() =>
+                          onChangeConfig({
+                            ...config,
+                            autoPrioritizeLoginProfession: true,
+                            professionFeedRatio: preset.val,
+                          })
+                        }
+                        className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold border transition-colors cursor-pointer disabled:opacity-45 ${
+                          config.autoPrioritizeLoginProfession && config.professionFeedRatio === preset.val
+                            ? "bg-[#0A66C2] text-white border-[#0A66C2]"
+                            : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-sky-50"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {config.autoPrioritizeLoginProfession && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={50}
+                        max={100}
+                        step={5}
+                        aria-label="Login profession feed percentage"
+                        value={config.professionFeedRatio}
+                        onChange={(e) =>
+                          onChangeConfig({
+                            ...config,
+                            professionFeedRatio: Number(e.target.value),
+                          })
+                        }
+                        className="flex-1 accent-[#0A66C2] cursor-pointer h-1.5"
+                      />
+                      <span className="text-[11px] font-extrabold text-[#0A66C2] dark:text-sky-300 shrink-0 tabular-nums">
+                        {config.professionFeedRatio}% Own Profession · {100 - config.professionFeedRatio}% Other
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full overflow-hidden bg-amber-200/80 dark:bg-amber-900/50 flex">
+                      <div
+                        style={{ width: `${config.professionFeedRatio}%` }}
+                        className="h-full bg-[#0A66C2] transition-all duration-200"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Main Center Feed Checklist */}
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2 flex items-center gap-1.5">

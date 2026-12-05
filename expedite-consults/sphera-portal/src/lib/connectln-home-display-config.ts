@@ -27,6 +27,10 @@ export interface HomeDisplayConfig {
   allowedVideoSources: GlobalVideoSourceProvider[]
   languageMode: HomeDisplayLanguageMode
   allowedLanguages: string[]
+  /** Auto-selected by default: prioritize each user's login profession & professional domain on Home */
+  autoPrioritizeLoginProfession: boolean
+  /** Percentage (50-100) of Home feed dedicated to the user's login profession & domain (default: 75%) */
+  professionFeedRatio: number
   updatedBy?: string
   updatedAtIso?: string
 }
@@ -185,6 +189,8 @@ export const DEFAULT_HOME_DISPLAY_CONFIG: HomeDisplayConfig = {
   allowedVideoSources: [...ALL_HOME_VIDEO_SOURCES],
   languageMode: "all_languages",
   allowedLanguages: ["en"],
+  autoPrioritizeLoginProfession: true,
+  professionFeedRatio: 75,
 }
 
 export const HOME_DISPLAY_CONFIG_STORAGE_KEY = "connectln_global_home_display_config_v1"
@@ -281,15 +287,189 @@ export function normalizeHomeDisplayConfig(raw: any): HomeDisplayConfig {
       )
     : ["en"]
 
+  const autoPrioritizeLoginProfession =
+    typeof raw?.autoPrioritizeLoginProfession === "boolean"
+      ? raw.autoPrioritizeLoginProfession
+      : DEFAULT_HOME_DISPLAY_CONFIG.autoPrioritizeLoginProfession
+
+  const rawRatio = Number(raw?.professionFeedRatio)
+  const professionFeedRatio = Number.isFinite(rawRatio)
+    ? Math.max(50, Math.min(100, Math.round(rawRatio)))
+    : DEFAULT_HOME_DISPLAY_CONFIG.professionFeedRatio
+
   return {
     version: 1,
     sections,
     allowedVideoSources: Array.from(new Set(rawSources)) as GlobalVideoSourceProvider[],
     languageMode,
     allowedLanguages: allowedLanguages.length > 0 ? allowedLanguages : ["en"],
+    autoPrioritizeLoginProfession,
+    professionFeedRatio,
     updatedBy: typeof raw?.updatedBy === "string" ? raw.updatedBy : undefined,
     updatedAtIso: typeof raw?.updatedAtIso === "string" ? raw.updatedAtIso : undefined,
   }
+}
+
+const ENCLAVE_DOMAIN_KEYWORDS: Record<string, RegExp> = {
+  healthcare_medicine:
+    /\b(doctor|physician|md|medical|medicine|clinical|surgery|surgeon|hospital|patient|nurse|nursing|rn|anatomy|cardiology|oncology|pediatric|pharmacy|pharmacist|pharmacology|diagnostics?|radiology|neurology|biomedical|emt|paramedic|dentist|dental|therapy|therapist|healthcare|public health|pathology|icu|emergency medicine|vaccine|cell|organ)\b/i,
+  trades_construction:
+    /\b(carpenter|carpentry|woodwork|timber|joinery|plumber|plumbing|pipefit|electrician|electrical|wiring|hvac|welder|welding|masonry|brick|concrete|roofing|drywall|framing|blueprint|construction|contractor|handyman|tile|flooring|cabinet|renovation|paint|painter|scaffold)\b/i,
+  automotive_mechanics:
+    /\b(mechanic|automotive|engine|brake|transmission|diagnostic|obd|diesel|ev\s+battery|suspension|exhaust|alignment|collision|auto\s+body|motorcycle|truck|fleet|garage|tire)\b/i,
+  tech_software:
+    /\b(software|coding|programming|developer|devops|cloud|kubernetes|docker|typescript|javascript|python|rust|golang|react|nextjs|api|database|distributed|microservices|machine learning|llm|ai\s+agent|compiler|linux|git)\b/i,
+  tech_cybersecurity:
+    /\b(cyber|cybersecurity|infosec|soc|cve|zero[- ]?day|zero[- ]?trust|pentest|encryption|cryptography|post[- ]?quantum|firewall|malware|threat|siem|red\s+team|blue\s+team|ransomware|scada|vulnerability|nist|fips)\b/i,
+  finance_accounting:
+    /\b(finance|financial|accounting|accountant|cpa|audit|tax|banking|investment|portfolio|valuation|equity|economics|treasury|cfo|actuary|bookkeep|fintech|capital\s+markets|sec\s+filing)\b/i,
+  law_gov_defense:
+    /\b(law|legal|attorney|lawyer|paralegal|court|litigation|contract|compliance|regulatory|policy|governance|patent|constitutional|defense|public\s+sector|government|civic)\b/i,
+  veterans_military:
+    /\b(veteran|veterans|military|skillbridge|sdvosb|mos|dod|service\s+member|army|navy|air\s+force|marine|coast\s+guard|guard|reserve|vetfran|clearance)\b/i,
+  science_laboratory_research:
+    /\b(science|scientific|physics|chemistry|biology|laboratory|lab|research|quantum|astronomy|nasa|aerospace|spacecraft|telescope|microscope|genetics|molecule|experiment)\b/i,
+  energy_utilities_environment:
+    /\b(energy|solar|photovoltaic|wind\s+turbine|grid|power\s+plant|utility|renewable|battery|substation|geothermal|hydro|nuclear|environmental|sustainability|water\s+treatment|climate)\b/i,
+  agriculture_natural_resources:
+    /\b(agriculture|agricultural|farming|farm|agronomy|crop|soil|irrigation|harvest|livestock|forestry|horticulture|greenhouse|tractor|hydroponic|veterinary)\b/i,
+  manufacturing_industrial:
+    /\b(manufacturing|industrial|cnc|machining|lathe|milling|robotics|automation|plc|factory|assembly|metallurgy|fabrication|quality\s+control|six\s+sigma|lean|supply\s+chain)\b/i,
+  culinary_hospitality_events:
+    /\b(chef|culinary|cooking|kitchen|restaurant|hospitality|baking|pastry|catering|food\s+safety|hotel|event\s+planning|barista|sommelier)\b/i,
+  creative_media_arts:
+    /\b(architecture|architect|design|graphic|film|cinema|photography|video\s+editing|animation|3d\s+model|blender|music\s+production|broadcast|journalism|studio\s+art|ux|ui)\b/i,
+  education_academia:
+    /\b(teacher|teaching|education|professor|curriculum|classroom|pedagogy|university|lecture|student|stem\s+education|academic|school)\b/i,
+  real_estate_property:
+    /\b(real\s+estate|property|realtor|broker|mortgage|appraisal|commercial\s+property|leasing|escrow|mls|architecture|urban\s+planning)\b/i,
+  logistics_supply_chain:
+    /\b(logistics|supply\s+chain|freight|warehouse|shipping|maritime|aviation|pilot|trucking|dispatch|inventory|procurement|customs)\b/i,
+}
+
+export function isPostInUserProfessionArea(
+  post: any,
+  ctx: {
+    professionId?: string
+    professionTitle?: string
+    enclaveId?: string
+    mappedVideoKey?: string
+  }
+): boolean {
+  if (!post) return false
+  const pid = String(ctx.professionId || "").toLowerCase().trim()
+  const enc = String(ctx.enclaveId || "").toLowerCase().trim()
+  const mappedKey = String(ctx.mappedVideoKey || "").toLowerCase().trim()
+
+  // 1. Direct exact-match or explicit profession targeting
+  if (String(post.id || "").startsWith("exact_prof_vid_")) return true
+  if (pid && String(post.professionId || "").toLowerCase() === pid) return true
+  if (mappedKey && String(post.professionId || "").toLowerCase() === mappedKey) return true
+  if (
+    pid &&
+    Array.isArray(post.targetProfessions) &&
+    post.targetProfessions.some((tp: string) => {
+      const low = String(tp || "").toLowerCase()
+      return low === pid || (mappedKey && low === mappedKey)
+    })
+  ) {
+    return true
+  }
+
+  // 2. Same professional enclave (e.g., Physician & Nurse both in healthcare_medicine)
+  const postEnc = String(post.professionEnclave || "").toLowerCase().trim()
+  if (enc && postEnc && postEnc !== "all" && postEnc === enc) return true
+
+  // 3. Domain & profession keyword match on title, content, headline, and hashtags
+  const hay = [
+    post.media?.title,
+    post.media?.description,
+    post.content,
+    post.author?.headline,
+    post.feedSubCategory,
+    Array.isArray(post.hashtags) ? post.hashtags.join(" ") : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase()
+
+  if (!hay) return false
+
+  if (enc && ENCLAVE_DOMAIN_KEYWORDS[enc]?.test(hay)) {
+    return true
+  }
+
+  const titleWords = String(ctx.professionTitle || "")
+    .toLowerCase()
+    .replace(/^#?\d+\s+/i, "")
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[^a-z0-9]+/)
+    .filter(
+      (w) =>
+        w.length >= 4 &&
+        ![
+          "master",
+          "senior",
+          "lead",
+          "specialist",
+          "technician",
+          "contractor",
+          "professional",
+          "director",
+          "manager",
+          "general",
+          "service",
+          "services",
+          "certified",
+          "licensed",
+        ].includes(w)
+    )
+
+  if (titleWords.some((w) => hay.includes(w))) {
+    return true
+  }
+
+  return false
+}
+
+/**
+ * Deterministically interleaves a user's own profession-area posts with other-area discovery posts
+ * at the exact target ratio (default 75% user's profession area / 25% other areas).
+ * At 75%, emits 3 user-profession-area items -> 1 other-area item -> 3 -> 1...
+ */
+export function applyProfessionRatioMix<T>(
+  myAreaItems: T[],
+  otherAreaItems: T[],
+  ratioPercent = 75
+): T[] {
+  const clamped = Math.max(50, Math.min(100, Math.round(ratioPercent)))
+  if (myAreaItems.length === 0) return otherAreaItems
+  if (otherAreaItems.length === 0) return myAreaItems
+  if (clamped >= 100) return [...myAreaItems]
+
+  const out: T[] = []
+  let myIdx = 0
+  let otherIdx = 0
+
+  while (myIdx < myAreaItems.length || otherIdx < otherAreaItems.length) {
+    if (myIdx >= myAreaItems.length) {
+      out.push(otherAreaItems[otherIdx++])
+      continue
+    }
+    if (otherIdx >= otherAreaItems.length) {
+      out.push(myAreaItems[myIdx++])
+      continue
+    }
+    // Exact zero-drift ratio invariant:
+    // At 75%, emits: My #1, My #2, My #3, Other #1, My #4, My #5, My #6, Other #2 (exact 75% / 25%)
+    if (myIdx * 100 < (out.length + 1) * clamped) {
+      out.push(myAreaItems[myIdx++])
+    } else {
+      out.push(otherAreaItems[otherIdx++])
+    }
+  }
+
+  return out
 }
 
 export function loadCachedHomeDisplayConfig(): HomeDisplayConfig {
