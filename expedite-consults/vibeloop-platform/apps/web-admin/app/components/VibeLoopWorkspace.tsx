@@ -23,6 +23,18 @@ const FlashDealsEarnHub = dynamic(
   () => import('./FlashDealsEarnHub').then((m) => m.FlashDealsEarnHub),
   { ssr: false }
 );
+const OrdersSavedHub = dynamic(
+  () => import('./OrdersSavedHub').then((m) => m.OrdersSavedHub),
+  { ssr: false }
+);
+const MusicBooksAudioHub = dynamic(
+  () => import('./MusicBooksAudioHub').then((m) => m.MusicBooksAudioHub),
+  { ssr: false }
+);
+const WatchPartyHub = dynamic(
+  () => import('./WatchPartyHub').then((m) => m.WatchPartyHub),
+  { ssr: false }
+);
 
 export type VlViewMode =
   | 'for_you'
@@ -31,6 +43,9 @@ export type VlViewMode =
   | 'explore'
   | 'following'
   | 'friends'
+  | 'orders_saved'
+  | 'music_books'
+  | 'watch_party'
   | 'series'
   | 'deals_earn'
   | 'live_hub'
@@ -1279,21 +1294,36 @@ export function VibeLoopLeftRailAndBlades({
       ),
     },
     {
-      id: 'following',
-      label: 'Following',
-      isView: 'following',
+      id: 'orders_saved',
+      label: 'Orders & Saved',
+      badge: 'TRACK',
+      isView: 'orders_saved',
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <polyline points="16 11 18 13 22 9" />
+          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+          <path d="m3.3 7 8.7 5 8.7-5" />
+          <path d="M12 22V12" />
         </svg>
       ),
     },
     {
-      id: 'friends',
-      label: 'Friends',
-      isView: 'friends',
+      id: 'music_books',
+      label: 'Music & Books',
+      badge: 'AUDIO',
+      isView: 'music_books',
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      ),
+    },
+    {
+      id: 'watch_party',
+      label: 'Watch Party',
+      badge: 'SYNC',
+      isView: 'watch_party',
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -1561,25 +1591,33 @@ export function VibeLoopLeftRailAndBlades({
                       padding: '1px 7px',
                       borderRadius: 999,
                       background:
-                        item.id === 'market'
+                        item.id === 'market' || item.id === 'watch_party'
                           ? 'rgba(33, 201, 183, 0.2)'
                           : item.id === 'bazaar_eat' || item.id === 'deals_earn'
                             ? 'rgba(249, 115, 22, 0.22)'
                             : item.id === 'ai_studio'
                               ? 'rgba(129, 140, 248, 0.24)'
-                              : item.id === 'vl_tube'
-                                ? 'rgba(239, 68, 68, 0.24)'
-                                : '#0078D4',
+                              : item.id === 'music_books'
+                                ? 'rgba(168, 85, 247, 0.24)'
+                                : item.id === 'orders_saved'
+                                  ? 'rgba(56, 189, 248, 0.22)'
+                                  : item.id === 'vl_tube'
+                                    ? 'rgba(239, 68, 68, 0.24)'
+                                    : '#0078D4',
                       color:
-                        item.id === 'market'
+                        item.id === 'market' || item.id === 'watch_party'
                           ? '#5EEAD4'
                           : item.id === 'bazaar_eat' || item.id === 'deals_earn'
                             ? '#FDBA74'
                             : item.id === 'ai_studio'
                               ? '#C7D2FE'
-                              : item.id === 'vl_tube'
-                                ? '#FCA5A5'
-                                : '#FFFFFF',
+                              : item.id === 'music_books'
+                                ? '#E9D5FF'
+                                : item.id === 'orders_saved'
+                                  ? '#7DD3FC'
+                                  : item.id === 'vl_tube'
+                                    ? '#FCA5A5'
+                                    : '#FFFFFF',
                       fontSize: 10.5,
                       fontWeight: 900,
                     }}
@@ -3166,6 +3204,36 @@ export function VibeLoopCenterHubView({
         onNotify={onNotify}
         onSelectView={onSelectView}
         onPlayInTube={openVideoInTube}
+        onOpenProductInMarket={openHubProductInMarket}
+      />
+    );
+  }
+
+  // 0A-4. DEDICATED ORDERS, TRACKING & SAVED WISHLIST HUB (Replaces Following in Left Rail)
+  if (view === 'orders_saved') {
+    return (
+      <OrdersSavedHub
+        videos={videos}
+        onNotify={onNotify}
+        onSelectView={onSelectView}
+        onPlayInTube={openVideoInTube}
+        onOpenProductInMarket={openHubProductInMarket}
+      />
+    );
+  }
+
+  // 0A-5. MUSIC, PODCASTS, AUDIOBOOKS & BOOKS HUB (Replaces Friends in Left Rail)
+  if (view === 'music_books') {
+    return <MusicBooksAudioHub onNotify={onNotify} onSelectView={onSelectView} />;
+  }
+
+  // 0A-6. LIVE SYNCED WATCH PARTY & GROUP SHOPPING ROOMS
+  if (view === 'watch_party') {
+    return (
+      <WatchPartyHub
+        videos={videos}
+        onNotify={onNotify}
+        onSelectView={onSelectView}
         onOpenProductInMarket={openHubProductInMarket}
       />
     );

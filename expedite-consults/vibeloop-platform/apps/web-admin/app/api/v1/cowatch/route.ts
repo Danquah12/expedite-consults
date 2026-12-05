@@ -12,8 +12,16 @@ interface CoWatchBurst {
   at: number;
 }
 
+interface CoWatchChatMsg {
+  id: string;
+  sender: string;
+  text: string;
+  at: number;
+}
+
 interface CoWatchRoom {
   room: string;
+  title?: string;
   videoId: string;
   isPlaying: boolean;
   currentTime: number;
@@ -21,6 +29,7 @@ interface CoWatchRoom {
   updatedAt: number;
   peers: Record<string, number>;
   bursts: CoWatchBurst[];
+  messages: CoWatchChatMsg[];
 }
 
 const g = globalThis as any;
@@ -34,7 +43,14 @@ function getRoomsMap(): Map<string, CoWatchRoom> {
         const parsed = JSON.parse(readFileSync(ROOMS_FILE, 'utf8'));
         if (Array.isArray(parsed)) {
           for (const r of parsed) {
-            if (r?.room) map.set(String(r.room), r);
+            if (r?.room) {
+              map.set(String(r.room), {
+                ...r,
+                messages: Array.isArray(r.messages) ? r.messages : [],
+                bursts: Array.isArray(r.bursts) ? r.bursts : [],
+                peers: r.peers && typeof r.peers === 'object' ? r.peers : {},
+              });
+            }
           }
         }
       }
@@ -56,11 +72,32 @@ function pruneRoom(room: CoWatchRoom) {
   for (const [peerId, seenAt] of Object.entries(room.peers)) {
     if (now - seenAt > 18_000) delete room.peers[peerId];
   }
-  room.bursts = room.bursts.filter((b) => now - b.at < 12_000).slice(-24);
+  room.bursts = (room.bursts || []).filter((b) => now - b.at < 12_000).slice(-24);
+  room.messages = (room.messages || []).slice(-60);
 }
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
+  const map = getRoomsMap();
+
+  if (sp.get('list') === '1') {
+    const rooms = Array.from(map.values())
+      .map((r) => {
+        pruneRoom(r);
+        return {
+          room: r.room,
+          title: r.title || `Room #${r.room}`,
+          videoId: r.videoId,
+          isPlaying: r.isPlaying,
+          viewersCount: Math.max(1, Object.keys(r.peers).length),
+          updatedAt: r.updatedAt,
+        };
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 20);
+    return NextResponse.json({ ok: true, rooms });
+  }
+
   const roomCode = String(sp.get('room') || '').trim().toUpperCase().slice(0, 24);
   const peer = String(sp.get('peer') || 'guest').trim().slice(0, 48);
   const videoId = String(sp.get('videoId') || '').trim();
@@ -70,7 +107,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Missing room code' }, { status: 400 });
   }
 
-  const map = getRoomsMap();
   const now = Date.now();
   let room = map.get(roomCode);
   if (!room) {
@@ -83,6 +119,7 @@ export async function GET(req: NextRequest) {
       updatedAt: now,
       peers: { [peer]: now },
       bursts: [],
+      messages: [],
     };
     map.set(roomCode, room);
   } else {
@@ -95,6 +132,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     room: room.room,
+    title: room.title || `Room #${room.room}`,
     videoId: room.videoId,
     isPlaying: room.isPlaying,
     currentTime: room.currentTime,
@@ -102,6 +140,7 @@ export async function GET(req: NextRequest) {
     updatedAt: room.updatedAt,
     viewersCount: Math.max(1, Object.keys(room.peers).length),
     bursts: room.bursts,
+    messages: room.messages || [],
   });
 }
 
@@ -121,6 +160,7 @@ export async function POST(req: NextRequest) {
   if (!room) {
     room = {
       room: roomCode,
+      title: body.title ? String(body.title).slice(0, 60) : undefined,
       videoId: String(body.videoId || ''),
       isPlaying: body.isPlaying !== false,
       currentTime: Number(body.currentTime || 0),
@@ -128,10 +168,12 @@ export async function POST(req: NextRequest) {
       updatedAt: now,
       peers: { [peer]: now },
       bursts: [],
+      messages: [],
     };
     map.set(roomCode, room);
   } else {
     room.peers[peer] = now;
+    if (body.title) room.title = String(body.title).slice(0, 60);
   }
 
   if (action === 'burst') {
@@ -142,6 +184,18 @@ export async function POST(req: NextRequest) {
       fromPeer: peer,
       at: now,
     });
+  } else if (action === 'chat') {
+    const text = String(body.text || '').trim().slice(0, 280);
+    const sender = String(body.sender || 'Guest').trim().slice(0, 32);
+    if (text) {
+      room.messages = room.messages || [];
+      room.messages.push({
+        id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
+        sender,
+        text,
+        at: now,
+      });
+    }
   } else {
     if (body.videoId) room.videoId = String(body.videoId);
     if (typeof body.isPlaying === 'boolean') room.isPlaying = body.isPlaying;
@@ -158,6 +212,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     room: room.room,
+    title: room.title || `Room #${room.room}`,
     videoId: room.videoId,
     isPlaying: room.isPlaying,
     currentTime: room.currentTime,
@@ -165,5 +220,6 @@ export async function POST(req: NextRequest) {
     updatedAt: room.updatedAt,
     viewersCount: Math.max(1, Object.keys(room.peers).length),
     bursts: room.bursts,
+    messages: room.messages || [],
   });
 }
