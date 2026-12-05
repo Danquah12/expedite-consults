@@ -440,12 +440,29 @@ export function saveStoredPosts(posts: Post[]) {
   }
 }
 
+function isUnauthenticatedNeutralProfile(u: any): boolean {
+  if (!u || typeof u !== "object") return true
+  const id = String(u.id || "").trim().toLowerCase()
+  const name = String(u.name || "").trim().toLowerCase()
+  const headline = String(u.headline || "").trim().toLowerCase()
+  if (id === "guest_unauthenticated") return true
+  if (
+    (!name || name === "connectln member" || name === "connectin member") &&
+    (!headline || headline.includes("sign in to connect"))
+  ) {
+    return true
+  }
+  return false
+}
+
 export function getExplicitStoredUser(): UserProfile | null {
   if (typeof window === 'undefined') return null
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.USER) || localStorage.getItem('connectin_user_v1')
     if (!raw) return null
     const parsed = JSON.parse(raw)
+    // Never treat the neutral unauthenticated placeholder as an authenticated user
+    if (isUnauthenticatedNeutralProfile(parsed)) return null
     // Only require name — email may be missing from API UserProfileRecord
     if (parsed && parsed.name) {
       const email = parsed.email || `${parsed.name.toLowerCase().replace(/\s+/g, '.')}@connectin.com`
@@ -575,6 +592,8 @@ export function loadStoredUser(): UserProfile {
 
 export function saveStoredUser(user: UserProfile) {
   if (typeof window === 'undefined') return
+  // Never overwrite a real logged-in user with the unauthenticated neutral placeholder
+  if (isUnauthenticatedNeutralProfile(user)) return
   try {
     const vaultEntry = getVaultProfileForUser(user)
     const userEmail = (user as any).email || (vaultEntry as any)?.email || ''

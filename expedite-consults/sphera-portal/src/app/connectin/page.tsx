@@ -1639,48 +1639,86 @@ export default function ConnectLnPage() {
       }
 
       if (hasVerified) {
-        // User has signed in before but profile data is missing — keep them in, fetch from server
-        if (isMounted) {
-          setIsAuthenticated(true)
-          if (resolvedUrlTab) {
-            setActiveTab(resolvedUrlTab as any)
-          }
-          setHasHydrated(true)
-        }
+        // User has signed in before but localStorage profile is missing — hydrate real credentials from /api/connectin/auth/me before showing profile
         try {
-          const meRes = await fetch("/api/connectin/auth/me")
+          const meRes = await fetch("/api/connectin/auth/me", { cache: "no-store" })
           if (meRes.ok && isMounted) {
             const meData = await meRes.json()
             if (meData.authenticated && meData.profile) {
               const latestExplicit = getExplicitStoredUser()
+              const resolvedName =
+                latestExplicit?.name ||
+                meData.profile.name ||
+                (meData.user?.email ? String(meData.user.email).split("@")[0] : "Verified Member")
+              const resolvedEmail =
+                (latestExplicit as any)?.email || meData.profile.email || meData.user?.email || ""
+              const resolvedEnclave =
+                latestExplicit?.professionEnclave || meData.profile.professionEnclave || "trades_construction"
               const persistentCustomAvatar = loadPersistentAvatar({
                 id: meData.profile.userId || meData.user?.id,
-                email: meData.profile.email || meData.user?.email || "",
-                name: latestExplicit?.name || meData.profile.name,
+                email: resolvedEmail,
+                name: resolvedName,
               })
-              const profile = {
+              const profile: UserProfile = {
                 ...meData.profile,
                 ...(latestExplicit || {}),
-                email: meData.profile.email || meData.user?.email || "",
-                id: meData.profile.userId || meData.user?.id,
+                name: resolvedName,
+                email: resolvedEmail,
+                phone: (latestExplicit as any)?.phone || meData.profile.phone || meData.user?.phone || "",
+                id: meData.profile.userId || meData.user?.id || latestExplicit?.id || `USR-${Date.now()}`,
+                headline:
+                  latestExplicit?.headline ||
+                  meData.profile.headline ||
+                  `${meData.profile.profession || "Verified Professional"} · ConnectLn Member`,
                 avatar:
                   persistentCustomAvatar ||
-                  (latestExplicit?.avatar && !latestExplicit.avatar.includes("api.dicebear.com") ? latestExplicit.avatar : "") ||
-                  meData.profile.avatar ||
-                  latestExplicit?.avatar,
+                  (latestExplicit?.avatar && !latestExplicit.avatar.includes("api.dicebear.com")
+                    ? latestExplicit.avatar
+                    : "") ||
+                  (meData.profile.avatar && !meData.profile.avatar.includes("api.dicebear.com")
+                    ? meData.profile.avatar
+                    : "") ||
+                  generatePersonalSignatureAvatar({
+                    name: resolvedName,
+                    email: resolvedEmail,
+                    professionEnclave: resolvedEnclave,
+                  }),
+                coverImage:
+                  latestExplicit?.coverImage ||
+                  meData.profile.coverImage ||
+                  "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1200&auto=format&fit=crop&q=80",
               }
               saveStoredUser(profile)
               setUserData(getExplicitStoredUser() || profile)
-            } else {
-              localStorage.removeItem("connectin_verified")
-              setUserData(NEUTRAL_UNAUTHENTICATED_USER)
-              setIsAuthenticated(false)
-              if (typeof window !== "undefined") {
-                window.location.replace("/connectin-login")
+              setIsAuthenticated(true)
+              if (resolvedUrlTab) {
+                setActiveTab(resolvedUrlTab as any)
               }
+              setHasHydrated(true)
+              return
             }
           }
-        } catch (e) { /* silent */ }
+          // Server session not found and no localStorage user profile — clear stale verified flag and redirect to login
+          if (isMounted) {
+            localStorage.removeItem("connectin_verified")
+            setUserData(NEUTRAL_UNAUTHENTICATED_USER)
+            setIsAuthenticated(false)
+            setHasHydrated(true)
+            if (typeof window !== "undefined") {
+              window.location.replace("/connectin-login")
+            }
+          }
+        } catch {
+          if (isMounted) {
+            localStorage.removeItem("connectin_verified")
+            setUserData(NEUTRAL_UNAUTHENTICATED_USER)
+            setIsAuthenticated(false)
+            setHasHydrated(true)
+            if (typeof window !== "undefined") {
+              window.location.replace("/connectin-login")
+            }
+          }
+        }
         return
       }
 
@@ -1695,31 +1733,60 @@ export default function ConnectLnPage() {
           if (meData.authenticated && meData.profile) {
             localStorage.removeItem("connectin_is_signed_out")
             const latestExplicit = getExplicitStoredUser()
+            const resolvedName =
+              latestExplicit?.name ||
+              meData.profile.name ||
+              (meData.user?.email ? String(meData.user.email).split("@")[0] : "Verified Member")
+            const resolvedEmail =
+              (latestExplicit as any)?.email || meData.profile.email || meData.user?.email || ""
+            const resolvedEnclave =
+              latestExplicit?.professionEnclave || meData.profile.professionEnclave || "trades_construction"
             const persistentCustomAvatar = loadPersistentAvatar({
               id: meData.profile.userId || meData.user?.id,
-              email: meData.profile.email || meData.user?.email || "",
-              name: latestExplicit?.name || meData.profile.name,
+              email: resolvedEmail,
+              name: resolvedName,
             })
-            const profile = {
+            const profile: UserProfile = {
               ...meData.profile,
               ...(latestExplicit || {}),
-              email: meData.profile.email || meData.user?.email || "",
-              id: meData.profile.userId || meData.user?.id,
+              name: resolvedName,
+              email: resolvedEmail,
+              phone: (latestExplicit as any)?.phone || meData.profile.phone || meData.user?.phone || "",
+              id: meData.profile.userId || meData.user?.id || latestExplicit?.id || `USR-${Date.now()}`,
+              headline:
+                latestExplicit?.headline ||
+                meData.profile.headline ||
+                `${meData.profile.profession || "Verified Professional"} · ConnectLn Member`,
               avatar:
                 persistentCustomAvatar ||
-                (latestExplicit?.avatar && !latestExplicit.avatar.includes("api.dicebear.com") ? latestExplicit.avatar : "") ||
-                meData.profile.avatar ||
-                latestExplicit?.avatar,
+                (latestExplicit?.avatar && !latestExplicit.avatar.includes("api.dicebear.com")
+                  ? latestExplicit.avatar
+                  : "") ||
+                (meData.profile.avatar && !meData.profile.avatar.includes("api.dicebear.com")
+                  ? meData.profile.avatar
+                  : "") ||
+                generatePersonalSignatureAvatar({
+                  name: resolvedName,
+                  email: resolvedEmail,
+                  professionEnclave: resolvedEnclave,
+                }),
+              coverImage:
+                latestExplicit?.coverImage ||
+                meData.profile.coverImage ||
+                "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1200&auto=format&fit=crop&q=80",
             }
             saveStoredUser(profile)
             const storedAfterSave = getExplicitStoredUser() || profile
             setUserData(storedAfterSave)
+            if (storedAfterSave.professionEnclave) {
+              setSelectedEnclaves([storedAfterSave.professionEnclave])
+            }
             setIsAuthenticated(true)
             setHasHydrated(true)
             if (resolvedUrlTab && (resolvedUrlTab !== 'adminiam' || isSuperAdminUser(storedAfterSave))) {
               setActiveTab(resolvedUrlTab as any)
             }
-            const savedPosts = loadStoredPosts()
+            const savedPosts = loadStoredPosts(storedAfterSave)
             const savedConnections = loadStoredConnections()
             if (savedPosts && savedPosts.length > 0) setPosts(savedPosts)
             if (savedConnections && savedConnections.length > 0) setSuggestedPeople(savedConnections)

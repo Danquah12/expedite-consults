@@ -312,7 +312,9 @@ export async function POST(req: NextRequest) {
           {
             error:
               ownership.reason ||
-              "This mobile phone number is already verified by another ConnectLn member.",
+              "This phone number is already registered to another ConnectLn account. Please change your phone number and try again.",
+            code: "PHONE_ALREADY_IN_USE",
+            requiresPhoneChange: true,
           },
           { status: 409 }
         )

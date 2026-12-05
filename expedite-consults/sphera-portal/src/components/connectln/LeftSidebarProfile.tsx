@@ -30,7 +30,7 @@ import {
 } from "lucide-react"
 import { UserProfile } from "@/lib/connectln-data"
 import { playHumanVoiceTag, recordRealHumanVoiceTag } from "@/lib/connectin-voice-tag"
-import { isSuperAdminUser, computeProfileStrength } from "@/lib/connectin-profile"
+import { isSuperAdminUser, computeProfileStrength, generatePersonalSignatureAvatar } from "@/lib/connectin-profile"
 import { findEnclaveById, findProfessionById, ALL_PROFESSIONS, ProfessionDefinition } from "@/lib/connectin-professions"
 import { useLanguage } from "@/context/LanguageContext"
 import { TradeEnclaveWidgets } from "@/components/connectln/TradeEnclaveWidgets"
@@ -764,11 +764,13 @@ export function LeftSidebarProfile({
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
         {/* Cover Banner */}
         <div className="relative h-16 w-full bg-gradient-to-r from-[#0A66C2] via-sky-600 to-indigo-700">
-          <img
-            src={user.coverImage}
-            alt="Cover"
-            className="h-full w-full object-cover opacity-60"
-          />
+          {user.coverImage && (
+            <img
+              src={user.coverImage}
+              alt="Cover"
+              className="h-full w-full object-cover opacity-60"
+            />
+          )}
         </div>
 
         {/* Avatar & User Details — LinkedIn Left-Aligned Identity Layout & Typography */}
@@ -787,7 +789,14 @@ export function LeftSidebarProfile({
               }`}
             >
               <img
-                src={user.avatar}
+                src={
+                  user.avatar ||
+                  generatePersonalSignatureAvatar({
+                    name: user.name || "ConnectLn Member",
+                    email: (user as any)?.email || "",
+                    professionEnclave: user.professionEnclave,
+                  })
+                }
                 alt={user.name}
                 className="h-full w-full rounded-full object-cover"
               />

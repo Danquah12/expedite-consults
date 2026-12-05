@@ -172,6 +172,22 @@ export function createSignedSessionToken(
       ? "ConnectLn Android App"
       : "Chrome / Windows Desktop")
 
+  // Keep signed session cookie compact (< 1.5 KB) so browsers NEVER drop it due to the 4 KB cookie ceiling.
+  // Never embed large `data:` base64 image strings inside the HTTP cookie!
+  const compactProfile: UserProfileRecord = {
+    ...profile,
+    avatar:
+      profile.avatar && !profile.avatar.startsWith("data:") && profile.avatar.length <= 280
+        ? profile.avatar
+        : "",
+    coverImage:
+      profile.coverImage && !profile.coverImage.startsWith("data:") && profile.coverImage.length <= 280
+        ? profile.coverImage
+        : "",
+    about: String(profile.about || "").slice(0, 180),
+    skills: Array.isArray(profile.skills) ? profile.skills.slice(0, 8) : [],
+  }
+
   const payload: SignedSessionPayload = {
     sessionId,
     userId: user.id,
@@ -179,7 +195,7 @@ export function createSignedSessionToken(
     phone: user.phone || "",
     role: user.role,
     status: user.status,
-    profile,
+    profile: compactProfile,
     deviceName,
     ipAddress: metadata.ipAddress || "127.0.0.1",
     location: metadata.location || "United States · Cryptographic Enclave",

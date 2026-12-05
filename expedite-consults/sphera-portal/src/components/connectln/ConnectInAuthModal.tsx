@@ -258,6 +258,7 @@ export function ConnectInAuthModal({
   // Feedback & Loading
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [phoneConflictPrompt, setPhoneConflictPrompt] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   // Demo Drawer
@@ -306,6 +307,7 @@ export function ConnectInAuthModal({
 
     setIsLoading(true)
     setErrorMessage(null)
+    setPhoneConflictPrompt(null)
     setSuccessMessage(
       effectiveChannel === 'all'
         ? "Dispatching 2FA verification code via Email, SMS & Phone Call..."
@@ -333,6 +335,12 @@ export function ConnectInAuthModal({
 
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
+        if (res.status === 409 || data?.code === "PHONE_ALREADY_IN_USE" || data?.requiresPhoneChange) {
+          setPhoneConflictPrompt(
+            data.error ||
+              "This phone number is already registered to another ConnectLn account. Please change your phone number and try again to join."
+          )
+        }
         throw new Error(data.error || "Sign in failed.")
       }
 
@@ -470,6 +478,7 @@ export function ConnectInAuthModal({
 
     setIsLoading(true)
     setErrorMessage(null)
+    setPhoneConflictPrompt(null)
     setSuccessMessage("Verifying 2FA security code...")
 
     try {
@@ -508,6 +517,13 @@ export function ConnectInAuthModal({
 
       const data = await res.json()
       if (!res.ok) {
+        if (res.status === 409 || data?.code === "PHONE_ALREADY_IN_USE" || data?.requiresPhoneChange) {
+          setPhoneConflictPrompt(
+            data.error ||
+              "This phone number is already registered to another ConnectLn account. Please change your phone number and try again to join."
+          )
+          setSignInStep("credentials")
+        }
         throw new Error(data.error || "Invalid verification code.")
       }
 
@@ -624,6 +640,7 @@ export function ConnectInAuthModal({
 
     setIsLoading(true)
     setErrorMessage(null)
+    setPhoneConflictPrompt(null)
     setSuccessMessage(
       effectiveChannel === 'all'
         ? "Dispatching 2FA verification code via Email, SMS & Phone Call..."
@@ -653,6 +670,12 @@ export function ConnectInAuthModal({
 
       const data = await res.json()
       if (!res.ok) {
+        if (res.status === 409 || data?.code === "PHONE_ALREADY_IN_USE" || data?.requiresPhoneChange) {
+          setPhoneConflictPrompt(
+            data.error ||
+              "This phone number is already registered to another ConnectLn account. Please change your phone number and try again to join."
+          )
+        }
         throw new Error(data.error || "Registration failed.")
       }
 
@@ -679,6 +702,7 @@ export function ConnectInAuthModal({
 
     setIsLoading(true)
     setErrorMessage(null)
+    setPhoneConflictPrompt(null)
     setSuccessMessage("Verifying 2FA security code & locking your calling number...")
 
     try {
@@ -708,6 +732,13 @@ export function ConnectInAuthModal({
 
       const data = await res.json()
       if (!res.ok) {
+        if (res.status === 409 || data?.code === "PHONE_ALREADY_IN_USE" || data?.requiresPhoneChange) {
+          setPhoneConflictPrompt(
+            data.error ||
+              "This phone number is already registered to another ConnectLn account. Please change your phone number and try again to join."
+          )
+          setSignInStep("credentials")
+        }
         throw new Error(data.error || "Invalid verification code.")
       }
 
@@ -874,8 +905,61 @@ export function ConnectInAuthModal({
           </button>
         </div>
 
+        {/* Duplicate Phone Conflict Prompt (1 Phone = 1 Account) */}
+        {phoneConflictPrompt && (
+          <div
+            data-testid="phone-conflict-prompt"
+            className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-700 p-3.5 text-xs text-amber-950 dark:text-amber-100 space-y-2.5 shadow-xs"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-extrabold text-[12.5px] text-amber-950 dark:text-amber-100">
+                  Phone Number Already Used on Another Account
+                </p>
+                <p className="leading-relaxed text-amber-900 dark:text-amber-200">
+                  {phoneConflictPrompt}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                data-testid="change-phone-and-join-btn"
+                onClick={() => {
+                  setJoinPhone("")
+                  setSignInPhone("")
+                  setPhoneConflictPrompt(null)
+                  setErrorMessage(null)
+                  setActiveView("join")
+                  setJoinStep("form")
+                  setSuccessMessage("Enter a different mobile phone number below to join ConnectLn.")
+                }}
+                className="rounded-lg bg-[#0A66C2] hover:bg-[#004182] text-white px-3 py-1.5 text-[11px] font-bold cursor-pointer transition-colors"
+              >
+                📱 Change Phone Number &amp; Join
+              </button>
+              {activeView === "signin" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignInPhone("")
+                    setPhoneConflictPrompt(null)
+                    setErrorMessage(null)
+                    setSignInStep("credentials")
+                    setSuccessMessage("Enter the phone number linked to your account to sign in.")
+                  }}
+                  className="rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-zinc-900 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-200 px-3 py-1.5 text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  Change Phone on Sign In
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Error / Success Feedback */}
-        {errorMessage && (
+        {errorMessage && !phoneConflictPrompt && (
           <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 p-3 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
             <span>{errorMessage}</span>

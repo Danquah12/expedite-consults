@@ -306,7 +306,26 @@ export async function POST(req: NextRequest) {
       }
 
       const normPhone = normalizeDialablePhone(rawPhone)
-      // Do NOT block sending a 6-digit 2FA code: delivered strictly via SMS, Voice Call, and Email (never on screen).
+      // Strict One-Phone-Per-Account Guard: Reject if this phone is already registered to a different ConnectLn account
+      const preConflict = await checkPhoneOwnershipConflict({
+        phone: normPhone,
+        claimantEmail: rawEmail || undefined,
+        claimantName: name || undefined,
+      })
+      if (preConflict.conflict) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              preConflict.reason ||
+              "This phone number is already registered to another ConnectLn account. Please enter a different mobile phone number.",
+            code: "PHONE_ALREADY_IN_USE",
+            requiresPhoneChange: true,
+          },
+          { status: 409 }
+        )
+      }
+      // Delivered strictly via SMS, Voice Call, and Email (never on screen).
       const { code: otpCode, challengeToken } = createDynamicOTP(normPhone, 15)
       connectinDb.setOTP(normPhone, otpCode, 15)
 
@@ -466,6 +485,26 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           { ok: false, error: "Invalid or expired 6-digit verification code." },
           { status: 401 }
+        )
+      }
+
+      // Strict One-Phone-Per-Account Guard before binding verified phone
+      const verifyConflict = await checkPhoneOwnershipConflict({
+        phone: normPhone,
+        claimantEmail: email || undefined,
+        claimantName: name || undefined,
+      })
+      if (verifyConflict.conflict) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              verifyConflict.reason ||
+              "This phone number is already registered to another ConnectLn account. Please enter a different mobile phone number.",
+            code: "PHONE_ALREADY_IN_USE",
+            requiresPhoneChange: true,
+          },
+          { status: 409 }
         )
       }
 

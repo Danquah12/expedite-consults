@@ -314,14 +314,146 @@ export async function refreshWhatsAppDirectoryCache(force = false): Promise<Map<
   return cache
 }
 
-export async function checkPhoneOwnershipConflict(_params: {
+const SYNTHETIC_EMAIL_DOMAINS = [
+  "@connectin.phone",
+  "@connectin.app",
+  "@conectln.com",
+  ".conectln.com",
+]
+
+function isSyntheticAuthEmail(raw?: string | null): boolean {
+  const s = String(raw || "").trim().toLowerCase()
+  if (!s || !s.includes("@")) return true
+  return SYNTHETIC_EMAIL_DOMAINS.some((suffix) => s.endsWith(suffix))
+}
+
+function normalizePersonNameForPhoneCheck(raw?: string | null): string {
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function isGenericPlaceholderName(normName: string): boolean {
+  return (
+    !normName ||
+    normName === "connectin member" ||
+    normName === "connectln member" ||
+    normName === "member" ||
+    normName === "user" ||
+    normName === "expedite consults llc"
+  )
+}
+
+function areCompatiblePersonNames(nameA: string, nameB: string): boolean {
+  if (!nameA || !nameB) return true
+  if (nameA === nameB) return true
+  const tokensA = nameA.split(" ").filter((t) => t.length >= 2)
+  const tokensB = nameB.split(" ").filter((t) => t.length >= 2)
+  if (tokensA.length === 0 || tokensB.length === 0) return true
+  const shorter = tokensA.length <= tokensB.length ? tokensA : tokensB
+  const longerSet = new Set(tokensA.length <= tokensB.length ? tokensB : tokensA)
+  return shorter.every((t) => longerSet.has(t))
+}
+
+export async function checkPhoneOwnershipConflict(params: {
   phone: string
   claimantEmail?: string
   claimantName?: string
-}): Promise<{ conflict: boolean; reason?: string }> {
-  // Single-time phone validation policy: once a ConnectLn member validates their phone number,
-  // they must never be blocked as an impersonator when logging in again or using multiple devices.
-  return { conflict: false }
+  claimantUserId?: string
+}): Promise<{
+  conflict: boolean
+  code?: "PHONE_ALREADY_IN_USE"
+  requiresPhoneChange?: boolean
+  reason?: string
+}> {
+  if (!params?.phone || !looksLikePhoneNumber(params.phone)) {
+    return { conflict: false }
+  }
+  const normPhone = normalizeDialablePhone(params.phone)
+  if (!normPhone) return { conflict: false }
+
+  const cache = await refreshWhatsAppDirectoryCache(true)
+  const owners: Array<{ email: string; name: string; userId?: string }> = []
+
+  const dirOwner = cache.get(normPhone)
+  if (dirOwner && (dirOwner.email || dirOwner.name)) {
+    owners.push({
+      email: String(dirOwner.email || "").trim().toLowerCase(),
+      name: String(dirOwner.name || "").trim(),
+    })
+  }
+
+  try {
+    const dbUsers = connectinDb.getAllUsersWithProfiles()
+    for (const u of dbUsers) {
+      if (!u.phone || !looksLikePhoneNumber(u.phone)) continue
+      if (normalizeDialablePhone(u.phone) !== normPhone) continue
+      owners.push({
+        email: String(u.email || "").trim().toLowerCase(),
+        name: String(u.name || "").trim(),
+        userId: u.id,
+      })
+    }
+  } catch {
+    // non-fatal
+  }
+
+  if (owners.length === 0) {
+    return { conflict: false }
+  }
+
+  const cEmail = String(params.claimantEmail || "").trim().toLowerCase()
+  const cName = normalizePersonNameForPhoneCheck(params.claimantName)
+  const cHasRealEmail = !isSyntheticAuthEmail(cEmail)
+  const cHasRealName = !isGenericPlaceholderName(cName)
+
+  // If claimant provided no identifying email or name (pure phone-only sign-in), allow looking up their own account
+  if (!cHasRealEmail && !cHasRealName) {
+    return { conflict: false }
+  }
+
+  // Check if claimant matches ANY legitimate existing owner record of this phone number
+  let hasRealOwnerRecord = false
+  for (const owner of owners) {
+    const oEmail = owner.email
+    const oName = normalizePersonNameForPhoneCheck(owner.name)
+    const oHasRealEmail = !isSyntheticAuthEmail(oEmail)
+    const oHasRealName = !isGenericPlaceholderName(oName)
+
+    if (!oHasRealEmail && !oHasRealName) continue
+    hasRealOwnerRecord = true
+
+    if (params.claimantUserId && owner.userId && params.claimantUserId === owner.userId) {
+      return { conflict: false }
+    }
+
+    const emailMatches = cHasRealEmail && oHasRealEmail && isSamePhoneOwnerEmail(oEmail, cEmail)
+    const nameMatches = cHasRealName && oHasRealName && areCompatiblePersonNames(oName, cName)
+
+    // Same real email AND (either no conflicting name or compatible name) -> same account!
+    if (emailMatches && (!cHasRealName || !oHasRealName || nameMatches)) {
+      return { conflict: false }
+    }
+
+    // One side has no real email (phone-only account), but names clearly match -> same account!
+    if ((!cHasRealEmail || !oHasRealEmail) && nameMatches) {
+      return { conflict: false }
+    }
+  }
+
+  if (!hasRealOwnerRecord) {
+    return { conflict: false }
+  }
+
+  return {
+    conflict: true,
+    code: "PHONE_ALREADY_IN_USE",
+    requiresPhoneChange: true,
+    reason:
+      "This phone number is already registered to another ConnectLn account. Using the same phone number on two different accounts is not allowed — please change your phone number and try again to join or sign in.",
+  }
 }
 
 export async function registerWhatsAppMemberNumber(params: {

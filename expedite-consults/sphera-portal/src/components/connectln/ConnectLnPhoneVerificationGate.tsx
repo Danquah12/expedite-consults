@@ -45,6 +45,7 @@ export function ConnectLnPhoneVerificationGate({
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [phoneConflict, setPhoneConflict] = useState(false)
   const [info, setInfo] = useState("")
 
   useEffect(() => {
@@ -106,6 +107,7 @@ export function ConnectLnPhoneVerificationGate({
     }
     setBusy(true)
     setError("")
+    setPhoneConflict(false)
     setInfo("")
     try {
       const res = await fetch("/api/connectin/calls/whatsapp", {
@@ -120,7 +122,12 @@ export function ConnectLnPhoneVerificationGate({
         }),
       })
       const data = await res.json()
-      if (!res.ok || !data?.ok) throw new Error(data?.error || "Could not send verification code.")
+      if (!res.ok || !data?.ok) {
+        if (res.status === 409 || data?.code === "PHONE_ALREADY_IN_USE" || data?.requiresPhoneChange) {
+          setPhoneConflict(true)
+        }
+        throw new Error(data?.error || "Could not send verification code.")
+      }
       setPendingPhone(data.phone || e164)
       setChallenge(data.otpChallengeToken || "")
       setStep("code")
@@ -175,7 +182,14 @@ export function ConnectLnPhoneVerificationGate({
         }),
       })
       const data = await res.json()
-      if (!res.ok || !data?.ok) throw new Error(data?.error || "Invalid or expired code.")
+      if (!res.ok || !data?.ok) {
+        if (res.status === 409 || data?.code === "PHONE_ALREADY_IN_USE" || data?.requiresPhoneChange) {
+          setPhoneConflict(true)
+          setStep("input")
+          setCode("")
+        }
+        throw new Error(data?.error || "Invalid or expired code.")
+      }
       const confirmed = data?.member?.phone || pendingPhone
       try {
         window.localStorage.setItem(MY_LINKED_PHONE_STORAGE_KEY, confirmed)
@@ -414,7 +428,32 @@ export function ConnectLnPhoneVerificationGate({
         )}
 
         {info && <p className="mt-3 text-[11.5px] text-emerald-800">{info}</p>}
-        {error && <p className="mt-3 text-[11.5px] font-semibold text-rose-700">{error}</p>}
+        {phoneConflict && error ? (
+          <div
+            data-testid="phone-gate-conflict-prompt"
+            className="mt-3 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-xs text-amber-950 space-y-2"
+          >
+            <p className="font-extrabold">Phone Number Already Used on Another Account</p>
+            <p className="leading-relaxed text-amber-900">{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLocalNum("")
+                setPendingPhone("")
+                setCode("")
+                setStep("input")
+                setPhoneConflict(false)
+                setError("")
+                setInfo("Enter a different mobile number that is not linked to another account.")
+              }}
+              className="rounded-lg bg-[#7C4225] hover:bg-[#5E3119] text-white px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+            >
+              📱 Clear &amp; Enter Different Phone Number
+            </button>
+          </div>
+        ) : (
+          error && <p className="mt-3 text-[11.5px] font-semibold text-rose-700">{error}</p>
+        )}
 
         <button
           type="button"

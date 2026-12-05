@@ -127,6 +127,29 @@ export async function POST(req: NextRequest) {
     const dirCache = await withTimeout(refreshWhatsAppDirectoryCache(true), 3500, new Map())
     const dirMemberPre = normSubmittedPhone ? dirCache.get(normSubmittedPhone) : undefined
 
+    // Strict One-Phone-Per-Account Guard:
+    // If a user enters an email or name along with a phone number already registered to a DIFFERENT account,
+    // immediately block with 409 and prompt them to change the phone number (without penalizing the real owner's lockout counter).
+    if (normSubmittedPhone && (!isPhoneInput || incomingName)) {
+      const preOwnership = await checkPhoneOwnershipConflict({
+        phone: normSubmittedPhone,
+        claimantEmail: !isPhoneInput ? cleanTarget : undefined,
+        claimantName: incomingName || undefined,
+      })
+      if (preOwnership.conflict) {
+        return NextResponse.json(
+          {
+            error:
+              preOwnership.reason ||
+              "This phone number is already registered to another ConnectLn account. Please change your phone number and try again.",
+            code: "PHONE_ALREADY_IN_USE",
+            requiresPhoneChange: true,
+          },
+          { status: 409 }
+        )
+      }
+    }
+
     const handleFailedAttempt = async (
       reason: string,
       statusCode: number,
@@ -258,11 +281,15 @@ export async function POST(req: NextRequest) {
       claimantName: incomingName,
     })
     if (ownership.conflict) {
-      return await handleFailedAttempt(
-        "PHONE_OWNERSHIP_CONFLICT",
-        409,
-        ownership.reason ||
-          "This mobile phone number belongs to another verified ConnectLn member."
+      return NextResponse.json(
+        {
+          error:
+            ownership.reason ||
+            "This phone number is already registered to another ConnectLn account. Please change your phone number and try again.",
+          code: "PHONE_ALREADY_IN_USE",
+          requiresPhoneChange: true,
+        },
+        { status: 409 }
       )
     }
 
