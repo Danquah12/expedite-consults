@@ -1,5 +1,7 @@
 import { parseSupplyChain, buildCycloneDxSbom, matchLocalAdvisories, matchOsvAdvisories, dedupeMatches } from '../src/supplyChain.js'
 import { analyzePythonProject } from '../src/pythonDataflow.js'
+import { analyzeJsTsProject, analyzePhpProject } from '../src/dataflowEngine.js'
+import { analyzeJspDataflow } from '../src/jspDataflow.js'
 import { classifyProviderKey } from '../src/staticSemantics.js'
 
 let pass = 0, fail = 0
@@ -46,6 +48,42 @@ t('cross-file: only tainted caller flagged', flagged.includes('app/web.py') && !
 
 t('provider key AWS format', !!classifyProviderKey('key = "AKIAQ3EGRT5H7JKL2MNP"'))
 t('plain word is not a provider key', !classifyProviderKey('key = "hello-world"'))
+
+// 3-file cross-file JS/TS chain: routes.ts -> service.ts -> db.ts
+const jsFiles = [
+  { path: 'src/db.ts', content: 'export function runQuery(sql: string) {\n  return dbClient.query(sql)\n}\n' },
+  { path: 'src/service.ts', content: "import { runQuery } from './db.js'\nexport function fetchUser(name: string) {\n  return runQuery(\"SELECT * FROM users WHERE name='\" + name + \"'\")\n}\n" },
+  { path: 'src/routes.ts', content: "import { fetchUser } from './service.js'\nexport function handle(req: any, res: any) {\n  const u = req.query.user\n  return fetchUser(u)\n}\n" },
+  { path: 'src/safe.ts', content: "import { fetchUser } from './service.js'\nexport function health() {\n  return fetchUser('alice')\n}\n" }
+]
+const jsXf = analyzeJsTsProject(jsFiles)
+const jsFlagged = [...jsXf.findings.entries()].filter(([, v]) => v.length > 0).map(([k]) => k)
+t('cross-file JS/TS 3-file chain: only tainted caller flagged', jsFlagged.includes('src/routes.ts') && !jsFlagged.includes('src/safe.ts'), JSON.stringify(jsFlagged))
+
+// 3-file cross-file PHP chain: index.php -> service.php -> db.php
+const phpFiles = [
+  { path: 'app/db.php', content: "<?php\nfunction run_query($sql) {\n  return mysqli_query($conn, $sql);\n}\n" },
+  { path: 'app/service.php', content: "<?php\nrequire_once __DIR__ . '/db.php';\nfunction fetch_user($name) {\n  return run_query(\"SELECT * FROM users WHERE name='\" . $name . \"'\");\n}\n" },
+  { path: 'app/index.php', content: "<?php\nrequire_once __DIR__ . '/service.php';\n$u = $_GET['user'];\nfetch_user($u);\n" },
+  { path: 'app/safe.php', content: "<?php\nrequire_once __DIR__ . '/service.php';\n$ok = 'alice';\nfetch_user($ok);\n" }
+]
+const phpXf = analyzePhpProject(phpFiles)
+const phpFlagged = [...phpXf.findings.entries()].filter(([, v]) => v.length > 0).map(([k]) => k)
+t('cross-file PHP 3-file chain: only tainted caller flagged', phpFlagged.includes('app/index.php') && !phpFlagged.includes('app/safe.php'), JSON.stringify(phpFlagged))
+
+// JSP static <%@ include file="logic.jsp" %> taint + line mapping + safe twin
+const jspFiles = new Map<string, string>([
+  ['web/logic.jsp', '<%\n  if (mode == 1) {\n    response.sendRedirect(dest);\n  }\n%>'],
+  ['web/vuln.jsp', '<%\n  int mode = 1;\n  String dest = request.getParameter("next");\n%>\n<%@ include file="logic.jsp" %>\n'],
+  ['web/safe.jsp', '<%\n  int mode = 1;\n  String dest = "/dashboard.jsp";\n%>\n<%@ include file="logic.jsp" %>\n']
+])
+const jspVuln = analyzeJspDataflow('web/vuln.jsp', jspFiles.get('web/vuln.jsp')!, { jspFiles })
+const jspSafe = analyzeJspDataflow('web/safe.jsp', jspFiles.get('web/safe.jsp')!, { jspFiles })
+t(
+  'JSP static include: vulnerable flagged on include line (L5), safe constant twin clean',
+  jspVuln.findings.some((f) => f.cwe_id === 'CWE-601' && f.line_number === 5) && jspSafe.findings.every((f) => f.cwe_id !== 'CWE-601'),
+  JSON.stringify(jspVuln.findings.map((f) => `${f.cwe_id}@${f.line_number}`))
+)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

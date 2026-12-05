@@ -134,9 +134,9 @@ type Stmt =
   | { k: 'foreach'; name: string; iter: Expr; body: Stmt[]; line: number }
   | { k: 'while'; c: Expr; body: Stmt[]; line: number }
   | { k: 'switch'; e: Expr; cases: Array<{ labels: Expr[] | null; body: Stmt[] }>; line: number }
-  | { k: 'try'; res: Stmt[]; body: Stmt[]; catches: Stmt[][]; fin?: Stmt[]; line: number }
+  | { k: 'try'; res: Stmt[]; body: Stmt[]; catches: Array<{ param?: string; body: Stmt[] }>; fin?: Stmt[]; line: number }
   | { k: 'ret'; e?: Expr; line: number }
-  | { k: 'throw'; line: number }
+  | { k: 'throw'; e?: Expr; line: number }
   | { k: 'break'; line: number }
   | { k: 'cont'; line: number }
   | { k: 'block'; body: Stmt[]; line: number }
@@ -481,12 +481,20 @@ class Parser {
             this.expect(')')
           }
           const body = this.parseBlock()
-          const catches: Stmt[][] = []
+          const catches: Array<{ param?: string; body: Stmt[] }> = []
           let fin: Stmt[] | undefined
           while (this.isId('catch')) {
             this.p++
-            this.skipBalanced('(', ')')
-            catches.push(this.parseBlock())
+            let param: string | undefined
+            if (this.is('(')) {
+              const start = this.p
+              this.skipBalanced('(', ')')
+              // the catch variable name is the last identifier right before ')'
+              for (let k = this.p - 2; k > start; k--) {
+                if (this.toks[k]?.t === 'id') { param = this.toks[k].v; break }
+              }
+            }
+            catches.push({ param, body: this.parseBlock() })
           }
           if (this.isId('finally')) { this.p++; fin = this.parseBlock() }
           return { k: 'try', res, body, catches, fin, line }
@@ -497,7 +505,7 @@ class Parser {
           this.eat(';')
           return { k: 'ret', e, line }
         }
-        case 'throw': { this.p++; this.parseExpr(); this.eat(';'); return { k: 'throw', line } }
+        case 'throw': { const e = (this.p++, this.parseExpr()); this.eat(';'); return { k: 'throw', e, line } }
         case 'break': { this.p++; if (this.peek()?.t === 'id') this.p++; this.eat(';'); return { k: 'break', line } }
         case 'continue': { this.p++; if (this.peek()?.t === 'id') this.p++; this.eat(';'); return { k: 'cont', line } }
         case 'synchronized': {
@@ -824,6 +832,8 @@ const CWE_NAMES: Record<string, string> = {
   'CWE-22': 'Improper Limitation of a Pathname to a Restricted Directory (Path Traversal)',
   'CWE-79': 'Improper Neutralization of Input During Web Page Generation (XSS)',
   'CWE-501': 'Trust Boundary Violation',
+  'CWE-601': 'URL Redirection to Untrusted Site (Open Redirect)',
+  'CWE-918': 'Server-Side Request Forgery (SSRF)',
   'CWE-643': 'Improper Neutralization of Data within XPath Expressions (XPath Injection)',
   'CWE-90': 'Improper Neutralization of Special Elements used in an LDAP Query (LDAP Injection)',
   'CWE-330': 'Use of Insufficiently Random Values',
@@ -832,7 +842,7 @@ const CWE_NAMES: Record<string, string> = {
 }
 const RULE_IDS: Record<string, string> = {
   'CWE-89': 'XTRIKE-DF-001', 'CWE-78': 'XTRIKE-DF-002', 'CWE-79': 'XTRIKE-DF-004', 'CWE-22': 'XTRIKE-DF-005',
-  'CWE-501': 'XTRIKE-DF-007', 'CWE-643': 'XTRIKE-DF-009', 'CWE-90': 'XTRIKE-DF-010',
+  'CWE-501': 'XTRIKE-DF-007', 'CWE-601': 'XTRIKE-DF-008', 'CWE-918': 'XTRIKE-DF-012', 'CWE-643': 'XTRIKE-DF-009', 'CWE-90': 'XTRIKE-DF-010',
   'CWE-330': 'XTRIKE-DF-020', 'CWE-328': 'XTRIKE-DF-021', 'CWE-327': 'XTRIKE-DF-022'
 }
 
@@ -840,7 +850,7 @@ const SOURCE_METHODS = new Set(['getParameter', 'getParameterValues', 'getParame
 
 /** encoder/validator method name -> CWEs it neutralizes (only the CWE it is designed for) */
 function neutralizes(name: string): string[] | null {
-  if (/^encodeFor(?:HTML|HTMLAttribute|JavaScript|CSS|XML|XMLAttribute|URL)$/.test(name) || /^(?:escapeHtml4?|escapeXml(?:10|11)?|escapeJavaScript|htmlEscape|forHtml\w*|forJavaScript|forXml\w*|sanitize|escapeEcmaScript)$/.test(name)) return ['CWE-79']
+  if (/^encodeFor(?:HTML|HTMLAttribute|JavaScript|CSS|XML|XMLAttribute|URL)$/.test(name) || /^(?:escapeHtml4?|escapeXml(?:10|11)?|escapeJavaScript|htmlEscape|htmlEncode|forHtml\w*|forJavaScript|forXml\w*|sanitize|escapeEcmaScript)$/.test(name)) return ['CWE-79']
   if (name === 'encodeForSQL') return ['CWE-89']
   if (name === 'encodeForOS') return ['CWE-78']
   if (name === 'encodeForLDAP' || name === 'encodeForDN') return ['CWE-90']
@@ -865,7 +875,7 @@ const WEAK_CIPHER = /^(?:DES|DESede|RC2|RC4|ARCFOUR|Blowfish|IDEA)(?:\/|$)|^(?!R
 // ---------------------------------------------------------------------------------------------------------
 // Interpreter
 // ---------------------------------------------------------------------------------------------------------
-interface Frame { env: Env; rets: Val[]; depth: number; stack: string[] }
+interface Frame { env: Env; rets: Val[]; depth: number; stack: string[]; thrown?: Val | null }
 type Flow = null | 'ret' | 'brk' | 'cont' | 'throw'
 
 export interface JavaProjectIndex {
@@ -895,7 +905,7 @@ export function buildJavaProjectIndex(files: Array<{ path: string; content: stri
   return idx
 }
 
-export function analyzeJavaDataflow(filePath: string, content: string, ctx: { properties?: Record<string, string>; index?: JavaProjectIndex } = {}): DataflowAnalysisResult {
+export function analyzeJavaDataflow(filePath: string, content: string, ctx: { properties?: Record<string, string>; index?: JavaProjectIndex; evidenceSource?: string; lineMap?: number[] } = {}): DataflowAnalysisResult {
   const index = ctx.index
   let foreignLine: number | null = null
   /** methods of class cls (and of every subtype, for interface/base-class dispatch) named 
@@ -921,7 +931,7 @@ ame with rgc params */
     if (process.env.JAVA_DF_DEBUG) console.error('java parse error', filePath, String((err as Error).message))
     return result
   }
-  const srcLines = content.split(/\r?\n/)
+  const srcLines = (ctx.evidenceSource ?? content).split(/\r?\n/)
   const methods = parser.methods
   if (process.env.JAVA_DF_DEBUG) console.error('java methods', filePath, methods.map((m) => m.name + ':' + m.body.length).join(','))
   const byName = new Map<string, MethodDef[]>()
@@ -954,8 +964,9 @@ ame with rgc params */
         case 'foreach': scanCalls(s.iter, from); scanStmts(s.body, from); break
         case 'while': scanCalls(s.c, from); scanStmts(s.body, from); break
         case 'switch': scanCalls(s.e, from); s.cases.forEach((c) => scanStmts(c.body, from)); break
-        case 'try': scanStmts(s.res, from); scanStmts(s.body, from); s.catches.forEach((c) => scanStmts(c, from)); if (s.fin) scanStmts(s.fin, from); break
+        case 'try': scanStmts(s.res, from); scanStmts(s.body, from); s.catches.forEach((c) => scanStmts(c.body, from)); if (s.fin) scanStmts(s.fin, from); break
         case 'ret': scanCalls(s.e, from); break
+        case 'throw': scanCalls(s.e, from); break
         case 'block': scanStmts(s.body, from); break
         default:
       }
@@ -975,8 +986,10 @@ ame with rgc params */
 
   const evidenceFor = (line: number) => (srcLines[line - 1] || '').trim().slice(0, 140)
 
+  const mapLine = (line0: number) => foreignLine ?? (ctx.lineMap ? (ctx.lineMap[line0 - 1] ?? line0) : line0)
+
   function emitTaint(cwe: string, api: string, line0: number, v: Taint) {
-    const line = foreignLine ?? line0
+    const line = mapLine(line0)
     const key = `${cwe}:${line}`
     taintedKeys.add(key)
     if (emitted.has(key)) return
@@ -996,7 +1009,7 @@ ame with rgc params */
     })
   }
   function emitPattern(cwe: string, api: string, line0: number, basis: string) {
-    const line = foreignLine ?? line0
+    const line = mapLine(line0)
     const key = `${cwe}:${line}`
     taintedKeys.add(key)
     if (emitted.has(key)) return
@@ -1008,10 +1021,10 @@ ame with rgc params */
     })
   }
   function checkSink(cwe: string, api: string, line0: number, vals: Val[], defRange?: [number, number]) {
-    const line = foreignLine ?? line0
+    const line = mapLine(line0)
     const key = `${cwe}:${line}`
     const t = vals.map(taintOf).reduce<Taint | null>((a, b) => joinTaint(a, b), null)
-    if (t && !t.san.has(cwe)) { emitTaint(cwe, api, line, t); return }
+    if (t && !t.san.has(cwe)) { emitTaint(cwe, api, line0, t); return }
     cleanKeys.add(key)
     if (defRange) for (let l = defRange[0]; l <= defRange[1]; l++) cleanKeys.add(`${cwe}:${l}`)
     if (t && t.san.has(cwe)) {
@@ -1140,6 +1153,8 @@ ame with rgc params */
     if ((name === 'evaluate' || name === 'compile') && args.length >= 1 && recv && (/XPath/i.test(recv.cls ?? '') || /xpath|\bxp\b/i.test(q ?? ''))) checkSink('CWE-643', `XPath.${name}()`, line, [args[0]])
     if (q && /(?:^|\.)Paths$/.test(q) && name === 'get' && args.length > 0) checkSink('CWE-22', 'Paths.get()', line, args)
     if (q && /(?:^|\.)Files$/.test(q) && args.length > 0 && /^(?:newInputStream|newOutputStream|newBufferedReader|newBufferedWriter|readAllBytes|readAllLines|readString|write|writeString|delete|deleteIfExists|copy|move|lines|list|walk|createFile|createDirectory)$/.test(name)) checkSink('CWE-22', `Files.${name}()`, line, [args[0]])
+    if (name === 'sendRedirect' && args.length > 0 && (recv?.cls === 'response' || /response|resp/i.test(q ?? ''))) checkSink('CWE-601', 'sendRedirect()', line, [args[0]])
+    if (name === 'getRequestDispatcher' && args.length > 0) checkSink('CWE-22', 'getRequestDispatcher()', line, [args[0]])
     if (name === 'getResourceAsStream' && args.length > 0) checkSink('CWE-22', 'getResourceAsStream()', line, [args[0]])
 
     // ---- insecure-API facts ----
@@ -1178,6 +1193,20 @@ ame with rgc params */
       return { t: { src: `request.${name}()`, line, san: new Set(), hops: [] } }
     }
 
+    // ---- neutralizers (checked before inlining so known encoder APIs neutralize instead of propagating replace()-taint) ----
+    const neu = neutralizes(name)
+    if (neu && args.length > 0 && !(name === 'getName' && recv && args.length === 0)) {
+      const src = args[args.length === 1 ? 0 : args.length - 1]
+      const out = collapse(src)
+      if (out.t) neu.forEach((c) => out.t!.san.add(c))
+      return out
+    }
+    if (neu && args.length === 0 && recv && (name === 'getName' || name === 'getFileName' || name === 'getBaseName')) {
+      const out = collapse(recv)
+      if (out.t) neu.forEach((c) => out.t!.san.add(c))
+      return out
+    }
+
     // ---- project classes in other files (static calls, typed receivers, interface/base-class dispatch) ----
     if (index && !(recv && (recv.list || recv.map || recv.cls === 'sb' || recv.cls === 'request' || recv.cls === 'response' || recv.cls === 'writer'))) {
       const cn = recv?.cls ?? (q ? q.split('.').pop()! : null)
@@ -1192,20 +1221,6 @@ ame with rgc params */
     if (!(recv && (recv.list || recv.map || recv.cls === 'sb' || recv.cls === 'request' || recv.cls === 'response' || recv.cls === 'writer'))) {
       const cands = byName.get(name)?.filter((m) => m.params.length === args.length)
       if (cands && cands.length >= 1 && (q === null || !/^(?:java|javax|org|com)\./.test(q))) return inlineCall(cands[0], args, recv, fr, line)
-    }
-
-    // ---- neutralizers ----
-    const neu = neutralizes(name)
-    if (neu && args.length > 0 && !(name === 'getName' && recv && args.length === 0)) {
-      const src = args[args.length === 1 ? 0 : args.length - 1]
-      const out = collapse(src)
-      if (out.t) neu.forEach((c) => out.t!.san.add(c))
-      return out
-    }
-    if (neu && args.length === 0 && recv && (name === 'getName' || name === 'getFileName' || name === 'getBaseName')) {
-      const out = collapse(recv)
-      if (out.t) neu.forEach((c) => out.t!.san.add(c))
-      return out
     }
 
     // ---- containers / builders ----
@@ -1316,6 +1331,8 @@ ame with rgc params */
         return { t: null, cls: e.name }
       }
       case 'member': {
+        // symbolic enum / static-final constant: Type.NAME is a distinct constant (equal only to itself)
+        if (e.obj.k === 'id' && /^[A-Z]/.test(e.obj.name) && /^[A-Z][A-Z0-9_]*$/.test(e.name) && !fr.env.has(e.obj.name) && !globals.has(e.obj.name)) return constVal(`enum:${e.obj.name}.${e.name}`)
         const base = evalExpr(e.obj, fr)
         if (e.name === 'length' && base.list) return constVal(base.list.length)
         if (base.t || base.list || base.map) return collapse(base)
@@ -1473,7 +1490,13 @@ ame with rgc params */
       }
       case 'expr': curRange = [s.line, s.endLine ?? s.line]; evalExpr(s.e, fr); return null
       case 'ret': { if (s.e) fr.rets.push(evalExpr(s.e, fr)); return 'ret' }
-      case 'throw': return 'throw'
+      case 'throw': {
+        if (s.e) {
+          const tv = evalExpr(s.e, fr)
+          fr.thrown = joinVal(fr.thrown ?? undefined, tv)
+        }
+        return 'throw'
+      }
       case 'break': return 'brk'
       case 'cont': return 'cont'
       case 'block': return execBlock(s.body, fr)
@@ -1541,7 +1564,7 @@ ame with rgc params */
             const labs = s.cases[i].labels
             if (!labs) continue
             for (const l of labs) {
-              const lv = evalExpr(l, fr)
+              const lv = l.k === 'id' && !fr.env.has(l.name) && !globals.has(l.name) && typeof sel.k === 'string' && sel.k.startsWith('enum:') ? constVal(`enum:${sel.k.slice(5).split('.')[0]}.${l.name}`) : evalExpr(l, fr)
               if (lv.k !== undefined && (String(lv.k) === String(sel.k) || (numOf(lv) !== undefined && numOf(lv) === numOf(sel)))) { start = i; break }
             }
           }
@@ -1564,11 +1587,17 @@ ame with rgc params */
       case 'try': {
         execBlock(s.res, fr)
         const pre = cloneEnv(fr.env)
+        const prevThrown = fr.thrown
+        fr.thrown = null
         const fb = execBlock(s.body, fr)
+        const caughtVal = fr.thrown
+        fr.thrown = prevThrown
         let acc: Env = fr.env
         for (const c of s.catches) {
-          const f: Frame = { ...fr, env: joinEnv(pre, fr.env) }
-          const fl = execBlock(c, f)
+          const catchEnv = joinEnv(pre, fr.env)
+          if (c.param) catchEnv.set(c.param, caughtVal ? cloneVal(caughtVal) : unk())
+          const f: Frame = { ...fr, env: catchEnv }
+          const fl = execBlock(c.body, f)
           if (!fl) acc = joinEnv(acc, f.env)
         }
         fr.env.clear(); acc.forEach((v, k) => fr.env.set(k, v))

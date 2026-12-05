@@ -114,9 +114,10 @@ async function main() {
     assert.equal(get('Independent attestation'), 'PENDING')
   })
 
-  await test('file-disposition accounting: every entry gets exactly one reason; JSP/templates are UNSUPPORTED (disclosed), not silently dropped', () => {
+  await test('file-disposition accounting: every entry gets exactly one reason; JSP is ANALYZABLE and templates/ASP remain UNSUPPORTED', () => {
     const cases: Array<[string, string]> = [
-      ['src/main/webapp/active/index.jsp', 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'],
+      ['src/main/webapp/active/index.jsp', 'ANALYZABLE_SOURCE'],
+      ['views/page.aspx', 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'],
       ['views/page.html', 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'],
       ['src/App.tsx', 'ANALYZABLE_SOURCE'],
       ['app/models.py', 'ANALYZABLE_SOURCE'],
@@ -151,9 +152,9 @@ async function main() {
 
   await test('engine does not reference benchmark artifacts (no hardcoded file names / labels)', async () => {
     const fs = await import('node:fs')
-    for (const f of ['pythonDataflow.ts', 'dataflowEngine.ts', 'xtrikeRepoEngine.ts', 'staticSemantics.ts']) {
+    for (const f of ['pythonDataflow.ts', 'javaDataflow.ts', 'jspDataflow.ts', 'dataflowEngine.ts', 'xtrikeRepoEngine.ts', 'staticSemantics.ts', 'misuseRules.ts', 'supplyChain.ts']) {
       const src = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
-      assert.ok(!/BenchmarkTest\d|expectedresults|OWASP-Benchmark|BenchmarkPython/.test(src), `${f} references benchmark artifacts`)
+      assert.ok(!/BenchmarkTest\d|expectedresults|OWASP-Benchmark|BenchmarkPython|BenchmarkJava|wavsep|inclusion-logic/i.test(src), `${f} references benchmark artifacts`)
     }
   })
 

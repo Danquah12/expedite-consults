@@ -183,6 +183,7 @@ async function main() {
     const pdfDefaultText = await defaultReport.blob.text()
     assert.ok(pdfDefaultText.includes('2.9B Independent Third-Party SAST Benchmark'), 'Expected Section 2.9B in PDF')
     assert.ok(pdfDefaultText.includes('2.9B-Java'), 'Expected the Java benchmark paragraph in PDF')
+    assert.ok(pdfDefaultText.includes('2.9B-JSP'), 'Expected the WAVSEP JSP benchmark paragraph in PDF')
 
     // TP228: Section 2.7C execution telemetry renders from a job record and keeps the text-violation gate clean
     const telRecord = {
@@ -192,6 +193,8 @@ async function main() {
         scan_mode: 'deep', stop_reason: 'COMPLETE', commit_sha: 'a'.repeat(40), files_analyzed_count: 22, eligible_files_count: 22, pending_files_count: 0, files_failed_count: 0,
         unsupported_security_relevant_files_count: 2164, total_files_in_archive_walked: 2399, source_files_analyzed_count: 20, manifest_files_analyzed_count: 2, bytes_analyzed: 53177,
         cross_file_analysis: { participants: 3, findings_count: 1 },
+        cross_file_js_ts: { participants: 2, findings_count: 1 },
+        cross_file_php: { participants: 2, findings_count: 1 },
         supply_chain: { components_count: 10, advisories_count: 2, osv: { ok: true } },
         java_project_analysis: { java_files: 5, files_reanalyzed: 2, property_keys: 4 },
         execution_telemetry: { acquisition_total_ms: 3298, analysis_ms: 32, bytes_analyzed: 53177, bytes_walked_uncompressed: 14858356, peak_rss_mb: 306 },

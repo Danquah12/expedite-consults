@@ -1,0 +1,126 @@
+{
+  "schema": "XTRIKE-REALWORLD-JAVA-EVAL-v1",
+  "honesty_note": "These real-world Java repositories do NOT have per-line ground-truth vulnerability labels; this measurement is NOT a precision/recall ground-truth benchmark. Expected-clean reference repositories test false-alarm control on idiomatic production code, while OWASP WebGoat shows realistic finding breakdowns across Java and JS files.",
+  "evaluated_at": "2026-12-05T21:04:21.628Z",
+  "repositories": [
+    {
+      "repo": "spring-projects/spring-petclinic",
+      "commit_sha": "1a87d2987d2cb7bd4247859db286b068cad1c40c",
+      "tarball_sha256": "3bd7d2241e8313026184693989c7ad1dd94f6e573d9131e6506a5907dd15d79e",
+      "role": "EXPECTED_CLEAN_SPRING_REFERENCE",
+      "archive_entries_walked": 134,
+      "eligible_files_analyzed": 47,
+      "java_files_analyzed": 30,
+      "classes_indexed": 25,
+      "property_keys": 80,
+      "total_findings": 0,
+      "findings_by_cwe": {},
+      "findings_by_class": {},
+      "java_dataflow_findings_by_cwe": {},
+      "sample_java_findings": []
+    },
+    {
+      "repo": "google/gson",
+      "commit_sha": "33f760fa9e8de65ea0baebd017bb16074025f9b5",
+      "tarball_sha256": "11f2d4da376ccf67ea0641e827ec5ff5bacd11ba394405b11669ca0112b08502",
+      "role": "EXPECTED_CLEAN_PURE_JAVA_LIBRARY",
+      "archive_entries_walked": 320,
+      "eligible_files_analyzed": 140,
+      "java_files_analyzed": 124,
+      "classes_indexed": 167,
+      "property_keys": 0,
+      "total_findings": 0,
+      "findings_by_cwe": {},
+      "findings_by_class": {},
+      "java_dataflow_findings_by_cwe": {},
+      "sample_java_findings": []
+    },
+    {
+      "repo": "OWASP/WebGoat",
+      "commit_sha": "5900119921433ecacbb02acde5ef0f2186d2626f",
+      "tarball_sha256": "3d92c5e3261f28100777ed5c734cd77aa3a3c29f3c78c5b00a62954728f3cc49",
+      "role": "DELIBERATELY_VULNERABLE_SPRING_APP",
+      "archive_entries_walked": 1207,
+      "eligible_files_analyzed": 228,
+      "java_files_analyzed": 154,
+      "classes_indexed": 139,
+      "property_keys": 208,
+      "total_findings": 51,
+      "findings_by_cwe": {
+        "CWE-501": 2,
+        "CWE-89": 6,
+        "CWE-94": 12,
+        "CWE-79": 24,
+        "CWE-798": 4,
+        "CWE-328": 1,
+        "CWE-643": 1,
+        "CWE-601": 1
+      },
+      "findings_by_class": {
+        "DATAFLOW_TAINT_CONFIRMED": 13,
+        "PATTERN_CANDIDATE": 38
+      },
+      "java_dataflow_findings_by_cwe": {
+        "CWE-501": 2
+      },
+      "sample_java_findings": [
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/HammerHead.java",
+          "line": 180,
+          "rule_id": "XTRIKE-DF-007",
+          "cwe_id": "CWE-501",
+          "finding_class": "DATAFLOW_TAINT_CONFIRMED"
+        },
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/lessons/BlindNumericSqlInjection.java",
+          "line": 185,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE"
+        },
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/lessons/BlindStringSqlInjection.java",
+          "line": 220,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE"
+        },
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/lessons/DOMInjection.java",
+          "line": 115,
+          "rule_id": "XTRIKE-SAST-001",
+          "cwe_id": "CWE-94",
+          "finding_class": "PATTERN_CANDIDATE"
+        },
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/lessons/DOMInjection.java",
+          "line": 116,
+          "rule_id": "XTRIKE-SAST-002",
+          "cwe_id": "CWE-79",
+          "finding_class": "PATTERN_CANDIDATE"
+        },
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/lessons/DOMInjection.java",
+          "line": 117,
+          "rule_id": "XTRIKE-SAST-002",
+          "cwe_id": "CWE-79",
+          "finding_class": "PATTERN_CANDIDATE"
+        },
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/lessons/DOS_Login.java",
+          "line": 192,
+          "rule_id": "XTRIKE-SEC-001",
+          "cwe_id": "CWE-798",
+          "finding_class": "PATTERN_CANDIDATE"
+        },
+        {
+          "file_path": "webgoat/src/main/java/org/owasp/webgoat/lessons/DangerousEval.java",
+          "line": 223,
+          "rule_id": "XTRIKE-SAST-001",
+          "cwe_id": "CWE-94",
+          "finding_class": "PATTERN_CANDIDATE"
+        }
+      ]
+    }
+  ]
+}

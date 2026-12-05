@@ -506,5 +506,42 @@ export const GROUND_TRUTH_CASES_TP228: GtCase[] = [
     filePath: 'src/H.java',
     content: `import javax.servlet.http.*;\npublic class H extends HttpServlet {\n  private String pick(String s) { return "fixed"; }\n  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {\n    String p = pick(request.getParameter("p"));\n    response.getWriter().println(p);\n  }\n}\n`,
     expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  // ---- JSP scriptlets & EL ---------------------------------------------------------------------------------
+  {
+    id: 'T228-POS-JSP-SCRIPTLET-XSS', category: 'Server-side security', description: 'JSP: scriptlet prints unescaped request parameter to response',
+    filePath: 'web/search.jsp',
+    content: `<%@ page contentType="text/html" %>\n<html><body>\n<%\n  String q = request.getParameter("q");\n  out.println("Result: " + q);\n%>\n</body></html>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-JSP-COUT-ESCAPED', category: 'Server-side security', description: 'JSP: <c:out> HTML-escapes EL output by default',
+    filePath: 'web/search.jsp',
+    content: `<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>\n<html><body><p><c:out value="\${param.q}" /></p></body></html>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-NEG-JSP-FN-ESCAPEXML', category: 'Server-side security', description: 'JSP: fn:escapeXml neutralizes EL XSS',
+    filePath: 'web/search.jsp',
+    content: `<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>\n<html><body><p>\${fn:escapeXml(param.q)}</p></body></html>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-POS-JSP-SCRIPTLET-SQLI', category: 'Server-side security', description: 'JSP: scriptlet concatenates request parameter into Statement.executeQuery',
+    filePath: 'web/users.jsp',
+    content: `<%\n  String u = request.getParameter("user");\n  java.sql.Statement st = conn.createStatement();\n  st.executeQuery("SELECT * FROM users WHERE name='" + u + "'");\n%>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-POS-JSP-REDIRECT', category: 'Server-side security', description: 'JSP: response.sendRedirect receives untrusted request parameter',
+    filePath: 'web/redir.jsp',
+    content: `<%\n  String next = request.getParameter("next");\n  response.sendRedirect(next);\n%>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-601'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-JSP-CONSTANT-REDIRECT', category: 'Server-side security', description: 'JSP: response.sendRedirect to a constant path is safe',
+    filePath: 'web/redir.jsp',
+    content: `<%\n  String next = request.getParameter("next");\n  String dest = "/home.jsp";\n  response.sendRedirect(dest);\n%>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-601'] }
   }
 ]

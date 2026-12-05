@@ -20,7 +20,7 @@ import {
   parseDeclaredVersion,
   versionInRanges
 } from './staticSemantics.js'
-import { analyzeDataflow } from './dataflowEngine.js'
+import { analyzeDataflow, analyzeJsTsProject, analyzePhpProject } from './dataflowEngine.js'
 import { type JavaProjectIndex, buildJavaProjectIndex } from './javaDataflow.js'
 import { analyzePythonProject, type PythonProjectFile } from './pythonDataflow.js'
 import { misuseFindings } from './misuseRules.js'
@@ -115,7 +115,7 @@ export function isManifestPath(p: string): boolean {
 }
 
 /** Languages/templates with NO analyzer in this engine: security-relevant but unsupported (must be disclosed, never silently dropped). */
-const UNSUPPORTED_SECURITY_RELEVANT_RE = /\.(jsp|jspx|jspf|asp|aspx|ascx|ashx|cshtml|vbhtml|erb|ejs|hbs|handlebars|twig|phtml|tpl|vue|svelte|html?|kt|kts|scala|groovy|swift|rs|c|cc|cpp|cxx|h|hpp|m|mm|pl|pm|lua|dart|ex|exs|clj|vb|fs|ps1|bat|cmd|tf|tfvars|gradle|properties|ini|conf|xml|json|toml)$/i
+const UNSUPPORTED_SECURITY_RELEVANT_RE = /\.(asp|aspx|ascx|ashx|cshtml|vbhtml|erb|ejs|hbs|handlebars|twig|phtml|tpl|vue|svelte|html?|kt|kts|scala|groovy|swift|rs|c|cc|cpp|cxx|h|hpp|m|mm|pl|pm|lua|dart|ex|exs|clj|vb|fs|ps1|bat|cmd|tf|tfvars|gradle|properties|ini|conf|xml|json|toml)$/i
 
 export type FileDisposition =
   | 'MANIFEST'
@@ -138,7 +138,7 @@ export function classifyFileDisposition(p: string): FileDisposition {
   if (/\.(png|jpe?g|gif|svg|ico|webp|bmp|woff2?|ttf|eot|otf|pdf|jar|war|ear|zip|gz|tgz|bz2|7z|class|exe|dll|so|dylib|bin|mp[34]|mov|avi|wav|ogg)$/i.test(p)) return 'EXCLUDED_BINARY_OR_MEDIA'
   if (/\.(md|markdown|txt|rst|adoc|rtf|csv|log)$/i.test(p) || /(^|\/)(LICENSE|NOTICE|CHANGELOG|AUTHORS|CONTRIBUTING)(\..*)?$/i.test(p)) return 'EXCLUDED_DOCUMENTATION'
   if (/(^|\/)(test|tests|__tests__|spec|cypress|e2e)\//i.test(p) || /\.(spec|test)\.(ts|tsx|js|jsx)$/i.test(p)) return 'EXCLUDED_TEST_DIRECTORY'
-  if (/\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|go|rb|cs|yml|yaml|sql|sh)$/i.test(p)) return 'ANALYZABLE_SOURCE'
+  if (/\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|jsp|jspx|jspf|go|rb|cs|yml|yaml|sql|sh)$/i.test(p)) return 'ANALYZABLE_SOURCE'
   if (UNSUPPORTED_SECURITY_RELEVANT_RE.test(p)) return 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'
   return 'EXCLUDED_OTHER'
 }
@@ -154,13 +154,14 @@ function isEligibleSourcePath(p: string): boolean {
   if (/\.(min\.js|min\.css|map|png|jpe?g|gif|svg|ico|woff2?|ttf|eot|pdf|jar|war|zip|gz|spec\.ts|test\.ts|test\.js|spec\.js)$/i.test(p)) {
     return false
   }
-  return /\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|go|rb|cs|yml|yaml|sql|sh)$/i.test(p)
+  return /\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|jsp|jspx|jspf|go|rb|cs|yml|yaml|sql|sh)$/i.test(p)
 }
 
 export interface AnalyzeFileContext {
   /** key=value pairs from the project's .properties files (resolves getProperty(key, default) calls) */
   projectProperties?: Record<string, string>
   javaIndex?: JavaProjectIndex
+  jspFiles?: Map<string, string>
   repositoryUrl?: string
   commitSha?: string
   xtrikeJobId?: string
@@ -417,7 +418,7 @@ export function analyzeFileContent(
         { finding_class: 'PATTERN_CANDIDATE', semantic_basis: `${mf.basis} Attacker reachability was NOT analyzed (line-level rule).`, confidence: 'HIGH' }
       )
     }
-    const df = analyzeDataflow(filePath, content, { properties: ctx.projectProperties, index: ctx.javaIndex })
+    const df = analyzeDataflow(filePath, content, { properties: ctx.projectProperties, index: ctx.javaIndex, jspFiles: ctx.jspFiles })
     for (const sk of df.suppressedSinkLines) {
       suppressedSinkKeys.add(sk)
     }
@@ -900,12 +901,16 @@ interface TarballAcquisitionResult {
   }
   javaProject?: { java_files: number; classes_indexed: number; properties_files: number; property_keys: number; files_reanalyzed: number; files_with_changed_findings: number; findings_delta: number; ms: number }
   crossFile?: { python_files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
+  crossFileJsTs?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
+  crossFilePhp?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   /** why acquisition stopped: COMPLETE | FILE_BUDGET | TIME_OR_BYTE_BUDGET | SLICE_BUDGET */
   stopReason: 'COMPLETE' | 'FILE_BUDGET' | 'TIME_OR_BYTE_BUDGET' | 'SLICE_BUDGET'
   /** number of eligible files already processed (resume point) when the walk stopped early in a resumable mode */
   nextCursor: number | null
   /** state needed to resume (and to run whole-project analyses once every slice has completed) */
-  checkpoint?: { cursor: number; py: PythonProjectFile[]; locks: Array<{ path: string; content: string }> }
+  checkpoint?: { cursor: number; py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }> }
+  /** findings recomputed for files analyzed in EARLIER slices once cross-file Java context became available */
+  crossSliceUpdates?: Array<{ path: string; findings: SastScaFinding[] }>
   telemetry: {
     acquisition_total_ms: number
     analysis_ms: number
@@ -958,7 +963,7 @@ export async function acquireRepoSourceFromTarGz(
     /** non-rapid modes can be resumed: whole-project analyses are deferred until the final slice */
     resumable?: boolean
     /** Python/lock files retained from earlier slices (cross-file + supply-chain analyses need the whole project) */
-    preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }> }
+    preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }> }
   } = {}
 ): Promise<TarballAcquisitionResult> {
   const archiveUrl = `https://codeload.github.com/${owner}/${repo}/tar.gz/${encodeURIComponent(ref)}`
@@ -1034,9 +1039,15 @@ export async function acquireRepoSourceFromTarGz(
     const pyProject: PythonProjectFile[] = [...(opts.preloaded?.py || [])]
     const lockTexts: Array<{ path: string; content: string }> = [...(opts.preloaded?.locks || [])]
     let pyProjectBytes = 0
-    const javaFiles: Array<{ path: string; content: string }> = []
-    let javaBytes = 0
-    const propTexts: Array<{ path: string; content: string }> = []
+    const javaFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.java || [])]
+    let javaBytes = javaFiles.reduce((a, f) => a + f.content.length, 0)
+    const propTexts: Array<{ path: string; content: string }> = [...(opts.preloaded?.props || [])]
+    const jspFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.jsp || [])]
+    let jspBytes = jspFiles.reduce((a, f) => a + f.content.length, 0)
+    const jsFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.js || [])]
+    let jsBytes = jsFiles.reduce((a, f) => a + f.content.length, 0)
+    const phpFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.php || [])]
+    let phpBytes = phpFiles.reduce((a, f) => a + f.content.length, 0)
     const tStart = Date.now()
     let analysisMs = 0
     let bytesWalked = 0
@@ -1109,14 +1120,16 @@ export async function acquireRepoSourceFromTarGz(
         if (seenPaths.has(relPath) || size === 0) continue
         // TP228-P1-07: lockfiles feed the supply-chain engine (resolved/transitive versions, SBOM) regardless of the per-file size cap
         if (isLockfilePath(relPath) && size <= 12 * 1024 * 1024 && lockTexts.length < 60) {
-          lockTexts.push({ path: relPath, content: payload.toString('utf8') })
+          if (!lockTexts.some((x) => x.path === relPath)) lockTexts.push({ path: relPath, content: payload.toString('utf8') })
           if (!/(^|\/)requirements[\w.-]*\.txt$/i.test(relPath)) {
             const bdl = (result.excludedReasonsCounts.by_disposition ??= {})
             bdl['LOCKFILE_SUPPLY_CHAIN'] = (bdl['LOCKFILE_SUPPLY_CHAIN'] ?? 0) + 1
             continue
           }
         }
-        if (/\.properties$/i.test(relPath) && size <= 256 * 1024 && propTexts.length < 60) propTexts.push({ path: relPath, content: payload.toString('utf8') })
+        if (/\.properties$/i.test(relPath) && size <= 256 * 1024 && propTexts.length < 60 && !propTexts.some((x) => x.path === relPath)) {
+          propTexts.push({ path: relPath, content: payload.toString('utf8') })
+        }
         if (size > maxFileBytes) {
           result.excludedReasonsCounts.oversized_binary++
           continue
@@ -1180,6 +1193,18 @@ export async function acquireRepoSourceFromTarGz(
         if (/\.java$/i.test(relPath) && javaFiles.length < 3000 && javaBytes < 24 * 1024 * 1024) {
           javaFiles.push({ path: relPath, content: text })
           javaBytes += size
+        }
+        if (/\.(jsp|jspx|jspf)$/i.test(relPath) && jspFiles.length < 2500 && jspBytes < 24 * 1024 * 1024) {
+          jspFiles.push({ path: relPath, content: text })
+          jspBytes += size
+        }
+        if (/\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(relPath) && !/\.d\.ts$/i.test(relPath) && jsFiles.length < 1500 && jsBytes < 24 * 1024 * 1024) {
+          jsFiles.push({ path: relPath, content: text })
+          jsBytes += size
+        }
+        if (/\.php$/i.test(relPath) && phpFiles.length < 1500 && phpBytes < 24 * 1024 * 1024) {
+          phpFiles.push({ path: relPath, content: text })
+          phpBytes += size
         }
         let fFindings: SastScaFinding[] = []
         const tAnalysis0 = Date.now()
@@ -1276,13 +1301,14 @@ export async function acquireRepoSourceFromTarGz(
 
     if (!result.archiveComplete && result.stopReason === 'COMPLETE') result.stopReason = 'TIME_OR_BYTE_BUDGET'
     if (result.stopReason === 'TIME_OR_BYTE_BUDGET') result.nextCursor = lastProcessedOrdinal
+    const deferAnalyses = result.stopReason === 'SLICE_BUDGET' || (result.stopReason === 'TIME_OR_BYTE_BUDGET' && Boolean(opts.resumable))
     if (opts.resumable && result.nextCursor !== null) {
-      result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts }
+      result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts, java: javaFiles, props: propTexts, jsp: jspFiles, js: jsFiles, php: phpFiles }
     }
-    // TP228: Java project pass — resolve calls into helper classes of OTHER files and getProperty() values from the
-    // project's .properties files, then re-analyze only the Java files that depend on them.
-    try {
-      if (javaFiles.length > 0 && (propTexts.length > 0 || javaFiles.length > 1)) {
+    // TP228: Java/JSP project pass — resolve calls into helper classes of OTHER files, getProperty() values from
+    // .properties files, and static `<%@ include file="..." %>` directives across JSP pages (when not deferred).
+    if (!deferAnalyses) try {
+      if (javaFiles.length > 0 && (propTexts.length > 0 || javaFiles.length > 1) || jspFiles.length > 0) {
         const tJ0 = Date.now()
         const props: Record<string, string> = {}
         for (const pf of propTexts) {
@@ -1291,11 +1317,41 @@ export async function acquireRepoSourceFromTarGz(
             if (m && !/^\s*[#!]/.test(ln)) props[m[1]] = m[2]
           }
         }
-        const jIndex = buildJavaProjectIndex(javaFiles)
-        const classNames = new Set(jIndex.classes.keys())
+        const jIndex = javaFiles.length > 0 ? buildJavaProjectIndex(javaFiles) : undefined
+        const classNames = new Set(jIndex ? jIndex.classes.keys() : [])
+        const jspMap = new Map(jspFiles.map((f) => [f.path.replace(/\\/g, '/'), f.content]))
         let reanalyzed = 0
         let replaced = 0
         let delta = 0
+        const applyProjectReanalysis = (fp: string, content: string) => {
+          const fm = result.filesManifest.find((x) => x.file_path === fp)
+          reanalyzed++
+          const nf = analyzeFileContent(fp, content, {
+            repositoryUrl: ctxBase.repositoryUrl,
+            commitSha: ctxBase.commitSha,
+            xtrikeJobId: ctxBase.xtrikeJobId,
+            fileSha256: fm ? fm.sha256 : sha256(Buffer.from(content, 'utf8')),
+            maxFindingsPerFile,
+            projectProperties: props,
+            javaIndex: jIndex,
+            jspFiles: jspMap
+          })
+          if (!fm) {
+            // file was analyzed in an EARLIER slice: hand the recomputed findings to the resume merge
+            ;(result.crossSliceUpdates ??= []).push({ path: fp, findings: nf })
+            return
+          }
+          const old = result.findings.filter((f) => f.file_path === fp)
+          const oldKeys = old.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+          const newKeys = nf.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+          if (oldKeys === newKeys) return
+          result.findings = result.findings.filter((f) => f.file_path !== fp)
+          const room = Math.max(0, maxFindings - result.findings.length)
+          result.findings.push(...nf.slice(0, room))
+          fm.findings_count = nf.length
+          delta += nf.length - old.length
+          replaced++
+        }
         for (const jf of javaFiles) {
           if (Date.now() - tJ0 > 20000 || reanalyzed >= 600) break
           const base = jf.path.split('/').pop()!.replace(/\.java$/i, '')
@@ -1306,28 +1362,18 @@ export async function acquireRepoSourceFromTarGz(
             }
           }
           if (!uses) continue
-          const fm = result.filesManifest.find((x) => x.file_path === jf.path)
-          if (!fm) continue
-          reanalyzed++
-          const nf = analyzeFileContent(jf.path, jf.content, {
-            repositoryUrl: ctxBase.repositoryUrl,
-            commitSha: ctxBase.commitSha,
-            xtrikeJobId: ctxBase.xtrikeJobId,
-            fileSha256: fm.sha256,
-            maxFindingsPerFile,
-            projectProperties: props,
-            javaIndex: jIndex
-          })
-          const old = result.findings.filter((f) => f.file_path === jf.path)
-          const oldKeys = old.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
-          const newKeys = nf.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
-          if (oldKeys === newKeys) continue
-          result.findings = result.findings.filter((f) => f.file_path !== jf.path)
-          const room = Math.max(0, maxFindings - result.findings.length)
-          result.findings.push(...nf.slice(0, room))
-          fm.findings_count = nf.length
-          delta += nf.length - old.length
-          replaced++
+          applyProjectReanalysis(jf.path, jf.content)
+        }
+        for (const jsp of jspFiles) {
+          if (Date.now() - tJ0 > 20000 || reanalyzed >= 1400) break
+          let uses = /<%@\s*include\b/i.test(jsp.content) || (/getProperty\(/.test(jsp.content) && Object.keys(props).length > 0)
+          if (!uses && classNames.size > 0) {
+            for (const id of new Set(jsp.content.match(/\b[A-Z][A-Za-z0-9_]*\b/g) || [])) {
+              if (classNames.has(id)) { uses = true; break }
+            }
+          }
+          if (!uses) continue
+          applyProjectReanalysis(jsp.path, jsp.content)
         }
         result.javaProject = { java_files: javaFiles.length, classes_indexed: classNames.size, properties_files: propTexts.length, property_keys: Object.keys(props).length, files_reanalyzed: reanalyzed, files_with_changed_findings: replaced, findings_delta: delta, ms: Date.now() - tJ0 }
       }
@@ -1336,7 +1382,9 @@ export async function acquireRepoSourceFromTarGz(
     }
     const tXf0 = Date.now()
     // TP228-P1-06: whole-project Python taint (module summaries visible across imports)
-    try {
+    if (deferAnalyses) {
+      result.crossFile = { python_files_considered: pyProject.length, participants: 0, rounds: 0, exported_functions: 0, skipped_reason: 'DEFERRED_UNTIL_FINAL_SLICE', findings_count: 0, findings_dropped_by_cap: 0 }
+    } else try {
       const xf = analyzePythonProject(pyProject)
       let added = 0
       let dropped = 0
@@ -1381,9 +1429,71 @@ export async function acquireRepoSourceFromTarGz(
       result.crossFile = { python_files_considered: pyProject.length, participants: 0, rounds: 0, exported_functions: 0, skipped_reason: 'ANALYSIS_ERROR', findings_count: 0, findings_dropped_by_cap: 0 }
     }
     const tSc0 = Date.now()
-    result.telemetry.cross_file_ms = tSc0 - tXf0
+    // TP228-P1-06: cross-file JS/TS and PHP taint analysis (when not deferred)
+    const runLangCrossFile = (
+      langFiles: Array<{ path: string; content: string }>,
+      runner: (files: Array<{ path: string; content: string }>) => { findings: Map<string, any[]>; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null },
+      semanticBasis: string
+    ) => {
+      if (deferAnalyses) {
+        return { files_considered: langFiles.length, participants: 0, rounds: 0, exported_functions: 0, skipped_reason: 'DEFERRED_UNTIL_FINAL_SLICE', findings_count: 0, findings_dropped_by_cap: 0 }
+      }
+      try {
+        const xf = runner(langFiles)
+        let added = 0
+        let dropped = 0
+        for (const [p, fl] of xf.findings) {
+          for (const df of fl) {
+            if (result.findings.length >= maxFindings) { dropped++; continue }
+            const fm = result.filesManifest.find((x) => x.file_path === p)
+            result.findings.push({
+              rule_id: df.rule_id,
+              scanner_name: 'XTRIKE-Dataflow-AST',
+              scanner_version: TREPATH_BUILD_MANIFEST.platform_version,
+              category: 'SAST',
+              severity: df.severity,
+              confidence: 'HIGH',
+              cwe_id: df.cwe_id,
+              cwe_name: df.cwe_name,
+              repository_url: ctxBase.repositoryUrl,
+              commit_sha: ctxBase.commitSha,
+              file_path: p,
+              line_number: df.line_number,
+              file_sha256: fm?.sha256 || sha256(langFiles.find((x) => x.path === p)?.content || ''),
+              evidence_line: df.evidence_line,
+              source_to_sink_trace: df.source_to_sink_trace,
+              dependency_name: null,
+              installed_version: null,
+              advisory_ref: null,
+              verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED',
+              finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
+              semantic_basis: semanticBasis,
+              remediation: 'Sanitize or strictly validate tainted input along all paths before it reaches the sink (parameterized queries / allowlists / escaping).',
+              xtrike_job_id: ctxBase.xtrikeJobId,
+              evidence_sha256: sha256(`${ctxBase.repositoryUrl}@${ctxBase.commitSha}:${p}:${df.line_number}:${df.evidence_line}`)
+            })
+            added++
+          }
+        }
+        return { files_considered: langFiles.length, participants: xf.participants, rounds: xf.rounds, exported_functions: xf.exported_functions, skipped_reason: xf.skipped_reason, findings_count: added, findings_dropped_by_cap: dropped }
+      } catch {
+        return { files_considered: langFiles.length, participants: 0, rounds: 0, exported_functions: 0, skipped_reason: 'ANALYSIS_ERROR', findings_count: 0, findings_dropped_by_cap: 0 }
+      }
+    }
+    result.crossFileJsTs = runLangCrossFile(
+      jsFiles,
+      analyzeJsTsProject,
+      'Whole-project JS/TS AST dataflow: attacker input crosses a module boundary through imported function summaries into this sink.'
+    )
+    result.crossFilePhp = runLangCrossFile(
+      phpFiles,
+      analyzePhpProject,
+      'Whole-project PHP dataflow: attacker input crosses an include/require boundary through function summaries into this sink.'
+    )
+    const tAfterXf = Date.now()
+    result.telemetry.cross_file_ms = tAfterXf - tXf0
     // TP228-P1-07: supply chain (lockfile-resolved versions, transitive graph, SBOM, advisory matching)
-    try {
+    if (!deferAnalyses) try {
       if (lockTexts.length > 0) {
         const sc = parseSupplyChain(lockTexts)
         let matches: AdvisoryMatch[] = matchLocalAdvisories(sc.components)
@@ -1706,7 +1816,12 @@ export async function executeXtrikeRepoRouting(
           scan_mode: scanMode,
           cursor: tarRes.checkpoint.cursor,
           py: tarRes.checkpoint.py,
-          locks: tarRes.checkpoint.locks
+          locks: tarRes.checkpoint.locks,
+          java: tarRes.checkpoint.java,
+          props: tarRes.checkpoint.props,
+          jsp: tarRes.checkpoint.jsp,
+          js: tarRes.checkpoint.js,
+          php: tarRes.checkpoint.php
         }).catch(() => { checkpointBlob = null })
       }
 
@@ -1858,6 +1973,8 @@ export async function executeXtrikeRepoRouting(
         manifest_files_analyzed_count: manifestFilesCount,
         pending_files_count: Math.max(0, eligibleFilesDiscovered - filesAnalyzed.length - filesFailed.length),
         cross_file_analysis: tarRes?.crossFile ?? { skipped_reason: 'NOT_RUN' },
+        cross_file_js_ts: tarRes?.crossFileJsTs ?? null,
+        cross_file_php: tarRes?.crossFilePhp ?? null,
         java_project_analysis: tarRes?.javaProject ?? null,
         supply_chain: tarRes?.supplyChain ?? null,
         files_failed_count: filesFailed.length,
@@ -2053,7 +2170,7 @@ export async function resumeXtrikeRepoJob(
     cp.repo,
     cp.ref,
     { repositoryUrl: cp.repository_url, commitSha: cp.commit_sha, xtrikeJobId: jobId },
-    { ...tarOpts, resumable: true, skipEligible: cp.cursor, eligibleBudget: opts.eligibleBudget, preloaded: { py: cp.py, locks: cp.locks } }
+    { ...tarOpts, resumable: true, skipEligible: cp.cursor, eligibleBudget: opts.eligibleBudget, preloaded: { py: cp.py, locks: cp.locks, java: cp.java, props: cp.props, jsp: cp.jsp, js: cp.js, php: cp.php } }
   )
   if (res.totalFilesWalked === 0) return { ok: false, error: 'ARCHIVE_UNAVAILABLE' }
 
@@ -2068,6 +2185,17 @@ export async function resumeXtrikeRepoJob(
       ...sf,
       cwe_semantic_validation: validateFindingCweSemantics({ finding_key: sf.rule_id, title: `${sf.category} ${sf.rule_id} (${sf.cwe_name})`, cwe_id: sf.cwe_id })
     })
+  }
+  // files analyzed in earlier slices whose findings changed once the whole Java project (helper classes, .properties) was visible
+  for (const up of res.crossSliceUpdates ?? []) {
+    const oldKeys = merged.filter((f) => f.file_path === up.path).map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+    const newKeys = up.findings.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+    if (oldKeys === newKeys) continue
+    for (let i = merged.length - 1; i >= 0; i--) if (merged[i].file_path === up.path) merged.splice(i, 1)
+    for (const sf of up.findings) {
+      seen.add(sf.evidence_sha256)
+      merged.push({ ...sf, cwe_semantic_validation: validateFindingCweSemantics({ finding_key: sf.rule_id, title: `${sf.category} ${sf.rule_id} (${sf.cwe_name})`, cwe_id: sf.cwe_id }) })
+    }
   }
   const analyzedTotal = (inv.files_analyzed_count as number) + res.filesAnalyzed.length
   const failedTotal = (inv.files_failed_count as number) + res.filesFailed.length
@@ -2095,6 +2223,9 @@ export async function resumeXtrikeRepoJob(
   inv.unsupported_security_relevant_files_count = res.unsupportedSecurityRelevantCount
   inv.unsupported_security_relevant_samples = res.unsupportedSecurityRelevantSamples
   inv.cross_file_analysis = res.crossFile ?? inv.cross_file_analysis
+  inv.cross_file_js_ts = res.crossFileJsTs ?? inv.cross_file_js_ts
+  inv.cross_file_php = res.crossFilePhp ?? inv.cross_file_php
+  inv.java_project_analysis = res.javaProject ?? inv.java_project_analysis
   inv.supply_chain = res.supplyChain ?? inv.supply_chain
   inv.execution_telemetry = {
     ...res.telemetry,
@@ -2134,7 +2265,7 @@ export async function resumeXtrikeRepoJob(
     findings: merged
   }
   if (res.checkpoint) {
-    await writePrivateJson(cpPath, { ...cp, cursor: res.checkpoint.cursor, py: res.checkpoint.py, locks: res.checkpoint.locks })
+    await writePrivateJson(cpPath, { ...cp, cursor: res.checkpoint.cursor, py: res.checkpoint.py, locks: res.checkpoint.locks, java: res.checkpoint.java, props: res.checkpoint.props, jsp: res.checkpoint.jsp, js: res.checkpoint.js, php: res.checkpoint.php })
   }
   await writePrivateJson(`trepath-xtrike/jobs/${jobId}.json`, record)
   return { ok: true, record, slice: { analyzed_this_slice: res.filesAnalyzed.length, cursor_before: cp.cursor, cursor_after: res.nextCursor, complete } }

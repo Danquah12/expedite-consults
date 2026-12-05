@@ -20,6 +20,8 @@ import groundTruth from './groundTruthResults.json' with { type: 'json' }
 import externalBenchmark from './externalBenchmarkResults.json' with { type: 'json' }
 import javaBenchmark from './javaBenchmarkResults.json' with { type: 'json' }
 import javaBaseline from './javaBaselineResults.json' with { type: 'json' }
+import wavsepJspBenchmark from './wavsepBenchmarkResults.json' with { type: 'json' }
+import realWorldJavaEval from './realWorldJavaEval.json' with { type: 'json' }
 
 export type CapabilitySupportLevel = 'SUPPORTED' | 'PARTIALLY_SUPPORTED' | 'UNSUPPORTED'
 
@@ -204,6 +206,8 @@ export function getCapabilityMatrixSummary() {
     external_benchmark: externalBenchmark,
     external_benchmark_java: javaBenchmark,
     external_benchmark_java_baseline: javaBaseline,
+    external_benchmark_wavsep_jsp: wavsepJspBenchmark,
+    real_world_java_evaluation: realWorldJavaEval,
     categories: SECURITY_CAPABILITY_MATRIX
   }
 }

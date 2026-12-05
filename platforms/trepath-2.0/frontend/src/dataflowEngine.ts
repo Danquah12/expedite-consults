@@ -19,6 +19,7 @@ import { parse as parseTsEstree } from '@typescript-eslint/typescript-estree'
 import { classifySqlConstruction, readBalancedArgs, splitTopLevelArgs } from './staticSemantics.js'
 import { analyzePythonDataflow } from './pythonDataflow.js'
 import { analyzeJavaDataflow, type JavaProjectIndex } from './javaDataflow.js'
+import { analyzeJspDataflow } from './jspDataflow.js'
 
 export interface TaintState {
   tainted: boolean
@@ -120,8 +121,9 @@ function isSanitizerForCwe(calleeName: string, cweId?: string): boolean {
 // 1. JS / TS AST DATAFLOW + INTERPROCEDURAL + GUARD-DOMINANCE ENGINE
 // ===========================================================================================================
 
-interface JsFuncSummary {
+export interface JsFuncSummary {
   name: string
+  file?: string
   params: string[]
   returnsTaintFromParams: Set<number>
   returnsFreshTaint: { sourceExpr: string; sourceLine: number; hops: string[] } | null
@@ -133,6 +135,7 @@ interface JsFuncSummary {
     severity: 'HIGH' | 'MEDIUM'
     sinkApi: string
     sinkLine: number
+    sinkFile?: string
     evidenceLine: string
     innerHops: string[]
   }>
@@ -269,6 +272,14 @@ function collectJsFunctions(ast: any): Map<string, { params: string[]; body: any
       fns.set(node.id.name, { params: extractParams(node.params), body: node.body, line: node.loc?.start?.line || 1 })
     } else if (node.type === 'VariableDeclarator' && node.id?.name && node.init && (node.init.type === 'FunctionExpression' || node.init.type === 'ArrowFunctionExpression')) {
       fns.set(node.id.name, { params: extractParams(node.init.params), body: node.init.body, line: node.loc?.start?.line || 1 })
+    } else if (
+      node.type === 'AssignmentExpression' &&
+      node.left?.type === 'MemberExpression' &&
+      node.left.property?.name &&
+      (jsCalleeName(node.left.object) === 'exports' || jsCalleeName(node.left.object) === 'module.exports') &&
+      (node.right?.type === 'FunctionExpression' || node.right?.type === 'ArrowFunctionExpression')
+    ) {
+      fns.set(node.left.property.name, { params: extractParams(node.right.params), body: node.right.body, line: node.loc?.start?.line || 1 })
     } else if (node.type === 'MethodDefinition' && node.key?.name && node.value?.body) {
       fns.set(node.key.name, { params: extractParams(node.value.params), body: node.value.body, line: node.loc?.start?.line || 1 })
     }
@@ -306,13 +317,19 @@ function collectLinesOfSinksInAst(node: any, out: Array<{ line: number; cwe: str
   }
 }
 
-function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysisResult {
+function analyzeJsTsDataflow(
+  filePath: string,
+  content: string,
+  externalSummaries?: Map<string, JsFuncSummary>
+): DataflowAnalysisResult & { exportedSummaries: Map<string, JsFuncSummary> } {
   const lp = filePath.toLowerCase()
-  const result: DataflowAnalysisResult = {
+  const exportedSummaries = new Map<string, JsFuncSummary>()
+  const result: DataflowAnalysisResult & { exportedSummaries: Map<string, JsFuncSummary> } = {
     findings: [],
     suppressions: [],
     suppressedSinkLines: new Set(),
-    analyzedLanguage: 'js_ts'
+    analyzedLanguage: 'js_ts',
+    exportedSummaries
   }
   let ast: any
   try {
@@ -330,13 +347,21 @@ function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysi
   const fnMap = collectJsFunctions(ast)
   const summaries = new Map<string, JsFuncSummary>()
   for (const [name, fn] of fnMap.entries()) {
-    summaries.set(name, {
+    const sum: JsFuncSummary = {
       name,
+      file: filePath,
       params: fn.params,
       returnsTaintFromParams: new Set(),
       returnsFreshTaint: null,
       sinksByParam: []
-    })
+    }
+    summaries.set(name, sum)
+    exportedSummaries.set(name, sum)
+  }
+  if (externalSummaries) {
+    for (const [key, ext] of externalSummaries.entries()) {
+      if (!summaries.has(key)) summaries.set(key, ext)
+    }
   }
 
   const evalExpr = (node: any, env: Env, targetCwe?: string): { state: TaintState | null; isDirectSource: boolean; allVarsClean: boolean } => {
@@ -432,16 +457,17 @@ function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysi
         const ln = Number(node.loc?.start?.line || 1)
         return { state: { tainted: true, sourceExpr: directSrc, sourceLine: ln, hops: [] }, isDirectSource: true, allVarsClean: false }
       }
-      const sum = summaries.get(shortName) || summaries.get(cName)
+      const sum = summaries.get(cName) || summaries.get(shortName)
       if (sum) {
         const ln = Number(node.loc?.start?.line || 1)
+        const xfile = sum.file && sum.file !== filePath ? [`XFILE:${sum.file}:${sum.name}`] : []
         if (sum.returnsFreshTaint) {
           return {
             state: {
               tainted: true,
               sourceExpr: sum.returnsFreshTaint.sourceExpr,
               sourceLine: sum.returnsFreshTaint.sourceLine,
-              hops: [`CALL:${shortName}@L${ln}`, ...sum.returnsFreshTaint.hops]
+              hops: [`CALL:${shortName}@L${ln}`, ...xfile, ...sum.returnsFreshTaint.hops]
             },
             isDirectSource: false,
             allVarsClean: false
@@ -457,7 +483,7 @@ function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysi
                   tainted: true,
                   sourceExpr: argRes.state.sourceExpr,
                   sourceLine: argRes.state.sourceLine,
-                  hops: [...argRes.state.hops, `CALL:${shortName}@L${ln}`]
+                  hops: [...argRes.state.hops, `CALL:${shortName}@L${ln}`, ...xfile]
                 },
                 isDirectSource: false,
                 allVarsClean: false
@@ -574,33 +600,69 @@ function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysi
       checkArg(args[0], 'XTRIKE-DF-005', 'CWE-22', 'Improper Limitation of a Pathname to a Restricted Directory (Path Traversal)', 'HIGH', cName)
     }
 
-    // Interprocedural callee sink check: caller passes tainted arg into helper(param) whose summary hits a sink!
+    // Interprocedural / cross-file callee sink check: caller passes tainted arg into helper(param) whose summary hits a sink
     const shortName = cName.split('.').pop() || cName
-    const sum = summaries.get(shortName) || summaries.get(cName)
-    if (sum && opts.recordFindings) {
-      for (const sp of sum.sinksByParam) {
-        const argNode = args[sp.paramIndex]
-        if (!argNode) continue
-        const argRes = evalExpr(argNode, env, sp.cwe_id)
-        if (argRes.state?.tainted && !argRes.state.sourceExpr.startsWith('PARAM:')) {
-          const fullState: TaintState = {
-            tainted: true,
-            sourceExpr: argRes.state.sourceExpr,
-            sourceLine: argRes.state.sourceLine,
-            hops: [...argRes.state.hops, `CALL:${shortName}@L${ln}`, ...sp.innerHops]
+    const sum = summaries.get(cName) || summaries.get(shortName)
+    if (sum) {
+      const isXfile = Boolean(sum.file && sum.file !== filePath)
+      const xHops = isXfile ? [`XFILE:${sum.file}:${sum.name}`] : []
+      if (!opts.recordFindings && opts.summaryBuilder && opts.paramNames) {
+        for (const sp of sum.sinksByParam) {
+          const argNode = args[sp.paramIndex]
+          if (!argNode) continue
+          const argRes = evalExpr(argNode, env, sp.cwe_id)
+          if (argRes.state?.tainted) {
+            const pMatch = opts.paramNames.findIndex((pn) => argRes.state!.hops[0] === `PARAM:${pn}` || argRes.state!.sourceExpr === `PARAM:${pn}`)
+            if (pMatch >= 0 && !opts.summaryBuilder.sinksByParam.some((s) => s.paramIndex === pMatch && s.sinkLine === sp.sinkLine && s.cwe_id === sp.cwe_id)) {
+              opts.summaryBuilder.sinksByParam.push({
+                paramIndex: pMatch,
+                rule_id: sp.rule_id,
+                cwe_id: sp.cwe_id,
+                cwe_name: sp.cwe_name,
+                severity: sp.severity,
+                sinkApi: sp.sinkApi,
+                sinkLine: sp.sinkLine,
+                sinkFile: sp.sinkFile ?? sum.file,
+                evidenceLine: sp.evidenceLine,
+                innerHops: [`CALL:${shortName}@L${ln}`, ...xHops, ...sp.innerHops]
+              })
+            }
           }
-          if (!result.findings.some((f) => f.cwe_id === sp.cwe_id && f.line_number === sp.sinkLine)) {
-            result.findings.push({
-              rule_id: sp.rule_id,
-              cwe_id: sp.cwe_id,
-              cwe_name: sp.cwe_name,
-              severity: sp.severity,
-              finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
-              line_number: sp.sinkLine,
-              evidence_line: sp.evidenceLine,
-              source_to_sink_trace: formatTrace(filePath, sp.sinkLine, sp.sinkApi, fullState, true),
-              semantic_basis: `AST interprocedural dataflow confirmed caller argument at L${ln} flows into callee ${shortName}() sink at L${sp.sinkLine}.`
-            })
+        }
+      }
+      if (opts.recordFindings) {
+        for (const sp of sum.sinksByParam) {
+          const argNode = args[sp.paramIndex]
+          if (!argNode) continue
+          const argRes = evalExpr(argNode, env, sp.cwe_id)
+          if (argRes.state?.tainted && !argRes.state.sourceExpr.startsWith('PARAM:')) {
+            const targetFile = sp.sinkFile ?? sum.file
+            const xHopAll = isXfile ? [`XFILE:${targetFile || sum.file}:${sum.name}`] : []
+            const fullState: TaintState = {
+              tainted: true,
+              sourceExpr: argRes.state.sourceExpr,
+              sourceLine: argRes.state.sourceLine,
+              hops: [...argRes.state.hops, `CALL:${shortName}@L${ln}`, ...xHopAll, ...sp.innerHops]
+            }
+            const reportLine = isXfile ? ln : sp.sinkLine
+            const reportEv = isXfile ? srcLine : sp.evidenceLine
+            if (!result.findings.some((f) => f.cwe_id === sp.cwe_id && f.line_number === reportLine)) {
+              result.findings.push({
+                rule_id: sp.rule_id,
+                cwe_id: sp.cwe_id,
+                cwe_name: sp.cwe_name,
+                severity: sp.severity,
+                finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
+                line_number: reportLine,
+                evidence_line: reportEv,
+                source_to_sink_trace: isXfile
+                  ? `${formatTrace(filePath, ln, `${shortName}()`, fullState, true)} -> ${targetFile}:${sp.sinkLine}:${sp.sinkApi}`
+                  : formatTrace(filePath, sp.sinkLine, sp.sinkApi, fullState, true),
+                semantic_basis: isXfile
+                  ? `AST cross-file dataflow proved caller argument in ${filePath}:L${ln} flows into ${targetFile}:${sp.sinkLine} (${sp.sinkApi}).`
+                  : `AST interprocedural dataflow confirmed caller argument at L${ln} flows into callee ${shortName}() sink at L${sp.sinkLine}.`
+              })
+            }
           }
         }
       }
@@ -634,6 +696,21 @@ function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysi
         return env
       }
 
+      case 'ExportNamedDeclaration':
+      case 'ExportDefaultDeclaration':
+        return node.declaration ? runNode(node.declaration, env, opts) : env
+
+      case 'FunctionExpression':
+      case 'ArrowFunctionExpression': {
+        if (!opts.recordFindings || !node.body) return env
+        const fnEnv = cloneEnv(env)
+        for (const p of node.params || []) {
+          if (p?.type === 'Identifier' && p.name !== '_') fnEnv.delete(p.name)
+        }
+        runNode(node.body, fnEnv, { recordFindings: true })
+        return env
+      }
+
       case 'VariableDeclaration': {
         const cur = cloneEnv(env)
         for (const decl of node.declarations || []) {
@@ -641,6 +718,8 @@ function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysi
           if (decl.init.type === 'FunctionExpression' || decl.init.type === 'ArrowFunctionExpression') {
             if (opts.recordFindings && decl.id?.name && decl.init.body) {
               const fnEnv = cloneEnv(cur)
+              const fn = fnMap.get(decl.id.name)
+              for (const p of fn?.params || []) if (p !== '_') fnEnv.delete(p)
               runNode(decl.init.body, fnEnv, { recordFindings: true })
             }
             continue
@@ -912,6 +991,17 @@ function analyzeJsTsDataflow(filePath: string, content: string): DataflowAnalysi
         if (p !== '_') pEnv.set(p, { tainted: true, sourceExpr: `PARAM:${p}`, sourceLine: fn.line, hops: [`PARAM:${p}`] })
       }
       runNode(fn.body, pEnv, { recordFindings: false, summaryBuilder: sum, paramNames: fn.params })
+      if (fn.body && fn.body.type !== 'BlockStatement') {
+        const retRes = evalExpr(fn.body, pEnv)
+        if (retRes.state?.tainted) {
+          if (retRes.state.sourceExpr.startsWith('PARAM:')) {
+            const idx = fn.params.indexOf(retRes.state.sourceExpr.slice('PARAM:'.length))
+            if (idx >= 0) sum.returnsTaintFromParams.add(idx)
+          } else {
+            sum.returnsFreshTaint = { sourceExpr: retRes.state.sourceExpr, sourceLine: retRes.state.sourceLine, hops: retRes.state.hops }
+          }
+        }
+      }
     }
   }
 
@@ -938,9 +1028,10 @@ function evaluateStructuredExpr(
   expr: string,
   env: Env,
   lang: 'python' | 'php',
-  fnSummaries: Map<string, { returnsParamIdx: Set<number>; returnsFresh: TaintState | null }>,
+  fnSummaries: Map<string, { file?: string; returnsParamIdx: Set<number>; returnsFresh: TaintState | null }>,
   lineNumber: number,
-  targetCwe?: string
+  targetCwe?: string,
+  currentFilePath?: string
 ): { state: TaintState | null; isDirectSource: boolean; allVarsClean: boolean } {
   const s = (expr || '').trim()
   if (!s) return { state: null, isDirectSource: false, allVarsClean: false }
@@ -957,13 +1048,14 @@ function evaluateStructuredExpr(
     }
     const fSum = fnSummaries.get(callee)
     if (fSum) {
+      const xfile = fSum.file && currentFilePath && fSum.file !== currentFilePath ? [`XFILE:${fSum.file}:${callee}`] : []
       if (fSum.returnsFresh) {
         return {
           state: {
             tainted: true,
             sourceExpr: fSum.returnsFresh.sourceExpr,
             sourceLine: fSum.returnsFresh.sourceLine,
-            hops: [`CALL:${callee}@L${lineNumber}`, ...fSum.returnsFresh.hops]
+            hops: [`CALL:${callee}@L${lineNumber}`, ...xfile, ...fSum.returnsFresh.hops]
           },
           isDirectSource: false,
           allVarsClean: false
@@ -972,14 +1064,14 @@ function evaluateStructuredExpr(
       const cArgs = splitTopLevelArgs(mCall[2])
       for (const idx of fSum.returnsParamIdx) {
         if (cArgs[idx]) {
-          const ar = evaluateStructuredExpr(cArgs[idx], env, lang, fnSummaries, lineNumber, targetCwe)
+          const ar = evaluateStructuredExpr(cArgs[idx], env, lang, fnSummaries, lineNumber, targetCwe, currentFilePath)
           if (ar.state?.tainted) {
             return {
               state: {
                 tainted: true,
                 sourceExpr: ar.state.sourceExpr,
                 sourceLine: ar.state.sourceLine,
-                hops: [...ar.state.hops, `CALL:${callee}@L${lineNumber}`]
+                hops: [...ar.state.hops, `CALL:${callee}@L${lineNumber}`, ...xfile]
               },
               isDirectSource: false,
               allVarsClean: false
@@ -1087,12 +1179,39 @@ function extractGuardVarsStructured(cond: string, lang: 'python' | 'php'): Array
   return res
 }
 
-function analyzeStructuredDataflow(filePath: string, content: string, lang: 'python' | 'php'): DataflowAnalysisResult {
-  const result: DataflowAnalysisResult = {
+export interface PhpFuncSummary {
+  name: string
+  file?: string
+  params: string[]
+  returnsParamIdx: Set<number>
+  returnsFresh: TaintState | null
+  sinksByParam: Array<{
+    paramIndex: number
+    rule_id: string
+    cwe_id: string
+    cwe_name: string
+    severity: 'HIGH' | 'MEDIUM'
+    sinkApi: string
+    sinkLine: number
+    sinkFile?: string
+    evidenceLine: string
+    innerHops: string[]
+  }>
+}
+
+function analyzeStructuredDataflow(
+  filePath: string,
+  content: string,
+  lang: 'python' | 'php',
+  externalSummaries?: Map<string, PhpFuncSummary>
+): DataflowAnalysisResult & { exportedSummaries: Map<string, PhpFuncSummary> } {
+  const exportedSummaries = new Map<string, PhpFuncSummary>()
+  const result: DataflowAnalysisResult & { exportedSummaries: Map<string, PhpFuncSummary> } = {
     findings: [],
     suppressions: [],
     suppressedSinkLines: new Set(),
-    analyzedLanguage: lang
+    analyzedLanguage: lang,
+    exportedSummaries
   }
   const lines = content.split(/\r?\n/)
 
@@ -1104,10 +1223,10 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
     endIdx: number
   }
   const fnDefs: FnDef[] = []
-  const fnSummaries = new Map<string, { returnsParamIdx: Set<number>; returnsFresh: TaintState | null }>()
+  const fnSummaries = new Map<string, { file?: string; returnsParamIdx: Set<number>; returnsFresh: TaintState | null }>()
   const fnSinksByParam = new Map<
     string,
-    Array<{ paramIndex: number; rule_id: string; cwe_id: string; cwe_name: string; severity: 'HIGH' | 'MEDIUM'; sinkApi: string; sinkLine: number; evidenceLine: string; innerHops: string[] }>
+    Array<{ paramIndex: number; rule_id: string; cwe_id: string; cwe_name: string; severity: 'HIGH' | 'MEDIUM'; sinkApi: string; sinkLine: number; sinkFile?: string; evidenceLine: string; innerHops: string[] }>
   >()
 
   if (lang === 'python') {
@@ -1154,8 +1273,18 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
         if (started && depth === 0) break
       }
       fnDefs.push({ name: m[1], params, startIdx: i + 1, endIdx })
-      fnSummaries.set(m[1], { returnsParamIdx: new Set(), returnsFresh: null })
+      fnSummaries.set(m[1], { file: filePath, returnsParamIdx: new Set(), returnsFresh: null })
       fnSinksByParam.set(m[1], [])
+    }
+  }
+
+  // Seed external PHP/structured summaries without overwriting same-file declarations
+  if (externalSummaries) {
+    for (const [k, ext] of externalSummaries.entries()) {
+      if (!fnSummaries.has(k)) {
+        fnSummaries.set(k, { file: ext.file, returnsParamIdx: ext.returnsParamIdx, returnsFresh: ext.returnsFresh })
+        fnSinksByParam.set(k, ext.sinksByParam)
+      }
     }
   }
 
@@ -1175,7 +1304,7 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
       severity: 'HIGH' | 'MEDIUM',
       sinkApi: string
     ) => {
-      const r = evaluateStructuredExpr(argText, env, lang, fnSummaries, ln, cwe_id)
+      const r = evaluateStructuredExpr(argText, env, lang, fnSummaries, ln, cwe_id, filePath)
       if (r.state?.tainted) {
         const isInterproc = r.state.hops.some((h) => h.startsWith('CALL:') || h.startsWith('PARAM:'))
         if (opts.summaryName && opts.paramNames) {
@@ -1227,8 +1356,8 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
       }
     }
 
-    // SQL sinks: Python execute(...) / PHP mysqli_query / mysql_query
-    const mSql = stmtText.match(/(?:^|\W)(db\.execute|cursor\.execute|cur\.execute|conn\.execute|mysqli_query|mysql_query)\s*\(([\s\S]*)\)/i)
+    // SQL sinks: Python execute(...) / PHP mysqli_query / mysql_query / PDO|mysqli ->query
+    const mSql = stmtText.match(/(?:^|\W)(db\.execute|cursor\.execute|cur\.execute|conn\.execute|mysqli_query|mysql_query|\$[A-Za-z_]\w*->query|\$[A-Za-z_]\w*->exec)\s*\(([\s\S]*)\)/i)
     if (mSql) {
       const args = splitTopLevelArgs(mSql[2])
       const isPhpTwoArg = /^mysqli?_query$/i.test(mSql[1]) && args.length >= 2
@@ -1284,33 +1413,67 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
       evalSinkArg(args[0] || '', 'XTRIKE-DF-005', 'CWE-22', 'Improper Limitation of a Pathname to a Restricted Directory (Path Traversal)', 'HIGH', mPath[1])
     }
 
-    // Interprocedural callee sink matching
-    const mCall = stmtText.match(/\b([A-Za-z_]\w*)\s*\(([^)]*)\)/)
-    if (mCall && opts.recordFindings && fnSinksByParam.has(mCall[1])) {
-      const cArgs = splitTopLevelArgs(mCall[2])
-      for (const sp of fnSinksByParam.get(mCall[1]) || []) {
-        const aTxt = cArgs[sp.paramIndex]
-        if (!aTxt) continue
-        const ar = evaluateStructuredExpr(aTxt, env, lang, fnSummaries, ln, sp.cwe_id)
-        if (ar.state?.tainted && !ar.state.sourceExpr.startsWith('PARAM:')) {
-          const fullState: TaintState = {
-            tainted: true,
-            sourceExpr: ar.state.sourceExpr,
-            sourceLine: ar.state.sourceLine,
-            hops: [...ar.state.hops, `CALL:${mCall[1]}@L${ln}`, ...sp.innerHops]
+    // Interprocedural / cross-file callee sink matching
+    const mCall = stmtText.match(/(?:^\s*(?:return\s+|\$[A-Za-z_]\w*\s*=\s*)?|\W)([A-Za-z_]\w*)\s*\(/)
+    if (mCall && fnSinksByParam.has(mCall[1])) {
+      const calleeName = mCall[1]
+      const pIdxOpen = stmtText.indexOf('(', mCall.index ?? 0)
+      const bal = readBalancedArgs(stmtText, pIdxOpen)
+      const cArgs = splitTopLevelArgs(bal.text)
+      const calleeSum = fnSummaries.get(calleeName)
+      const isXfile = Boolean(calleeSum?.file && calleeSum.file !== filePath)
+      if (!opts.recordFindings && opts.summaryName && opts.paramNames) {
+        const arr = fnSinksByParam.get(opts.summaryName)!
+        for (const sp of fnSinksByParam.get(calleeName) || []) {
+          const aTxt = cArgs[sp.paramIndex]
+          if (!aTxt) continue
+          const ar = evaluateStructuredExpr(aTxt, env, lang, fnSummaries, ln, sp.cwe_id, filePath)
+          if (ar.state?.tainted) {
+            const pIdx = opts.paramNames.findIndex((pn) => ar.state!.hops[0] === `PARAM:${pn}` || ar.state!.sourceExpr === `PARAM:${pn}`)
+            if (pIdx >= 0 && !arr.some((s) => s.paramIndex === pIdx && s.sinkLine === sp.sinkLine && s.cwe_id === sp.cwe_id)) {
+              arr.push({
+                ...sp,
+                paramIndex: pIdx,
+                sinkFile: sp.sinkFile ?? calleeSum?.file,
+                innerHops: [`CALL:${calleeName}@L${ln}`, ...(isXfile ? [`XFILE:${calleeSum!.file}:${calleeName}`] : []), ...sp.innerHops]
+              })
+            }
           }
-          if (!result.findings.some((f) => f.cwe_id === sp.cwe_id && f.line_number === sp.sinkLine)) {
-            result.findings.push({
-              rule_id: sp.rule_id,
-              cwe_id: sp.cwe_id,
-              cwe_name: sp.cwe_name,
-              severity: sp.severity,
-              finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
-              line_number: sp.sinkLine,
-              evidence_line: sp.evidenceLine,
-              source_to_sink_trace: formatTrace(filePath, sp.sinkLine, sp.sinkApi, fullState, true),
-              semantic_basis: `Interprocedural dataflow proved caller argument at L${ln} flows to ${mCall[1]}() sink at L${sp.sinkLine}.`
-            })
+        }
+      }
+      if (opts.recordFindings) {
+        for (const sp of fnSinksByParam.get(calleeName) || []) {
+          const aTxt = cArgs[sp.paramIndex]
+          if (!aTxt) continue
+          const ar = evaluateStructuredExpr(aTxt, env, lang, fnSummaries, ln, sp.cwe_id, filePath)
+          if (ar.state?.tainted && !ar.state.sourceExpr.startsWith('PARAM:')) {
+            const targetFile = sp.sinkFile ?? calleeSum?.file
+            const xHop = isXfile ? [`XFILE:${targetFile || calleeSum?.file}:${calleeName}`] : []
+            const fullState: TaintState = {
+              tainted: true,
+              sourceExpr: ar.state.sourceExpr,
+              sourceLine: ar.state.sourceLine,
+              hops: [...ar.state.hops, `CALL:${calleeName}@L${ln}`, ...xHop, ...sp.innerHops]
+            }
+            const reportLine = isXfile ? ln : sp.sinkLine
+            const reportEv = isXfile ? stmtText.trim().slice(0, 140) : sp.evidenceLine
+            if (!result.findings.some((f) => f.cwe_id === sp.cwe_id && f.line_number === reportLine)) {
+              result.findings.push({
+                rule_id: sp.rule_id,
+                cwe_id: sp.cwe_id,
+                cwe_name: sp.cwe_name,
+                severity: sp.severity,
+                finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
+                line_number: reportLine,
+                evidence_line: reportEv,
+                source_to_sink_trace: isXfile
+                  ? `${formatTrace(filePath, ln, `${calleeName}()`, fullState, true)} -> ${targetFile}:${sp.sinkLine}:${sp.sinkApi}`
+                  : formatTrace(filePath, sp.sinkLine, sp.sinkApi, fullState, true),
+                semantic_basis: isXfile
+                  ? `Cross-file structured dataflow proved caller argument in ${filePath}:L${ln} flows into ${targetFile}:${sp.sinkLine} (${sp.sinkApi}).`
+                  : `Interprocedural dataflow proved caller argument at L${ln} flows to ${calleeName}() sink at L${sp.sinkLine}.`
+              })
+            }
           }
         }
       }
@@ -1607,10 +1770,14 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
         const retExpr = trimmed.replace(/^(?:return|exit|die|throw)\s*/, '').replace(/;$/, '')
         if (opts.summaryName && opts.paramNames && retExpr) {
           const sum = fnSummaries.get(opts.summaryName)!
-          const r = evaluateStructuredExpr(retExpr, cur, 'php', fnSummaries, ln)
-          if (r.state?.tainted && r.state.sourceExpr.startsWith('PARAM:')) {
-            const pIdx = opts.paramNames.indexOf(r.state.sourceExpr.slice('PARAM:'.length))
-            if (pIdx >= 0) sum.returnsParamIdx.add(pIdx)
+          const r = evaluateStructuredExpr(retExpr, cur, 'php', fnSummaries, ln, undefined, filePath)
+          if (r.state?.tainted) {
+            if (r.state.sourceExpr.startsWith('PARAM:')) {
+              const pIdx = opts.paramNames.indexOf(r.state.sourceExpr.slice('PARAM:'.length))
+              if (pIdx >= 0) sum.returnsParamIdx.add(pIdx)
+            } else {
+              sum.returnsFresh = { ...r.state, hops: [...r.state.hops] }
+            }
           }
         }
         checkLineSink(trimmed, ln, cur, opts)
@@ -1622,7 +1789,7 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
         const lhs = mAssign[1]
         const rhs = mAssign[2].trim()
         checkLineSink(rhs, ln, cur, opts)
-        const r = evaluateStructuredExpr(rhs, cur, 'php', fnSummaries, ln)
+        const r = evaluateStructuredExpr(rhs, cur, 'php', fnSummaries, ln, undefined, filePath)
         if (r.state?.tainted) {
           cur.set(lhs, {
             tainted: true,
@@ -1673,22 +1840,303 @@ function analyzeStructuredDataflow(filePath: string, content: string, lang: 'pyt
   runner(0, lines.length - 1, new Map(), { recordFindings: true })
   for (const fn of fnDefs) {
     runner(fn.startIdx, fn.endIdx, new Map(), { recordFindings: true })
+    const s = fnSummaries.get(fn.name)
+    if (s) {
+      exportedSummaries.set(fn.name, {
+        name: fn.name,
+        file: filePath,
+        params: fn.params,
+        returnsParamIdx: s.returnsParamIdx,
+        returnsFresh: s.returnsFresh,
+        sinksByParam: fnSinksByParam.get(fn.name) || []
+      })
+    }
   }
 
   return result
 }
 
 // ===========================================================================================================
+// 3. CROSS-FILE JS/TS & PHP PROJECT DATAFLOW (TP228-P1-06)
+// ===========================================================================================================
+
+export interface ProjectCrossFileResult {
+  findings: Map<string, DataflowFinding[]>
+  participants: number
+  rounds: number
+  exported_functions: number
+  skipped_reason: string | null
+}
+
+function normPosixPath(p: string): string {
+  const parts: string[] = []
+  for (const seg of p.replace(/\\/g, '/').split('/')) {
+    if (!seg || seg === '.') continue
+    if (seg === '..') {
+      if (parts.length > 0 && parts[parts.length - 1] !== '..') parts.pop()
+    } else parts.push(seg)
+  }
+  return parts.join('/')
+}
+
+function resolveJsRelativePath(fromPath: string, spec: string, knownPaths: Set<string>): string | null {
+  if (!spec.startsWith('./') && !spec.startsWith('../')) return null
+  const dir = normPosixPath(fromPath).split('/').slice(0, -1).join('/')
+  const joined = normPosixPath(dir ? `${dir}/${spec}` : spec)
+  const stem = joined.replace(/\.(?:js|jsx|mjs|cjs|ts|tsx)$/i, '')
+  const candidates = [
+    joined,
+    `${stem}.ts`,
+    `${stem}.tsx`,
+    `${stem}.js`,
+    `${stem}.jsx`,
+    `${stem}.mjs`,
+    `${stem}.cjs`,
+    `${joined}/index.ts`,
+    `${joined}/index.tsx`,
+    `${joined}/index.js`,
+    `${joined}/index.mjs`
+  ]
+  for (const c of candidates) {
+    if (knownPaths.has(c)) return c
+  }
+  return null
+}
+
+interface JsImportEdge {
+  target: string
+  /** local identifier -> exported function name (or '*' for namespace object) */
+  bindings: Array<{ local: string; exported: string }>
+}
+
+function parseJsRelativeImports(filePath: string, content: string, knownPaths: Set<string>): JsImportEdge[] {
+  const edges: JsImportEdge[] = []
+  const push = (spec: string, bindings: Array<{ local: string; exported: string }>) => {
+    const target = resolveJsRelativePath(filePath, spec.trim(), knownPaths)
+    if (target && target !== filePath && bindings.length > 0) edges.push({ target, bindings })
+  }
+
+  // ESM import clauses: `import { a, b as c } from './x'`, `import * as ns from './x'`, `import def from './x'`
+  const esmRe = /(?:^|[\r\n;])\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g
+  let m: RegExpExecArray | null
+  while ((m = esmRe.exec(content)) !== null) {
+    const clause = m[1].trim()
+    const spec = m[2]
+    const bindings: Array<{ local: string; exported: string }> = []
+    const braceM = /\{([^}]*)\}/.exec(clause)
+    if (braceM) {
+      for (const item of braceM[1].split(',')) {
+        const clean = item.replace(/^\s*type\s+/, '').trim()
+        if (!clean) continue
+        const parts = clean.split(/\s+as\s+/)
+        const imp = parts[0].trim()
+        const loc = (parts[1] || parts[0]).trim()
+        if (imp && loc) bindings.push({ local: loc, exported: imp })
+      }
+    }
+    const nsM = /\*\s+as\s+([A-Za-z_$][\w$]*)/.exec(clause)
+    if (nsM) bindings.push({ local: nsM[1], exported: '*' })
+    const defPart = clause.replace(/\{[^}]*\}/, '').replace(/\*\s+as\s+[A-Za-z_$][\w$]*/, '').replace(/,/g, '').trim()
+    if (/^[A-Za-z_$][\w$]*$/.test(defPart)) bindings.push({ local: defPart, exported: 'default' })
+    push(spec, bindings)
+  }
+
+  // CommonJS destructured require: `const { a, b: c } = require('./x')`
+  const cjsDestrRe = /(?:const|let|var)\s+\{([^}]*)\}\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)/g
+  while ((m = cjsDestrRe.exec(content)) !== null) {
+    const bindings: Array<{ local: string; exported: string }> = []
+    for (const item of m[1].split(',')) {
+      const clean = item.trim()
+      if (!clean) continue
+      const parts = clean.split(':')
+      const imp = parts[0].trim()
+      const loc = (parts[1] || parts[0]).trim()
+      if (imp && loc) bindings.push({ local: loc, exported: imp })
+    }
+    push(m[2], bindings)
+  }
+
+  // CommonJS namespace/default require: `const mod = require('./x')`
+  const cjsModRe = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)/g
+  while ((m = cjsModRe.exec(content)) !== null) {
+    push(m[2], [{ local: m[1], exported: '*' }, { local: m[1], exported: 'default' }])
+  }
+
+  return edges
+}
+
+export function analyzeJsTsProject(
+  files: Array<{ path: string; content: string }>,
+  options: { rounds?: number; maxParticipants?: number } = {}
+): ProjectCrossFileResult {
+  const js = files
+    .map((f) => ({ path: normPosixPath(f.path), content: f.content }))
+    .filter((f) => /\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(f.path) && !f.path.endsWith('.d.ts'))
+  const out: ProjectCrossFileResult = { findings: new Map(), participants: 0, rounds: 0, exported_functions: 0, skipped_reason: null }
+  if (js.length < 2) {
+    out.skipped_reason = 'FEWER_THAN_TWO_JS_TS_FILES'
+    return out
+  }
+  const knownPaths = new Set(js.map((f) => f.path))
+  const edgesByFile = new Map<string, JsImportEdge[]>()
+  const participantPaths = new Set<string>()
+  for (const f of js) {
+    const edges = parseJsRelativeImports(f.path, f.content, knownPaths)
+    if (edges.length > 0) {
+      edgesByFile.set(f.path, edges)
+      participantPaths.add(f.path)
+      for (const e of edges) participantPaths.add(e.target)
+    }
+  }
+  const participants = js.filter((f) => participantPaths.has(f.path)).slice(0, options.maxParticipants ?? 400)
+  out.participants = participants.length
+  if (participants.length < 2) {
+    out.skipped_reason = 'NO_RELATIVE_IMPORTS_RESOLVED'
+    return out
+  }
+
+  const rounds = options.rounds ?? 3
+  let exportedByFile = new Map<string, Map<string, JsFuncSummary>>()
+  let final = new Map<string, DataflowAnalysisResult>()
+  for (let r = 0; r < rounds; r++) {
+    const nextExported = new Map<string, Map<string, JsFuncSummary>>()
+    final = new Map()
+    for (const f of participants) {
+      const ext = new Map<string, JsFuncSummary>()
+      for (const edge of edgesByFile.get(f.path) || []) {
+        const targetMap = exportedByFile.get(edge.target)
+        if (!targetMap) continue
+        for (const b of edge.bindings) {
+          if (b.exported === '*') {
+            for (const [fnName, sum] of targetMap.entries()) {
+              ext.set(`${b.local}.${fnName}`, sum)
+              if (targetMap.size === 1) ext.set(b.local, sum)
+            }
+          } else {
+            const sum = targetMap.get(b.exported) || (b.exported === 'default' && targetMap.size === 1 ? [...targetMap.values()][0] : undefined)
+            if (sum) ext.set(b.local, sum)
+          }
+        }
+      }
+      const res = analyzeJsTsDataflow(f.path, f.content, ext)
+      final.set(f.path, res)
+      nextExported.set(f.path, res.exportedSummaries)
+    }
+    exportedByFile = nextExported
+    out.rounds = r + 1
+  }
+  let exportedCount = 0
+  for (const m of exportedByFile.values()) exportedCount += m.size
+  out.exported_functions = exportedCount
+  for (const [p, res] of final) {
+    const x = res.findings.filter((f) => f.source_to_sink_trace.includes('XFILE:'))
+    if (x.length) out.findings.set(p, x)
+  }
+  return out
+}
+
+function resolvePhpIncludePath(fromPath: string, spec: string, knownPaths: Set<string>): string | null {
+  const clean = spec.replace(/\\/g, '/').replace(/^\/+/, '')
+  const dir = normPosixPath(fromPath).split('/').slice(0, -1).join('/')
+  const cand1 = normPosixPath(dir ? `${dir}/${clean}` : clean)
+  if (knownPaths.has(cand1)) return cand1
+  const cand2 = normPosixPath(clean)
+  if (knownPaths.has(cand2)) return cand2
+  for (const k of knownPaths) if (k.endsWith(`/${cand2}`)) return k
+  return null
+}
+
+function parsePhpRelativeIncludes(filePath: string, content: string, knownPaths: Set<string>): string[] {
+  const targets = new Set<string>()
+  const incRe = /\b(?:require|require_once|include|include_once)\s*(?:\(\s*|\s+)(?:(?:__DIR__|dirname\s*\(\s*__FILE__\s*\))\s*\.\s*)?['"]([^'"]+)['"]\s*\)?/gi
+  let m: RegExpExecArray | null
+  while ((m = incRe.exec(content)) !== null) {
+    const resolved = resolvePhpIncludePath(filePath, m[1], knownPaths)
+    if (resolved && resolved !== filePath) targets.add(resolved)
+  }
+  return [...targets]
+}
+
+export function analyzePhpProject(
+  files: Array<{ path: string; content: string }>,
+  options: { rounds?: number; maxParticipants?: number } = {}
+): ProjectCrossFileResult {
+  const php = files
+    .map((f) => ({ path: normPosixPath(f.path), content: f.content }))
+    .filter((f) => /\.php$/i.test(f.path))
+  const out: ProjectCrossFileResult = { findings: new Map(), participants: 0, rounds: 0, exported_functions: 0, skipped_reason: null }
+  if (php.length < 2) {
+    out.skipped_reason = 'FEWER_THAN_TWO_PHP_FILES'
+    return out
+  }
+  const knownPaths = new Set(php.map((f) => f.path))
+  const includesByFile = new Map<string, string[]>()
+  const participantPaths = new Set<string>()
+  for (const f of php) {
+    const incs = parsePhpRelativeIncludes(f.path, f.content, knownPaths)
+    if (incs.length > 0) {
+      includesByFile.set(f.path, incs)
+      participantPaths.add(f.path)
+      for (const inc of incs) participantPaths.add(inc)
+    }
+  }
+  const participants = php.filter((f) => participantPaths.has(f.path)).slice(0, options.maxParticipants ?? 400)
+  out.participants = participants.length
+  if (participants.length < 2) {
+    out.skipped_reason = 'NO_PHP_INCLUDES_RESOLVED'
+    return out
+  }
+
+  const rounds = options.rounds ?? 3
+  let exportedByFile = new Map<string, Map<string, PhpFuncSummary>>()
+  let final = new Map<string, DataflowAnalysisResult>()
+  for (let r = 0; r < rounds; r++) {
+    const nextExported = new Map<string, Map<string, PhpFuncSummary>>()
+    final = new Map()
+    for (const f of participants) {
+      const ext = new Map<string, PhpFuncSummary>()
+      for (const inc of includesByFile.get(f.path) || []) {
+        const targetMap = exportedByFile.get(inc)
+        if (!targetMap) continue
+        for (const [fnName, sum] of targetMap.entries()) {
+          if (!ext.has(fnName)) ext.set(fnName, sum)
+        }
+      }
+      const res = analyzeStructuredDataflow(f.path, f.content, 'php', ext)
+      final.set(f.path, res)
+      nextExported.set(f.path, res.exportedSummaries)
+    }
+    exportedByFile = nextExported
+    out.rounds = r + 1
+  }
+  let exportedCount = 0
+  for (const m of exportedByFile.values()) exportedCount += m.size
+  out.exported_functions = exportedCount
+  for (const [p, res] of final) {
+    const x = res.findings.filter((f) => f.source_to_sink_trace.includes('XFILE:'))
+    if (x.length) out.findings.set(p, x)
+  }
+  return out
+}
+
+// ===========================================================================================================
 // PUBLIC ENTRYPOINT
 // ===========================================================================================================
 
-export function analyzeDataflow(filePath: string, content: string, projectCtx: { properties?: Record<string, string>; index?: JavaProjectIndex } = {}): DataflowAnalysisResult {
+export function analyzeDataflow(
+  filePath: string,
+  content: string,
+  projectCtx: { properties?: Record<string, string>; index?: JavaProjectIndex; jspFiles?: Map<string, string> } = {}
+): DataflowAnalysisResult {
   const lp = filePath.toLowerCase()
   if (/\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(lp) && !lp.endsWith('.d.ts')) {
     return analyzeJsTsDataflow(filePath, content)
   }
   if (/\.py$/i.test(lp) || lp.includes('.py#')) {
     return analyzePythonDataflow(filePath, content)
+  }
+  if (/\.(jsp|jspx|jspf)$/i.test(lp)) {
+    return analyzeJspDataflow(filePath, content, projectCtx)
   }
   if (/\.java$/i.test(lp)) {
     return analyzeJavaDataflow(filePath, content, projectCtx)

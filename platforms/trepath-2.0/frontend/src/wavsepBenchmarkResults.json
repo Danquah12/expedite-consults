@@ -1,0 +1,133 @@
+{
+  "schema": "XTRIKE-WAVSEP-JSP-BENCHMARK-v1",
+  "status": "MEASURED_DEV_TUNED_HELDOUT_UNSEEN",
+  "note": "Ground truth = benchmark authors' directory scheme (Detection-Evaluation = vulnerable, FalsePositives = safe). Detection = a finding with the category CWE on the page. Development failures were inspected; held-out cases were never inspected one by one.",
+  "benchmark": {
+    "repo": "sectooladdict/wavsep",
+    "commit_sha": "679a8fbbfc2c3ea928fb7295f8f749873f10e3bf",
+    "tarball_sha256": "77630db54930758cbdfb89e2d336a2f6f4247af1866124ccf96327513e64612a",
+    "cases_evaluated": 1099,
+    "jsp_pages_total": 1985,
+    "out_of_scope": {
+      "outside-active-tree": 526,
+      "out-of-scope:DOM-XSS/other": 5,
+      "helper-or-index-page": 77,
+      "out-of-scope:Obsolete-Files/other": 87,
+      "out-of-scope:RFI/other": 155,
+      "out-of-scope:Unvalidated-Redirect/client-side-js": 36
+    }
+  },
+  "development": {
+    "tp": 520,
+    "tn": 10,
+    "fp": 6,
+    "fn": 0,
+    "recall": 1,
+    "precision": 0.9886,
+    "specificity": 0.625
+  },
+  "held_out": {
+    "tp": 545,
+    "tn": 10,
+    "fp": 8,
+    "fn": 0,
+    "recall": 1,
+    "precision": 0.9855,
+    "specificity": 0.5556
+  },
+  "all": {
+    "tp": 1065,
+    "tn": 20,
+    "fp": 14,
+    "fn": 0,
+    "recall": 1,
+    "precision": 0.987,
+    "specificity": 0.5882
+  },
+  "by_category": {
+    "LFI": {
+      "cwe": "CWE-22",
+      "development": {
+        "tp": 398,
+        "tn": 0,
+        "fp": 3,
+        "fn": 0,
+        "recall": 1,
+        "precision": 0.9925,
+        "specificity": 0
+      },
+      "held_out": {
+        "tp": 418,
+        "tn": 2,
+        "fp": 3,
+        "fn": 0,
+        "recall": 1,
+        "precision": 0.9929,
+        "specificity": 0.4
+      }
+    },
+    "Reflected-XSS": {
+      "cwe": "CWE-79",
+      "development": {
+        "tp": 41,
+        "tn": 0,
+        "fp": 2,
+        "fn": 0,
+        "recall": 1,
+        "precision": 0.9535,
+        "specificity": 0
+      },
+      "held_out": {
+        "tp": 46,
+        "tn": 1,
+        "fp": 4,
+        "fn": 0,
+        "recall": 1,
+        "precision": 0.92,
+        "specificity": 0.2
+      }
+    },
+    "SQL-Injection": {
+      "cwe": "CWE-89",
+      "development": {
+        "tp": 67,
+        "tn": 8,
+        "fp": 0,
+        "fn": 0,
+        "recall": 1,
+        "precision": 1,
+        "specificity": 1
+      },
+      "held_out": {
+        "tp": 65,
+        "tn": 2,
+        "fp": 0,
+        "fn": 0,
+        "recall": 1,
+        "precision": 1,
+        "specificity": 1
+      }
+    },
+    "Unvalidated-Redirect": {
+      "cwe": "CWE-601",
+      "development": {
+        "tp": 14,
+        "tn": 2,
+        "fp": 1,
+        "fn": 0,
+        "recall": 1,
+        "precision": 0.9333,
+        "specificity": 0.6667
+      },
+      "held_out": {
+        "tp": 16,
+        "tn": 5,
+        "fp": 1,
+        "fn": 0,
+        "recall": 1,
+        "precision": 0.9412,
+        "specificity": 0.8333
+      }
+    }
+  }
+}

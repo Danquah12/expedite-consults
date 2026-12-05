@@ -2,6 +2,8 @@ import { TREPATH_BUILD_MANIFEST } from './buildManifest.js'
 import externalBenchmark from './externalBenchmarkResults.json' with { type: 'json' }
 import javaBaseline from './javaBaselineResults.json' with { type: 'json' }
 import javaBenchmark from './javaBenchmarkResults.json' with { type: 'json' }
+import wavsepJspBenchmark from './wavsepBenchmarkResults.json' with { type: 'json' }
+import realWorldJavaEval from './realWorldJavaEval.json' with { type: 'json' }
 
 /**
  * TrePath — Independent Benchmark Ground Truth Specification
@@ -136,5 +138,7 @@ export const BENCHMARK_GROUND_TRUTH = {
   rtex_remediation_targets: ['GT-TP-002', 'GT-TP-004', 'GT-TP-005'],
   external_sast_benchmark: externalBenchmark,
   external_sast_benchmark_java_baseline: javaBaseline,
-  external_sast_benchmark_java: javaBenchmark
+  external_sast_benchmark_java: javaBenchmark,
+  external_sast_benchmark_wavsep_jsp: wavsepJspBenchmark,
+  real_world_java_evaluation: realWorldJavaEval
 } as const

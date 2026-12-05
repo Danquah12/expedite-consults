@@ -2664,9 +2664,14 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           const acq = xr.acquisition_and_inventory || {}
           const tel = acq.execution_telemetry
           const cf = acq.cross_file_analysis || {}
+          const cfJs = acq.cross_file_js_ts
+          const cfPhp = acq.cross_file_php
           const sc = acq.supply_chain
           const jp = acq.java_project_analysis
           const osvLabel = sc ? (sc.osv ? (sc.osv.ok ? 'osv=ok' : 'osv=FAILED') : 'osv=off') : ''
+          const xfileParts = [`py ${cf.participants ?? 0}/${cf.findings_count ?? 0}`]
+          if (cfJs && (cfJs.participants > 0 || cfJs.findings_count > 0)) xfileParts.push(`js ${cfJs.participants}/${cfJs.findings_count}`)
+          if (cfPhp && (cfPhp.participants > 0 || cfPhp.findings_count > 0)) xfileParts.push(`php ${cfPhp.participants}/${cfPhp.findings_count}`)
           return [
             String(xr.original_url || ''),
             `${acq.scan_mode || 'rapid'} | ${acq.stop_reason || 'N/A'} | ${xr.sast_sca_execution_state || xr.lifecycle_status || 'N/A'}`,
@@ -2674,7 +2679,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
             tel
               ? `acq ${tel.acquisition_total_ms}ms / analysis ${tel.analysis_ms}ms | ${tel.bytes_analyzed}B analyzed of ${tel.bytes_walked_uncompressed}B walked | rss ${tel.peak_rss_mb}MB`
               : 'legacy record (no telemetry)',
-            `py-xfile ${cf.participants ?? 0} part/${cf.findings_count ?? 0} find | ${sc ? `SBOM ${sc.components_count} comp/${sc.advisories_count} adv ${osvLabel}` : 'no lockfile'} | ${jp ? `java ${jp.files_reanalyzed}/${jp.java_files} reanalyzed, ${jp.property_keys} prop keys` : 'no java pass'}`
+            `xfile ${xfileParts.join(', ')} | ${sc ? `SBOM ${sc.components_count} comp/${sc.advisories_count} adv ${osvLabel}` : 'no lockfile'} | ${jp ? `java ${jp.files_reanalyzed}/${jp.java_files} reanalyzed, ${jp.property_keys} prop keys` : 'no java pass'}`
           ]
         })
       })
@@ -2900,9 +2905,21 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       if (jb && jb.held_out) {
         elements.push({
           type: 'BODY',
-          text: `2.9B-Java Independent Java benchmark (${jb.benchmark.repo} @ ${String(jb.benchmark.commit_sha).slice(0, 12)}, ${jb.benchmark.cases_evaluated} cases, ${jb.benchmark.expected_results}): BEFORE the TP228 Java taint analyzer the engine scored recall ${jbBase?.all?.recall ?? 'N/A'} / precision ${jbBase?.all?.precision ?? 'N/A'} / specificity ${jbBase?.all?.specificity ?? 'N/A'}. WITH the analyzer: development split TP/TN/FP/FN = ${jb.development.tp}/${jb.development.tn}/${jb.development.fp}/${jb.development.fn} (recall ${jb.development.recall}, precision ${jb.development.precision}); held-out split = ${jb.held_out.tp}/${jb.held_out.tn}/${jb.held_out.fp}/${jb.held_out.fn} (recall ${jb.held_out.recall}, precision ${jb.held_out.precision}, specificity ${jb.held_out.specificity}). Held-out cases were never inspected individually. Caution: this benchmark is synthetic and uses idioms (constant-folded branches, list/map index selection, helper classes, .properties-driven algorithms) that a precise abstract interpreter resolves; results on real-world Java will be lower and have not been measured. Not covered: reflection and framework wiring beyond annotated Spring parameters, dynamic dispatch not resolvable from the project's own classes, and categories outside the 11 benchmark families.`
+          text: `2.9B-Java Independent Java benchmark (${jb.benchmark.repo} @ ${String(jb.benchmark.commit_sha).slice(0, 12)}, ${jb.benchmark.cases_evaluated} cases, ${jb.benchmark.expected_results}): BEFORE the TP228 Java taint analyzer the engine scored recall ${jbBase?.all?.recall ?? 'N/A'} / precision ${jbBase?.all?.precision ?? 'N/A'} / specificity ${jbBase?.all?.specificity ?? 'N/A'}. WITH the analyzer: development split TP/TN/FP/FN = ${jb.development.tp}/${jb.development.tn}/${jb.development.fp}/${jb.development.fn} (recall ${jb.development.recall}, precision ${jb.development.precision}); held-out split = ${jb.held_out.tp}/${jb.held_out.tn}/${jb.held_out.fp}/${jb.held_out.fn} (recall ${jb.held_out.recall}, precision ${jb.held_out.precision}, specificity ${jb.held_out.specificity}). Held-out cases were never inspected individually. Caution: this benchmark is synthetic and uses idioms (constant-folded branches, list/map index selection, helper classes, .properties-driven algorithms) that a precise abstract interpreter resolves; real-world Java recall/precision is not ground-truth labelled (see reference repo check below). Not covered: reflection and framework wiring beyond annotated Spring parameters, dynamic dispatch not resolvable from the project's own classes, and categories outside the 11 benchmark families.`
         })
-      }    }
+      }
+      const jspBench: any = (capSummaryNow as any).external_benchmark_wavsep_jsp
+      const rwJava: any = (capSummaryNow as any).real_world_java_evaluation
+      if (jspBench && jspBench.held_out) {
+        const rwSummary = Array.isArray(rwJava?.repositories)
+          ? rwJava.repositories.map((r: any) => `${r.repo} (${r.java_files_analyzed} java, ${r.total_findings} findings)`).join('; ')
+          : 'not evaluated'
+        elements.push({
+          type: 'BODY',
+          text: `2.9B-JSP Independent WAVSEP JSP benchmark (${jspBench.benchmark.repo} @ ${String(jspBench.benchmark.commit_sha).slice(0, 12)}, ${jspBench.benchmark.cases_evaluated} Case*.jsp pages across LFI, SQLi, RXSS & Open Redirect; helper/index & RFI/DOM-XSS/Obsolete/client-JS excluded transparently): development split TP/TN/FP/FN = ${jspBench.development.tp}/${jspBench.development.tn}/${jspBench.development.fp}/${jspBench.development.fn} (recall ${jspBench.development.recall}, precision ${jspBench.development.precision}, specificity ${jspBench.development.specificity}); held-out split = ${jspBench.held_out.tp}/${jspBench.held_out.tn}/${jspBench.held_out.fp}/${jspBench.held_out.fn} (recall ${jspBench.held_out.recall}, precision ${jspBench.held_out.precision}, specificity ${jspBench.held_out.specificity}). Partial attribute/CRLF encoders and whitelist boolean flags remain flagged (honest specificity trade-off; held-out unseen). Real-world Java reference check (unlabelled per line, not precision/recall ground truth): ${rwSummary}.`
+        })
+      }
+    }
   }
 
   // SECTION 3A: CONSOLIDATED SECURITY FINDINGS

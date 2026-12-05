@@ -59,7 +59,8 @@ export async function POST(request: Request) {
     deep_mode: scanMode !== 'rapid',
     persistJobs: true,
     maxTargets: typeof body?.maxTargets === 'number' ? body.maxTargets : 40,
-    maxAnalyzed: typeof body?.maxAnalyzed === 'number' ? body.maxAnalyzed : 30
+    maxAnalyzed: typeof body?.maxAnalyzed === 'number' ? body.maxAnalyzed : 30,
+    eligibleBudget: typeof body?.eligible_budget === 'number' && body.eligible_budget > 0 ? Math.floor(body.eligible_budget) : undefined
   })
 
   return Response.json(
