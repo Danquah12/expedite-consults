@@ -677,9 +677,17 @@ export default function ScanProgress({
           >
             {SEVEN_DEEP_PHASES.map((phase, idx) => {
               const prevThreshold = idx === 0 ? 0 : SEVEN_DEEP_PHASES[idx - 1].threshold;
-              const phaseDone = overallPct >= phase.threshold || isCompleted;
+              const ledgerForPhase = telemetryData?.executionLedger;
+              const nothingAnalyzed =
+                isCompleted &&
+                ledgerForPhase?.completionGatePassed === false &&
+                (ledgerForPhase?.filesAcquired ?? 0) === 0 &&
+                !ledgerForPhase?.dastExecuted;
+              const phaseSkipped = nothingAnalyzed && idx > 0;
+              const phaseFailed = nothingAnalyzed && idx === 0;
+              const phaseDone = !nothingAnalyzed && (overallPct >= phase.threshold || isCompleted);
               const phaseActive =
-                !phaseDone && overallPct >= prevThreshold && overallPct < phase.threshold;
+                !isCompleted && !phaseDone && overallPct >= prevThreshold && overallPct < phase.threshold;
 
               return (
                 <div
@@ -687,13 +695,17 @@ export default function ScanProgress({
                   style={{
                     padding: "8px 10px",
                     borderRadius: 8,
-                    background: phaseActive
+                    background: phaseFailed
+                      ? "rgba(226, 133, 59, 0.12)"
+                      : phaseActive
                       ? "#f4e5dc"
                       : phaseDone
                         ? "rgba(70, 163, 110, 0.08)"
                         : "var(--surface)",
                     border: `1px solid ${
-                      phaseActive
+                      phaseFailed
+                        ? "#e2853b"
+                        : phaseActive
                         ? "#8b4528"
                         : phaseDone
                           ? "rgba(70, 163, 110, 0.35)"
@@ -708,11 +720,21 @@ export default function ScanProgress({
                       justifyContent: "space-between",
                       fontSize: 10.5,
                       fontWeight: 800,
-                      color: phaseDone ? "#2d6a4f" : phaseActive ? "#8b4528" : "var(--muted)",
+                      color: phaseFailed ? "#9a4a12" : phaseDone ? "#2d6a4f" : phaseActive ? "#8b4528" : "var(--muted)",
                     }}
                   >
                     <span>PHASE {phase.id}</span>
-                    <span>{phaseDone ? "✓ DONE" : phaseActive ? "ACTIVE" : "QUEUED"}</span>
+                    <span>
+                      {phaseFailed
+                        ? "✕ FAILED"
+                        : phaseSkipped
+                        ? "SKIPPED"
+                        : phaseDone
+                        ? "✓ DONE"
+                        : phaseActive
+                        ? "ACTIVE"
+                        : "QUEUED"}
+                    </span>
                   </div>
                   <div
                     style={{
@@ -953,8 +975,13 @@ export default function ScanProgress({
               color: "#8b4528",
               label: "Running AST, interprocedural taint & correlation analysis...",
             };
-            const enginePct = isCompleted ? 100 : Math.max(0, Math.min(99, Math.round(overallPct)));
-            const isEngineDone = isCompleted;
+            const ledgerForEngine = telemetryData?.executionLedger;
+            const engineNotRun =
+              isCompleted &&
+              ledgerForEngine?.completionGatePassed === false &&
+              (ledgerForEngine?.filesAcquired ?? 0) === 0;
+            const enginePct = engineNotRun ? 0 : isCompleted ? 100 : Math.max(0, Math.min(99, Math.round(overallPct)));
+            const isEngineDone = isCompleted && !engineNotRun;
 
             return (
               <div
@@ -993,8 +1020,10 @@ export default function ScanProgress({
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {isEngineDone
-                        ? "Pass 1–3 AST + 4-DB Correlation Verified"
+                      {engineNotRun
+                        ? "NOT RUN — 0 source files acquired"
+                        : isEngineDone
+                        ? `Completed · ${ledgerForEngine?.filesAnalyzed ?? filesScanned} file(s) analyzed`
                         : cfg.label}
                     </span>
                   </div>

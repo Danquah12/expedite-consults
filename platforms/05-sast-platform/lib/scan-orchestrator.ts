@@ -1099,6 +1099,17 @@ export async function runScanAssessmentPipeline(
     scopeAuthorized: true,
   });
 
+  // Surface an explicit, actionable reason when the repository itself could not be found
+  const repoNotFound =
+    filesAcquired === 0 &&
+    manifestEntries.some((e) => e.status === "FETCH_FAILED" && /HTTP 404/.test(e.error || ""));
+  if (repoNotFound && !gateEval.completionGatePassed) {
+    gateEval.completionGateFailures = [
+      `REPOSITORY_NOT_FOUND: ${repoUrl} returned HTTP 404 (repository does not exist, was moved without a redirect, is private, or the branch is wrong). Verify the owner/name and branch.`,
+      ...gateEval.completionGateFailures,
+    ];
+  }
+
   const astAndDataflowMs =
     (scanOutput.telemetryMetrics?.astAndRuleMs || 1) +
     (scanOutput.telemetryMetrics?.interprocMs || 0);

@@ -751,6 +751,25 @@ export async function acquireGitHubRepositoryFull(params: {
       effectiveRepo = canonRepo;
       logs.push(`[GIT-REDIR] Canonicalized repository ${owner}/${repo} -> ${effectiveOwner}/${effectiveRepo}`);
     }
+  } else if (!metaRes.ok) {
+    // REST API unavailable (rate limit / 404 on moved repo): follow github.com web redirect for transferred/renamed repos
+    try {
+      counters.http++;
+      const webRes = await fetch(`https://github.com/${owner}/${repo}`, {
+        method: "HEAD",
+        redirect: "follow",
+        headers: { "User-Agent": "Xtrike-Enterprise-SAST" },
+        signal: AbortSignal.timeout(7000),
+      });
+      const finalPath = new URL(webRes.url).pathname.split("/").filter(Boolean);
+      if (webRes.ok && finalPath.length >= 2 && (finalPath[0] !== owner || finalPath[1] !== repo)) {
+        effectiveOwner = finalPath[0];
+        effectiveRepo = finalPath[1].replace(/\.git$/, "");
+        logs.push(`[GIT-REDIR] Followed github.com redirect ${owner}/${repo} -> ${effectiveOwner}/${effectiveRepo}`);
+      }
+    } catch {
+      // keep original owner/repo
+    }
   }
 
   const smartHead =
