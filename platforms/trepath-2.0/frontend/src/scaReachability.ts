@@ -10,10 +10,10 @@
 import { componentRef, type AdvisoryMatch } from './supplyChain.js'
 
 export type ScaReachabilityStatus =
-  | 'REACHABLE_SYMBOL_CALL'
-  | 'IMPORTED_PACKAGE_ONLY'
-  | 'UNREACHABLE_IN_SCANNED_FILES'
-  | 'NOT_APPLICABLE_DEV_DEPENDENCY'
+  | 'DIRECT_CALL_OBSERVED'
+  | 'DIRECT_IMPORT_OBSERVED'
+  | 'REACHABILITY_UNDETERMINED'
+  | 'DEV_BUILD_TOOL_EXPOSURE'
 
 export interface ScaCallSite {
   file_path: string
@@ -194,10 +194,10 @@ export function analyzeScaReachability(
     const key = scaMatchKey(m)
     if (m.component.dev) {
       out.set(key, {
-        status: 'NOT_APPLICABLE_DEV_DEPENDENCY',
+        status: 'DEV_BUILD_TOOL_EXPOSURE',
         call_sites: [],
         import_sites: [],
-        note: `Component ${m.component.name}@${m.component.version} is marked dev-only in lockfile.`
+        note: `Dev/build dependency (${m.component.name}@${m.component.version}) in lockfile; applicable to CI/CD pipelines, build steps, and developer workstations.`
       })
       continue
     }
@@ -261,24 +261,24 @@ export function analyzeScaReachability(
 
     if (callSites.length > 0) {
       out.set(key, {
-        status: 'REACHABLE_SYMBOL_CALL',
+        status: 'DIRECT_CALL_OBSERVED',
         call_sites: callSites.slice(0, 15),
         import_sites: importSites.slice(0, 15),
-        note: `Confirmed ${callSites.length} call site(s) invoking vulnerable API(s) of ${m.component.name} in scanned non-test source files.`
+        note: `Confirmed ${callSites.length} direct call site(s) invoking vulnerable API(s) of ${m.component.name} in scanned non-test source files.`
       })
     } else if (importSites.length > 0) {
       out.set(key, {
-        status: 'IMPORTED_PACKAGE_ONLY',
+        status: 'DIRECT_IMPORT_OBSERVED',
         call_sites: [],
         import_sites: importSites.slice(0, 15),
-        note: `Package ${m.component.name} is imported in ${importSites.length} location(s), but no curated vulnerable symbol call was matched statically.`
+        note: `Package ${m.component.name} is directly imported in ${importSites.length} location(s); indirect/framework/transitive call paths remain unverified.`
       })
     } else {
       out.set(key, {
-        status: 'UNREACHABLE_IN_SCANNED_FILES',
+        status: 'REACHABILITY_UNDETERMINED',
         call_sites: [],
         import_sites: [],
-        note: `No direct imports or curated symbol calls found in scanned non-test source files (transitive or dynamic invocations remain unverified).`
+        note: `No direct imports or curated symbol calls matched in scanned non-test source files; transitive/dynamic/framework invocation was NOT resolved.`
       })
     }
   }

@@ -26,6 +26,7 @@ import {
 } from './diagnosticEvents.js'
 import {
   CANONICAL_FINDING_SCHEMA,
+  VALID_ADVISORY_ID_RE,
   canonicalizeFinding,
   summarizeCanonicalInventory,
   reconcileInventory,
@@ -34,6 +35,7 @@ import {
 } from './canonicalFindings.js'
 import {
   detectDuplicateOrMisclassifiedFindings,
+  validateBenchmarkStatsConsistency,
   validateCausalAttackPaths
 } from './activeAssuranceHelpers.js'
 
@@ -1000,7 +1002,12 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     const aHost = String(aObj?.hostname || primaryHost).toLowerCase()
     const normPorts = normalizeAssetOpenPorts(aObj?.open_ports)
     for (const p of normPorts) {
-      const sch = p.service === 'https' || p.port === 443 ? 'https' : p.service === 'http' || p.port === 80 ? 'http' : p.service
+      const sch =
+        p.service === 'https' || p.port === 443 || p.port === 8443
+          ? 'https'
+          : p.service === 'http' || p.service === 'http-hardened' || p.port === 80 || p.port === 8080 || p.port === 8081
+          ? 'http'
+          : p.service
       serviceInventoryRows.push({
         assetKey: aKey,
         hostname: aHost,
@@ -1128,6 +1135,69 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         Boolean(rx?.after_artifact_sha256) &&
         String(rx.before_artifact_sha256) !== String(rx.after_artifact_sha256))
   )
+  const validRetestKeys = retestExecutions.every((rx: any) => {
+    const k = String(rx?.retest_exec_key || rx?.retest_id || '').trim()
+    return Boolean(k) && !/undefined/i.test(k)
+  })
+  const closedFindingKeySet = new Set(
+    retestExecutions
+      .filter((rx: any) => {
+        const ps = String(rx?.proof_state || rx?.status || '').toUpperCase()
+        return ps === 'REMEDIATION_VERIFIED' || ps === 'RETEST_VERIFIED_CLOSED' || ps === 'EXECUTED_REMEDIATION_VERIFIED'
+      })
+      .map((rx: any) => String(rx?.finding_key || '').toUpperCase())
+      .filter(Boolean)
+  )
+  const openCanonicalFindings = consolidatedSec.filter((cf: any) => {
+    const fk = String(cf?.finding_key || '').toUpperCase()
+    if (closedFindingKeySet.has(fk)) return false
+    const supp: string[] = Array.isArray(cf?.supporting_finding_keys)
+      ? cf.supporting_finding_keys.map((s: any) => String(s || '').toUpperCase())
+      : []
+    return !supp.some((s) => closedFindingKeySet.has(s))
+  })
+  const t1ConsistentWithOpen =
+    t1Risk10 === null || openCanonicalFindings.length === 0 || t1Risk10 > 0
+
+  const hasRawProcessLogs = Array.isArray(rawScannerProcessLogs) && rawScannerProcessLogs.length > 0
+  const rawLogsMissingFields: string[] = []
+  let zapStartupOnlyLog = false
+  if (hasRawProcessLogs) {
+    for (const rl of rawScannerProcessLogs as any[]) {
+      const eng = String(rl?.engine || 'Unknown')
+      const art = String(rl?.artifact_id || '').trim()
+      const sha = String(rl?.sha256 || '').trim()
+      const cmd = String(rl?.command || '').trim()
+      const st = String(rl?.started_at || '').trim()
+      const ct = String(rl?.completed_at || '').trim()
+      if (!art || /undefined/i.test(art) || !/^[0-9a-f]{64}$/i.test(sha) || !cmd || !st || !ct) {
+        rawLogsMissingFields.push(eng)
+      }
+      if (
+        /OWASP ZAP/i.test(eng) &&
+        /Found Java version/i.test(String(rl?.stdout_excerpt || '')) &&
+        !/parsed_alerts=/i.test(String(rl?.stdout_excerpt || '')) &&
+        !/<alertitem>/i.test(String(rl?.stdout_excerpt || ''))
+      ) {
+        zapStartupOnlyLog = true
+      }
+    }
+  }
+  const rawLogsComplete = rawLogsMissingFields.length === 0
+
+  const hasBenchmarkMetrics = Boolean(
+    benchmarkAccuracy && (typeof benchmarkAccuracy.precision === 'number' || typeof benchmarkAccuracy.true_positives_detected === 'number')
+  )
+  const benchmarkValidation = hasBenchmarkMetrics
+    ? validateBenchmarkStatsConsistency(benchmarkAccuracy)
+    : { ok: true, errors: [] as string[] }
+
+  const unsupportedSastCorrClaim = consolidatedSec.some(
+    (cf: any) =>
+      /correlated with xtrike sast/i.test(String(cf?.description || '')) &&
+      (!Array.isArray(cf?.correlated_sast_findings) || cf.correlated_sast_findings.length === 0)
+  )
+
   const correlatedSastCount = consolidatedSec.reduce(
     (acc: number, cf: any) => acc + (Array.isArray(cf?.correlated_sast_findings) ? cf.correlated_sast_findings.length : 0),
     0
@@ -1149,17 +1219,32 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
   const explDimRec = riskDimensions.find((d: any) => d.dimension === 'Confirmed Exploitability') as any
   const impactDimRec = riskDimensions.find((d: any) => d.dimension === 'Verified Technical Impact') as any
+  const activeLedgerExecuted = sevenCov.active_executed > 0
+  const activeDimsEvaluatedOk =
+    !activeLedgerExecuted ||
+    (explDimRec &&
+      !['NOT_TESTED', 'UNKNOWN'].includes(String(explDimRec.state || '').toUpperCase()) &&
+      impactDimRec &&
+      !['NOT_TESTED', 'UNKNOWN'].includes(String(impactDimRec.state || '').toUpperCase()))
   const noFakeExploitScore =
     proofCounts.ADMIN + proofCounts.IMPACT + proofCounts.REPRO > 0 ||
     ((explDimRec?.score === null || Number(explDimRec?.score || 0) === 0) &&
       (impactDimRec?.score === null || Number(impactDimRec?.score || 0) === 0))
+  const noExploitDroppedFromAllDims =
+    proofCounts.ADMIN + proofCounts.IMPACT + proofCounts.REPRO === 0 ||
+    Number(explDimRec?.score || 0) > 0 ||
+    Number(impactDimRec?.score || 0) > 0 ||
+    (Array.isArray(riskProfile?.per_finding_contributions) &&
+      riskProfile.per_finding_contributions.some((c: any) => Number(c?.weight_points || 0) > 0))
   const riskDimCheckOk =
     !isInvalidOrEmptyAssessment &&
     rawTechSum !== null &&
     maxTechSum !== null &&
     risk100 !== null &&
     Math.abs(Math.round((rawTechSum / maxTechSum) * 1000) / 10 - risk100) <= 0.1 &&
-    noFakeExploitScore
+    noFakeExploitScore &&
+    activeDimsEvaluatedOk &&
+    noExploitDroppedFromAllDims
 
   const noFakeExecutedWhenOffline =
     !isLimitedPassive ||
@@ -1328,9 +1413,11 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       gate_id: 'RETEST-008',
       gate_group: '5_REMEDIATION_VERIFICATION',
       domain: 'RTEX Remediation Closure Gate',
-      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : allRetestArtifactsDistinct ? 'PASS' : 'FAIL',
+      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : allRetestArtifactsDistinct && validRetestKeys ? 'PASS' : 'FAIL',
       detail: isInvalidOrEmptyAssessment
         ? 'NOT_EXERCISED: 0 assessments completed for remediation retesting.'
+        : !validRetestKeys
+        ? 'FAIL: One or more RTEX retest records are missing valid non-empty retest identifiers (undefined).'
         : allRetestArtifactsDistinct
         ? `${retestExecutions.length} executed RTEX retest(s) with distinct before/after SHA-256 artifacts. 0 findings marked CLOSED without a retest artifact.`
         : 'FAIL: One or more REMEDIATION_VERIFIED RTEX records lack distinct before/after artifact SHA-256 digests.',
@@ -1373,9 +1460,18 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       gate_id: 'EVIDENCE-012',
       gate_group: '1_REPORT_INTEGRITY',
       domain: 'Raw Evidence Existence & Linkage',
-      status: consolidatedSec.length === 0 ? 'NOT_APPLICABLE' : allFindingsHaveEvidence ? 'PASS' : 'FAIL',
+      status:
+        !rawLogsComplete
+          ? 'FAIL'
+          : consolidatedSec.length === 0
+          ? 'NOT_APPLICABLE'
+          : allFindingsHaveEvidence
+          ? 'PASS'
+          : 'FAIL',
       detail:
-        consolidatedSec.length === 0
+        !rawLogsComplete
+          ? `FAIL: Raw execution logs missing mandatory artifact_id, 64-hex sha256, command, or timestamps for: ${rawLogsMissingFields.join(', ')}.`
+          : consolidatedSec.length === 0
           ? `NOT_APPLICABLE: 0 consolidated security findings present (${verifiedObservationsCount} raw HTTP/TLS observations verified).`
           : `${consolidatedSec.length}/${consolidatedSec.length} security finding(s) linked to SHA-256 raw captured response transcript.`,
       blocking: true
@@ -1524,9 +1620,20 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       gate_id: 'EXEC-026',
       gate_group: '2_SCANNER_EXECUTION',
       domain: 'Active Isolated Scanner Operation Verification',
-      status: isInvalidOrEmptyAssessment || executedEngineCount === 0 ? 'FAIL' : isLimitedPassive ? 'LIMITED_PASS' : sevenCov.active_executed >= 5 ? 'PASS' : 'LIMITED_PASS',
+      status:
+        isInvalidOrEmptyAssessment || executedEngineCount === 0 || !rawLogsComplete || zapStartupOnlyLog
+          ? 'FAIL'
+          : isLimitedPassive
+          ? 'LIMITED_PASS'
+          : sevenCov.active_executed >= 5
+          ? 'PASS'
+          : 'LIMITED_PASS',
       detail: isInvalidOrEmptyAssessment
         ? 'FAIL: 0 active or passive scanners operated.'
+        : !rawLogsComplete
+        ? `FAIL: Missing raw process artifact ID / SHA-256 / command / timestamps on: ${rawLogsMissingFields.join(', ')}.`
+        : zapStartupOnlyLog
+        ? 'FAIL: OWASP ZAP log reflects JVM startup only without parsed scan alert evidence.'
         : isLimitedPassive
         ? 'Limited non-intrusive mode only (0/5 active scanners operated); authorized active benchmark available at POST /api/benchmark/lab-run.'
         : sevenCov.active_executed >= 5
@@ -1539,16 +1646,20 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       gate_group: '3_DETECTION_ACCURACY',
       domain: 'Ground-Truth Detection Accuracy & Reproducibility',
       status:
-        benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number'
+        hasBenchmarkMetrics && !benchmarkValidation.ok
+          ? 'FAIL'
+          : benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number'
           ? benchmarkAccuracy.precision >= 0.9 && benchmarkAccuracy.recall >= 0.9
             ? 'PASS'
             : 'LIMITED_PASS'
           : 'NOT_EXERCISED',
       detail:
-        benchmarkAccuracy && (typeof benchmarkAccuracy.precision === 'number' || typeof benchmarkAccuracy.true_positives_detected === 'number')
+        hasBenchmarkMetrics && !benchmarkValidation.ok
+          ? `FAIL: ${benchmarkValidation.errors.join('; ')}`
+          : benchmarkAccuracy && (typeof benchmarkAccuracy.precision === 'number' || typeof benchmarkAccuracy.true_positives_detected === 'number')
           ? `Prec=${typeof benchmarkAccuracy.precision === 'number' ? benchmarkAccuracy.precision : 'N/A (0 denom)'}, Rec=${typeof benchmarkAccuracy.recall === 'number' ? benchmarkAccuracy.recall : 'N/A (0 denom)'}, Spec=${typeof benchmarkAccuracy.specificity === 'number' ? benchmarkAccuracy.specificity : 'N/A (0 denom)'}, F1=${typeof benchmarkAccuracy.f1_score === 'number' ? benchmarkAccuracy.f1_score : 'N/A (0 denom)'}, Repro=${benchmarkAccuracy.evidence_reproducibility?.reproducibility_rate ?? 'N/A'}.`
           : 'NOT_EXERCISED: External target accuracy against unknown proprietary ground truth is NOT_TESTED (separated from report consistency checks).',
-      blocking: false
+      blocking: hasBenchmarkMetrics && !benchmarkValidation.ok
     },
     {
       gate_id: 'TAXONOMY-028',
@@ -1576,16 +1687,20 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       gate_group: '5_REMEDIATION_VERIFICATION',
       domain: 'Before-and-After Residual Risk Reduction',
       status:
-        retestExecutions.length > 0 && t1Risk10 !== null && risk10 !== null && t1Risk10 < risk10
+        !t1ConsistentWithOpen
+          ? 'FAIL'
+          : retestExecutions.length > 0 && t1Risk10 !== null && risk10 !== null && t1Risk10 < risk10
           ? 'PASS'
           : retestExecutions.length > 0
           ? 'LIMITED_PASS'
           : 'NOT_EXERCISED',
       detail:
-        retestExecutions.length > 0
-          ? `Verified ${retestExecutions.length} RTEX closure(s) reducing observed risk from T0=${risk10}/10 to T1=${t1Risk10}/10.`
+        !t1ConsistentWithOpen
+          ? `FAIL: Post-retest residual risk T1=${t1Risk10}/10 cannot be 0 while ${openCanonicalFindings.length} open finding(s) (${openCanonicalFindings.map((f: any) => f.finding_key).join(', ')}) remain unclosed.`
+          : retestExecutions.length > 0
+          ? `Verified ${retestExecutions.length} RTEX closure(s) reducing observed risk from T0=${risk10}/10 to T1=${t1Risk10}/10 (${openCanonicalFindings.length} finding(s) open).`
           : 'NOT_EXERCISED: No post-remediation RTEX retests executed yet.',
-      blocking: false
+      blocking: !t1ConsistentWithOpen
     },
     {
       gate_id: 'XTRIKE-031',
@@ -1667,9 +1782,18 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       gate_id: 'XTRIKE-036',
       gate_group: '4_SECURITY_ENFORCEMENT',
       domain: 'Cross-Engine Finding Deduplication & SAST/DAST Isolation',
-      status: isInvalidOrEmptyAssessment ? 'NOT_EXERCISED' : duplicateCheck.valid ? 'PASS' : 'FAIL',
+      status:
+        isInvalidOrEmptyAssessment
+          ? 'NOT_EXERCISED'
+          : unsupportedSastCorrClaim
+          ? 'FAIL'
+          : duplicateCheck.valid
+          ? 'PASS'
+          : 'FAIL',
       detail: isInvalidOrEmptyAssessment
         ? 'NOT_EXERCISED: 0 observations available for cross-engine isolation verification.'
+        : unsupportedSastCorrClaim
+        ? 'FAIL: Runtime finding narrative claims SAST correlation without populated correlated_sast_findings evidence.'
         : duplicateCheck.valid
         ? `0 duplicate root causes in Section 3A (${correlatedSastCount} SAST correlation(s) attached cleanly as STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED evidence without double-counting).`
         : `FAIL: Cross-engine duplication or SAST/DAST misclassification detected: ${duplicateCheck.violations.slice(0, 2).join('; ')}`,
@@ -1709,14 +1833,18 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       gate_group: '3_DETECTION_ACCURACY',
       domain: 'Independent Ground-Truth & Negative Control Benchmark',
       status:
-        benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number' && Number(benchmarkAccuracy.true_negatives_verified ?? 0) > 0
+        hasBenchmarkMetrics && !benchmarkValidation.ok
+          ? 'FAIL'
+          : benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number' && Number(benchmarkAccuracy.true_negatives_verified ?? 0) > 0
           ? 'PASS'
           : 'NOT_EXERCISED',
       detail:
-        benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number'
+        hasBenchmarkMetrics && !benchmarkValidation.ok
+          ? `FAIL: ${benchmarkValidation.errors.join('; ')}`
+          : benchmarkAccuracy && typeof benchmarkAccuracy.precision === 'number'
           ? `Verified TP=${benchmarkAccuracy.true_positives_detected}, FP=${benchmarkAccuracy.false_positives}, TN=${benchmarkAccuracy.true_negatives_verified}, FN=${benchmarkAccuracy.false_negatives}, F1=${benchmarkAccuracy.f1_score} against negative controls.`
           : 'NOT_EXERCISED: No isolated Firecracker ground-truth benchmark run attached to this external non-intrusive assessment.',
-      blocking: false
+      blocking: hasBenchmarkMetrics && !benchmarkValidation.ok
     },
     {
       gate_id: 'EVIDENCE-040',
@@ -1741,13 +1869,51 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     '6_EXTERNAL_ASSURANCE': 'Group 6: External Assurance'
   }
 
+  // ---- TP228: canonical finding inventory + semantic integrity evaluation (single source of truth for RELEASE-025, 2.9, 2.9C) ----
+  const staticF: any[] = (allXtrikeStaticFindings as any[]).map((w) => (w && typeof w === 'object' && w.finding ? w.finding : w))
+  const canonicalInventoryList = (allXtrikeStaticFindings as any[]).map((w) => canonicalizeFinding(w))
+  const canonicalSummary = summarizeCanonicalInventory(canonicalInventoryList)
+  const hasAllSemantic = canonicalSummary.quarantined === 0
+  const obsPromoted = staticF.filter((f) => f.finding_class === 'DANGEROUS_API_OBSERVATION' && f.severity !== 'INFO')
+  const secretsList = staticF.filter((f) => f.category === 'SECRET_SCAN')
+  const unredactedSecrets = secretsList.filter((f) => f.evidence_redacted !== true)
+  const cveFindingsList = staticF.filter((f) => f.cwe_id === 'CWE-1395')
+  const badCveList = cveFindingsList.filter((f) => !VALID_ADVISORY_ID_RE.test(String(f.advisory_ref || '').trim()))
+  const policyAsCveList = staticF.filter((f) => f.finding_class === 'DEPENDENCY_POLICY_OBSERVATION' && f.cwe_id === 'CWE-1395')
+  const reconRoutedCount = xtrikeRoutedReposOnly.reduce((a: number, xr: any) => a + Number(xr?.sast_sca_results?.findings_count || 0), 0)
+  const semanticRecon = reconcileInventory(allXtrikeStaticFindings as any[], reconRoutedCount)
+  const coverageRecords = xtrikeRoutedReposOnly
+  const coverageWithData = coverageRecords.filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness).length
+  const coverageFull = coverageRecords.filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness?.fully_analyzed === true).length
+  const coveragePartial: string[] = coverageRecords
+    .filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness && xr.acquisition_and_inventory.coverage_completeness.fully_analyzed !== true)
+    .map((xr) => String(xr.acquisition_and_inventory.coverage_completeness.partial_reason || 'UNSPECIFIED'))
+  const coverageViolations = coverageRecords.filter((xr) => {
+    const cc = xr?.acquisition_and_inventory?.coverage_completeness
+    return cc && cc.fully_analyzed === true && (cc.pending > 0 || cc.failed > 0 || cc.unsupported_security_relevant > 0)
+  })
+  const failedMandatorySemanticGates: string[] = []
+  if (staticF.length > 0 && !hasAllSemantic) failedMandatorySemanticGates.push('SEMANTIC-042')
+  if (staticF.length > 0 && obsPromoted.length > 0) failedMandatorySemanticGates.push('SEMANTIC-043')
+  if (secretsList.length > 0 && unredactedSecrets.length > 0) failedMandatorySemanticGates.push('SECRET-044')
+  if ((cveFindingsList.length > 0 || policyAsCveList.length > 0) && (badCveList.length > 0 || policyAsCveList.length > 0)) {
+    failedMandatorySemanticGates.push('SCA-050')
+  }
+  if (!semanticRecon.ok) failedMandatorySemanticGates.push('RECON-054')
+  if (coverageRecords.length > 0 && coverageViolations.length > 0) failedMandatorySemanticGates.push('COVERAGE-055')
+
   // Compute initial disposition + 6 independent gate group summaries + explicit diagnostic events
   const computeGateSummary = (
     gList: ReleaseGateResult[],
     lifecycleStatusInput?: AssessmentLifecycleStatus,
     diagListInput?: DiagnosticEvent[]
   ): ReleaseGateEvaluationSummary => {
-    const blockingFailures = gList.filter(g => g.blocking && g.status === 'FAIL').map(g => g.gate_id)
+    const blockingFailures = Array.from(
+      new Set([
+        ...gList.filter(g => g.blocking && g.status === 'FAIL').map(g => g.gate_id),
+        ...failedMandatorySemanticGates
+      ])
+    )
     const passed = gList.filter(g => g.status === 'PASS').length
     const limited_pass = gList.filter(g => g.status === 'LIMITED_PASS').length
     const pending = gList.filter(g => g.status === 'PENDING').length
@@ -1822,19 +1988,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
   let gateSummary = computeGateSummary(gates)
   const releaseGate25 = gates.find(g => g.gate_id === 'RELEASE-025')!
-  releaseGate25.status =
-    gateSummary.blocking_failures.length > 0
-      ? 'FAIL'
-      : isLimitedPassive
-      ? 'LIMITED_PASS'
-      : 'PASS'
-  releaseGate25.detail = `Disposition: ${gateSummary.disposition} | Blocking Failures: ${gateSummary.blocking_failures.length} (${gateSummary.blocking_failures.join(', ') || 'None'}).`
-  gateSummary = computeGateSummary(gates)
-
-  // ---- TP228: canonical finding inventory + independent assurance components (single source of truth for all sections) ----
-  const canonicalInventoryList = (allXtrikeStaticFindings as any[]).map((w) => canonicalizeFinding(w))
-  const canonicalSummary = summarizeCanonicalInventory(canonicalInventoryList)
   const activeLedger = (effectiveSensorLedger as any[]).filter((s) => s?.is_active_scanner)
+  const executedActiveEngineNames = activeLedger
+    .filter((s) => isEngineRecordVerifiedExecuted(s))
+    .map((s) => String(s.sensor_engine || ''))
   const assuranceComponents: AssuranceComponent[] = computeAssuranceComponents({
     isLimitedPassive,
     reportConsistencyFailed: gateSummary.failed,
@@ -1842,12 +1999,20 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     staticFindingsTotal: canonicalSummary.total,
     inventory: canonicalSummary,
     evidenceIntegrityOk: allXtrikeFindingsComplete && !anyXtrikeContradiction,
-    externalBenchmark: getCapabilityMatrixSummary().external_benchmark,
-    activeEnginesExecuted: activeLedger.filter((s) => isEngineRecordVerifiedExecuted(s)).length,
+    externalBenchmark: getCapabilityMatrixSummary({ executedActiveEngines: executedActiveEngineNames }).external_benchmark,
+    activeEnginesExecuted: executedActiveEngineNames.length,
     activeEnginesRegistered: activeLedger.length,
     hasValidExternalAttestation,
-    attestationRejected: Boolean(externalAttestation) && !hasValidExternalAttestation
+    attestationRejected: Boolean(externalAttestation) && !hasValidExternalAttestation,
+    failedSemanticGates: failedMandatorySemanticGates
   })
+  releaseGate25.status =
+    gateSummary.blocking_failures.length > 0
+      ? 'FAIL'
+      : isLimitedPassive
+      ? 'LIMITED_PASS'
+      : 'PASS'
+  releaseGate25.detail = `Disposition: ${gateSummary.disposition} | Blocking Failures: ${gateSummary.blocking_failures.length} (${gateSummary.blocking_failures.join(', ') || 'None'}).`
   {
     const semDisp = assuranceComponents.find((c) => c.component === 'SAST semantic validation')?.disposition
     const accDisp = assuranceComponents.find((c) => c.component === 'SAST detection accuracy')?.disposition
@@ -2142,8 +2307,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         ],
         [
           'Exposure Inventory (Separated)',
-          `${ml.exposure_inventory?.reachable_origins ?? 0} Reachable Origin(s) | ${ml.exposure_inventory?.retrieved_2xx_urls ?? 0} HTTP 2xx URLs`,
-          `Risky Origins Ratio: ${ml.exposure_inventory?.risky_origins ?? 0}/${ml.exposure_inventory?.reachable_origins ?? 0} (URL count excluded from risk inflation)`
+          `${ml.exposure_inventory?.observed_hosts ?? uniqueAssetsCount} Host(s) | ${ml.exposure_inventory?.reachable_origins ?? 0} Reachable Origin(s) | ${ml.exposure_inventory?.retrieved_2xx_urls ?? 0} HTTP 2xx URLs`,
+          `Risky Origins Ratio: ${ml.exposure_inventory?.risky_origins ?? 0}/${ml.exposure_inventory?.reachable_origins ?? 0} (Host vs Origin vs URL counts separated to prevent risk inflation)`
         ],
         [
           'Assessment Coverage',
@@ -2182,8 +2347,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         [
           'Overall Benchmark',
           `TP=${benchmarkAccuracy.true_positives_detected ?? 0} | FP=${benchmarkAccuracy.false_positives ?? 0} | TN=${benchmarkAccuracy.true_negatives_verified ?? 0} | FN=${benchmarkAccuracy.false_negatives ?? 0}`,
-          `Prec=${fmtMetric(benchmarkAccuracy.precision)} | Rec=${fmtMetric(benchmarkAccuracy.recall)}`,
-          `Spec=${fmtMetric(benchmarkAccuracy.specificity)} | Cov=${detCov?.tp_coverage_pct ?? 'N/A'}% | Repro=${evRepro ? `${Number((evRepro.reproducibility_rate * 100).toFixed(1))}%` : 'N/A'}`,
+          `Prec=${fmtMetric(benchmarkAccuracy.precision)} | Rec=${fmtMetric(benchmarkAccuracy.recall)} | Acc=${fmtMetric(benchmarkAccuracy.accuracy)}`,
+          `Spec=${fmtMetric(benchmarkAccuracy.specificity)} | FPR=${fmtMetric(benchmarkAccuracy.false_positive_rate)} | FNR=${fmtMetric(benchmarkAccuracy.false_negative_rate)} | Repro=${evRepro ? `${Number((evRepro.reproducibility_rate * 100).toFixed(1))}%` : 'N/A'}`,
           fmtMetric(benchmarkAccuracy.f1_score)
         ],
         ...(detCov || evRepro
@@ -2639,7 +2804,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           return [
             String(xr.original_url || ''),
             `${acq.acquisition_method || 'NONE'} | mode=${acq.scan_mode || 'rapid'} | ${xr.sast_sca_execution_state || xr.lifecycle_status}`,
-            `${acq.source_files_analyzed_count ?? 0} src / ${acq.manifest_files_analyzed_count ?? 0} man / ${acq.eligible_files_count ?? acq.files_analyzed_count ?? 0} elig / ${acq.pending_files_count ?? 0} pend / ${acq.total_files_in_archive_walked ?? 0} disc (${acq.bytes_analyzed ?? 0}B)`,
+            `${acq.source_files_analyzed_count ?? 0} src / ${acq.manifest_files_analyzed_count ?? 0} man / ${acq.eligible_files_count ?? acq.files_analyzed_count ?? 0} supp-elig / ${acq.pending_files_count ?? 0} pend / ${acq.unsupported_security_relevant_files_count ?? 0} unsup / ${acq.total_files_in_archive_walked ?? 0} disc (${acq.bytes_analyzed ?? 0}B)`,
             `Submod=${subCnt} LFS=${lfsCnt} Chunk=${acq.syntax_aware_chunked_files_count ?? 0} | ${sampleHashes}`,
             String(xr.sast_sca_results?.findings_count ?? 0)
           ]
@@ -2658,7 +2823,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       })
       elements.push({
         type: 'TABLE',
-        headers: ['Repository', 'Mode / Stop / State', 'Coverage (analyzed/eligible)', 'Timing & Bytes', 'Cross-file / SBOM / Java'],
+        headers: ['Repository', 'Mode / Stop / State', 'Coverage (analyzed/supported)', 'Timing & Bytes', 'Cross-file / SBOM / Java'],
         colWidths: [108, 104, 120, 104, 104],
         rows: xtrikeRoutedReposOnly.map((xr: any) => {
           const acq = xr.acquisition_and_inventory || {}
@@ -2673,7 +2838,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           const sc = acq.supply_chain
           const jp = acq.java_project_analysis
           const osvLabel = sc ? (sc.osv ? (sc.osv.ok ? 'osv=ok' : 'osv=FAILED') : 'osv=off') : ''
-          const reachLabel = sc?.reachability_summary ? ` reach=${sc.reachability_summary.reachable_symbol_calls}/${sc.advisories_count}` : ''
+          const reachCount =
+            sc?.reachability_summary?.direct_call_observed ??
+            sc?.reachability_summary?.reachable_symbol_calls
+          const reachLabel = sc?.reachability_summary ? ` direct_call=${reachCount ?? 0}/${sc.advisories_count}` : ''
           const xfileParts = [`py ${cf.participants ?? 0}/${cf.findings_count ?? 0}`]
           if (cfJs && (cfJs.participants > 0 || cfJs.findings_count > 0)) xfileParts.push(`js ${cfJs.participants}/${cfJs.findings_count}`)
           if (cfPhp && (cfPhp.participants > 0 || cfPhp.findings_count > 0)) xfileParts.push(`php ${cfPhp.participants}/${cfPhp.findings_count}`)
@@ -2725,7 +2893,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
   // SECTION 2.8: VERSIONED 13-CATEGORY DETECTION CAPABILITY MATRIX
   {
-    const capSummary = getCapabilityMatrixSummary()
+    const capSummary = getCapabilityMatrixSummary({ executedActiveEngines: executedActiveEngineNames })
     elements.push({
       type: 'H2',
       text: `2.8 Versioned Security Detection Capability Matrix (${capSummary.version} — ${capSummary.supported_count} Supported, ${capSummary.partially_supported_count} Partial, ${capSummary.benchmark_verified_count}/${capSummary.total_categories} Benchmark-Verified)`
@@ -2750,35 +2918,11 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
   // SECTION 2.9: SEMANTIC INTEGRITY GATES (XTRIKE detection quality — separate from the 40 report-consistency gates)
   {
-    const capSummaryNow = getCapabilityMatrixSummary()
+    const capSummaryNow = getCapabilityMatrixSummary({ executedActiveEngines: executedActiveEngineNames })
     const gt = capSummaryNow.ground_truth
     const extBench = capSummaryNow.external_benchmark
-    // TP228-P0-03: gates must consume the SAME canonical finding inventory the report renders. The inventory wraps each
-    // finding as {repo, commit, jobId, finding}; unwrap it so classification / secret / SCA gates see real fields.
-    const staticF: any[] = (allXtrikeStaticFindings as any[]).map((w) => (w && typeof w === 'object' && w.finding ? w.finding : w))
-    const hasAll = canonicalSummary.quarantined === 0
-    const obsPromoted = staticF.filter((f) => f.finding_class === 'DANGEROUS_API_OBSERVATION' && f.severity !== 'INFO')
-    const secrets = staticF.filter((f) => f.category === 'SECRET_SCAN')
-    const unredacted = secrets.filter((f) => f.evidence_redacted !== true)
-    const cveFindings = staticF.filter((f) => f.cwe_id === 'CWE-1395')
-    const badCve = cveFindings.filter((f) => !/^(CVE|GHSA)-/.test(String(f.advisory_ref || '')))
-    const policyAsCve = staticF.filter((f) => f.finding_class === 'DEPENDENCY_POLICY_OBSERVATION' && f.cwe_id === 'CWE-1395')
     const classCounts: Record<string, number> = {}
     for (const [k, v] of Object.entries(canonicalSummary.by_class)) classCounts[k] = v
-    const reconRoutedCount = xtrikeRoutedReposOnly.reduce((a: number, xr: any) => a + Number(xr?.sast_sca_results?.findings_count || 0), 0)
-    const recon = reconcileInventory(allXtrikeStaticFindings as any[], reconRoutedCount)
-    const reconSecretRaw = recon.secretRaw
-    const reconOk = recon.ok
-    const coverageRecords: any[] = xtrikeRoutedReposOnly
-    const coverageWithData = coverageRecords.filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness).length
-    const coverageFull = coverageRecords.filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness?.fully_analyzed === true).length
-    const coveragePartial: string[] = coverageRecords
-      .filter((xr) => xr?.acquisition_and_inventory?.coverage_completeness && xr.acquisition_and_inventory.coverage_completeness.fully_analyzed !== true)
-      .map((xr) => String(xr.acquisition_and_inventory.coverage_completeness.partial_reason || 'UNSPECIFIED'))
-    const coverageViolations = coverageRecords.filter((xr) => {
-      const cc = xr?.acquisition_and_inventory?.coverage_completeness
-      return cc && cc.fully_analyzed === true && (cc.pending > 0 || cc.failed > 0 || cc.unsupported_security_relevant > 0)
-    })
     const gateRows: Array<[string, string, string]> = [
       [
         'SEMANTIC-041',
@@ -2787,8 +2931,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ],
       [
         'SEMANTIC-042',
-        staticF.length === 0 ? 'NOT_APPLICABLE' : hasAll ? 'PASS' : 'FAIL',
-        staticF.length === 0 ? '0 static findings.' : `Canonical classes (${CANONICAL_FINDING_SCHEMA}): ${Object.entries(classCounts).map(([k, v]) => `${k}=${v}`).join(', ')}. ${hasAll ? 'Every finding carries a finding_class and semantic_basis stating what was and was not established.' : `QUARANTINED ${canonicalSummary.quarantined}/${canonicalSummary.total} (reasons: ${Object.entries(canonicalSummary.quarantine_reasons).map(([k, v]) => `${k}=${v}`).join('; ')}); quarantined records are excluded from confirmed counts and never promoted.`}`
+        staticF.length === 0 ? 'NOT_APPLICABLE' : hasAllSemantic ? 'PASS' : 'FAIL',
+        staticF.length === 0 ? '0 static findings.' : `Canonical classes (${CANONICAL_FINDING_SCHEMA}): ${Object.entries(classCounts).map(([k, v]) => `${k}=${v}`).join(', ')}. ${hasAllSemantic ? 'Every finding carries a finding_class and semantic_basis stating what was and was not established.' : `QUARANTINED ${canonicalSummary.quarantined}/${canonicalSummary.total} (reasons: ${Object.entries(canonicalSummary.quarantine_reasons).map(([k, v]) => `${k}=${v}`).join('; ')}); quarantined records are excluded from confirmed counts and never promoted.`}`
       ],
       [
         'SEMANTIC-043',
@@ -2797,13 +2941,13 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ],
       [
         'SECRET-044',
-        secrets.length === 0 ? 'NOT_APPLICABLE' : unredacted.length === 0 ? 'PASS' : 'FAIL',
-        `${secrets.length - unredacted.length}/${secrets.length} secret findings have the literal redacted in the evidence line (evidence hash still computed from the raw line).`
+        secretsList.length === 0 ? 'NOT_APPLICABLE' : unredactedSecrets.length === 0 ? 'PASS' : 'FAIL',
+        `${secretsList.length - unredactedSecrets.length}/${secretsList.length} secret findings have the literal redacted in the evidence line (evidence hash still computed from the raw line).`
       ],
       [
         'SCA-050',
-        cveFindings.length === 0 && policyAsCve.length === 0 ? 'NOT_APPLICABLE' : badCve.length === 0 && policyAsCve.length === 0 ? 'PASS' : 'FAIL',
-        `${cveFindings.length} vulnerable-component finding(s); ${badCve.length} lack a CVE/GHSA reference; ${policyAsCve.length} policy observation(s) mislabeled as vulnerabilities.`
+        cveFindingsList.length === 0 && policyAsCveList.length === 0 ? 'NOT_APPLICABLE' : badCveList.length === 0 && policyAsCveList.length === 0 ? 'PASS' : 'FAIL',
+        `${cveFindingsList.length} vulnerable-component finding(s); ${badCveList.length} lack a valid CVE/GHSA/OSV/GO/RUSTSEC reference; ${policyAsCveList.length} policy observation(s) mislabeled as vulnerabilities.`
       ],
       [
         'ENGINE-048',
@@ -2829,8 +2973,8 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       ],
       [
         'RECON-054',
-        reconOk ? 'PASS' : 'FAIL',
-        `Cross-section reconciliation on the canonical inventory: routed-repo findings_count sum=${reconRoutedCount}, inventory=${canonicalSummary.total}; secret findings (raw wrapper)=${reconSecretRaw}, secret findings (canonical)=${canonicalSummary.secrets}. Every gate and section consumes the same unwrapped canonical dataset.`
+        semanticRecon.ok ? 'PASS' : 'FAIL',
+        `Cross-section reconciliation on the canonical inventory: routed-repo findings_count sum=${reconRoutedCount}, inventory=${canonicalSummary.total}; secret findings (raw wrapper)=${semanticRecon.secretRaw}, secret findings (canonical)=${canonicalSummary.secrets}. Every gate and section consumes the same unwrapped canonical dataset.`
       ],
       [
         'COVERAGE-055',
@@ -3144,9 +3288,9 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       colWidths: [92, 130, 108, 210],
       rows: rawScannerProcessLogs.map((rl: any) => [
         String(rl.engine || ''),
-        `${String(rl.command || '').slice(0, 75)} | Exit=${rl.exit_code}`,
-        `${String(rl.started_at || '').slice(11, 19)} -> ${String(rl.completed_at || '').slice(11, 19)} UTC`,
-        `Artifact ${rl.artifact_id} (SHA-256: ${String(rl.sha256 || '').slice(0, 16)}...) | ${String(rl.stdout_excerpt || '').slice(0, 140)}`
+        `${String(rl.command || 'MISSING_COMMAND').slice(0, 75)} | Exit=${rl.exit_code}`,
+        `${String(rl.started_at || 'MISSING').slice(11, 19)} -> ${String(rl.completed_at || 'MISSING').slice(11, 19)} UTC`,
+        `Artifact ${String(rl.artifact_id || 'MISSING_ARTIFACT')} (SHA-256: ${String(rl.sha256 || 'MISSING_SHA256').slice(0, 16)}...) | ${String(rl.stdout_excerpt || '').slice(0, 140)}`
       ])
     })
   }
@@ -3370,8 +3514,9 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           ? cf.supporting_finding_keys.map((k: any) => String(k || '').toUpperCase())
           : []
         const matchedRx = rtexByKey.get(fk) || suppKeys.map(sk => rtexByKey.get(sk)).find(Boolean)
+        const rxKey = matchedRx ? String(matchedRx.retest_exec_key || matchedRx.retest_id || 'MISSING_RETEST_ID') : ''
         const rtexStatus = matchedRx
-          ? `${matchedRx.proof_state || 'REMEDIATION_VERIFIED'} (${matchedRx.retest_exec_key})`
+          ? `${matchedRx.proof_state || matchedRx.status || 'REMEDIATION_VERIFIED'} (${rxKey})`
           : 'OPEN (0 Retests)'
         return [
           `F-${String(idx + 1).padStart(2, '0')}`,
@@ -3397,7 +3542,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     rows:
       retestExecutions.length > 0
         ? retestExecutions.map((rx: any) => [
-            String(rx.retest_exec_key || 'RTEX'),
+            String(rx.retest_exec_key || rx.retest_id || 'MISSING_RETEST_ID'),
             String(rx.finding_key || `Finding #${rx.finding_id}`),
             `${rx.status || 'EXECUTED'} (${rx.proof_state || 'REMEDIATION_VERIFIED'})`,
             rx.before_artifact_sha256 ? `T0: ${String(rx.before_artifact_sha256).slice(0, 12)}... -> T1: ${String(rx.after_artifact_sha256 || '').slice(0, 12)}...` : 'Verified',
@@ -3935,6 +4080,19 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       pdfTextViolations.push(`Rendered reconciliation failure (COUNT-018): ${aKey} missing from rendered PDF`)
     }
   }
+  const placeholderPatterns: Array<[string, RegExp]> = [
+    ['Artifact undefined', /\bArtifact undefined\b/i],
+    ['(undefined) token', /\(undefined\)/i],
+    ['Ellipsis SHA-256 placeholder', /\(SHA-256:\s*\.\.\.\)/i]
+  ]
+  for (const [label, rx] of placeholderPatterns) {
+    if (rx.test(allRenderedText)) {
+      pdfTextViolations.push(`Placeholder contamination detected in rendered PDF stream (TEMPLATE-014): ${label}`)
+    }
+  }
+  if (retestExecutions.length > 0 && openCanonicalFindings.length > 0 && /Closed=\[None\]\s*\|\s*Open=\[None\]/.test(allRenderedText)) {
+    pdfTextViolations.push('Rendered reconciliation failure (COUNT-018): Closed=[None] | Open=[None] contradicts executed RTEX and open findings')
+  }
   if (pdfTextViolations.length > 0) {
     const vGate = gates.find(g => g.gate_id === 'VERSION-022')
     if (vGate && pdfTextViolations.some(v => v.includes('VERSION-022'))) {
@@ -3942,9 +4100,9 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
       vGate.detail = pdfTextViolations.filter(v => v.includes('VERSION-022')).slice(0, 3).join('; ')
     }
     const tGate = gates.find(g => g.gate_id === 'TEMPLATE-014')
-    if (tGate && pdfTextViolations.some(v => v.includes('Banned marker'))) {
+    if (tGate && pdfTextViolations.some(v => v.includes('Banned marker') || v.includes('TEMPLATE-014'))) {
       tGate.status = 'FAIL'
-      tGate.detail = pdfTextViolations.filter(v => v.includes('Banned marker')).join('; ')
+      tGate.detail = pdfTextViolations.filter(v => v.includes('Banned marker') || v.includes('TEMPLATE-014')).join('; ')
     }
     const cGate = gates.find(g => g.gate_id === 'COUNT-018')
     if (cGate && pdfTextViolations.some(v => v.includes('Rendered reconciliation'))) {

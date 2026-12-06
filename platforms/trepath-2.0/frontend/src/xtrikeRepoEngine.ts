@@ -30,6 +30,7 @@ import { analyzePythonProject, type PythonProjectFile } from './pythonDataflow.j
 import { misuseFindings } from './misuseRules.js'
 import { isLockfilePath, parseSupplyChain, matchLocalAdvisories, matchOsvAdvisories, dedupeMatches, buildCycloneDxSbom, type AdvisoryMatch, type OsvStatus } from './supplyChain.js'
 import { analyzeScaReachability, scaMatchKey, type ScaReachabilityStatus } from './scaReachability.js'
+import { resolveStaticRemediation } from './remediationRegistry.js'
 
 /**
  * TrePath 2.27.0 (TP227.0) — XTRIKE Deep GitHub Tarball Acquisition, TypeScript Compiler AST & Multi-Mode SAST/SCA/IaC/Secret Engine.
@@ -449,7 +450,14 @@ export function analyzeFileContent(
         dfFinding.line_number,
         dfFinding.evidence_line,
         dfFinding.source_to_sink_trace,
-        'Sanitize or strictly validate tainted input along all paths before reaching the sink (parameterized queries / allowlists / escaping).',
+        dfFinding.remediation ||
+          resolveStaticRemediation({
+            rule_id: dfFinding.rule_id,
+            cwe_id: dfFinding.cwe_id,
+            file_path: filePath,
+            evidence_line: dfFinding.evidence_line,
+            resource_type: dfFinding.resource_type
+          }),
         undefined,
         {
           finding_class: dfFinding.finding_class,
@@ -904,10 +912,10 @@ interface TarballAcquisitionResult {
     advisories_count: number
     findings_added: number
     reachability_summary?: {
-      reachable_symbol_calls: number
-      imported_only: number
-      unreachable_in_scanned_files: number
-      dev_only: number
+      direct_call_observed: number
+      direct_import_observed: number
+      reachability_undetermined: number
+      dev_build_tool_exposure: number
     }
     sbom_artifact: string | null
     sbom_sha256: string | null
@@ -1458,7 +1466,7 @@ export async function acquireRepoSourceFromTarGz(
             verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED',
             finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
             semantic_basis: 'Whole-project Python dataflow: attacker input crosses a module boundary through imported function summaries into this sink; no feasible-path sanitizer or validator kills it.',
-            remediation: 'Sanitize or strictly validate tainted input along all paths before it reaches the sink (parameterized queries / allowlists / escaping).',
+            remediation: resolveStaticRemediation({ rule_id: df.rule_id, cwe_id: df.cwe_id, file_path: p, evidence_line: df.evidence_line }),
             xtrike_job_id: ctxBase.xtrikeJobId,
             evidence_sha256: sha256(`${ctxBase.repositoryUrl}@${ctxBase.commitSha}:${p}:${df.line_number}:${df.evidence_line}`)
           })
@@ -1509,7 +1517,7 @@ export async function acquireRepoSourceFromTarGz(
               verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED',
               finding_class: 'INTERPROCEDURAL_TAINT_CONFIRMED',
               semantic_basis: semanticBasis,
-              remediation: 'Sanitize or strictly validate tainted input along all paths before it reaches the sink (parameterized queries / allowlists / escaping).',
+              remediation: resolveStaticRemediation({ rule_id: df.rule_id, cwe_id: df.cwe_id, file_path: p, evidence_line: df.evidence_line }),
               xtrike_job_id: ctxBase.xtrikeJobId,
               evidence_sha256: sha256(`${ctxBase.repositoryUrl}@${ctxBase.commitSha}:${p}:${df.line_number}:${df.evidence_line}`)
             })
@@ -1567,26 +1575,29 @@ export async function acquireRepoSourceFromTarGz(
           if (osv.status.ok) sources.push('OSV.dev')
         }
         const reachMap = analyzeScaReachability(matches, [...jsFiles, ...pyProject, ...phpFiles, ...goFiles, ...csFiles, ...javaFiles, ...rustFiles, ...cppFiles])
-        const reachSummary = { reachable_symbol_calls: 0, imported_only: 0, unreachable_in_scanned_files: 0, dev_only: 0 }
+        const reachSummary = { direct_call_observed: 0, direct_import_observed: 0, reachability_undetermined: 0, dev_build_tool_exposure: 0 }
         let added = 0
-        const idOrAlias = (m: AdvisoryMatch) => [m.advisory_id, ...m.aliases].find((x) => /^(CVE|GHSA)-/i.test(x)) || m.advisory_id
+        const idOrAlias = (m: AdvisoryMatch) =>
+          [m.advisory_id, ...m.aliases].find((x) => /^(?:CVE|GHSA)-/i.test(x)) ||
+          [m.advisory_id, ...m.aliases].find((x) => /^(?:GO|PYSEC|RUSTSEC|OSV|MAL)-/i.test(x)) ||
+          m.advisory_id
         for (const m of matches) {
           const reach = reachMap.get(scaMatchKey(m))
-          if (reach?.status === 'REACHABLE_SYMBOL_CALL') reachSummary.reachable_symbol_calls++
-          else if (reach?.status === 'IMPORTED_PACKAGE_ONLY') reachSummary.imported_only++
-          else if (reach?.status === 'NOT_APPLICABLE_DEV_DEPENDENCY') reachSummary.dev_only++
-          else reachSummary.unreachable_in_scanned_files++
+          if (reach?.status === 'DIRECT_CALL_OBSERVED') reachSummary.direct_call_observed++
+          else if (reach?.status === 'DIRECT_IMPORT_OBSERVED') reachSummary.direct_import_observed++
+          else if (reach?.status === 'DEV_BUILD_TOOL_EXPOSURE') reachSummary.dev_build_tool_exposure++
+          else reachSummary.reachability_undetermined++
           if (result.findings.length >= maxFindings) continue
           const lockText = lockTexts.find((x) => x.path === m.component.source_file)?.content || ''
           const adv = idOrAlias(m)
           const reachDetail =
-            reach?.status === 'REACHABLE_SYMBOL_CALL'
-              ? `Reachable call at ${reach.call_sites[0]?.file_path}:${reach.call_sites[0]?.line_number} (${reach.call_sites[0]?.symbol}).`
-              : reach?.status === 'IMPORTED_PACKAGE_ONLY'
-              ? `Imported in ${reach.import_sites.length} file(s), no curated vulnerable symbol matched.`
-              : reach?.status === 'NOT_APPLICABLE_DEV_DEPENDENCY'
-              ? 'Dev-only dependency in lockfile.'
-              : 'No direct imports or curated calls matched in scanned non-test source files.'
+            reach?.status === 'DIRECT_CALL_OBSERVED'
+              ? `Direct vulnerable API call at ${reach.call_sites[0]?.file_path}:${reach.call_sites[0]?.line_number} (${reach.call_sites[0]?.symbol}).`
+              : reach?.status === 'DIRECT_IMPORT_OBSERVED'
+              ? `Directly imported in ${reach.import_sites.length} file(s); indirect/framework/transitive call paths remain unverified.`
+              : reach?.status === 'DEV_BUILD_TOOL_EXPOSURE'
+              ? 'Dev/build dependency in lockfile; applicable to CI/CD, build, and developer environments (not assumed unaffected).'
+              : 'Reachability undetermined: no direct imports or curated calls matched in scanned non-test source files; transitive/dynamic invocation not resolved.'
           result.findings.push({
             rule_id: 'XTRIKE-SCA-010',
             scanner_name: 'XTRIKE-SAST-SCA',
@@ -1601,7 +1612,7 @@ export async function acquireRepoSourceFromTarGz(
             file_path: m.component.source_file,
             line_number: 1,
             file_sha256: sha256(lockText),
-            evidence_line: `${m.component.name}@${m.component.version} (${m.component.direct ? 'direct' : 'transitive'}${m.component.dev ? ', dev-only' : ''}) [${reach?.status || 'UNREACHABLE_IN_SCANNED_FILES'}]`,
+            evidence_line: `${m.component.name}@${m.component.version} (${m.component.direct ? 'direct' : 'transitive'}${m.component.dev ? ', dev/build' : ''}) [${reach?.status || 'REACHABILITY_UNDETERMINED'}]`,
             source_to_sink_trace: `Resolved ${m.component.ecosystem} component ${m.component.name}@${m.component.version} from lockfile ${m.component.source_file} matches ${adv} (${m.source})${m.fixed_in ? `; fixed in ${m.fixed_in}` : ''} | Reachability: ${reachDetail}`,
             dependency_name: m.component.name,
             installed_version: m.component.version,

@@ -135,7 +135,7 @@ const SPECS: Spec[] = [
   {
     category: 'Supply chain', cwes: ['CWE-1395', 'CWE-1104'], staticDerived: true,
     not_executed: ['Syft SBOM', 'Grype', 'Trivy'],
-    scope: 'Manifests + lockfiles (package-lock.json, yarn.lock, poetry.lock, Pipfile.lock, composer.lock, Gemfile.lock, go.sum, Cargo.lock, requirements*.txt) resolved with transitive dependency graphs, CycloneDX 1.5 SBOM emission, local + live OSV.dev batch matching (fail-closed when OSV unreachable), and curated function-level SCA call-site reachability (`REACHABLE_SYMBOL_CALL` / `IMPORTED_PACKAGE_ONLY` / `UNREACHABLE_IN_SCANNED_FILES`); unpinned specs reported as CWE-1104.'
+    scope: 'Manifests + lockfiles (package-lock.json, yarn.lock, poetry.lock, Pipfile.lock, composer.lock, Gemfile.lock, go.sum, Cargo.lock, requirements*.txt) resolved with transitive dependency graphs, CycloneDX 1.5 SBOM emission, local + live OSV.dev batch matching (fail-closed when OSV unreachable), and curated function-level SCA call-site reachability (`DIRECT_CALL_OBSERVED` / `DIRECT_IMPORT_OBSERVED` / `REACHABILITY_UNDETERMINED` / `DEV_BUILD_TOOL_EXPOSURE`); unpinned specs reported as CWE-1104.'
   },
   {
     category: 'Cloud security', cwes: ['CWE-250'], staticDerived: true,
@@ -189,14 +189,51 @@ function build(spec: Spec): SecurityCapabilityEntry {
 
 export const SECURITY_CAPABILITY_MATRIX: readonly SecurityCapabilityEntry[] = SPECS.map(build)
 
-export function getCapabilityMatrixSummary() {
+export function getCapabilityMatrixSummary(opts?: { executedActiveEngines?: string[] }) {
+  const execSet = new Set((opts?.executedActiveEngines || []).map((e) => e.toLowerCase()))
+  const activeKeywords: Array<[RegExp, string]> = [
+    [/nmap/i, 'Nmap + NSE'],
+    [/nuclei|httpx/i, 'Nuclei + httpx'],
+    [/openvas|nasl/i, 'OpenVAS NASL'],
+    [/zap/i, 'OWASP ZAP'],
+    [/\beve\b/i, 'TrePath EVE']
+  ]
+  const activeLabelsRun = activeKeywords
+    .filter(([rx]) => Array.from(execSet).some((s) => rx.test(s)))
+    .map(([, label]) => label)
+
+  const categories = SECURITY_CAPABILITY_MATRIX.map((entry) => {
+    if (activeLabelsRun.length === 0) return entry
+    const moved = entry.not_executed_by_production_scan.filter((n) =>
+      activeLabelsRun.some((lbl) => n.toLowerCase().includes(lbl.split(' ')[0].toLowerCase()))
+    )
+    if (moved.length === 0 && entry.category !== 'Infrastructure') return entry
+    const remainingNotExec = entry.not_executed_by_production_scan.filter((n) => !moved.includes(n))
+    const mergedEngines = Array.from(new Set([...entry.engines, ...moved]))
+    let updatedNotes = entry.notes.replace(/\s*Not executed by the production scan:[^.]*\./i, '')
+    if (entry.category === 'Infrastructure' && activeLabelsRun.length > 0) {
+      updatedNotes = `HTTP/TLS evaluation + authorized isolated active sandbox scanners (${activeLabelsRun.join(', ')}) executed in this assessment; no external unauthenticated target scanning performed without owner authorization.`
+    } else if (entry.category === 'API security' && activeLabelsRun.length > 0) {
+      updatedNotes = updatedNotes.replace(/active API testing requires owner authorization and was not executed\./i, `active API probes executed inside authorized isolated sandbox (${moved.join(', ')}).`)
+    }
+    if (remainingNotExec.length > 0) {
+      updatedNotes += ` Not executed by the production scan: ${remainingNotExec.join(', ')}.`
+    }
+    return {
+      ...entry,
+      engines: mergedEngines,
+      not_executed_by_production_scan: remainingNotExec,
+      notes: updatedNotes
+    }
+  })
+
   return {
     version: CAPABILITY_MATRIX_VERSION,
-    total_categories: SECURITY_CAPABILITY_MATRIX.length,
-    supported_count: SECURITY_CAPABILITY_MATRIX.filter((c) => c.support_level === 'SUPPORTED').length,
-    partially_supported_count: SECURITY_CAPABILITY_MATRIX.filter((c) => c.support_level === 'PARTIALLY_SUPPORTED').length,
-    unsupported_count: SECURITY_CAPABILITY_MATRIX.filter((c) => c.support_level === 'UNSUPPORTED').length,
-    benchmark_verified_count: SECURITY_CAPABILITY_MATRIX.filter((c) => c.verified_by_benchmark).length,
+    total_categories: categories.length,
+    supported_count: categories.filter((c) => c.support_level === 'SUPPORTED').length,
+    partially_supported_count: categories.filter((c) => c.support_level === 'PARTIALLY_SUPPORTED').length,
+    unsupported_count: categories.filter((c) => c.support_level === 'UNSUPPORTED').length,
+    benchmark_verified_count: categories.filter((c) => c.verified_by_benchmark).length,
     ground_truth: {
       source: 'scripts/ground-truth.ts executed against production analyzeFileContent()',
       engine_source_sha256: groundTruth.engine_source_sha256,
@@ -210,6 +247,6 @@ export function getCapabilityMatrixSummary() {
     external_benchmark_wavsep_jsp: wavsepJspBenchmark,
     real_world_java_evaluation: realWorldJavaEval,
     multi_language_evaluation: multiLangEval,
-    categories: SECURITY_CAPABILITY_MATRIX
+    categories
   }
 }

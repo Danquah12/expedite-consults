@@ -3,7 +3,7 @@
  *   - 3-file cross-file Rust chain (only tainted caller flagged)
  *   - 3-file cross-file C/C++ chain (only tainted caller flagged)
  *   - Cargo.lock parsing + CycloneDX pkg:cargo/ purls
- *   - SCA function-level reachability (REACHABLE_SYMBOL_CALL vs IMPORTED_PACKAGE_ONLY vs UNREACHABLE vs DEV)
+ *   - SCA function-level reachability (DIRECT_CALL_OBSERVED vs DIRECT_IMPORT_OBSERVED vs REACHABILITY_UNDETERMINED vs DEV_BUILD_TOOL_EXPOSURE)
  *   - Expanded file disposition classification (.tf, .cshtml, .ejs, .vue, .erb, .rs, .c, .cpp vs .aspx/.html)
  *   - Vue SFC <script> JS/TS taint + template v-html verification
  *   - External Ed25519 co-signing verification, self-attestation rejection (403), tamper rejection (400), and PDF SIGNOFF-023 check
@@ -97,11 +97,11 @@ const statusOf = (pkg: string) => {
   return m ? reach.get(scaMatchKey(m))?.status : undefined
 }
 t(
-  'SCA reachability distinguishes reachable symbol call vs imported only vs unreachable vs dev-only',
-  statusOf('lodash') === 'REACHABLE_SYMBOL_CALL' &&
-    statusOf('express') === 'IMPORTED_PACKAGE_ONLY' &&
-    statusOf('ejs') === 'UNREACHABLE_IN_SCANNED_FILES' &&
-    statusOf('jsonwebtoken') === 'NOT_APPLICABLE_DEV_DEPENDENCY',
+  'SCA reachability distinguishes direct call vs direct import vs undetermined vs dev/build tool',
+  statusOf('lodash') === 'DIRECT_CALL_OBSERVED' &&
+    statusOf('express') === 'DIRECT_IMPORT_OBSERVED' &&
+    statusOf('ejs') === 'REACHABILITY_UNDETERMINED' &&
+    statusOf('jsonwebtoken') === 'DEV_BUILD_TOOL_EXPOSURE',
   JSON.stringify({ lodash: statusOf('lodash'), express: statusOf('express'), ejs: statusOf('ejs'), jwt: statusOf('jsonwebtoken') })
 )
 

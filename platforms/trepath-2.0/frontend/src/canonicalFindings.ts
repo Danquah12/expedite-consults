@@ -13,6 +13,9 @@
 
 export const CANONICAL_FINDING_SCHEMA = 'XTRIKE-CanonicalFinding-v2'
 
+export const VALID_ADVISORY_ID_RE =
+  /^(?:CVE-\d{4}-\d{1,7}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|GO-\d{4}-\d{4,}|PYSEC-\d{4}-\d+|RUSTSEC-\d{4}-\d{4,}|OSV-\d{4}-\d+|MAL-\d{4}-\d+)$/i
+
 export type CanonicalClass =
   | 'STATIC_PATTERN_OBSERVATION'
   | 'STATIC_DATAFLOW_CANDIDATE'
@@ -73,8 +76,14 @@ export function canonicalizeFinding(raw: any): CanonicalFinding {
   else if (fc === 'DEPENDENCY_POLICY_OBSERVATION') cls = 'DEPENDENCY_POLICY_VIOLATION'
   else if (fc === 'PATTERN_CANDIDATE') {
     if (f.category === 'SECRET_SCAN') cls = 'HARDCODED_SECRET_CANDIDATE'
-    else if (f.cwe_id === 'CWE-1395' && /^(CVE|GHSA)-/.test(String(f.advisory_ref || ''))) cls = 'ADVISORY_MATCHED_VULNERABILITY'
-    else cls = 'STATIC_PATTERN_OBSERVATION'
+    else if (f.cwe_id === 'CWE-1395') {
+      if (VALID_ADVISORY_ID_RE.test(String(f.advisory_ref || '').trim())) {
+        cls = 'ADVISORY_MATCHED_VULNERABILITY'
+      } else {
+        cls = 'QUARANTINED_UNCLASSIFIED'
+        quarantineReason = 'MISSING_VALID_ADVISORY_REFERENCE'
+      }
+    } else cls = 'STATIC_PATTERN_OBSERVATION'
   } else if (fc === 'SANITIZED_FLOW') cls = 'SANITIZED_FLOW'
   else if (fc === 'RUNTIME_REPRODUCED') cls = 'RUNTIME_REPRODUCED'
   else {
@@ -164,6 +173,7 @@ export interface AssuranceInputs {
   activeEnginesRegistered: number
   hasValidExternalAttestation: boolean
   attestationRejected: boolean
+  failedSemanticGates?: string[]
 }
 
 export const ACCEPTANCE_TARGETS = { recall: 0.7, precision: 0.8, specificity: 0.9, f1: 0.74, coverage: 0.8 } as const
@@ -184,13 +194,15 @@ export function computeAssuranceComponents(i: AssuranceInputs): AssuranceCompone
   })
 
   const sem = i.inventory
+  const failedSemGates = (i.failedSemanticGates || []).filter(Boolean)
+  const semValidationFailed = sem.quarantined > 0 || failedSemGates.length > 0
   out.push({
     component: 'SAST semantic validation',
-    disposition: !hasStatic ? 'NOT_APPLICABLE' : sem.quarantined === 0 ? 'PASSED' : 'FAILED',
+    disposition: !hasStatic ? 'NOT_APPLICABLE' : !semValidationFailed ? 'PASSED' : 'FAILED',
     basis: hasStatic
-      ? sem.quarantined === 0
+      ? !semValidationFailed
         ? `All ${sem.total} static findings carry a canonical class and semantic basis (${Object.entries(sem.by_class).map(([k, v]) => `${k}=${v}`).join(', ')}).`
-        : `${sem.quarantined}/${sem.total} findings QUARANTINED (missing finding_class/semantic_basis); they are excluded from confirmed counts and must not be promoted.`
+        : `${sem.quarantined}/${sem.total} findings QUARANTINED${failedSemGates.length ? `; failed mandatory semantic gate(s): ${failedSemGates.join(', ')}` : ' (missing finding_class/semantic_basis/advisory_ref)'}; invalid records are excluded from confirmed counts and must not be promoted.`
       : 'No static findings in this assessment.'
   })
 
@@ -215,12 +227,15 @@ export function computeAssuranceComponents(i: AssuranceInputs): AssuranceCompone
   })
 
   const overallInsufficient =
-    !i.hasValidExternalAttestation || sem.quarantined > 0 || accuracy !== 'MEETS_MILESTONE_TARGETS' || i.activeEnginesExecuted === 0
+    !i.hasValidExternalAttestation ||
+    semValidationFailed ||
+    accuracy !== 'MEETS_MILESTONE_TARGETS' ||
+    i.activeEnginesExecuted === 0
   out.push({
     component: 'Overall enterprise assurance',
     disposition: overallInsufficient ? 'INSUFFICIENT' : 'ELIGIBLE_FOR_REVIEW',
     basis: overallInsufficient
-      ? 'Requires: zero quarantined findings, benchmark targets met with >=80% corpus coverage, executed active testing, and independent attestation.'
+      ? 'Requires: zero quarantined findings, all mandatory semantic gates passing, benchmark targets met with >=80% corpus coverage, executed active testing, and independent attestation.'
       : 'All component preconditions satisfied; still subject to independent review.'
   })
   out.push({

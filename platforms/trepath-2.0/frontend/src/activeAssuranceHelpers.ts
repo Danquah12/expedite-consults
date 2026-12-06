@@ -215,6 +215,11 @@ export function parseZapXmlAlerts(xml: string, originPortTag = 'LAB-8080'): Pars
   return Array.from(byPlugin.values())
 }
 
+export interface WilsonCi {
+  low_95: number
+  high_95: number
+}
+
 export interface SafeBenchmarkMetrics {
   tp: number
   fp: number
@@ -223,14 +228,35 @@ export interface SafeBenchmarkMetrics {
   precision: number | null
   recall: number | null
   specificity: number | null
+  accuracy: number | null
   fpr: number | null
   fnr: number | null
   f1_score: number | null
+  balanced_accuracy: number | null
+  youden_j: number | null
+  precision_ci95: WilsonCi | null
+  recall_ci95: WilsonCi | null
+  specificity_ci95: WilsonCi | null
   sample_size: number
 }
 
 function round4(n: number): number {
   return Number(n.toFixed(4))
+}
+
+/** 95% Wilson score interval (z = 1.959964); returns null when n <= 0. */
+export function wilsonInterval95(k: number, n: number): WilsonCi | null {
+  if (!Number.isFinite(n) || n <= 0) return null
+  const z = 1.959964
+  const z2 = z * z
+  const p = Math.min(1, Math.max(0, k / n))
+  const denom = 1 + z2 / n
+  const center = (p + z2 / (2 * n)) / denom
+  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom
+  return {
+    low_95: round4(Math.max(0, center - half)),
+    high_95: round4(Math.min(1, center + half))
+  }
 }
 
 /**
@@ -242,16 +268,22 @@ export function computeSafeBenchmarkMetrics(s: { tp: number; fp: number; tn: num
   const fp = Math.max(0, Number(s.fp) || 0)
   const tn = Math.max(0, Number(s.tn) || 0)
   const fn = Math.max(0, Number(s.fn) || 0)
+  const sampleSize = tp + fp + tn + fn
 
   const precision = tp + fp > 0 ? round4(tp / (tp + fp)) : null
   const recall = tp + fn > 0 ? round4(tp / (tp + fn)) : null
   const specificity = tn + fp > 0 ? round4(tn / (tn + fp)) : null
+  const accuracy = sampleSize > 0 ? round4((tp + tn) / sampleSize) : null
   const fpr = tn + fp > 0 ? round4(fp / (tn + fp)) : null
   const fnr = tp + fn > 0 ? round4(fn / (tp + fn)) : null
   const f1_score =
     precision !== null && recall !== null && precision + recall > 0
       ? round4((2 * precision * recall) / (precision + recall))
       : null
+  const balanced_accuracy =
+    recall !== null && specificity !== null ? round4((recall + specificity) / 2) : null
+  const youden_j =
+    recall !== null && specificity !== null ? round4(recall + specificity - 1) : null
 
   return {
     tp,
@@ -261,11 +293,63 @@ export function computeSafeBenchmarkMetrics(s: { tp: number; fp: number; tn: num
     precision,
     recall,
     specificity,
+    accuracy,
     fpr,
     fnr,
     f1_score,
-    sample_size: tp + fp + tn + fn
+    balanced_accuracy,
+    youden_j,
+    precision_ci95: wilsonInterval95(tp, tp + fp),
+    recall_ci95: wilsonInterval95(tp, tp + fn),
+    specificity_ci95: wilsonInterval95(tn, tn + fp),
+    sample_size: sampleSize
   }
+}
+
+/**
+ * Validates any reported benchmark object against deterministic confusion-matrix math.
+ * Rejects mismatched denominators, negative counts, or hardcoded overrides (e.g. Spec=0.6667 for TN=4, FP=0).
+ */
+export function validateBenchmarkStatsConsistency(b: any): { ok: boolean; errors: string[] } {
+  const errors: string[] = []
+  if (!b || typeof b !== 'object') return { ok: false, errors: ['Missing benchmark metrics object'] }
+  const tpRaw = Number(b.true_positives_detected ?? b.tp)
+  const fpRaw = Number(b.false_positives ?? b.fp)
+  const tnRaw = Number(b.true_negatives_verified ?? b.tn)
+  const fnRaw = Number(b.false_negatives ?? b.fn)
+  for (const [label, v] of [
+    ['TP', tpRaw],
+    ['FP', fpRaw],
+    ['TN', tnRaw],
+    ['FN', fnRaw]
+  ] as const) {
+    if (!Number.isFinite(v) || v < 0) errors.push(`Invalid ${label} count: ${v}`)
+  }
+  if (errors.length > 0) return { ok: false, errors }
+  const expected = computeSafeBenchmarkMetrics({ tp: tpRaw, fp: fpRaw, tn: tnRaw, fn: fnRaw })
+  const check = (name: string, actualVal: unknown, expVal: number | null) => {
+    if (actualVal === undefined || actualVal === null) return
+    const num = Number(actualVal)
+    if (!Number.isFinite(num)) {
+      errors.push(`${name} is non-finite (${actualVal})`)
+      return
+    }
+    if (expVal === null) {
+      errors.push(`${name} reported as ${num} despite 0 denominator`)
+      return
+    }
+    if (Math.abs(num - expVal) > 0.001) {
+      errors.push(`${name} reported=${num} contradicts canonical confusion-matrix math expected=${expVal}`)
+    }
+  }
+  check('precision', b.precision, expected.precision)
+  check('recall', b.recall, expected.recall)
+  check('specificity', b.specificity, expected.specificity)
+  check('f1_score', b.f1_score ?? b.f1, expected.f1_score)
+  check('accuracy', b.accuracy, expected.accuracy)
+  check('false_positive_rate', b.false_positive_rate ?? b.fpr, expected.fpr)
+  check('false_negative_rate', b.false_negative_rate ?? b.fnr, expected.fnr)
+  return { ok: errors.length === 0, errors }
 }
 
 function normalizeEndpointPath(raw: string): string {

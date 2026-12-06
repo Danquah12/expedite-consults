@@ -47,6 +47,8 @@ export interface DataflowFinding {
   evidence_line: string
   source_to_sink_trace: string
   semantic_basis: string
+  remediation?: string
+  resource_type?: string
 }
 
 export interface DataflowSuppression {

@@ -18,6 +18,7 @@
  * Pure module: zero `node:*` imports.
  */
 import type { DataflowAnalysisResult, DataflowFinding, DataflowSuppression } from './dataflowEngine.js'
+import { detectCloudProvider, resolveStaticRemediation } from './remediationRegistry.js'
 
 const SENSITIVE_PORTS = new Set([22, 3389, 3306, 5432, 27017, 6379, 1433, 9200])
 const PLACEHOLDER_SECRET_RE = /^(?:changeme|example|placeholder|dummy|test|sample|none|null|your[-_]|xxx+|\*+|\.\.\.|<[^>]+>|\$\{[^}]+\})$/i
@@ -118,7 +119,16 @@ function analyzeTerraform(filePath: string, content: string): DataflowAnalysisRe
     const k = `${f.cwe_id}:${f.line_number}:${f.rule_id}`
     if (seen.has(k)) return
     seen.add(k)
-    findings.push(f)
+    findings.push({
+      ...f,
+      remediation: f.remediation || resolveStaticRemediation({
+        rule_id: f.rule_id,
+        cwe_id: f.cwe_id,
+        file_path: filePath,
+        evidence_line: f.evidence_line,
+        resource_type: f.resource_type
+      })
+    })
   }
 
   // Extract top-level blocks (`resource "..." "..." { ... }`, `data ...`, `provider ...`, `locals { ... }`)
@@ -143,8 +153,17 @@ function analyzeTerraform(filePath: string, content: string): DataflowAnalysisRe
     const bLines = body.split(/\r?\n/)
     const baseLine = lineNumberAt(masked, baseOffset)
 
-    // 1. Public S3 ACL or disabled public-access block
-    if (/aws_s3_bucket/i.test(header) || /\bacl\s*=/.test(body)) {
+    // 1. Public cloud object storage ACL or disabled public-access block (AWS S3, Alibaba Cloud OSS, Azure Blob, GCP GCS)
+    if (/(?:aws_s3_bucket|alicloud_oss_bucket|azurerm_storage|google_storage_bucket)/i.test(header) || /\bacl\s*=/.test(body)) {
+      const storageProv = detectCloudProvider({ file_path: filePath, resource_type: header, rule_id: 'XTRIKE-IAC-TF-001' })
+      const storageLabel =
+        storageProv === 'alicloud'
+          ? 'Alibaba Cloud OSS ACL'
+          : storageProv === 'azure'
+          ? 'Azure Storage ACL'
+          : storageProv === 'gcp'
+          ? 'GCP Cloud Storage ACL'
+          : 'AWS S3 ACL'
       bLines.forEach((lnText, i) => {
         const absLn = baseLine + i
         const aclM = /\bacl\s*=\s*"(public-read|public-read-write|authenticated-read)"/i.exec(lnText)
@@ -158,8 +177,16 @@ function analyzeTerraform(filePath: string, content: string): DataflowAnalysisRe
             confidence: 'HIGH',
             line_number: absLn,
             evidence_line: (lines[absLn - 1] || lnText).trim().slice(0, 180),
-            source_to_sink_trace: `${filePath}:${absLn} S3 ACL set to "${aclM[1]}"`,
-            semantic_basis: 'Terraform S3 bucket configuration grants public or all-AWS-users ACL access.'
+            resource_type: header,
+            source_to_sink_trace: `${filePath}:${absLn} ${storageLabel} set to "${aclM[1]}"`,
+            semantic_basis: `${storageLabel.replace(' ACL', '')} configuration grants public or all-users ACL access.`,
+            remediation: resolveStaticRemediation({
+              rule_id: 'XTRIKE-IAC-TF-001',
+              cwe_id: 'CWE-732',
+              file_path: filePath,
+              resource_type: header,
+              evidence_line: lnText
+            })
           })
         }
         const pabM = /\b(block_public_acls|block_public_policy|ignore_public_acls|restrict_public_buckets)\s*=\s*false\b/i.exec(lnText)
@@ -173,8 +200,16 @@ function analyzeTerraform(filePath: string, content: string): DataflowAnalysisRe
             confidence: 'HIGH',
             line_number: absLn,
             evidence_line: (lines[absLn - 1] || lnText).trim().slice(0, 180),
+            resource_type: header,
             source_to_sink_trace: `${filePath}:${absLn} ${pabM[1]} = false`,
-            semantic_basis: 'Terraform S3 Public Access Block explicitly disables public access protection.'
+            semantic_basis: 'Terraform object storage Public Access Block explicitly disables public access protection.',
+            remediation: resolveStaticRemediation({
+              rule_id: 'XTRIKE-IAC-TF-001',
+              cwe_id: 'CWE-732',
+              file_path: filePath,
+              resource_type: header,
+              evidence_line: lnText
+            })
           })
         }
       })
@@ -250,10 +285,10 @@ function analyzeTerraform(filePath: string, content: string): DataflowAnalysisRe
       })
     }
 
-    // 4. Unencrypted DB/volume or publicly accessible DB + 5. TLS skip verify
+    // 4. Unencrypted DB/volume (`XTRIKE-IAC-TF-004` CWE-311) vs publicly accessible DB (`XTRIKE-IAC-TF-007` CWE-284) + 5. TLS skip verify
     bLines.forEach((lnText, i) => {
       const absLn = baseLine + i
-      if (/\b(?:storage_encrypted|encrypted)\s*=\s*false\b/i.test(lnText) || (/aws_db_instance/i.test(header) && /\bpublicly_accessible\s*=\s*true\b/i.test(lnText))) {
+      if (/\b(?:storage_encrypted|encrypted)\s*=\s*false\b/i.test(lnText)) {
         add({
           rule_id: 'XTRIKE-IAC-TF-004',
           cwe_id: 'CWE-311',
@@ -263,8 +298,24 @@ function analyzeTerraform(filePath: string, content: string): DataflowAnalysisRe
           confidence: 'HIGH',
           line_number: absLn,
           evidence_line: (lines[absLn - 1] || lnText).trim().slice(0, 180),
+          resource_type: header,
           source_to_sink_trace: `${filePath}:${absLn} ${lnText.trim()}`,
-          semantic_basis: 'Terraform storage/database resource explicitly disables encryption at rest or exposes an RDS instance publicly.'
+          semantic_basis: 'Terraform storage/database resource explicitly disables encryption at rest.'
+        })
+      }
+      if (/aws_db_instance|aws_rds_cluster|alicloud_db_instance|azurerm_mssql_server|google_sql_database_instance/i.test(header) && /\bpublicly_accessible\s*=\s*true\b/i.test(lnText)) {
+        add({
+          rule_id: 'XTRIKE-IAC-TF-007',
+          cwe_id: 'CWE-284',
+          cwe_name: 'Improper Access Control',
+          severity: 'HIGH',
+          finding_class: 'PATTERN_CANDIDATE',
+          confidence: 'HIGH',
+          line_number: absLn,
+          evidence_line: (lines[absLn - 1] || lnText).trim().slice(0, 180),
+          resource_type: header,
+          source_to_sink_trace: `${filePath}:${absLn} ${lnText.trim()}`,
+          semantic_basis: 'Terraform managed database instance enables public network accessibility (publicly_accessible = true).'
         })
       }
       if (/\b(?:insecure|skip_tls_verify)\s*=\s*true\b/i.test(lnText)) {
@@ -327,7 +378,16 @@ function analyzeKubernetesYaml(filePath: string, content: string): DataflowAnaly
     const k = `${f.cwe_id}:${f.line_number}:${f.rule_id}`
     if (seen.has(k)) return
     seen.add(k)
-    findings.push(f)
+    findings.push({
+      ...f,
+      remediation: f.remediation || resolveStaticRemediation({
+        rule_id: f.rule_id,
+        cwe_id: f.cwe_id,
+        file_path: filePath,
+        evidence_line: f.evidence_line,
+        resource_type: f.resource_type
+      })
+    })
   }
 
   // Split into multi-doc YAML chunks while preserving exact 1-based line offsets

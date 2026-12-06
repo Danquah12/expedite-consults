@@ -76,7 +76,7 @@ async function main() {
   })
 
   await test('SEMANTIC-042 defect repro: wrapped findings are unwrapped (no UNCLASSIFIED), legacy records are quarantined and FAIL the gate', async () => {
-    const wrapped = generateVerifiedClientPdfReport(pdfParams([rec([good(), good({ line_number: 9 }), good({ category: 'SECRET_SCAN', finding_class: 'PATTERN_CANDIDATE', rule_id: 'XTRIKE-SEC-001', cwe_id: 'CWE-798', line_number: 12 })])]))
+    const wrapped = generateVerifiedClientPdfReport(pdfParams([rec([good(), good({ line_number: 9 }), good({ category: 'SECRET_SCAN', finding_class: 'PATTERN_CANDIDATE', rule_id: 'XTRIKE-SEC-001', cwe_id: 'CWE-798', line_number: 12, evidence_redacted: true })])]))
     const t1 = await wrapped.blob.text()
     assert.ok(!t1.includes('UNCLASSIFIED'), 'wrapper objects must not be counted as UNCLASSIFIED')
     assert.ok(t1.includes('Canonical classes'), 'canonical class summary expected')
@@ -152,7 +152,7 @@ async function main() {
 
   await test('engine does not reference benchmark artifacts (no hardcoded file names / labels)', async () => {
     const fs = await import('node:fs')
-    for (const f of ['pythonDataflow.ts', 'javaDataflow.ts', 'jspDataflow.ts', 'goDataflow.ts', 'csharpDataflow.ts', 'rustDataflow.ts', 'cppDataflow.ts', 'iacAnalyzer.ts', 'templateAnalyzer.ts', 'dataflowEngine.ts', 'xtrikeRepoEngine.ts', 'staticSemantics.ts', 'misuseRules.ts', 'supplyChain.ts', 'scaReachability.ts']) {
+    for (const f of ['pythonDataflow.ts', 'javaDataflow.ts', 'jspDataflow.ts', 'goDataflow.ts', 'csharpDataflow.ts', 'rustDataflow.ts', 'cppDataflow.ts', 'iacAnalyzer.ts', 'templateAnalyzer.ts', 'remediationRegistry.ts', 'dataflowEngine.ts', 'xtrikeRepoEngine.ts', 'staticSemantics.ts', 'misuseRules.ts', 'supplyChain.ts', 'scaReachability.ts']) {
       const src = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
       assert.ok(!/BenchmarkTest\d|expectedresults|OWASP-Benchmark|BenchmarkPython|BenchmarkJava|wavsep|inclusion-logic/i.test(src), `${f} references benchmark artifacts`)
     }

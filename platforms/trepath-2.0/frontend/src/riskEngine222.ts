@@ -265,6 +265,7 @@ export interface MultiLevelRiskMetrics {
     size_monotonicity_invariant: 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'
   }
   exposure_inventory: {
+    observed_hosts?: number
     reachable_origins: number
     retrieved_2xx_urls: number
     risky_origins: number
@@ -349,7 +350,19 @@ export function isHardeningOrControlFinding(finding: RiskFindingInput): boolean 
   )
 }
 
-export function classifyFindingRiskWeight(finding: RiskFindingInput): PerFindingRiskContribution {
+export function isActiveAssessmentMode(assessmentMode?: string, activeEnginesExecutedCount?: number): boolean {
+  if (typeof activeEnginesExecutedCount === 'number' && activeEnginesExecutedCount > 0) return true
+  const mode = String(assessmentMode || '').trim().toLowerCase()
+  return (
+    mode === 'authorized_isolated_active_benchmark' ||
+    mode === 'active_authorized_pentest' ||
+    mode === 'authorized_active_lab' ||
+    mode === 'authorized_isolated_active_sandbox' ||
+    mode === 'mode_3_deep_assurance'
+  )
+}
+
+export function classifyFindingRiskWeight(finding: RiskFindingInput, isActiveMode = true): PerFindingRiskContribution {
   const key = String(finding.finding_key || '').toUpperCase()
   const sev = String(finding.severity || 'low').toLowerCase()
   const proof = String(finding.proof_state || '').toUpperCase()
@@ -369,9 +382,14 @@ export function classifyFindingRiskWeight(finding: RiskFindingInput): PerFinding
   else if (key.includes('TLS-PROTO') || key.includes('TLS-DOWNGRADE')) ruleId = 'TLS_PROTOCOL_WEAK'
   else if (key.includes('TLS-CERT') || key.includes('TLS-CHAIN')) ruleId = 'TLS_CERT_DEFECT'
   else if (isConfirmedExploit && !isHardening) {
-    // Active vulnerabilities score exclusively under Confirmed Exploitability & Verified Technical Impact
-    // so they are NEVER double-counted inside Observed Hardening & Transport Posture (TP227-A04).
-    ruleId = 'SCORED_IN_EXPLOIT_IMPACT_EXCLUDED_FROM_HARDENING'
+    if (isActiveMode) {
+      // Active vulnerabilities score exclusively under Confirmed Exploitability & Verified Technical Impact
+      // so they are NEVER double-counted inside Observed Hardening & Transport Posture (TP227-A04).
+      ruleId = 'SCORED_IN_EXPLOIT_IMPACT_EXCLUDED_FROM_HARDENING'
+    } else {
+      // Guardrail: when active dimensions are not active, never exclude confirmed exploits from every dimension.
+      ruleId = sev === 'critical' ? 'ACTIVE_EXPLOIT_CRITICAL' : sev === 'high' ? 'ACTIVE_EXPLOIT_HIGH' : 'ACTIVE_DAST_MEDIUM'
+    }
   } else if (sev === 'medium') ruleId = 'DEFAULT_HARDENING_MEDIUM'
 
   return {
@@ -434,7 +452,7 @@ function evaluateTechnicalDimensionsForFindingSet(params: {
   cveIntelEvaluated: boolean
   knownHostSet?: Set<string>
 }) {
-  const contributions = params.findings.map(classifyFindingRiskWeight)
+  const contributions = params.findings.map(f => classifyFindingRiskWeight(f, params.isActiveMode))
   const rawHardeningSum = Number(contributions.reduce((acc, c) => acc + c.weight_points, 0).toFixed(2))
   const hardeningScore =
     params.origins > 0
@@ -525,6 +543,8 @@ export function computeDeterministicObservedRisk(params: {
   retrieved2xxUrlsCount: number
   executedRetestsCount: number
   assessmentMode?: string
+  activeEnginesExecutedCount?: number
+  observedHostsCount?: number
   validatedAttackPathsCount?: number
   remediatedFindingKeys?: string[]
   assetHostnames?: string[]
@@ -533,8 +553,7 @@ export function computeDeterministicObservedRisk(params: {
   cveIntelEvaluated?: boolean
 }) {
   const origins = Math.max(0, Number(params.reachableOriginsCount) || 0)
-  const isActiveMode =
-    params.assessmentMode === 'authorized_isolated_active_benchmark' || params.assessmentMode === 'active_authorized_pentest'
+  const isActiveMode = isActiveAssessmentMode(params.assessmentMode, params.activeEnginesExecutedCount)
   const confirmedCveCount = Math.max(0, Number(params.confirmedCveCount) || 0)
   const confirmedKevCount = Math.max(0, Number(params.confirmedKevCount) || 0)
   const cveIntelEvaluated = Boolean(params.cveIntelEvaluated)
@@ -579,7 +598,7 @@ export function computeDeterministicObservedRisk(params: {
       if (remSet.has(k)) return true
       return Array.isArray(f.correlated_sast_findings) && f.correlated_sast_findings.some(cs => remSet.has(String(cs.finding_key || '').toUpperCase()))
     }
-    const remainingFindings = remSet.size > 0 ? params.findings.filter(f => !isClosedByRtex(f)) : []
+    const remainingFindings = remSet.size > 0 ? params.findings.filter(f => !isClosedByRtex(f)) : [...params.findings]
     const closedKeys = params.findings.filter(isClosedByRtex).map(f => String(f.finding_key || ''))
     const remainingKeys = remainingFindings.map(f => String(f.finding_key || ''))
 
@@ -770,6 +789,10 @@ export function computeDeterministicObservedRisk(params: {
         size_monotonicity_invariant: 'ADDING_SECURE_ASSETS_NEVER_INCREASES_RISK'
       },
       exposure_inventory: {
+        observed_hosts:
+          typeof params.observedHostsCount === 'number' && params.observedHostsCount >= 0
+            ? params.observedHostsCount
+            : Math.max(origins > 0 ? 1 : 0, individualAssetRisk.length),
         reachable_origins: origins,
         retrieved_2xx_urls: Math.max(0, Number(params.retrieved2xxUrlsCount) || 0),
         risky_origins: riskyOriginsCount,
@@ -856,6 +879,8 @@ export function evaluateCanonicalRiskProfile(params: {
   retrieved2xxUrlsCount: number
   executedRetestsCount: number
   assessmentMode?: string
+  activeEnginesExecutedCount?: number
+  observedHostsCount?: number
   validatedAttackPathsCount?: number
   remediatedFindingKeys?: string[]
   assetHostnames?: string[]
@@ -925,6 +950,8 @@ export function evaluateCanonicalRiskProfile(params: {
     retrieved2xxUrlsCount: params.retrieved2xxUrlsCount,
     executedRetestsCount: params.executedRetestsCount,
     assessmentMode: params.assessmentMode,
+    activeEnginesExecutedCount: params.activeEnginesExecutedCount,
+    observedHostsCount: params.observedHostsCount,
     validatedAttackPathsCount: params.validatedAttackPathsCount,
     remediatedFindingKeys: params.remediatedFindingKeys,
     assetHostnames: params.assetHostnames,
@@ -936,8 +963,7 @@ export function evaluateCanonicalRiskProfile(params: {
   const medCount = params.findings.filter(f => String(f.severity || '').toLowerCase() === 'medium').length
   const lowCount = params.findings.filter(f => String(f.severity || '').toLowerCase() === 'low').length
   const hardeningState = detRisk.hardening_score > 0 ? 'CONFIRMED_RISK' : 'ZERO_RISK_OBSERVED'
-  const isActiveMode =
-    params.assessmentMode === 'authorized_isolated_active_benchmark' || params.assessmentMode === 'active_authorized_pentest'
+  const isActiveMode = isActiveAssessmentMode(params.assessmentMode, params.activeEnginesExecutedCount)
 
   const dims: CanonicalRiskDimension[] = [
     {
