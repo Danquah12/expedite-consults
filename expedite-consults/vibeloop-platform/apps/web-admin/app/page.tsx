@@ -48,6 +48,8 @@ import {
 } from './components/SocialVideoPublisherModal';
 import type { EmailInvitePreset } from './components/EmailInviteStudio';
 import { drawOfficialVibeLoopCornerWatermark } from '@/lib/vibeloop-branded-share';
+import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
   CURATED_MARKET_STUDIO_PRODUCTS,
   VibeLoopBottomPlayerBar,
@@ -831,7 +833,23 @@ export default function VibeLoopWebFeedPage() {
       );
     });
     if (flagship.length > 0) return flagship;
-    return videos.filter((v) => Boolean((v as any)?.linkedProduct?.title && v.videoUrl)).slice(0, 30);
+    const anyShoppable = videos.filter((v) => Boolean((v as any)?.linkedProduct?.title && v.videoUrl)).slice(0, 30);
+    if (anyShoppable.length > 0) return anyShoppable;
+    return [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
+      id: wv.id,
+      videoUrl: wv.videoUrl,
+      coverUrl: wv.coverUrl,
+      duration: 10,
+      linkedProduct: {
+        id: wv.productId,
+        title: wv.title,
+        priceUsd: wv.priceUsd,
+        imageUrl: wv.productImageUrl || wv.coverUrl,
+        ctaText: 'Quick Buy',
+        brand: wv.brand || 'VibeLoop · Sphera Bazaar',
+        sku: String(wv.productId || wv.id).toUpperCase(),
+      },
+    }));
   }, [videos]);
 
   useEffect(() => {
@@ -7240,106 +7258,154 @@ export default function VibeLoopWebFeedPage() {
                   </div>
                 )}
 
-                {/* Corner Live Product Advert Showcase while Native Movie Plays — Automatically Stops & Hides when Full-Stage TV Advert Starts, and Returns when Movie Resumes! */}
-                {!vlzenActive && !tvAdBreakActive && !extractYouTubeId(current.videoUrl) && activePipCommercial?.videoUrl && activePipProduct && (
-                  <div
-                    data-vl-corner-product-ad="true"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openProductInMarket(activePipProduct);
-                    }}
-                    title={`Available on VibeLoop & Sphera Bazaar: ${activePipProduct.title} ($${Number(activePipProduct.priceUsd).toFixed(2)})`}
-                    style={{
-                      position: 'absolute',
-                      top: useTvStage ? 114 : 46,
-                      right: useTvStage ? 28 : 12,
-                      width: useTvStage ? 196 : 138,
-                      borderRadius: 12,
-                      overflow: 'hidden',
-                      background: 'rgba(8, 12, 24, 0.90)',
-                      border: '1px solid rgba(52, 211, 153, 0.62)',
-                      boxShadow: '0 10px 28px rgba(0, 0, 0, 0.68)',
-                      backdropFilter: 'blur(8px)',
-                      zIndex: 25,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ position: 'relative', width: '100%', height: useTvStage ? 104 : 76, background: '#050814' }}>
-                      <video
-                        key={`corner-pip-ad-${activePipCommercial.id}`}
-                        src={activePipCommercial.videoUrl}
-                        poster={activePipCommercial.coverUrl || activePipProduct.imageUrl || undefined}
-                        autoPlay={isPlaying}
-                        muted
-                        playsInline
-                        preload="auto"
-                        onEnded={() => setPipRotationStep((s) => s + 1)}
-                        onError={() => setPipRotationStep((s) => s + 1)}
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'contain',
-                          display: 'block',
-                          background: '#050814',
-                        }}
-                      />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: 5,
-                          left: 6,
-                          padding: '2px 6px',
-                          borderRadius: 999,
-                          background: 'rgba(16, 185, 129, 0.92)',
-                          color: '#042F2E',
-                          fontSize: 8.5,
-                          fontWeight: 900,
-                          letterSpacing: '0.04em',
-                        }}
-                      >
-                        VIBELOOP · BAZAAR
-                      </span>
-                    </div>
+                {/* Corner Live Video Product Advert Showcase while ANY Movie Plays (Native MP4 OR YouTube) — Automatically Stops & Hides when Full-Stage TV Advert Starts, and Returns when Movie Resumes! */}
+                {!vlzenActive && !tvAdBreakActive && activePipCommercial?.videoUrl && activePipProduct && (() => {
+                  const isYtStage = Boolean(extractYouTubeId(current.videoUrl));
+                  return (
                     <div
-                      style={{
-                        padding: '6px 8px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 6,
+                      data-vl-corner-product-ad="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProductInMarket(activePipProduct);
                       }}
+                      title={`Available on VibeLoop & Sphera Bazaar: ${activePipProduct.title} ($${Number(activePipProduct.priceUsd).toFixed(2)})`}
+                      style={
+                        isYtStage
+                          ? {
+                              position: 'fixed',
+                              right: 20,
+                              bottom: 20,
+                              width: 280,
+                              borderRadius: 14,
+                              overflow: 'hidden',
+                              background: 'rgba(11, 16, 30, 0.96)',
+                              border: '1.5px solid rgba(52, 211, 153, 0.78)',
+                              boxShadow: '0 18px 44px rgba(0, 0, 0, 0.78)',
+                              backdropFilter: 'blur(10px)',
+                              zIndex: 410,
+                              cursor: 'pointer',
+                            }
+                          : {
+                              position: 'absolute',
+                              top: useTvStage ? 114 : 46,
+                              right: useTvStage ? 28 : 12,
+                              width: useTvStage ? 216 : 148,
+                              borderRadius: 12,
+                              overflow: 'hidden',
+                              background: 'rgba(8, 12, 24, 0.92)',
+                              border: '1.5px solid rgba(52, 211, 153, 0.72)',
+                              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.72)',
+                              backdropFilter: 'blur(8px)',
+                              zIndex: 25,
+                              cursor: 'pointer',
+                            }
+                      }
                     >
                       <div
                         style={{
-                          fontSize: 10.5,
-                          fontWeight: 800,
-                          color: '#F8FAFC',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          minWidth: 0,
-                          flex: 1,
+                          position: 'relative',
+                          width: '100%',
+                          height: isYtStage ? 148 : useTvStage ? 116 : 82,
+                          background: '#050814',
                         }}
                       >
-                        {activePipProduct.title}
+                        <video
+                          key={`corner-pip-ad-${activePipCommercial.id}`}
+                          src={activePipCommercial.videoUrl}
+                          poster={activePipCommercial.coverUrl || activePipProduct.imageUrl || undefined}
+                          autoPlay={isPlaying}
+                          muted
+                          playsInline
+                          preload="auto"
+                          onEnded={() => setPipRotationStep((s) => s + 1)}
+                          onError={() => setPipRotationStep((s) => s + 1)}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            display: 'block',
+                            background: '#050814',
+                          }}
+                        />
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: 6,
+                            left: 7,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: 'rgba(16, 185, 129, 0.94)',
+                            color: '#042F2E',
+                            fontSize: 9,
+                            fontWeight: 900,
+                            letterSpacing: '0.04em',
+                          }}
+                        >
+                          ⚡ TAP TO SHOP · VIBELOOP &amp; BAZAAR
+                        </span>
                       </div>
-                      <span
+                      <div
                         style={{
-                          padding: '2px 6px',
-                          borderRadius: 999,
-                          background: 'rgba(251, 191, 36, 0.2)',
-                          border: '1px solid rgba(251, 191, 36, 0.6)',
-                          color: '#FDE68A',
-                          fontSize: 10,
-                          fontWeight: 900,
-                          flexShrink: 0,
+                          padding: isYtStage ? '8px 10px' : '6px 8px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 5,
                         }}
                       >
-                        ${Number(activePipProduct.priceUsd).toFixed(2)}
-                      </span>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 6,
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: isYtStage ? 11.5 : 10.5,
+                              fontWeight: 800,
+                              color: '#F8FAFC',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              minWidth: 0,
+                              flex: 1,
+                            }}
+                          >
+                            {activePipProduct.title}
+                          </div>
+                          <span
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: 999,
+                              background: 'rgba(251, 191, 36, 0.22)',
+                              border: '1px solid rgba(251, 191, 36, 0.65)',
+                              color: '#FDE68A',
+                              fontSize: 10,
+                              fontWeight: 900,
+                              flexShrink: 0,
+                            }}
+                          >
+                            ${Number(activePipProduct.priceUsd).toFixed(2)}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: 8,
+                            background: 'linear-gradient(135deg, #10B981, #059669)',
+                            color: '#042F2E',
+                            fontSize: 10,
+                            fontWeight: 900,
+                            textAlign: 'center',
+                          }}
+                        >
+                          ⚡ Get on VibeLoop &amp; Bazaar →
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* ── FULL-STAGE BROADCAST TV PRODUCT ADVERT BREAK OVERLAY (Unskippable · Plays Full Commercial Duration!) ── */}
                 {tvAdBreakActive && (tvAdCurrentCommercial || activePipCommercial) && activeTvAdProduct && (() => {
@@ -13164,10 +13230,23 @@ export default function VibeLoopWebFeedPage() {
       )}
 
       {/* Persistent Floating Mini-Player when browsing VL Market, Bazaar Eat, Deals & Earn, Orders, AI Studio, Image Studio, Explore, or Live Hub */}
-      {vlView !== 'for_you' && vlView !== 'vl_tube' && vlView !== 'watch_party' && vlView !== 'music_books' && !miniPlayerDismissed && current?.videoUrl && !extractYouTubeId(current.videoUrl) && (
-        <FloatingMiniPlayer
-          video={current}
-          linkedProduct={activeStageLinkedProduct}
+      {vlView !== 'for_you' &&
+        vlView !== 'vl_tube' &&
+        vlView !== 'watch_party' &&
+        vlView !== 'music_books' &&
+        !miniPlayerDismissed &&
+        ((current?.videoUrl && !extractYouTubeId(current.videoUrl)) || activePipCommercial?.videoUrl) && (
+          <FloatingMiniPlayer
+            video={
+              current?.videoUrl && !extractYouTubeId(current.videoUrl)
+                ? current
+                : activePipCommercial
+            }
+            linkedProduct={
+              current?.videoUrl && !extractYouTubeId(current.videoUrl)
+                ? activeStageLinkedProduct
+                : activePipProduct
+            }
           videoIndex={activeIndex}
           totalVideos={videos.length}
           isPlaying={isPlaying}
