@@ -1161,6 +1161,8 @@ export default function VibeLoopWebFeedPage() {
 
   const willRunPreRollForCurrent = Boolean(
     current?.id &&
+      current?.videoUrl &&
+      !extractYouTubeId(current.videoUrl) &&
       vlView === 'for_you' &&
       isCurrentMovieOrShow &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
@@ -1169,9 +1171,10 @@ export default function VibeLoopWebFeedPage() {
       pipCommercialPool.length > 0
   );
 
-  // Pre-Roll Advertising: Play a 15–30s full product advert BEFORE the movie starts (0:00) without starting/aborting movie audio
+  // Pre-Roll Advertising (Native MP4s ONLY — 100% YouTube-ToS Compliant: Never gates YouTube embeds!)
   useEffect(() => {
-    if (!current?.id || vlView !== 'for_you' || !isPlaying) return;
+    if (!current?.id || !current?.videoUrl || vlView !== 'for_you' || !isPlaying) return;
+    if (extractYouTubeId(current.videoUrl)) return;
     if (!isCurrentMovieOrShow) return;
     if (smartAdCfg.subscriptionPlan === 'premium' || !smartAdCfg.preRollEnabled) return;
     if (tvPreRollPlayedIdRef.current === current.id) return;
@@ -1181,6 +1184,7 @@ export default function VibeLoopWebFeedPage() {
     triggerSmartAdBreak('preroll');
   }, [
     current?.id,
+    current?.videoUrl,
     vlView,
     isPlaying,
     isCurrentMovieOrShow,
@@ -1235,7 +1239,8 @@ export default function VibeLoopWebFeedPage() {
         currentPosSec = vEl.currentTime;
       }
 
-      if (!isCurrentMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
+      // 100% YouTube-ToS Compliance: Mid-roll video breaks run ONLY on Native MP4s (YouTube embeds use External Showcase + Between-Video Feed Commercials)
+      if (isYt || !isCurrentMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
 
       // Never insert an advertisement right as or after the movie ends (Mid-roll only; zero post-roll!)
       if (totalDur - currentPosSec < 30) {
@@ -6509,12 +6514,12 @@ export default function VibeLoopWebFeedPage() {
         className="vl-workspace"
         style={{
           flex: 1,
-          maxWidth: vlView !== 'for_you' ? 1560 : useTvStage ? 1560 : 1240,
+          maxWidth: vlView !== 'for_you' ? 1720 : useTvStage ? 1720 : 1240,
           width: '100%',
           margin: '0 auto',
           padding: '20px',
           display: 'grid',
-          gridTemplateColumns: `${vlBlade ? '64px' : '210px'} 1fr`,
+          gridTemplateColumns: `${vlBlade ? '64px' : '210px'} minmax(0, 1fr)`,
           gap: 20,
           alignItems: 'start',
         }}
@@ -6559,7 +6564,7 @@ export default function VibeLoopWebFeedPage() {
           />
         ) : (
         /* Center: External Player Control Strip + 9:16 Vertical Video Stage */
-        <div className="vl-center" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+        <div className="vl-center" style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           <style>{`
             .vl-no-scrollbar::-webkit-scrollbar { display: none; }
             .vl-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -6570,7 +6575,7 @@ export default function VibeLoopWebFeedPage() {
             <div
               className="vl-stage-w"
               style={{
-                width: useTvStage ? 1060 : 392,
+                width: useTvStage ? '100%' : 392,
                 maxWidth: '100%',
                 padding: '8px 14px',
                 borderRadius: 14,
@@ -6611,7 +6616,7 @@ export default function VibeLoopWebFeedPage() {
           <div
             className="vl-stage-w"
             style={{
-              width: useTvStage ? 1060 : 392,
+              width: useTvStage ? '100%' : 392,
               maxWidth: '100%',
               display: 'flex',
               alignItems: 'center',
@@ -6773,7 +6778,7 @@ export default function VibeLoopWebFeedPage() {
             onMouseEnter={() => setStageHovered(true)}
             onMouseLeave={() => setStageHovered(false)}
             style={{
-              width: useTvStage ? 1060 : 392,
+              width: useTvStage ? '100%' : 392,
               maxWidth: '100%',
               padding: '6px 12px',
               borderRadius: 999,
@@ -6989,7 +6994,7 @@ export default function VibeLoopWebFeedPage() {
               }
             }}
             style={{
-              width: useTvStage ? 1060 : 392,
+              width: useTvStage ? '100%' : 392,
               maxWidth: '100%',
               height: useTvStage ? 'auto' : 656,
               minHeight: useTvStage ? 764 : undefined,
@@ -7596,9 +7601,9 @@ export default function VibeLoopWebFeedPage() {
                     </div>
                   )}
 
-                {/* Crystal-Clear HD Corner Product Showcase while Movie Plays — High-Contrast Readable Product Name, Price, Sharp Cutout Photo & Live Motion Preview! */}
-                {!vlzenActive && !tvAdBreakActive && smartAdCfg.subscriptionPlan !== 'premium' && activePipCommercial?.videoUrl && activePipProduct && (() => {
-                  const isYtStage = Boolean(extractYouTubeId(current.videoUrl));
+                {/* Crystal-Clear HD Corner Product Showcase while Native MP4 Movie Plays (YouTube embeds display a Full-Width 3-Card Product Strip right below the stretched player for 100% ToS compliance!) */}
+                {!vlzenActive && !tvAdBreakActive && !extractYouTubeId(current.videoUrl) && smartAdCfg.subscriptionPlan !== 'premium' && activePipCommercial?.videoUrl && activePipProduct && (() => {
+                  const isYtStage = false;
                   const wideCard = isYtStage || useTvStage;
                   const priceLabel = `$${Number(activePipProduct.priceUsd || 29.99).toFixed(2)}`;
                   return (
@@ -10331,6 +10336,156 @@ export default function VibeLoopWebFeedPage() {
               </div>
             )}
           </section>
+
+          {/* Full-Width 3-Card Live Video Product Showcase Strip Below Stretched YouTube Videos (100% YouTube-ToS Compliant · Zero Empty Gutter · Zero Iframe Overlap!) */}
+          {current && extractYouTubeId(current.videoUrl) && smartAdCfg.subscriptionPlan !== 'premium' && pipCommercialPool.length > 0 && (() => {
+            const showcase3: any[] = [];
+            const seenP = new Set<string>();
+            for (let k = 0; k < pipCommercialPool.length && showcase3.length < 3; k++) {
+              const cand = pipCommercialPool[(activeIndex * 3 + pipRotationStep + k) % pipCommercialPool.length];
+              const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
+              if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
+                seenP.add(pKey);
+                showcase3.push(cand);
+              }
+            }
+            if (showcase3.length === 0) return null;
+            return (
+              <div
+                data-vl-yt-fullwidth-shop-strip="true"
+                style={{
+                  width: useTvStage ? '100%' : 392,
+                  maxWidth: '100%',
+                  padding: '12px 14px',
+                  borderRadius: 18,
+                  background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.35), rgba(11, 16, 30, 0.96))',
+                  border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.55)',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                    🛍️ FEATURED ON VIBELOOP &amp; SPHERA BAZAAR · TAP ANY ITEM TO SHOP
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPipRotationStep((s) => s + 3)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(52, 211, 153, 0.55)',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#ECFDF5',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🔄 Show Next 3 Deals
+                  </button>
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                    gap: 10,
+                  }}
+                >
+                  {showcase3.map((adItem) => {
+                    const lp = adItem.linkedProduct;
+                    const priceStr = `$${Number(lp.priceUsd || 29.99).toFixed(2)}`;
+                    const prodObj: LinkedStageProduct = {
+                      id: String(lp.id || adItem.id),
+                      title: String(lp.title),
+                      priceUsd: Number(lp.priceUsd || 29.99),
+                      imageUrl: String(lp.imageUrl || adItem.coverUrl || ''),
+                      ctaText: 'Quick Buy',
+                      brand: String(lp.brand || 'VibeLoop · Sphera Bazaar'),
+                      sku: String(lp.sku || lp.id || 'BZR-LIVE'),
+                      fromBusinessLinker: true,
+                    };
+                    return (
+                      <div
+                        key={adItem.id}
+                        onClick={() => {
+                          recordSmartAdEvent('click', { cfg: smartAdCfg });
+                          openProductInMarket(prodObj);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: '9px 11px',
+                          borderRadius: 13,
+                          background: '#080D1A',
+                          border: '1.5px solid rgba(52, 211, 153, 0.55)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ position: 'relative', width: 78, height: 64, borderRadius: 10, overflow: 'hidden', background: '#050814', flexShrink: 0 }}>
+                          <video
+                            src={adItem.videoUrl}
+                            poster={adItem.coverUrl || lp.imageUrl || undefined}
+                            autoPlay
+                            muted
+                            loop
+                            playsInline
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                          {lp.imageUrl && (
+                            <img
+                              src={lp.imageUrl}
+                              alt=""
+                              style={{
+                                position: 'absolute',
+                                right: 3,
+                                bottom: 3,
+                                width: 28,
+                                height: 28,
+                                borderRadius: 6,
+                                objectFit: 'contain',
+                                background: '#FFFFFF',
+                                padding: 1,
+                                border: '1px solid #34D399',
+                              }}
+                            />
+                          )}
+                        </div>
+                        <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                          <div
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: 900,
+                              color: '#FFFFFF',
+                              lineHeight: 1.25,
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {lp.title}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                            <span style={{ padding: '2px 7px', borderRadius: 999, background: '#090D16', border: '1px solid #FACC15', color: '#FEF08A', fontSize: 11.5, fontWeight: 900 }}>
+                              {priceStr}
+                            </span>
+                            <span style={{ padding: '3px 9px', borderRadius: 999, background: 'linear-gradient(135deg, #34D399, #10B981)', color: '#022C22', fontSize: 11, fontWeight: 900 }}>
+                              ⚡ Shop →
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Integrated Bottom Player Control Bar (Play/Pause, Timecode, Auto-Scroll Switch, 1.0x Speed, CC, VLPIP, Mute) */}
           {current && (

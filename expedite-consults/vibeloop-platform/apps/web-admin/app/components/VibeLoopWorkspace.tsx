@@ -2254,7 +2254,7 @@ export function VibeLoopBottomPlayerBar({
     <div
       data-vl-player-bar="true"
       style={{
-        width: useTvStage ? 860 : 392,
+        width: useTvStage ? '100%' : 392,
         maxWidth: '100%',
         padding: '8px 14px',
         borderRadius: 14,

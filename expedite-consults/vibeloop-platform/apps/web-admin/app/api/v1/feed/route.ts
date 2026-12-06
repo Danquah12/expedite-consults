@@ -302,18 +302,26 @@ export async function GET(req: NextRequest) {
       }
       round++;
     }
-    const commercialQueue: typeof allItems = [];
+    const flagshipMotionCommercials: typeof allItems = [];
     for (const fid of flagshipCommercialIds) {
       const found = byId.get(fid);
-      if (found) commercialQueue.push(found);
+      if (found) flagshipMotionCommercials.push(found);
     }
-    commercialQueue.push(...bazaarInterleaved);
 
-    // 3. Broadcast TV Mode for "For You":
-    //    Lead directly with full-motion Movies, Animated Shorts, Music & Creator Shows in the primary stream,
-    //    while keeping the full 260+ Product Commercial catalog appended in `items` so the 5-second Mid-Roll TV Ad-Break Engine
-    //    inserts diverse product adverts INSIDE each movie (Movie -> 5s Ad -> Movie continues -> 5s Ad -> Movie finishes)!
-    allItems = [...entertainmentQueue, ...commercialQueue];
+    // 3. 100% YouTube-ToS-Compliant Hybrid Stream:
+    //    - Native MP4 movies get full in-movie Pre-Roll, 20m Mid-Roll, Inside-Corner & Pause Ads
+    //    - Official YouTube embeds play uninterrupted with External HD Product Showcase + Header Strip
+    //    - Standalone Full-Motion <video> Product Commercials are interleaved every 4 videos BETWEEN streams!
+    const interleavedStream: typeof allItems = [];
+    let commIdx = 0;
+    for (let i = 0; i < entertainmentQueue.length; i++) {
+      interleavedStream.push(entertainmentQueue[i]);
+      if ((i + 1) % 4 === 0 && commIdx < flagshipMotionCommercials.length) {
+        interleavedStream.push(flagshipMotionCommercials[commIdx++]);
+      }
+    }
+    const remainingFlagship = flagshipMotionCommercials.slice(commIdx);
+    allItems = [...interleavedStream, ...remainingFlagship, ...bazaarInterleaved];
   }
 
   // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)

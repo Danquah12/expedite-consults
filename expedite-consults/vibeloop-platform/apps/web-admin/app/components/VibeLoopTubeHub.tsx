@@ -1092,6 +1092,8 @@ export function VibeLoopTubeHub({
 
   const willRunTubePreRoll = Boolean(
     activeVideo?.id &&
+      !activeYtId &&
+      !activeVimeoId &&
       hubMode === 'watch' &&
       !activePodcast &&
       isActiveMovieOrShow &&
@@ -1101,9 +1103,10 @@ export function VibeLoopTubeHub({
       tubeCommercialPool.length > 0
   );
 
-  // Pre-Roll Advertising on VL Tube: Play 15–30s sponsor ad BEFORE the movie starts (0:00) without aborting movie audio
+  // Pre-Roll Advertising on VL Tube (Native MP4s ONLY — 100% YouTube-ToS Compliant: Never gates YouTube/Vimeo embeds!)
   useEffect(() => {
     if (!activeVideo?.id || hubMode !== 'watch' || Boolean(activePodcast)) return;
+    if (activeYtId || activeVimeoId) return;
     if (!isActiveMovieOrShow) return;
     if (smartAdCfg.subscriptionPlan === 'premium' || !smartAdCfg.preRollEnabled) return;
     if (tubePreRollPlayedIdRef.current === activeVideo.id) return;
@@ -1113,6 +1116,8 @@ export function VibeLoopTubeHub({
     void executeTubeAdBreak('preroll', 0, null, 0);
   }, [
     activeVideo?.id,
+    activeYtId,
+    activeVimeoId,
     hubMode,
     activePodcast,
     isActiveMovieOrShow,
@@ -1124,6 +1129,8 @@ export function VibeLoopTubeHub({
 
   const evaluatePlaybackAdSchedule = useCallback(
     (curPosSec: number, realDurSec: number, isEmbed: boolean) => {
+      // 100% YouTube-ToS Compliance: Never interrupt YouTube/Vimeo embeds mid-stream (use External Showcase + Between-Video Queue Commercials)
+      if (isEmbed) return;
       if (!activeVideo || tubeAdBreakActiveRef.current || hubMode !== 'watch' || Boolean(activePodcast)) return;
       if (!isActiveMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
 
@@ -1335,7 +1342,7 @@ export function VibeLoopTubeHub({
       ref={playerTopRef}
       style={{
         width: '100%',
-        maxWidth: 1420,
+        maxWidth: 1680,
         margin: '0 auto',
         padding: '14px 18px 72px',
         display: 'flex',
@@ -1830,15 +1837,60 @@ export function VibeLoopTubeHub({
                   {(activeYtId || activeVimeoId) && (
                     <div
                       style={{
-                        height: 34,
+                        height: 36,
                         padding: '0 12px',
                         background: 'linear-gradient(90deg, #090D1A 0%, #11182E 100%)',
                         borderBottom: '1px solid #26314E',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'flex-end',
+                        justifyContent: 'space-between',
+                        gap: 10,
                       }}
                     >
+                      {activeCornerProduct ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            recordSmartAdEvent('click', { cfg: smartAdCfg });
+                            handleProductCta(activeCornerProduct);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '3px 10px 3px 6px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(52, 211, 153, 0.58)',
+                            background: 'rgba(16, 185, 129, 0.16)',
+                            color: '#F8FAFC',
+                            fontSize: 11.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            minWidth: 0,
+                            maxWidth: '72%',
+                          }}
+                        >
+                          {activeCornerProduct.imageUrl && (
+                            <img
+                              src={activeCornerProduct.imageUrl}
+                              alt=""
+                              style={{ width: 20, height: 20, borderRadius: 5, objectFit: 'contain', background: '#FFFFFF', padding: 1, flexShrink: 0 }}
+                            />
+                          )}
+                          <span style={{ color: '#6EE7B7', fontWeight: 900, fontSize: 9.5, flexShrink: 0 }}>
+                            🛍️ VIBELOOP · BAZAAR
+                          </span>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {activeCornerProduct.title}
+                          </span>
+                          <span style={{ color: '#FEF08A', fontWeight: 900, flexShrink: 0 }}>
+                            ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                          </span>
+                        </button>
+                      ) : (
+                        <span />
+                      )}
                       <div
                         style={{
                           display: 'inline-flex',
@@ -1848,6 +1900,7 @@ export function VibeLoopTubeHub({
                           borderRadius: 999,
                           background: 'rgba(116, 102, 245, 0.2)',
                           border: '1px solid rgba(116, 102, 245, 0.6)',
+                          flexShrink: 0,
                         }}
                       >
                         <span
@@ -2037,9 +2090,9 @@ export function VibeLoopTubeHub({
                       </div>
                     )}
 
-                  {/* Crystal-Clear HD Corner Product Showcase while VL Tube Movie Plays — High-Contrast Readable Title, Price, Sharp Studio Photo & Motion Preview! */}
-                  {!tubeAdBreakActive && smartAdCfg.subscriptionPlan !== 'premium' && activeCornerCommercial?.videoUrl && activeCornerProduct && (() => {
-                    const isEmbedStage = Boolean(activeYtId || activeVimeoId);
+                  {/* Crystal-Clear HD Corner Product Showcase while Native MP4 VL Tube Movie Plays (YouTube/Vimeo embeds show the Full-Width 3-Card Product Strip right below the stretched player!) */}
+                  {!tubeAdBreakActive && !activeYtId && !activeVimeoId && smartAdCfg.subscriptionPlan !== 'premium' && activeCornerCommercial?.videoUrl && activeCornerProduct && (() => {
+                    const isEmbedStage = false;
                     const priceLabel = `$${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}`;
                     return (
                       <div
@@ -2569,6 +2622,138 @@ export function VibeLoopTubeHub({
                   })()}
                   </div>
                 </div>
+
+                {/* Full-Width 3-Card Live Video Product Showcase Strip Below Stretched YouTube/Vimeo Videos on VL Tube */}
+                {(activeYtId || activeVimeoId) && smartAdCfg.subscriptionPlan !== 'premium' && tubeCommercialPool.length > 0 && (() => {
+                  const showcase3: any[] = [];
+                  const seenP = new Set<string>();
+                  for (let k = 0; k < tubeCommercialPool.length && showcase3.length < 3; k++) {
+                    const cand = tubeCommercialPool[(tubeCornerStep + k) % tubeCommercialPool.length];
+                    const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
+                    if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
+                      seenP.add(pKey);
+                      showcase3.push(cand);
+                    }
+                  }
+                  if (showcase3.length === 0) return null;
+                  return (
+                    <div
+                      data-vl-tube-yt-fullwidth-shop-strip="true"
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px',
+                        borderRadius: 16,
+                        background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.35), rgba(11, 16, 30, 0.96))',
+                        border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                        boxSizing: 'border-box',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                        <span style={{ fontSize: 12, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                          🛍️ FEATURED ON VIBELOOP &amp; SPHERA BAZAAR · TAP ANY ITEM TO SHOP
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setTubeCornerStep((s) => s + 3)}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(52, 211, 153, 0.55)',
+                            background: 'rgba(16, 185, 129, 0.16)',
+                            color: '#ECFDF5',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          🔄 Show Next 3 Deals
+                        </button>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                        {showcase3.map((adItem) => {
+                          const lp = adItem.linkedProduct;
+                          const priceStr = `$${Number(lp.priceUsd || 29.99).toFixed(2)}`;
+                          return (
+                            <div
+                              key={adItem.id}
+                              onClick={() => {
+                                recordSmartAdEvent('click', { cfg: smartAdCfg });
+                                handleProductCta(lp);
+                              }}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 10,
+                                padding: '9px 11px',
+                                borderRadius: 13,
+                                background: '#080D1A',
+                                border: '1.5px solid rgba(52, 211, 153, 0.55)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <div style={{ position: 'relative', width: 78, height: 64, borderRadius: 10, overflow: 'hidden', background: '#050814', flexShrink: 0 }}>
+                                <video
+                                  src={adItem.videoUrl}
+                                  poster={adItem.coverUrl || lp.imageUrl || undefined}
+                                  autoPlay
+                                  muted
+                                  loop
+                                  playsInline
+                                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                />
+                                {lp.imageUrl && (
+                                  <img
+                                    src={lp.imageUrl}
+                                    alt=""
+                                    style={{
+                                      position: 'absolute',
+                                      right: 3,
+                                      bottom: 3,
+                                      width: 28,
+                                      height: 28,
+                                      borderRadius: 6,
+                                      objectFit: 'contain',
+                                      background: '#FFFFFF',
+                                      padding: 1,
+                                      border: '1px solid #34D399',
+                                    }}
+                                  />
+                                )}
+                              </div>
+                              <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                <div
+                                  style={{
+                                    fontSize: 12.5,
+                                    fontWeight: 900,
+                                    color: '#FFFFFF',
+                                    lineHeight: 1.25,
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden',
+                                  }}
+                                >
+                                  {lp.title}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                  <span style={{ padding: '2px 7px', borderRadius: 999, background: '#090D16', border: '1px solid #FACC15', color: '#FEF08A', fontSize: 11.5, fontWeight: 900 }}>
+                                    {priceStr}
+                                  </span>
+                                  <span style={{ padding: '3px 9px', borderRadius: 999, background: 'linear-gradient(135deg, #34D399, #10B981)', color: '#022C22', fontSize: 11, fontWeight: 900 }}>
+                                    ⚡ Shop →
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Video Title & Theater Toggle */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
