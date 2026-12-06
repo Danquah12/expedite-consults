@@ -273,6 +273,15 @@ export default function VibeLoopWebFeedPage() {
 
   // Feed Player & Procedural Motion Canvas refs
   const feedVideoRef = useRef<HTMLVideoElement | null>(null);
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const sendYtCommand = useCallback((func: string, args: any[] = []) => {
+    try {
+      ytIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+    } catch {}
+  }, []);
   const creatorStripScrollRef = useRef<HTMLDivElement | null>(null);
   const feedVoiceoverRef = useRef<HTMLAudioElement | null>(null);
   const lastVideoTimeRef = useRef<number>(0);
@@ -845,6 +854,8 @@ export default function VibeLoopWebFeedPage() {
   const [tvAdCuePcts, setTvAdCuePcts] = useState<number[]>([28, 76]);
   const tvAdResumeTimeRef = useRef<number>(0);
   const tvAdFiredSlotsRef = useRef<Set<number>>(new Set());
+  const tvAdWatchSecRef = useRef<number>(0);
+  const tvAdBreakCountForMovieRef = useRef<number>(0);
   const tvAdGlobalStepRef = useRef<number>(0);
   const tvAdMediaDrivenRef = useRef<boolean>(false);
 
@@ -973,7 +984,10 @@ export default function VibeLoopWebFeedPage() {
         if (vo && current?.voiceoverUrl) vo.play().catch(() => {});
       }
     }
-  }, [isPlaying, current?.voiceoverUrl]);
+    if (isPlaying) {
+      sendYtCommand('playVideo');
+    }
+  }, [isPlaying, current?.voiceoverUrl, sendYtCommand]);
 
   const beginTvAdOutroTag = useCallback(() => {
     setTvAdPhase('outro_tag');
@@ -990,6 +1004,8 @@ export default function VibeLoopWebFeedPage() {
       );
       if (pool.length === 0) return;
       const step = tvAdGlobalStepRef.current++;
+      tvAdWatchSecRef.current = 0;
+      tvAdBreakCountForMovieRef.current += 1;
       const chosen = pool[(activeIndex * 3 + step) % pool.length] || pool[0];
       const estAdMs = Math.max(15000, Math.round(Number(chosen.duration || 15) * 1000) + 4800);
       const el = feedVideoRef.current;
@@ -997,6 +1013,7 @@ export default function VibeLoopWebFeedPage() {
         tvAdResumeTimeRef.current = el.currentTime;
         el.pause();
       }
+      sendYtCommand('pauseVideo');
       ambientVideoRef.current?.pause();
       feedVoiceoverRef.current?.pause();
       tvAdMediaDrivenRef.current = false;
@@ -1019,6 +1036,8 @@ export default function VibeLoopWebFeedPage() {
     setTvAdRemainingMs(15000);
     setClipRealDurationSec(0);
     tvAdFiredSlotsRef.current.clear();
+    tvAdWatchSecRef.current = 0;
+    tvAdBreakCountForMovieRef.current = 0;
     tvAdResumeTimeRef.current = 0;
     const estDur = Math.max(10, Number(current?.duration || 24));
     const initCues = computeTvMidRollCues(estDur, 0);
@@ -1033,6 +1052,67 @@ export default function VibeLoopWebFeedPage() {
       setTvAdPhase('video');
     }
   }, [vlView, tvAdBreakActive]);
+
+  // Sync mute & play/pause state cleanly to embedded YouTube 2020s movies + drive mid-roll TV cues on YouTube streams
+  useEffect(() => {
+    if (!current?.videoUrl || !extractYouTubeId(current.videoUrl)) return;
+    sendYtCommand(isMuted ? 'mute' : 'unMute');
+  }, [current?.id, current?.videoUrl, isMuted, sendYtCommand]);
+
+  useEffect(() => {
+    if (!current?.videoUrl || !extractYouTubeId(current.videoUrl)) return;
+    if (isPlaying && !tvAdBreakActive && vlView === 'for_you') {
+      sendYtCommand('playVideo');
+    } else {
+      sendYtCommand('pauseVideo');
+    }
+  }, [current?.id, current?.videoUrl, isPlaying, tvAdBreakActive, vlView, sendYtCommand]);
+
+  // Unified Active Movie Watch-Time Engine (guarantees EVERY movie — YouTube or Native MP4, short or 2-hour feature, even after seeking — shows TV Product Adverts!)
+  useEffect(() => {
+    if (!current?.videoUrl || !isPlaying || tvAdBreakActive || Boolean(quickBuyProduct) || vlView !== 'for_you') return;
+    const isYt = Boolean(extractYouTubeId(current.videoUrl));
+    const totalDur = Math.max(15, Number(clipRealDurationSec > 0.5 ? clipRealDurationSec : current.duration || 600));
+    const watchClock = window.setInterval(() => {
+      if (isYt) {
+        setClipElapsedSec((prev) => {
+          const next = prev + 1;
+          setProgressPct(Math.min(100, (next / totalDur) * 100));
+          return next >= totalDur ? 0 : next;
+        });
+      } else {
+        const vEl = feedVideoRef.current;
+        if (!vEl || vEl.paused || vEl.readyState < 2) return;
+      }
+
+      if (!isCurrentMovieOrShow) return;
+      tvAdWatchSecRef.current += 1;
+      const watchedSec = tvAdWatchSecRef.current;
+      const breakNum = tvAdBreakCountForMovieRef.current;
+      const firstBreakTarget = totalDur <= 22 ? Math.max(4, Math.floor(totalDur * 0.45)) : 12;
+      const repeatBreakTarget = 42;
+
+      if (
+        (breakNum === 0 && watchedSec >= firstBreakTarget) ||
+        (breakNum > 0 && watchedSec >= repeatBreakTarget)
+      ) {
+        tvAdFiredSlotsRef.current.add(breakNum);
+        triggerTvMidRollAdBreak(breakNum, Math.max(2, breakNum + 2));
+      }
+    }, 1000);
+    return () => window.clearInterval(watchClock);
+  }, [
+    current?.id,
+    current?.videoUrl,
+    current?.duration,
+    clipRealDurationSec,
+    isPlaying,
+    tvAdBreakActive,
+    quickBuyProduct,
+    vlView,
+    isCurrentMovieOrShow,
+    triggerTvMidRollAdBreak,
+  ]);
 
   // Full-Advert Broadcast TV Playback Sync:
   // Phase 1 ('video'): Plays 100% full length of the product advert MP4 from 0:00 to `onEnded` (never cuts off early!)
@@ -6687,40 +6767,149 @@ export default function VibeLoopWebFeedPage() {
               transition: 'width 0.2s ease, height 0.2s ease, box-shadow 0.65s ease',
             }}
           >
-            {/* Video Surface: Supports both YouTube Videos/Shorts AND native HD MP4 streams centered dead-middle */}
-            {current?.videoUrl && extractYouTubeId(current.videoUrl) ? (
-              <iframe
-                key={`yt-${current.id}-${isMuted ? 'm' : 'u'}`}
-                src={`https://www.youtube.com/embed/${extractYouTubeId(current.videoUrl)}?autoplay=1&mute=${isMuted ? 1 : 0}&loop=1&playlist=${extractYouTubeId(current.videoUrl)}&playsinline=1&rel=0&modestbranding=1&controls=1`}
-                title={current.caption || 'VibeLoop YouTube Broadcast'}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                style={
-                  useTvStage
-                    ? {
-                        position: 'absolute',
-                        top: 66,
-                        left: 16,
-                        width: 'calc(100% - 32px)',
-                        height: 496,
-                        border: '1px solid #2C3144',
-                        borderRadius: 14,
-                        background: '#000000',
-                        zIndex: 12,
-                      }
-                    : {
-                        position: 'absolute',
-                        inset: 0,
-                        width: '100%',
-                        height: '100%',
-                        border: 'none',
-                        background: '#000000',
-                        zIndex: 12,
-                      }
-                }
-              />
-            ) : current?.videoUrl ? (
+            {/* Video Surface: Supports both YouTube 2020s Full Movies/Films AND native HD MP4 streams with unified Corner Showcase & Broadcast TV Mid-Roll Adverts */}
+            {current?.videoUrl ? (
               <>
+                {extractYouTubeId(current.videoUrl) ? (
+                  <>
+                    {/* 100% YouTube-ToS-Compliant Studio Network Bezel ABOVE the YouTube iframe (never overlaps YouTube controls!) */}
+                    {useTvStage && !tvAdBreakActive && (
+                      <div
+                        data-vl-yt-network-bezel="true"
+                        style={{
+                          position: 'absolute',
+                          top: 66,
+                          left: 16,
+                          width: 'calc(100% - 32px)',
+                          height: 36,
+                          padding: '0 12px',
+                          boxSizing: 'border-box',
+                          borderRadius: '14px 14px 0 0',
+                          background: 'linear-gradient(90deg, #090D1A 0%, #11182E 100%)',
+                          border: '1px solid #2C3144',
+                          borderBottom: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          zIndex: 20,
+                        }}
+                      >
+                        {activePipProduct ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openProductInMarket(activePipProduct);
+                            }}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '3px 10px 3px 6px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(52, 211, 153, 0.55)',
+                              background: 'rgba(16, 185, 129, 0.14)',
+                              color: '#F8FAFC',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              minWidth: 0,
+                              maxWidth: '68%',
+                            }}
+                          >
+                            {activePipProduct.imageUrl && (
+                              <img
+                                src={activePipProduct.imageUrl}
+                                alt=""
+                                style={{ width: 20, height: 20, borderRadius: 5, objectFit: 'contain', background: '#050814', flexShrink: 0 }}
+                              />
+                            )}
+                            <span style={{ color: '#6EE7B7', fontWeight: 900, fontSize: 9.5, flexShrink: 0 }}>
+                              VIBELOOP · BAZAAR
+                            </span>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {activePipProduct.title}
+                            </span>
+                            <span style={{ color: '#FDE68A', fontWeight: 900, flexShrink: 0 }}>
+                              ${Number(activePipProduct.priceUsd).toFixed(2)} →
+                            </span>
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+
+                        {/* Official VibeLoop TV Network Logo at the Top-Right */}
+                        <div
+                          data-vl-network-logo="true"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '3px 10px 3px 5px',
+                            borderRadius: 999,
+                            background: 'rgba(116, 102, 245, 0.18)',
+                            border: '1px solid rgba(116, 102, 245, 0.58)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 20,
+                              height: 20,
+                              borderRadius: 6,
+                              background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
+                              color: '#FFFFFF',
+                              fontSize: 12,
+                              fontWeight: 900,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            V
+                          </span>
+                          <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FFFFFF', letterSpacing: '0.02em' }}>
+                            VibeLoop
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    <iframe
+                      key={`yt-${current.id}`}
+                      ref={ytIframeRef}
+                      src={`https://www.youtube.com/embed/${extractYouTubeId(current.videoUrl)}?autoplay=1&mute=${isMuted ? 1 : 0}&enablejsapi=1&loop=1&playlist=${extractYouTubeId(current.videoUrl)}&playsinline=1&rel=0&modestbranding=1&controls=1`}
+                      title={current.caption || 'VibeLoop YouTube Broadcast'}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      style={
+                        useTvStage
+                          ? {
+                              position: 'absolute',
+                              top: 102,
+                              left: 16,
+                              width: 'calc(100% - 32px)',
+                              height: 460,
+                              border: '1px solid #2C3144',
+                              borderRadius: '0 0 14px 14px',
+                              background: '#000000',
+                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                              zIndex: 12,
+                            }
+                          : {
+                              position: 'absolute',
+                              inset: 0,
+                              width: '100%',
+                              height: '100%',
+                              border: 'none',
+                              background: '#000000',
+                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                              zIndex: 12,
+                            }
+                      }
+                    />
+                  </>
+                ) : (
                 <video
                   key={current.id}
                   ref={feedVideoRef}
@@ -6835,32 +7024,18 @@ export default function VibeLoopWebFeedPage() {
                       }
                     } else if (loopedNaturally) {
                       tvAdFiredSlotsRef.current.clear();
+                      tvAdWatchSecRef.current = 0;
+                      tvAdBreakCountForMovieRef.current = 0;
                       if (feedVoiceoverRef.current && current.voiceoverUrl) {
                         feedVoiceoverRef.current.currentTime = 0;
                         if (isPlaying) feedVoiceoverRef.current.play().catch(() => {});
                       }
                     }
+                    if (natDur > 0.5) setClipRealDurationSec(natDur);
                     const curElapsed = Math.max(0, el.currentTime - tStart);
                     setClipElapsedSec(curElapsed);
                     const denom = Math.max(0.5, tEnd - tStart);
                     setProgressPct(Math.min(100, (curElapsed / denom) * 100));
-
-                    // Broadcast TV Mid-Roll Check: pause movie -> play 5s Product Advert -> resume movie -> 2nd 5s Ad before end -> finish movie!
-                    if (isCurrentMovieOrShow && vlView === 'for_you' && !el.paused && tvAdCuePointsSec.length > 0) {
-                      for (let ci = 0; ci < tvAdCuePointsSec.length; ci++) {
-                        const cueSec = tvAdCuePointsSec[ci];
-                        if (
-                          !tvAdFiredSlotsRef.current.has(ci) &&
-                          curElapsed >= cueSec &&
-                          curElapsed <= cueSec + 2.4 &&
-                          curElapsed < denom - 1.8
-                        ) {
-                          tvAdFiredSlotsRef.current.add(ci);
-                          triggerTvMidRollAdBreak(ci, tvAdCuePointsSec.length);
-                          return;
-                        }
-                      }
-                    }
                   }}
                   style={{
                     ...(useTvStage
@@ -6907,6 +7082,7 @@ export default function VibeLoopWebFeedPage() {
                     transform: feedEffectsPreview.cssTransform,
                   }}
                 />
+                )}
                 {current.voiceoverUrl && (
                   <audio
                     key={`vo-${current.id}`}
@@ -7021,8 +7197,51 @@ export default function VibeLoopWebFeedPage() {
                   </div>
                 )}
 
-                {/* Corner Live Product Advert Showcase while Movie Plays — Automatically Stops & Hides when Full-Stage TV Advert Starts, and Returns when Movie Resumes! */}
-                {!vlzenActive && !tvAdBreakActive && activePipCommercial?.videoUrl && activePipProduct && (
+                {/* Official VibeLoop TV Network Logo Bug — Always Displayed at the Top-Right Corner on Native Movies */}
+                {!vlzenActive && !extractYouTubeId(current.videoUrl) && (
+                  <div
+                    data-vl-network-logo="true"
+                    style={{
+                      position: 'absolute',
+                      top: useTvStage ? 76 : 12,
+                      right: useTvStage ? 28 : 12,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      padding: '4px 11px 4px 6px',
+                      borderRadius: 999,
+                      background: 'rgba(10, 14, 26, 0.80)',
+                      border: '1px solid rgba(116, 102, 245, 0.65)',
+                      backdropFilter: 'blur(8px)',
+                      boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+                      pointerEvents: 'none',
+                      zIndex: 26,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 6,
+                        background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
+                        color: '#FFFFFF',
+                        fontSize: 13,
+                        fontWeight: 900,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      V
+                    </span>
+                    <span style={{ fontSize: 12, fontWeight: 900, color: '#FFFFFF', letterSpacing: '0.02em' }}>
+                      VibeLoop
+                    </span>
+                  </div>
+                )}
+
+                {/* Corner Live Product Advert Showcase while Native Movie Plays — Automatically Stops & Hides when Full-Stage TV Advert Starts, and Returns when Movie Resumes! */}
+                {!vlzenActive && !tvAdBreakActive && !extractYouTubeId(current.videoUrl) && activePipCommercial?.videoUrl && activePipProduct && (
                   <div
                     data-vl-corner-product-ad="true"
                     onClick={(e) => {
@@ -7032,7 +7251,7 @@ export default function VibeLoopWebFeedPage() {
                     title={`Available on VibeLoop & Sphera Bazaar: ${activePipProduct.title} ($${Number(activePipProduct.priceUsd).toFixed(2)})`}
                     style={{
                       position: 'absolute',
-                      top: useTvStage ? 78 : 14,
+                      top: useTvStage ? 114 : 46,
                       right: useTvStage ? 28 : 12,
                       width: useTvStage ? 196 : 138,
                       borderRadius: 12,
@@ -7458,8 +7677,8 @@ export default function VibeLoopWebFeedPage() {
                   );
                 })()}
 
-                {/* Clean Zero-Clutter Floating Corner Pills: Bottom-Left In-Video Quick Buy + Bottom-Right Next Part ▶ */}
-                {!vlzenActive && !tvAdBreakActive && (
+                {/* Clean Zero-Clutter Floating Corner Pills: Bottom-Left In-Video Quick Buy + Bottom-Right Next Part ▶ (on native streams only so YouTube iframes have zero overlapping UI) */}
+                {!vlzenActive && !tvAdBreakActive && !extractYouTubeId(current.videoUrl) && (
                   <div
                     className={useTvStage ? 'vl-tv-quickbuy-bar' : undefined}
                     style={

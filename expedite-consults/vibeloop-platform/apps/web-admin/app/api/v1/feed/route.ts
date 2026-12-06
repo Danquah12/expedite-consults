@@ -120,15 +120,37 @@ export async function GET(req: NextRequest) {
     const wave2CinemaIds = allItems
       .map((it) => String(it.id || ''))
       .filter((id) => /^vid-cinema-(3[8-9]|[4-8][0-9])$/.test(id));
+    const modern2020sIds = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-2020s-'))
+      .sort();
     const headlinerEntertainmentIds = Array.from(
       new Set([
+        // Lead right out of the gate with Modern 2020–2026 Movies, Sci-Fi, Action, Comedy, Nollywood & 4K Cinema!
+        'vid-cinema-09',  // CHARGE (2022 Cyberpunk Sci-Fi Action Blockbuster)
+        'vid-2020s-02',   // THE COLLECTIVE (2020s Action Thriller Full Movie)
+        'vid-movie-04',   // Wing It! (2023 Animated Comedy Short Film)
+        'vid-2020s-27',   // DYNAMO DREAM Ep 1: Salad Mug (2021 Cyberpunk Sci-Fi)
+        'vid-2020s-11',   // AFTERMATH (2024 Sci-Fi Action Full Movie)
+        'vid-2020s-17',   // A BROOKLYN LOVE STORY (2020s Romantic Comedy Full Movie)
+        'vid-movie-03',   // Sprite Fright (2021 Animated Comedy-Thriller)
+        'vid-2020s-21',   // Faultline (2024 Crime Thriller Full Movie)
+        'vid-2020s-25',   // THE FAMILY MAN (2026 Comedy-Drama Full Movie)
+        'vid-cinema-16',  // Artemis I Moon Rocket Night Launch (2022 NASA Close-Up)
+        'vid-2020s-23',   // Query | DUST Sci-Fi Short Film (2026)
+        'vid-2020s-12',   // EARTHFALL (2024 4K Sci-Fi Action Full Movie)
+        'vid-cinema-12',  // Coffee Run (2020 High-Speed Animated Film)
+        'vid-2020s-28',   // DYNAMO DREAM Ep 2: Prepare for Execution (2023)
+        'vid-2020s-01',   // The Price of Blood (2020s Action Thriller Full Movie)
+        'vid-2020s-20',   // Bee My Love (2020s Romantic Comedy Full Movie)
+        'vid-2020s-26',   // Loops & Sci-Fi Cinema | DUST (2025–2026)
+        'vid-2020s-47',   // PAVED — 4K Snowboard Odyssey Full Movie (2024 Red Bull)
+        ...modern2020sIds,
         'vid-movie-08',   // Sintel (Full 14:48 Uncut Dragon Fantasy Movie)
-        'vid-cinema-09',  // CHARGE (Cyberpunk Sci-Fi Action Blockbuster)
         'vid-cinema-38',  // Night of the Living Dead (1080p Full Thriller)
         'vid-cinema-22',  // Superman: The Mechanical Monsters (Full 10:15 Technicolor Action)
         'vid-cinema-61',  // Rudyard Kipling's Jungle Book (Technicolor Adventure Feature)
         'vid-movie-02',   // Agent 327: Operation Barbershop (Spy Action Movie)
-        'vid-cinema-16',  // Artemis I Moon Rocket Night Launch (NASA Close-Up)
         'vid-cinema-63',  // The Fast and the Furious (Sports-Car Racing Thriller)
         'vid-movie-01',   // Tears of Steel (Full 12:14 Uncut Cyberpunk VFX Movie)
         'vid-cinema-51',  // Kansas City Confidential (Armored-Truck Heist Noir)

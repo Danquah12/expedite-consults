@@ -816,10 +816,6 @@ export function VibeLoopTubeHub({
               <div style={{ gridColumn: theaterWide ? '1 / -1' : 'span 2', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div
                   style={{
-                    position: 'relative',
-                    width: '100%',
-                    aspectRatio: '16 / 9',
-                    maxHeight: theaterWide ? 620 : 500,
                     borderRadius: 16,
                     overflow: 'hidden',
                     background: '#000',
@@ -827,6 +823,58 @@ export function VibeLoopTubeHub({
                     boxShadow: '0 20px 54px rgba(0, 0, 0, 0.65)',
                   }}
                 >
+                  {(activeYtId || activeVimeoId) && (
+                    <div
+                      style={{
+                        height: 34,
+                        padding: '0 12px',
+                        background: 'linear-gradient(90deg, #090D1A 0%, #11182E 100%)',
+                        borderBottom: '1px solid #26314E',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '2px 9px 2px 5px',
+                          borderRadius: 999,
+                          background: 'rgba(116, 102, 245, 0.2)',
+                          border: '1px solid rgba(116, 102, 245, 0.6)',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 18,
+                            height: 18,
+                            borderRadius: 5,
+                            background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
+                            color: '#FFF',
+                            fontSize: 11,
+                            fontWeight: 900,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          V
+                        </span>
+                        <span style={{ fontSize: 11, fontWeight: 900, color: '#FFF' }}>VibeLoop</span>
+                      </div>
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: '100%',
+                      aspectRatio: '16 / 9',
+                      maxHeight: theaterWide ? 620 : 500,
+                      background: '#000',
+                    }}
+                  >
                   {activeYtId ? (
                     <iframe
                       key={`yt-${activeYtId}`}
@@ -846,17 +894,55 @@ export function VibeLoopTubeHub({
                       style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
                     />
                   ) : (
-                    <video
-                      key={activeVideo.id}
-                      src={activeVideo.videoUrl}
-                      poster={getCardThumb(activeVideo) || undefined}
-                      controls
-                      autoPlay
-                      playsInline
-                      onEnded={handleVideoEnded}
-                      style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                    />
+                    <>
+                      <video
+                        key={activeVideo.id}
+                        src={activeVideo.videoUrl}
+                        poster={getCardThumb(activeVideo) || undefined}
+                        controls
+                        autoPlay
+                        playsInline
+                        onEnded={handleVideoEnded}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 12,
+                          right: 14,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '4px 10px 4px 6px',
+                          borderRadius: 999,
+                          background: 'rgba(10, 14, 26, 0.80)',
+                          border: '1px solid rgba(116, 102, 245, 0.65)',
+                          backdropFilter: 'blur(8px)',
+                          pointerEvents: 'none',
+                          zIndex: 10,
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: 6,
+                            background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
+                            color: '#FFF',
+                            fontSize: 12,
+                            fontWeight: 900,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          V
+                        </span>
+                        <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FFF' }}>VibeLoop</span>
+                      </div>
+                    </>
                   )}
+                  </div>
                 </div>
 
                 {/* Video Title & Theater Toggle */}
