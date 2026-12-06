@@ -10,7 +10,7 @@
  */
 import { VERIFIED_NPM_ADVISORIES, VERIFIED_PYPI_ADVISORIES, versionInRanges, parseDeclaredVersion } from './staticSemantics.js'
 
-export type Ecosystem = 'npm' | 'PyPI' | 'Packagist' | 'RubyGems' | 'Go'
+export type Ecosystem = 'npm' | 'PyPI' | 'Packagist' | 'RubyGems' | 'Go' | 'crates.io'
 
 export interface Component {
   ecosystem: Ecosystem
@@ -25,7 +25,7 @@ export interface Component {
   dependsOn: string[]
 }
 
-export const LOCKFILE_RE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|go\.sum)$/i
+export const LOCKFILE_RE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|go\.sum|Cargo\.lock)$/i
 
 export function isLockfilePath(p: string): boolean {
   return LOCKFILE_RE.test(p) || /(^|\/)requirements[\w.-]*\.txt$/i.test(p)
@@ -220,6 +220,36 @@ export function parseGoSum(text: string, file: string): Component[] {
   return out
 }
 
+export function parseCargoLock(text: string, file: string): Component[] {
+  const out: Component[] = []
+  const sections = text.split(/\r?\n\[\[package\]\]\r?\n/)
+  for (let i = 1; i < sections.length; i++) {
+    const blk = sections[i]
+    const nameM = /^name\s*=\s*"([^"]+)"/m.exec(blk)
+    const verM = /^version\s*=\s*"([^"]+)"/m.exec(blk)
+    if (!nameM || !verM) continue
+    const dependsOn: string[] = []
+    const depM = /^dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(blk)
+    if (depM) {
+      const itemRe = /"([^"\s]+)(?:\s+[^"]*)?"/g
+      let im: RegExpExecArray | null
+      while ((im = itemRe.exec(depM[1])) !== null) {
+        dependsOn.push(im[1])
+      }
+    }
+    out.push({
+      ecosystem: 'crates.io',
+      name: nameM[1],
+      version: verM[1],
+      direct: false,
+      dev: false,
+      source_file: file,
+      dependsOn
+    })
+  }
+  return out
+}
+
 export interface ParsedSupplyChain {
   components: Component[]
   unpinned_requirements: string[]
@@ -242,6 +272,7 @@ export function parseSupplyChain(files: Array<{ path: string; content: string }>
     else if (/^composer\.lock$/i.test(base)) parsed = parseComposerLock(f.content, f.path)
     else if (/^Gemfile\.lock$/i.test(base)) parsed = parseGemfileLock(f.content, f.path)
     else if (/^go\.sum$/i.test(base)) parsed = parseGoSum(f.content, f.path)
+    else if (/^Cargo\.lock$/i.test(base)) parsed = parseCargoLock(f.content, f.path)
     else if (/^requirements[\w.-]*\.txt$/i.test(base)) {
       const r = parseRequirements(f.content, f.path)
       parsed = r.components
@@ -272,7 +303,18 @@ export function parseSupplyChain(files: Array<{ path: string; content: string }>
 
 // ------------------------------------------------------------------------------------------------ SBOM
 function purl(c: Component): string {
-  const type = c.ecosystem === 'npm' ? 'npm' : c.ecosystem === 'PyPI' ? 'pypi' : c.ecosystem === 'Packagist' ? 'composer' : c.ecosystem === 'RubyGems' ? 'gem' : 'golang'
+  const type =
+    c.ecosystem === 'npm'
+      ? 'npm'
+      : c.ecosystem === 'PyPI'
+      ? 'pypi'
+      : c.ecosystem === 'Packagist'
+      ? 'composer'
+      : c.ecosystem === 'RubyGems'
+      ? 'gem'
+      : c.ecosystem === 'crates.io'
+      ? 'cargo'
+      : 'golang'
   const name = c.ecosystem === 'npm' && c.name.startsWith('@') ? `%40${c.name.slice(1)}` : c.name
   return `pkg:${type}/${name}@${c.version}`
 }
@@ -364,7 +406,7 @@ export interface OsvStatus {
   dataset: 'OSV.dev (https://api.osv.dev)'
 }
 
-const OSV_ECOSYSTEM: Record<Ecosystem, string> = { npm: 'npm', PyPI: 'PyPI', Packagist: 'Packagist', RubyGems: 'RubyGems', Go: 'Go' }
+const OSV_ECOSYSTEM: Record<Ecosystem, string> = { npm: 'npm', PyPI: 'PyPI', Packagist: 'Packagist', RubyGems: 'RubyGems', Go: 'Go', 'crates.io': 'crates.io' }
 
 type FetchLike = (url: string, init?: any) => Promise<{ ok: boolean; status: number; json: () => Promise<any> }>
 

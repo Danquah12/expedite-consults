@@ -1,7 +1,7 @@
 {
   "schema": "XTRIKE-MULTILANG-REALWORLD-EVAL-v1",
   "honesty_note": "Real-world repositories do NOT have per-line ground-truth vulnerability labels. Expected-clean reference libraries (`gorilla/mux`, `jbogard/MediatR`) test false-positive discipline on production Go and C# code; intentionally vulnerable repos (`OWASP/NodeGoat`, `digininja/DVWA`, `OWASP/crAPI`, `jerryhoff/WebGoat.NET`) show real-world per-file and cross-file breakdowns.",
-  "evaluated_at": "2026-12-06T00:49:52.039Z",
+  "evaluated_at": "2026-12-06T01:13:59.422Z",
   "repositories": [
     {
       "repo": "OWASP/NodeGoat",
@@ -373,8 +373,9 @@
         "python": 67,
         "java": 90
       },
-      "total_findings": 41,
+      "total_findings": 43,
       "findings_by_cwe": {
+        "CWE-250": 2,
         "CWE-798": 8,
         "CWE-1104": 7,
         "CWE-489": 2,
@@ -389,7 +390,7 @@
         "CWE-347": 1
       },
       "findings_by_class": {
-        "PATTERN_CANDIDATE": 24,
+        "PATTERN_CANDIDATE": 26,
         "DEPENDENCY_POLICY_OBSERVATION": 7,
         "DATAFLOW_TAINT_CONFIRMED": 10
       },
@@ -425,6 +426,14 @@
       },
       "sample_findings": [
         {
+          "file_path": "deploy/helm/templates/mailhog/deployment.yaml",
+          "line": 29,
+          "rule_id": "XTRIKE-IAC-K8S-002",
+          "cwe_id": "CWE-250",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "runAsUser: 0"
+        },
+        {
           "file_path": "deploy/k8s/base/chatbot/config.yaml",
           "line": 14,
           "rule_id": "XTRIKE-SEC-001",
@@ -447,6 +456,14 @@
           "cwe_id": "CWE-798",
           "finding_class": "PATTERN_CANDIDATE",
           "evidence_line": "API_PASSWORD: \"[REDACTED len=9 sha256:1bb6e3a8]\""
+        },
+        {
+          "file_path": "deploy/k8s/base/mailhog/deployment.yaml",
+          "line": 21,
+          "rule_id": "XTRIKE-IAC-K8S-002",
+          "cwe_id": "CWE-250",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "runAsUser: 0"
         },
         {
           "file_path": "services/chatbot/requirements-dev.txt",
@@ -503,22 +520,6 @@
           "cwe_id": "CWE-1104",
           "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
           "evidence_line": "langchain-cohere"
-        },
-        {
-          "file_path": "services/chatbot/src/chatbot/app.py",
-          "line": 39,
-          "rule_id": "XTRIKE-DF-027",
-          "cwe_id": "CWE-489",
-          "finding_class": "PATTERN_CANDIDATE",
-          "evidence_line": "app.run(debug=True, port=5555)"
-        },
-        {
-          "file_path": "services/chatbot/src/chatbot/chat_api.py",
-          "line": 131,
-          "rule_id": "XTRIKE-DF-004",
-          "cwe_id": "CWE-79",
-          "finding_class": "DATAFLOW_TAINT_CONFIRMED",
-          "evidence_line": "return jsonify({\"model_used\": model_name}), 200"
         }
       ]
     },

@@ -2668,14 +2668,19 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           const cfPhp = acq.cross_file_php
           const cfGo = acq.cross_file_go
           const cfCs = acq.cross_file_csharp
+          const cfRs = acq.cross_file_rust
+          const cfCpp = acq.cross_file_cpp
           const sc = acq.supply_chain
           const jp = acq.java_project_analysis
           const osvLabel = sc ? (sc.osv ? (sc.osv.ok ? 'osv=ok' : 'osv=FAILED') : 'osv=off') : ''
+          const reachLabel = sc?.reachability_summary ? ` reach=${sc.reachability_summary.reachable_symbol_calls}/${sc.advisories_count}` : ''
           const xfileParts = [`py ${cf.participants ?? 0}/${cf.findings_count ?? 0}`]
           if (cfJs && (cfJs.participants > 0 || cfJs.findings_count > 0)) xfileParts.push(`js ${cfJs.participants}/${cfJs.findings_count}`)
           if (cfPhp && (cfPhp.participants > 0 || cfPhp.findings_count > 0)) xfileParts.push(`php ${cfPhp.participants}/${cfPhp.findings_count}`)
           if (cfGo && (cfGo.participants > 0 || cfGo.findings_count > 0)) xfileParts.push(`go ${cfGo.participants}/${cfGo.findings_count}`)
           if (cfCs && (cfCs.participants > 0 || cfCs.findings_count > 0)) xfileParts.push(`cs ${cfCs.participants}/${cfCs.findings_count}`)
+          if (cfRs && (cfRs.participants > 0 || cfRs.findings_count > 0)) xfileParts.push(`rs ${cfRs.participants}/${cfRs.findings_count}`)
+          if (cfCpp && (cfCpp.participants > 0 || cfCpp.findings_count > 0)) xfileParts.push(`cpp ${cfCpp.participants}/${cfCpp.findings_count}`)
           return [
             String(xr.original_url || ''),
             `${acq.scan_mode || 'rapid'} | ${acq.stop_reason || 'N/A'} | ${xr.sast_sca_execution_state || xr.lifecycle_status || 'N/A'}`,
@@ -2683,7 +2688,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
             tel
               ? `acq ${tel.acquisition_total_ms}ms / analysis ${tel.analysis_ms}ms | ${tel.bytes_analyzed}B analyzed of ${tel.bytes_walked_uncompressed}B walked | rss ${tel.peak_rss_mb}MB`
               : 'legacy record (no telemetry)',
-            `xfile ${xfileParts.join(', ')} | ${sc ? `SBOM ${sc.components_count} comp/${sc.advisories_count} adv ${osvLabel}` : 'no lockfile'} | ${jp ? `java ${jp.files_reanalyzed}/${jp.java_files} reanalyzed, ${jp.property_keys} prop keys` : 'no java pass'}`
+            `xfile ${xfileParts.join(', ')} | ${sc ? `SBOM ${sc.components_count} comp/${sc.advisories_count} adv ${osvLabel}${reachLabel}` : 'no lockfile'} | ${jp ? `java ${jp.files_reanalyzed}/${jp.java_files} reanalyzed, ${jp.property_keys} prop keys` : 'no java pass'}`
           ]
         })
       })

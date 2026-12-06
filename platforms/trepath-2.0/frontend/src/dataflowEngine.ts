@@ -22,6 +22,10 @@ import { analyzeJavaDataflow, type JavaProjectIndex } from './javaDataflow.js'
 import { analyzeJspDataflow } from './jspDataflow.js'
 import { analyzeGoDataflow } from './goDataflow.js'
 import { analyzeCSharpDataflow } from './csharpDataflow.js'
+import { analyzeIacDataflow } from './iacAnalyzer.js'
+import { analyzeTemplateDataflow, extractVueScriptBlocks } from './templateAnalyzer.js'
+import { analyzeRustDataflow } from './rustDataflow.js'
+import { analyzeCppDataflow } from './cppDataflow.js'
 
 export interface TaintState {
   tainted: boolean
@@ -59,7 +63,7 @@ export interface DataflowAnalysisResult {
   suppressions: DataflowSuppression[]
   /** Keys `${cwe_id}:${line_number}` whose sinks are dead, guarded, or proven reassigned clean. */
   suppressedSinkLines: Set<string>
-  analyzedLanguage: 'js_ts' | 'python' | 'php' | 'java' | 'go' | 'csharp' | 'none'
+  analyzedLanguage: 'js_ts' | 'python' | 'php' | 'java' | 'go' | 'csharp' | 'iac' | 'template' | 'rust' | 'cpp' | 'none'
 }
 
 type Env = Map<string, TaintState>
@@ -2148,6 +2152,31 @@ export function analyzeDataflow(
   }
   if (/\.cs$/i.test(lp) || lp.includes('.cs#')) {
     return analyzeCSharpDataflow(filePath, content)
+  }
+  if (/\.(?:tf|tfvars|ya?ml)$/i.test(lp)) {
+    return analyzeIacDataflow(filePath, content)
+  }
+  if (/\.(?:cshtml|ejs|erb|hbs|handlebars|twig)$/i.test(lp)) {
+    return analyzeTemplateDataflow(filePath, content)
+  }
+  if (/\.vue$/i.test(lp)) {
+    const tpl = analyzeTemplateDataflow(filePath, content)
+    for (const blk of extractVueScriptBlocks(content)) {
+      const scRes = analyzeJsTsDataflow(`${filePath}#script.${blk.isTs ? 'ts' : 'js'}`, blk.code)
+      for (const f of scRes.findings) tpl.findings.push({ ...f, line_number: f.line_number + blk.startLineOffset })
+      for (const s of scRes.suppressions) tpl.suppressions.push({ ...s, line_number: s.line_number + blk.startLineOffset })
+      for (const k of scRes.suppressedSinkLines) {
+        const idx = k.lastIndexOf(':')
+        if (idx > 0) tpl.suppressedSinkLines.add(`${k.slice(0, idx)}:${Number(k.slice(idx + 1)) + blk.startLineOffset}`)
+      }
+    }
+    return tpl
+  }
+  if (/\.rs$/i.test(lp)) {
+    return analyzeRustDataflow(filePath, content)
+  }
+  if (/\.(?:c|cc|cpp|cxx|h|hpp)$/i.test(lp)) {
+    return analyzeCppDataflow(filePath, content)
   }
   if (/\.php$/i.test(lp) || lp.includes('.php#')) {
     return analyzeStructuredDataflow(filePath, content, 'php')

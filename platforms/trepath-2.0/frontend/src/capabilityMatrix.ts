@@ -67,7 +67,7 @@ export const CAPABILITY_MATRIX_VERSION = '2026.12.3-xtrike-trepath-v10-dataflow-
 const STATIC_ENGINES = [
   'XTRIKE line-level rules + same-line semantic layer',
   'TypeScript Compiler AST (typescript-estree, JS/TS)',
-  'XTRIKE Intraprocedural & Cross-File Dataflow Engine (JS/TS AST, Python, PHP, Java/JSP, Go, C#)'
+  'XTRIKE Intraprocedural & Cross-File Dataflow Engine (JS/TS AST, Python, PHP, Java/JSP, Go, C#, Rust, C/C++, Terraform/K8s IaC, Templates)'
 ]
 
 type Tally = { tp: number; tn: number; fp: number; fn: number }
@@ -88,7 +88,7 @@ const SPECS: Spec[] = [
   {
     category: 'Injection', cwes: ['CWE-89', 'CWE-78', 'CWE-94', 'CWE-676'], staticDerived: true,
     not_executed: ['CodeQL', 'Joern CPG', 'Semgrep', 'Tree-sitter'],
-    scope: 'SQL string construction, OS command, LDAP/XPath/XXE and code-eval sinks across Python, JS/TS, PHP, Java/JSP, Go and C# with intraprocedural def-use, cross-file module/package/class function summaries, dominating guard checks, and dead-branch suppression. Arbitrary heap-aliasing, reflection, and NoSQL/template injection remain out of scope.'
+    scope: 'SQL string construction, OS command, format-string, LDAP/XPath/XXE and code-eval sinks across Python, JS/TS, PHP, Java/JSP, Go, C#, Rust and C/C++ with intraprocedural def-use, cross-file module/package/class/#include function summaries, dominating guard checks, and dead-branch suppression. Arbitrary heap-aliasing, reflection, and NoSQL/template injection remain out of scope.'
   },
   {
     category: 'Authentication', cwes: ['CWE-287', 'CWE-384', 'CWE-613', 'CWE-306'], staticDerived: true,
@@ -104,12 +104,12 @@ const SPECS: Spec[] = [
     category: 'Browser security', cwes: ['CWE-79'], staticDerived: true,
     httpTls: ['TrePath Semantic HTTP (CSP / X-Frame-Options / nosniff header evaluation)'],
     not_executed: ['Semgrep', 'Playwright Chromium DOM Fuzzer'],
-    scope: 'Static: innerHTML / outerHTML / document.write / render_template_string / dangerouslySetInnerHTML / JSP EL & out.println / Go template.HTML & ResponseWriter / C# Html.Raw with def-use propagation, sanitizer recognition, and sound branch-join checks (single-branch sanitize still flagged). DOM-clobbering is NOT implemented.'
+    scope: 'Static: innerHTML / outerHTML / document.write / render_template_string / dangerouslySetInnerHTML / JSP EL & out.println / Go template.HTML / C# Html.Raw / Razor @Html.Raw / EJS <%- / Vue v-html + <script> / ERB <%== / Handlebars {{{ }}} / Twig |raw with def-use propagation, sanitizer recognition, and sound branch-join checks (single-branch sanitize still flagged). DOM-clobbering is NOT implemented.'
   },
   {
     category: 'Server-side security', cwes: ['CWE-22', 'CWE-502'], staticDerived: true,
     not_executed: ['Semgrep'],
-    scope: 'Path traversal (including dataflow paths to file APIs across Python/JS/Java/JSP/Go/C# and allowlist flag guards), unsafe deserialization (pickle / yaml.load / ObjectInputStream / .NET BinaryFormatter), SSRF (CWE-918), and XXE (CWE-611). Arbitrary heap-aliasing and dynamic reflection remain out of scope.'
+    scope: 'Path traversal (including dataflow paths to file APIs across Python/JS/Java/JSP/Go/C#/Rust/C++ and allowlist flag guards), unsafe deserialization (pickle / yaml.load / ObjectInputStream / .NET BinaryFormatter), C/C++ buffer overflow & UAF (CWE-120/CWE-416), SSRF (CWE-918), and XXE (CWE-611). Arbitrary heap-aliasing and dynamic reflection remain out of scope.'
   },
   {
     category: 'API security', cwes: ['CWE-200', 'CWE-284', 'CWE-770'], staticDerived: true,
@@ -135,12 +135,12 @@ const SPECS: Spec[] = [
   {
     category: 'Supply chain', cwes: ['CWE-1395', 'CWE-1104'], staticDerived: true,
     not_executed: ['Syft SBOM', 'Grype', 'Trivy'],
-    scope: 'Manifests + lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, requirements.txt, poetry.lock, go.sum) resolved with transitive dependency graphs, CycloneDX 1.5 SBOM emission, local advisory matching, and live OSV.dev batch matching (fail-closed when OSV unreachable); unpinned specs reported as policy observations (CWE-1104). Static call-graph reachability from app code to vulnerable library functions remains out of scope.'
+    scope: 'Manifests + lockfiles (package-lock.json, yarn.lock, poetry.lock, Pipfile.lock, composer.lock, Gemfile.lock, go.sum, Cargo.lock, requirements*.txt) resolved with transitive dependency graphs, CycloneDX 1.5 SBOM emission, local + live OSV.dev batch matching (fail-closed when OSV unreachable), and curated function-level SCA call-site reachability (`REACHABLE_SYMBOL_CALL` / `IMPORTED_PACKAGE_ONLY` / `UNREACHABLE_IN_SCANNED_FILES`); unpinned specs reported as CWE-1104.'
   },
   {
     category: 'Cloud security', cwes: ['CWE-250'], staticDerived: true,
     not_executed: ['Checkov', 'Trivy IaC', 'Semgrep IaC'],
-    scope: 'Dockerfile/compose line checks only (USER root, privileged: true, :latest base). Terraform, Kubernetes manifests and cloud IAM are NOT analyzed.'
+    scope: 'Dockerfile/compose checks (USER root, privileged: true, :latest base), Terraform (.tf/.tfvars: public S3, open admin/DB ingress 0.0.0.0/0, wildcard IAM, unencrypted DB/TLS skip, hardcoded secrets), and Kubernetes YAML (apiVersion+kind docs: privileged/allowPrivilegeEscalation, runAsUser: 0, hostNetwork/PID/IPC/hostPath, dangerous capabilities, wildcard RBAC).'
   },
   {
     category: 'AI security', cwes: ['CWE-77'], staticDerived: true,

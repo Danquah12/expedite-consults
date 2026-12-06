@@ -23,10 +23,13 @@ import {
 import { analyzeDataflow, analyzeJsTsProject, analyzePhpProject } from './dataflowEngine.js'
 import { analyzeGoProject } from './goDataflow.js'
 import { analyzeCSharpProject } from './csharpDataflow.js'
+import { analyzeRustProject } from './rustDataflow.js'
+import { analyzeCppProject } from './cppDataflow.js'
 import { type JavaProjectIndex, buildJavaProjectIndex } from './javaDataflow.js'
 import { analyzePythonProject, type PythonProjectFile } from './pythonDataflow.js'
 import { misuseFindings } from './misuseRules.js'
 import { isLockfilePath, parseSupplyChain, matchLocalAdvisories, matchOsvAdvisories, dedupeMatches, buildCycloneDxSbom, type AdvisoryMatch, type OsvStatus } from './supplyChain.js'
+import { analyzeScaReachability, scaMatchKey, type ScaReachabilityStatus } from './scaReachability.js'
 
 /**
  * TrePath 2.27.0 (TP227.0) — XTRIKE Deep GitHub Tarball Acquisition, TypeScript Compiler AST & Multi-Mode SAST/SCA/IaC/Secret Engine.
@@ -102,6 +105,8 @@ export interface SastScaFinding {
   semantic_basis?: string
   /** True when a secret literal was replaced by a redaction marker in `evidence_line`. */
   evidence_redacted?: boolean
+  reachability_status?: ScaReachabilityStatus
+  reachability_evidence?: string
   remediation: string
   xtrike_job_id: string
   evidence_sha256: string
@@ -113,11 +118,11 @@ function sha256(input: string | Buffer): string {
 
 export function isManifestPath(p: string): boolean {
   const base = p.split('/').pop() || p
-  return /^(package\.json|package-lock\.json|requirements.*\.txt|composer\.json|pom\.xml|go\.mod|Gemfile|Dockerfile.*|docker-compose\.ya?ml|\.env.*)$/i.test(base)
+  return /^(package\.json|package-lock\.json|requirements.*\.txt|composer\.json|pom\.xml|go\.mod|Cargo\.toml|Gemfile|Dockerfile.*|docker-compose\.ya?ml|\.env.*)$/i.test(base)
 }
 
 /** Languages/templates with NO analyzer in this engine: security-relevant but unsupported (must be disclosed, never silently dropped). */
-const UNSUPPORTED_SECURITY_RELEVANT_RE = /\.(asp|aspx|ascx|ashx|cshtml|vbhtml|erb|ejs|hbs|handlebars|twig|phtml|tpl|vue|svelte|html?|kt|kts|scala|groovy|swift|rs|c|cc|cpp|cxx|h|hpp|m|mm|pl|pm|lua|dart|ex|exs|clj|vb|fs|ps1|bat|cmd|tf|tfvars|gradle|properties|ini|conf|xml|json|toml)$/i
+const UNSUPPORTED_SECURITY_RELEVANT_RE = /\.(asp|aspx|ascx|ashx|vbhtml|phtml|tpl|svelte|html?|kt|kts|scala|groovy|swift|m|mm|pl|pm|lua|dart|ex|exs|clj|vb|fs|ps1|bat|cmd|gradle|properties|ini|conf|xml|json|toml)$/i
 
 export type FileDisposition =
   | 'MANIFEST'
@@ -140,7 +145,7 @@ export function classifyFileDisposition(p: string): FileDisposition {
   if (/\.(png|jpe?g|gif|svg|ico|webp|bmp|woff2?|ttf|eot|otf|pdf|jar|war|ear|zip|gz|tgz|bz2|7z|class|exe|dll|so|dylib|bin|mp[34]|mov|avi|wav|ogg)$/i.test(p)) return 'EXCLUDED_BINARY_OR_MEDIA'
   if (/\.(md|markdown|txt|rst|adoc|rtf|csv|log)$/i.test(p) || /(^|\/)(LICENSE|NOTICE|CHANGELOG|AUTHORS|CONTRIBUTING)(\..*)?$/i.test(p)) return 'EXCLUDED_DOCUMENTATION'
   if (/(^|\/)(test|tests|__tests__|spec|cypress|e2e)\//i.test(p) || /\.(spec|test)\.(ts|tsx|js|jsx)$/i.test(p)) return 'EXCLUDED_TEST_DIRECTORY'
-  if (/\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|jsp|jspx|jspf|go|rb|cs|yml|yaml|sql|sh)$/i.test(p)) return 'ANALYZABLE_SOURCE'
+  if (/\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|jsp|jspx|jspf|go|rb|cs|rs|c|cc|cpp|cxx|h|hpp|tf|tfvars|cshtml|ejs|vue|erb|hbs|handlebars|twig|yml|yaml|sql|sh)$/i.test(p)) return 'ANALYZABLE_SOURCE'
   if (UNSUPPORTED_SECURITY_RELEVANT_RE.test(p)) return 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'
   return 'EXCLUDED_OTHER'
 }
@@ -156,7 +161,7 @@ function isEligibleSourcePath(p: string): boolean {
   if (/\.(min\.js|min\.css|map|png|jpe?g|gif|svg|ico|woff2?|ttf|eot|pdf|jar|war|zip|gz|spec\.ts|test\.ts|test\.js|spec\.js)$/i.test(p)) {
     return false
   }
-  return /\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|jsp|jspx|jspf|go|rb|cs|yml|yaml|sql|sh)$/i.test(p)
+  return /\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|jsp|jspx|jspf|go|rb|cs|rs|c|cc|cpp|cxx|h|hpp|tf|tfvars|cshtml|ejs|vue|erb|hbs|handlebars|twig|yml|yaml|sql|sh)$/i.test(p)
 }
 
 export interface AnalyzeFileContext {
@@ -898,6 +903,12 @@ interface TarballAcquisitionResult {
     vulnerable_components_count: number
     advisories_count: number
     findings_added: number
+    reachability_summary?: {
+      reachable_symbol_calls: number
+      imported_only: number
+      unreachable_in_scanned_files: number
+      dev_only: number
+    }
     sbom_artifact: string | null
     sbom_sha256: string | null
   }
@@ -907,12 +918,14 @@ interface TarballAcquisitionResult {
   crossFilePhp?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   crossFileGo?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   crossFileCSharp?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
+  crossFileRust?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
+  crossFileCpp?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   /** why acquisition stopped: COMPLETE | FILE_BUDGET | TIME_OR_BYTE_BUDGET | SLICE_BUDGET */
   stopReason: 'COMPLETE' | 'FILE_BUDGET' | 'TIME_OR_BYTE_BUDGET' | 'SLICE_BUDGET'
   /** number of eligible files already processed (resume point) when the walk stopped early in a resumable mode */
   nextCursor: number | null
   /** state needed to resume (and to run whole-project analyses once every slice has completed) */
-  checkpoint?: { cursor: number; py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }>; go?: Array<{ path: string; content: string }>; cs?: Array<{ path: string; content: string }> }
+  checkpoint?: { cursor: number; py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }>; go?: Array<{ path: string; content: string }>; cs?: Array<{ path: string; content: string }>; rs?: Array<{ path: string; content: string }>; cpp?: Array<{ path: string; content: string }> }
   /** findings recomputed for files analyzed in EARLIER slices once cross-file Java context became available */
   crossSliceUpdates?: Array<{ path: string; findings: SastScaFinding[] }>
   telemetry: {
@@ -967,7 +980,7 @@ export async function acquireRepoSourceFromTarGz(
     /** non-rapid modes can be resumed: whole-project analyses are deferred until the final slice */
     resumable?: boolean
     /** Python/lock files retained from earlier slices (cross-file + supply-chain analyses need the whole project) */
-    preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }>; go?: Array<{ path: string; content: string }>; cs?: Array<{ path: string; content: string }> }
+    preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }>; go?: Array<{ path: string; content: string }>; cs?: Array<{ path: string; content: string }>; rs?: Array<{ path: string; content: string }>; cpp?: Array<{ path: string; content: string }> }
   } = {}
 ): Promise<TarballAcquisitionResult> {
   const archiveUrl = `https://codeload.github.com/${owner}/${repo}/tar.gz/${encodeURIComponent(ref)}`
@@ -1056,6 +1069,10 @@ export async function acquireRepoSourceFromTarGz(
     let goBytes = goFiles.reduce((a, f) => a + f.content.length, 0)
     const csFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.cs || [])]
     let csBytes = csFiles.reduce((a, f) => a + f.content.length, 0)
+    const rustFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.rs || [])]
+    let rustBytes = rustFiles.reduce((a, f) => a + f.content.length, 0)
+    const cppFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.cpp || [])]
+    let cppBytes = cppFiles.reduce((a, f) => a + f.content.length, 0)
     const tStart = Date.now()
     let analysisMs = 0
     let bytesWalked = 0
@@ -1222,6 +1239,14 @@ export async function acquireRepoSourceFromTarGz(
           csFiles.push({ path: relPath, content: text })
           csBytes += size
         }
+        if (/\.rs$/i.test(relPath) && rustFiles.length < 1500 && rustBytes < 24 * 1024 * 1024) {
+          rustFiles.push({ path: relPath, content: text })
+          rustBytes += size
+        }
+        if (/\.(?:c|cc|cpp|cxx|h|hpp)$/i.test(relPath) && cppFiles.length < 1500 && cppBytes < 24 * 1024 * 1024) {
+          cppFiles.push({ path: relPath, content: text })
+          cppBytes += size
+        }
         let fFindings: SastScaFinding[] = []
         const tAnalysis0 = Date.now()
         try {
@@ -1319,7 +1344,7 @@ export async function acquireRepoSourceFromTarGz(
     if (result.stopReason === 'TIME_OR_BYTE_BUDGET') result.nextCursor = lastProcessedOrdinal
     const deferAnalyses = result.stopReason === 'SLICE_BUDGET' || (result.stopReason === 'TIME_OR_BYTE_BUDGET' && Boolean(opts.resumable))
     if (opts.resumable && result.nextCursor !== null) {
-      result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts, java: javaFiles, props: propTexts, jsp: jspFiles, js: jsFiles, php: phpFiles, go: goFiles, cs: csFiles }
+      result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts, java: javaFiles, props: propTexts, jsp: jspFiles, js: jsFiles, php: phpFiles, go: goFiles, cs: csFiles, rs: rustFiles, cpp: cppFiles }
     }
     // TP228: Java/JSP project pass — resolve calls into helper classes of OTHER files, getProperty() values from
     // .properties files, and static `<%@ include file="..." %>` directives across JSP pages (when not deferred).
@@ -1516,9 +1541,19 @@ export async function acquireRepoSourceFromTarGz(
       analyzeCSharpProject,
       'Whole-project C# dataflow: attacker input crosses a class/service boundary through method summaries into this sink.'
     )
+    result.crossFileRust = runLangCrossFile(
+      rustFiles,
+      analyzeRustProject,
+      'Whole-project Rust dataflow: attacker input crosses a module/crate boundary through function summaries into this sink.'
+    )
+    result.crossFileCpp = runLangCrossFile(
+      cppFiles,
+      analyzeCppProject,
+      'Whole-project C/C++ dataflow: attacker input crosses an #include header/module boundary through function summaries into this sink.'
+    )
     const tAfterXf = Date.now()
     result.telemetry.cross_file_ms = tAfterXf - tXf0
-    // TP228-P1-07: supply chain (lockfile-resolved versions, transitive graph, SBOM, advisory matching)
+    // TP228-P1-07 + TP229-SCA: supply chain (lockfile-resolved versions, transitive graph, SBOM, advisory matching, function-level reachability)
     if (!deferAnalyses) try {
       if (lockTexts.length > 0) {
         const sc = parseSupplyChain(lockTexts)
@@ -1531,12 +1566,27 @@ export async function acquireRepoSourceFromTarGz(
           matches = dedupeMatches([...osv.matches, ...matches])
           if (osv.status.ok) sources.push('OSV.dev')
         }
+        const reachMap = analyzeScaReachability(matches, [...jsFiles, ...pyProject, ...phpFiles, ...goFiles, ...csFiles, ...javaFiles, ...rustFiles, ...cppFiles])
+        const reachSummary = { reachable_symbol_calls: 0, imported_only: 0, unreachable_in_scanned_files: 0, dev_only: 0 }
         let added = 0
         const idOrAlias = (m: AdvisoryMatch) => [m.advisory_id, ...m.aliases].find((x) => /^(CVE|GHSA)-/i.test(x)) || m.advisory_id
         for (const m of matches) {
-          if (result.findings.length >= maxFindings) break
+          const reach = reachMap.get(scaMatchKey(m))
+          if (reach?.status === 'REACHABLE_SYMBOL_CALL') reachSummary.reachable_symbol_calls++
+          else if (reach?.status === 'IMPORTED_PACKAGE_ONLY') reachSummary.imported_only++
+          else if (reach?.status === 'NOT_APPLICABLE_DEV_DEPENDENCY') reachSummary.dev_only++
+          else reachSummary.unreachable_in_scanned_files++
+          if (result.findings.length >= maxFindings) continue
           const lockText = lockTexts.find((x) => x.path === m.component.source_file)?.content || ''
           const adv = idOrAlias(m)
+          const reachDetail =
+            reach?.status === 'REACHABLE_SYMBOL_CALL'
+              ? `Reachable call at ${reach.call_sites[0]?.file_path}:${reach.call_sites[0]?.line_number} (${reach.call_sites[0]?.symbol}).`
+              : reach?.status === 'IMPORTED_PACKAGE_ONLY'
+              ? `Imported in ${reach.import_sites.length} file(s), no curated vulnerable symbol matched.`
+              : reach?.status === 'NOT_APPLICABLE_DEV_DEPENDENCY'
+              ? 'Dev-only dependency in lockfile.'
+              : 'No direct imports or curated calls matched in scanned non-test source files.'
           result.findings.push({
             rule_id: 'XTRIKE-SCA-010',
             scanner_name: 'XTRIKE-SAST-SCA',
@@ -1551,14 +1601,16 @@ export async function acquireRepoSourceFromTarGz(
             file_path: m.component.source_file,
             line_number: 1,
             file_sha256: sha256(lockText),
-            evidence_line: `${m.component.name}@${m.component.version} (${m.component.direct ? 'direct' : 'transitive'}${m.component.dev ? ', dev-only' : ''})`,
-            source_to_sink_trace: `Resolved ${m.component.ecosystem} component ${m.component.name}@${m.component.version} from lockfile ${m.component.source_file} matches ${adv} (${m.source})${m.fixed_in ? `; fixed in ${m.fixed_in}` : ''}`,
+            evidence_line: `${m.component.name}@${m.component.version} (${m.component.direct ? 'direct' : 'transitive'}${m.component.dev ? ', dev-only' : ''}) [${reach?.status || 'UNREACHABLE_IN_SCANNED_FILES'}]`,
+            source_to_sink_trace: `Resolved ${m.component.ecosystem} component ${m.component.name}@${m.component.version} from lockfile ${m.component.source_file} matches ${adv} (${m.source})${m.fixed_in ? `; fixed in ${m.fixed_in}` : ''} | Reachability: ${reachDetail}`,
             dependency_name: m.component.name,
             installed_version: m.component.version,
             advisory_ref: adv,
             verification_status: 'STATIC_PATTERN_MATCHED_NOT_RUNTIME_EXPLOITED',
             finding_class: 'PATTERN_CANDIDATE',
-            semantic_basis: `Exact resolved version (from lockfile, ${m.component.direct ? 'direct' : 'transitive'} dependency) is inside the affected range of ${adv} per ${m.source}. Reachability of the vulnerable API was NOT analyzed.`,
+            semantic_basis: `Exact resolved version (from lockfile, ${m.component.direct ? 'direct' : 'transitive'} dependency) is inside affected range of ${adv} per ${m.source}. Function-level reachability: ${reachDetail}`,
+            reachability_status: reach?.status,
+            reachability_evidence: reachDetail,
             remediation: `Upgrade ${m.component.name} to a fixed release${m.fixed_in ? ` (${m.fixed_in})` : ''} and regenerate the lockfile.`,
             xtrike_job_id: ctxBase.xtrikeJobId,
             evidence_sha256: sha256(`${ctxBase.repositoryUrl}@${ctxBase.commitSha}:${m.component.source_file}:${m.component.name}@${m.component.version}:${adv}`)
@@ -1584,6 +1636,7 @@ export async function acquireRepoSourceFromTarGz(
           vulnerable_components_count: new Set(matches.map((m) => `${m.component.name}@${m.component.version}`)).size,
           advisories_count: matches.length,
           findings_added: added,
+          reachability_summary: reachSummary,
           sbom_artifact: persisted ? sbomPath : null,
           sbom_sha256: sha256(sbomJson)
         }
@@ -1849,7 +1902,9 @@ export async function executeXtrikeRepoRouting(
           js: tarRes.checkpoint.js,
           php: tarRes.checkpoint.php,
           go: tarRes.checkpoint.go,
-          cs: tarRes.checkpoint.cs
+          cs: tarRes.checkpoint.cs,
+          rs: tarRes.checkpoint.rs,
+          cpp: tarRes.checkpoint.cpp
         }).catch(() => { checkpointBlob = null })
       }
 
@@ -2005,6 +2060,8 @@ export async function executeXtrikeRepoRouting(
         cross_file_php: tarRes?.crossFilePhp ?? null,
         cross_file_go: tarRes?.crossFileGo ?? null,
         cross_file_csharp: tarRes?.crossFileCSharp ?? null,
+        cross_file_rust: tarRes?.crossFileRust ?? null,
+        cross_file_cpp: tarRes?.crossFileCpp ?? null,
         java_project_analysis: tarRes?.javaProject ?? null,
         supply_chain: tarRes?.supplyChain ?? null,
         files_failed_count: filesFailed.length,
@@ -2210,7 +2267,7 @@ export async function resumeXtrikeRepoJob(
     cp.repo,
     cp.ref,
     { repositoryUrl: cp.repository_url, commitSha: cp.commit_sha, xtrikeJobId: jobId },
-    { ...tarOpts, resumable: true, skipEligible: cp.cursor, eligibleBudget: opts.eligibleBudget, preloaded: { py: cp.py, locks: cp.locks, java: cp.java, props: cp.props, jsp: cp.jsp, js: cp.js, php: cp.php, go: cp.go, cs: cp.cs } }
+    { ...tarOpts, resumable: true, skipEligible: cp.cursor, eligibleBudget: opts.eligibleBudget, preloaded: { py: cp.py, locks: cp.locks, java: cp.java, props: cp.props, jsp: cp.jsp, js: cp.js, php: cp.php, go: cp.go, cs: cp.cs, rs: cp.rs, cpp: cp.cpp } }
   )
   if (res.totalFilesWalked === 0) return { ok: false, error: 'ARCHIVE_UNAVAILABLE' }
 
@@ -2267,6 +2324,8 @@ export async function resumeXtrikeRepoJob(
   inv.cross_file_php = res.crossFilePhp ?? inv.cross_file_php
   inv.cross_file_go = res.crossFileGo ?? inv.cross_file_go
   inv.cross_file_csharp = res.crossFileCSharp ?? inv.cross_file_csharp
+  inv.cross_file_rust = res.crossFileRust ?? inv.cross_file_rust
+  inv.cross_file_cpp = res.crossFileCpp ?? inv.cross_file_cpp
   inv.java_project_analysis = res.javaProject ?? inv.java_project_analysis
   inv.supply_chain = res.supplyChain ?? inv.supply_chain
   inv.execution_telemetry = {
@@ -2307,7 +2366,7 @@ export async function resumeXtrikeRepoJob(
     findings: merged
   }
   if (res.checkpoint) {
-    await writePrivateJson(cpPath, { ...cp, cursor: res.checkpoint.cursor, py: res.checkpoint.py, locks: res.checkpoint.locks, java: res.checkpoint.java, props: res.checkpoint.props, jsp: res.checkpoint.jsp, js: res.checkpoint.js, php: res.checkpoint.php, go: res.checkpoint.go, cs: res.checkpoint.cs })
+    await writePrivateJson(cpPath, { ...cp, cursor: res.checkpoint.cursor, py: res.checkpoint.py, locks: res.checkpoint.locks, java: res.checkpoint.java, props: res.checkpoint.props, jsp: res.checkpoint.jsp, js: res.checkpoint.js, php: res.checkpoint.php, go: res.checkpoint.go, cs: res.checkpoint.cs, rs: res.checkpoint.rs, cpp: res.checkpoint.cpp })
   }
   await writePrivateJson(`trepath-xtrike/jobs/${jobId}.json`, record)
   if (complete) {

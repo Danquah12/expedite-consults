@@ -689,5 +689,201 @@ export const GROUND_TRUTH_CASES_TP228: GtCase[] = [
     filePath: 'Services/XmlLoader.cs',
     content: `using System.Xml;\npublic class XmlLoader {\n  public XmlReaderSettings Settings() {\n    return new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse };\n  }\n}\n`,
     expect: { kind: 'DETECT', cwes: ['CWE-611'], findingClass: 'PATTERN_CANDIDATE' }
+  },
+  // ---- TP229: IaC (Terraform + Kubernetes YAML, 10 fixtures: 5 POS + 5 NEG) --------------------------------
+  {
+    id: 'T229-POS-IAC-TF-S3-PUBLIC', category: 'Cloud security', description: 'Terraform: public S3 bucket ACL public-read',
+    filePath: 'infra/s3.tf',
+    content: `resource "aws_s3_bucket" "data" {\n  bucket = "company-data"\n  acl    = "public-read"\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-732'] }
+  },
+  {
+    id: 'T229-NEG-IAC-TF-S3-PRIVATE', category: 'Cloud security', description: 'Terraform: private S3 bucket ACL with public access block enabled is safe',
+    filePath: 'infra/s3.tf',
+    content: `resource "aws_s3_bucket" "data" {\n  bucket = "company-data"\n  acl    = "private"\n}\nresource "aws_s3_bucket_public_access_block" "data" {\n  bucket = aws_s3_bucket.data.id\n  block_public_acls = true\n  block_public_policy = true\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-732'] }
+  },
+  {
+    id: 'T229-POS-IAC-TF-SG-SSH', category: 'Cloud security', description: 'Terraform: security group exposes SSH port 22 to 0.0.0.0/0',
+    filePath: 'infra/net.tf',
+    content: `resource "aws_security_group" "web" {\n  ingress {\n    from_port   = 22\n    to_port     = 22\n    protocol    = "tcp"\n    cidr_blocks = ["0.0.0.0/0"]\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-284'] }
+  },
+  {
+    id: 'T229-NEG-IAC-TF-SG-HTTPS', category: 'Cloud security', description: 'Terraform: security group exposing only 443 to 0.0.0.0/0 is intentional web ingress',
+    filePath: 'infra/net.tf',
+    content: `resource "aws_security_group" "web" {\n  ingress {\n    from_port   = 443\n    to_port     = 443\n    protocol    = "tcp"\n    cidr_blocks = ["0.0.0.0/0"]\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-284'] }
+  },
+  {
+    id: 'T229-POS-IAC-TF-IAM-WILD', category: 'Cloud security', description: 'Terraform: IAM policy allows Action * on Resource *',
+    filePath: 'infra/iam.tf',
+    content: `resource "aws_iam_policy" "admin" {\n  policy = jsonencode({\n    Statement = [{ Effect = "Allow", "Action": "*", "Resource": "*" }]\n  })\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-250'] }
+  },
+  {
+    id: 'T229-NEG-IAC-TF-RDS-ENCRYPTED', category: 'Cloud security', description: 'Terraform: encrypted non-public RDS instance is safe',
+    filePath: 'infra/db.tf',
+    content: `resource "aws_db_instance" "main" {\n  storage_encrypted   = true\n  publicly_accessible = false\n  password            = var.db_password\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-311', 'CWE-798'] }
+  },
+  {
+    id: 'T229-POS-IAC-K8S-PRIVILEGED', category: 'Cloud security', description: 'Kubernetes: container runs privileged: true',
+    filePath: 'k8s/deploy.yaml',
+    content: `apiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - name: app\n          securityContext:\n            privileged: true\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-250'] }
+  },
+  {
+    id: 'T229-NEG-IAC-K8S-HARDENED', category: 'Cloud security', description: 'Kubernetes: non-privileged non-root pod is safe',
+    filePath: 'k8s/deploy.yaml',
+    content: `apiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - name: app\n          securityContext:\n            privileged: false\n            allowPrivilegeEscalation: false\n            runAsNonRoot: true\n            runAsUser: 1000\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-250'] }
+  },
+  {
+    id: 'T229-POS-IAC-K8S-RBAC-WILD', category: 'Authorization', description: 'Kubernetes: ClusterRole permits wildcard verbs over secrets',
+    filePath: 'k8s/rbac.yml',
+    content: `apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nrules:\n  - apiGroups: [""]\n    resources: ["secrets"]\n    verbs: ["*"]\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-269'] }
+  },
+  {
+    id: 'T229-NEG-IAC-GHA-YAML', category: 'Cloud security', description: 'Non-Kubernetes GitHub Actions YAML is skipped by K8s analyzer',
+    filePath: '.github/workflows/ci.yml',
+    content: `name: CI\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-250', 'CWE-269'] }
+  },
+  // ---- TP229: Templates (.cshtml / .ejs / .vue / .erb / .hbs / .twig, 10 fixtures: 5 POS + 5 NEG) ----------
+  {
+    id: 'T229-POS-TPL-RAZOR-RAW', category: 'Browser security', description: 'Razor: @Html.Raw(Model.Bio) bypasses auto-encoding',
+    filePath: 'Views/Profile.cshtml',
+    content: `@model UserProfile\n<div>@Html.Raw(Model.Bio)</div>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-NEG-TPL-RAZOR-SAFE', category: 'Browser security', description: 'Razor: standard @Model.Bio auto-encodes output',
+    filePath: 'Views/Profile.cshtml',
+    content: `@model UserProfile\n<div>@Model.Bio</div>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-POS-TPL-EJS-UNESCAPED', category: 'Browser security', description: 'EJS: <%- req.query.msg %> emits unescaped HTML',
+    filePath: 'views/banner.ejs',
+    content: `<p><%- req.query.msg %></p>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-NEG-TPL-EJS-INCLUDE-AND-ESCAPED', category: 'Browser security', description: 'EJS: <%= msg %> and <%- include("partial") %> are safe',
+    filePath: 'views/banner.ejs',
+    content: `<%- include('partials/header') %><p><%= msg %></p>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-POS-TPL-VUE-VHTML', category: 'Browser security', description: 'Vue SFC: v-html="userBio" binds unsanitized HTML',
+    filePath: 'src/Card.vue',
+    content: `<template><div v-html="userBio"></div></template>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-NEG-TPL-VUE-DOMPURIFY', category: 'Browser security', description: 'Vue SFC: v-html wrapped in DOMPurify.sanitize is safe',
+    filePath: 'src/Card.vue',
+    content: `<template><div v-html="DOMPurify.sanitize(userBio)"></div></template>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-POS-TPL-ERB-HTMLSAFE', category: 'Browser security', description: 'ERB: params[:bio].html_safe disables Rails auto-escape',
+    filePath: 'app/views/user.erb',
+    content: `<p><%= params[:bio].html_safe %></p>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-NEG-TPL-ERB-ESCAPED', category: 'Browser security', description: 'ERB: standard <%= @user.bio %> auto-escapes safely',
+    filePath: 'app/views/user.erb',
+    content: `<p><%= @user.bio %></p>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-POS-TPL-HBS-TRIPLE', category: 'Browser security', description: 'Handlebars: {{{ comment }}} emits raw unescaped HTML',
+    filePath: 'templates/post.hbs',
+    content: `<div class="body">{{{ comment }}}</div>\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T229-NEG-TPL-TWIG-SAFE', category: 'Browser security', description: 'Twig: standard {{ user.bio }} auto-escapes safely',
+    filePath: 'templates/user.twig',
+    content: `<div>{{ user.bio }}</div>\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  // ---- TP229: Rust dataflow & TLS (6 fixtures: 4 POS + 2 NEG) ---------------------------------------------
+  {
+    id: 'T229-POS-RS-SQLI', category: 'Injection', description: 'Rust: Actix web::Query input formatted into sqlx::query',
+    filePath: 'src/handlers.rs',
+    content: `pub async fn find_user(pool: &PgPool, q: web::Query<Params>) {\n  let name = q.into_inner();\n  let sql = format!("SELECT * FROM users WHERE name = '{}'", name);\n  let _ = sqlx::query(&sql).execute(pool).await;\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T229-NEG-RS-SQLI-PARAM', category: 'Injection', description: 'Rust: static parameterized sqlx::query with $1 and .bind is safe',
+    filePath: 'src/handlers.rs',
+    content: `pub async fn find_user_safe(pool: &PgPool, q: web::Query<Params>) {\n  let name = q.into_inner();\n  let _ = sqlx::query("SELECT * FROM users WHERE name = $1").bind(&name).execute(pool).await;\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'T229-POS-RS-CMDI', category: 'Injection', description: 'Rust: tainted shell command arg in std::process::Command',
+    filePath: 'src/cmd.rs',
+    content: `pub fn run_ping(Query(host): Query<String>) {\n  let _ = std::process::Command::new("sh").arg("-c").arg(host).output();\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T229-NEG-RS-NUMERIC-PARSE', category: 'Injection', description: 'Rust: .parse::<u64>() numeric conversion neutralizes taint',
+    filePath: 'src/cmd.rs',
+    content: `pub fn run_count(Query(count_str): Query<String>) {\n  let count = count_str.parse::<u64>().unwrap_or(0);\n  let _ = std::process::Command::new("sh").arg("-c").arg(count).output();\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'T229-POS-RS-PATH', category: 'Server-side security', description: 'Rust: fs::read_to_string reads tainted query path',
+    filePath: 'src/files.rs',
+    content: `pub fn read_doc(Query(path): Query<String>) -> String {\n  std::fs::read_to_string(path).unwrap_or_default()\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-22'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T229-POS-RS-TLS-SKIP', category: 'Cryptography', description: 'Rust: danger_accept_invalid_certs(true) disables TLS verification',
+    filePath: 'src/net.rs',
+    content: `pub fn mk_client() -> reqwest::Client {\n  reqwest::Client::builder().danger_accept_invalid_certs(true).build().unwrap()\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-295'] }
+  },
+  // ---- TP229: C/C++ dataflow, memory & UAF (6 fixtures: 4 POS + 2 NEG) ------------------------------------
+  {
+    id: 'T229-POS-CPP-STRCPY-OVERFLOW', category: 'Server-side security', description: 'C: getenv input copied into fixed buffer via unbounded strcpy',
+    filePath: 'src/auth.c',
+    content: `void load_user(void) {\n  char buf[32];\n  char *u = getenv("USER_INPUT");\n  strcpy(buf, u);\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-120'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T229-POS-CPP-FMTSTR', category: 'Server-side security', description: 'C: tainted getenv value passed as printf format string',
+    filePath: 'src/log.c',
+    content: `void log_msg(void) {\n  char *m = getenv("MSG");\n  printf(m);\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-134'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T229-NEG-CPP-FMTSTR-SAFE', category: 'Server-side security', description: 'C: constant "%s" format string with tainted argument is safe',
+    filePath: 'src/log.c',
+    content: `void log_msg_safe(void) {\n  char *m = getenv("MSG");\n  printf("%s", m);\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-134'] }
+  },
+  {
+    id: 'T229-POS-CPP-CMDI', category: 'Injection', description: 'C: argv input concatenated via sprintf into system()',
+    filePath: 'src/exec.c',
+    content: `int main(int argc, char **argv) {\n  char cmd[128];\n  sprintf(cmd, "ls %s", argv[1]);\n  system(cmd);\n  return 0;\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T229-POS-CPP-UAF', category: 'Server-side security', description: 'C: pointer dereferenced after free() without reassignment',
+    filePath: 'src/mem.c',
+    content: `void bad_uaf(char *p) {\n  free(p);\n  printf("%c", *p);\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-416'] }
+  },
+  {
+    id: 'T229-NEG-CPP-SQLITE-PARAM', category: 'Injection', description: 'C: sqlite3_prepare_v2 with static SQL placeholder is safe',
+    filePath: 'src/db.c',
+    content: `void query_safe(sqlite3 *db, char *user) {\n  sqlite3_stmt *stmt;\n  sqlite3_prepare_v2(db, "SELECT * FROM users WHERE name = ?", -1, &stmt, NULL);\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
   }
 ]
