@@ -51,8 +51,11 @@ import { drawOfficialVibeLoopCornerWatermark } from '@/lib/vibeloop-branded-shar
 import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
+  attachYouTubeTelemetryListener,
+  computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
   detectNaturalSceneTransition,
+  evaluateMidRollCue,
   loadSmartAdConfig,
   recordSmartAdEvent,
   selectDynamicAdPod,
@@ -895,6 +898,9 @@ export default function VibeLoopWebFeedPage() {
   const tvAdResumeTimeRef = useRef<number>(0);
   const tvAdFiredSlotsRef = useRef<Set<number>>(new Set());
   const tvAdWatchSecRef = useRef<number>(0);
+  const tvLastPlaybackSecRef = useRef<number>(0);
+  const tvLastBreakEndedAtMsRef = useRef<number>(0);
+  const ytLivePausedRef = useRef<boolean>(false);
   const tvAdBreakCountForMovieRef = useRef<number>(0);
   const tvAdGlobalStepRef = useRef<number>(0);
   const tvAdMediaDrivenRef = useRef<boolean>(false);
@@ -1028,6 +1034,7 @@ export default function VibeLoopWebFeedPage() {
     setTvAdPhase('video');
     setTvAdBreakActive(false);
     setTvAdRemainingMs(15000);
+    tvLastBreakEndedAtMsRef.current = Date.now();
     const el = feedVideoRef.current;
     const bg = ambientVideoRef.current;
     const vo = feedVoiceoverRef.current;
@@ -1160,9 +1167,31 @@ export default function VibeLoopWebFeedPage() {
     setClipRealDurationSec(0);
     tvAdFiredSlotsRef.current.clear();
     tvAdWatchSecRef.current = 0;
+    tvLastPlaybackSecRef.current = 0;
+    tvLastBreakEndedAtMsRef.current = 0;
+    ytLivePausedRef.current = false;
     tvAdBreakCountForMovieRef.current = 0;
     tvAdResumeTimeRef.current = 0;
   }, [current?.id]);
+
+  // Live YouTube IFrame API telemetry (`infoDelivery`) so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  useEffect(() => {
+    if (!current?.videoUrl || !extractYouTubeId(current.videoUrl) || vlView !== 'for_you') return;
+    return attachYouTubeTelemetryListener(
+      () => ytIframeRef.current,
+      (info) => {
+        if (typeof info.duration === 'number' && info.duration > 1) {
+          setClipRealDurationSec(info.duration);
+        }
+        if (typeof info.playerState === 'number') {
+          ytLivePausedRef.current = info.playerState === 2 || info.playerState === 0;
+        }
+        if (typeof info.currentTime === 'number' && !tvAdBreakActive) {
+          setClipElapsedSec(info.currentTime);
+        }
+      }
+    );
+  }, [current?.id, current?.videoUrl, vlView, tvAdBreakActive]);
 
   const willRunPreRollForCurrent = Boolean(
     current?.id &&
@@ -1227,22 +1256,16 @@ export default function VibeLoopWebFeedPage() {
     return () => window.clearInterval(holdPause);
   }, [current?.id, current?.videoUrl, isPlaying, isMuted, tvAdBreakActive, vlView, sendYtCommand]);
 
-  // Smart Balanced & Adaptive Mid-Roll Engine (20m for long movies · Smart halfway/36%/72% breaks for shorter < 20m videos · Pause -> Advert -> Continue on BOTH Native MP4 & YouTube!)
+  // Smart 10-Minute & Adaptive Mid-Roll Engine (15m -> 7m · 20m/1h/2h/3h/20h -> every 10m · Pause -> VibeLoop Advert -> Continue on BOTH Native MP4 & YouTube!)
   useEffect(() => {
     if (!current?.videoUrl || !isPlaying || tvAdBreakActive || Boolean(quickBuyProduct) || vlView !== 'for_you') return;
     const isYt = Boolean(extractYouTubeId(current.videoUrl));
     const totalDur = Math.max(15, Number(clipRealDurationSec > 0.5 ? clipRealDurationSec : current.duration || 600));
-    const baseIntervalSec = Math.max(300, Number(smartAdCfg.intervalMinutes || 20) * 60);
-    const intervalSec =
-      totalDur > baseIntervalSec + 25
-        ? baseIntervalSec
-        : totalDur > 420
-          ? Math.max(150, Math.round(totalDur * 0.36))
-          : Math.max(45, Math.round(totalDur * 0.48));
 
     const watchClock = window.setInterval(() => {
       let currentPosSec = clipElapsedSec;
       if (isYt) {
+        if (ytLivePausedRef.current) return;
         setClipElapsedSec((prev) => {
           const next = prev + 1;
           currentPosSec = next;
@@ -1257,33 +1280,46 @@ export default function VibeLoopWebFeedPage() {
 
       if (totalDur < 90 || !isCurrentMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
 
-      // Never insert an advertisement right as or after the movie ends (Mid-roll only; zero post-roll!)
-      if (totalDur - currentPosSec < 28) {
-        if (preBreakNoticeSec !== null) setPreBreakNoticeSec(null);
-        return;
+      const scheduleSec = computeSmartMidRollScheduleSec(totalDur, smartAdCfg);
+      const prevSec = tvLastPlaybackSecRef.current;
+      tvLastPlaybackSecRef.current = currentPosSec;
+
+      const decision = evaluateMidRollCue({
+        currentTimeSec: currentPosSec,
+        durationSec: totalDur,
+        scheduleSec,
+        completedCues: tvAdFiredSlotsRef.current,
+        preloadLeadSec: smartAdCfg.preloadLeadSeconds || 30,
+        lastPlaybackSec: prevSec,
+        msSinceLastBreak:
+          tvLastBreakEndedAtMsRef.current > 0
+            ? Date.now() - tvLastBreakEndedAtMsRef.current
+            : Number.MAX_SAFE_INTEGER,
+        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 180,
+      });
+
+      for (const sk of decision.skippedCues) {
+        tvAdFiredSlotsRef.current.add(sk);
       }
 
-      // Enforce maximum total ad load cap per hour (with at least 2 mid-roll breaks allowed on < 20m videos)
-      const maxAllowedSec = Math.max(90, (Math.max(1800, totalDur) / 3600) * Number(smartAdCfg.maxAdLoadMinPerHour || 5) * 60);
-      if (tvAdServedSecInMovieRef.current >= maxAllowedSec) return;
-
-      tvAdWatchSecRef.current += 1;
-      const watchedSec = tvAdWatchSecRef.current;
-
-      // Optional 5s pre-break notification (only when enabled in Admin Configuration)
-      if (smartAdCfg.preBreakCountdownEnabled && watchedSec >= intervalSec - 5 && watchedSec < intervalSec) {
-        setPreBreakNoticeSec(Math.max(1, intervalSec - watchedSec));
+      if (
+        smartAdCfg.preBreakCountdownEnabled &&
+        decision.secondsUntilCue !== null &&
+        decision.secondsUntilCue > 0 &&
+        decision.secondsUntilCue <= 5
+      ) {
+        setPreBreakNoticeSec(Math.max(1, Math.ceil(decision.secondsUntilCue)));
       } else if (preBreakNoticeSec !== null) {
         setPreBreakNoticeSec(null);
       }
 
-      // Scene-aware mid-roll window: look for a natural scene transition within [intervalSec - 10, intervalSec + 10]
-      if (watchedSec >= intervalSec - 10) {
+      if (decision.action === 'trigger' && decision.cueSec !== null) {
         const naturalCut =
           !isYt && smartAdCfg.sceneDetectionEnabled
             ? detectNaturalSceneTransition(feedVideoRef.current, scenePrevLumaRef)
             : false;
-        if (naturalCut || watchedSec >= intervalSec + (smartAdCfg.sceneDetectionEnabled && !isYt ? 8 : 0)) {
+        if (isYt || naturalCut || currentPosSec >= decision.cueSec + (smartAdCfg.sceneDetectionEnabled ? 4 : 0)) {
+          tvAdFiredSlotsRef.current.add(decision.cueSec);
           triggerSmartAdBreak('midroll');
         }
       }

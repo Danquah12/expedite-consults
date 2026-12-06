@@ -6,6 +6,7 @@ import type { VlViewMode } from './VibeLoopWorkspace';
 import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
+  attachYouTubeTelemetryListener,
   canTransitionAdState,
   computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
@@ -195,6 +196,8 @@ export function VibeLoopTubeHub({
   const tubeSceneWaitStartMsRef = useRef<number>(0);
   const tubeResumeTimeRef = useRef<number>(0);
   const tubeEmbedWatchSecRef = useRef<number>(0);
+  const tubeEmbedRealDurRef = useRef<number>(0);
+  const tubeEmbedPausedRef = useRef<boolean>(false);
   const tubeBreakCountRef = useRef<number>(0);
   const tubeGlobalAdStepRef = useRef<number>(0);
   const tubeAutoMutedRef = useRef<boolean>(false);
@@ -1079,6 +1082,8 @@ export function VibeLoopTubeHub({
     tubeSceneWaitStartMsRef.current = 0;
     tubeLastPlaybackSecRef.current = 0;
     tubeEmbedWatchSecRef.current = 0;
+    tubeEmbedRealDurRef.current = 0;
+    tubeEmbedPausedRef.current = false;
     tubeLastBreakEndedAtMsRef.current = Date.now();
     tubePendingResumeAtMsRef.current = 0;
     tubeAdBufferingStartMsRef.current = 0;
@@ -1094,6 +1099,25 @@ export function VibeLoopTubeHub({
     setTubeAdBreakActive(false);
     setTubeAdPhase('video');
   }, [activeVideo?.id]);
+
+  // Subscribe to real YouTube IFrame telemetry (`infoDelivery`) so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  useEffect(() => {
+    if (!activeVideo?.id || !activeYtId || hubMode !== 'watch') return;
+    return attachYouTubeTelemetryListener(
+      () => tubeYtIframeRef.current,
+      (info) => {
+        if (typeof info.duration === 'number' && info.duration > 1) {
+          tubeEmbedRealDurRef.current = info.duration;
+        }
+        if (typeof info.playerState === 'number') {
+          tubeEmbedPausedRef.current = info.playerState === 2 || info.playerState === 0;
+        }
+        if (typeof info.currentTime === 'number' && !tubeAdBreakActiveRef.current) {
+          tubeEmbedWatchSecRef.current = info.currentTime;
+        }
+      }
+    );
+  }, [activeVideo?.id, activeYtId, hubMode]);
 
   // Keep YouTube iframe strictly paused while a VL Tube advert break is active (prevents background audio during Pre-Roll/Mid-Roll!)
   useEffect(() => {
@@ -1142,15 +1166,10 @@ export function VibeLoopTubeHub({
       if (!activeVideo || tubeAdBreakActiveRef.current || hubMode !== 'watch' || Boolean(activePodcast)) return;
       if (!isActiveMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
 
-      const totalDur = Math.max(15, Number.isFinite(realDurSec) && realDurSec > 15 ? realDurSec : Number(activeVideo.duration || 600));
-      const maxAllowedSec = Math.max(
-        60,
-        (Math.max(1800, totalDur) / 3600) * Number(smartAdCfg.maxAdLoadMinPerHour || 5) * 60
+      const totalDur = Math.max(
+        15,
+        Number.isFinite(realDurSec) && realDurSec > 15 ? realDurSec : Number(activeVideo.duration || 600)
       );
-      if (tubeServedAdSecRef.current >= maxAllowedSec) {
-        tubeLastPlaybackSecRef.current = curPosSec;
-        return;
-      }
 
       const scheduleSec = computeSmartMidRollScheduleSec(totalDur, smartAdCfg);
       const evalRes = evaluateMidRollCue({
@@ -1240,13 +1259,13 @@ export function VibeLoopTubeHub({
 
     const watchTimer = window.setInterval(() => {
       if (isEmbed) {
-        if (tubeMainPaused) return;
+        if (tubeMainPaused || tubeEmbedPausedRef.current) return;
         tubeEmbedWatchSecRef.current += 0.5;
-        evaluatePlaybackAdSchedule(
-          tubeEmbedWatchSecRef.current,
-          Math.max(15, Number(activeVideo.duration || 600)),
-          true
-        );
+        const embedDur =
+          tubeEmbedRealDurRef.current > 15
+            ? tubeEmbedRealDurRef.current
+            : Math.max(15, Number(activeVideo.duration || 600));
+        evaluatePlaybackAdSchedule(tubeEmbedWatchSecRef.current, embedDur, true);
         return;
       }
       const vEl = tubeMainVideoRef.current;

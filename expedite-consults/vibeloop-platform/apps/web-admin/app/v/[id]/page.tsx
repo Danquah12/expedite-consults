@@ -115,8 +115,15 @@ export default async function SharedVideoPlayerPage({
     ? vid.shareMp4Url
     : vid.videoUrl || vid.shareMp4Url;
   const linkedProduct: any = (vid as any).linkedProduct || null;
+  const isYtUrl = Boolean(
+    playableUrl &&
+      /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i.test(
+        playableUrl
+      )
+  );
   const isWidescreen = Boolean(
-    vid.duetOfVideoId ||
+    isYtUrl ||
+      vid.duetOfVideoId ||
       vid.broadcastMode === 'tv_broadcast' ||
       vid.broadcastMode === 'segment' ||
       linkedProduct ||
@@ -124,8 +131,15 @@ export default async function SharedVideoPlayerPage({
       vid.id.startsWith('vid-kling-') ||
       vid.id.startsWith('vid-bzr-') ||
       vid.id.startsWith('vid-movie-') ||
+      vid.id.startsWith('vid-cinema-') ||
+      vid.id.startsWith('vid-allwalks-') ||
+      vid.id.startsWith('vid-native2020s-') ||
+      vid.id.startsWith('vid-2020s-') ||
+      vid.id.startsWith('vid-ytshop-') ||
+      vid.id.startsWith('vid-tube-pack-') ||
       vid.id.startsWith('vid-vl100-')
   );
+  const containerMaxWidth = isYtUrl ? 1240 : isWidescreen ? 980 : 560;
   const uname = creator?.username || 'vibeloop';
 
   return (
@@ -144,7 +158,7 @@ export default async function SharedVideoPlayerPage({
       <div
         style={{
           width: '100%',
-          maxWidth: isWidescreen ? 820 : 540,
+          maxWidth: containerMaxWidth,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -200,7 +214,7 @@ export default async function SharedVideoPlayerPage({
       <div
         style={{
           width: '100%',
-          maxWidth: isWidescreen ? 820 : 540,
+          maxWidth: containerMaxWidth,
           margin: '0 auto',
           borderRadius: 24,
           overflow: 'hidden',
@@ -221,20 +235,17 @@ export default async function SharedVideoPlayerPage({
               style={{
                 position: 'relative',
                 width: '100%',
-                aspectRatio: isWidescreen ? '16 / 9' : undefined,
-                minHeight: isWidescreen ? undefined : 420,
-                maxHeight: '72dvh',
                 background: '#000',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
               }}
             >
-              {!isEffectsBakedMp4 && <OfficialVibeLoopPlayerWatermark username={uname} />}
+              {!isEffectsBakedMp4 && !isYtUrl && <OfficialVibeLoopPlayerWatermark username={uname} />}
               <EndCardVideo
                 src={playableUrl}
                 handle={`@${uname}`}
                 videoId={vid.id}
+                caption={vid.caption}
+                hashtags={vid.hashtags}
+                isWidescreen={isWidescreen}
                 poster={vid.coverUrl}
                 filterPreset={isEffectsBakedMp4 ? null : vid.filterPreset}
                 effectsConfig={isEffectsBakedMp4 ? null : vid.effectsConfig}

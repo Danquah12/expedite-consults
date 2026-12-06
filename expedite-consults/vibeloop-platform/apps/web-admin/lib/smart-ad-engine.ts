@@ -99,15 +99,15 @@ export interface SubscriptionPlanSpec {
 export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
   {
     id: 'recommended_default',
-    name: 'Recommended Default (94% Movie / 6% Ads)',
+    name: 'Recommended Default (10-Min Smart Interval)',
     badge: 'DEFAULT',
     priceLabel: '$0 / Free Stream',
-    intervalMinutes: 20,
-    breakSeconds: 90,
+    intervalMinutes: 10,
+    breakSeconds: 60,
     preRollSeconds: 30,
-    maxAdsPerBreak: 3,
+    maxAdsPerBreak: 2,
     adFree: false,
-    description: '30s pre-roll before movie + every 20 min mid-roll (max 90s, <= 5 min/hr, zero post-roll)',
+    description: 'Pre-roll before video + every 10 min mid-roll (adaptive halfway break on 1.5–10m videos, zero post-roll)',
   },
   {
     id: 'free',
@@ -235,11 +235,11 @@ export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
   subscriptionPlan: 'recommended_default',
   preRollEnabled: true,
   preRollMaxSeconds: 30,
-  intervalMinutes: 20,
-  maxBreakSeconds: 90,
-  maxAdsPerBreak: 3,
+  intervalMinutes: 10,
+  maxBreakSeconds: 60,
+  maxAdsPerBreak: 2,
   sceneDetectionEnabled: true,
-  maxAdLoadMinPerHour: 5,
+  maxAdLoadMinPerHour: 10,
   pauseAdsEnabled: true,
   preBreakCountdownEnabled: false,
   allowSkipSelectedAds: false,
@@ -267,7 +267,7 @@ export interface SmartAdAnalytics {
   updatedAt: string;
 }
 
-const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v1';
+const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v2';
 const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
 const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
 const DIAGNOSTICS_STORAGE_KEY = 'vl_smart_ad_diagnostics_v1';
@@ -389,38 +389,84 @@ export function computeSmartMidRollScheduleSec(
   const durSec = Math.max(0, Number(movieDurationSec || 0));
   if (durSec < 90) return [];
 
-  const intervalSec = Math.max(60, Number(cfg.intervalMinutes || 20) * 60);
+  const intervalSec = Math.max(60, Number(cfg.intervalMinutes || 10) * 60);
 
-  // Smart-Adaptive Mid-Roll Schedule for Shorter Videos (< configured interval, e.g. 1.5m to 20m):
-  // Ensures 3–19 minute YouTube & Native MP4 videos also pause -> show VibeLoop advert -> continue instead of playing straight to the end!
-  if (durSec <= intervalSec + 25) {
-    if (durSec <= 420) {
-      // 1.5m–7m video: 1 halfway mid-roll break
-      const mid = Math.round(durSec * 0.48);
-      return mid > 25 && durSec - mid >= 25 ? [mid] : [];
-    }
-    // 7m–20m video (e.g. 11:45 cooking/tech show or 14:48 short film): 2 balanced mid-roll breaks at ~36% and ~72%
-    const c1 = Math.round(durSec * 0.36);
-    const c2 = Math.round(durSec * 0.72);
-    const adaptiveCues: number[] = [];
-    if (c1 >= 45 && durSec - c1 >= 30) adaptiveCues.push(c1);
-    if (c2 - c1 >= 90 && durSec - c2 >= 28) adaptiveCues.push(c2);
-    return adaptiveCues;
+  // Videos under ~20 minutes (90s <= durSec < 1170s when interval is 10m):
+  // Single smart mid-roll at 7/15 (~46.67%) — e.g. 15:00 video triggers at exact 7:00 (420s), 1:43 triggers at 0:48!
+  if (durSec < Math.max(intervalSec + 25, 1170)) {
+    const mid = Math.round(durSec * (7 / 15));
+    return mid >= 25 && durSec - mid >= 25 ? [mid] : [];
   }
 
-  const maxAdSecAllowed = Math.max(
-    30,
-    (durSec / 3600) * Math.max(60, Number(cfg.maxAdLoadMinPerHour || 5) * 60) -
-      (cfg.preRollEnabled ? Math.min(30, cfg.preRollMaxSeconds) : 0)
-  );
-  const estBreakSec = Math.max(15, Math.min(cfg.maxBreakSeconds, 60));
-  const maxBreaksByCap = Math.max(1, Math.floor(maxAdSecAllowed / estBreakSec));
-
+  // Videos 20 minutes and up (20m -> 10m, 1h -> every 10m, 2h -> every 10m, 3h -> every 10m, 20h -> every 10m):
+  // Fires cleanly every intervalSec (default 10 minutes = 600s) until 25s before end credits (zero post-roll).
   const cues: number[] = [];
-  for (let s = intervalSec; s < durSec - 25 && cues.length < maxBreaksByCap; s += intervalSec) {
+  for (let s = intervalSec; s < durSec - 25; s += intervalSec) {
     cues.push(Math.round(s));
   }
   return cues;
+}
+
+export interface YouTubeLiveTelemetry {
+  currentTime?: number;
+  duration?: number;
+  playerState?: number; // 1 = playing, 2 = paused, 0 = ended
+}
+
+/**
+ * Subscribes to YouTube IFrame API postMessage telemetry (`infoDelivery`) on an `?enablejsapi=1` embed
+ * so VibeLoop receives the exact real YouTube video duration & currentTime (7m on 15m, 10m on 20m/1h/2h/3h/20h).
+ */
+export function attachYouTubeTelemetryListener(
+  getIframe: () => HTMLIFrameElement | null,
+  onInfo: (telemetry: YouTubeLiveTelemetry) => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  const sendListeningHandshake = () => {
+    const win = getIframe()?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(JSON.stringify({ event: 'listening', id: 'vl-yt-telemetry' }), '*');
+      win.postMessage(
+        JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
+        '*'
+      );
+    } catch {}
+  };
+
+  const handleMessage = (ev: MessageEvent) => {
+    const iframeWin = getIframe()?.contentWindow;
+    if (!iframeWin || ev.source !== iframeWin) return;
+    if (typeof ev.data !== 'string' || !ev.data.startsWith('{')) return;
+    try {
+      const payload = JSON.parse(ev.data);
+      const info = payload?.info;
+      if (!info || typeof info !== 'object') return;
+      const out: YouTubeLiveTelemetry = {};
+      if (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime) && info.currentTime >= 0) {
+        out.currentTime = info.currentTime;
+      }
+      if (typeof info.duration === 'number' && Number.isFinite(info.duration) && info.duration > 1) {
+        out.duration = info.duration;
+      }
+      if (typeof info.playerState === 'number') {
+        out.playerState = info.playerState;
+      }
+      if (out.currentTime !== undefined || out.duration !== undefined || out.playerState !== undefined) {
+        onInfo(out);
+      }
+    } catch {}
+  };
+
+  window.addEventListener('message', handleMessage);
+  sendListeningHandshake();
+  const handshakeTimer = window.setInterval(sendListeningHandshake, 1500);
+
+  return () => {
+    window.removeEventListener('message', handleMessage);
+    window.clearInterval(handshakeTimer);
+  };
 }
 
 const VALID_AD_STATE_TRANSITIONS: Record<AdBreakState, AdBreakState[]> = {

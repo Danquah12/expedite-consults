@@ -4,12 +4,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   applyPlanToSmartAdConfig,
   calculateAdScheduleSummary,
+  clearSmartAdDiagnostics,
   DEFAULT_SMART_AD_CONFIG,
   loadSmartAdAnalytics,
   loadSmartAdConfig,
+  loadSmartAdDiagnostics,
   RECOMMENDED_INTERVAL_TABLE,
   saveSmartAdConfig,
   SUBSCRIPTION_AD_PLANS,
+  summarizeSmartAdDiagnostics,
+  type AdBreakDiagnosticRecord,
   type AllowedAdIntervalMin,
   type SmartAdAnalytics,
   type SmartAdConfig,
@@ -25,29 +29,38 @@ export function SmartAdEngineConsole({
 }) {
   const [cfg, setCfg] = useState<SmartAdConfig>(DEFAULT_SMART_AD_CONFIG);
   const [analytics, setAnalytics] = useState<SmartAdAnalytics>(() => loadSmartAdAnalytics());
+  const [diagRecords, setDiagRecords] = useState<AdBreakDiagnosticRecord[]>(() => loadSmartAdDiagnostics());
 
-  // Interactive Calculator independent sandbox sliders (defaults to the 120-min / 20-min / 90-sec example!)
+  // Interactive Calculator independent sandbox sliders (defaults to 120-min / 10-min / 60-sec)
   const [calcMovieMin, setCalcMovieMin] = useState<number>(120);
-  const [calcIntervalMin, setCalcIntervalMin] = useState<AllowedAdIntervalMin>(20);
-  const [calcBreakSec, setCalcBreakSec] = useState<number>(90);
+  const [calcIntervalMin, setCalcIntervalMin] = useState<AllowedAdIntervalMin>(10);
+  const [calcBreakSec, setCalcBreakSec] = useState<number>(60);
 
   useEffect(() => {
     const loaded = loadSmartAdConfig();
     setCfg(loaded);
     setAnalytics(loadSmartAdAnalytics());
+    setDiagRecords(loadSmartAdDiagnostics());
     const onCfg = (e: any) => {
       if (e?.detail) setCfg(e.detail);
     };
     const onAna = (e: any) => {
       if (e?.detail) setAnalytics(e.detail);
     };
+    const onDiag = (e: any) => {
+      if (Array.isArray(e?.detail)) setDiagRecords(e.detail);
+    };
     window.addEventListener('vl:smart-ad-config-updated', onCfg);
     window.addEventListener('vl:smart-ad-analytics-updated', onAna);
+    window.addEventListener('vl:smart-ad-diagnostics-updated', onDiag);
     return () => {
       window.removeEventListener('vl:smart-ad-config-updated', onCfg);
       window.removeEventListener('vl:smart-ad-analytics-updated', onAna);
+      window.removeEventListener('vl:smart-ad-diagnostics-updated', onDiag);
     };
   }, []);
+
+  const diagSummary = useMemo(() => summarizeSmartAdDiagnostics(diagRecords), [diagRecords]);
 
   const updateCfg = (patch: Partial<SmartAdConfig>, toast?: string) => {
     const next = saveSmartAdConfig({ ...cfg, ...patch });
@@ -107,8 +120,8 @@ export function SmartAdEngineConsole({
           </h2>
           <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', maxWidth: 780 }}>
             Balances advertising revenue, viewing experience, and audience retention — targeting{' '}
-            <strong style={{ color: '#6EE7B7' }}>92–95% movie content</strong> and{' '}
-            <strong style={{ color: '#FBBF24' }}>5–8% advertising</strong> (30s pre-roll + 20-min scene-aware mid-rolls, max 90s/break, &le; 5 min/hr cap, zero post-roll after movie ends).
+            <strong style={{ color: '#6EE7B7' }}>high-engagement cinema &amp; shows</strong> with{' '}
+            <strong style={{ color: '#FBBF24' }}>10-minute smart ad intervals</strong> (pre-roll + every 10 min mid-rolls on 10m+ videos, adaptive halfway break on 1.5–10m videos, zero post-roll after video ends).
           </p>
         </div>
         <button
@@ -117,9 +130,9 @@ export function SmartAdEngineConsole({
             const reset = saveSmartAdConfig(DEFAULT_SMART_AD_CONFIG);
             setCfg(reset);
             setCalcMovieMin(120);
-            setCalcIntervalMin(20);
-            setCalcBreakSec(90);
-            onNotify?.('✨ Restored Recommended Default Ad Engine Configuration (20m interval · 90s max · 30s pre-roll)');
+            setCalcIntervalMin(10);
+            setCalcBreakSec(60);
+            onNotify?.('✨ Restored Recommended Default Ad Engine Configuration (10m interval · 60s max · 30s pre-roll)');
           }}
           style={{
             padding: '9px 14px',
@@ -362,6 +375,48 @@ export function SmartAdEngineConsole({
               style={{ width: '100%', marginTop: 6 }}
             />
           </div>
+          <div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+              Preload Before Break: <strong style={{ color: '#6EE7B7' }}>{cfg.preloadLeadSeconds ?? 30}s</strong>
+            </div>
+            <input
+              type="range"
+              min={10}
+              max={60}
+              step={5}
+              value={cfg.preloadLeadSeconds ?? 30}
+              onChange={(e) => updateCfg({ preloadLeadSeconds: Number(e.target.value) })}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+              Max Scene Delay: <strong style={{ color: '#FDE68A' }}>{cfg.maxSceneDelaySeconds ?? 5}s</strong>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={5}
+              step={1}
+              value={cfg.maxSceneDelaySeconds ?? 5}
+              onChange={(e) => updateCfg({ maxSceneDelaySeconds: Number(e.target.value) })}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+              Ad Ready Timeout: <strong style={{ color: '#93C5FD' }}>{((cfg.adReadyTimeoutMs ?? 4000) / 1000).toFixed(1)}s</strong>
+            </div>
+            <input
+              type="range"
+              min={1500}
+              max={8000}
+              step={500}
+              value={cfg.adReadyTimeoutMs ?? 4000}
+              onChange={(e) => updateCfg({ adReadyTimeoutMs: Number(e.target.value) })}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
         </div>
       </div>
 
@@ -558,6 +613,148 @@ export function SmartAdEngineConsole({
           </table>
         </div>
       )}
+
+      {/* Section 5: Real-Time Break Performance & Latency Diagnostics */}
+      <div
+        data-vl-smart-ad-diagnostics="true"
+        style={{ padding: 16, borderRadius: 16, background: '#0C101D', border: '1px solid #222B45', display: 'flex', flexDirection: 'column', gap: 14 }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 13.5, fontWeight: 900 }}>
+              5. Real-Time Break Performance &amp; Latency Diagnostics
+            </div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', marginTop: 2 }}>
+              Tracks T-{cfg.preloadLeadSeconds ?? 30}s predictive preload readiness, startup latency (&le; 500 ms target), scene delay (&le; {cfg.maxSceneDelaySeconds ?? 5}s), and movie resume latency.
+            </div>
+          </div>
+          {diagSummary.totalBreaks > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                clearSmartAdDiagnostics();
+                onNotify?.('🧹 Cleared ad break diagnostics log');
+              }}
+              style={{
+                padding: '6px 11px',
+                borderRadius: 8,
+                border: '1px solid #334155',
+                background: '#1E293B',
+                color: '#CBD5E1',
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Clear Log
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+          {[
+            {
+              label: 'Avg Startup Latency',
+              val: diagSummary.avgStartupLatencyMs !== null ? `${diagSummary.avgStartupLatencyMs} ms` : '—',
+              sub: diagSummary.p95StartupLatencyMs !== null ? `Target ≤ 500 ms · P95: ${diagSummary.p95StartupLatencyMs} ms` : 'Target ≤ 500 ms',
+              accent: diagSummary.avgStartupLatencyMs !== null && diagSummary.avgStartupLatencyMs > 500 ? '#FBBF24' : '#34D399',
+            },
+            {
+              label: 'Avg Movie Resume',
+              val: diagSummary.avgResumeLatencyMs !== null ? `${diagSummary.avgResumeLatencyMs} ms` : '—',
+              sub: 'Target ≤ 500 ms',
+              accent: diagSummary.avgResumeLatencyMs !== null && diagSummary.avgResumeLatencyMs > 500 ? '#FBBF24' : '#6EE7B7',
+            },
+            {
+              label: 'Avg Scene Delay',
+              val: `${(diagSummary.avgSceneDelayMs / 1000).toFixed(2)}s`,
+              sub: `Cap ≤ ${cfg.maxSceneDelaySeconds ?? 5}s`,
+              accent: '#93C5FD',
+            },
+            {
+              label: 'Preload Ready Rate',
+              val: `${diagSummary.preloadHitRatePct}%`,
+              sub: `${diagSummary.totalBreaks} tracked breaks`,
+              accent: '#C4B5FD',
+            },
+            {
+              label: 'Fallback Rate',
+              val: `${diagSummary.fallbackRatePct}%`,
+              sub: 'Auto-switched on error/timeout',
+              accent: '#FDE68A',
+            },
+            {
+              label: 'Skip / Fail Rate',
+              val: `${diagSummary.skipRatePct}%`,
+              sub: 'Fail-open (zero stalls)',
+              accent: '#FDBA74',
+            },
+          ].map((m) => (
+            <div key={m.label} style={{ padding: '10px 12px', borderRadius: 11, background: '#13192C', border: '1px solid #242F4D' }}>
+              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 700 }}>{m.label}</div>
+              <div style={{ fontSize: 19, fontWeight: 900, color: m.accent, marginTop: 3 }}>{m.val}</div>
+              <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 2 }}>{m.sub}</div>
+            </div>
+          ))}
+        </div>
+
+        {diagSummary.records.length > 0 ? (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #242F4D', color: '#94A3B8', textAlign: 'left' }}>
+                  <th style={{ padding: '6px 8px' }}>Kind</th>
+                  <th style={{ padding: '6px 8px' }}>Cue / Actual</th>
+                  <th style={{ padding: '6px 8px' }}>Startup</th>
+                  <th style={{ padding: '6px 8px' }}>Scene Delay</th>
+                  <th style={{ padding: '6px 8px' }}>Resume</th>
+                  <th style={{ padding: '6px 8px' }}>Buffering</th>
+                  <th style={{ padding: '6px 8px' }}>State</th>
+                </tr>
+              </thead>
+              <tbody>
+                {diagSummary.records.slice(0, 12).map((r) => {
+                  const stateColor =
+                    r.finalState === 'RESUME' || r.finalState === 'COMPLETED'
+                      ? '#34D399'
+                      : r.finalState === 'FALLBACK'
+                        ? '#FBBF24'
+                        : '#94A3B8';
+                  return (
+                    <tr key={r.id} style={{ borderBottom: '1px solid #1A2238' }}>
+                      <td style={{ padding: '7px 8px', fontWeight: 800, textTransform: 'uppercase', color: '#E2E8F0' }}>
+                        {r.kind} ({r.playerMode})
+                      </td>
+                      <td style={{ padding: '7px 8px', color: '#CBD5E1' }}>
+                        {r.scheduledCueSec}s / {r.actualPlaybackSec}s
+                      </td>
+                      <td style={{ padding: '7px 8px', fontWeight: 800, color: r.startupLatencyMs !== null && r.startupLatencyMs <= 500 ? '#6EE7B7' : '#FDE68A' }}>
+                        {r.startupLatencyMs !== null ? `${r.startupLatencyMs} ms` : '—'}
+                      </td>
+                      <td style={{ padding: '7px 8px', color: '#CBD5E1' }}>
+                        {r.sceneDelayMs} ms
+                      </td>
+                      <td style={{ padding: '7px 8px', fontWeight: 800, color: r.resumeLatencyMs !== null && r.resumeLatencyMs <= 500 ? '#6EE7B7' : '#FDE68A' }}>
+                        {r.resumeLatencyMs !== null ? `${r.resumeLatencyMs} ms` : '—'}
+                      </td>
+                      <td style={{ padding: '7px 8px', color: '#94A3B8' }}>{r.bufferingMs} ms</td>
+                      <td style={{ padding: '7px 8px' }}>
+                        <span style={{ padding: '2px 8px', borderRadius: 999, background: 'rgba(15, 23, 42, 0.9)', border: `1px solid ${stateColor}`, color: stateColor, fontSize: 10.5, fontWeight: 800 }}>
+                          {r.finalState}{r.fallbackUsed ? ' · FB' : ''}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div style={{ fontSize: 12, color: '#64748B', padding: '6px 2px' }}>
+            No ad breaks recorded in this browser yet — play a movie in VL Tube to capture live startup, scene, and resume latency telemetry.
+          </div>
+        )}
+      </div>
     </section>
   );
 }

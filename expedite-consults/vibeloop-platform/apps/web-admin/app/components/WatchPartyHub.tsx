@@ -2,6 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VlViewMode } from './VibeLoopWorkspace';
+import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
+import {
+  attachYouTubeTelemetryListener,
+  computeSmartMidRollScheduleSec,
+  DEFAULT_SMART_AD_CONFIG,
+  evaluateMidRollCue,
+  loadSmartAdConfig,
+  recordSmartAdEvent,
+  selectDynamicAdPod,
+  type SmartAdConfig,
+} from '@/lib/smart-ad-engine';
+import { SmartAdEngineConsole } from './SmartAdEngineConsole';
+
+const VIBELOOP_SPHERA_TAG_AUDIO_URL =
+  'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
+const PARTY_AD_MIN_MS = 5000;
 
 const FALLBACK_CINEMA_POSTER =
   'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
@@ -128,9 +145,97 @@ export function WatchPartyHub({
   const [pickerSearch, setPickerSearch] = useState<string>('');
   const [showPartyChat, setShowPartyChat] = useState<boolean>(false);
 
+  // ── Watch Party Smart Ad Engine (10m Interval + Adaptive Short-Video Mid-Roll + Pre-Roll + Corner/Side Product Showcase) ──
+  const [smartAdCfg, setSmartAdCfg] = useState<SmartAdConfig>(DEFAULT_SMART_AD_CONFIG);
+  const [showPartyAdStudio, setShowPartyAdStudio] = useState<boolean>(false);
+  const [partyMainPaused, setPartyMainPaused] = useState<boolean>(false);
+  const [partyAdBreakActive, setPartyAdBreakActive] = useState<boolean>(false);
+  const [partyAdBreakKind, setPartyAdBreakKind] = useState<'preroll' | 'midroll'>('preroll');
+  const [partyAdPhase, setPartyAdPhase] = useState<'video' | 'outro_tag'>('video');
+  const [partyAdTotalMs, setPartyAdTotalMs] = useState<number>(15000);
+  const [partyAdRemainingMs, setPartyAdRemainingMs] = useState<number>(15000);
+  const [partyAdCurrentCommercial, setPartyAdCurrentCommercial] = useState<any | null>(null);
+  const [partyAdMuted, setPartyAdMuted] = useState<boolean>(false);
+  const [partyCornerStep, setPartyCornerStep] = useState<number>(0);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const partyYtIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const partyAdVideoRef = useRef<HTMLVideoElement | null>(null);
+  const partyAdTagAudioRef = useRef<HTMLAudioElement | null>(null);
+  const partyAdBreakActiveRef = useRef<boolean>(false);
+  const partyAdPhaseRef = useRef<'video' | 'outro_tag'>('video');
+  const partyAdPodQueueRef = useRef<any[]>([]);
+  const partyAdPodIndexRef = useRef<number>(0);
+  const partyPreRollPlayedIdRef = useRef<string>('');
+  const partyCompletedCuesRef = useRef<Set<number>>(new Set());
+  const partyLastPlaybackSecRef = useRef<number>(0);
+  const partyLastBreakEndedAtMsRef = useRef<number>(0);
+  const partyResumeTimeRef = useRef<number>(0);
+  const partyEmbedWatchSecRef = useRef<number>(0);
+  const partyEmbedRealDurRef = useRef<number>(0);
+  const partyEmbedPausedRef = useRef<boolean>(false);
+  const partyGlobalAdStepRef = useRef<number>(0);
+  const partyAutoMutedRef = useRef<boolean>(false);
   const seenBurstIdsRef = useRef<Set<string>>(new Set());
   const initializedStarterRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    partyAdBreakActiveRef.current = partyAdBreakActive;
+  }, [partyAdBreakActive]);
+
+  useEffect(() => {
+    partyAdPhaseRef.current = partyAdPhase;
+  }, [partyAdPhase]);
+
+  useEffect(() => {
+    setSmartAdCfg(loadSmartAdConfig());
+    const onCfg = (e: any) => {
+      if (e?.detail) setSmartAdCfg(e.detail);
+    };
+    window.addEventListener('vl:smart-ad-config-updated', onCfg);
+    return () => window.removeEventListener('vl:smart-ad-config-updated', onCfg);
+  }, []);
+
+  useEffect(() => {
+    const unlockPartyAudio = (ev: Event) => {
+      if (!partyAutoMutedRef.current) return;
+      const targetEl = ev?.target as HTMLElement | null;
+      if (targetEl?.closest?.('[data-vl-party-mute-toggle="true"]')) {
+        partyAutoMutedRef.current = false;
+        return;
+      }
+      partyAutoMutedRef.current = false;
+      setPartyAdMuted(false);
+      if (partyAdVideoRef.current && partyAdBreakActiveRef.current && partyAdPhaseRef.current === 'video') {
+        partyAdVideoRef.current.volume = 1;
+        partyAdVideoRef.current.muted = false;
+        if (partyAdVideoRef.current.paused) partyAdVideoRef.current.play().catch(() => {});
+      }
+      if (partyAdTagAudioRef.current && partyAdBreakActiveRef.current && partyAdPhaseRef.current === 'outro_tag') {
+        partyAdTagAudioRef.current.volume = 1;
+        partyAdTagAudioRef.current.muted = false;
+        if (partyAdTagAudioRef.current.paused) partyAdTagAudioRef.current.play().catch(() => {});
+      }
+      if (videoRef.current && !partyAdBreakActiveRef.current) {
+        videoRef.current.volume = 1;
+        videoRef.current.muted = false;
+      }
+    };
+    window.addEventListener('pointerdown', unlockPartyAudio, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockPartyAudio, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockPartyAudio, { capture: true } as any);
+      window.removeEventListener('keydown', unlockPartyAudio, { capture: true } as any);
+    };
+  }, []);
+
+  const sendPartyYtCommand = useCallback((func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute') => {
+    const win = partyYtIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+    } catch {}
+  }, []);
 
   const playableVideos = useMemo(
     () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
@@ -331,6 +436,391 @@ export function WatchPartyHub({
   const ytId = extractYtId(activeVideo?.videoUrl);
   const lp = activeVideo?.linkedProduct;
 
+  const isActiveMovieOrShow = useMemo(() => {
+    if (!activeVideo) return false;
+    return !/^(vid-omni-|vid-kling-prod-|vid-eats-w4-|vid-org-w5-|vid-bzr-|vid-new-arrival-)/.test(
+      String(activeVideo.id || '')
+    );
+  }, [activeVideo]);
+
+  const partyCommercialPool = useMemo(() => {
+    const fromVideos = playableVideos.filter((v) => {
+      const p = v?.linkedProduct;
+      if (!p || !p.title || !v.videoUrl) return false;
+      const id = String(v.id || '');
+      return (
+        id.startsWith('vid-kling-prod-') ||
+        id.startsWith('vid-org-w5-') ||
+        id.startsWith('vid-omni-w3-') ||
+        id.startsWith('vid-eats-w4-') ||
+        id.startsWith('vid-omni-prod-') ||
+        id.startsWith('vid-omni-w2-')
+      );
+    });
+    const builtIn = [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
+      id: wv.id,
+      videoUrl: wv.videoUrl,
+      coverUrl: wv.coverUrl,
+      duration: 10,
+      linkedProduct: {
+        id: wv.productId,
+        title: wv.title,
+        priceUsd: wv.priceUsd,
+        imageUrl: wv.productImageUrl || wv.coverUrl,
+        ctaText: 'Quick Buy',
+        brand: wv.brand || 'VibeLoop · Sphera Bazaar',
+        sku: String(wv.productId || wv.id).toUpperCase(),
+      },
+    }));
+    const map = new Map<string, any>();
+    for (const item of [...builtIn, ...fromVideos]) {
+      if (item?.id && item?.videoUrl && !map.has(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
+  }, [playableVideos]);
+
+  const activeCornerCommercial = useMemo(() => {
+    if (partyCommercialPool.length === 0) return null;
+    const curId = String(activeVideo?.id || '');
+    const midId = String(partyAdCurrentCommercial?.id || '');
+    const pool = partyCommercialPool.filter((c) => c.id !== curId && (!midId || c.id !== midId));
+    if (pool.length === 0) return partyCommercialPool[0] || null;
+    return pool[partyCornerStep % pool.length] || pool[0];
+  }, [partyCommercialPool, activeVideo?.id, partyAdCurrentCommercial?.id, partyCornerStep]);
+
+  const activeCornerProduct = activeCornerCommercial?.linkedProduct || null;
+  const activePartyAdProduct = (partyAdCurrentCommercial || activeCornerCommercial)?.linkedProduct || null;
+
+  const openPartyProduct = useCallback(
+    (prod: any) => {
+      if (!prod) return;
+      if (prod.brand === 'BAZAAR EAT') {
+        onSelectView('bazaar_eat');
+        return;
+      }
+      onOpenProductInMarket?.(prod);
+    },
+    [onSelectView, onOpenProductInMarket]
+  );
+
+  // Rotate corner/side product showcase every 12s while watching
+  useEffect(() => {
+    if (partyAdBreakActive || partyCommercialPool.length < 2) return;
+    const t = window.setInterval(() => {
+      setPartyCornerStep((s) => s + 1);
+    }, 12000);
+    return () => window.clearInterval(t);
+  }, [partyAdBreakActive, partyCommercialPool.length, activeVideo?.id]);
+
+  const finishPartyAdBreak = useCallback(() => {
+    if (partyAdVideoRef.current) {
+      try {
+        partyAdVideoRef.current.pause();
+      } catch {}
+    }
+    if (partyAdTagAudioRef.current) {
+      try {
+        partyAdTagAudioRef.current.pause();
+        partyAdTagAudioRef.current.currentTime = 0;
+      } catch {}
+    }
+    recordSmartAdEvent('complete', {
+      kind: partyAdBreakKind,
+      durationSec: Math.round(partyAdTotalMs / 1000),
+      cfg: smartAdCfg,
+    });
+    partyAdPodQueueRef.current = [];
+    partyAdPodIndexRef.current = 0;
+    partyLastBreakEndedAtMsRef.current = Date.now();
+    setPartyAdPhase('video');
+    setPartyAdBreakActive(false);
+    setPartyAdRemainingMs(15000);
+    setPartyMainPaused(false);
+
+    const mainEl = videoRef.current;
+    if (mainEl) {
+      mainEl.muted = partyAdMuted;
+      mainEl.volume = 1;
+      if (partyResumeTimeRef.current > 0 && Math.abs(mainEl.currentTime - partyResumeTimeRef.current) > 0.4) {
+        try {
+          mainEl.currentTime = partyResumeTimeRef.current;
+        } catch {}
+      }
+      mainEl.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          partyAutoMutedRef.current = true;
+          mainEl.muted = true;
+          setPartyAdMuted(true);
+          mainEl.play().catch(() => {});
+        }
+      });
+    }
+    sendPartyYtCommand(partyAdMuted ? 'mute' : 'unMute');
+    sendPartyYtCommand('playVideo');
+    window.setTimeout(() => {
+      sendPartyYtCommand(partyAdMuted ? 'mute' : 'unMute');
+      sendPartyYtCommand('playVideo');
+    }, 280);
+  }, [partyAdBreakKind, partyAdTotalMs, smartAdCfg, partyAdMuted, sendPartyYtCommand]);
+
+  const beginPartyAdOutroTag = useCallback(() => {
+    const nextIdx = partyAdPodIndexRef.current + 1;
+    if (nextIdx < partyAdPodQueueRef.current.length) {
+      const nextSpot = partyAdPodQueueRef.current[nextIdx];
+      partyAdPodIndexRef.current = nextIdx;
+      const nextMs = Math.max(PARTY_AD_MIN_MS, Math.round(Number(nextSpot.duration || 12) * 1000));
+      recordSmartAdEvent('impression', { kind: partyAdBreakKind, cfg: smartAdCfg });
+      setPartyAdCurrentCommercial(nextSpot);
+      setPartyAdTotalMs(nextMs + 4800);
+      setPartyAdRemainingMs(nextMs + 4800);
+      setPartyAdPhase('video');
+      return;
+    }
+    setPartyAdPhase('outro_tag');
+    setPartyAdTotalMs(4800);
+    setPartyAdRemainingMs(4800);
+  }, [partyAdBreakKind, smartAdCfg]);
+
+  const triggerPartyAdBreak = useCallback(
+    (kind: 'preroll' | 'midroll') => {
+      if (!activeVideo || partyCommercialPool.length === 0) return;
+      if (smartAdCfg.subscriptionPlan === 'premium') return;
+      const pod = selectDynamicAdPod({
+        pool: partyCommercialPool,
+        currentMovie: activeVideo,
+        kind,
+        cfg: smartAdCfg,
+        seedOffset: partyGlobalAdStepRef.current++,
+      });
+      if (pod.length === 0) return;
+
+      const firstAd = pod[0];
+      const firstMs = Math.max(10000, Math.round(Number(firstAd.duration || 12) * 1000));
+      partyAdPodQueueRef.current = pod;
+      partyAdPodIndexRef.current = 0;
+      recordSmartAdEvent('impression', { kind, cfg: smartAdCfg });
+
+      const mainEl = videoRef.current;
+      if (mainEl) {
+        partyResumeTimeRef.current = kind === 'preroll' ? 0 : mainEl.currentTime;
+        mainEl.pause();
+      } else {
+        partyResumeTimeRef.current = 0;
+      }
+      sendPartyYtCommand('pauseVideo');
+
+      setPartyCornerStep((s) => s + 1);
+      setPartyMainPaused(false);
+      setPartyAdBreakKind(kind);
+      setPartyAdCurrentCommercial(firstAd);
+      setPartyAdPhase('video');
+      setPartyAdTotalMs(firstMs + 4800);
+      setPartyAdRemainingMs(firstMs + 4800);
+      setPartyAdBreakActive(true);
+    },
+    [activeVideo, partyCommercialPool, smartAdCfg, sendPartyYtCommand]
+  );
+
+  // Reset ad schedule and run Pre-Roll (0:00) whenever active Watch Party video changes
+  useEffect(() => {
+    setPartyAdBreakActive(false);
+    setPartyAdPhase('video');
+    setPartyMainPaused(false);
+    partyAdPodQueueRef.current = [];
+    partyAdPodIndexRef.current = 0;
+    partyCompletedCuesRef.current = new Set();
+    partyLastPlaybackSecRef.current = 0;
+    partyLastBreakEndedAtMsRef.current = 0;
+    partyResumeTimeRef.current = 0;
+    partyEmbedWatchSecRef.current = 0;
+    partyEmbedRealDurRef.current = 0;
+    partyEmbedPausedRef.current = false;
+
+    if (!activeVideo?.id) return;
+    if (
+      isActiveMovieOrShow &&
+      smartAdCfg.preRollEnabled &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      partyCommercialPool.length > 0 &&
+      partyPreRollPlayedIdRef.current !== activeVideo.id
+    ) {
+      partyPreRollPlayedIdRef.current = activeVideo.id;
+      triggerPartyAdBreak('preroll');
+    }
+  }, [
+    activeVideo?.id,
+    isActiveMovieOrShow,
+    smartAdCfg.preRollEnabled,
+    smartAdCfg.subscriptionPlan,
+    partyCommercialPool.length,
+    triggerPartyAdBreak,
+  ]);
+
+  // Keep YouTube iframe paused continuously while a Watch Party ad break is active
+  useEffect(() => {
+    if (!partyAdBreakActive || !ytId) return;
+    sendPartyYtCommand('pauseVideo');
+    const holdTimer = window.setInterval(() => {
+      sendPartyYtCommand('pauseVideo');
+    }, 350);
+    return () => window.clearInterval(holdTimer);
+  }, [partyAdBreakActive, ytId, sendPartyYtCommand]);
+
+  // Subscribe to real YouTube IFrame telemetry (`infoDelivery`) in Watch Party so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  useEffect(() => {
+    if (!activeVideo?.id || !ytId) return;
+    return attachYouTubeTelemetryListener(
+      () => partyYtIframeRef.current,
+      (info) => {
+        if (typeof info.duration === 'number' && info.duration > 1) {
+          partyEmbedRealDurRef.current = info.duration;
+        }
+        if (typeof info.playerState === 'number') {
+          partyEmbedPausedRef.current = info.playerState === 2 || info.playerState === 0;
+        }
+        if (typeof info.currentTime === 'number' && !partyAdBreakActiveRef.current) {
+          partyEmbedWatchSecRef.current = info.currentTime;
+        }
+      }
+    );
+  }, [activeVideo?.id, ytId]);
+
+  // 10-Minute Interval + Smart-Adaptive Mid-Roll Scheduler for YouTube Streams in Watch Party
+  useEffect(() => {
+    if (!activeVideo || !ytId || !isActiveMovieOrShow) return;
+    if (smartAdCfg.subscriptionPlan === 'premium' || smartAdCfg.maxBreakSeconds <= 0) return;
+
+    const embedTick = window.setInterval(() => {
+      if (partyAdBreakActiveRef.current || partyEmbedPausedRef.current) return;
+      const prevSec = partyEmbedWatchSecRef.current;
+      partyEmbedWatchSecRef.current += 1;
+      const curSec = partyEmbedWatchSecRef.current;
+      partyLastPlaybackSecRef.current = curSec;
+      const durSec =
+        partyEmbedRealDurRef.current > 15
+          ? partyEmbedRealDurRef.current
+          : Math.max(120, Number(activeVideo?.duration || 900));
+      const schedule = computeSmartMidRollScheduleSec(durSec, smartAdCfg);
+      const decision = evaluateMidRollCue({
+        currentTimeSec: curSec,
+        durationSec: durSec,
+        scheduleSec: schedule,
+        completedCues: partyCompletedCuesRef.current,
+        preloadLeadSec: smartAdCfg.preloadLeadSeconds || 30,
+        lastPlaybackSec: prevSec,
+        msSinceLastBreak:
+          partyLastBreakEndedAtMsRef.current > 0
+            ? Date.now() - partyLastBreakEndedAtMsRef.current
+            : Number.MAX_SAFE_INTEGER,
+        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 180,
+      });
+      for (const sk of decision.skippedCues) {
+        partyCompletedCuesRef.current.add(sk);
+      }
+      if (decision.action === 'trigger' && decision.cueSec !== null) {
+        partyCompletedCuesRef.current.add(decision.cueSec);
+        triggerPartyAdBreak('midroll');
+      }
+    }, 1000);
+    return () => window.clearInterval(embedTick);
+  }, [activeVideo, ytId, isActiveMovieOrShow, smartAdCfg, triggerPartyAdBreak]);
+
+  // Drive active Watch Party <video> commercial pod + spoken "VibeLoop & Sphera Bazaar" voiceover tag
+  useEffect(() => {
+    if (!partyAdBreakActive) return;
+
+    if (partyAdPhase === 'outro_tag') {
+      const tagAudio = partyAdTagAudioRef.current;
+      if (tagAudio) {
+        tagAudio.currentTime = 0;
+        tagAudio.volume = 1;
+        tagAudio.muted = partyAdMuted;
+        tagAudio.play().catch((err: any) => {
+          if (err?.name === 'NotAllowedError') {
+            partyAutoMutedRef.current = true;
+            tagAudio.muted = true;
+            setPartyAdMuted(true);
+            tagAudio.play().catch(() => {});
+          }
+        });
+      }
+      const tagTimer = window.setInterval(() => {
+        const aNow = partyAdTagAudioRef.current;
+        if (aNow && Number.isFinite(aNow.duration) && aNow.duration > 0.5) {
+          const fullMs = Math.round(aNow.duration * 1000);
+          const curMs = Math.round(aNow.currentTime * 1000);
+          setPartyAdTotalMs(fullMs);
+          setPartyAdRemainingMs(Math.max(0, fullMs - curMs));
+          if (aNow.ended) {
+            window.clearInterval(tagTimer);
+            finishPartyAdBreak();
+          }
+          return;
+        }
+        setPartyAdRemainingMs((prev) => {
+          const next = prev - 100;
+          if (next <= 0) {
+            window.clearInterval(tagTimer);
+            finishPartyAdBreak();
+            return 0;
+          }
+          return next;
+        });
+      }, 100);
+      return () => window.clearInterval(tagTimer);
+    }
+
+    const adEl = partyAdVideoRef.current;
+    if (adEl) {
+      adEl.currentTime = 0;
+      adEl.volume = 1;
+      adEl.muted = partyAdMuted;
+      adEl.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          partyAutoMutedRef.current = true;
+          adEl.muted = true;
+          setPartyAdMuted(true);
+          adEl.play().catch(() => {});
+        }
+      });
+    }
+    const timer = window.setInterval(() => {
+      const elNow = partyAdVideoRef.current;
+      if (elNow && Number.isFinite(elNow.duration) && elNow.duration > 0.5) {
+        const fullVideoMs = Math.max(PARTY_AD_MIN_MS, Math.round(elNow.duration * 1000));
+        const curMs = Math.round(elNow.currentTime * 1000);
+        setPartyAdTotalMs(fullVideoMs + 4800);
+        setPartyAdRemainingMs(Math.max(4800, fullVideoMs - curMs + 4800));
+        if (elNow.ended) {
+          window.clearInterval(timer);
+          beginPartyAdOutroTag();
+        }
+        return;
+      }
+      setPartyAdRemainingMs((prev) => {
+        const next = prev - 100;
+        if (next <= 4800) {
+          window.clearInterval(timer);
+          beginPartyAdOutroTag();
+          return 4800;
+        }
+        return next;
+      });
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [partyAdBreakActive, partyAdPhase, partyAdMuted, partyAdCurrentCommercial?.id, beginPartyAdOutroTag, finishPartyAdBreak]);
+
+  const willRunPartyPreRoll = Boolean(
+    activeVideo?.id &&
+      isActiveMovieOrShow &&
+      smartAdCfg.preRollEnabled &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      partyCommercialPool.length > 0 &&
+      partyPreRollPlayedIdRef.current !== activeVideo.id
+  );
+
   return (
     <div
       style={{
@@ -416,6 +906,22 @@ export function WatchPartyHub({
           >
             + Start Private Room
           </button>
+          <button
+            type="button"
+            onClick={() => setShowPartyAdStudio((s) => !s)}
+            style={{
+              padding: '9px 13px',
+              borderRadius: 10,
+              border: '1px solid rgba(251, 191, 36, 0.5)',
+              background: showPartyAdStudio ? 'rgba(245, 158, 11, 0.28)' : 'rgba(245, 158, 11, 0.14)',
+              color: '#FDE68A',
+              fontSize: 12,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            📺 Ad Engine ({smartAdCfg.subscriptionPlan === 'premium' ? 'Ad-Free' : `${smartAdCfg.intervalMinutes}m`})
+          </button>
           <div style={{ display: 'flex', gap: 4 }}>
             <input
               value={joinInput}
@@ -464,6 +970,8 @@ export function WatchPartyHub({
         </div>
       </div>
 
+      {showPartyAdStudio && <SmartAdEngineConsole compact onNotify={onNotify} />}
+
       {/* Featured Community Rooms (Switching Rooms Immediately Loads Its Curated Stream & Playlist!) */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
         {FEATURED_PARTY_ROOMS.map((rm) => {
@@ -494,16 +1002,103 @@ export function WatchPartyHub({
         })}
       </div>
 
-      {/* Cinema-Wide Synced Stage (Party Chat opens at the bottom only when 💬 Party Chat is clicked!) */}
+      {/* Cinema-Wide Synced Stage + Eye-Level 3-Product Side Advert Rail beside YouTube Streams */}
+      <div
+        className="vl-tube-theater-grid"
+        style={{
+          display: 'grid',
+          gridTemplateColumns:
+            ytId && smartAdCfg.subscriptionPlan !== 'premium' && partyCommercialPool.length > 0
+              ? 'minmax(0, 1fr) 320px'
+              : 'minmax(0, 1fr)',
+          gap: 16,
+          alignItems: 'start',
+        }}
+      >
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
           gap: 12,
+          minWidth: 0,
         }}
       >
         {/* Synced Cinema-Wide Video Stage */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* Dedicated Top VibeLoop & Bazaar Shoppable Header Bar above YouTube Embeds (Zero Overlap with Controls!) */}
+          {ytId && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
+            <div
+              style={{
+                padding: '6px 14px',
+                borderRadius: 12,
+                background: 'linear-gradient(90deg, #0D1324, #141C34)',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  recordSmartAdEvent('click', { cfg: smartAdCfg });
+                  openPartyProduct(activeCornerProduct);
+                }}
+                style={{
+                  padding: '4px 12px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(52, 211, 153, 0.65)',
+                  background: 'rgba(6, 78, 59, 0.55)',
+                  color: '#FFFFFF',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  maxWidth: '100%',
+                }}
+              >
+                <span style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', flexShrink: 0 }}>
+                  🛍️ VIBELOOP · BAZAAR
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {activeCornerProduct.title}
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 900, color: '#FDE047', flexShrink: 0 }}>
+                  ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                </span>
+              </button>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 6,
+                    background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
+                    color: '#FFF',
+                    fontSize: 12,
+                    fontWeight: 900,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  V
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 900, color: '#FFFFFF' }}>VibeLoop</span>
+              </div>
+            </div>
+          )}
+
           <div
             style={{
               position: 'relative',
@@ -520,11 +1115,18 @@ export function WatchPartyHub({
               (ytId ? (
                 <iframe
                   key={`wp-yt-${ytId}`}
-                  src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0`}
+                  ref={partyYtIframeRef}
+                  src={`https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1`}
                   title="Watch Party Stream"
                   allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                   allowFullScreen
-                  style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    border: 'none',
+                    display: 'block',
+                    visibility: partyAdBreakActive ? 'hidden' : 'visible',
+                  }}
                 />
               ) : (
                 <>
@@ -533,10 +1135,58 @@ export function WatchPartyHub({
                     ref={videoRef}
                     src={activeVideo.videoUrl}
                     controls
-                    autoPlay
+                    autoPlay={!willRunPartyPreRoll && !partyAdBreakActive}
                     playsInline
+                    onPlay={() => setPartyMainPaused(false)}
+                    onPause={(e) => {
+                      if (!partyAdBreakActive && !e.currentTarget.ended && e.currentTarget.currentTime > 1.5) {
+                        setPartyMainPaused(true);
+                        if (smartAdCfg.pauseAdsEnabled && smartAdCfg.subscriptionPlan !== 'premium') {
+                          recordSmartAdEvent('impression', { kind: 'pause', cfg: smartAdCfg });
+                        }
+                      }
+                    }}
+                    onTimeUpdate={(e) => {
+                      if (partyAdBreakActive || !isActiveMovieOrShow) return;
+                      if (smartAdCfg.subscriptionPlan === 'premium' || smartAdCfg.maxBreakSeconds <= 0) return;
+                      const el = e.currentTarget;
+                      const prevSec = partyLastPlaybackSecRef.current;
+                      const curSec = el.currentTime || 0;
+                      partyLastPlaybackSecRef.current = curSec;
+                      const durSec =
+                        Number.isFinite(el.duration) && el.duration > 30
+                          ? el.duration
+                          : Number(activeVideo?.duration || 120);
+                      const schedule = computeSmartMidRollScheduleSec(durSec, smartAdCfg);
+                      const decision = evaluateMidRollCue({
+                        currentTimeSec: curSec,
+                        durationSec: durSec,
+                        scheduleSec: schedule,
+                        completedCues: partyCompletedCuesRef.current,
+                        preloadLeadSec: smartAdCfg.preloadLeadSeconds || 30,
+                        lastPlaybackSec: prevSec,
+                        msSinceLastBreak:
+                          partyLastBreakEndedAtMsRef.current > 0
+                            ? Date.now() - partyLastBreakEndedAtMsRef.current
+                            : Number.MAX_SAFE_INTEGER,
+                        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 180,
+                      });
+                      for (const sk of decision.skippedCues) {
+                        partyCompletedCuesRef.current.add(sk);
+                      }
+                      if (decision.action === 'trigger' && decision.cueSec !== null) {
+                        partyCompletedCuesRef.current.add(decision.cueSec);
+                        triggerPartyAdBreak('midroll');
+                      }
+                    }}
                     onEnded={handleEndedAutoAdvance}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                      display: 'block',
+                      visibility: partyAdBreakActive ? 'hidden' : 'visible',
+                    }}
                   />
                   <div
                     data-vl-watchparty-logo="true"
@@ -576,6 +1226,440 @@ export function WatchPartyHub({
                   </div>
                 </>
               ))}
+
+            {/* Non-Intrusive Pause Ad Banner on Native MP4 Streams */}
+            {!ytId &&
+              !partyAdBreakActive &&
+              partyMainPaused &&
+              smartAdCfg.pauseAdsEnabled &&
+              smartAdCfg.subscriptionPlan !== 'premium' &&
+              activeCornerProduct && (
+                <div
+                  onClick={() => {
+                    recordSmartAdEvent('click', { cfg: smartAdCfg });
+                    openPartyProduct(activeCornerProduct);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    left: 16,
+                    bottom: 58,
+                    zIndex: 20,
+                    maxWidth: 420,
+                    padding: '10px 14px',
+                    borderRadius: 14,
+                    background: 'rgba(8, 12, 24, 0.94)',
+                    border: '1.5px solid rgba(52, 211, 153, 0.72)',
+                    boxShadow: '0 14px 36px rgba(0, 0, 0, 0.8)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {activeCornerProduct.imageUrl && (
+                    <img
+                      src={activeCornerProduct.imageUrl}
+                      alt={activeCornerProduct.title}
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 10,
+                        objectFit: 'contain',
+                        background: '#FFFFFF',
+                        padding: 2,
+                        border: '1.5px solid #34D399',
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 10, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.05em' }}>
+                      ⏸ PAUSED · VIBELOOP &amp; BAZAAR DEAL
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 900,
+                        color: '#FFFFFF',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {activeCornerProduct.title}
+                    </div>
+                    <div style={{ fontSize: 11.5, fontWeight: 900, color: '#FDE047', marginTop: 2 }}>
+                      ⚡ Shop Deal · ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            {/* Crystal-Clear HD Inside-Corner Product Showcase Card on Native MP4 Streams */}
+            {!ytId &&
+              !partyAdBreakActive &&
+              smartAdCfg.subscriptionPlan !== 'premium' &&
+              activeCornerCommercial &&
+              activeCornerProduct && (
+                <div
+                  onClick={() => {
+                    recordSmartAdEvent('click', { cfg: smartAdCfg });
+                    openPartyProduct(activeCornerProduct);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    top: 46,
+                    right: 14,
+                    width: 264,
+                    zIndex: 18,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    background: '#0A0F1E',
+                    border: '2px solid rgba(52, 211, 153, 0.82)',
+                    boxShadow: '0 14px 36px rgba(0, 0, 0, 0.86)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: '5px 9px',
+                      background: 'linear-gradient(90deg, #065F46, #047857)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                    }}
+                  >
+                    <span style={{ color: '#ECFDF5', fontSize: 9.5, fontWeight: 900, letterSpacing: '0.04em' }}>
+                      {activeCornerProduct.brand === 'BAZAAR EAT' ? '🍽️ BAZAAR EAT' : '🛍️ VIBELOOP & BAZAAR'}
+                    </span>
+                    <span
+                      style={{
+                        padding: '1px 7px',
+                        borderRadius: 999,
+                        background: '#090D16',
+                        border: '1.5px solid #FACC15',
+                        color: '#FEF08A',
+                        fontSize: 11.5,
+                        fontWeight: 900,
+                      }}
+                    >
+                      ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}
+                    </span>
+                  </div>
+                  <div style={{ position: 'relative', width: '100%', height: 112, background: '#050814' }}>
+                    <video
+                      key={activeCornerCommercial.id}
+                      src={activeCornerCommercial.videoUrl}
+                      poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                    {activeCornerProduct.imageUrl && (
+                      <img
+                        src={activeCornerProduct.imageUrl}
+                        alt={activeCornerProduct.title}
+                        style={{
+                          position: 'absolute',
+                          left: 8,
+                          bottom: 8,
+                          width: 48,
+                          height: 48,
+                          borderRadius: 10,
+                          objectFit: 'contain',
+                          background: '#FFFFFF',
+                          padding: 2,
+                          border: '2px solid #34D399',
+                          boxShadow: '0 6px 16px rgba(0,0,0,0.75)',
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div style={{ padding: '7px 10px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <div
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 900,
+                        color: '#FFFFFF',
+                        lineHeight: 1.25,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {activeCornerProduct.title}
+                    </div>
+                    <div
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: 7,
+                        background: 'linear-gradient(135deg, #34D399, #10B981)',
+                        color: '#022C22',
+                        fontSize: 11,
+                        fontWeight: 900,
+                        textAlign: 'center',
+                      }}
+                    >
+                      ⚡ Tap to Shop · ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            {/* Full-Stage Pause -> VibeLoop Product Commercial + Voiceover Tag -> Resume Overlay */}
+            {partyAdBreakActive && partyAdCurrentCommercial && activePartyAdProduct && (
+              <div
+                data-vl-watchparty-ad-break="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 28,
+                  background: '#050811',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <audio ref={partyAdTagAudioRef} src={VIBELOOP_SPHERA_TAG_AUDIO_URL} preload="auto" />
+
+                {partyAdPhase === 'video' ? (
+                  <video
+                    key={`wp-ad-${partyAdCurrentCommercial.id}-${partyAdPodIndexRef.current}`}
+                    ref={partyAdVideoRef}
+                    src={partyAdCurrentCommercial.videoUrl}
+                    poster={partyAdCurrentCommercial.coverUrl || activePartyAdProduct.imageUrl || undefined}
+                    autoPlay
+                    muted={partyAdMuted}
+                    playsInline
+                    onEnded={beginPartyAdOutroTag}
+                    onError={beginPartyAdOutroTag}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                      background: '#000',
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background:
+                        'radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.28), rgba(8, 12, 24, 0.98) 68%)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 12,
+                      padding: 20,
+                      textAlign: 'center',
+                    }}
+                  >
+                    {activePartyAdProduct.imageUrl && (
+                      <img
+                        src={activePartyAdProduct.imageUrl}
+                        alt={activePartyAdProduct.title}
+                        style={{
+                          width: 96,
+                          height: 96,
+                          borderRadius: 18,
+                          objectFit: 'contain',
+                          background: '#FFFFFF',
+                          padding: 6,
+                          border: '2.5px solid #34D399',
+                          boxShadow: '0 14px 36px rgba(0,0,0,0.75)',
+                        }}
+                      />
+                    )}
+                    <div style={{ fontSize: 12, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.08em' }}>
+                      🛍️ VIBELOOP &amp; SPHERA BAZAAR OFFICIAL SHOWCASE
+                    </div>
+                    <div style={{ fontSize: 22, fontWeight: 900, color: '#FFFFFF', maxWidth: 580 }}>
+                      {activePartyAdProduct.title}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        recordSmartAdEvent('click', { cfg: smartAdCfg });
+                        openPartyProduct(activePartyAdProduct);
+                      }}
+                      style={{
+                        padding: '10px 22px',
+                        borderRadius: 999,
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #34D399, #10B981)',
+                        color: '#022C22',
+                        fontSize: 14,
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ⚡ Shop on VibeLoop &amp; Sphera Bazaar · ${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)} →
+                    </button>
+                  </div>
+                )}
+
+                {/* Top Sponsor Countdown & Sound Toggle Bar */}
+                <div
+                  style={{
+                    position: 'relative',
+                    zIndex: 4,
+                    padding: '10px 14px',
+                    background: 'linear-gradient(180deg, rgba(5, 8, 17, 0.88), transparent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span
+                    style={{
+                      padding: '4px 11px',
+                      borderRadius: 999,
+                      background: 'rgba(6, 78, 59, 0.92)',
+                      border: '1px solid #34D399',
+                      color: '#ECFDF5',
+                      fontSize: 11,
+                      fontWeight: 900,
+                    }}
+                  >
+                    📺 {partyAdBreakKind === 'preroll' ? 'PRE-ROLL SPONSOR' : '10M MID-ROLL BREAK'} ·{' '}
+                    {partyAdPodQueueRef.current.length > 1
+                      ? `AD ${partyAdPodIndexRef.current + 1} OF ${partyAdPodQueueRef.current.length} · `
+                      : ''}
+                    RESUMING STREAM IN {Math.max(1, Math.ceil(partyAdRemainingMs / 1000))}S
+                  </span>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button
+                      type="button"
+                      data-vl-party-mute-toggle="true"
+                      onClick={() => {
+                        const nextMuted = !partyAdMuted;
+                        setPartyAdMuted(nextMuted);
+                        if (partyAdVideoRef.current) partyAdVideoRef.current.muted = nextMuted;
+                        if (partyAdTagAudioRef.current) partyAdTagAudioRef.current.muted = nextMuted;
+                      }}
+                      style={{
+                        padding: '5px 11px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(255,255,255,0.3)',
+                        background: 'rgba(15, 23, 42, 0.86)',
+                        color: '#FFFFFF',
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {partyAdMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
+                    </button>
+                    {smartAdCfg.allowSkipSelectedAds && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          recordSmartAdEvent('skip', { cfg: smartAdCfg });
+                          finishPartyAdBreak();
+                        }}
+                        style={{
+                          padding: '5px 11px',
+                          borderRadius: 999,
+                          border: '1px solid #38BDF8',
+                          background: 'rgba(15, 23, 42, 0.9)',
+                          color: '#7DD3FC',
+                          fontSize: 11.5,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Skip Ad ⏭
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Shoppable CTA Bar during Commercial */}
+                <div
+                  style={{
+                    position: 'relative',
+                    zIndex: 4,
+                    padding: '10px 14px',
+                    background: 'linear-gradient(0deg, rgba(5, 8, 17, 0.95), rgba(5, 8, 17, 0.55), transparent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    {activePartyAdProduct.imageUrl && (
+                      <img
+                        src={activePartyAdProduct.imageUrl}
+                        alt={activePartyAdProduct.title}
+                        style={{
+                          width: 46,
+                          height: 46,
+                          borderRadius: 10,
+                          objectFit: 'contain',
+                          background: '#FFFFFF',
+                          padding: 2,
+                          border: '2px solid #34D399',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7' }}>
+                        🛍️ VIBELOOP &amp; SPHERA BAZAAR · FEATURED PRODUCT
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 900,
+                          color: '#FFFFFF',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {activePartyAdProduct.title} ·{' '}
+                        <span style={{ color: '#FDE047' }}>
+                          ${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      recordSmartAdEvent('click', { cfg: smartAdCfg });
+                      openPartyProduct(activePartyAdProduct);
+                    }}
+                    style={{
+                      padding: '9px 16px',
+                      borderRadius: 999,
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #34D399, #10B981)',
+                      color: '#022C22',
+                      fontSize: 12.5,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⚡ Get on VibeLoop &amp; Sphera Bazaar →
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Floating Live Emoji Bursts */}
             <div
@@ -798,6 +1882,175 @@ export function WatchPartyHub({
           </div>
         </div>
         )}
+      </div>
+
+      {/* Eye-Level Right-Side Expanded 3-Product Live Video Advert Rail beside YouTube Streams in Watch Party */}
+      {ytId &&
+        smartAdCfg.subscriptionPlan !== 'premium' &&
+        partyCommercialPool.length > 0 &&
+        (() => {
+          const sideAds: any[] = [];
+          const seenP = new Set<string>();
+          for (let k = 0; k < partyCommercialPool.length && sideAds.length < 3; k++) {
+            const cand = partyCommercialPool[(partyCornerStep + k) % partyCommercialPool.length];
+            const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
+            if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
+              seenP.add(pKey);
+              sideAds.push(cand);
+            }
+          }
+          if (sideAds.length === 0) return null;
+          return (
+            <aside
+              className="vl-yt-side-ad-rail"
+              data-vl-watchparty-yt-side-rail="true"
+              style={{
+                width: 320,
+                position: 'sticky',
+                top: 76,
+                padding: 12,
+                borderRadius: 18,
+                background: '#0C1222',
+                border: '1.5px solid rgba(52, 211, 153, 0.68)',
+                boxShadow: '0 18px 44px rgba(0, 0, 0, 0.72)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                boxSizing: 'border-box',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <span style={{ fontSize: 11.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                  🛍️ VIBELOOP &amp; BAZAAR DEALS
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPartyCornerStep((s) => s + 3)}
+                  style={{
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    border: '1px solid rgba(52, 211, 153, 0.55)',
+                    background: 'rgba(16, 185, 129, 0.16)',
+                    color: '#ECFDF5',
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🔄 Next 3
+                </button>
+              </div>
+              {sideAds.map((adItem, sIdx) => {
+                const p = adItem.linkedProduct;
+                const priceLabel = `$${Number(p.priceUsd || 29.99).toFixed(2)}`;
+                return (
+                  <div
+                    key={`${adItem.id}-${sIdx}`}
+                    onClick={() => {
+                      recordSmartAdEvent('click', { cfg: smartAdCfg });
+                      openPartyProduct(p);
+                    }}
+                    style={{
+                      borderRadius: 13,
+                      overflow: 'hidden',
+                      background: '#080D1A',
+                      border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '4px 9px',
+                        background: 'linear-gradient(90deg, #065F46, #047857)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                      }}
+                    >
+                      <span style={{ color: '#ECFDF5', fontSize: 9.5, fontWeight: 900, letterSpacing: '0.04em' }}>
+                        {p.brand === 'BAZAAR EAT' ? '🍽️ BAZAAR EAT' : '⚡ PARTY DEAL'}
+                      </span>
+                      <span
+                        style={{
+                          padding: '1px 7px',
+                          borderRadius: 999,
+                          background: '#090D16',
+                          border: '1.5px solid #FACC15',
+                          color: '#FEF08A',
+                          fontSize: 11.5,
+                          fontWeight: 900,
+                        }}
+                      >
+                        {priceLabel}
+                      </span>
+                    </div>
+                    <div style={{ position: 'relative', width: '100%', height: 102, background: '#050814' }}>
+                      <video
+                        src={adItem.videoUrl}
+                        poster={adItem.coverUrl || p.imageUrl || undefined}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                      {p.imageUrl && (
+                        <img
+                          src={p.imageUrl}
+                          alt={p.title}
+                          style={{
+                            position: 'absolute',
+                            left: 7,
+                            bottom: 7,
+                            width: 46,
+                            height: 46,
+                            borderRadius: 9,
+                            objectFit: 'contain',
+                            background: '#FFFFFF',
+                            padding: 2,
+                            border: '2px solid #34D399',
+                            boxShadow: '0 6px 16px rgba(0,0,0,0.7)',
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div style={{ padding: '7px 10px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 900,
+                          color: '#FFFFFF',
+                          lineHeight: 1.25,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {p.title}
+                      </div>
+                      <div
+                        style={{
+                          padding: '5px 8px',
+                          borderRadius: 7,
+                          background: 'linear-gradient(135deg, #34D399, #10B981)',
+                          color: '#022C22',
+                          fontSize: 11,
+                          fontWeight: 900,
+                          textAlign: 'center',
+                        }}
+                      >
+                        ⚡ Shop Together · {priceLabel} →
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </aside>
+          );
+        })()}
       </div>
 
       {/* Room Video Picker: Filtered to Match Active Room Theme (or Toggle All Library) */}
