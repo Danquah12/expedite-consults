@@ -841,10 +841,7 @@ export default function VibeLoopWebFeedPage() {
         id.startsWith('vid-bzr-')
       );
     });
-    if (flagship.length > 0) return flagship;
-    const anyShoppable = videos.filter((v) => Boolean((v as any)?.linkedProduct?.title && v.videoUrl)).slice(0, 30);
-    if (anyShoppable.length > 0) return anyShoppable;
-    return [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
+    const builtInCommercials = [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
       id: wv.id,
       videoUrl: wv.videoUrl,
       coverUrl: wv.coverUrl,
@@ -859,6 +856,14 @@ export default function VibeLoopWebFeedPage() {
         sku: String(wv.productId || wv.id).toUpperCase(),
       },
     }));
+    const anyShoppable = videos.filter((v) => Boolean((v as any)?.linkedProduct?.title && v.videoUrl)).slice(0, 30);
+    const mergedMap = new Map<string, any>();
+    for (const item of [...flagship, ...builtInCommercials, ...anyShoppable]) {
+      if (item?.id && item?.videoUrl && !mergedMap.has(item.id)) {
+        mergedMap.set(item.id, item);
+      }
+    }
+    return Array.from(mergedMap.values());
   }, [videos]);
 
   useEffect(() => {
@@ -1028,19 +1033,34 @@ export default function VibeLoopWebFeedPage() {
     const bg = ambientVideoRef.current;
     const vo = feedVoiceoverRef.current;
     if (el) {
+      el.muted = isMuted;
+      el.volume =
+        current?.originalVolume != null && Number(current.originalVolume) > 0
+          ? Math.min(1, Number(current.originalVolume))
+          : 1;
       if (tvAdResumeTimeRef.current >= 0 && Math.abs(el.currentTime - tvAdResumeTimeRef.current) > 0.4) {
         try { el.currentTime = tvAdResumeTimeRef.current; } catch {}
       }
       if (isPlaying) {
-        el.play().catch(() => {});
+        el.play().catch((err: any) => {
+          if (err?.name === 'NotAllowedError') {
+            autoMutedByBrowserRef.current = true;
+            el.muted = true;
+            setIsMuted(true);
+            el.play().catch(() => {});
+          }
+        });
         bg?.play().catch(() => {});
-        if (vo && current?.voiceoverUrl) vo.play().catch(() => {});
+        if (vo && current?.voiceoverUrl) {
+          vo.muted = isMuted;
+          vo.play().catch(() => {});
+        }
       }
     }
     if (isPlaying) {
       sendYtCommand('playVideo');
     }
-  }, [isPlaying, current?.voiceoverUrl, sendYtCommand, tvAdBreakKind, tvAdTotalMs, smartAdCfg]);
+  }, [isPlaying, isMuted, current?.originalVolume, current?.voiceoverUrl, sendYtCommand, tvAdBreakKind, tvAdTotalMs, smartAdCfg]);
 
   const beginTvAdOutroTag = useCallback(() => {
     // If the ad pod has more commercials remaining (up to maxAdsPerBreak <= 3, within 90s max break), play the next full commercial in the pod first!
@@ -1140,7 +1160,17 @@ export default function VibeLoopWebFeedPage() {
     tvAdResumeTimeRef.current = 0;
   }, [current?.id]);
 
-  // Pre-Roll Advertising: Play a 15–30s full product advert BEFORE the movie starts (0:00)
+  const willRunPreRollForCurrent = Boolean(
+    current?.id &&
+      vlView === 'for_you' &&
+      isCurrentMovieOrShow &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      smartAdCfg.preRollEnabled &&
+      tvPreRollPlayedIdRef.current !== current.id &&
+      pipCommercialPool.length > 0
+  );
+
+  // Pre-Roll Advertising: Play a 15–30s full product advert BEFORE the movie starts (0:00) without starting/aborting movie audio
   useEffect(() => {
     if (!current?.id || vlView !== 'for_you' || !isPlaying) return;
     if (!isCurrentMovieOrShow) return;
@@ -1149,10 +1179,7 @@ export default function VibeLoopWebFeedPage() {
     if (pipCommercialPool.length === 0) return;
 
     tvPreRollPlayedIdRef.current = current.id;
-    const t = window.setTimeout(() => {
-      triggerSmartAdBreak('preroll');
-    }, 120);
-    return () => window.clearTimeout(t);
+    triggerSmartAdBreak('preroll');
   }, [
     current?.id,
     vlView,
@@ -1269,11 +1296,16 @@ export default function VibeLoopWebFeedPage() {
     if (tvAdPhase === 'outro_tag') {
       const tagAudio = tvAdTagAudioRef.current;
       if (tagAudio) {
+        tagAudio.volume = 1;
         tagAudio.muted = isMuted;
         if (isPlaying && !drawerOpen && vlView === 'for_you') {
-          tagAudio.play().catch(() => {
-            tagAudio.muted = true;
-            tagAudio.play().catch(() => {});
+          tagAudio.play().catch((err: any) => {
+            if (err?.name === 'NotAllowedError') {
+              autoMutedByBrowserRef.current = true;
+              tagAudio.muted = true;
+              setIsMuted(true);
+              tagAudio.play().catch(() => {});
+            }
           });
         } else {
           tagAudio.pause();
@@ -1308,11 +1340,16 @@ export default function VibeLoopWebFeedPage() {
 
     const adEl = tvAdVideoRef.current;
     if (adEl) {
+      adEl.volume = 1;
       adEl.muted = isMuted;
       if (isPlaying && !drawerOpen && vlView === 'for_you') {
-        adEl.play().catch(() => {
-          adEl.muted = true;
-          adEl.play().catch(() => {});
+        adEl.play().catch((err: any) => {
+          if (err?.name === 'NotAllowedError') {
+            autoMutedByBrowserRef.current = true;
+            adEl.muted = true;
+            setIsMuted(true);
+            adEl.play().catch(() => {});
+          }
         });
       } else {
         adEl.pause();
@@ -2128,7 +2165,7 @@ export default function VibeLoopWebFeedPage() {
     setReplyTarget(null);
     setShowTakeawaysDrawer(false);
     setShowMoreSheet(false);
-    setVideoFit('cover');
+    setVideoFit('contain');
     setIsNaturalLandscape(false);
     setClipElapsedSec(0);
     setIsPlaying(true);
@@ -2156,7 +2193,11 @@ export default function VibeLoopWebFeedPage() {
       vUrl.includes('/vibeloop-bazaar-v') ||
       vUrl.includes('/vibeloop-kling-products/') ||
       vUrl.includes('/vibeloop-omni-') ||
+      vUrl.includes('/vibeloop-organic-v1/') ||
+      vUrl.includes('/vibeloop-2020s-mp4/') ||
       vUrl.includes('/vibeloop-open-movies') ||
+      vUrl.includes('archive.org/') ||
+      vUrl.includes('nasa.gov/') ||
       vUrl.includes('/media/new-arrival-') ||
       vUrl.includes('media.w3.org/')
     ) {
@@ -2299,25 +2340,43 @@ export default function VibeLoopWebFeedPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Auto-unmute seamlessly on first user gesture if browser autoplay policy forced initial mute
+  // Auto-unmute seamlessly on first user gesture if browser autoplay policy forced initial mute (unlocks BOTH adverts & movies!)
   useEffect(() => {
-    const unlockAudio = () => {
+    const unlockAudio = (ev: Event) => {
       if (!autoMutedByBrowserRef.current) return;
+      const targetEl = ev?.target as HTMLElement | null;
+      if (targetEl?.closest?.('[data-vl-mute-toggle="true"]')) {
+        autoMutedByBrowserRef.current = false;
+        return;
+      }
       autoMutedByBrowserRef.current = false;
       setIsMuted(false);
+      const adEl = tvAdVideoRef.current;
+      const tagEl = tvAdTagAudioRef.current;
       const el = feedVideoRef.current;
-      if (el) {
-        el.muted = false;
-        if (el.paused) el.play().catch(() => {});
-      }
       const vo = feedVoiceoverRef.current;
+      if (adEl) {
+        adEl.volume = 1;
+        adEl.muted = false;
+        if (adEl.paused && adEl.offsetParent !== null) adEl.play().catch(() => {});
+      }
+      if (tagEl) {
+        tagEl.volume = 1;
+        tagEl.muted = false;
+        if (tagEl.paused) tagEl.play().catch(() => {});
+      }
+      if (el) {
+        el.volume = 1;
+        el.muted = false;
+        if (!adEl && !tagEl && el.paused) el.play().catch(() => {});
+      }
       if (vo) vo.muted = false;
     };
-    window.addEventListener('pointerdown', unlockAudio, { passive: true });
-    window.addEventListener('keydown', unlockAudio, { passive: true });
+    window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
     return () => {
-      window.removeEventListener('pointerdown', unlockAudio);
-      window.removeEventListener('keydown', unlockAudio);
+      window.removeEventListener('pointerdown', unlockAudio, { capture: true } as any);
+      window.removeEventListener('keydown', unlockAudio, { capture: true } as any);
     };
   }, []);
 
@@ -2330,20 +2389,26 @@ export default function VibeLoopWebFeedPage() {
     const baseClipRate = Number(current.effectsConfig?.playbackRate || 1);
     const effectiveRate = Math.min(3, Math.max(0.25, baseClipRate * viewerSpeed));
     el.muted = isMuted;
-    el.volume = Math.min(1, Math.max(0, Number(current.originalVolume ?? 1)));
+    el.volume =
+      current.originalVolume != null && Number(current.originalVolume) > 0
+        ? Math.min(1, Number(current.originalVolume))
+        : 1;
     el.playbackRate = effectiveRate;
     if (vo) {
       vo.muted = isMuted;
       vo.volume = Math.min(1, Math.max(0, Number(current.voiceoverVolume ?? 1)));
       vo.playbackRate = Math.min(3, Math.max(0.25, viewerSpeed));
     }
-    if (isPlaying && !tvAdBreakActive) {
-      el.play().catch(() => {
-        autoMutedByBrowserRef.current = true;
-        el.muted = true;
-        if (vo) vo.muted = true;
-        setIsMuted(true);
-        el.play().catch(() => {});
+    if (isPlaying && !tvAdBreakActive && !willRunPreRollForCurrent) {
+      el.play().catch((err: any) => {
+        // ONLY fall back to muted playback if browser autoplay policy blocked unmuted start (NotAllowedError), NEVER on AbortError!
+        if (err?.name === 'NotAllowedError') {
+          autoMutedByBrowserRef.current = true;
+          el.muted = true;
+          if (vo) vo.muted = true;
+          setIsMuted(true);
+          el.play().catch(() => {});
+        }
       });
       bg?.play().catch(() => {});
       if (vo && current.voiceoverUrl) {
@@ -2365,6 +2430,7 @@ export default function VibeLoopWebFeedPage() {
     current?.effectsConfig?.playbackRate,
     isPlaying,
     tvAdBreakActive,
+    willRunPreRollForCurrent,
     isMuted,
     videoFit,
     viewerSpeed,
@@ -6829,23 +6895,37 @@ export default function VibeLoopWebFeedPage() {
               </button>
 
               <button
+                data-vl-mute-toggle="true"
                 onClick={() => {
                   autoMutedByBrowserRef.current = false;
-                  setIsMuted((m) => !m);
+                  const nextMute = !isMuted;
+                  setIsMuted(nextMute);
+                  if (feedVideoRef.current) {
+                    feedVideoRef.current.volume = 1;
+                    feedVideoRef.current.muted = nextMute;
+                  }
+                  if (tvAdVideoRef.current) {
+                    tvAdVideoRef.current.volume = 1;
+                    tvAdVideoRef.current.muted = nextMute;
+                  }
+                  if (tvAdTagAudioRef.current) {
+                    tvAdTagAudioRef.current.volume = 1;
+                    tvAdTagAudioRef.current.muted = nextMute;
+                  }
                 }}
                 style={{
                   padding: '4px 10px',
                   borderRadius: 999,
-                  border: '1px solid #34394C',
-                  background: '#282D40',
-                  color: '#FAFAFA',
+                  border: isMuted ? '1px solid rgba(251, 191, 36, 0.8)' : '1px solid #34394C',
+                  background: isMuted ? 'rgba(245, 158, 11, 0.22)' : '#282D40',
+                  color: isMuted ? '#FDE68A' : '#FAFAFA',
                   fontSize: 11,
-                  fontWeight: 700,
+                  fontWeight: 800,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}
               >
-                {isMuted ? '🔇 Muted' : '🔊 Sound On'}
+                {isMuted ? '🔇 Tap to Unmute' : '🔊 Sound On'}
               </button>
 
               {current && (
@@ -7082,7 +7162,7 @@ export default function VibeLoopWebFeedPage() {
                   preload="auto"
                   playsInline
                   loop={!autoAdvanceNext}
-                  autoPlay
+                  autoPlay={!tvAdBreakActive && !willRunPreRollForCurrent}
                   muted={isMuted}
                   onClick={togglePlayPause}
                   onWaiting={scheduleVideoBuffering}
@@ -7900,25 +7980,37 @@ export default function VibeLoopWebFeedPage() {
                           )}
                           <button
                             type="button"
+                            data-vl-mute-toggle="true"
                             onClick={(e) => {
                               e.stopPropagation();
+                              autoMutedByBrowserRef.current = false;
                               const nextMute = !isMuted;
                               setIsMuted(nextMute);
-                              if (tvAdVideoRef.current) tvAdVideoRef.current.muted = nextMute;
-                              if (tvAdTagAudioRef.current) tvAdTagAudioRef.current.muted = nextMute;
+                              if (feedVideoRef.current) {
+                                feedVideoRef.current.volume = 1;
+                                feedVideoRef.current.muted = nextMute;
+                              }
+                              if (tvAdVideoRef.current) {
+                                tvAdVideoRef.current.volume = 1;
+                                tvAdVideoRef.current.muted = nextMute;
+                              }
+                              if (tvAdTagAudioRef.current) {
+                                tvAdTagAudioRef.current.volume = 1;
+                                tvAdTagAudioRef.current.muted = nextMute;
+                              }
                             }}
                             style={{
-                              padding: '6px 10px',
+                              padding: '6px 12px',
                               borderRadius: 999,
-                              border: '1px solid rgba(255,255,255,0.28)',
-                              background: 'rgba(10, 14, 26, 0.82)',
-                              color: '#F8FAFC',
+                              border: isMuted ? '1.5px solid #FBBF24' : '1px solid rgba(255,255,255,0.28)',
+                              background: isMuted ? '#F59E0B' : 'rgba(10, 14, 26, 0.82)',
+                              color: isMuted ? '#090D16' : '#F8FAFC',
                               fontSize: 11.5,
-                              fontWeight: 800,
+                              fontWeight: 900,
                               cursor: 'pointer',
                             }}
                           >
-                            {isMuted ? '🔇 Unmute' : '🔊 Sound On'}
+                            {isMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
                           </button>
                         </div>
                       </div>

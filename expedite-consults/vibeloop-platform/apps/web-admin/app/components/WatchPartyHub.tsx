@@ -49,6 +49,7 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
 
   if (roomCode === 'CINEMA-NIGHT') {
     return (
+      id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
       id.startsWith('vid-2020s-') ||
       id.startsWith('vid-movie-') ||

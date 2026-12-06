@@ -25,8 +25,9 @@ const LIKES_KEY = 'vl_tube_likes_v1';
 
 const TUBE_CATEGORIES = [
   { id: 'all', label: 'All' },
-  { id: 'organic', label: '🌿 Organic Market' },
+  { id: 'new_2026', label: '🔥 2026 & New Cinema' },
   { id: 'movies', label: '🎬 Movies & Series' },
+  { id: 'organic', label: '🌿 Organic Market' },
   { id: 'shoppable', label: '🛍️ Product Commercials' },
   { id: 'music', label: '🎧 Music & Beats' },
   { id: 'food', label: '🍽️ Food & Restaurants' },
@@ -72,6 +73,14 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
   if (cat === 'all') return true;
   if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
   const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''} ${v.linkedProduct?.brand || ''}`.toLowerCase();
+  if (cat === 'new_2026') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-allwalks-') ||
+      id.startsWith('vid-native2020s-') ||
+      /2026|2025|#2026cinema|#2020smovies/.test(text)
+    );
+  }
   if (cat === 'movies') {
     return (
       text.includes('#movies') ||
@@ -126,7 +135,7 @@ export function VibeLoopTubeHub({
   const [autoplayNext, setAutoplayNext] = useState<boolean>(true);
   const [theaterWide, setTheaterWide] = useState<boolean>(false);
   const [descExpanded, setDescExpanded] = useState<boolean>(false);
-  const [visibleLimit, setVisibleLimit] = useState<number>(48);
+  const [visibleLimit, setVisibleLimit] = useState<number>(120);
   const [watchLaterIds, setWatchLaterIds] = useState<string[]>([]);
   const [subscribedCreators, setSubscribedCreators] = useState<Record<string, boolean>>({});
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
@@ -171,6 +180,42 @@ export function VibeLoopTubeHub({
   const tubeWatchSecRef = useRef<number>(0);
   const tubeBreakCountRef = useRef<number>(0);
   const tubeGlobalAdStepRef = useRef<number>(0);
+  const tubeAutoMutedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const unlockTubeAudio = (ev: Event) => {
+      if (!tubeAutoMutedRef.current) return;
+      const targetEl = ev?.target as HTMLElement | null;
+      if (targetEl?.closest?.('[data-vl-tube-mute-toggle="true"]')) {
+        tubeAutoMutedRef.current = false;
+        return;
+      }
+      tubeAutoMutedRef.current = false;
+      setTubeAdMuted(false);
+      if (tubeAdVideoRef.current) {
+        tubeAdVideoRef.current.volume = 1;
+        tubeAdVideoRef.current.muted = false;
+        if (tubeAdVideoRef.current.paused && tubeAdVideoRef.current.offsetParent !== null) {
+          tubeAdVideoRef.current.play().catch(() => {});
+        }
+      }
+      if (tubeAdTagAudioRef.current) {
+        tubeAdTagAudioRef.current.volume = 1;
+        tubeAdTagAudioRef.current.muted = false;
+        if (tubeAdTagAudioRef.current.paused) tubeAdTagAudioRef.current.play().catch(() => {});
+      }
+      if (tubeMainVideoRef.current) {
+        tubeMainVideoRef.current.volume = 1;
+        tubeMainVideoRef.current.muted = false;
+      }
+    };
+    window.addEventListener('pointerdown', unlockTubeAudio, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockTubeAudio, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockTubeAudio, { capture: true } as any);
+      window.removeEventListener('keydown', unlockTubeAudio, { capture: true } as any);
+    };
+  }, []);
 
   useEffect(() => {
     setSmartAdCfg(loadSmartAdConfig());
@@ -415,8 +460,7 @@ export function VibeLoopTubeHub({
         id.startsWith('vid-bzr-')
       );
     });
-    if (fromVideos.length > 0) return fromVideos;
-    return [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
+    const builtIn = [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
       id: wv.id,
       videoUrl: wv.videoUrl,
       coverUrl: wv.coverUrl,
@@ -431,6 +475,13 @@ export function VibeLoopTubeHub({
         sku: String(wv.productId || wv.id).toUpperCase(),
       },
     }));
+    const map = new Map<string, any>();
+    for (const item of [...fromVideos, ...builtIn]) {
+      if (item?.id && item?.videoUrl && !map.has(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
   }, [playableVideos]);
 
   const activeCornerCommercial = useMemo(() => {
@@ -484,13 +535,22 @@ export function VibeLoopTubeHub({
 
     const vEl = tubeMainVideoRef.current;
     if (vEl) {
+      vEl.volume = 1;
+      vEl.muted = tubeAdMuted;
       if (tubeResumeTimeRef.current >= 0 && Math.abs(vEl.currentTime - tubeResumeTimeRef.current) > 0.4) {
         try { vEl.currentTime = tubeResumeTimeRef.current; } catch {}
       }
-      vEl.play().catch(() => {});
+      vEl.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          tubeAutoMutedRef.current = true;
+          vEl.muted = true;
+          setTubeAdMuted(true);
+          vEl.play().catch(() => {});
+        }
+      });
     }
     sendTubeYtCommand('playVideo');
-  }, [tubePendingNextVideoId, sendTubeYtCommand, tubeAdBreakKind, tubeAdTotalMs, smartAdCfg]);
+  }, [tubePendingNextVideoId, tubeAdMuted, sendTubeYtCommand, tubeAdBreakKind, tubeAdTotalMs, smartAdCfg]);
 
   const beginTubeAdOutroTag = useCallback(() => {
     const nextIdx = tubeAdPodIndexRef.current + 1;
@@ -575,7 +635,18 @@ export function VibeLoopTubeHub({
     setTubeAdPhase('video');
   }, [activeVideo?.id]);
 
-  // Pre-Roll Advertising on VL Tube: Play 15–30s sponsor ad BEFORE the movie starts (0:00)
+  const willRunTubePreRoll = Boolean(
+    activeVideo?.id &&
+      hubMode === 'watch' &&
+      !activePodcast &&
+      isActiveMovieOrShow &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      smartAdCfg.preRollEnabled &&
+      tubePreRollPlayedIdRef.current !== activeVideo.id &&
+      tubeCommercialPool.length > 0
+  );
+
+  // Pre-Roll Advertising on VL Tube: Play 15–30s sponsor ad BEFORE the movie starts (0:00) without aborting movie audio
   useEffect(() => {
     if (!activeVideo?.id || hubMode !== 'watch' || Boolean(activePodcast)) return;
     if (!isActiveMovieOrShow) return;
@@ -584,10 +655,7 @@ export function VibeLoopTubeHub({
     if (tubeCommercialPool.length === 0) return;
 
     tubePreRollPlayedIdRef.current = activeVideo.id;
-    const t = window.setTimeout(() => {
-      triggerTubeAdBreak('preroll', null);
-    }, 120);
-    return () => window.clearTimeout(t);
+    triggerTubeAdBreak('preroll', null);
   }, [
     activeVideo?.id,
     hubMode,
@@ -642,10 +710,15 @@ export function VibeLoopTubeHub({
     if (tubeAdPhase === 'outro_tag') {
       const aEl = tubeAdTagAudioRef.current;
       if (aEl) {
+        aEl.volume = 1;
         aEl.muted = tubeAdMuted;
-        aEl.play().catch(() => {
-          aEl.muted = true;
-          aEl.play().catch(() => {});
+        aEl.play().catch((err: any) => {
+          if (err?.name === 'NotAllowedError') {
+            tubeAutoMutedRef.current = true;
+            aEl.muted = true;
+            setTubeAdMuted(true);
+            aEl.play().catch(() => {});
+          }
         });
       }
       const tagTimer = window.setInterval(() => {
@@ -676,10 +749,15 @@ export function VibeLoopTubeHub({
 
     const adVid = tubeAdVideoRef.current;
     if (adVid) {
+      adVid.volume = 1;
       adVid.muted = tubeAdMuted;
-      adVid.play().catch(() => {
-        adVid.muted = true;
-        adVid.play().catch(() => {});
+      adVid.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          tubeAutoMutedRef.current = true;
+          adVid.muted = true;
+          setTubeAdMuted(true);
+          adVid.play().catch(() => {});
+        }
       });
     }
     const vidTimer = window.setInterval(() => {
@@ -1304,7 +1382,7 @@ export function VibeLoopTubeHub({
                         src={activeVideo.videoUrl}
                         poster={getCardThumb(activeVideo) || undefined}
                         controls={!tubeAdBreakActive}
-                        autoPlay
+                        autoPlay={!tubeAdBreakActive && !willRunTubePreRoll}
                         playsInline
                         onPause={() => {
                           if (!tubeAdBreakActive) setTubeMainPaused(true);
@@ -1665,25 +1743,37 @@ export function VibeLoopTubeHub({
 
                           <button
                             type="button"
+                            data-vl-tube-mute-toggle="true"
                             onClick={(e) => {
                               e.stopPropagation();
+                              tubeAutoMutedRef.current = false;
                               const nextMute = !tubeAdMuted;
                               setTubeAdMuted(nextMute);
-                              if (tubeAdVideoRef.current) tubeAdVideoRef.current.muted = nextMute;
-                              if (tubeAdTagAudioRef.current) tubeAdTagAudioRef.current.muted = nextMute;
+                              if (tubeMainVideoRef.current) {
+                                tubeMainVideoRef.current.volume = 1;
+                                tubeMainVideoRef.current.muted = nextMute;
+                              }
+                              if (tubeAdVideoRef.current) {
+                                tubeAdVideoRef.current.volume = 1;
+                                tubeAdVideoRef.current.muted = nextMute;
+                              }
+                              if (tubeAdTagAudioRef.current) {
+                                tubeAdTagAudioRef.current.volume = 1;
+                                tubeAdTagAudioRef.current.muted = nextMute;
+                              }
                             }}
                             style={{
-                              padding: '6px 10px',
+                              padding: '6px 12px',
                               borderRadius: 999,
-                              border: '1px solid rgba(255,255,255,0.28)',
-                              background: 'rgba(10, 14, 26, 0.82)',
-                              color: '#F8FAFC',
+                              border: tubeAdMuted ? '1.5px solid #FBBF24' : '1px solid rgba(255,255,255,0.28)',
+                              background: tubeAdMuted ? '#F59E0B' : 'rgba(10, 14, 26, 0.82)',
+                              color: tubeAdMuted ? '#090D16' : '#F8FAFC',
                               fontSize: 11.5,
-                              fontWeight: 800,
+                              fontWeight: 900,
                               cursor: 'pointer',
                             }}
                           >
-                            {tubeAdMuted ? '🔇 Unmute' : '🔊 Sound On'}
+                            {tubeAdMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
                           </button>
                         </div>
 

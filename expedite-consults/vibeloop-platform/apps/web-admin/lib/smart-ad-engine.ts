@@ -431,11 +431,20 @@ export function selectDynamicAdPod(params: {
     let score = ((idx * 17 + seedOffset * 13) % 29) * 0.1;
     if (!recentSet.has(ad.id)) score += 50; // Strong boost for fresh unseen adverts
     const adText = `${ad.caption || ''} ${ad.linkedProduct?.title || ''} ${ad.linkedProduct?.brand || ''}`.toLowerCase();
-    if (/food|cook|chef|street|eat|comedy|family/.test(movieText) && /eat|organic|honey|chai|kitchen|food/.test(adText)) {
-      score += 14;
+    if (/food|cook|chef|street|eat|coffee|comedy|family|animation/.test(movieText) && /eat|organic|honey|chai|kitchen|food|pasta|chips|juice|flour|masienda|cornucopia/.test(adText)) {
+      score += 16;
     }
-    if (/scifi|tech|cyber|space|ai|robot|action/.test(movieText) && /wireless|charger|headset|pro|bundle|tech|keypad/.test(adText)) {
-      score += 14;
+    if (/scifi|tech|cyber|space|2026|ai|robot|superhero/.test(movieText) && /wireless|charger|sharge|headset|pro|bundle|tech|keyboard|gmmk/.test(adText)) {
+      score += 16;
+    }
+    if (/action|martial|kungfu|spy|thriller|cars|western|adventure/.test(movieText) && /porsche|travel|mous|adidas|pullover|bottle|sharge|wireless/.test(adText)) {
+      score += 15;
+    }
+    if (/music|concert|jazz|musical|dance/.test(movieText) && /skullcandy|session|slyr|headset|wireless|audio/.test(adText)) {
+      score += 18;
+    }
+    if (/romance|drama|mystery|horror|classic/.test(movieText) && /silk|pillowcase|brooklinen|ceramic|garland|chai|luxury/.test(adText)) {
+      score += 15;
     }
     if (String(ad.id || '').startsWith('vid-org-w5-') || String(ad.id || '').startsWith('vid-omni-w3-')) {
       score += 8;

@@ -126,19 +126,29 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-native2020s-'))
       .sort();
+    const allWalks100Ids = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-allwalks-'))
+      .sort();
     const headlinerEntertainmentIds = Array.from(
       new Set([
-        // Lead right out of the gate with 100% Pure Native MP4 Modern 2020–2026 Cinema on VibeLoop CDN (Zero YouTube Watermark!)
-        'vid-cinema-09',      // CHARGE (2022 Cyberpunk Sci-Fi Action Blockbuster)
+        // Lead right out of the gate with 100% Pure Native MP4 2025–2026 & Multi-Genre Cinema (Zero YouTube Watermarks!)
+        'vid-cinema-09',      // CHARGE (2022 Cyberpunk Sci-Fi Action Blockbuster on VibeLoop CDN)
+        'vid-allwalks-004',   // Artemis II: For All Humanity (2026 Pure HD Special)
+        'vid-allwalks-003',   // Charade — Cary Grant & Audrey Hepburn Technicolor Spy Heist Thriller
         'vid-native2020s-17', // SPRITE FRIGHT — Full 10:30 Uncut Director's Cut (2021)
+        'vid-allwalks-002',   // Royal Wedding — Fred Astaire Musical & Romance Feature
         'vid-movie-04',       // Wing It! (2023 Animated Comedy Short Film)
+        'vid-allwalks-005',   // His Girl Friday — Fast-Paced Romantic Comedy Feature
         'vid-native2020s-16', // PET PROJECTS (2023 Sci-Fi Space Adventure)
+        ...allWalks100Ids.slice(0, 45),
         'vid-native2020s-06', // X-59 Quiet Supersonic Aircraft (2025 NASA 4K)
         'vid-native2020s-07', // Europa Clipper Launch to Ocean Moon (2024 NASA 4K)
         'vid-native2020s-13', // Nancy Grace Roman Cosmic Telescope Trailer (2026)
         'vid-native2020s-01', // Mars Outback & Life Search Cinema Feature (2024)
         'vid-native2020s-09', // Psyche Metal Asteroid Mission (2023)
         'vid-native2020s-18', // Artemis SLS Megarocket Hot-Fire Test in 4K (2021)
+        ...allWalks100Ids.slice(45),
         ...native2020sIds,
         'vid-cinema-16',      // Artemis I Moon Rocket Night Launch (2022 NASA Close-Up)
         'vid-cinema-12',      // Coffee Run (2020 High-Speed Animated Film)
@@ -370,7 +380,7 @@ export async function GET(req: NextRequest) {
 
   if (cursorParam !== null || limitParam !== null) {
     const cursor = Math.max(0, parseInt(cursorParam || '0', 10) || 0);
-    const limit = Math.min(50, Math.max(1, parseInt(limitParam || '10', 10) || 10));
+    const limit = Math.min(600, Math.max(1, parseInt(limitParam || '10', 10) || 10));
     const items = allItems.slice(cursor, cursor + limit);
     const nextCursor = cursor + limit < allItems.length ? cursor + limit : null;
     return NextResponse.json(
