@@ -300,6 +300,22 @@ cases.push(
 }
 ` }],
     expect: [{ cwe: "CWE-89", cross: true }],
+  },
+  {
+    name: "java cross-method HTML encoding blocks XSS while keeping CWE-501 session taint",
+    files: [{ path: "Tests/HtmlScopeTest.java", content: `public class HtmlScopeTest extends HttpServlet {
+    private String wrap(String p) {
+        return org.springframework.web.util.HtmlUtils.htmlEscape(p);
+    }
+    public void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String p = request.getParameter("item");
+        String bar = wrap(p);
+        response.getWriter().println(bar);
+        request.getSession().putValue("item", bar);
+    }
+}
+` }],
+    expect: [{ cwe: "CWE-501", cross: true }],
   }
 );
 let failed = 0;

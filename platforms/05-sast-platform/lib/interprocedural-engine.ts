@@ -103,7 +103,7 @@ const SOURCE_PATTERNS: Record<EngineLanguage, RegExp[]> = {
   java: [
     /\b(?:request|req|httpRequest|servletRequest)\.(?:getParameter|getParameterValues|getParameterNames|getParameterMap|getHeader|getHeaderNames|getHeaders|getQueryString|getInputStream|getReader|getCookies|getPathInfo|getRequestURI|getRequestURL|getParts|getPart)\s*\(/,
     /\b(?:HttpServletRequest\s+\w+)\b.*\.get(?:Parameter|Header|Cookies|QueryString)/,
-    /\b(?:SeparateClassRequest|ServletHelper|\w*scr\w*)\.(?:getTheParameter|getTheValue|getTheCookie|getTheHeader)\s*\(/i,
+    /\b(?:SeparateClassRequest|ServletHelper|\w*scr\w*)\.(?:getTheParameter|getTheCookie|getTheHeader)\s*\(/i,
   ],
   csharp: [
     /\bRequest\.(?:Query|Form|Headers|Cookies|Body|RouteValues|QueryString|Params)\b/,
@@ -133,14 +133,14 @@ interface SinkDef {
 }
 
 const SINKS: SinkDef[] = [
-  { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|query|queryForObject|queryForList|queryForMap|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar|Query|QueryRow|QueryContext|QueryRowContext|Exec|ExecContext|Raw|Where)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
+  { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|batchUpdate|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar|Query|QueryRow|QueryContext|QueryRowContext|Exec|ExecContext|Raw|Where)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
   { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder|command)$|(?:^|\.)(?:Process\.Start|exec\.Command|exec\.CommandContext)$/, args: [0, 1, 2] },
   { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string|Fprintf|Fprint|Fprintln)$|(?:^|\.)(?:Response\.Write|template\.HTML|template\.JS|template\.URL)$/, args: [0, 1, 2] },
   { cwe: "CWE-502", name: "Native deserialization", callee: /(?:^|\.)(?:loads?|unserialize|readObject|unsafe_load|Unmarshal|Decode)$|(?:^|\.)(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|formatter|bf|binaryFormatter)\.Deserialize$/i },
   { cwe: "CWE-611", name: "XML external entity parsing", callee: /(?:^|\.)(?:parse|fromstring|XML)$|(?:^|\.)XmlReader\.Create$/ },
   { cwe: "CWE-90", name: "LDAP directory query", callee: /(?:^|\.)(?:search|search_s)$/, args: [0, 1, 2] },
   { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode)$|(?:^|\.)(?:xPath|xpath|xp|xPathExpression)\.compile$/i, args: [0, 1] },
-  { cwe: "CWE-501", name: "Session trust boundary", callee: /(?:^|\.)setAttribute$/, args: [0, 1] },
+  { cwe: "CWE-501", name: "Session trust boundary", callee: /(?:^|\.)(?:setAttribute|putValue)$/, args: [0, 1] },
   { cwe: "CWE-918", name: "Outbound HTTP request", callee: /(?:^|\.)(?:get|post|put|delete|head|request|urlopen|fetch|openConnection|openStream|GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|DeleteAsync|DownloadString|DownloadStringAsync|DownloadData|DownloadFile|Get|Post|Head|NewRequest|NewRequestWithContext|Do)$|(?:^|\.)(?:WebRequest|HttpWebRequest)\.Create$/, args: [0, 1] },
   { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect)$/, args: [0, 1, 2] },
   { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|newInputStream|newOutputStream|readAllBytes|readAllLines|readString|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|File|Paths\.get|Path\.of|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
@@ -168,6 +168,7 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-79:Fprintln": /^fmt\.Fprintln$/,
   "CWE-79:HTML": /^template\.HTML$/,
   "CWE-501:setAttribute": /(?:^|\.)(?:session|getSession\(\)|httpSession)\.setAttribute$/i,
+  "CWE-501:putValue": /(?:^|\.)(?:session|getSession\(\)|httpSession)\.putValue$/i,
   "CWE-502:load": /(?:^|\.)(?:pickle|cPickle|marshal|yaml|dill|jsonpickle)\.load$/,
   "CWE-502:loads": /(?:^|\.)(?:pickle|cPickle|marshal|dill|jsonpickle)\.loads$/,
   "CWE-502:Unmarshal": /(?:^|\.)yaml\.Unmarshal$/,
@@ -217,7 +218,30 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
 };
 
 const SANITIZER_CALLEES =
-  /^(?:int|float|bool|len|str\.isdigit|shlex\.quote|shlex\.join|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP|.*(?:htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|encodeForLDAP|encodeForDN|encodeForXPath|encodeForSQL|encodeForOS|escapeHtml4?|escapeHtml|forHtml|forHtmlAttribute))$/;
+  /^(?:int|float|bool|len|str\.isdigit|shlex\.quote|shlex\.join|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP|.*(?:encodeForLDAP|encodeForDN|encodeForXPath|encodeForSQL|encodeForOS))$/;
+
+/** HTML / JavaScript output encoders: neutralize XSS (CWE-79) only, never SQL, session, path or LDAP sinks. */
+const HTML_OUTPUT_ENCODER =
+  /^(?:htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|escapeHtml4?|escapeHtml|escapeEcmaScript|escapeJavaScript|forHtml|forHtmlAttribute|forHtmlContent|forJavaScript)$/;
+
+/** Maps a call found in a string-reduced expression back to its raw (literal-preserving) argument texts. */
+function rawArgsForCall(raw: string, reduced: string, call: ParsedCall): string[] {
+  if (raw.length !== reduced.length) return call.args;
+  const closeIdx = call.end - 1;
+  if (reduced[closeIdx] !== ")") return call.args;
+  let depth = 0;
+  for (let i = closeIdx; i >= call.start; i--) {
+    const ch = reduced[i];
+    if (ch === ")") depth++;
+    else if (ch === "(") {
+      depth--;
+      if (depth === 0) {
+        return splitTopLevel(raw.slice(i + 1, closeIdx));
+      }
+    }
+  }
+  return call.args;
+}
 
 const GUARD_NAME = /(?:valid|allow|whitelist|safe|sanitiz|authoriz|permit|check|verify|is_private|isprivate|ipaddress|startswith|startsWith|resolve|owner|tenant)/i;
 
@@ -452,9 +476,16 @@ function logicalStatements(
       if ("([{".includes(ch)) depth++;
       else if (")]}".includes(ch)) depth--;
     }
-    // Python/Java/JS: braces for blocks end the logical statement at the opener, so only paren/bracket matter.
+    // Python/Java/JS: keep wrapped assignments, trailing binary operators, and fluent `.method()` chains together.
+    const trimBuf = buf.trim();
+    const nextRaw = i + 1 < lines.length ? stripComment(lines[i + 1], lang).trim() : "";
+    const endsStatementPunct = trimBuf.endsWith(";") || trimBuf.endsWith("{") || trimBuf.endsWith("}") || trimBuf.endsWith(":");
+    const trailingCont =
+      !endsStatementPunct &&
+      /(?:(?<![=!<>+\-*/%&|^:])=|:=|[+\-*/%&|^]=|\+\s*$|\*(?!\/)|\band\b|\bor\b|&&|\|\||,|\?|\.(?!\.)|\bnew)$/.test(trimBuf);
+    const nextDotCont = !endsStatementPunct && nextRaw.startsWith(".");
     const parenDepth = depthOf(buf, lang);
-    if (parenDepth <= 0) {
+    if (parenDepth <= 0 && !trailingCont && !nextDotCont) {
       out.push({ line: start, text: buf });
       buf = "";
       depth = 0;
@@ -775,6 +806,7 @@ interface Summary {
   paramSinks: SinkHit[][]; // per param: hits where P{i} reaches a sink
   srcHits: SinkHit[]; // hits where SRC reaches a sink (inside this function or its callees)
   returnLabels: Taint;
+  returnXssSafe: boolean; // true when returned tainted values are HTML/JS-encoded on all paths
 }
 
 const emptyTaint = (): Taint => new Map();
@@ -1131,9 +1163,13 @@ class FunctionAnalyzer {
   constEnv = new Map<string, ConstVal>();
   varMaps = new Map<string, Map<string, Taint>>();
   varLists = new Map<string, Taint[]>();
+  htmlEncodedVars = new Set<string>();
+  xssMode = false;
   hits: SinkHit[] = [];
   returnLabels: Taint = emptyTaint();
   private inUnknownBranch = false;
+  private emitSummaryHits = true;
+  private returnXssTainted = false;
 
   constructor(
     private fn: FunctionInfo,
@@ -1141,14 +1177,20 @@ class FunctionAnalyzer {
     private summaries: Map<string, Summary>
   ) {}
 
-  private resolve(callee: string): FunctionInfo | null {
+  private resolve(callee: string, argCount?: number): FunctionInfo | null {
     const bare = callee.split(".").pop() || callee;
-    const cands = this.index.get(bare);
+    let cands = this.index.get(bare);
     if (!cands || cands.length === 0) return null;
-    if (callee.includes(".") && !/^(?:self|this|cls)\./.test(callee)) {
-      // dotted call on a module/object: only resolve if a same-named function exists in another file or class
-      const same = cands.filter((c) => c.file === this.fn.file);
-      return (same[0] ?? cands[0]) || null;
+    const dottedExternal = callee.includes(".") && !/^(?:self|this|cls)\./.test(callee);
+    if (argCount !== undefined) {
+      // Never self-resolve a dotted interface/helper call like `thing.doSomething(p)` to an enclosing method of different arity.
+      const nonMismatchSelf = cands.filter(
+        (c) => !(dottedExternal && c.id === this.fn.id && c.params.length !== argCount)
+      );
+      cands = nonMismatchSelf;
+      if (cands.length === 0) return null;
+      const arityMatches = cands.filter((c) => c.params.length === argCount);
+      if (arityMatches.length > 0) cands = arityMatches;
     }
     const same = cands.filter((c) => c.file === this.fn.file);
     return (same[0] ?? cands[0]) || null;
@@ -1173,8 +1215,8 @@ class FunctionAnalyzer {
     const expr = reduceStrings(exprRaw);
     const result = emptyTaint();
 
-    // Handle ternary conditional selection before splitting all nested terms
-    const tern = splitTernaryTopLevel(expr);
+    // Handle ternary conditional selection before splitting all nested terms (raw text keeps string literals for evaluation)
+    const tern = splitTernaryTopLevel(exprRaw);
     if (tern) {
       const condVal = evalConstExpr(tern.cond, this.constEnv);
       if (condVal === true) return this.exprTaint(tern.whenTrue, line);
@@ -1195,30 +1237,39 @@ class FunctionAnalyzer {
 
     for (const call of calls) {
       const last = call.callee.split(".").pop() || call.callee;
+      const rawArgs = rawArgsForCall(exprRaw, expr, call);
       if (
         SANITIZER_CALLEES.test(call.callee) ||
         (SANITIZER_CALLEES.test(last) &&
-          /^(?:int|float|bool|len|parseInt|parseFloat|Number|Boolean|escape|quote|basename|secure_filename|htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|encodeForLDAP|encodeForDN|encodeForXPath|encodeForOS|encodeForSQL|escapeHtml4?|escapeHtml|forHtml|forHtmlAttribute)$/.test(
+          /^(?:int|float|bool|len|parseInt|parseFloat|Number|Boolean|escape|quote|basename|secure_filename|encodeForLDAP|encodeForDN|encodeForXPath|encodeForOS|encodeForSQL)$/.test(
             last
           ))
       ) {
         continue; // sanitizer: result carries no taint from args
       }
+      // HTML/JS output encoders neutralize XSS only; for other sinks (SQL, session, file, LDAP) taint passes through.
+      if (HTML_OUTPUT_ENCODER.test(last) && this.xssMode) {
+        continue;
+      }
+      // Zero-arg length/size/boolean accessors yield primitive integers/booleans, never injectable payloads.
+      if (rawArgs.length === 0 && /^(?:length|size|isEmpty|hashCode)$/.test(last)) {
+        continue;
+      }
       // Track exact container key/index reads (`map.get(k)` and `list.get(i)`)
       const containerDot = call.callee.match(/^([A-Za-z_$][\w$]*)\.get$/);
-      if (containerDot && call.args.length === 1) {
+      if (containerDot && rawArgs.length === 1) {
         const cname = containerDot[1];
         const mapStore = this.varMaps.get(cname);
         if (mapStore) {
-          const kv = evalConstExpr(call.args[0], this.constEnv);
-          const key = kv !== undefined ? String(kv) : call.args[0].trim().replace(/^["']|["']$/g, "");
+          const kv = evalConstExpr(rawArgs[0], this.constEnv);
+          const key = kv !== undefined ? String(kv) : rawArgs[0].trim().replace(/^["']|["']$/g, "");
           const entryTaint = mapStore.get(key);
           if (entryTaint) mergeTaint(result, entryTaint);
           continue;
         }
         const listStore = this.varLists.get(cname);
         if (listStore) {
-          const idxVal = evalConstExpr(call.args[0], this.constEnv);
+          const idxVal = evalConstExpr(rawArgs[0], this.constEnv);
           if (typeof idxVal === "number" && Number.isFinite(idxVal)) {
             const slot = listStore[Math.trunc(idxVal)];
             if (slot) mergeTaint(result, slot);
@@ -1227,8 +1278,8 @@ class FunctionAnalyzer {
         }
       }
       mergeTaint(result, this.sourceTaint(`${call.callee}(`, line, exprRaw));
-      const argTaints = call.args.map((a) => this.exprTaint(a, line));
-      const target = this.resolve(call.callee);
+      const argTaints = rawArgs.map((a) => this.exprTaint(a, line));
+      const target = this.resolve(call.callee, rawArgs.length);
       const summary = target ? this.summaries.get(target.id) : undefined;
       if (target && summary) {
         const callStep: TraceStep = {
@@ -1237,19 +1288,22 @@ class FunctionAnalyzer {
           text: `calls ${target.name}(${call.args.map((a) => a.trim()).join(", ").slice(0, 80)})`,
           kind: "call",
         };
+        const xssSuppressedReturn = this.xssMode && summary.returnXssSafe;
         argTaints.forEach((at, j) => {
           if (at.size === 0) return;
-          const hitsForParam = summary.paramSinks[j] || [];
-          for (const h of hitsForParam) {
-            const labels = emptyTaint();
-            for (const [lab, tr] of at) {
-              // the trace into the callee: caller trace + call step + callee's own in-function trace
-              const calleeTrace = h.labels.get(`P${j}`) || [];
-              labels.set(lab, [...tr, callStep, ...calleeTrace]);
+          if (this.emitSummaryHits) {
+            const hitsForParam = summary.paramSinks[j] || [];
+            for (const h of hitsForParam) {
+              const labels = emptyTaint();
+              for (const [lab, tr] of at) {
+                // the trace into the callee: caller trace + call step + callee's own in-function trace
+                const calleeTrace = h.labels.get(`P${j}`) || [];
+                labels.set(lab, [...tr, callStep, ...calleeTrace]);
+              }
+              this.hits.push({ ...h, labels, crossed: [target.name, ...h.crossed] });
             }
-            this.hits.push({ ...h, labels, crossed: [target.name, ...h.crossed] });
           }
-          if (summary.returnLabels.has(`P${j}`)) {
+          if (!xssSuppressedReturn && summary.returnLabels.has(`P${j}`)) {
             const retTrace = summary.returnLabels.get(`P${j}`) || [];
             for (const [lab, tr] of at) {
               if (!result.has(lab)) {
@@ -1263,7 +1317,7 @@ class FunctionAnalyzer {
             }
           }
         });
-        if (summary.returnLabels.has("SRC") && !result.has("SRC")) {
+        if (!xssSuppressedReturn && summary.returnLabels.has("SRC") && !result.has("SRC")) {
           result.set("SRC", [
             ...(summary.returnLabels.get("SRC") || []),
             { file: target.file, line: target.startLine, text: `${target.name} returns untrusted input`, kind: "return" },
@@ -1284,16 +1338,27 @@ class FunctionAnalyzer {
   private lookupIdentifiers(text: string, line: number): Taint {
     const t = emptyTaint();
     for (const id of identifiersIn(text)) {
+      if (this.xssMode && this.htmlEncodedVars.has(id)) continue;
       const v = this.vars.get(id);
       if (v) mergeTaint(t, v);
+      const listStore = this.varLists.get(id);
+      if (listStore) {
+        for (const item of listStore) mergeTaint(t, item);
+      }
+      const mapStore = this.varMaps.get(id);
+      if (mapStore && !new RegExp(`\\b${id}\\s*\\.\\s*get\\s*\\(`).test(text)) {
+        for (const item of mapStore.values()) mergeTaint(t, item);
+      }
     }
     void line;
     return t;
   }
 
   private checkSinks(stmt: string, line: number): void {
-    for (const call of findAllCalls(reduceStrings(stmt))) {
-      const resolvedTarget = this.resolve(call.callee);
+    const reducedStmt = reduceStrings(stmt);
+    for (const call of findAllCalls(reducedStmt)) {
+      const rawArgs = rawArgsForCall(stmt, reducedStmt, call);
+      const resolvedTarget = this.resolve(call.callee, rawArgs.length);
       if (resolvedTarget && this.summaries.get(resolvedTarget.id)?.paramSinks.some((ps) => ps.length > 0)) {
         continue;
       }
@@ -1317,9 +1382,14 @@ class FunctionAnalyzer {
         mergeTaint(taint, this.exprTaint(receiver, line));
       }
       for (const idx of argIdx) {
-        const arg = call.args[idx];
+        const arg = rawArgs[idx];
         if (arg === undefined) continue;
-        mergeTaint(taint, this.exprTaint(arg, line));
+        this.xssMode = sink.cwe === "CWE-79";
+        try {
+          mergeTaint(taint, this.exprTaint(arg, line));
+        } finally {
+          this.xssMode = false;
+        }
       }
       if (taint.size === 0) continue;
       const sinkStep: TraceStep = {
@@ -1340,7 +1410,7 @@ class FunctionAnalyzer {
     }
   }
 
-  run(): { hits: SinkHit[]; returnLabels: Taint } {
+  run(): { hits: SinkHit[]; returnLabels: Taint; returnXssSafe: boolean } {
     const fn = this.fn;
     fn.params.forEach((p, i) => {
       const t = emptyTaint();
@@ -1354,10 +1424,13 @@ class FunctionAnalyzer {
     const stmts = logicalStatements(fn.body, fn.bodyStartLine, fn.language);
 
     // Two passes so backward/loop propagation settles while container/constant state resets per pass.
+    // Keep `htmlEncodedVars` synchronized with `vars` across passes so pass-1 doesn't misclassify pass-0 encoded vars as unencoded.
     for (let pass = 0; pass < 2; pass++) {
       this.constEnv.clear();
       this.varMaps.clear();
       this.varLists.clear();
+      if (pass === 0) this.htmlEncodedVars.clear();
+      this.returnXssTainted = false;
       const finalPass = pass === 1;
 
       if (fn.language === "python") {
@@ -1531,7 +1604,11 @@ class FunctionAnalyzer {
       seenHit.add(k);
       return true;
     });
-    return { hits: uniqueHits, returnLabels: this.returnLabels };
+    return {
+      hits: uniqueHits,
+      returnLabels: this.returnLabels,
+      returnXssSafe: this.returnLabels.size > 0 && !this.returnXssTainted,
+    };
   }
 
   private processStatement(textRaw: string, line: number, finalPass: boolean): void {
@@ -1587,6 +1664,18 @@ class FunctionAnalyzer {
     if (m) {
       if (finalPass) this.checkSinks(m[1], line);
       const t = this.exprTaint(m[1] || "", line);
+      if (t.size > 0) {
+        const prevMode = this.xssMode;
+        const prevEmit = this.emitSummaryHits;
+        this.xssMode = true;
+        this.emitSummaryHits = false;
+        try {
+          if (this.exprTaint(m[1] || "", line).size > 0) this.returnXssTainted = true;
+        } finally {
+          this.xssMode = prevMode;
+          this.emitSummaryHits = prevEmit;
+        }
+      }
       mergeTaint(this.returnLabels, withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
       return;
     }
@@ -1634,15 +1723,39 @@ class FunctionAnalyzer {
       }
       if (finalPass) this.checkSinks(rhs, line);
       const t = this.exprTaint(rhs, line);
+      let rhsXssTainted = false;
+      if (t.size > 0) {
+        const prevMode = this.xssMode;
+        const prevEmit = this.emitSummaryHits;
+        this.xssMode = true;
+        this.emitSummaryHits = false;
+        try {
+          rhsXssTainted = this.exprTaint(rhs, line).size > 0;
+        } finally {
+          this.xssMode = prevMode;
+          this.emitSummaryHits = prevEmit;
+        }
+      }
       if (t.size) {
         const existing = this.vars.get(lhs);
+        const hadUnencoded = existing !== undefined && !this.htmlEncodedVars.has(lhs);
+        const isStrong = !isCompound && !this.inUnknownBranch;
         const merged = isCompound && existing ? new Map(existing) : !this.inUnknownBranch ? emptyTaint() : existing ? new Map(existing) : emptyTaint();
         mergeTaint(merged, withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
         this.vars.set(lhs, merged);
+        if (isStrong) {
+          if (rhsXssTainted) this.htmlEncodedVars.delete(lhs);
+          else this.htmlEncodedVars.add(lhs);
+        } else if (!rhsXssTainted && !hadUnencoded) {
+          this.htmlEncodedVars.add(lhs);
+        } else if (rhsXssTainted) {
+          this.htmlEncodedVars.delete(lhs);
+        }
       } else {
         // Plain unconditional reassignment with an untainted value clears taint (strong update).
         if (!isCompound && !this.inUnknownBranch) {
           this.vars.delete(lhs);
+          this.htmlEncodedVars.delete(lhs);
         }
       }
       return;
@@ -1968,12 +2081,14 @@ export function analyzeInterprocedural(
         if (targets && targets.length) {
           const targetId = (targets.find((t) => t.file === fn.file) ?? targets[0]).id;
           callEdges.push({ from: fn.id, to: targetId, line: st.line });
-          let rev = callersOf.get(targetId);
-          if (!rev) {
-            rev = new Set<string>();
-            callersOf.set(targetId, rev);
+          for (const tgt of targets) {
+            let rev = callersOf.get(tgt.id);
+            if (!rev) {
+              rev = new Set<string>();
+              callersOf.set(tgt.id, rev);
+            }
+            rev.add(fn.id);
           }
-          rev.add(fn.id);
         }
       }
     }
@@ -1985,6 +2100,7 @@ export function analyzeInterprocedural(
     paramSinks: fn.params.map(() => []),
     srcHits: [],
     returnLabels: emptyTaint(),
+    returnXssSafe: false,
   });
   for (const fn of functions) summaries.set(fn.id, empty(fn));
 
@@ -1993,6 +2109,7 @@ export function analyzeInterprocedural(
       s.paramSinks.map((hs) => hs.map((h) => `${h.cwe}@${h.file}:${h.line}/${h.crossed.join(">")}`).sort()),
       s.srcHits.map((h) => `${h.cwe}@${h.file}:${h.line}/${h.crossed.join(">")}`).sort(),
       [...s.returnLabels.keys()].sort(),
+      s.returnXssSafe,
     ]);
 
   const fnById = new Map(functions.map((f) => [f.id, f]));
@@ -2001,9 +2118,10 @@ export function analyzeInterprocedural(
     const nextDirtyIds = new Set<string>();
     for (const fn of activeSet) {
       const analyzer = new FunctionAnalyzer(fn, index, summaries);
-      const { hits, returnLabels } = analyzer.run();
+      const { hits, returnLabels, returnXssSafe } = analyzer.run();
       const next = empty(fn);
       next.returnLabels = returnLabels;
+      next.returnXssSafe = returnXssSafe;
       for (const h of hits) {
         for (const label of h.labels.keys()) {
           if (label === "SRC") next.srcHits.push(h);
