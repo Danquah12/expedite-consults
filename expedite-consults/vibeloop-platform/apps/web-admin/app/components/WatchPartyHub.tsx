@@ -15,6 +15,7 @@ import {
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { SmartAdEngineConsole } from './SmartAdEngineConsole';
+import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -1025,8 +1026,8 @@ export function WatchPartyHub({
       >
         {/* Synced Cinema-Wide Video Stage */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {/* Dedicated Top VibeLoop & Bazaar Shoppable Header Bar above YouTube Embeds (Zero Overlap with Controls!) */}
-          {ytId && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
+          {/* Dedicated Top VibeLoop & Bazaar Shoppable Header Bar above YouTube Embeds (Hidden during full-stage ad break) */}
+          {ytId && !partyAdBreakActive && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
             <div
               style={{
                 padding: '6px 14px',
@@ -1586,7 +1587,8 @@ export function WatchPartyHub({
                   </div>
                 </div>
 
-                {/* Bottom Shoppable CTA Bar during Commercial */}
+                {/* Bottom Shoppable CTA Bar during Commercial (video phase only) */}
+                {partyAdPhase === 'video' && (
                 <div
                   style={{
                     position: 'relative',
@@ -1606,35 +1608,31 @@ export function WatchPartyHub({
                         src={activePartyAdProduct.imageUrl}
                         alt={activePartyAdProduct.title}
                         style={{
-                          width: 46,
-                          height: 46,
+                          width: 44,
+                          height: 44,
                           borderRadius: 10,
                           objectFit: 'contain',
                           background: '#FFFFFF',
                           padding: 2,
-                          border: '2px solid #34D399',
                           flexShrink: 0,
                         }}
                       />
                     )}
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7' }}>
-                        🛍️ VIBELOOP &amp; SPHERA BAZAAR · FEATURED PRODUCT
+                      <div style={{ fontSize: 10, fontWeight: 800, color: '#6EE7B7' }}>
+                        VIBELOOP &amp; SPHERA BAZAAR
                       </div>
                       <div
                         style={{
-                          fontSize: 14,
-                          fontWeight: 900,
+                          fontSize: 13.5,
+                          fontWeight: 800,
                           color: '#FFFFFF',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {activePartyAdProduct.title} ·{' '}
-                        <span style={{ color: '#FDE047' }}>
-                          ${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)}
-                        </span>
+                        {activePartyAdProduct.title}
                       </div>
                     </div>
                   </div>
@@ -1645,7 +1643,7 @@ export function WatchPartyHub({
                       openPartyProduct(activePartyAdProduct);
                     }}
                     style={{
-                      padding: '9px 16px',
+                      padding: '8px 16px',
                       borderRadius: 999,
                       border: 'none',
                       background: 'linear-gradient(135deg, #34D399, #10B981)',
@@ -1655,9 +1653,10 @@ export function WatchPartyHub({
                       cursor: 'pointer',
                     }}
                   >
-                    ⚡ Get on VibeLoop &amp; Sphera Bazaar →
+                    ⚡ Shop · ${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)} →
                   </button>
                 </div>
+                )}
               </div>
             )}
 
@@ -1901,154 +1900,18 @@ export function WatchPartyHub({
           }
           if (sideAds.length === 0) return null;
           return (
-            <aside
-              className="vl-yt-side-ad-rail"
-              data-vl-watchparty-yt-side-rail="true"
-              style={{
-                width: 320,
-                position: 'sticky',
-                top: 76,
-                padding: 12,
-                borderRadius: 18,
-                background: '#0C1222',
-                border: '1.5px solid rgba(52, 211, 153, 0.68)',
-                boxShadow: '0 18px 44px rgba(0, 0, 0, 0.72)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-                boxSizing: 'border-box',
+            <VibeLoopSideAdRail
+              ads={sideAds}
+              width={320}
+              stickyTop={76}
+              dataAttrName="data-vl-watchparty-yt-side-rail"
+              onNextBatch={() => setPartyCornerStep((s) => s + 3)}
+              onSelectAd={(adItem) => {
+                if (!adItem.linkedProduct) return;
+                recordSmartAdEvent('click', { cfg: smartAdCfg });
+                openPartyProduct(adItem.linkedProduct);
               }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                  🛍️ VIBELOOP &amp; BAZAAR DEALS
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setPartyCornerStep((s) => s + 3)}
-                  style={{
-                    padding: '3px 9px',
-                    borderRadius: 999,
-                    border: '1px solid rgba(52, 211, 153, 0.55)',
-                    background: 'rgba(16, 185, 129, 0.16)',
-                    color: '#ECFDF5',
-                    fontSize: 10.5,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  🔄 Next 3
-                </button>
-              </div>
-              {sideAds.map((adItem, sIdx) => {
-                const p = adItem.linkedProduct;
-                const priceLabel = `$${Number(p.priceUsd || 29.99).toFixed(2)}`;
-                return (
-                  <div
-                    key={`${adItem.id}-${sIdx}`}
-                    onClick={() => {
-                      recordSmartAdEvent('click', { cfg: smartAdCfg });
-                      openPartyProduct(p);
-                    }}
-                    style={{
-                      borderRadius: 13,
-                      overflow: 'hidden',
-                      background: '#080D1A',
-                      border: '1.5px solid rgba(52, 211, 153, 0.65)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: '4px 9px',
-                        background: 'linear-gradient(90deg, #065F46, #047857)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 6,
-                      }}
-                    >
-                      <span style={{ color: '#ECFDF5', fontSize: 9.5, fontWeight: 900, letterSpacing: '0.04em' }}>
-                        {p.brand === 'BAZAAR EAT' ? '🍽️ BAZAAR EAT' : '⚡ PARTY DEAL'}
-                      </span>
-                      <span
-                        style={{
-                          padding: '1px 7px',
-                          borderRadius: 999,
-                          background: '#090D16',
-                          border: '1.5px solid #FACC15',
-                          color: '#FEF08A',
-                          fontSize: 11.5,
-                          fontWeight: 900,
-                        }}
-                      >
-                        {priceLabel}
-                      </span>
-                    </div>
-                    <div style={{ position: 'relative', width: '100%', height: 102, background: '#050814' }}>
-                      <video
-                        src={adItem.videoUrl}
-                        poster={adItem.coverUrl || p.imageUrl || undefined}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                        preload="metadata"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                      />
-                      {p.imageUrl && (
-                        <img
-                          src={p.imageUrl}
-                          alt={p.title}
-                          style={{
-                            position: 'absolute',
-                            left: 7,
-                            bottom: 7,
-                            width: 46,
-                            height: 46,
-                            borderRadius: 9,
-                            objectFit: 'contain',
-                            background: '#FFFFFF',
-                            padding: 2,
-                            border: '2px solid #34D399',
-                            boxShadow: '0 6px 16px rgba(0,0,0,0.7)',
-                          }}
-                        />
-                      )}
-                    </div>
-                    <div style={{ padding: '7px 10px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <div
-                        style={{
-                          fontSize: 12.5,
-                          fontWeight: 900,
-                          color: '#FFFFFF',
-                          lineHeight: 1.25,
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {p.title}
-                      </div>
-                      <div
-                        style={{
-                          padding: '5px 8px',
-                          borderRadius: 7,
-                          background: 'linear-gradient(135deg, #34D399, #10B981)',
-                          color: '#022C22',
-                          fontSize: 11,
-                          fontWeight: 900,
-                          textAlign: 'center',
-                        }}
-                      >
-                        ⚡ Shop Together · {priceLabel} →
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </aside>
+            />
           );
         })()}
       </div>

@@ -138,7 +138,7 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=800&q=80",
+    "productImageUrl": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
     "hue1": 120,
     "hue2": 195
   },

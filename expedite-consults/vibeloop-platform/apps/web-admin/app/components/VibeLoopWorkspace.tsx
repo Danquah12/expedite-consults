@@ -1250,19 +1250,76 @@ export function VibeLoopLeftRailAndBlades({
       label: 'For You',
       isView: 'for_you',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 11.5 12 4l9 7.5" />
           <path d="M5 10v10h5v-6h4v6h5V10" />
         </svg>
       ),
     },
     {
+      id: 'vl_tube',
+      label: 'VL Tube',
+      isView: 'vl_tube',
+      icon: (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="4" />
+          <polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" />
+        </svg>
+      ),
+    },
+    {
+      id: 'watch_party',
+      label: 'Watch Party',
+      isView: 'watch_party',
+      icon: (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      ),
+    },
+    {
+      id: 'live_hub',
+      label: 'LIVE Hub',
+      isView: 'live_hub',
+      icon: (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="7" width="20" height="14" rx="2" />
+          <polyline points="17 2 12 7 7 2" />
+        </svg>
+      ),
+    },
+    {
+      id: 'music_books',
+      label: 'Music & Books',
+      isView: 'music_books',
+      icon: (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      ),
+    },
+    {
+      id: 'explore',
+      label: 'Explore',
+      isView: 'explore',
+      icon: (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="m15.5 8.5-2 5-5 2 2-5z" />
+        </svg>
+      ),
+    },
+    {
       id: 'market',
       label: 'VL Market',
-      badge: 'SHOP',
       isView: 'market',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
           <path d="M3 6h18" />
           <path d="M16 10a4 4 0 0 1-8 0" />
@@ -1272,10 +1329,9 @@ export function VibeLoopLeftRailAndBlades({
     {
       id: 'bazaar_eat',
       label: 'Bazaar Eat',
-      badge: 'FOOD',
       isView: 'bazaar_eat',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
           <path d="M7 2v20" />
           <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
@@ -1283,23 +1339,11 @@ export function VibeLoopLeftRailAndBlades({
       ),
     },
     {
-      id: 'explore',
-      label: 'Explore',
-      isView: 'explore',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="9" />
-          <path d="m15.5 8.5-2 5-5 2 2-5z" />
-        </svg>
-      ),
-    },
-    {
       id: 'orders_saved',
       label: 'Orders & Saved',
-      badge: 'TRACK',
       isView: 'orders_saved',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
           <path d="m3.3 7 8.7 5 8.7-5" />
           <path d="M12 22V12" />
@@ -1307,51 +1351,22 @@ export function VibeLoopLeftRailAndBlades({
       ),
     },
     {
-      id: 'music_books',
-      label: 'Music & Books',
-      badge: 'AUDIO',
-      isView: 'music_books',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 18V5l12-2v13" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="18" cy="16" r="3" />
-        </svg>
-      ),
-    },
-    {
-      id: 'watch_party',
-      label: 'Watch Party',
-      badge: 'SYNC',
-      isView: 'watch_party',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-      ),
-    },
-    {
       id: 'deals_earn',
       label: 'Deals & Earn',
-      badge: 'HOT',
       isView: 'deals_earn',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
         </svg>
       ),
     },
     {
-      id: 'live_hub',
-      label: 'LIVE Hub',
-      isView: 'live_hub',
+      id: 'ai_studio',
+      label: 'AI Video & Sell',
+      isView: 'ai_studio',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="7" width="20" height="14" rx="2" />
-          <polyline points="17 2 12 7 7 2" />
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z" />
         </svg>
       ),
     },
@@ -1360,7 +1375,7 @@ export function VibeLoopLeftRailAndBlades({
       label: 'Image Studio',
       isView: 'image_studio',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="3" />
           <circle cx="8.5" cy="8.5" r="1.5" />
           <path d="m21 15-5-5L5 21" />
@@ -1368,34 +1383,11 @@ export function VibeLoopLeftRailAndBlades({
       ),
     },
     {
-      id: 'ai_studio',
-      label: 'AI Video & Sell',
-      badge: 'AI',
-      isView: 'ai_studio',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z" />
-        </svg>
-      ),
-    },
-    {
-      id: 'vl_tube',
-      label: 'VL Tube',
-      badge: 'PLAY',
-      isView: 'vl_tube',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="4" width="20" height="16" rx="4" />
-          <polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" />
-        </svg>
-      ),
-    },
-    {
       id: 'upload',
-      label: 'Upload',
+      label: 'Create / Upload',
       onClick: onOpenCreate,
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="4" />
           <path d="M12 8v8M8 12h8" />
         </svg>
@@ -1406,7 +1398,7 @@ export function VibeLoopLeftRailAndBlades({
       label: 'Profile',
       href: '/profile',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
         </svg>
@@ -1414,11 +1406,11 @@ export function VibeLoopLeftRailAndBlades({
     },
     {
       id: 'more',
-      label: 'More',
+      label: 'More & Messages',
       badge: unreadCount > 0 ? unreadCount : undefined,
       isBlade: 'more',
       icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="5" cy="12" r="1.5" />
           <circle cx="12" cy="12" r="1.5" />
           <circle cx="19" cy="12" r="1.5" />
@@ -1512,38 +1504,16 @@ export function VibeLoopLeftRailAndBlades({
           transition: 'width 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 4,
-          padding: isCollapsed ? '12px 8px' : '12px',
+          gap: 3,
+          padding: isCollapsed ? '12px 8px' : '12px 10px',
           borderRadius: 18,
-          background: 'rgba(24, 29, 45, 0.94)',
+          background: 'rgba(20, 24, 38, 0.94)',
           backdropFilter: 'blur(16px)',
-          border: '1px solid #2A3147',
+          border: '1px solid #262E45',
           boxShadow: '0 14px 34px rgba(0, 0, 0, 0.38)',
           boxSizing: 'border-box',
         }}
       >
-        {!isCollapsed && (
-          <div style={{ marginBottom: 6, position: 'relative' }}>
-            <input
-              type="search"
-              value={railSearch}
-              onChange={(e) => setRailSearch(e.target.value)}
-              placeholder="Quick nav filter..."
-              aria-label="Filter navigation"
-              style={{
-                width: '100%',
-                padding: '7px 12px',
-                borderRadius: 999,
-                border: '1px solid #303850',
-                background: '#111522',
-                color: '#FAFAFA',
-                fontSize: 12,
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-        )}
-
         {navItems
           .filter((item) =>
             railSearch.trim()
@@ -1709,6 +1679,42 @@ export function VibeLoopLeftRailAndBlades({
                 }}
               >
                 📲 Get App
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('vibeloop-open-locale-modal'))}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: 999,
+                  background: '#121624',
+                  border: '1px solid #2E364F',
+                  color: '#CBD5E1',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                🌍 Region · $
+              </button>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('vibeloop-toggle-bg-picker'))}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: 999,
+                  background: '#121624',
+                  border: '1px solid #2E364F',
+                  color: '#CBD5E1',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                🖼️ Theme
               </button>
             </div>
             <div style={{ fontSize: 10.5, color: '#64748B', padding: '0 4px', lineHeight: 1.35 }}>

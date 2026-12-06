@@ -387,6 +387,7 @@ export default function VibeLoopWebFeedPage() {
   const vllockRestoredIdRef = useRef<string>('');
   const [vlView, setVlView] = useState<VlViewMode>('for_you');
   const [vlBlade, setVlBlade] = useState<VlFlyoutBlade>(null);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
 
   // 5 Zero-Clutter "Beyond TikTok" Upgrades state
   const [stageHovered, setStageHovered] = useState(false);
@@ -6322,112 +6323,64 @@ export default function VibeLoopWebFeedPage() {
           })()}
         </div>
 
-        {/* Consumer Right Actions */}
-        <div className="vl-actions vl-no-scrollbar" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Link
-            href="/suite"
+        {/* Streamlined Right Header Actions (Zero Visual Clutter · 100% of Apps & Tools in @username Menu) */}
+        <div className="vl-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('vibeloop-open-locale-modal'))}
+            title="Switch Country, Currency & Language (195+ Countries · 110+ Languages)"
             style={{
-              padding: '9px 14px',
+              padding: '8px 12px',
               borderRadius: 999,
-              border: '1px solid rgba(16, 185, 129, 0.6)',
-              background: 'rgba(16, 185, 129, 0.16)',
-              color: '#6EE7B7',
-              fontWeight: 800,
+              border: '1px solid #2E364F',
+              background: '#171B2A',
+              color: '#CBD5E1',
+              fontWeight: 700,
               fontSize: 12.5,
-              textDecoration: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
-            title="Open VibeLoop Enterprise Suite, Channel Assessment & Plan Matrix"
-          >
-            <span>🏢</span> VL Suite
-          </Link>
-          <Link
-            href="/business"
-            style={{
-              padding: '9px 14px',
-              borderRadius: 999,
-              border: '1px solid rgba(33, 201, 183, 0.65)',
-              background: 'rgba(13, 148, 136, 0.22)',
-              color: '#5EEAD4',
-              fontWeight: 800,
-              fontSize: 12.5,
-              textDecoration: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
-            title="Open VibeLoop Business · SPHERA-BAZAAR Commerce Hub (Add Products, VLEF Express Fulfillment, Noctis Reports, Marketing & Finances)"
-          >
-            <span>🏪</span> VL Business
-          </Link>
-          <Link
-            href="/podcasts"
-            style={{
-              padding: '9px 15px',
-              borderRadius: 999,
-              border: '1px solid rgba(33,201,183,0.55)',
-              background: 'rgba(33,201,183,0.14)',
-              color: '#5EEAD4',
-              fontWeight: 800,
-              fontSize: 13,
-              textDecoration: 'none',
-              display: 'flex',
+              cursor: 'pointer',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
               whiteSpace: 'nowrap',
             }}
           >
-            <span>🎙️</span> Podcasts
-          </Link>
-
-          <Link
-            href="/invites"
-            style={{
-              padding: '9px 15px',
-              borderRadius: 999,
-              border: '1px solid rgba(116,102,245,0.6)',
-              background: 'rgba(116,102,245,0.16)',
-              color: '#C7D2FE',
-              fontWeight: 800,
-              fontSize: 13,
-              textDecoration: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span>✉️</span> Invite
-          </Link>
+            <span>🌍</span>
+            <span>Region · $</span>
+          </button>
 
           <Link
             href="/live"
             style={{
-              padding: '9px 15px',
+              padding: '8px 14px',
               borderRadius: 999,
-              border: '1px solid rgba(239,68,68,0.65)',
-              background: 'rgba(239,68,68,0.16)',
-              color: '#FCA5A5',
-              fontWeight: 800,
-              fontSize: 13,
+              border: '1px solid #2E364F',
+              background: '#171B2A',
+              color: '#F8FAFC',
+              fontWeight: 700,
+              fontSize: 12.5,
               textDecoration: 'none',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: 6,
+              gap: 7,
               whiteSpace: 'nowrap',
             }}
           >
-            <span>🔴</span> Live TV Studio
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 999,
+                background: '#EF4444',
+                boxShadow: '0 0 8px rgba(239, 68, 68, 0.9)',
+              }}
+            />
+            <span>Live Studio</span>
           </Link>
 
           <button
             onClick={openStudioModal}
             style={{
-              padding: '9px 16px',
+              padding: '8px 16px',
               borderRadius: 999,
               border: 'none',
               background: '#7466F5',
@@ -6435,37 +6388,40 @@ export default function VibeLoopWebFeedPage() {
               fontWeight: 800,
               fontSize: 13,
               cursor: 'pointer',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
+              whiteSpace: 'nowrap',
             }}
           >
-            <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Upload
+            <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Create
           </button>
 
           {session.authenticated ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Link
-                href="/profile"
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => setHeaderMenuOpen((o) => !o)}
+                aria-expanded={headerMenuOpen}
                 style={{
-                  padding: '7px 14px',
+                  padding: '6px 12px 6px 8px',
                   borderRadius: 999,
                   background: '#1C2030',
-                  border: '1px solid #34394C',
+                  border: headerMenuOpen ? '1px solid #7466F5' : '1px solid #34394C',
                   color: '#FAFAFA',
-                  textDecoration: 'none',
                   fontSize: 13,
                   fontWeight: 700,
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
                   gap: 8,
+                  cursor: 'pointer',
                 }}
               >
                 <span
                   style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: 11,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
                     background: session.profile?.avatarColor || '#A3E635',
                     color: '#10131D',
                     display: 'inline-flex',
@@ -6486,39 +6442,153 @@ export default function VibeLoopWebFeedPage() {
                     session.profile?.displayName?.[0] || 'U'
                   )}
                 </span>
-                @{session.profile?.username}
-              </Link>
-              <button
-                type="button"
-                data-vl-header-logout="true"
-                title="Log out and return to VibeLoop Suite"
-                onClick={async () => {
-                  try {
-                    localStorage.removeItem('vl_cached_session_v1');
-                  } catch {}
-                  await fetch('/api/v1/auth', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'logout' }),
-                  });
-                  window.location.href = '/suite';
-                }}
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: 999,
-                  background: 'rgba(244, 63, 94, 0.14)',
-                  border: '1px solid rgba(244, 63, 94, 0.45)',
-                  color: '#FDA4AF',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <span>🚪</span> Log out
+                <span>@{session.profile?.username}</span>
+                <span style={{ fontSize: 10, color: '#94A3B8' }}>▾</span>
               </button>
+
+              {headerMenuOpen && (
+                <>
+                  <div
+                    onClick={() => setHeaderMenuOpen(false)}
+                    style={{ position: 'fixed', inset: 0, zIndex: 90 }}
+                  />
+                  <div
+                    role="menu"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 8px)',
+                      width: 256,
+                      padding: 8,
+                      borderRadius: 16,
+                      background: '#141929',
+                      border: '1px solid #2E3754',
+                      boxShadow: '0 22px 54px rgba(0, 0, 0, 0.78)',
+                      zIndex: 95,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 3,
+                    }}
+                  >
+                    {[
+                      { icon: '👤', label: 'My Profile & Channel', href: '/profile' },
+                      { icon: '🏪', label: 'VL Business & Seller Center', href: '/business' },
+                      { icon: '🏢', label: 'VL Enterprise Suite', href: '/suite' },
+                      { icon: '🎙️', label: 'Podcast Studio', href: '/podcasts' },
+                      { icon: '🎵', label: 'Full Music Studio', href: '/music' },
+                      { icon: '✉️', label: 'Invite Friends', href: '/invites' },
+                    ].map((mItem) => (
+                      <Link
+                        key={mItem.href}
+                        href={mItem.href}
+                        onClick={() => setHeaderMenuOpen(false)}
+                        style={{
+                          padding: '9px 11px',
+                          borderRadius: 10,
+                          color: '#F1F5F9',
+                          textDecoration: 'none',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <span style={{ width: 18, textAlign: 'center' }}>{mItem.icon}</span>
+                        <span>{mItem.label}</span>
+                      </Link>
+                    ))}
+
+                    <div style={{ height: 1, background: '#242C44', margin: '4px 6px' }} />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        window.dispatchEvent(new CustomEvent('vibeloop-open-locale-modal'));
+                      }}
+                      style={{
+                        padding: '9px 11px',
+                        borderRadius: 10,
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#CBD5E1',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ width: 18, textAlign: 'center' }}>🌍</span>
+                      <span>Country, Language &amp; Currency</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        window.dispatchEvent(new CustomEvent('vibeloop-toggle-bg-picker'));
+                      }}
+                      style={{
+                        padding: '9px 11px',
+                        borderRadius: 10,
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#CBD5E1',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ width: 18, textAlign: 'center' }}>🖼️</span>
+                      <span>Platform &amp; Studio Theme</span>
+                    </button>
+
+                    <div style={{ height: 1, background: '#242C44', margin: '4px 6px' }} />
+
+                    <button
+                      type="button"
+                      data-vl-header-logout="true"
+                      onClick={async () => {
+                        setHeaderMenuOpen(false);
+                        try {
+                          localStorage.removeItem('vl_cached_session_v1');
+                        } catch {}
+                        await fetch('/api/v1/auth', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'logout' }),
+                        });
+                        window.location.href = '/suite';
+                      }}
+                      style={{
+                        padding: '9px 11px',
+                        borderRadius: 10,
+                        border: 'none',
+                        background: 'rgba(244, 63, 94, 0.12)',
+                        color: '#FDA4AF',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ width: 18, textAlign: 'center' }}>🚪</span>
+                      <span>Log out</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <Link

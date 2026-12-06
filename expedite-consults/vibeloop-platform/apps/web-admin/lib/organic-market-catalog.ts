@@ -601,7 +601,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "rating": "4.9 ★",
     "reviewsCount": "379 verified reviews",
     "badge": "Raw & Unfiltered · Pollinator Safe",
-    "imageUrl": "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=800&q=80",
+    "imageUrl": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Never Heated Above Hive Temp · Retains Natural Pollen, Propolis & Living Enzymes · Reusable Wide-Mouth Glass Jar",
     "isLiveBazaarProduct": true,

@@ -1379,7 +1379,7 @@ export function VibeLoopTubeHub({
         color: '#F8FAFC',
       }}
     >
-      {/* YouTube-Style Top Search, Mode Switcher & URL Importer Header */}
+      {/* Streamlined Single-Row VL Tube Header */}
       <div
         style={{
           display: 'flex',
@@ -1387,132 +1387,143 @@ export function VibeLoopTubeHub({
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: 10,
-          padding: '12px 16px',
-          borderRadius: 16,
+          padding: '9px 14px',
+          borderRadius: 14,
           background: '#111626',
-          border: '1px solid #242D47',
+          border: '1px solid #222B45',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <span
             style={{
-              width: 34,
-              height: 24,
-              borderRadius: 7,
-              background: 'linear-gradient(135deg, #EF4444, #DC2626)',
+              width: 30,
+              height: 22,
+              borderRadius: 6,
+              background: '#EF4444',
               color: '#FFFFFF',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: 900,
-              boxShadow: '0 4px 14px rgba(239, 68, 68, 0.4)',
             }}
           >
             ▶
           </span>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 900, color: '#FFFFFF', letterSpacing: -0.2 }}>
-              VL Tube <span style={{ fontSize: 11, color: '#FCA5A5', fontWeight: 800 }}>HD</span>
-            </div>
-            <div style={{ fontSize: 11, color: '#94A3B8' }}>
-              Widescreen Movies · Music · Podcasts · {playableVideos.length} Videos
-            </div>
-          </div>
+          <span style={{ fontSize: 15, fontWeight: 900, color: '#FFFFFF', letterSpacing: -0.2 }}>
+            VL Tube
+          </span>
+          <span style={{ fontSize: 11.5, color: '#64748B', fontWeight: 700 }}>
+            · {playableVideos.length} videos
+          </span>
         </div>
 
-        {/* Search Input */}
-        <div style={{ flex: 1, minWidth: 210, maxWidth: 420, display: 'flex', gap: 6 }}>
+        {/* Compact Filter Input */}
+        <div style={{ flex: 1, minWidth: 190, maxWidth: 360, display: 'flex' }}>
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search movies, channels, music, food, AI, or products…"
+            placeholder="Filter VL Tube movies, channels, or topics…"
             style={{
               flex: 1,
-              padding: '9px 14px',
+              padding: '7px 13px',
               borderRadius: 999,
-              border: '1px solid #303B5A',
-              background: '#090D18',
+              border: '1px solid #26314E',
+              background: '#0B0F1C',
               color: '#F8FAFC',
-              fontSize: 12.5,
+              fontSize: 12,
               outline: 'none',
             }}
           />
         </div>
 
-        {/* Mode Switcher + Ad Engine + Import Button */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setShowTubeAdStudio(true)}
+        {/* Calm Segmented Mode Toggle + Subtle Tools */}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div
             style={{
-              padding: '7px 12px',
+              display: 'inline-flex',
+              padding: 3,
               borderRadius: 999,
-              border: '1px solid rgba(251, 191, 36, 0.55)',
-              background: 'rgba(245, 158, 11, 0.14)',
-              color: '#FDE68A',
-              fontSize: 12,
-              fontWeight: 800,
-              cursor: 'pointer',
+              background: '#0B0F1C',
+              border: '1px solid #242E49',
             }}
           >
-            📺 Ad Engine ({smartAdCfg.subscriptionPlan === 'premium' ? 'Ad-Free' : `${smartAdCfg.intervalMinutes}m`})
-          </button>
-          {[
-            { id: 'watch' as const, label: '📺 Watch' },
-            { id: 'music' as const, label: '🎧 Music & Beats' },
-            { id: 'podcasts' as const, label: `🎙️ Podcasts (${podcasts.length})` },
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setHubMode(m.id)}
-              style={{
-                padding: '7px 12px',
-                borderRadius: 999,
-                border: hubMode === m.id ? '1.5px solid #EF4444' : '1px solid #2A3554',
-                background: hubMode === m.id ? 'rgba(239, 68, 68, 0.18)' : '#171E31',
-                color: hubMode === m.id ? '#FFFFFF' : '#CBD5E1',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
+            {[
+              { id: 'watch' as const, label: 'Watch' },
+              { id: 'music' as const, label: 'Music' },
+              { id: 'podcasts' as const, label: `Podcasts (${podcasts.length})` },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setHubMode(m.id)}
+                style={{
+                  padding: '5px 11px',
+                  borderRadius: 999,
+                  border: 'none',
+                  background: hubMode === m.id ? '#24304E' : 'transparent',
+                  color: hubMode === m.id ? '#FFFFFF' : '#94A3B8',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => setImportOpen((o) => !o)}
             style={{
-              padding: '7px 13px',
+              padding: '6px 12px',
               borderRadius: 999,
-              border: '1.5px solid #10B981',
-              background: 'rgba(16, 185, 129, 0.2)',
-              color: '#6EE7B7',
-              fontSize: 12,
-              fontWeight: 900,
-              cursor: 'pointer',
-            }}
-          >
-            📥 + Import YouTube / URL
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectView('ai_studio')}
-            style={{
-              padding: '7px 12px',
-              borderRadius: 999,
-              border: '1px solid rgba(99, 102, 241, 0.5)',
-              background: 'rgba(99, 102, 241, 0.15)',
-              color: '#C7D2FE',
-              fontSize: 12,
+              border: '1px solid #2A3554',
+              background: importOpen ? 'rgba(16, 185, 129, 0.2)' : '#171E31',
+              color: importOpen ? '#6EE7B7' : '#E2E8F0',
+              fontSize: 11.5,
               fontWeight: 800,
               cursor: 'pointer',
             }}
           >
-            ✨ AI Video
+            + Import URL
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectView('ai_studio')}
+            style={{
+              padding: '6px 11px',
+              borderRadius: 999,
+              border: '1px solid #2A3554',
+              background: '#171E31',
+              color: '#CBD5E1',
+              fontSize: 11.5,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            ✨ AI Studio
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTubeAdStudio(true)}
+            title="Configure Smart Ad Engine interval & analytics"
+            style={{
+              padding: '6px 10px',
+              borderRadius: 999,
+              border: '1px solid #2A3554',
+              background: '#171E31',
+              color: '#94A3B8',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            ⚙ Ads ({smartAdCfg.subscriptionPlan === 'premium' ? 'Off' : `${smartAdCfg.intervalMinutes}m`})
           </button>
         </div>
       </div>
@@ -1870,7 +1881,7 @@ export function VibeLoopTubeHub({
                     boxShadow: '0 20px 54px rgba(0, 0, 0, 0.65)',
                   }}
                 >
-                  {(activeYtId || activeVimeoId) && (
+                  {(activeYtId || activeVimeoId) && !tubeAdBreakActive && (
                     <div
                       style={{
                         height: 36,
@@ -2450,10 +2461,10 @@ export function VibeLoopTubeHub({
                               flexDirection: 'column',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: 12,
-                              padding: '24px 20px 84px',
+                              gap: 14,
+                              padding: '24px 20px',
                               boxSizing: 'border-box',
-                              background: 'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.28), rgba(5, 8, 20, 0.98) 72%)',
+                              background: 'radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.24), rgba(7, 10, 22, 0.98) 70%)',
                               textAlign: 'center',
                             }}
                           >
@@ -2462,36 +2473,43 @@ export function VibeLoopTubeHub({
                                 src={activeTvAdProduct.imageUrl}
                                 alt={activeTvAdProduct.title}
                                 style={{
-                                  width: 120,
-                                  height: 120,
+                                  width: 112,
+                                  height: 112,
                                   borderRadius: 18,
                                   objectFit: 'contain',
-                                  background: '#0B1120',
+                                  background: '#FFFFFF',
                                   padding: 8,
                                   border: '2px solid rgba(52, 211, 153, 0.65)',
+                                  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.6)',
                                 }}
                               />
                             )}
-                            <div
+                            <div style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.07em' }}>
+                              AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR
+                            </div>
+                            <div style={{ fontSize: 20, fontWeight: 900, color: '#FFFFFF', maxWidth: 540, lineHeight: 1.3 }}>
+                              {activeTvAdProduct.title}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleProductCta(activeTvAdProduct);
+                              }}
                               style={{
-                                padding: '4px 14px',
+                                padding: '11px 22px',
                                 borderRadius: 999,
-                                background: 'rgba(16, 185, 129, 0.18)',
-                                border: '1px solid rgba(52, 211, 153, 0.7)',
-                                color: '#6EE7B7',
-                                fontSize: 11,
+                                border: 'none',
+                                background: 'linear-gradient(135deg, #10B981, #059669)',
+                                color: '#042F2E',
+                                fontSize: 13.5,
                                 fontWeight: 900,
-                                letterSpacing: '0.06em',
+                                cursor: 'pointer',
+                                boxShadow: '0 8px 22px rgba(16, 185, 129, 0.4)',
                               }}
                             >
-                              AVAILABLE NOW ON VIBELOOP &amp; SPHERA BAZAAR
-                            </div>
-                            <div style={{ fontSize: 19, fontWeight: 900, color: '#FFFFFF', maxWidth: 560, lineHeight: 1.25 }}>
-                              {activeTvAdProduct.title} — ${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}
-                            </div>
-                            <div style={{ fontSize: 13, fontWeight: 800, color: '#FDE68A' }}>
-                              Get yours today on VibeLoop Market &amp; Sphera Bazaar!
-                            </div>
+                              ⚡ Shop Now · ${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)} →
+                            </button>
                           </div>
                         )}
 
@@ -2576,7 +2594,8 @@ export function VibeLoopTubeHub({
                               </button>
                             </div>
 
-                            {/* Lower-Third VibeLoop & Sphera Bazaar CTA Banner */}
+                            {/* Lower-Third VibeLoop & Sphera Bazaar CTA Banner (Shown only during video phase so outro slate never duplicates text!) */}
+                            {tubeAdPhase === 'video' && (
                             <div
                               style={{
                                 position: 'absolute',
@@ -2601,25 +2620,22 @@ export function VibeLoopTubeHub({
                                     src={activeTvAdProduct.imageUrl}
                                     alt={activeTvAdProduct.title}
                                     style={{
-                                      width: 44,
-                                      height: 44,
+                                      width: 42,
+                                      height: 42,
                                       borderRadius: 9,
                                       objectFit: 'contain',
-                                      background: '#0B1120',
-                                      border: '1px solid rgba(255,255,255,0.22)',
+                                      background: '#FFFFFF',
+                                      padding: 2,
                                       flexShrink: 0,
                                     }}
                                   />
                                 )}
                                 <div style={{ minWidth: 0 }}>
-                                  <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                                    AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR · {activeTvAdProduct.brand || 'VibeLoop'}
+                                  <div style={{ fontSize: 10, fontWeight: 800, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                                    VIBELOOP &amp; SPHERA BAZAAR
                                   </div>
-                                  <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <div style={{ fontSize: 13.5, fontWeight: 800, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {activeTvAdProduct.title}
-                                  </div>
-                                  <div style={{ fontSize: 11, fontWeight: 700, color: '#FDE68A' }}>
-                                    Get this product today on VibeLoop &amp; Sphera Bazaar
                                   </div>
                                 </div>
                               </div>
@@ -2631,7 +2647,7 @@ export function VibeLoopTubeHub({
                                   handleProductCta(activeTvAdProduct);
                                 }}
                                 style={{
-                                  padding: '9px 16px',
+                                  padding: '8px 16px',
                                   borderRadius: 999,
                                   border: 'none',
                                   background: 'linear-gradient(135deg, #10B981, #059669)',
@@ -2640,12 +2656,12 @@ export function VibeLoopTubeHub({
                                   fontWeight: 900,
                                   cursor: 'pointer',
                                   whiteSpace: 'nowrap',
-                                  boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
                                 }}
                               >
-                                ⚡ Get on VibeLoop &amp; Sphera Bazaar (${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}) →
+                                ⚡ Shop · ${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)} →
                               </button>
                             </div>
+                            )}
 
                             {/* Ad Progress Bar */}
                             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 5, background: 'rgba(255,255,255,0.18)' }}>

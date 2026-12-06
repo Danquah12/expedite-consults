@@ -181,6 +181,12 @@ export function GlobalCountryLanguageShell() {
     bannerTimerRef.current = window.setTimeout(() => setEditionBanner(''), 3400);
   }, []);
 
+  useEffect(() => {
+    const onOpenModal = () => setOpen(true);
+    window.addEventListener('vibeloop-open-locale-modal', onOpenModal);
+    return () => window.removeEventListener('vibeloop-open-locale-modal', onOpenModal);
+  }, []);
+
   // Sync URL cleanly for country-specific regional editions when on home / regional path
   const syncBrowserUrlAndMeta = useCallback((c: CountrySpec, l: LanguageSpec) => {
     if (typeof window === 'undefined') return;

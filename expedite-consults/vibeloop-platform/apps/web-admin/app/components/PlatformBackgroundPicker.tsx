@@ -290,33 +290,38 @@ export function GlobalPlatformBackgroundShell() {
         />
       )}
 
-      {/* Floating Platform-Wide Background Switcher Pill (bottom-left on desktop, top-right popover when opened) */}
-      <div
-        className="vl-bg-fab-wrap"
-        style={{
-          position: 'fixed',
-          left: 16,
-          bottom: 16,
-          zIndex: 38,
-        }}
-      >
-        {open && (
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select Platform & Studio Background"
+          onClick={() => setOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 940,
+            background: 'rgba(5, 8, 18, 0.62)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
           <div
-            role="dialog"
-            aria-label="Select Platform & Studio Background"
+            onClick={(e) => e.stopPropagation()}
             style={{
-              marginBottom: 10,
-              width: 356,
+              width: 420,
               maxWidth: 'calc(100vw - 32px)',
-              padding: 14,
-              borderRadius: 16,
-              background: 'rgba(16, 20, 34, 0.97)',
+              padding: 16,
+              borderRadius: 18,
+              background: 'rgba(16, 20, 34, 0.98)',
               border: '1px solid #3B4466',
-              boxShadow: '0 20px 48px rgba(0,0,0,0.65)',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.75)',
               backdropFilter: 'blur(14px)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 10,
+              gap: 12,
             }}
           >
             <div
@@ -327,7 +332,7 @@ export function GlobalPlatformBackgroundShell() {
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 900, color: '#F8FAFC' }}>
+              <div style={{ fontSize: 14, fontWeight: 900, color: '#F8FAFC' }}>
                 🖼️ Platform &amp; Studio Background
               </div>
               <button
@@ -335,13 +340,15 @@ export function GlobalPlatformBackgroundShell() {
                 onClick={() => setOpen(false)}
                 aria-label="Close background selector"
                 style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: '#94A3B8',
-                  fontSize: 16,
+                  border: '1px solid #334155',
+                  borderRadius: 999,
+                  width: 30,
+                  height: 30,
+                  background: '#151B2D',
+                  color: '#CBD5E1',
+                  fontSize: 14,
                   fontWeight: 900,
                   cursor: 'pointer',
-                  padding: '2px 6px',
                 }}
               >
                 ✕
@@ -374,8 +381,19 @@ export function GlobalPlatformBackgroundShell() {
               <span>Show selected background behind all platform pages</span>
             </label>
           </div>
-        )}
+        </div>
+      )}
 
+      {/* Floating Platform-Wide Background Switcher Pill (shown on standalone pages; inside .vl-root it lives cleanly in Header & Sidebar!) */}
+      <div
+        className="vl-bg-fab-wrap"
+        style={{
+          position: 'fixed',
+          left: 16,
+          bottom: 16,
+          zIndex: 38,
+        }}
+      >
         <button
           type="button"
           onClick={() => setOpen((s) => !s)}

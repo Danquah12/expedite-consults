@@ -668,6 +668,12 @@ button, a, summary, label { touch-action: manipulation; }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
+/* Inside the main .vl-root workspace, Region/Currency and Theme live cleanly in the Header & Sidebar footer (zero bottom-left overlap!) */
+body:has(.vl-root) .vl-global-locale-fab,
+body:has(.vl-root) .vl-bg-fab-wrap {
+  display: none !important;
+}
+
 /* ---------- Selectable Platform-Wide Background Wallpaper ---------- */
 html[data-vl-bg-active="1"] body {
   background-color: #030C1D !important;

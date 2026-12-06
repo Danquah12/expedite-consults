@@ -8,6 +8,7 @@ import {
   type VideoTextOverlay,
 } from '@/lib/video-effects';
 import VideoEffectsLayer from '@/app/components/VideoEffectsLayer';
+import { VibeLoopSideAdRail } from '@/app/components/VibeLoopSideAdRail';
 import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
@@ -578,7 +579,7 @@ export default function EndCardVideo({
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: showSideRail ? 8 : 0, minWidth: 0 }}>
         {/* Top VibeLoop & Bazaar Shoppable Header Bar above YouTube Embeds */}
-        {ytId && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
+        {ytId && !adBreakActive && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
           <div
             style={{
               padding: '6px 12px',
@@ -1105,6 +1106,7 @@ export default function EndCardVideo({
                 </button>
               </div>
 
+              {adPhase === 'video' && (
               <div
                 style={{
                   position: 'relative',
@@ -1118,11 +1120,8 @@ export default function EndCardVideo({
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ fontSize: 13, fontWeight: 900, color: '#FFFFFF', minWidth: 0 }}>
-                  {activeAdProduct.title} ·{' '}
-                  <span style={{ color: '#FDE047' }}>
-                    ${Number(activeAdProduct.priceUsd || 29.99).toFixed(2)}
-                  </span>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#FFFFFF', minWidth: 0 }}>
+                  {activeAdProduct.title}
                 </div>
                 <button
                   type="button"
@@ -1141,9 +1140,10 @@ export default function EndCardVideo({
                     cursor: 'pointer',
                   }}
                 >
-                  ⚡ Get on VibeLoop &amp; Sphera Bazaar →
+                  ⚡ Shop · ${Number(activeAdProduct.priceUsd || 29.99).toFixed(2)} →
                 </button>
               </div>
+              )}
             </div>
           )}
 
@@ -1249,150 +1249,18 @@ export default function EndCardVideo({
           }
           if (sideAds.length === 0) return null;
           return (
-            <aside
-              className="vl-yt-side-ad-rail"
-              data-vl-shared-yt-side-rail="true"
-              style={{
-                width: 310,
-                padding: 11,
-                borderRadius: 16,
-                background: '#0C1222',
-                border: '1.5px solid rgba(52, 211, 153, 0.68)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 9,
-                boxSizing: 'border-box',
+            <VibeLoopSideAdRail
+              ads={sideAds}
+              width={310}
+              stickyTop={16}
+              dataAttrName="data-vl-shared-yt-side-rail"
+              onNextBatch={() => setCornerStep((s) => s + 3)}
+              onSelectAd={(adItem) => {
+                if (!adItem.linkedProduct) return;
+                recordSmartAdEvent('click', { cfg: smartAdCfg });
+                openBazaarOrMarketCheckout(adItem.linkedProduct);
               }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                  🛍️ VIBELOOP &amp; BAZAAR DEALS
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCornerStep((s) => s + 3)}
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: 999,
-                    border: '1px solid rgba(52, 211, 153, 0.55)',
-                    background: 'rgba(16, 185, 129, 0.16)',
-                    color: '#ECFDF5',
-                    fontSize: 10,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  🔄 Next 3
-                </button>
-              </div>
-              {sideAds.map((adItem, sIdx) => {
-                const p = adItem.linkedProduct;
-                const priceLabel = `$${Number(p.priceUsd || 29.99).toFixed(2)}`;
-                return (
-                  <div
-                    key={`${adItem.id}-${sIdx}`}
-                    onClick={() => {
-                      recordSmartAdEvent('click', { cfg: smartAdCfg });
-                      openBazaarOrMarketCheckout(p);
-                    }}
-                    style={{
-                      borderRadius: 12,
-                      overflow: 'hidden',
-                      background: '#080D1A',
-                      border: '1.5px solid rgba(52, 211, 153, 0.65)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: '4px 8px',
-                        background: 'linear-gradient(90deg, #065F46, #047857)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 6,
-                      }}
-                    >
-                      <span style={{ color: '#ECFDF5', fontSize: 9, fontWeight: 900 }}>
-                        ⚡ FEATURED DEAL
-                      </span>
-                      <span
-                        style={{
-                          padding: '1px 6px',
-                          borderRadius: 999,
-                          background: '#090D16',
-                          border: '1.5px solid #FACC15',
-                          color: '#FEF08A',
-                          fontSize: 11,
-                          fontWeight: 900,
-                        }}
-                      >
-                        {priceLabel}
-                      </span>
-                    </div>
-                    <div style={{ position: 'relative', width: '100%', height: 96, background: '#050814' }}>
-                      <video
-                        src={adItem.videoUrl}
-                        poster={adItem.coverUrl || p.imageUrl || undefined}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                        preload="metadata"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                      />
-                      {p.imageUrl && (
-                        <img
-                          src={p.imageUrl}
-                          alt={p.title}
-                          style={{
-                            position: 'absolute',
-                            left: 6,
-                            bottom: 6,
-                            width: 42,
-                            height: 42,
-                            borderRadius: 8,
-                            objectFit: 'contain',
-                            background: '#FFFFFF',
-                            padding: 2,
-                            border: '2px solid #34D399',
-                          }}
-                        />
-                      )}
-                    </div>
-                    <div style={{ padding: '6px 9px 7px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 900,
-                          color: '#FFFFFF',
-                          lineHeight: 1.25,
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {p.title}
-                      </div>
-                      <div
-                        style={{
-                          padding: '4px 7px',
-                          borderRadius: 7,
-                          background: 'linear-gradient(135deg, #34D399, #10B981)',
-                          color: '#022C22',
-                          fontSize: 10.5,
-                          fontWeight: 900,
-                          textAlign: 'center',
-                        }}
-                      >
-                        ⚡ Tap to Shop · {priceLabel} →
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </aside>
+            />
           );
         })()}
     </div>
