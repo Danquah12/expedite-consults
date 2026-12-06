@@ -1,8 +1,14 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import AppNav from '../components/AppNav';
+import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
+import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { loadSmartAdConfig, recordSmartAdEvent } from '@/lib/smart-ad-engine';
+
+const VIBELOOP_SPHERA_TAG_AUDIO_URL =
+  'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
 
 interface AudioCard {
   id: string;
@@ -168,7 +174,29 @@ export default function VibeLoopMusicPage() {
     HOT_ALBUMS.map((a, i) => ({ id: `alb_${i}`, title: a.title, subtitle: a.artist }))
   );
   const [nowPlaying, setNowPlaying] = useState<AudioCard | null>(null);
+  const [adSpotActive, setAdSpotActive] = useState<any | null>(null);
+  const [dealRotation, setDealRotation] = useState(0);
+  const songsPlayedCountRef = useRef(0);
+  const pendingCardRef = useRef<AudioCard | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const adVideoRef = useRef<HTMLVideoElement | null>(null);
+  const adTagAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const commercialDeals = useMemo(
+    () =>
+      [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
+        id: wv.id,
+        videoUrl: wv.videoUrl,
+        coverUrl: wv.coverUrl,
+        productId: wv.productId,
+        title: wv.title,
+        priceUsd: wv.priceUsd,
+        imageUrl: wv.productImageUrl || wv.coverUrl,
+      })),
+    []
+  );
+
+  const activeCompanionDeal = commercialDeals[dealRotation % commercialDeals.length];
 
   useEffect(() => {
     let cancelled = false;
@@ -234,12 +262,41 @@ export default function VibeLoopMusicPage() {
     };
   }, []);
 
-  const playCard = (card: AudioCard) => {
-    setNowPlaying(card);
-    if (audioRef.current && card.previewUrl) {
-      audioRef.current.src = card.previewUrl;
-      audioRef.current.play().catch(() => {});
+  const finishMusicPageAd = () => {
+    setAdSpotActive(null);
+    songsPlayedCountRef.current = 1;
+    const nextCard = pendingCardRef.current;
+    pendingCardRef.current = null;
+    if (nextCard) {
+      setNowPlaying(nextCard);
+      setTimeout(() => {
+        if (audioRef.current && nextCard.previewUrl) {
+          audioRef.current.src = nextCard.previewUrl;
+          audioRef.current.play().catch(() => {});
+        }
+      }, 45);
     }
+  };
+
+  const playCard = (card: AudioCard) => {
+    const cfg = loadSmartAdConfig();
+    if (cfg.subscriptionPlan !== 'premium' && songsPlayedCountRef.current >= 3 && commercialDeals.length > 0) {
+      if (audioRef.current) audioRef.current.pause();
+      pendingCardRef.current = card;
+      const picked = commercialDeals[dealRotation % commercialDeals.length];
+      setDealRotation((d) => d + 1);
+      recordSmartAdEvent('impression', { kind: 'midroll', cfg });
+      setAdSpotActive(picked);
+      return;
+    }
+    songsPlayedCountRef.current += 1;
+    setNowPlaying(card);
+    setTimeout(() => {
+      if (audioRef.current && card.previewUrl) {
+        audioRef.current.src = card.previewUrl;
+        audioRef.current.play().catch(() => {});
+      }
+    }, 30);
   };
 
   const runSearch = async (termOverride?: string) => {
@@ -348,6 +405,98 @@ export default function VibeLoopMusicPage() {
           )}
 
           <section style={{ marginBottom: 26 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: '#6EE7B7' }}>
+                🛍️ VibeLoop &amp; Sphera Bazaar Audio &amp; Creator Deals
+              </h2>
+              <button
+                type="button"
+                onClick={() => setDealRotation((d) => d + 3)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(52, 211, 153, 0.5)',
+                  background: 'rgba(16, 185, 129, 0.16)',
+                  color: '#ECFDF5',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                🔄 More Deals
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
+              {[0, 1, 2].map((offset) => {
+                const deal = commercialDeals[(dealRotation + offset) % commercialDeals.length];
+                if (!deal) return null;
+                return (
+                  <a
+                    key={`${deal.id}-${offset}`}
+                    href={`https://bazaar-standalone.vercel.app/p/${encodeURIComponent(String(deal.productId || ''))}?utm_source=vibeloop_music`}
+                    onClick={() => recordSmartAdEvent('click')}
+                    style={{
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      background: '#111827',
+                      border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                      textDecoration: 'none',
+                      color: '#FFF',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <div style={{ position: 'relative', height: 120, background: '#050814' }}>
+                      <video
+                        src={deal.videoUrl}
+                        poster={deal.coverUrl}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                      <span
+                        style={{
+                          position: 'absolute',
+                          right: 8,
+                          top: 8,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: '#090D16',
+                          border: '1.5px solid #FACC15',
+                          color: '#FEF08A',
+                          fontSize: 11.5,
+                          fontWeight: 900,
+                        }}
+                      >
+                        ${Number(deal.priceUsd || 29.99).toFixed(2)}
+                      </span>
+                    </div>
+                    <div style={{ padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 900, lineHeight: 1.3 }}>{deal.title}</div>
+                      <div
+                        style={{
+                          padding: '6px 9px',
+                          borderRadius: 8,
+                          background: 'linear-gradient(135deg, #34D399, #10B981)',
+                          color: '#022C22',
+                          fontSize: 11.5,
+                          fontWeight: 900,
+                          textAlign: 'center',
+                        }}
+                      >
+                        ⚡ Shop on Sphera Bazaar →
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+
+          <section style={{ marginBottom: 26 }}>
             <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 12 }}>Hot Artists</h2>
             <div style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 8 }}>
               {artists.map((a) => (
@@ -453,13 +602,97 @@ export default function VibeLoopMusicPage() {
         </main>
       </div>
 
-      {nowPlaying && (
-        <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 50, background: '#111318', borderTop: '1px solid rgba(255,255,255,.14)', padding: '10px 22px', display: 'flex', alignItems: 'center', gap: 14 }}>
+      {adSpotActive && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 60,
+            background: '#0B1222',
+            borderTop: '2px solid #FACC15',
+            padding: '12px 22px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            flexWrap: 'wrap',
+          }}
+        >
+          <audio
+            ref={adTagAudioRef}
+            src={VIBELOOP_SPHERA_TAG_AUDIO_URL}
+            preload="auto"
+            onEnded={finishMusicPageAd}
+          />
+          <video
+            ref={adVideoRef}
+            src={adSpotActive.videoUrl}
+            autoPlay
+            playsInline
+            onEnded={() => {
+              if (adTagAudioRef.current) {
+                adTagAudioRef.current.currentTime = 0;
+                adTagAudioRef.current.play().catch(() => finishMusicPageAd());
+              } else {
+                finishMusicPageAd();
+              }
+            }}
+            onError={finishMusicPageAd}
+            style={{ width: 170, height: 96, borderRadius: 10, objectFit: 'cover', background: '#000' }}
+          />
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7' }}>
+              📺 VIBELOOP RADIO SPONSOR · NEXT TRACK STARTS AUTOMATICALLY
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 900, color: '#FFF', marginTop: 2 }}>
+              {adSpotActive.title} ·{' '}
+              <span style={{ color: '#FDE047' }}>${Number(adSpotActive.priceUsd || 29.99).toFixed(2)}</span>
+            </div>
+          </div>
+          <a
+            href={`https://bazaar-standalone.vercel.app/p/${encodeURIComponent(String(adSpotActive.productId || ''))}?utm_source=vibeloop_music_ad`}
+            onClick={() => recordSmartAdEvent('click')}
+            style={{
+              padding: '9px 16px',
+              borderRadius: 999,
+              background: 'linear-gradient(135deg, #34D399, #10B981)',
+              color: '#022C22',
+              fontSize: 12.5,
+              fontWeight: 900,
+              textDecoration: 'none',
+            }}
+          >
+            ⚡ Get on VibeLoop &amp; Sphera Bazaar →
+          </a>
+        </div>
+      )}
+
+      {nowPlaying && !adSpotActive && (
+        <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 50, background: '#111318', borderTop: '1px solid rgba(255,255,255,.14)', padding: '10px 22px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           {nowPlaying.artwork && <img src={nowPlaying.artwork} alt="" style={{ width: 42, height: 42, borderRadius: 8, objectFit: 'cover' }} />}
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: 1, minWidth: 140 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>{nowPlaying.title}</div>
             <div style={{ fontSize: 11, color: '#a1a1aa' }}>{nowPlaying.subtitle}</div>
           </div>
+          {activeCompanionDeal && (
+            <a
+              href={`https://bazaar-standalone.vercel.app/p/${encodeURIComponent(String(activeCompanionDeal.productId || ''))}?utm_source=vibeloop_music_bar`}
+              onClick={() => recordSmartAdEvent('click')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: '1px solid rgba(52, 211, 153, 0.65)',
+                background: 'rgba(6, 78, 59, 0.65)',
+                color: '#FFF',
+                fontSize: 11.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+              }}
+            >
+              🛍️ {activeCompanionDeal.title.slice(0, 26)} · ${Number(activeCompanionDeal.priceUsd || 29.99).toFixed(2)} →
+            </a>
+          )}
           <audio ref={audioRef} controls style={{ height: 34, maxWidth: 320 }} />
           <button
             type="button"

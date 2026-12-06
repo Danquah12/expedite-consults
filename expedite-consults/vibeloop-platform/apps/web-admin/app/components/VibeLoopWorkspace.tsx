@@ -3279,7 +3279,14 @@ export function VibeLoopCenterHubView({
 
   // 0A-5. MUSIC, PODCASTS, AUDIOBOOKS & BOOKS HUB (Replaces Friends in Left Rail)
   if (view === 'music_books') {
-    return <MusicBooksAudioHub onNotify={onNotify} onSelectView={onSelectView} />;
+    return (
+      <MusicBooksAudioHub
+        videos={videos}
+        onNotify={onNotify}
+        onSelectView={onSelectView}
+        onOpenProductInMarket={openHubProductInMarket}
+      />
+    );
   }
 
   // 0A-6. LIVE SYNCED WATCH PARTY & GROUP SHOPPING ROOMS
