@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/schedules/daily-video-sync/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ],
+      "maxDuration": 60
+    }
+  },
+  "schedules": {
+    "daily-video-sync": {
+      "schedule": "0 6 * * *",
+      "function": "api/schedules/daily-video-sync"
+    }
+  }
+}

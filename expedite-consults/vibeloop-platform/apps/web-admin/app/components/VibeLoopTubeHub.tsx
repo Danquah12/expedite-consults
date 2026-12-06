@@ -34,6 +34,7 @@ const LIKES_KEY = 'vl_tube_likes_v1';
 
 const TUBE_CATEGORIES = [
   { id: 'all', label: 'All' },
+  { id: 'global_sync', label: '🌍 2026 Global Sync' },
   { id: 'new_2026', label: '🔥 2026 & New Cinema' },
   { id: 'movies', label: '🎬 Movies & Series' },
   { id: 'organic', label: '🌿 Organic Market' },
@@ -82,14 +83,19 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
   if (cat === 'all') return true;
   if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
   const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''} ${v.linkedProduct?.brand || ''}`.toLowerCase();
+  if (cat === 'global_sync') {
+    const id = String(v?.id || '');
+    return id.startsWith('vid-gsync-') || text.includes('#globalsync');
+  }
   if (cat === 'new_2026') {
     const id = String(v?.id || '');
     return (
+      id.startsWith('vid-gsync-') ||
       id.startsWith('vid-ytshop-') ||
       id.startsWith('vid-2020s-') ||
       id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
-      /2026|2025|#2026cinema|#2020smovies/.test(text)
+      /2026|2025|#2026cinema|#2020smovies|#globalsync/.test(text)
     );
   }
   if (cat === 'movies') {
@@ -153,6 +159,8 @@ export function VibeLoopTubeHub({
   const [podcasts, setPodcasts] = useState<any[]>([]);
   const [activePodcast, setActivePodcast] = useState<any | null>(null);
   const [importedVideos, setImportedVideos] = useState<any[]>([]);
+  const [syncingGlobal, setSyncingGlobal] = useState<boolean>(false);
+  const [globalSyncCount, setGlobalSyncCount] = useState<number>(0);
 
   // Importer modal state
   const [importOpen, setImportOpen] = useState<boolean>(false);
@@ -304,7 +312,67 @@ export function VibeLoopTubeHub({
         setPodcasts(list);
       })
       .catch(() => {});
+
+    // Auto-check daily 2026 Global Video Sync & hydrate synced global videos
+    fetch('/api/v1/video-sync?auto=1', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.ok) return;
+        const syncedList = Array.isArray(d.videos) ? d.videos : [];
+        if (typeof d?.status?.totalSyncedVideos === 'number') {
+          setGlobalSyncCount(d.status.totalSyncedVideos);
+        } else {
+          setGlobalSyncCount(syncedList.length);
+        }
+        if (syncedList.length > 0) {
+          setImportedVideos((prev) => {
+            const seen = new Set(prev.map((item) => item.id));
+            const additions = syncedList.filter((item: any) => item?.id && !seen.has(item.id));
+            return additions.length > 0 ? [...additions, ...prev] : prev;
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleRunGlobal2026Sync = useCallback(async () => {
+    if (syncingGlobal) return;
+    setSyncingGlobal(true);
+    try {
+      const res = await fetch('/api/v1/video-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxNewVideos: 14 }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data?.ok) {
+        const syncedList = Array.isArray(data.videos) ? data.videos : [];
+        const total = Number(data?.status?.totalSyncedVideos ?? syncedList.length);
+        const added = Number(data?.status?.lastAddedCount ?? 0);
+        setGlobalSyncCount(total);
+        if (syncedList.length > 0) {
+          setImportedVideos((prev) => {
+            const incomingIds = new Set(syncedList.map((item: any) => item.id));
+            const rest = prev.filter((item) => !incomingIds.has(item.id));
+            return [...syncedList, ...rest];
+          });
+        }
+        setHubMode('watch');
+        setCategory('global_sync');
+        onNotify(
+          added > 0
+            ? `🌍 Synced ${added} new 2026 global videos (${total} total across 6 regions)!`
+            : `🌍 2026 Global Sync verified (${total} current 2026 global videos ready)!`
+        );
+      } else {
+        onNotify('Global sync check completed.');
+      }
+    } catch {
+      onNotify('Could not reach global sync service right now.');
+    } finally {
+      setSyncingGlobal(false);
+    }
+  }, [syncingGlobal, onNotify]);
 
   useEffect(() => {
     if (initialVideoId) {
@@ -1473,6 +1541,42 @@ export function VibeLoopTubeHub({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={handleRunGlobal2026Sync}
+            disabled={syncingGlobal}
+            title="Daily 06:00 UTC auto-sync + instant pull of verified 2026 global YouTube & HD MP4 videos"
+            style={{
+              padding: '6px 12px',
+              borderRadius: 999,
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              background: syncingGlobal ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.9)',
+              color: '#7DD3FC',
+              fontSize: 11.5,
+              fontWeight: 800,
+              cursor: syncingGlobal ? 'wait' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <span>{syncingGlobal ? '⟳ Syncing 2026…' : '🌍 2026 Sync'}</span>
+            {globalSyncCount > 0 && !syncingGlobal && (
+              <span
+                style={{
+                  padding: '1px 6px',
+                  borderRadius: 999,
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  color: '#BAE6FD',
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                }}
+              >
+                {globalSyncCount}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"

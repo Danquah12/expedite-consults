@@ -140,11 +140,23 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-tube-pack-'))
       .sort();
+    const globalSync2026Ids = allItems
+      .filter((it) => String(it.id || '').startsWith('vid-gsync-'))
+      .sort((a: any, b: any) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
+      .map((it) => String(it.id));
 
-    // Interleave Native MP4 Blockbusters + Legal oEmbed-Verified YouTube Product-Synergy Videos & 2020-2026 Movies
+    // Interleave Native MP4 Blockbusters + Daily 2026 Global Sync + Legal oEmbed-Verified YouTube Product-Synergy Videos & 2020-2026 Movies
     const interleavedHybridLineup: string[] = [];
-    const maxLen = Math.max(allWalks100Ids.length, ytShopIds.length, modern2020sYtIds.length, native2020sIds.length);
+    const remainingSyncIds = globalSync2026Ids.slice(4);
+    const maxLen = Math.max(
+      allWalks100Ids.length,
+      ytShopIds.length,
+      modern2020sYtIds.length,
+      native2020sIds.length,
+      remainingSyncIds.length
+    );
     for (let i = 0; i < maxLen; i++) {
+      if (i < remainingSyncIds.length) interleavedHybridLineup.push(remainingSyncIds[i]);
       if (i < allWalks100Ids.length) interleavedHybridLineup.push(allWalks100Ids[i]);
       if (i < ytShopIds.length) interleavedHybridLineup.push(ytShopIds[i]);
       if (i < native2020sIds.length) interleavedHybridLineup.push(native2020sIds[i]);
@@ -154,8 +166,9 @@ export async function GET(req: NextRequest) {
 
     const headlinerEntertainmentIds = Array.from(
       new Set([
-        // Lead with an exciting mix of Pure Native MP4 Cinema + Legal Embeddable 2025–2026 YouTube Movies, Tech, Concerts & Culinary!
+        // Lead with an exciting mix of Pure Native MP4 Cinema + Today's 2026 Global Sync + Legal Embeddable 2026 YouTube Movies, Tech, Concerts & Culinary!
         'vid-cinema-09',      // CHARGE (Native MP4 Cyberpunk Sci-Fi Action Blockbuster)
+        ...globalSync2026Ids.slice(0, 4),
         'vid-ytshop-001',     // 51 Tiny Essentials We ACTUALLY Use | Everyday Tech 2026 (MKBHD Studio)
         'vid-allwalks-004',   // Artemis II: For All Humanity (2026 Native HD Special)
         'vid-ytshop-046',     // Spades (2026 Full Action-Thriller Movie — Indie Rights)
