@@ -1057,7 +1057,12 @@ export default function VibeLoopWebFeedPage() {
       }
     }
     if (isPlaying) {
+      sendYtCommand(isMuted ? 'mute' : 'unMute');
       sendYtCommand('playVideo');
+      window.setTimeout(() => {
+        sendYtCommand(isMuted ? 'mute' : 'unMute');
+        sendYtCommand('playVideo');
+      }, 280);
     }
   }, [isPlaying, isMuted, current?.originalVolume, current?.voiceoverUrl, sendYtCommand, tvAdBreakKind, tvAdTotalMs, smartAdCfg]);
 
@@ -1162,7 +1167,6 @@ export default function VibeLoopWebFeedPage() {
   const willRunPreRollForCurrent = Boolean(
     current?.id &&
       current?.videoUrl &&
-      !extractYouTubeId(current.videoUrl) &&
       vlView === 'for_you' &&
       isCurrentMovieOrShow &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
@@ -1171,10 +1175,9 @@ export default function VibeLoopWebFeedPage() {
       pipCommercialPool.length > 0
   );
 
-  // Pre-Roll Advertising (Native MP4s ONLY — 100% YouTube-ToS Compliant: Never gates YouTube embeds!)
+  // Pre-Roll Advertising: Play a full product advert BEFORE any movie/show starts (Both Native MP4 & YouTube!)
   useEffect(() => {
     if (!current?.id || !current?.videoUrl || vlView !== 'for_you' || !isPlaying) return;
-    if (extractYouTubeId(current.videoUrl)) return;
     if (!isCurrentMovieOrShow) return;
     if (smartAdCfg.subscriptionPlan === 'premium' || !smartAdCfg.preRollEnabled) return;
     if (tvPreRollPlayedIdRef.current === current.id) return;
@@ -1211,18 +1214,31 @@ export default function VibeLoopWebFeedPage() {
   useEffect(() => {
     if (!current?.videoUrl || !extractYouTubeId(current.videoUrl)) return;
     if (isPlaying && !tvAdBreakActive && vlView === 'for_you') {
+      sendYtCommand(isMuted ? 'mute' : 'unMute');
       sendYtCommand('playVideo');
-    } else {
-      sendYtCommand('pauseVideo');
+      return;
     }
-  }, [current?.id, current?.videoUrl, isPlaying, tvAdBreakActive, vlView, sendYtCommand]);
+    sendYtCommand('pauseVideo');
+    if (!tvAdBreakActive) return;
+    // Keep YouTube iframe strictly paused while our VibeLoop advert is playing (even if YouTube iframe finishes booting during Pre-Roll!)
+    const holdPause = window.setInterval(() => {
+      sendYtCommand('pauseVideo');
+    }, 350);
+    return () => window.clearInterval(holdPause);
+  }, [current?.id, current?.videoUrl, isPlaying, isMuted, tvAdBreakActive, vlView, sendYtCommand]);
 
-  // Smart Balanced Mid-Roll Engine (Default: Every 20 minutes · Scene Detection ±12s · <= 5 min/hr Cap · Zero Post-Roll After Movie Ends!)
+  // Smart Balanced & Adaptive Mid-Roll Engine (20m for long movies · Smart halfway/36%/72% breaks for shorter < 20m videos · Pause -> Advert -> Continue on BOTH Native MP4 & YouTube!)
   useEffect(() => {
     if (!current?.videoUrl || !isPlaying || tvAdBreakActive || Boolean(quickBuyProduct) || vlView !== 'for_you') return;
     const isYt = Boolean(extractYouTubeId(current.videoUrl));
     const totalDur = Math.max(15, Number(clipRealDurationSec > 0.5 ? clipRealDurationSec : current.duration || 600));
-    const intervalSec = Math.max(300, Number(smartAdCfg.intervalMinutes || 20) * 60);
+    const baseIntervalSec = Math.max(300, Number(smartAdCfg.intervalMinutes || 20) * 60);
+    const intervalSec =
+      totalDur > baseIntervalSec + 25
+        ? baseIntervalSec
+        : totalDur > 420
+          ? Math.max(150, Math.round(totalDur * 0.36))
+          : Math.max(45, Math.round(totalDur * 0.48));
 
     const watchClock = window.setInterval(() => {
       let currentPosSec = clipElapsedSec;
@@ -1239,17 +1255,16 @@ export default function VibeLoopWebFeedPage() {
         currentPosSec = vEl.currentTime;
       }
 
-      // 100% YouTube-ToS Compliance: Mid-roll video breaks run ONLY on Native MP4s (YouTube embeds use External Showcase + Between-Video Feed Commercials)
-      if (isYt || !isCurrentMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
+      if (totalDur < 90 || !isCurrentMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
 
       // Never insert an advertisement right as or after the movie ends (Mid-roll only; zero post-roll!)
-      if (totalDur - currentPosSec < 30) {
+      if (totalDur - currentPosSec < 28) {
         if (preBreakNoticeSec !== null) setPreBreakNoticeSec(null);
         return;
       }
 
-      // Enforce maximum total ad load cap per hour (default 5 min/hr)
-      const maxAllowedSec = Math.max(60, (Math.max(1800, totalDur) / 3600) * Number(smartAdCfg.maxAdLoadMinPerHour || 5) * 60);
+      // Enforce maximum total ad load cap per hour (with at least 2 mid-roll breaks allowed on < 20m videos)
+      const maxAllowedSec = Math.max(90, (Math.max(1800, totalDur) / 3600) * Number(smartAdCfg.maxAdLoadMinPerHour || 5) * 60);
       if (tvAdServedSecInMovieRef.current >= maxAllowedSec) return;
 
       tvAdWatchSecRef.current += 1;
@@ -7129,7 +7144,7 @@ export default function VibeLoopWebFeedPage() {
                     <iframe
                       key={`yt-${current.id}`}
                       ref={ytIframeRef}
-                      src={`https://www.youtube.com/embed/${extractYouTubeId(current.videoUrl)}?autoplay=1&mute=${isMuted ? 1 : 0}&enablejsapi=1&loop=1&playlist=${extractYouTubeId(current.videoUrl)}&playsinline=1&rel=0&modestbranding=1&controls=1`}
+                      src={`https://www.youtube.com/embed/${extractYouTubeId(current.videoUrl)}?autoplay=1&enablejsapi=1&loop=1&playlist=${extractYouTubeId(current.videoUrl)}&playsinline=1&rel=0&modestbranding=1&controls=1`}
                       title={current.caption || 'VibeLoop YouTube Broadcast'}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen

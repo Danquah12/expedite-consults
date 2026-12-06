@@ -10,6 +10,58 @@ export type SubscriptionAdPlanId =
 
 export type AllowedAdIntervalMin = 5 | 10 | 15 | 20 | 25 | 30;
 
+export type AdBreakState =
+  | 'IDLE'
+  | 'SCHEDULED'
+  | 'FETCHING'
+  | 'PRELOADING'
+  | 'READY'
+  | 'PLAYING'
+  | 'COMPLETED'
+  | 'RESUME'
+  | 'FAILED'
+  | 'TIMEOUT'
+  | 'SKIPPED'
+  | 'FALLBACK';
+
+export type SceneTransitionResult = 'cut' | 'none' | 'cors_unsupported';
+
+export interface AdBreakDiagnosticRecord {
+  id: string;
+  videoId: string;
+  kind: 'preroll' | 'midroll';
+  playerMode: 'native' | 'embed';
+  scheduledCueSec: number;
+  actualPlaybackSec: number;
+  requestTimestamp: string;
+  preloadStartTimestamp: string | null;
+  preloadReadyTimestamp: string | null;
+  adStartTimestamp: string | null;
+  readinessStatus: 'ready' | 'fallback' | 'timeout' | 'skipped' | 'failed';
+  startupLatencyMs: number | null;
+  sceneDelayMs: number;
+  bufferingMs: number;
+  resumeLatencyMs: number | null;
+  fallbackUsed: boolean;
+  finalState: AdBreakState;
+  spotCount: number;
+  totalAdSec: number;
+  reason?: string;
+}
+
+export interface AdDiagnosticsSummary {
+  totalBreaks: number;
+  completedBreaks: number;
+  avgStartupLatencyMs: number | null;
+  p95StartupLatencyMs: number | null;
+  avgResumeLatencyMs: number | null;
+  avgSceneDelayMs: number;
+  preloadHitRatePct: number;
+  fallbackRatePct: number;
+  skipRatePct: number;
+  records: AdBreakDiagnosticRecord[];
+}
+
 export interface SmartAdConfig {
   subscriptionPlan: SubscriptionAdPlanId;
   preRollEnabled: boolean;
@@ -25,6 +77,10 @@ export interface SmartAdConfig {
   frequencyCapCooldown: number; // default 6 unique ads before repeating
   cpmUsd: number; // default $24.00 CPM
   cpcUsd: number; // default $0.85 CPC
+  preloadLeadSeconds: number; // default 30s predictive preload before scheduled break
+  maxSceneDelaySeconds: number; // default 5s cap on scene transition wait
+  adReadyTimeoutMs: number; // default 4000ms provider/buffer ready timeout
+  seekCatchUpCooldownSec: number; // default 180s cooldown before a catch-up mid-roll after forward seek
 }
 
 export interface SubscriptionPlanSpec {
@@ -190,6 +246,10 @@ export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
   frequencyCapCooldown: 6,
   cpmUsd: 24.0,
   cpcUsd: 0.85,
+  preloadLeadSeconds: 30,
+  maxSceneDelaySeconds: 5,
+  adReadyTimeoutMs: 4000,
+  seekCatchUpCooldownSec: 180,
 };
 
 export interface SmartAdAnalytics {
@@ -210,6 +270,7 @@ export interface SmartAdAnalytics {
 const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v1';
 const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
 const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
+const DIAGNOSTICS_STORAGE_KEY = 'vl_smart_ad_diagnostics_v1';
 
 export function loadSmartAdConfig(): SmartAdConfig {
   if (typeof window === 'undefined') return DEFAULT_SMART_AD_CONFIG;
@@ -246,6 +307,8 @@ export function applyPlanToSmartAdConfig(
       pauseAdsEnabled: false,
       maxBreakSeconds: 0,
       maxAdsPerBreak: 0,
+      preloadLeadSeconds: 0,
+      maxSceneDelaySeconds: 0,
     };
   }
   return {
@@ -257,6 +320,8 @@ export function applyPlanToSmartAdConfig(
     maxBreakSeconds: spec.breakSeconds,
     maxAdsPerBreak: spec.maxAdsPerBreak,
     pauseAdsEnabled: true,
+    preloadLeadSeconds: current.preloadLeadSeconds || 30,
+    maxSceneDelaySeconds: Math.min(5, current.maxSceneDelaySeconds ?? 5),
   };
 }
 
@@ -322,10 +387,27 @@ export function computeSmartMidRollScheduleSec(
 ): number[] {
   if (cfg.subscriptionPlan === 'premium' || cfg.maxBreakSeconds <= 0) return [];
   const durSec = Math.max(0, Number(movieDurationSec || 0));
+  if (durSec < 90) return [];
+
   const intervalSec = Math.max(60, Number(cfg.intervalMinutes || 20) * 60);
-  if (durSec <= intervalSec + 20) {
-    return [];
+
+  // Smart-Adaptive Mid-Roll Schedule for Shorter Videos (< configured interval, e.g. 1.5m to 20m):
+  // Ensures 3–19 minute YouTube & Native MP4 videos also pause -> show VibeLoop advert -> continue instead of playing straight to the end!
+  if (durSec <= intervalSec + 25) {
+    if (durSec <= 420) {
+      // 1.5m–7m video: 1 halfway mid-roll break
+      const mid = Math.round(durSec * 0.48);
+      return mid > 25 && durSec - mid >= 25 ? [mid] : [];
+    }
+    // 7m–20m video (e.g. 11:45 cooking/tech show or 14:48 short film): 2 balanced mid-roll breaks at ~36% and ~72%
+    const c1 = Math.round(durSec * 0.36);
+    const c2 = Math.round(durSec * 0.72);
+    const adaptiveCues: number[] = [];
+    if (c1 >= 45 && durSec - c1 >= 30) adaptiveCues.push(c1);
+    if (c2 - c1 >= 90 && durSec - c2 >= 28) adaptiveCues.push(c2);
+    return adaptiveCues;
   }
+
   const maxAdSecAllowed = Math.max(
     30,
     (durSec / 3600) * Math.max(60, Number(cfg.maxAdLoadMinPerHour || 5) * 60) -
@@ -341,22 +423,164 @@ export function computeSmartMidRollScheduleSec(
   return cues;
 }
 
+const VALID_AD_STATE_TRANSITIONS: Record<AdBreakState, AdBreakState[]> = {
+  IDLE: ['SCHEDULED', 'FETCHING', 'PRELOADING', 'SKIPPED'],
+  SCHEDULED: ['FETCHING', 'PRELOADING', 'SKIPPED', 'IDLE'],
+  FETCHING: ['PRELOADING', 'READY', 'FALLBACK', 'TIMEOUT', 'FAILED', 'SKIPPED', 'IDLE'],
+  PRELOADING: ['READY', 'FALLBACK', 'TIMEOUT', 'FAILED', 'SKIPPED', 'IDLE'],
+  FALLBACK: ['READY', 'PLAYING', 'TIMEOUT', 'FAILED', 'SKIPPED', 'IDLE'],
+  READY: ['PLAYING', 'FALLBACK', 'FAILED', 'SKIPPED', 'IDLE'],
+  PLAYING: ['COMPLETED', 'FALLBACK', 'FAILED', 'SKIPPED', 'IDLE'],
+  COMPLETED: ['RESUME', 'IDLE'],
+  RESUME: ['IDLE'],
+  TIMEOUT: ['FALLBACK', 'SKIPPED', 'IDLE'],
+  FAILED: ['FALLBACK', 'SKIPPED', 'IDLE'],
+  SKIPPED: ['IDLE'],
+};
+
+export function canTransitionAdState(from: AdBreakState, to: AdBreakState): boolean {
+  if (from === to) return false;
+  return Boolean(VALID_AD_STATE_TRANSITIONS[from]?.includes(to));
+}
+
+export interface EvaluateMidRollCueParams {
+  currentTimeSec: number;
+  durationSec: number;
+  scheduleSec: number[];
+  completedCues: Set<number>;
+  preloadLeadSec: number;
+  lastPlaybackSec: number;
+  msSinceLastBreak: number;
+  seekCatchUpCooldownSec: number;
+}
+
+export interface EvaluateMidRollCueResult {
+  action: 'none' | 'preload' | 'trigger';
+  cueSec: number | null;
+  skippedCues: number[];
+  isCatchUp: boolean;
+  secondsUntilCue: number | null;
+}
+
+/**
+ * Evaluates true playback-position cue eligibility:
+ * - Never triggers in the final 25s (zero post-roll)
+ * - Deduplicates via completedCues across pause/resume/rewind
+ * - Balanced forward-seek: skips older jumped cues and allows at most 1 catch-up break
+ *   when msSinceLastBreak >= seekCatchUpCooldownSec * 1000
+ */
+export function evaluateMidRollCue(params: EvaluateMidRollCueParams): EvaluateMidRollCueResult {
+  const {
+    currentTimeSec,
+    durationSec,
+    scheduleSec,
+    completedCues,
+    preloadLeadSec,
+    lastPlaybackSec,
+    msSinceLastBreak,
+    seekCatchUpCooldownSec,
+  } = params;
+
+  if (!Array.isArray(scheduleSec) || scheduleSec.length === 0) {
+    return { action: 'none', cueSec: null, skippedCues: [], isCatchUp: false, secondsUntilCue: null };
+  }
+  if (durationSec > 0 && durationSec - currentTimeSec < 25) {
+    return { action: 'none', cueSec: null, skippedCues: [], isCatchUp: false, secondsUntilCue: null };
+  }
+
+  const uncompleted = scheduleSec
+    .filter((c) => !completedCues.has(c))
+    .sort((a, b) => a - b);
+
+  if (uncompleted.length === 0) {
+    return { action: 'none', cueSec: null, skippedCues: [], isCatchUp: false, secondsUntilCue: null };
+  }
+
+  const isForwardSeek = currentTimeSec - lastPlaybackSec > 15;
+  const passedCues = uncompleted.filter((c) => currentTimeSec >= c);
+
+  if (isForwardSeek && passedCues.length > 0) {
+    const cooldownMs = Math.max(0, Number(seekCatchUpCooldownSec || 0)) * 1000;
+    if (msSinceLastBreak >= cooldownMs) {
+      const latestPassed = passedCues[passedCues.length - 1];
+      const olderPassed = passedCues.slice(0, -1);
+      return {
+        action: 'preload',
+        cueSec: latestPassed,
+        skippedCues: olderPassed,
+        isCatchUp: true,
+        secondsUntilCue: 0,
+      };
+    }
+
+    const upcoming = uncompleted.filter((c) => c > currentTimeSec);
+    if (upcoming.length === 0) {
+      return {
+        action: 'none',
+        cueSec: null,
+        skippedCues: passedCues,
+        isCatchUp: false,
+        secondsUntilCue: null,
+      };
+    }
+    const nextCue = upcoming[0];
+    const dist = Math.max(0, nextCue - currentTimeSec);
+    return {
+      action: dist <= preloadLeadSec ? 'preload' : 'none',
+      cueSec: nextCue,
+      skippedCues: passedCues,
+      isCatchUp: false,
+      secondsUntilCue: dist,
+    };
+  }
+
+  const nextCue = uncompleted[0];
+  if (currentTimeSec >= nextCue) {
+    return {
+      action: 'trigger',
+      cueSec: nextCue,
+      skippedCues: [],
+      isCatchUp: false,
+      secondsUntilCue: 0,
+    };
+  }
+
+  const secondsUntilCue = Math.max(0, nextCue - currentTimeSec);
+  if (secondsUntilCue <= preloadLeadSec) {
+    return {
+      action: 'preload',
+      cueSec: nextCue,
+      skippedCues: [],
+      isCatchUp: false,
+      secondsUntilCue,
+    };
+  }
+
+  return {
+    action: 'none',
+    cueSec: nextCue,
+    skippedCues: [],
+    isCatchUp: false,
+    secondsUntilCue,
+  };
+}
+
 /**
  * Lightweight canvas frame luminance/scene-cut detector on HTMLVideoElement.
- * Returns true if the current frame shows a low-luminance fade or sharp scene transition,
- * allowing mid-roll breaks to enter smoothly at natural scene boundaries within ±12s of cue!
+ * Distinguishes CORS-tainted cross-origin videos ('cors_unsupported') so callers
+ * do not stall every break waiting on unreachable pixel reads.
  */
-export function detectNaturalSceneTransition(
+export function detectNaturalSceneTransitionDetailed(
   videoEl: HTMLVideoElement | null,
   prevLumaRef: { current: number }
-): boolean {
-  if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0) return false;
+): SceneTransitionResult {
+  if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0) return 'none';
   try {
     const canvas = document.createElement('canvas');
     canvas.width = 32;
     canvas.height = 18;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return false;
+    if (!ctx) return 'none';
     ctx.drawImage(videoEl, 0, 0, 32, 18);
     const data = ctx.getImageData(0, 0, 32, 18).data;
     let sum = 0;
@@ -366,13 +590,19 @@ export function detectNaturalSceneTransition(
     const avgLuma = sum / (data.length / 4);
     const prev = prevLumaRef.current;
     prevLumaRef.current = avgLuma;
-    if (prev < 0) return false;
-    // Fade-to-dark (< 26 luma) OR sharp camera cut (> 28 luma jump between 1s samples)
-    return avgLuma < 26 || Math.abs(avgLuma - prev) > 28;
+    if (prev < 0) return 'none';
+    // Fade-to-dark (< 26 luma) OR sharp camera cut (> 28 luma jump between samples)
+    return avgLuma < 26 || Math.abs(avgLuma - prev) > 28 ? 'cut' : 'none';
   } catch {
-    // Cross-origin video without CORS headers gracefully falls back to exact timestamp
-    return false;
+    return 'cors_unsupported';
   }
+}
+
+export function detectNaturalSceneTransition(
+  videoEl: HTMLVideoElement | null,
+  prevLumaRef: { current: number }
+): boolean {
+  return detectNaturalSceneTransitionDetailed(videoEl, prevLumaRef) === 'cut';
 }
 
 export function getRecentAdHistory(): string[] {
@@ -407,8 +637,9 @@ export function selectDynamicAdPod(params: {
   kind: 'preroll' | 'midroll';
   cfg: SmartAdConfig;
   seedOffset?: number;
+  recordHistory?: boolean;
 }): any[] {
-  const { pool, currentMovie, kind, cfg, seedOffset = 0 } = params;
+  const { pool, currentMovie, kind, cfg, seedOffset = 0, recordHistory = true } = params;
   if (!Array.isArray(pool) || pool.length === 0 || cfg.subscriptionPlan === 'premium') return [];
 
   const curId = String(currentMovie?.id || '');
@@ -470,7 +701,7 @@ export function selectDynamicAdPod(params: {
     totalSec += dur;
   }
 
-  if (pod.length > 0) {
+  if (recordHistory && pod.length > 0) {
     pushRecentAdHistory(pod.map((p) => String(p.id)));
   }
   return pod;
@@ -540,4 +771,111 @@ export function recordSmartAdEvent(
     } catch {}
   }
   return next;
+}
+
+export function loadSmartAdDiagnostics(): AdBreakDiagnosticRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(DIAGNOSTICS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordSmartAdBreakDiagnostic(
+  record: AdBreakDiagnosticRecord,
+  maxKeep = 50
+): AdBreakDiagnosticRecord[] {
+  const prev = loadSmartAdDiagnostics();
+  const next = [record, ...prev.filter((r) => r.id !== record.id)].slice(0, maxKeep);
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(DIAGNOSTICS_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent('vl:smart-ad-diagnostics-updated', { detail: next }));
+    } catch {}
+  }
+  return next;
+}
+
+export function clearSmartAdDiagnostics(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(DIAGNOSTICS_STORAGE_KEY);
+    window.dispatchEvent(new CustomEvent('vl:smart-ad-diagnostics-updated', { detail: [] }));
+  } catch {}
+}
+
+export function summarizeSmartAdDiagnostics(
+  records: AdBreakDiagnosticRecord[]
+): AdDiagnosticsSummary {
+  const list = Array.isArray(records) ? records : [];
+  const totalBreaks = list.length;
+  if (totalBreaks === 0) {
+    return {
+      totalBreaks: 0,
+      completedBreaks: 0,
+      avgStartupLatencyMs: null,
+      p95StartupLatencyMs: null,
+      avgResumeLatencyMs: null,
+      avgSceneDelayMs: 0,
+      preloadHitRatePct: 0,
+      fallbackRatePct: 0,
+      skipRatePct: 0,
+      records: [],
+    };
+  }
+
+  const completedBreaks = list.filter(
+    (r) => r.finalState === 'COMPLETED' || r.finalState === 'RESUME'
+  ).length;
+
+  const startupVals = list
+    .map((r) => r.startupLatencyMs)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0)
+    .sort((a, b) => a - b);
+
+  const avgStartupLatencyMs =
+    startupVals.length > 0
+      ? Math.round(startupVals.reduce((acc, v) => acc + v, 0) / startupVals.length)
+      : null;
+
+  const p95StartupLatencyMs =
+    startupVals.length > 0
+      ? startupVals[Math.min(startupVals.length - 1, Math.floor(0.95 * (startupVals.length - 1)))]
+      : null;
+
+  const resumeVals = list
+    .map((r) => r.resumeLatencyMs)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0);
+
+  const avgResumeLatencyMs =
+    resumeVals.length > 0
+      ? Math.round(resumeVals.reduce((acc, v) => acc + v, 0) / resumeVals.length)
+      : null;
+
+  const avgSceneDelayMs = Math.round(
+    list.reduce((acc, r) => acc + Math.max(0, Number(r.sceneDelayMs || 0)), 0) / totalBreaks
+  );
+
+  const readyCount = list.filter((r) => r.readinessStatus === 'ready').length;
+  const fallbackCount = list.filter((r) => r.fallbackUsed || r.finalState === 'FALLBACK').length;
+  const skipCount = list.filter(
+    (r) => r.finalState === 'SKIPPED' || r.finalState === 'TIMEOUT' || r.finalState === 'FAILED'
+  ).length;
+
+  return {
+    totalBreaks,
+    completedBreaks,
+    avgStartupLatencyMs,
+    p95StartupLatencyMs,
+    avgResumeLatencyMs,
+    avgSceneDelayMs,
+    preloadHitRatePct: Number(((readyCount / totalBreaks) * 100).toFixed(1)),
+    fallbackRatePct: Number(((fallbackCount / totalBreaks) * 100).toFixed(1)),
+    skipRatePct: Number(((skipCount / totalBreaks) * 100).toFixed(1)),
+    records: list,
+  };
 }

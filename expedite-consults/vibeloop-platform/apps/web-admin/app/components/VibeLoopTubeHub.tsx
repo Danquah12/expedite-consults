@@ -703,7 +703,12 @@ export function VibeLoopTubeHub({
         }
       }, 2500);
     } else {
+      sendTubeYtCommand(tubeAdMuted ? 'mute' : 'unMute');
       sendTubeYtCommand('playVideo');
+      window.setTimeout(() => {
+        sendTubeYtCommand(tubeAdMuted ? 'mute' : 'unMute');
+        sendTubeYtCommand('playVideo');
+      }, 280);
       finalizeActiveDiagnostic('RESUME', Math.max(0, Math.round(performance.now() - resumeStartMs)));
     }
   }, [
@@ -1090,10 +1095,18 @@ export function VibeLoopTubeHub({
     setTubeAdPhase('video');
   }, [activeVideo?.id]);
 
+  // Keep YouTube iframe strictly paused while a VL Tube advert break is active (prevents background audio during Pre-Roll/Mid-Roll!)
+  useEffect(() => {
+    if (!tubeAdBreakActive || !activeYtId) return;
+    sendTubeYtCommand('pauseVideo');
+    const hold = window.setInterval(() => {
+      sendTubeYtCommand('pauseVideo');
+    }, 350);
+    return () => window.clearInterval(hold);
+  }, [tubeAdBreakActive, activeYtId, sendTubeYtCommand]);
+
   const willRunTubePreRoll = Boolean(
     activeVideo?.id &&
-      !activeYtId &&
-      !activeVimeoId &&
       hubMode === 'watch' &&
       !activePodcast &&
       isActiveMovieOrShow &&
@@ -1103,10 +1116,9 @@ export function VibeLoopTubeHub({
       tubeCommercialPool.length > 0
   );
 
-  // Pre-Roll Advertising on VL Tube (Native MP4s ONLY — 100% YouTube-ToS Compliant: Never gates YouTube/Vimeo embeds!)
+  // Pre-Roll Advertising on VL Tube: Play sponsor ad BEFORE any movie/show starts (Both Native MP4 & YouTube!)
   useEffect(() => {
     if (!activeVideo?.id || hubMode !== 'watch' || Boolean(activePodcast)) return;
-    if (activeYtId || activeVimeoId) return;
     if (!isActiveMovieOrShow) return;
     if (smartAdCfg.subscriptionPlan === 'premium' || !smartAdCfg.preRollEnabled) return;
     if (tubePreRollPlayedIdRef.current === activeVideo.id) return;
@@ -1116,8 +1128,6 @@ export function VibeLoopTubeHub({
     void executeTubeAdBreak('preroll', 0, null, 0);
   }, [
     activeVideo?.id,
-    activeYtId,
-    activeVimeoId,
     hubMode,
     activePodcast,
     isActiveMovieOrShow,
@@ -1129,8 +1139,6 @@ export function VibeLoopTubeHub({
 
   const evaluatePlaybackAdSchedule = useCallback(
     (curPosSec: number, realDurSec: number, isEmbed: boolean) => {
-      // 100% YouTube-ToS Compliance: Never interrupt YouTube/Vimeo embeds mid-stream (use External Showcase + Between-Video Queue Commercials)
-      if (isEmbed) return;
       if (!activeVideo || tubeAdBreakActiveRef.current || hubMode !== 'watch' || Boolean(activePodcast)) return;
       if (!isActiveMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
 
