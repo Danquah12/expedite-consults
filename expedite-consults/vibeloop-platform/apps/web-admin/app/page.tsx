@@ -6514,10 +6514,7 @@ export default function VibeLoopWebFeedPage() {
           margin: '0 auto',
           padding: '20px',
           display: 'grid',
-          gridTemplateColumns:
-            vlView !== 'for_you'
-              ? `${vlBlade ? '64px' : '210px'} 1fr`
-              : `${vlBlade ? '64px' : '210px'} 1fr auto`,
+          gridTemplateColumns: `${vlBlade ? '64px' : '210px'} 1fr`,
           gap: 20,
           alignItems: 'start',
         }}
@@ -6573,7 +6570,7 @@ export default function VibeLoopWebFeedPage() {
             <div
               className="vl-stage-w"
               style={{
-                width: useTvStage ? 860 : 392,
+                width: useTvStage ? 1060 : 392,
                 maxWidth: '100%',
                 padding: '8px 14px',
                 borderRadius: 14,
@@ -6614,7 +6611,7 @@ export default function VibeLoopWebFeedPage() {
           <div
             className="vl-stage-w"
             style={{
-              width: useTvStage ? 860 : 392,
+              width: useTvStage ? 1060 : 392,
               maxWidth: '100%',
               display: 'flex',
               alignItems: 'center',
@@ -6776,7 +6773,7 @@ export default function VibeLoopWebFeedPage() {
             onMouseEnter={() => setStageHovered(true)}
             onMouseLeave={() => setStageHovered(false)}
             style={{
-              width: useTvStage ? 860 : 392,
+              width: useTvStage ? 1060 : 392,
               maxWidth: '100%',
               padding: '6px 12px',
               borderRadius: 999,
@@ -6992,7 +6989,7 @@ export default function VibeLoopWebFeedPage() {
               }
             }}
             style={{
-              width: useTvStage ? 860 : 392,
+              width: useTvStage ? 1060 : 392,
               maxWidth: '100%',
               height: useTvStage ? 'auto' : 656,
               minHeight: useTvStage ? 764 : undefined,
@@ -10385,539 +10382,6 @@ export default function VibeLoopWebFeedPage() {
         </div>
         )}
 
-        {/* Right Side: Threaded Comments & Replies Drawer (Shown when on For You stage) */}
-        {vlView === 'for_you' && (
-        <aside
-          className="vl-comments"
-          style={{
-            width: 356,
-            padding: 20,
-            borderRadius: 20,
-            background: '#1C2030',
-            border: '1px solid #2C3144',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <span style={{ fontWeight: 800, fontSize: 15 }}>
-              {commentsPanelTab === 'live' && activeLiveRooms[0]
-                ? `🔴 Live Comments (${(activeLiveRooms[0].comments || []).length})`
-                : `Comments (${current?.comments?.length || 0})`}
-            </span>
-            {current && commentsPanelTab === 'feed' && (
-              <button
-                type="button"
-                onClick={togglePlayPause}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 999,
-                  border: isPlaying ? '1px solid #34394C' : '1px solid #21C9B7',
-                  background: isPlaying ? '#282D40' : 'rgba(33, 201, 183,0.16)',
-                  color: isPlaying ? '#D4D4D8' : '#21C9B7',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-                title="Stop video to write a comment, then click to continue"
-              >
-                {isPlaying ? '⏸ Stop & Comment' : '▶ Continue Video'}
-              </button>
-            )}
-          </div>
-
-          {/* VLREACT: Clean 1-Row Quick Emoji Pulse Bar inside Comments Header */}
-          {current && commentsPanelTab === 'feed' && (
-            <div
-              data-vlreact-bar="true"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 6,
-                marginBottom: 10,
-                padding: '6px 10px',
-                borderRadius: 11,
-                background: '#131622',
-                border: '1px solid #2A3045',
-              }}
-            >
-              <span style={{ fontSize: 10.5, fontWeight: 900, color: '#9D95FF', letterSpacing: 0.3 }}>
-                ⚡ VLREACT
-              </span>
-              <div style={{ display: 'flex', gap: 5 }}>
-                {(['🔥', '💡', '👏', '❤️', '🚀'] as const).map((emo) => (
-                  <button
-                    key={emo}
-                    type="button"
-                    onClick={() => handleTriggerVlreact(emo)}
-                    title={`VLREACT · Send ${emo} live pulse`}
-                    style={{
-                      padding: '3px 7px',
-                      borderRadius: 999,
-                      border: '1px solid #2C3144',
-                      background: '#1C2030',
-                      color: '#FAFAFA',
-                      fontSize: 11,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 3,
-                    }}
-                  >
-                    <span>{emo}</span>
-                    <span style={{ fontSize: 10, color: '#A8AEC2' }}>
-                      {vlreactCounts[emo] || 0}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Switch between Feed Clip Comments & Live Presentation Comments when a Live Studio room is active! */}
-          {activeLiveRooms.length > 0 && (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 6,
-                marginBottom: 12,
-                padding: 4,
-                borderRadius: 11,
-                background: '#131622',
-                border: '1px solid #2A3045',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setCommentsPanelTab('feed')}
-                style={{
-                  padding: '6px 8px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: commentsPanelTab === 'feed' ? '#7466F5' : 'transparent',
-                  color: commentsPanelTab === 'feed' ? '#FFFFFF' : '#94A3B8',
-                  fontSize: 11.5,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                🎬 Feed Clip ({current?.comments?.length || 0})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCommentsPanelTab('live')}
-                style={{
-                  padding: '6px 8px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: commentsPanelTab === 'live' ? '#EF4444' : 'transparent',
-                  color: commentsPanelTab === 'live' ? '#FFFFFF' : '#FCA5A5',
-                  fontSize: 11.5,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                🔴 Live Now ({(activeLiveRooms[0]?.comments || []).length})
-              </button>
-            </div>
-          )}
-
-          {commentsPanelTab === 'live' && activeLiveRooms[0] ? (
-            <div>
-              <div
-                style={{
-                  padding: '9px 11px',
-                  borderRadius: 11,
-                  background: 'rgba(239, 68, 68, 0.12)',
-                  border: '1px solid rgba(239, 68, 68, 0.45)',
-                  marginBottom: 10,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 11, fontWeight: 900, color: '#FCA5A5' }}>
-                    🔴 PRESENTING LIVE
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: '#FFFFFF',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {activeLiveRooms[0].title}
-                  </div>
-                </div>
-                <Link
-                  href={`/live/${encodeURIComponent(activeLiveRooms[0].id)}?role=viewer`}
-                  style={{
-                    padding: '5px 10px',
-                    borderRadius: 999,
-                    background: '#EF4444',
-                    color: '#FFFFFF',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    textDecoration: 'none',
-                    flexShrink: 0,
-                  }}
-                >
-                  Watch →
-                </Link>
-              </div>
-
-              <div
-                style={{
-                  height: 365,
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  marginBottom: 10,
-                }}
-              >
-                {(activeLiveRooms[0].comments || []).length === 0 ? (
-                  <div style={{ color: '#8B91A8', fontSize: 12.5, textAlign: 'center', marginTop: 110 }}>
-                    No live presentation comments yet — post the first comment to the live stage!
-                  </div>
-                ) : (
-                  (activeLiveRooms[0].comments || []).map((lc: any) => (
-                    <div
-                      key={lc.id}
-                      style={{
-                        padding: '9px 11px',
-                        borderRadius: 11,
-                        background: '#252A3D',
-                        border: '1px solid #34394C',
-                        fontSize: 12.5,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                        <span style={{ fontWeight: 800, color: '#5EEAD4', fontSize: 11.5 }}>
-                          {lc.authorName}
-                        </span>
-                        {lc.slideNumber ? (
-                          <span
-                            style={{
-                              padding: '1px 6px',
-                              borderRadius: 6,
-                              background: 'rgba(116, 102, 245, 0.2)',
-                              color: '#C4B5FD',
-                              fontSize: 10,
-                              fontWeight: 800,
-                            }}
-                          >
-                            📊 Slide {lc.slideNumber}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div style={{ color: '#F4F4F5', lineHeight: 1.4 }}>{lc.body}</div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!liveFeedCommentText.trim() || postingLiveComment) return;
-                  setPostingLiveComment(true);
-                  try {
-                    const liveRoom = activeLiveRooms[0];
-                    const authorDisplay = session.authenticated
-                      ? session.profile?.displayName || `@${session.profile?.username}`
-                      : guestCommentName.trim() || 'Feed Viewer';
-                    const authorHandle = session.authenticated
-                      ? session.profile?.username || 'viewer'
-                      : (guestCommentName.trim() || 'viewer').toLowerCase().replace(/[^a-z0-9_]/g, '_');
-                    const activeSlideIdx =
-                      liveRoom?.presentation?.presentingActive && liveRoom?.presentation?.activeDeck
-                        ? Number(liveRoom.presentation.currentSlideIndex || 0) + 1
-                        : null;
-
-                    const res = await fetch('/api/v1/live', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        action: 'add_live_comment',
-                        roomId: liveRoom.id,
-                        authorName: authorDisplay,
-                        authorUsername: authorHandle,
-                        authorRole: 'viewer',
-                        body: liveFeedCommentText.trim(),
-                        slideNumber: activeSlideIdx,
-                      }),
-                    });
-                    const out = await res.json();
-                    if (res.ok && out?.comment) {
-                      setActiveLiveRooms((prev) =>
-                        prev.map((r) =>
-                          r.id === liveRoom.id
-                            ? { ...r, comments: [out.comment, ...(r.comments || [])] }
-                            : r
-                        )
-                      );
-                      setLiveFeedCommentText('');
-                      notify('💬 Sent live comment to the Presentation Studio!');
-                    }
-                  } finally {
-                    setPostingLiveComment(false);
-                  }
-                }}
-                style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-              >
-                {!session.authenticated && (
-                  <input
-                    value={guestCommentName}
-                    onChange={(e) => setGuestCommentName(e.target.value)}
-                    placeholder="Your Name"
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: 9,
-                      border: '1px solid #34394C',
-                      background: '#10131D',
-                      color: '#5EEAD4',
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  />
-                )}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    value={liveFeedCommentText}
-                    onChange={(e) => setLiveFeedCommentText(e.target.value)}
-                    placeholder="Comment on the live presentation..."
-                    style={{
-                      flex: 1,
-                      padding: '10px 12px',
-                      borderRadius: 10,
-                      border: '1px solid #34394C',
-                      background: '#10131D',
-                      color: '#FFF',
-                      fontSize: 13,
-                    }}
-                  />
-                  <button type="submit" disabled={postingLiveComment} style={primaryBtnStyle}>
-                    Send
-                  </button>
-                </div>
-              </form>
-            </div>
-          ) : (
-            <>
-              <div
-                ref={commentsScrollRef}
-                style={{
-                  height: 410,
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                  marginBottom: 10,
-                }}
-              >
-                {commentThreads.length === 0 ? (
-                  <div style={{ color: '#8B91A8', fontSize: 13, textAlign: 'center', marginTop: 140 }}>
-                    No comments yet — start the conversation!
-                  </div>
-                ) : (
-                  commentThreads.map((thread: any) => (
-                    <div key={thread.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {renderCommentCard(thread, false, thread.id)}
-                      {(thread.replies || []).map((rep: any) => renderCommentCard(rep, true, thread.id))}
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {current && (
-                <div>
-                  {/* Quick @mention chip bar on Desktop Sidebar */}
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8 }}>
-                    {Array.from(
-                      new Set(
-                        [
-                          current.creatorUsername,
-                          ...(current.comments || []).map((c: any) => c.authorUsername),
-                        ].filter(Boolean)
-                      )
-                    )
-                      .slice(0, 4)
-                      .map((uname: any) => (
-                        <button
-                          key={uname}
-                          type="button"
-                          onClick={() =>
-                            setCommentText((prev) =>
-                              prev.includes(`@${uname}`) ? prev : `${prev ? `${prev.trim()} ` : ''}@${uname} `
-                            )
-                          }
-                          style={{
-                            padding: '2px 7px',
-                            borderRadius: 999,
-                            border: '1px solid #34394C',
-                            background: '#282D40',
-                            color: '#21C9B7',
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          @{uname}
-                        </button>
-                      ))}
-                  </div>
-
-                  {replyTarget && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '6px 10px',
-                        marginBottom: 8,
-                        borderRadius: 8,
-                        background: 'rgba(116, 102, 245,0.12)',
-                        border: '1px solid rgba(116, 102, 245,0.35)',
-                        fontSize: 12,
-                        color: '#9D95FF',
-                      }}
-                    >
-                      <span>Replying to @{replyTarget.username}</span>
-                      <button
-                        type="button"
-                        onClick={() => setReplyTarget(null)}
-                        style={{ background: 'none', border: 'none', color: '#9D95FF', cursor: 'pointer', fontWeight: 800 }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (!commentText.trim()) return;
-                      const ok = await mutateFeed(
-                        {
-                          action: 'comment',
-                          videoId: current.id,
-                          body: commentText,
-                          parentId: replyTarget?.id || null,
-                        },
-                        replyTarget ? 'Reply posted!' : 'Comment posted!'
-                      );
-                      if (ok) {
-                        setCommentText('');
-                        setReplyTarget(null);
-                        if (!isPlaying) {
-                          setIsPlaying(true);
-                          feedVideoRef.current?.play().catch(() => {});
-                        }
-                      }
-                    }}
-                    style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-                  >
-                    {!session.authenticated && (
-                      <input
-                        value={guestCommentName}
-                        onChange={(e) => setGuestCommentName(e.target.value)}
-                        placeholder="Your Name (optional)"
-                        style={{
-                          padding: '8px 10px',
-                          borderRadius: 9,
-                          border: '1px solid #34394C',
-                          background: '#10131D',
-                          color: '#5EEAD4',
-                          fontSize: 12,
-                          fontWeight: 700,
-                        }}
-                      />
-                    )}
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const stamp = formatBroadcastClock(clipElapsedSec);
-                          setCommentText((prev) => (prev ? `${prev} ${stamp} ` : `${stamp} `));
-                        }}
-                        title="Insert clickable current video timestamp into your comment"
-                        style={{
-                          padding: '10px 8px',
-                          borderRadius: 10,
-                          border: '1px solid #34394C',
-                          background: '#1C2030',
-                          color: '#5EEAD4',
-                          fontSize: 11,
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        ⏱ {formatBroadcastClock(clipElapsedSec)}
-                      </button>
-                      <input
-                        value={commentText}
-                        onChange={(e) => setCommentText(e.target.value)}
-                        placeholder={
-                          replyTarget
-                            ? `Reply to @${replyTarget.username}...`
-                            : 'Add a comment or tap ⏱ timestamp...'
-                        }
-                        style={{
-                          flex: 1,
-                          padding: '10px 12px',
-                          borderRadius: 10,
-                          border: '1px solid #34394C',
-                          background: '#10131D',
-                          color: '#FFF',
-                          fontSize: 13,
-                        }}
-                      />
-                      <button
-                        type="button"
-                        disabled={vlvnUploading}
-                        onClick={handleToggleVlvnVoiceNote}
-                        title="VLVN · Record a 15-second Voice Note comment"
-                        style={{
-                          padding: '10px 11px',
-                          borderRadius: 10,
-                          border: vlvnRecording
-                            ? '1px solid #EF4444'
-                            : '1px solid rgba(33, 201, 183, 0.5)',
-                          background: vlvnRecording
-                            ? 'rgba(239, 68, 68, 0.22)'
-                            : 'rgba(33, 201, 183, 0.14)',
-                          color: vlvnRecording ? '#FCA5A5' : '#5EEAD4',
-                          fontSize: 11.5,
-                          fontWeight: 900,
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {vlvnUploading
-                          ? '⏳'
-                          : vlvnRecording
-                          ? `⏹ ${vlvnSeconds}s`
-                          : '🎙️ VLVN'}
-                      </button>
-                      <button type="submit" style={primaryBtnStyle}>
-                        Post
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-            </>
-          )}
-        </aside>
-        )}
       </div>
 
       {/* ================================================================= */}
@@ -12013,7 +11477,28 @@ export default function VibeLoopWebFeedPage() {
                   }}
                 />
               )}
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const stamp = formatBroadcastClock(clipElapsedSec);
+                    setCommentText((prev) => (prev ? `${prev} ${stamp} ` : `${stamp} `));
+                  }}
+                  title="Insert clickable current video timestamp into your comment"
+                  style={{
+                    padding: '10px 8px',
+                    borderRadius: 10,
+                    border: '1px solid #34394C',
+                    background: '#1C2030',
+                    color: '#5EEAD4',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  ⏱ {formatBroadcastClock(clipElapsedSec)}
+                </button>
                 <input
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
@@ -12032,6 +11517,25 @@ export default function VibeLoopWebFeedPage() {
                     fontSize: 13,
                   }}
                 />
+                <button
+                  type="button"
+                  disabled={vlvnUploading}
+                  onClick={handleToggleVlvnVoiceNote}
+                  title="VLVN · Record a 15-second Voice Note comment"
+                  style={{
+                    padding: '10px 11px',
+                    borderRadius: 10,
+                    border: vlvnRecording ? '1px solid #EF4444' : '1px solid rgba(33, 201, 183, 0.5)',
+                    background: vlvnRecording ? 'rgba(239, 68, 68, 0.22)' : 'rgba(33, 201, 183, 0.14)',
+                    color: vlvnRecording ? '#FCA5A5' : '#5EEAD4',
+                    fontSize: 11.5,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {vlvnUploading ? '⏳' : vlvnRecording ? `⏹ ${vlvnSeconds}s` : '🎙️ VLVN'}
+                </button>
                 <button type="submit" style={primaryBtnStyle}>
                   Post
                 </button>

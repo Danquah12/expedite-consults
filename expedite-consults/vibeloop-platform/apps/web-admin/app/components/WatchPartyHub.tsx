@@ -125,6 +125,7 @@ export function WatchPartyHub({
   const [chatInput, setChatInput] = useState<string>('');
   const [floatingBursts, setFloatingBursts] = useState<Array<{ id: string; emoji: string }>>([]);
   const [pickerSearch, setPickerSearch] = useState<string>('');
+  const [showPartyChat, setShowPartyChat] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const seenBurstIdsRef = useRef<Set<string>>(new Set());
@@ -500,23 +501,22 @@ export function WatchPartyHub({
         })}
       </div>
 
-      {/* Main Synced Stage + Live Party Chat */}
+      {/* Cinema-Wide Synced Stage (Party Chat opens at the bottom only when 💬 Party Chat is clicked!) */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
-          gap: 16,
-          alignItems: 'start',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
         }}
       >
-        {/* Synced Video Stage */}
-        <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* Synced Cinema-Wide Video Stage */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div
             style={{
               position: 'relative',
               width: '100%',
               aspectRatio: '16 / 9',
-              maxHeight: 500,
+              maxHeight: 580,
               borderRadius: 16,
               overflow: 'hidden',
               background: '#000',
@@ -660,6 +660,22 @@ export function WatchPartyHub({
                     {em}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowPartyChat((s) => !s)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 9,
+                    border: showPartyChat ? '1px solid #38BDF8' : '1px solid #2E3A59',
+                    background: showPartyChat ? 'rgba(56, 189, 248, 0.18)' : '#1A233A',
+                    color: showPartyChat ? '#7DD3FC' : '#E2E8F0',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  💬 Party Chat ({chatMessages.length})
+                </button>
               </div>
 
               {lp && (
@@ -690,7 +706,8 @@ export function WatchPartyHub({
           </div>
         </div>
 
-        {/* Live Room Chat Panel */}
+        {/* Collapsible Bottom Live Room Chat Panel (Hidden by default so Watch Party stays Cinema-Wide!) */}
+        {showPartyChat && (
         <div
           style={{
             padding: 14,
@@ -700,7 +717,7 @@ export function WatchPartyHub({
             display: 'flex',
             flexDirection: 'column',
             gap: 10,
-            height: 500,
+            maxHeight: 320,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -787,6 +804,7 @@ export function WatchPartyHub({
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {/* Room Video Picker: Filtered to Match Active Room Theme (or Toggle All Library) */}

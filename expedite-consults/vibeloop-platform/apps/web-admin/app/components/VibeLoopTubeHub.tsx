@@ -133,7 +133,7 @@ export function VibeLoopTubeHub({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(initialVideoId || null);
   const [autoplayNext, setAutoplayNext] = useState<boolean>(true);
-  const [theaterWide, setTheaterWide] = useState<boolean>(false);
+  const [theaterWide, setTheaterWide] = useState<boolean>(true);
   const [descExpanded, setDescExpanded] = useState<boolean>(false);
   const [visibleLimit, setVisibleLimit] = useState<number>(120);
   const [watchLaterIds, setWatchLaterIds] = useState<string[]>([]);
