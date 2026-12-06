@@ -49,6 +49,7 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
 
   if (roomCode === 'CINEMA-NIGHT') {
     return (
+      id.startsWith('vid-native2020s-') ||
       id.startsWith('vid-2020s-') ||
       id.startsWith('vid-movie-') ||
       id.startsWith('vid-cinema-') ||
@@ -129,7 +130,15 @@ export function WatchPartyHub({
   const initializedStarterRef = useRef<boolean>(false);
 
   const playableVideos = useMemo(
-    () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
+    () =>
+      Array.isArray(videos)
+        ? videos.filter(
+            (v) =>
+              v &&
+              v.videoUrl &&
+              !/(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(String(v.videoUrl))
+          )
+        : [],
     [videos]
   );
 
@@ -524,16 +533,54 @@ export function WatchPartyHub({
                   style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
                 />
               ) : (
-                <video
-                  key={activeVideo.id}
-                  ref={videoRef}
-                  src={activeVideo.videoUrl}
-                  controls
-                  autoPlay
-                  playsInline
-                  onEnded={handleEndedAutoAdvance}
-                  style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                />
+                <>
+                  <video
+                    key={activeVideo.id}
+                    ref={videoRef}
+                    src={activeVideo.videoUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    onEnded={handleEndedAutoAdvance}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                  />
+                  <div
+                    data-vl-watchparty-logo="true"
+                    style={{
+                      position: 'absolute',
+                      top: 12,
+                      right: 14,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '4px 10px 4px 6px',
+                      borderRadius: 999,
+                      background: 'rgba(10, 14, 26, 0.80)',
+                      border: '1px solid rgba(116, 102, 245, 0.65)',
+                      backdropFilter: 'blur(8px)',
+                      pointerEvents: 'none',
+                      zIndex: 10,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 6,
+                        background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
+                        color: '#FFF',
+                        fontSize: 12,
+                        fontWeight: 900,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      V
+                    </span>
+                    <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FFF' }}>VibeLoop</span>
+                  </div>
+                </>
               ))}
 
             {/* Floating Live Emoji Bursts */}

@@ -221,12 +221,16 @@ export function VibeLoopTubeHub({
   }, [initialVideoId]);
 
   const playableVideos = useMemo(() => {
-    const base = Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : [];
+    const isEmbed = (u?: string | null) =>
+      Boolean(u && /(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(String(u)));
+    const base = Array.isArray(videos)
+      ? videos.filter((v) => v && v.videoUrl && !isEmbed(v.videoUrl))
+      : [];
     if (importedVideos.length === 0) return base;
     const seen = new Set<string>();
     const merged: any[] = [];
     for (const v of [...importedVideos, ...base]) {
-      if (!v?.id || seen.has(v.id)) continue;
+      if (!v?.id || seen.has(v.id) || isEmbed(v.videoUrl)) continue;
       seen.add(v.id);
       merged.push(v);
     }
