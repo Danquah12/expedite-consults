@@ -342,6 +342,7 @@ export interface AffectedRange {
 
 export interface VerifiedAdvisory {
   advisory: string
+  summary?: string
   severity: 'HIGH' | 'MEDIUM' | 'LOW'
   ranges: AffectedRange[]
 }
@@ -377,15 +378,16 @@ export function parseDeclaredVersion(spec: string): { version: string; exact: bo
 
 /** Advisories whose affected ranges are verified against the published advisory records. */
 export const VERIFIED_NPM_ADVISORIES: Record<string, VerifiedAdvisory> = {
-  lodash: { advisory: 'CVE-2021-23337 (command injection via template)', severity: 'HIGH', ranges: [{ lt: '4.17.21' }] },
-  express: { advisory: 'CVE-2024-29041 (open redirect)', severity: 'MEDIUM', ranges: [{ lt: '4.19.2' }] },
+  lodash: { advisory: 'CVE-2021-23337', summary: 'command injection via template', severity: 'HIGH', ranges: [{ lt: '4.17.21' }] },
+  express: { advisory: 'CVE-2024-29041', summary: 'open redirect', severity: 'MEDIUM', ranges: [{ lt: '4.19.2' }] },
   // The legacy table cited CVE-2022-23529, which OSV does not associate with jsonwebtoken; the verified records are below.
   jsonwebtoken: {
-    advisory: 'CVE-2022-23539 / CVE-2022-23540 / CVE-2022-23541 (GHSA-8cf7-32gw-wr33, GHSA-qwph-4952-7xr6, GHSA-hjrf-2m68-5959)',
+    advisory: 'CVE-2022-23539',
+    summary: 'also CVE-2022-23540 / CVE-2022-23541 (GHSA-8cf7-32gw-wr33, GHSA-qwph-4952-7xr6, GHSA-hjrf-2m68-5959)',
     severity: 'HIGH',
     ranges: [{ lt: '9.0.0' }]
   },
-  ejs: { advisory: 'CVE-2022-29078 (SSTI/RCE)', severity: 'HIGH', ranges: [{ lt: '3.1.7' }] }
+  ejs: { advisory: 'CVE-2022-29078', summary: 'SSTI/RCE', severity: 'HIGH', ranges: [{ lt: '3.1.7' }] }
 }
 
 export const VERIFIED_PYPI_ADVISORIES: Record<string, VerifiedAdvisory> = {

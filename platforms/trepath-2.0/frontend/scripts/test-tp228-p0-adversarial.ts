@@ -10,6 +10,7 @@ import { evaluateCanonicalRiskProfile } from '../src/riskEngine222.js'
 import { computeSafeBenchmarkMetrics, validateBenchmarkStatsConsistency } from '../src/activeAssuranceHelpers.js'
 import { analyzeFileContent } from '../src/xtrikeRepoEngine.js'
 import { canonicalizeFinding, VALID_ADVISORY_ID_RE } from '../src/canonicalFindings.js'
+import { VERIFIED_NPM_ADVISORIES, VERIFIED_PYPI_ADVISORIES } from '../src/staticSemantics.js'
 import { getCapabilityMatrixSummary } from '../src/capabilityMatrix.js'
 import { generateVerifiedClientPdfReport } from '../src/pdfReportBuilder.js'
 
@@ -344,6 +345,9 @@ async function main() {
       }
     }
     assert.equal(VALID_ADVISORY_ID_RE.test('GO-2024-2687'), true, 'Go advisory ID recognized')
+    for (const [pkg, entry] of [...Object.entries(VERIFIED_NPM_ADVISORIES), ...Object.entries(VERIFIED_PYPI_ADVISORIES)]) {
+      assert.equal(VALID_ADVISORY_ID_RE.test(entry.advisory), true, `Curated advisory for ${pkg} must match VALID_ADVISORY_ID_RE: ${entry.advisory}`)
+    }
     assert.equal(canonicalizeFinding(badScaRecord.sast_sca_results.findings[0]).quarantined, true)
 
     const rep = generateVerifiedClientPdfReport(baseActiveReport({ xtrikeRecords: [badScaRecord] }))

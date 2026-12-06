@@ -761,8 +761,8 @@ export function analyzeFileContent(
             'Dependency on Vulnerable Third-Party Component',
             lnIdx,
             `"${dep}": "${vStr}"`,
-            `"${dep}@${decl.version}" is inside the verified affected range of ${adv.advisory} (first fixed: ${adv.ranges.map((r) => r.lt).join(' / ')}) in ${filePath}:${lnIdx}`,
-            `Upgrade "${dep}" to a fixed release (${adv.ranges.map((r) => '>= ' + r.lt).join(' or ')}) to remediate ${adv.advisory}.`,
+            `"${dep}@${decl.version}" is inside the verified affected range of ${adv.advisory}${adv.summary ? ` (${adv.summary})` : ''} (first fixed: ${adv.ranges.map((r) => r.lt).join(' / ')}) in ${filePath}:${lnIdx}`,
+            `Upgrade "${dep}" to a fixed release (${adv.ranges.map((r) => '>= ' + r.lt).join(' or ')}) to remediate ${adv.advisory}${adv.summary ? ` (${adv.summary})` : ''}.`,
             { name: dep, version: vStr, advisory: adv.advisory },
             {
               finding_class: 'PATTERN_CANDIDATE',
