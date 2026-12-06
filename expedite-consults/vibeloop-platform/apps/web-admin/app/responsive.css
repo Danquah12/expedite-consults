@@ -74,6 +74,12 @@ button, a, summary, label { touch-action: manipulation; }
 .vl-feed-tab-on { color: var(--text-primary); border-bottom-color: var(--brand); font-weight: 800; }
 .vl-feed-sep { color: var(--border); }
 
+.vl-side-ad-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(110, 231, 183, 0.98) !important;
+  box-shadow: 0 14px 32px rgba(16, 185, 129, 0.28) !important;
+}
+
 /* ---------- Tablets & small laptops (≤ 1024px) ---------- */
 @media (max-width: 1024px) {
   .vl-workspace {
@@ -85,7 +91,19 @@ button, a, summary, label { touch-action: manipulation; }
   }
   .vl-workspace > *, .vl-center, .vl-center > * { min-width: 0; max-width: 100%; }
   .vl-comments { width: 100% !important; box-sizing: border-box; }
-  .vl-yt-side-ad-rail { width: 100% !important; position: static !important; box-sizing: border-box; }
+  .vl-yt-side-ad-rail {
+    width: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    align-self: auto !important;
+    position: static !important;
+    box-sizing: border-box;
+  }
+  .vl-side-ad-rail-cards {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
+    gap: 10px !important;
+  }
   .vl-tube-theater-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .vl-nav {
     width: 100% !important;
