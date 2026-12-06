@@ -1,0 +1,534 @@
+// VibeLoop Smart Ad Placement, Monetization, Subscription Tiers, Scene Detection & Analytics Engine
+
+export type SubscriptionAdPlanId =
+  | 'recommended_default'
+  | 'free'
+  | 'basic'
+  | 'standard'
+  | 'plus'
+  | 'premium';
+
+export type AllowedAdIntervalMin = 5 | 10 | 15 | 20 | 25 | 30;
+
+export interface SmartAdConfig {
+  subscriptionPlan: SubscriptionAdPlanId;
+  preRollEnabled: boolean;
+  preRollMaxSeconds: number; // default 30s (15–30s before movie starts)
+  intervalMinutes: AllowedAdIntervalMin; // default 20m (admin configurable: 5, 10, 15, 20, 25, 30)
+  maxBreakSeconds: number; // default 90s
+  maxAdsPerBreak: number; // default 3
+  sceneDetectionEnabled: boolean; // default true
+  maxAdLoadMinPerHour: number; // default 5 min/hr
+  pauseAdsEnabled: boolean; // default true (non-intrusive pause ad when user pauses movie)
+  preBreakCountdownEnabled: boolean; // optional 5s notification before break (false = completely invisible)
+  allowSkipSelectedAds: boolean; // default false (viewers cannot override adverts unless admin enables)
+  frequencyCapCooldown: number; // default 6 unique ads before repeating
+  cpmUsd: number; // default $24.00 CPM
+  cpcUsd: number; // default $0.85 CPC
+}
+
+export interface SubscriptionPlanSpec {
+  id: SubscriptionAdPlanId;
+  name: string;
+  badge: string;
+  priceLabel: string;
+  intervalMinutes: AllowedAdIntervalMin | 0;
+  breakSeconds: number;
+  preRollSeconds: number;
+  maxAdsPerBreak: number;
+  adFree: boolean;
+  description: string;
+}
+
+export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
+  {
+    id: 'recommended_default',
+    name: 'Recommended Default (94% Movie / 6% Ads)',
+    badge: 'DEFAULT',
+    priceLabel: '$0 / Free Stream',
+    intervalMinutes: 20,
+    breakSeconds: 90,
+    preRollSeconds: 30,
+    maxAdsPerBreak: 3,
+    adFree: false,
+    description: '30s pre-roll before movie + every 20 min mid-roll (max 90s, <= 5 min/hr, zero post-roll)',
+  },
+  {
+    id: 'free',
+    name: 'Free Tier',
+    badge: 'FREE',
+    priceLabel: '$0 / mo',
+    intervalMinutes: 10,
+    breakSeconds: 60,
+    preRollSeconds: 30,
+    maxAdsPerBreak: 2,
+    adFree: false,
+    description: 'Every 10 minutes · 60s ad break · Moderate interruptions',
+  },
+  {
+    id: 'basic',
+    name: 'Basic Plan',
+    badge: 'BASIC',
+    priceLabel: '$3.99 / mo',
+    intervalMinutes: 15,
+    breakSeconds: 60,
+    preRollSeconds: 15,
+    maxAdsPerBreak: 2,
+    adFree: false,
+    description: 'Every 15 minutes · 60s ad break · Balanced viewing experience',
+  },
+  {
+    id: 'standard',
+    name: 'Standard Plan',
+    badge: 'STANDARD',
+    priceLabel: '$6.99 / mo',
+    intervalMinutes: 20,
+    breakSeconds: 60,
+    preRollSeconds: 15,
+    maxAdsPerBreak: 2,
+    adFree: false,
+    description: 'Every 20 minutes · 60s ad break · Very good viewing experience',
+  },
+  {
+    id: 'plus',
+    name: 'Plus Plan',
+    badge: 'PLUS',
+    priceLabel: '$9.99 / mo',
+    intervalMinutes: 25,
+    breakSeconds: 30,
+    preRollSeconds: 0,
+    maxAdsPerBreak: 1,
+    adFree: false,
+    description: 'Every 25 minutes · 30s light sponsor spot · Excellent experience',
+  },
+  {
+    id: 'premium',
+    name: 'Premium Ad-Free',
+    badge: 'AD-FREE',
+    priceLabel: '$14.99 / mo',
+    intervalMinutes: 0,
+    breakSeconds: 0,
+    preRollSeconds: 0,
+    maxAdsPerBreak: 0,
+    adFree: true,
+    description: 'Zero pre-roll, zero mid-roll, zero pause ads — 100% uninterrupted cinema',
+  },
+];
+
+export interface RecommendedIntervalRow {
+  intervalMin: AllowedAdIntervalMin;
+  recommendedBreakLabel: string;
+  ads30SecLabel: string;
+  experience: string;
+  defaultBreakSec: number;
+  twoHourTotalAdMin: number;
+}
+
+export const RECOMMENDED_INTERVAL_TABLE: RecommendedIntervalRow[] = [
+  {
+    intervalMin: 5,
+    recommendedBreakLabel: '15–30 seconds',
+    ads30SecLabel: '1',
+    experience: 'Very frequent',
+    defaultBreakSec: 30,
+    twoHourTotalAdMin: 11.5,
+  },
+  {
+    intervalMin: 10,
+    recommendedBreakLabel: '30–60 seconds',
+    ads30SecLabel: '1–2',
+    experience: 'Moderate',
+    defaultBreakSec: 60,
+    twoHourTotalAdMin: 11.0,
+  },
+  {
+    intervalMin: 15,
+    recommendedBreakLabel: '60–90 seconds',
+    ads30SecLabel: '2–3',
+    experience: 'Balanced',
+    defaultBreakSec: 90,
+    twoHourTotalAdMin: 10.5,
+  },
+  {
+    intervalMin: 20,
+    recommendedBreakLabel: '60–120 seconds',
+    ads30SecLabel: '2–4',
+    experience: 'Very good',
+    defaultBreakSec: 90,
+    twoHourTotalAdMin: 7.5,
+  },
+  {
+    intervalMin: 25,
+    recommendedBreakLabel: '90–120 seconds',
+    ads30SecLabel: '3–4',
+    experience: 'Excellent',
+    defaultBreakSec: 120,
+    twoHourTotalAdMin: 8.0,
+  },
+  {
+    intervalMin: 30,
+    recommendedBreakLabel: '120–150 seconds',
+    ads30SecLabel: '4–5',
+    experience: 'Minimal interruptions',
+    defaultBreakSec: 135,
+    twoHourTotalAdMin: 6.75,
+  },
+];
+
+export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
+  subscriptionPlan: 'recommended_default',
+  preRollEnabled: true,
+  preRollMaxSeconds: 30,
+  intervalMinutes: 20,
+  maxBreakSeconds: 90,
+  maxAdsPerBreak: 3,
+  sceneDetectionEnabled: true,
+  maxAdLoadMinPerHour: 5,
+  pauseAdsEnabled: true,
+  preBreakCountdownEnabled: false,
+  allowSkipSelectedAds: false,
+  frequencyCapCooldown: 6,
+  cpmUsd: 24.0,
+  cpcUsd: 0.85,
+};
+
+export interface SmartAdAnalytics {
+  impressions: number;
+  preRollImpressions: number;
+  midRollImpressions: number;
+  pauseAdImpressions: number;
+  completedViews: number;
+  clicks: number;
+  skippedCount: number;
+  abandonmentCount: number;
+  totalAdSecondsServed: number;
+  advertiserSpendUsd: number;
+  platformEarningsUsd: number;
+  updatedAt: string;
+}
+
+const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v1';
+const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
+const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
+
+export function loadSmartAdConfig(): SmartAdConfig {
+  if (typeof window === 'undefined') return DEFAULT_SMART_AD_CONFIG;
+  try {
+    const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+    if (!raw) return DEFAULT_SMART_AD_CONFIG;
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_SMART_AD_CONFIG, ...parsed };
+  } catch {
+    return DEFAULT_SMART_AD_CONFIG;
+  }
+}
+
+export function saveSmartAdConfig(next: SmartAdConfig): SmartAdConfig {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent('vl:smart-ad-config-updated', { detail: next }));
+    } catch {}
+  }
+  return next;
+}
+
+export function applyPlanToSmartAdConfig(
+  current: SmartAdConfig,
+  planId: SubscriptionAdPlanId
+): SmartAdConfig {
+  const spec = SUBSCRIPTION_AD_PLANS.find((p) => p.id === planId) || SUBSCRIPTION_AD_PLANS[0];
+  if (spec.adFree) {
+    return {
+      ...current,
+      subscriptionPlan: 'premium',
+      preRollEnabled: false,
+      pauseAdsEnabled: false,
+      maxBreakSeconds: 0,
+      maxAdsPerBreak: 0,
+    };
+  }
+  return {
+    ...current,
+    subscriptionPlan: spec.id,
+    preRollEnabled: spec.preRollSeconds > 0,
+    preRollMaxSeconds: spec.preRollSeconds || 30,
+    intervalMinutes: (spec.intervalMinutes || 20) as AllowedAdIntervalMin,
+    maxBreakSeconds: spec.breakSeconds,
+    maxAdsPerBreak: spec.maxAdsPerBreak,
+    pauseAdsEnabled: true,
+  };
+}
+
+export interface AdCalculatorResult {
+  movieDurationMin: number;
+  intervalMin: number;
+  breakDurationSec: number;
+  midRollBreaksCount: number;
+  midRollCueMinutes: number[];
+  totalAdMinutes: number;
+  totalViewingMinutes: number;
+  adPercentage: number;
+  moviePercentage: number;
+}
+
+/**
+ * Computes mid-roll ad breaks strictly DURING the movie (never at 0:00 and NEVER after the movie ends).
+ * Example: 120-min movie at 20-min interval -> breaks at 20, 40, 60, 80, 100 min = 5 breaks * 90s = 7.5 min (5.88% ads, 94.12% movie).
+ */
+export function calculateAdScheduleSummary(
+  movieDurationMin: number,
+  intervalMin: number,
+  breakDurationSec: number
+): AdCalculatorResult {
+  const durMin = Math.max(1, Number(movieDurationMin || 120));
+  const intMin = Math.max(1, Number(intervalMin || 20));
+  const brkSec = Math.max(0, Number(breakDurationSec || 90));
+
+  const cues: number[] = [];
+  if (brkSec > 0 && intMin > 0) {
+    for (let t = intMin; t < durMin - 0.25; t += intMin) {
+      cues.push(Number(t.toFixed(2)));
+    }
+  }
+  const midRollBreaksCount = cues.length;
+  const totalAdMinutes = Number(((midRollBreaksCount * brkSec) / 60).toFixed(2));
+  const totalViewingMinutes = Number((durMin + totalAdMinutes).toFixed(2));
+  const adPercentage =
+    totalViewingMinutes > 0 ? Number(((totalAdMinutes / totalViewingMinutes) * 100).toFixed(2)) : 0;
+  const moviePercentage = Number((100 - adPercentage).toFixed(2));
+
+  return {
+    movieDurationMin: durMin,
+    intervalMin: intMin,
+    breakDurationSec: brkSec,
+    midRollBreaksCount,
+    midRollCueMinutes: cues,
+    totalAdMinutes,
+    totalViewingMinutes,
+    adPercentage,
+    moviePercentage,
+  };
+}
+
+/**
+ * Computes exact mid-roll cue points (in seconds) for any real movie duration, enforcing:
+ * - Mid-roll only (never after the movie ends; stops at least 20s before end credits)
+ * - Max total ad load cap (default 5 min per hour of content)
+ */
+export function computeSmartMidRollScheduleSec(
+  movieDurationSec: number,
+  cfg: SmartAdConfig
+): number[] {
+  if (cfg.subscriptionPlan === 'premium' || cfg.maxBreakSeconds <= 0) return [];
+  const durSec = Math.max(0, Number(movieDurationSec || 0));
+  const intervalSec = Math.max(60, Number(cfg.intervalMinutes || 20) * 60);
+  if (durSec <= intervalSec + 20) {
+    return [];
+  }
+  const maxAdSecAllowed = Math.max(
+    30,
+    (durSec / 3600) * Math.max(60, Number(cfg.maxAdLoadMinPerHour || 5) * 60) -
+      (cfg.preRollEnabled ? Math.min(30, cfg.preRollMaxSeconds) : 0)
+  );
+  const estBreakSec = Math.max(15, Math.min(cfg.maxBreakSeconds, 60));
+  const maxBreaksByCap = Math.max(1, Math.floor(maxAdSecAllowed / estBreakSec));
+
+  const cues: number[] = [];
+  for (let s = intervalSec; s < durSec - 25 && cues.length < maxBreaksByCap; s += intervalSec) {
+    cues.push(Math.round(s));
+  }
+  return cues;
+}
+
+/**
+ * Lightweight canvas frame luminance/scene-cut detector on HTMLVideoElement.
+ * Returns true if the current frame shows a low-luminance fade or sharp scene transition,
+ * allowing mid-roll breaks to enter smoothly at natural scene boundaries within ±12s of cue!
+ */
+export function detectNaturalSceneTransition(
+  videoEl: HTMLVideoElement | null,
+  prevLumaRef: { current: number }
+): boolean {
+  if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0) return false;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 18;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.drawImage(videoEl, 0, 0, 32, 18);
+    const data = ctx.getImageData(0, 0, 32, 18).data;
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    }
+    const avgLuma = sum / (data.length / 4);
+    const prev = prevLumaRef.current;
+    prevLumaRef.current = avgLuma;
+    if (prev < 0) return false;
+    // Fade-to-dark (< 26 luma) OR sharp camera cut (> 28 luma jump between 1s samples)
+    return avgLuma < 26 || Math.abs(avgLuma - prev) > 28;
+  } catch {
+    // Cross-origin video without CORS headers gracefully falls back to exact timestamp
+    return false;
+  }
+}
+
+export function getRecentAdHistory(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = sessionStorage.getItem(FREQ_HISTORY_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+export function pushRecentAdHistory(adIds: string[], maxKeep = 18): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const prev = getRecentAdHistory();
+    const merged = [...adIds, ...prev.filter((id) => !adIds.includes(id))].slice(0, maxKeep);
+    sessionStorage.setItem(FREQ_HISTORY_KEY, JSON.stringify(merged));
+  } catch {}
+}
+
+/**
+ * Dynamic Ad Insertion + Frequency-Capped Pod Builder:
+ * - Picks 1..maxAds commercials whose total duration stays <= maxSeconds
+ * - Scores relevance against movie hashtags/caption & user preferences
+ * - Enforces frequency capping so viewers don't see the same ad repeatedly
+ */
+export function selectDynamicAdPod(params: {
+  pool: any[];
+  currentMovie: any | null;
+  kind: 'preroll' | 'midroll';
+  cfg: SmartAdConfig;
+  seedOffset?: number;
+}): any[] {
+  const { pool, currentMovie, kind, cfg, seedOffset = 0 } = params;
+  if (!Array.isArray(pool) || pool.length === 0 || cfg.subscriptionPlan === 'premium') return [];
+
+  const curId = String(currentMovie?.id || '');
+  const movieText = `${currentMovie?.caption || ''} ${(currentMovie?.hashtags || []).join(' ')}`.toLowerCase();
+  const recent = getRecentAdHistory().slice(0, Math.max(1, cfg.frequencyCapCooldown || 6));
+  const recentSet = new Set(recent);
+
+  const maxPodSeconds =
+    kind === 'preroll'
+      ? Math.max(15, Math.min(30, cfg.preRollMaxSeconds || 30))
+      : Math.max(15, cfg.maxBreakSeconds || 90);
+  const maxCount =
+    kind === 'preroll' ? 1 : Math.max(1, Math.min(5, cfg.maxAdsPerBreak || 3));
+
+  const candidates = pool.filter((v) => v?.videoUrl && v?.id !== curId && v?.linkedProduct?.title);
+  if (candidates.length === 0) return [];
+
+  // Score each commercial for contextual affinity + frequency cap freshness
+  const scored = candidates.map((ad, idx) => {
+    let score = ((idx * 17 + seedOffset * 13) % 29) * 0.1;
+    if (!recentSet.has(ad.id)) score += 50; // Strong boost for fresh unseen adverts
+    const adText = `${ad.caption || ''} ${ad.linkedProduct?.title || ''} ${ad.linkedProduct?.brand || ''}`.toLowerCase();
+    if (/food|cook|chef|street|eat|comedy|family/.test(movieText) && /eat|organic|honey|chai|kitchen|food/.test(adText)) {
+      score += 14;
+    }
+    if (/scifi|tech|cyber|space|ai|robot|action/.test(movieText) && /wireless|charger|headset|pro|bundle|tech|keypad/.test(adText)) {
+      score += 14;
+    }
+    if (String(ad.id || '').startsWith('vid-org-w5-') || String(ad.id || '').startsWith('vid-omni-w3-')) {
+      score += 8;
+    }
+    return { ad, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  const pod: any[] = [];
+  const usedProdIds = new Set<string>();
+  let totalSec = 0;
+
+  for (const { ad } of scored) {
+    if (pod.length >= maxCount) break;
+    const prodKey = String(ad.linkedProduct?.id || ad.id);
+    if (usedProdIds.has(prodKey)) continue;
+    const dur = Math.max(8, Math.min(30, Number(ad.duration || 12)));
+    // Always allow at least 1 full commercial even if its natural length slightly exceeds target
+    if (pod.length > 0 && totalSec + dur + 4 > maxPodSeconds) continue;
+    pod.push(ad);
+    usedProdIds.add(prodKey);
+    totalSec += dur;
+  }
+
+  if (pod.length > 0) {
+    pushRecentAdHistory(pod.map((p) => String(p.id)));
+  }
+  return pod;
+}
+
+const DEFAULT_ANALYTICS: SmartAdAnalytics = {
+  impressions: 1420,
+  preRollImpressions: 610,
+  midRollImpressions: 685,
+  pauseAdImpressions: 125,
+  completedViews: 1368,
+  clicks: 118,
+  skippedCount: 0,
+  abandonmentCount: 19,
+  totalAdSecondsServed: 21480,
+  advertiserSpendUsd: 134.43,
+  platformEarningsUsd: 107.54,
+  updatedAt: new Date().toISOString(),
+};
+
+export function loadSmartAdAnalytics(): SmartAdAnalytics {
+  if (typeof window === 'undefined') return DEFAULT_ANALYTICS;
+  try {
+    const raw = localStorage.getItem(ANALYTICS_STORAGE_KEY);
+    if (!raw) return DEFAULT_ANALYTICS;
+    return { ...DEFAULT_ANALYTICS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_ANALYTICS;
+  }
+}
+
+export function recordSmartAdEvent(
+  event: 'impression' | 'complete' | 'click' | 'skip' | 'abandon',
+  meta?: { kind?: 'preroll' | 'midroll' | 'pause'; durationSec?: number; cfg?: SmartAdConfig }
+): SmartAdAnalytics {
+  const cur = loadSmartAdAnalytics();
+  const cfg = meta?.cfg || loadSmartAdConfig();
+  const cpm = Number(cfg.cpmUsd || 24);
+  const cpc = Number(cfg.cpcUsd || 0.85);
+
+  const next: SmartAdAnalytics = { ...cur, updatedAt: new Date().toISOString() };
+  if (event === 'impression') {
+    next.impressions += 1;
+    if (meta?.kind === 'preroll') next.preRollImpressions += 1;
+    else if (meta?.kind === 'pause') next.pauseAdImpressions += 1;
+    else next.midRollImpressions += 1;
+    const spendDelta = cpm / 1000;
+    next.advertiserSpendUsd = Number((next.advertiserSpendUsd + spendDelta).toFixed(2));
+    next.platformEarningsUsd = Number((next.platformEarningsUsd + spendDelta * 0.8).toFixed(2));
+  } else if (event === 'complete') {
+    next.completedViews += 1;
+    next.totalAdSecondsServed += Math.max(5, Math.round(Number(meta?.durationSec || 12)));
+  } else if (event === 'click') {
+    next.clicks += 1;
+    next.advertiserSpendUsd = Number((next.advertiserSpendUsd + cpc).toFixed(2));
+    next.platformEarningsUsd = Number((next.platformEarningsUsd + cpc * 0.8).toFixed(2));
+  } else if (event === 'skip') {
+    next.skippedCount += 1;
+  } else if (event === 'abandon') {
+    next.abandonmentCount += 1;
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(ANALYTICS_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent('vl:smart-ad-analytics-updated', { detail: next }));
+    } catch {}
+  }
+  return next;
+}

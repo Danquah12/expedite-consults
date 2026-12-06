@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { SmartAdEngineConsole } from '../components/SmartAdEngineConsole';
 
 /**
  * Screen 18 · Live Platform Operations, Telemetry & Ranking Leaderboard
@@ -67,6 +68,11 @@ export default function AdminDashboardPage() {
             <div style={{ fontSize: 28, fontWeight: 800, marginTop: 6 }}>{s.value}</div>
           </div>
         ))}
+      </div>
+
+      {/* Smart Streaming Ad Engine, Interactive Calculator, Subscription Tiers & Revenue Analytics */}
+      <div style={{ marginTop: 24 }}>
+        <SmartAdEngineConsole />
       </div>
 
       {/* System Service Health */}

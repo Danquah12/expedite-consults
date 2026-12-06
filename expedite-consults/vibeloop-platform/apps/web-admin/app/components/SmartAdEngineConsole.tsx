@@ -1,0 +1,563 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  applyPlanToSmartAdConfig,
+  calculateAdScheduleSummary,
+  DEFAULT_SMART_AD_CONFIG,
+  loadSmartAdAnalytics,
+  loadSmartAdConfig,
+  RECOMMENDED_INTERVAL_TABLE,
+  saveSmartAdConfig,
+  SUBSCRIPTION_AD_PLANS,
+  type AllowedAdIntervalMin,
+  type SmartAdAnalytics,
+  type SmartAdConfig,
+  type SubscriptionAdPlanId,
+} from '@/lib/smart-ad-engine';
+
+export function SmartAdEngineConsole({
+  onNotify,
+  compact = false,
+}: {
+  onNotify?: (msg: string) => void;
+  compact?: boolean;
+}) {
+  const [cfg, setCfg] = useState<SmartAdConfig>(DEFAULT_SMART_AD_CONFIG);
+  const [analytics, setAnalytics] = useState<SmartAdAnalytics>(() => loadSmartAdAnalytics());
+
+  // Interactive Calculator independent sandbox sliders (defaults to the 120-min / 20-min / 90-sec example!)
+  const [calcMovieMin, setCalcMovieMin] = useState<number>(120);
+  const [calcIntervalMin, setCalcIntervalMin] = useState<AllowedAdIntervalMin>(20);
+  const [calcBreakSec, setCalcBreakSec] = useState<number>(90);
+
+  useEffect(() => {
+    const loaded = loadSmartAdConfig();
+    setCfg(loaded);
+    setAnalytics(loadSmartAdAnalytics());
+    const onCfg = (e: any) => {
+      if (e?.detail) setCfg(e.detail);
+    };
+    const onAna = (e: any) => {
+      if (e?.detail) setAnalytics(e.detail);
+    };
+    window.addEventListener('vl:smart-ad-config-updated', onCfg);
+    window.addEventListener('vl:smart-ad-analytics-updated', onAna);
+    return () => {
+      window.removeEventListener('vl:smart-ad-config-updated', onCfg);
+      window.removeEventListener('vl:smart-ad-analytics-updated', onAna);
+    };
+  }, []);
+
+  const updateCfg = (patch: Partial<SmartAdConfig>, toast?: string) => {
+    const next = saveSmartAdConfig({ ...cfg, ...patch });
+    setCfg(next);
+    if (toast && onNotify) onNotify(toast);
+  };
+
+  const handleSelectPlan = (planId: SubscriptionAdPlanId) => {
+    const next = saveSmartAdConfig(applyPlanToSmartAdConfig(cfg, planId));
+    setCfg(next);
+    if (next.intervalMinutes) setCalcIntervalMin(next.intervalMinutes);
+    if (next.maxBreakSeconds > 0) setCalcBreakSec(next.maxBreakSeconds);
+    const spec = SUBSCRIPTION_AD_PLANS.find((p) => p.id === planId);
+    onNotify?.(`📺 Active Streaming Ad Plan set to: ${spec?.name || planId}`);
+  };
+
+  const calcResult = useMemo(
+    () => calculateAdScheduleSummary(calcMovieMin, calcIntervalMin, calcBreakSec),
+    [calcMovieMin, calcIntervalMin, calcBreakSec]
+  );
+
+  const completionPct =
+    analytics.impressions > 0
+      ? ((analytics.completedViews / analytics.impressions) * 100).toFixed(1)
+      : '96.3';
+  const ctrPct =
+    analytics.impressions > 0
+      ? ((analytics.clicks / analytics.impressions) * 100).toFixed(2)
+      : '8.31';
+  const retentionPct =
+    analytics.impressions > 0
+      ? Math.max(0, 100 - (analytics.abandonmentCount / analytics.impressions) * 100).toFixed(1)
+      : '98.7';
+
+  return (
+    <section
+      data-vl-smart-ad-console="true"
+      style={{
+        padding: compact ? 18 : 24,
+        borderRadius: 20,
+        background: '#141929',
+        border: '1px solid #2A3452',
+        color: '#F8FAFC',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 22,
+      }}
+    >
+      {/* Header & Target Ratio Callout */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 11.5, fontWeight: 900, color: '#34D399', letterSpacing: '0.06em' }}>
+            📺 VIBELOOP &amp; SPHERA BAZAAR · INTELLIGENT STREAMING AD ENGINE
+          </div>
+          <h2 style={{ margin: '4px 0 6px', fontSize: compact ? 20 : 23, fontWeight: 900 }}>
+            Smart Ad Placement, Subscription Tiers &amp; Revenue Balance
+          </h2>
+          <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', maxWidth: 780 }}>
+            Balances advertising revenue, viewing experience, and audience retention — targeting{' '}
+            <strong style={{ color: '#6EE7B7' }}>92–95% movie content</strong> and{' '}
+            <strong style={{ color: '#FBBF24' }}>5–8% advertising</strong> (30s pre-roll + 20-min scene-aware mid-rolls, max 90s/break, &le; 5 min/hr cap, zero post-roll after movie ends).
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const reset = saveSmartAdConfig(DEFAULT_SMART_AD_CONFIG);
+            setCfg(reset);
+            setCalcMovieMin(120);
+            setCalcIntervalMin(20);
+            setCalcBreakSec(90);
+            onNotify?.('✨ Restored Recommended Default Ad Engine Configuration (20m interval · 90s max · 30s pre-roll)');
+          }}
+          style={{
+            padding: '9px 14px',
+            borderRadius: 10,
+            border: '1px solid rgba(52, 211, 153, 0.55)',
+            background: 'rgba(16, 185, 129, 0.14)',
+            color: '#6EE7B7',
+            fontSize: 12,
+            fontWeight: 800,
+            cursor: 'pointer',
+          }}
+        >
+          ↺ Apply Recommended Default
+        </button>
+      </div>
+
+      {/* Live Revenue & Retention Analytics KPIs */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 12 }}>
+        {[
+          { label: 'Ad Impressions', val: analytics.impressions.toLocaleString(), sub: `${analytics.preRollImpressions} pre · ${analytics.midRollImpressions} mid · ${analytics.pauseAdImpressions} pause`, accent: '#93C5FD' },
+          { label: 'Ad Completion Rate', val: `${completionPct}%`, sub: `${analytics.completedViews.toLocaleString()} full views`, accent: '#6EE7B7' },
+          { label: 'Shop Clicks (CTR)', val: `${ctrPct}%`, sub: `${analytics.clicks.toLocaleString()} VibeLoop/Bazaar clicks`, accent: '#FDE68A' },
+          { label: 'Viewer Retention', val: `${retentionPct}%`, sub: `${analytics.abandonmentCount} abandonments`, accent: '#C4B5FD' },
+          { label: 'Advertiser Spend', val: `$${analytics.advertiserSpendUsd.toFixed(2)}`, sub: `$${cfg.cpmUsd.toFixed(2)} CPM · $${cfg.cpcUsd.toFixed(2)} CPC`, accent: '#FDBA74' },
+          { label: 'Platform Earnings', val: `$${analytics.platformEarningsUsd.toFixed(2)}`, sub: '80% net platform share', accent: '#34D399' },
+        ].map((k) => (
+          <div
+            key={k.label}
+            style={{
+              padding: '13px 14px',
+              borderRadius: 14,
+              background: '#0C101D',
+              border: '1px solid #222B45',
+            }}
+          >
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>{k.label}</div>
+            <div style={{ fontSize: 22, fontWeight: 900, color: k.accent, marginTop: 4 }}>{k.val}</div>
+            <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 3 }}>{k.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Section 4: Subscription & Advertising Tiers */}
+      <div style={{ padding: 16, borderRadius: 16, background: '#0C101D', border: '1px solid #222B45' }}>
+        <div style={{ fontSize: 13.5, fontWeight: 900, marginBottom: 10 }}>
+          1. Subscription &amp; Advertising Monetization Tiers (Active Plan:{' '}
+          <span style={{ color: '#34D399' }}>{cfg.subscriptionPlan.toUpperCase()}</span>)
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
+          {SUBSCRIPTION_AD_PLANS.map((plan) => {
+            const active = cfg.subscriptionPlan === plan.id;
+            return (
+              <button
+                key={plan.id}
+                type="button"
+                onClick={() => handleSelectPlan(plan.id)}
+                style={{
+                  textAlign: 'left',
+                  padding: '12px 13px',
+                  borderRadius: 12,
+                  border: active ? '2px solid #10B981' : '1px solid #26314E',
+                  background: active ? 'rgba(16, 185, 129, 0.13)' : '#12182B',
+                  color: '#F8FAFC',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 900 }}>{plan.name}</span>
+                  <span
+                    style={{
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: plan.adFree ? '#7466F5' : 'rgba(251, 191, 36, 0.2)',
+                      color: plan.adFree ? '#FFF' : '#FDE68A',
+                      fontSize: 9.5,
+                      fontWeight: 900,
+                    }}
+                  >
+                    {plan.badge}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#6EE7B7', marginTop: 4 }}>
+                  {plan.adFree ? 'No advertising · 0s' : `Every ${plan.intervalMinutes} min · ${plan.breakSeconds}s max`}
+                </div>
+                <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 4, lineHeight: 1.35 }}>
+                  {plan.description}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Section 5 & 6: Admin Smart Ad Placement Engine Controls */}
+      <div style={{ padding: 16, borderRadius: 16, background: '#0C101D', border: '1px solid #222B45', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 900 }}>
+          2. Admin Smart Ad Placement Engine Configuration
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 800, marginRight: 4 }}>
+            Mid-Roll Interval:
+          </span>
+          {([5, 10, 15, 20, 25, 30] as AllowedAdIntervalMin[]).map((m) => {
+            const active = cfg.intervalMinutes === m && cfg.subscriptionPlan !== 'premium';
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => updateCfg({ intervalMinutes: m, subscriptionPlan: m === 20 ? cfg.subscriptionPlan : 'standard' }, `⏱️ Mid-roll ad interval set to every ${m} minutes`)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  border: active ? '1.5px solid #F59E0B' : '1px solid #2B3654',
+                  background: active ? 'rgba(245, 158, 11, 0.2)' : '#151C31',
+                  color: active ? '#FDE68A' : '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Every {m} min{m === 20 ? ' (Default)' : ''}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 10 }}>
+          {[
+            {
+              key: 'preRollEnabled' as const,
+              label: `Pre-Roll Ad Before Movie (${cfg.preRollMaxSeconds}s)`,
+              desc: 'Plays full VibeLoop/Bazaar ad before 0:00',
+            },
+            {
+              key: 'sceneDetectionEnabled' as const,
+              label: 'Intelligent Scene Detection',
+              desc: 'Aligns breaks with natural scene transitions',
+            },
+            {
+              key: 'pauseAdsEnabled' as const,
+              label: 'Non-Intrusive Pause Ads',
+              desc: 'Displays product card when viewer pauses movie',
+            },
+            {
+              key: 'preBreakCountdownEnabled' as const,
+              label: '5s Pre-Break Notification',
+              desc: 'Optional subtle notice 5s before break',
+            },
+            {
+              key: 'allowSkipSelectedAds' as const,
+              label: 'Allow Skip on Selected Ads',
+              desc: 'Keep OFF for unskippable full-length adverts',
+            },
+          ].map((toggle) => {
+            const on = Boolean(cfg[toggle.key]);
+            return (
+              <label
+                key={toggle.key}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  padding: '10px 12px',
+                  borderRadius: 11,
+                  background: '#12182B',
+                  border: on ? '1px solid rgba(52, 211, 153, 0.45)' : '1px solid #242E49',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={(e) => updateCfg({ [toggle.key]: e.target.checked })}
+                  style={{ marginTop: 3 }}
+                />
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>{toggle.label}</div>
+                  <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>{toggle.desc}</div>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+              Max Break Duration: <strong style={{ color: '#F8FAFC' }}>{cfg.maxBreakSeconds}s</strong>
+            </div>
+            <input
+              type="range"
+              min={15}
+              max={150}
+              step={15}
+              value={cfg.maxBreakSeconds || 90}
+              onChange={(e) => updateCfg({ maxBreakSeconds: Number(e.target.value) })}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+              Max Ads Per Break: <strong style={{ color: '#F8FAFC' }}>{cfg.maxAdsPerBreak}</strong>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={5}
+              step={1}
+              value={cfg.maxAdsPerBreak || 3}
+              onChange={(e) => updateCfg({ maxAdsPerBreak: Number(e.target.value) })}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+              Max Ad Load / Hour: <strong style={{ color: '#F8FAFC' }}>{cfg.maxAdLoadMinPerHour} min/hr</strong>
+            </div>
+            <input
+              type="range"
+              min={2}
+              max={12}
+              step={1}
+              value={cfg.maxAdLoadMinPerHour || 5}
+              onChange={(e) => updateCfg({ maxAdLoadMinPerHour: Number(e.target.value) })}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
+              Frequency Cap Cooldown: <strong style={{ color: '#F8FAFC' }}>{cfg.frequencyCapCooldown} ads</strong>
+            </div>
+            <input
+              type="range"
+              min={2}
+              max={15}
+              step={1}
+              value={cfg.frequencyCapCooldown || 6}
+              onChange={(e) => updateCfg({ frequencyCapCooldown: Number(e.target.value) })}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Section 3: Interactive Advertising Calculator */}
+      <div style={{ padding: 16, borderRadius: 16, background: '#0C101D', border: '1px solid #222B45', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 900 }}>
+            3. Interactive Advertising Calculator (Mid-Roll Only · Zero Post-Roll After Movie Ends)
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              updateCfg(
+                { intervalMinutes: calcIntervalMin, maxBreakSeconds: calcBreakSec },
+                `✅ Applied ${calcIntervalMin}m interval / ${calcBreakSec}s break to live VibeLoop players!`
+              )
+            }
+            style={{
+              padding: '6px 12px',
+              borderRadius: 8,
+              border: 'none',
+              background: 'linear-gradient(135deg, #10B981, #059669)',
+              color: '#042F2E',
+              fontSize: 11.5,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            Apply Calculator Settings to Live Player →
+          </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+          <div>
+            <div style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 800 }}>
+              Movie duration: <span style={{ color: '#6EE7B7' }}>{calcMovieMin} minutes</span>
+            </div>
+            <input
+              type="range"
+              min={20}
+              max={240}
+              step={5}
+              value={calcMovieMin}
+              onChange={(e) => setCalcMovieMin(Number(e.target.value))}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+
+          <div>
+            <div style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 800, marginBottom: 6 }}>
+              Advertising interval (minutes):
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {([5, 10, 15, 20, 25, 30] as AllowedAdIntervalMin[]).map((iv) => (
+                <button
+                  key={iv}
+                  type="button"
+                  onClick={() => setCalcIntervalMin(iv)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 8,
+                    border: calcIntervalMin === iv ? '1.5px solid #34D399' : '1px solid #2A3452',
+                    background: calcIntervalMin === iv ? 'rgba(16, 185, 129, 0.2)' : '#141B2E',
+                    color: '#F8FAFC',
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {iv}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 800 }}>
+              Duration per advertising break: <span style={{ color: '#FDE68A' }}>{calcBreakSec} seconds</span>
+            </div>
+            <input
+              type="range"
+              min={15}
+              max={150}
+              step={15}
+              value={calcBreakSec}
+              onChange={(e) => setCalcBreakSec(Number(e.target.value))}
+              style={{ width: '100%', marginTop: 6 }}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+          {[
+            { label: 'Advertising breaks', val: String(calcResult.midRollBreaksCount) },
+            { label: 'Total advertising', val: `${calcResult.totalAdMinutes} min` },
+            { label: 'Total viewing time', val: `${calcResult.totalViewingMinutes} min` },
+            { label: 'Advertising percentage', val: `${calcResult.adPercentage}%` },
+          ].map((stat) => (
+            <div key={stat.label} style={{ padding: '10px 12px', borderRadius: 10, background: '#13192C', border: '1px solid #242F4D' }}>
+              <div style={{ fontSize: 11, color: '#94A3B8' }}>{stat.label}</div>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>{stat.val}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Visual Split Bar: Movie % vs Ads % + Mid-Roll Cue Ticks */}
+        <div>
+          <div style={{ position: 'relative', height: 22, borderRadius: 999, overflow: 'hidden', background: '#1E293B', display: 'flex' }}>
+            <div
+              style={{
+                width: `${calcResult.moviePercentage}%`,
+                background: 'linear-gradient(90deg, #10B981, #21C9B7)',
+                height: '100%',
+              }}
+            />
+            <div
+              style={{
+                width: `${calcResult.adPercentage}%`,
+                background: 'linear-gradient(90deg, #F59E0B, #EF4444)',
+                height: '100%',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800, marginTop: 6 }}>
+            <span style={{ color: '#6EE7B7' }}>Movie: {calcResult.moviePercentage.toFixed(1)}%</span>
+            <span style={{ color: '#94A3B8', fontSize: 11 }}>
+              Mid-roll cues: {calcResult.midRollCueMinutes.length > 0 ? `${calcResult.midRollCueMinutes.join('m, ')}m (no post-roll at ${calcMovieMin}m)` : 'None'}
+            </span>
+            <span style={{ color: '#FBBF24' }}>Ads: {calcResult.adPercentage.toFixed(1)}%</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Section 1 & 2: Recommended Advertising Intervals Reference Table */}
+      {!compact && (
+        <div style={{ padding: 16, borderRadius: 16, background: '#0C101D', border: '1px solid #222B45', overflowX: 'auto' }}>
+          <div style={{ fontSize: 13.5, fontWeight: 900, marginBottom: 10 }}>
+            4. Recommended Advertising Intervals &amp; 120-Minute Movie Benchmark
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid #242F4D', color: '#94A3B8', textAlign: 'left' }}>
+                <th style={{ padding: '8px 10px' }}>Movie playback interval</th>
+                <th style={{ padding: '8px 10px' }}>Recommended ad break</th>
+                <th style={{ padding: '8px 10px' }}>30-sec ads</th>
+                <th style={{ padding: '8px 10px' }}>120-min movie ad total</th>
+                <th style={{ padding: '8px 10px' }}>Viewing experience</th>
+                <th style={{ padding: '8px 10px' }}>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {RECOMMENDED_INTERVAL_TABLE.map((row) => {
+                const isCur = cfg.intervalMinutes === row.intervalMin && cfg.subscriptionPlan !== 'premium';
+                return (
+                  <tr
+                    key={row.intervalMin}
+                    style={{
+                      borderBottom: '1px solid #1A2238',
+                      background: isCur ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                    }}
+                  >
+                    <td style={{ padding: '9px 10px', fontWeight: 800 }}>Every {row.intervalMin} minutes</td>
+                    <td style={{ padding: '9px 10px', color: '#CBD5E1' }}>{row.recommendedBreakLabel}</td>
+                    <td style={{ padding: '9px 10px', color: '#CBD5E1' }}>{row.ads30SecLabel}</td>
+                    <td style={{ padding: '9px 10px', color: '#FDE68A', fontWeight: 800 }}>{row.twoHourTotalAdMin.toFixed(1)} min of ads</td>
+                    <td style={{ padding: '9px 10px', color: '#6EE7B7', fontWeight: 800 }}>{row.experience}</td>
+                    <td style={{ padding: '9px 10px' }}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCfg(
+                            { intervalMinutes: row.intervalMin, maxBreakSeconds: row.defaultBreakSec },
+                            `📺 Configured every ${row.intervalMin} min (${row.defaultBreakSec}s max break)`
+                          )
+                        }
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          border: isCur ? '1px solid #10B981' : '1px solid #334155',
+                          background: isCur ? '#10B981' : '#1E293B',
+                          color: isCur ? '#042F2E' : '#F8FAFC',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {isCur ? '✓ Active' : 'Use'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

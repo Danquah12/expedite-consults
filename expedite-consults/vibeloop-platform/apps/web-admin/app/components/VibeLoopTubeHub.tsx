@@ -5,6 +5,15 @@ import Link from 'next/link';
 import type { VlViewMode } from './VibeLoopWorkspace';
 import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
+import {
+  DEFAULT_SMART_AD_CONFIG,
+  detectNaturalSceneTransition,
+  loadSmartAdConfig,
+  recordSmartAdEvent,
+  selectDynamicAdPod,
+  type SmartAdConfig,
+} from '@/lib/smart-ad-engine';
+import { SmartAdEngineConsole } from './SmartAdEngineConsole';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -140,8 +149,12 @@ export function VibeLoopTubeHub({
   const tubeAdVideoRef = useRef<HTMLVideoElement | null>(null);
   const tubeAdTagAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // ── VL Tube Broadcast TV Mid-Roll Product Advert & Corner Showcase Engine ──
+  // ── VL Tube Smart Ad Placement Engine (30s Pre-Roll + 20m Default Scene-Aware Mid-Roll Pods <= 90s + Zero Post-Roll) ──
+  const [smartAdCfg, setSmartAdCfg] = useState<SmartAdConfig>(DEFAULT_SMART_AD_CONFIG);
+  const [showTubeAdStudio, setShowTubeAdStudio] = useState<boolean>(false);
+  const [tubeMainPaused, setTubeMainPaused] = useState<boolean>(false);
   const [tubeAdBreakActive, setTubeAdBreakActive] = useState<boolean>(false);
+  const [tubeAdBreakKind, setTubeAdBreakKind] = useState<'preroll' | 'midroll'>('preroll');
   const [tubeAdPhase, setTubeAdPhase] = useState<'video' | 'outro_tag'>('video');
   const [tubeAdTotalMs, setTubeAdTotalMs] = useState<number>(15000);
   const [tubeAdRemainingMs, setTubeAdRemainingMs] = useState<number>(15000);
@@ -149,10 +162,24 @@ export function VibeLoopTubeHub({
   const [tubeAdMuted, setTubeAdMuted] = useState<boolean>(false);
   const [tubeCornerStep, setTubeCornerStep] = useState<number>(0);
   const [tubePendingNextVideoId, setTubePendingNextVideoId] = useState<string | null>(null);
+  const tubeAdPodQueueRef = useRef<any[]>([]);
+  const tubeAdPodIndexRef = useRef<number>(0);
+  const tubePreRollPlayedIdRef = useRef<string>('');
+  const tubeServedAdSecRef = useRef<number>(0);
+  const tubeScenePrevLumaRef = useRef<number>(-1);
   const tubeResumeTimeRef = useRef<number>(0);
   const tubeWatchSecRef = useRef<number>(0);
   const tubeBreakCountRef = useRef<number>(0);
   const tubeGlobalAdStepRef = useRef<number>(0);
+
+  useEffect(() => {
+    setSmartAdCfg(loadSmartAdConfig());
+    const onCfg = (e: any) => {
+      if (e?.detail) setSmartAdCfg(e.detail);
+    };
+    window.addEventListener('vl:smart-ad-config-updated', onCfg);
+    return () => window.removeEventListener('vl:smart-ad-config-updated', onCfg);
+  }, []);
 
   const sendTubeYtCommand = useCallback((func: string, args: any[] = []) => {
     try {
@@ -433,11 +460,17 @@ export function VibeLoopTubeHub({
         tubeAdTagAudioRef.current.currentTime = 0;
       } catch {}
     }
+    recordSmartAdEvent('complete', {
+      kind: tubeAdBreakKind,
+      durationSec: Math.round(tubeAdTotalMs / 1000),
+      cfg: smartAdCfg,
+    });
+    tubeAdPodQueueRef.current = [];
+    tubeAdPodIndexRef.current = 0;
     setTubeAdPhase('video');
     setTubeAdBreakActive(false);
     setTubeAdRemainingMs(15000);
 
-    // If this advert ran as a between-video transition right as the previous video ended, advance to the next video now!
     if (tubePendingNextVideoId) {
       const nextId = tubePendingNextVideoId;
       setTubePendingNextVideoId(null);
@@ -445,96 +478,158 @@ export function VibeLoopTubeHub({
       return;
     }
 
-    // Otherwise resume the active movie right where it paused!
     const vEl = tubeMainVideoRef.current;
     if (vEl) {
-      if (tubeResumeTimeRef.current > 0 && Math.abs(vEl.currentTime - tubeResumeTimeRef.current) > 0.4) {
+      if (tubeResumeTimeRef.current >= 0 && Math.abs(vEl.currentTime - tubeResumeTimeRef.current) > 0.4) {
         try { vEl.currentTime = tubeResumeTimeRef.current; } catch {}
       }
       vEl.play().catch(() => {});
     }
     sendTubeYtCommand('playVideo');
-  }, [tubePendingNextVideoId, sendTubeYtCommand]);
+  }, [tubePendingNextVideoId, sendTubeYtCommand, tubeAdBreakKind, tubeAdTotalMs, smartAdCfg]);
 
   const beginTubeAdOutroTag = useCallback(() => {
+    const nextIdx = tubeAdPodIndexRef.current + 1;
+    if (nextIdx < tubeAdPodQueueRef.current.length) {
+      const nextAd = tubeAdPodQueueRef.current[nextIdx];
+      tubeAdPodIndexRef.current = nextIdx;
+      const nextMs = Math.max(TUBE_AD_MIN_MS, Math.round(Number(nextAd.duration || 12) * 1000));
+      tubeServedAdSecRef.current += Math.round(nextMs / 1000);
+      recordSmartAdEvent('impression', { kind: tubeAdBreakKind, cfg: smartAdCfg });
+      setTubeAdCurrentCommercial(nextAd);
+      setTubeAdTotalMs(nextMs + 4800);
+      setTubeAdRemainingMs(nextMs + 4800);
+      setTubeAdPhase('video');
+      return;
+    }
     setTubeAdPhase('outro_tag');
     setTubeAdTotalMs(4800);
     setTubeAdRemainingMs(4800);
-  }, []);
+  }, [tubeAdBreakKind, smartAdCfg]);
 
   const triggerTubeAdBreak = useCallback(
-    (nextVideoIdAfterAd: string | null = null) => {
+    (kind: 'preroll' | 'midroll', nextVideoIdAfterAd: string | null = null) => {
       if (tubeCommercialPool.length === 0 || hubMode !== 'watch') return;
-      const curId = String(activeVideo?.id || '');
-      const pool = tubeCommercialPool.filter((c) => c.id !== curId);
-      if (pool.length === 0) return;
+      if (smartAdCfg.subscriptionPlan === 'premium') return;
       const step = tubeGlobalAdStepRef.current++;
+      const pod = selectDynamicAdPod({
+        pool: tubeCommercialPool,
+        currentMovie: activeVideo,
+        kind,
+        cfg: smartAdCfg,
+        seedOffset: step,
+      });
+      if (pod.length === 0) return;
+
       tubeWatchSecRef.current = 0;
-      tubeBreakCountRef.current += 1;
-      const chosen = pool[step % pool.length] || pool[0];
-      const estMs = Math.max(15000, Math.round(Number(chosen.duration || 15) * 1000) + 4800);
+      if (kind === 'midroll') tubeBreakCountRef.current += 1;
+
+      const firstAd = pod[0];
+      const firstMs = Math.max(12000, Math.round(Number(firstAd.duration || 12) * 1000));
+      tubeAdPodQueueRef.current = pod;
+      tubeAdPodIndexRef.current = 0;
+      tubeServedAdSecRef.current += Math.round(firstMs / 1000);
+      recordSmartAdEvent('impression', { kind, cfg: smartAdCfg });
 
       const vEl = tubeMainVideoRef.current;
       if (vEl) {
-        tubeResumeTimeRef.current = vEl.currentTime;
+        tubeResumeTimeRef.current = kind === 'preroll' ? 0 : vEl.currentTime;
         try { vEl.pause(); } catch {}
+      } else {
+        tubeResumeTimeRef.current = 0;
       }
       sendTubeYtCommand('pauseVideo');
       setTubePendingNextVideoId(nextVideoIdAfterAd);
       setTubeCornerStep((s) => s + 1);
-      setTubeAdCurrentCommercial(chosen);
+      setTubeAdBreakKind(kind);
+      setTubeAdCurrentCommercial(firstAd);
       setTubeAdPhase('video');
-      setTubeAdTotalMs(estMs);
-      setTubeAdRemainingMs(estMs);
+      setTubeAdTotalMs(firstMs + 4800);
+      setTubeAdRemainingMs(firstMs + 4800);
       setTubeAdBreakActive(true);
     },
-    [tubeCommercialPool, hubMode, activeVideo?.id, sendTubeYtCommand]
+    [tubeCommercialPool, hubMode, activeVideo, smartAdCfg, sendTubeYtCommand]
   );
 
+  // Mid-roll advertisements only — NO advertisement is inserted after the movie ends!
+  // (When the next movie starts, Pre-Roll handles the before-movie slot cleanly.)
   const handleVideoEnded = useCallback(() => {
     if (autoplayNext && upNextQueue.length > 0) {
-      const nextId = upNextQueue[0].id;
-      // Play a full between-video product advert as VL Tube advances to the next video!
-      if (isActiveMovieOrShow && tubeCommercialPool.length > 0) {
-        triggerTubeAdBreak(nextId);
-        return;
-      }
-      setSelectedVideoId(nextId);
+      setSelectedVideoId(upNextQueue[0].id);
     }
-  }, [autoplayNext, upNextQueue, isActiveMovieOrShow, tubeCommercialPool.length, triggerTubeAdBreak]);
+  }, [autoplayNext, upNextQueue]);
 
   // Reset watch-time counters cleanly when switching to a new video
   useEffect(() => {
     tubeWatchSecRef.current = 0;
     tubeBreakCountRef.current = 0;
+    tubeServedAdSecRef.current = 0;
+    tubeScenePrevLumaRef.current = -1;
     tubeResumeTimeRef.current = 0;
+    setTubeMainPaused(false);
     setTubeAdBreakActive(false);
     setTubeAdPhase('video');
   }, [activeVideo?.id]);
 
-  // Active Watch-Time Mid-Roll Engine on VL Tube (fires 1st full advert at 12s, then every 42s as the video advances!)
+  // Pre-Roll Advertising on VL Tube: Play 15–30s sponsor ad BEFORE the movie starts (0:00)
+  useEffect(() => {
+    if (!activeVideo?.id || hubMode !== 'watch' || Boolean(activePodcast)) return;
+    if (!isActiveMovieOrShow) return;
+    if (smartAdCfg.subscriptionPlan === 'premium' || !smartAdCfg.preRollEnabled) return;
+    if (tubePreRollPlayedIdRef.current === activeVideo.id) return;
+    if (tubeCommercialPool.length === 0) return;
+
+    tubePreRollPlayedIdRef.current = activeVideo.id;
+    const t = window.setTimeout(() => {
+      triggerTubeAdBreak('preroll', null);
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [
+    activeVideo?.id,
+    hubMode,
+    activePodcast,
+    isActiveMovieOrShow,
+    smartAdCfg.subscriptionPlan,
+    smartAdCfg.preRollEnabled,
+    tubeCommercialPool.length,
+    triggerTubeAdBreak,
+  ]);
+
+  // Smart Balanced Mid-Roll Engine on VL Tube (Default: Every 20 minutes · Scene Detection · <= 5 min/hr Cap · Zero Post-Roll!)
   useEffect(() => {
     if (!activeVideo || tubeAdBreakActive || hubMode !== 'watch' || Boolean(activePodcast)) return;
-    if (!isActiveMovieOrShow) return;
+    if (!isActiveMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
     const totalDur = Math.max(15, Number(activeVideo.duration || 600));
+    const intervalSec = Math.max(300, Number(smartAdCfg.intervalMinutes || 20) * 60);
     const isEmbed = Boolean(activeYtId || activeVimeoId);
 
     const watchTimer = window.setInterval(() => {
+      let curPos = tubeWatchSecRef.current;
       if (!isEmbed) {
         const vEl = tubeMainVideoRef.current;
         if (!vEl || vEl.paused || vEl.readyState < 2) return;
+        curPos = vEl.currentTime;
       }
+      // Never insert an advert right as or after the movie ends
+      if (totalDur - curPos < 30) return;
+
+      const maxAllowedSec = Math.max(60, (Math.max(1800, totalDur) / 3600) * Number(smartAdCfg.maxAdLoadMinPerHour || 5) * 60);
+      if (tubeServedAdSecRef.current >= maxAllowedSec) return;
+
       tubeWatchSecRef.current += 1;
       const watched = tubeWatchSecRef.current;
-      const brk = tubeBreakCountRef.current;
-      const firstTarget = totalDur <= 22 ? Math.max(4, Math.floor(totalDur * 0.45)) : 12;
-      const repeatTarget = 42;
-      if ((brk === 0 && watched >= firstTarget) || (brk > 0 && watched >= repeatTarget)) {
-        triggerTubeAdBreak(null);
+      if (watched >= intervalSec - 10) {
+        const naturalCut =
+          !isEmbed && smartAdCfg.sceneDetectionEnabled
+            ? detectNaturalSceneTransition(tubeMainVideoRef.current, tubeScenePrevLumaRef)
+            : false;
+        if (naturalCut || watched >= intervalSec + (smartAdCfg.sceneDetectionEnabled && !isEmbed ? 8 : 0)) {
+          triggerTubeAdBreak('midroll', null);
+        }
       }
     }, 1000);
     return () => window.clearInterval(watchTimer);
-  }, [activeVideo, tubeAdBreakActive, hubMode, activePodcast, isActiveMovieOrShow, activeYtId, activeVimeoId, triggerTubeAdBreak]);
+  }, [activeVideo, tubeAdBreakActive, hubMode, activePodcast, isActiveMovieOrShow, smartAdCfg, activeYtId, activeVimeoId, triggerTubeAdBreak]);
 
   // Full-Advert + Spoken "VibeLoop & Sphera Bazaar" Tag Playback Sync on VL Tube
   useEffect(() => {
@@ -693,8 +788,24 @@ export function VibeLoopTubeHub({
           />
         </div>
 
-        {/* Mode Switcher + Import Button */}
+        {/* Mode Switcher + Ad Engine + Import Button */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowTubeAdStudio(true)}
+            style={{
+              padding: '7px 12px',
+              borderRadius: 999,
+              border: '1px solid rgba(251, 191, 36, 0.55)',
+              background: 'rgba(245, 158, 11, 0.14)',
+              color: '#FDE68A',
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            📺 Ad Engine ({smartAdCfg.subscriptionPlan === 'premium' ? 'Ad-Free' : `${smartAdCfg.intervalMinutes}m`})
+          </button>
           {[
             { id: 'watch' as const, label: '📺 Watch' },
             { id: 'music' as const, label: '🎧 Music & Beats' },
@@ -1191,6 +1302,10 @@ export function VibeLoopTubeHub({
                         controls={!tubeAdBreakActive}
                         autoPlay
                         playsInline
+                        onPause={() => {
+                          if (!tubeAdBreakActive) setTubeMainPaused(true);
+                        }}
+                        onPlay={() => setTubeMainPaused(false)}
                         onTimeUpdate={(e) => {
                           if (tubeAdBreakActive && !e.currentTarget.paused) {
                             e.currentTarget.pause();
@@ -1237,8 +1352,64 @@ export function VibeLoopTubeHub({
                     </>
                   )}
 
+                  {/* Non-Intrusive Pause Advertising on VL Tube */}
+                  {tubeMainPaused &&
+                    !tubeAdBreakActive &&
+                    !activeYtId &&
+                    !activeVimeoId &&
+                    smartAdCfg.subscriptionPlan !== 'premium' &&
+                    smartAdCfg.pauseAdsEnabled &&
+                    activeCornerProduct && (
+                      <div
+                        data-vl-tube-pause-ad="true"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          position: 'absolute',
+                          left: 16,
+                          right: 16,
+                          bottom: 54,
+                          padding: '10px 14px',
+                          borderRadius: 14,
+                          background: 'rgba(8, 12, 24, 0.94)',
+                          border: '1.5px solid rgba(52, 211, 153, 0.7)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          flexWrap: 'wrap',
+                          zIndex: 22,
+                        }}
+                      >
+                        <div style={{ fontSize: 12.5, fontWeight: 900, color: '#FFFFFF' }}>
+                          <span style={{ color: '#6EE7B7', fontSize: 10, display: 'block' }}>
+                            PAUSED · AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR
+                          </span>
+                          {activeCornerProduct.title} — ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            recordSmartAdEvent('click', { kind: 'pause', cfg: smartAdCfg });
+                            handleProductCta(activeCornerProduct);
+                          }}
+                          style={{
+                            padding: '7px 13px',
+                            borderRadius: 999,
+                            border: 'none',
+                            background: 'linear-gradient(135deg, #10B981, #059669)',
+                            color: '#042F2E',
+                            fontSize: 11.5,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ⚡ Get on VibeLoop &amp; Bazaar →
+                        </button>
+                      </div>
+                    )}
+
                   {/* Corner Live Video Product Advert while VL Tube Movie Plays — Stops & Hides during Full-Stage TV Advert, Returns when Movie Resumes! */}
-                  {!tubeAdBreakActive && activeCornerCommercial?.videoUrl && activeCornerProduct && (() => {
+                  {!tubeAdBreakActive && smartAdCfg.subscriptionPlan !== 'premium' && activeCornerCommercial?.videoUrl && activeCornerProduct && (() => {
                     const isEmbedStage = Boolean(activeYtId || activeVimeoId);
                     return (
                       <div
@@ -1602,14 +1773,7 @@ export function VibeLoopTubeHub({
                     {upNextQueue.length > 0 && !tubeAdBreakActive && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const nextId = upNextQueue[0].id;
-                          if (isActiveMovieOrShow && tubeCommercialPool.length > 0) {
-                            triggerTubeAdBreak(nextId);
-                          } else {
-                            selectVideoAndScroll(nextId);
-                          }
-                        }}
+                        onClick={() => selectVideoAndScroll(upNextQueue[0].id)}
                         title="Advance to next video in queue"
                         style={{
                           padding: '6px 10px',
@@ -2147,6 +2311,43 @@ export function VibeLoopTubeHub({
             )}
           </div>
         </>
+      )}
+
+      {showTubeAdStudio && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(4, 7, 15, 0.86)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 520,
+            overflowY: 'auto',
+            padding: '28px 16px 60px',
+          }}
+          onClick={() => setShowTubeAdStudio(false)}
+        >
+          <div style={{ maxWidth: 1080, margin: '0 auto' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+              <button
+                type="button"
+                onClick={() => setShowTubeAdStudio(false)}
+                style={{
+                  padding: '7px 14px',
+                  borderRadius: 999,
+                  border: '1px solid #334155',
+                  background: '#1E293B',
+                  color: '#F8FAFC',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                ✕ Close Ad Engine Console
+              </button>
+            </div>
+            <SmartAdEngineConsole onNotify={onNotify} />
+          </div>
+        </div>
       )}
     </div>
   );
