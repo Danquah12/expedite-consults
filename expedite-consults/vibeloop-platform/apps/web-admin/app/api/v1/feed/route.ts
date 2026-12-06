@@ -117,66 +117,89 @@ export async function GET(req: NextRequest) {
         'vid-new-arrival-4scene-01',
       ])
     );
-    const headlinerEntertainmentIds = [
-      'vid-movie-08',   // Sintel (Full 14:48 Uncut Dragon Fantasy Movie)
-      'vid-cinema-09',  // CHARGE (Cyberpunk Sci-Fi Action Blockbuster)
-      'vid-cinema-22',  // Superman: The Mechanical Monsters (Full 10:15 Technicolor Action)
-      'vid-movie-02',   // Agent 327: Operation Barbershop (Spy Action Movie)
-      'vid-cinema-16',  // Artemis I Moon Rocket Night Launch (NASA Close-Up)
-      'vid-movie-01',   // Tears of Steel (Full 12:14 Uncut Cyberpunk VFX Movie)
-      'vid-cinema-10',  // SPRING (Full 7:44 Fantasy Adventure Film)
-      'vid-cinema-23',  // Superman: The Arctic Giant (T-Rex Rampage in Metropolis)
-      'vid-starter-06', // Big Buck Bunny (Full 9:57 Uncut Open Studio Comedy Feature)
-      'vid-cinema-11',  // HERO (Full 3:57 Sword & Sorcery Animated Film)
-      'vid-cinema-17',  // Perseverance Rover Lands on Mars (NASA Mission Control)
-      'vid-movie-04',   // Wing It! (Animated Comedy Short Film)
-      'vid-cinema-13',  // Caminandes 3: Llamigos (1080p Llama vs Penguin Comedy)
-      'vid-cinema-24',  // Superman: Billion Dollar Limited (Runaway Gold Train Action)
-      'vid-movie-03',   // Sprite Fright (Forest Animated Comedy-Thriller)
-      'vid-cinema-18',  // James Webb Space Telescope Official Cosmic Showcase
-      'vid-movie-06',   // Cosmos Laundromat (Full 12:11 Uncut Award-Winning Cinema)
-      'vid-cinema-12',  // Coffee Run (Full 3:05 High-Speed Animated Short)
-      'vid-cinema-34',  // Charade (Full 1h53m Technicolor Mystery-Thriller Feature)
-      'vid-cinema-25',  // Superman: Electric Earthquake (Sci-Fi Action)
-      'vid-cinema-15',  // Glass Half (1080p Museum Rivalry Comedy)
-      'vid-cinema-19',  // Hunting Hidden Supermassive Black Holes (NASA NuSTAR)
-      'vid-cinema-31',  // Popeye Meets Sindbad the Sailor (16:33 Technicolor Adventure)
-      'vid-cinema-14',  // Caminandes 1: Llama Drama (1080p Slapstick Comedy)
-      'vid-cinema-26',  // Superman: The Magnetic Telescope (Cosmic Disaster Action)
-      'vid-cinema-20',  // Ingenuity Mars Helicopter Aerial Flights
-      'vid-cinema-35',  // Gulliver's Travels (Full 1h12m Technicolor Animated Movie)
-      'vid-movie-05',   // Caminandes 2: Gran Dillama (Animated Comedy)
-      'vid-cinema-27',  // Superman: Terror on the Midway
-      'vid-cinema-32',  // Buster Keaton: One Week (Full 22:17 Stunt Comedy)
-      'vid-cinema-28',  // Superman: The Mummy Strikes
-      'vid-cinema-21',  // Pillars of Creation Star Factory (NASA JWST)
-      'vid-cinema-36',  // His Girl Friday (Full 1h31m Comedy Classic)
-      'vid-cinema-29',  // Superman: Destruction Inc.
-      'vid-cinema-33',  // Charlie Chaplin: The Adventurer Slapstick Scene
-      'vid-cinema-37',  // House on Haunted Hill (Full 1h15m Mystery Feature)
-      'vid-cinema-30',  // Superman: Showdown
-      'vid-movie-07',   // Elephants Dream (Steampunk Sci-Fi Short)
-      'vid-starter-12', // Sintel Cinema Trailer
-      'vid-vl100-04',   // Midnight Neon Club DJ Drop (Music)
-      'vid-vl100-05',   // Rooftop Afrobeats Dance (Music & Dance)
-      'vid-vl100-06',   // Late-Night Studio Keys & Synth Jam (Music)
-      'vid-vl100-10',   // Electric Hypercar Cinematic Showcase
-      'vid-starter-01', // Afrobeats & Neon Studio Dance Challenge
-      'vid-vl100-07',   // Flaming Wok Street Noodles ASMR
-      'vid-starter-02', // Live Midnight DJ Drop & Crowd Bass
-      'vid-vl100-02',   // Cinema Drone Flight
-      'vid-starter-13', // Ankle-Breaker Basketball Crossover
-      'vid-vl100-09',   // Coastal Golden Hour Sunrise
-      'vid-starter-03', // Freestyle Street Dance Cypher
-      'vid-895',        // Short AI Story Explainer
-      'vid-vl100-01',   // Holographic AI Smart Desk Tour
-      'vid-vl100-03',   // Studio Headphones Audio Showcase
-      'vid-vl100-08',   // Artisan Espresso Pour
-      'vid-starter-04', // Street Trivia Comedy Challenge
-      'vid-starter-05', // Creator POV Comedy
-      'vid-starter-14', // Stadium Workout Energy
-      'vid-starter-15', // Game-Day Highlights
-    ];
+    const wave2CinemaIds = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => /^vid-cinema-(3[8-9]|[4-8][0-9])$/.test(id));
+    const headlinerEntertainmentIds = Array.from(
+      new Set([
+        'vid-movie-08',   // Sintel (Full 14:48 Uncut Dragon Fantasy Movie)
+        'vid-cinema-09',  // CHARGE (Cyberpunk Sci-Fi Action Blockbuster)
+        'vid-cinema-38',  // Night of the Living Dead (1080p Full Thriller)
+        'vid-cinema-22',  // Superman: The Mechanical Monsters (Full 10:15 Technicolor Action)
+        'vid-cinema-61',  // Rudyard Kipling's Jungle Book (Technicolor Adventure Feature)
+        'vid-movie-02',   // Agent 327: Operation Barbershop (Spy Action Movie)
+        'vid-cinema-16',  // Artemis I Moon Rocket Night Launch (NASA Close-Up)
+        'vid-cinema-63',  // The Fast and the Furious (Sports-Car Racing Thriller)
+        'vid-movie-01',   // Tears of Steel (Full 12:14 Uncut Cyberpunk VFX Movie)
+        'vid-cinema-51',  // Kansas City Confidential (Armored-Truck Heist Noir)
+        'vid-cinema-10',  // SPRING (Full 7:44 Fantasy Adventure Film)
+        'vid-cinema-86',  // MONKAA (Blender Studio 3D Animated Short Film)
+        'vid-cinema-23',  // Superman: The Arctic Giant (T-Rex Rampage in Metropolis)
+        'vid-cinema-65',  // Martial Arts Action Feature: Master Showcase
+        'vid-starter-06', // Big Buck Bunny (Full 9:57 Uncut Open Studio Comedy Feature)
+        'vid-cinema-58',  // McLintock! (Widescreen Technicolor Action-Comedy)
+        'vid-cinema-11',  // HERO (Full 3:57 Sword & Sorcery Animated Film)
+        'vid-cinema-87',  // Apollo 11 Saturn V Historic Moon Rocket Launch
+        'vid-cinema-17',  // Perseverance Rover Lands on Mars (NASA Mission Control)
+        'vid-cinema-41',  // First Spaceship on Venus (Technicolor Sci-Fi Epic)
+        'vid-movie-04',   // Wing It! (Animated Comedy Short Film)
+        'vid-cinema-54',  // Sherlock Holmes: Dressed to Kill
+        'vid-cinema-13',  // Caminandes 3: Llamigos (1080p Llama vs Penguin Comedy)
+        'vid-cinema-76',  // Popeye Meets Ali Baba's Forty Thieves (Technicolor Special)
+        'vid-cinema-24',  // Superman: Billion Dollar Limited (Runaway Gold Train Action)
+        'vid-cinema-39',  // The Last Man on Earth (Sci-Fi Survival Classic)
+        'vid-movie-03',   // Sprite Fright (Forest Animated Comedy-Thriller)
+        'vid-cinema-70',  // Royal Wedding (Fred Astaire Ceiling-Dance Musical)
+        'vid-cinema-18',  // James Webb Space Telescope Official Cosmic Showcase
+        'vid-cinema-71',  // Buster Keaton's The General (Locomotive Stunt Action Comedy)
+        'vid-movie-06',   // Cosmos Laundromat (Full 12:11 Uncut Award-Winning Cinema)
+        'vid-cinema-81',  // Bugs Bunny: Falling Hare (Technicolor Cartoon)
+        'vid-cinema-12',  // Coffee Run (Full 3:05 High-Speed Animated Short)
+        'vid-cinema-34',  // Charade (Full 1h53m Technicolor Mystery-Thriller Feature)
+        'vid-cinema-62',  // Hercules and the Captive Women (Technicolor Action)
+        'vid-cinema-25',  // Superman: Electric Earthquake (Sci-Fi Action)
+        'vid-cinema-88',  // NASA JPL: Ocean Worlds of Our Solar System
+        'vid-cinema-15',  // Glass Half (1080p Museum Rivalry Comedy)
+        'vid-cinema-19',  // Hunting Hidden Supermassive Black Holes (NASA NuSTAR)
+        'vid-cinema-31',  // Popeye Meets Sindbad the Sailor (16:33 Technicolor Adventure)
+        'vid-cinema-14',  // Caminandes 1: Llama Drama (1080p Slapstick Comedy)
+        'vid-cinema-26',  // Superman: The Magnetic Telescope (Cosmic Disaster Action)
+        'vid-cinema-20',  // Ingenuity Mars Helicopter Aerial Flights
+        'vid-cinema-35',  // Gulliver's Travels (Full 1h12m Technicolor Animated Movie)
+        'vid-movie-05',   // Caminandes 2: Gran Dillama (Animated Comedy)
+        'vid-cinema-27',  // Superman: Terror on the Midway
+        'vid-cinema-32',  // Buster Keaton: One Week (Full 22:17 Stunt Comedy)
+        'vid-cinema-28',  // Superman: The Mummy Strikes
+        'vid-cinema-21',  // Pillars of Creation Star Factory (NASA JWST)
+        'vid-cinema-36',  // His Girl Friday (Full 1h31m Comedy Classic)
+        'vid-cinema-29',  // Superman: Destruction Inc.
+        'vid-cinema-33',  // Charlie Chaplin: The Adventurer Slapstick Scene
+        'vid-cinema-37',  // House on Haunted Hill (Full 1h15m Mystery Feature)
+        'vid-cinema-30',  // Superman: Showdown
+        ...wave2CinemaIds,
+        'vid-movie-07',   // Elephants Dream (Steampunk Sci-Fi Short)
+        'vid-starter-12', // Sintel Cinema Trailer
+        'vid-vl100-04',   // Midnight Neon Club DJ Drop (Music)
+        'vid-vl100-05',   // Rooftop Afrobeats Dance (Music & Dance)
+        'vid-vl100-06',   // Late-Night Studio Keys & Synth Jam (Music)
+        'vid-vl100-10',   // Electric Hypercar Cinematic Showcase
+        'vid-starter-01', // Afrobeats & Neon Studio Dance Challenge
+        'vid-vl100-07',   // Flaming Wok Street Noodles ASMR
+        'vid-starter-02', // Live Midnight DJ Drop & Crowd Bass
+        'vid-vl100-02',   // Cinema Drone Flight
+        'vid-starter-13', // Ankle-Breaker Basketball Crossover
+        'vid-vl100-09',   // Coastal Golden Hour Sunrise
+        'vid-starter-03', // Freestyle Street Dance Cypher
+        'vid-895',        // Short AI Story Explainer
+        'vid-vl100-01',   // Holographic AI Smart Desk Tour
+        'vid-vl100-03',   // Studio Headphones Audio Showcase
+        'vid-vl100-08',   // Artisan Espresso Pour
+        'vid-starter-04', // Street Trivia Comedy Challenge
+        'vid-starter-05', // Creator POV Comedy
+        'vid-starter-14', // Stadium Workout Energy
+        'vid-starter-15', // Game-Day Highlights
+      ])
+    );
 
     const flagshipSet = new Set(flagshipCommercialIds);
     const headlinerSet = new Set(headlinerEntertainmentIds);
