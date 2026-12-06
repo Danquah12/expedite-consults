@@ -2190,11 +2190,6 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Enforce 100% Pure Native MP4 Cinema: purge any legacy YouTube/Vimeo iframe URLs persisted in state so zero third-party watermarks ever appear!
-  parsed.videos = parsed.videos.filter(
-    (v) => !/(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(String(v?.videoUrl || ''))
-  );
-
   // Register Wave 2 (19 Watermark-Free 1080p Gemini Omni Flagship Product Commercials)
   const existingById = new Map(parsed.videos.map((v) => [v.id, v]));
   const creatorBySlot: Record<'maya' | 'nora' | 'alex' | 'kenji', string> = {

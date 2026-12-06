@@ -6,11 +6,18 @@ import type { VlViewMode } from './VibeLoopWorkspace';
 import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
+  canTransitionAdState,
+  computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
-  detectNaturalSceneTransition,
+  detectNaturalSceneTransitionDetailed,
+  evaluateMidRollCue,
   loadSmartAdConfig,
+  pushRecentAdHistory,
+  recordSmartAdBreakDiagnostic,
   recordSmartAdEvent,
   selectDynamicAdPod,
+  type AdBreakDiagnosticRecord,
+  type AdBreakState,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { SmartAdEngineConsole } from './SmartAdEngineConsole';
@@ -76,6 +83,8 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
   if (cat === 'new_2026') {
     const id = String(v?.id || '');
     return (
+      id.startsWith('vid-ytshop-') ||
+      id.startsWith('vid-2020s-') ||
       id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
       /2026|2025|#2026cinema|#2020smovies/.test(text)
@@ -156,13 +165,16 @@ export function VibeLoopTubeHub({
   const tubeMainVideoRef = useRef<HTMLVideoElement | null>(null);
   const tubeYtIframeRef = useRef<HTMLIFrameElement | null>(null);
   const tubeAdVideoRef = useRef<HTMLVideoElement | null>(null);
+  const tubeAdNextVideoRef = useRef<HTMLVideoElement | null>(null);
   const tubeAdTagAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // ── VL Tube Smart Ad Placement Engine (30s Pre-Roll + 20m Default Scene-Aware Mid-Roll Pods <= 90s + Zero Post-Roll) ──
+  // ── VL Tube Smart Ad Placement Engine (30s Predictive Preload + Scene-Aware Cue Scheduler <= 5s + <= 500ms Transitions) ──
   const [smartAdCfg, setSmartAdCfg] = useState<SmartAdConfig>(DEFAULT_SMART_AD_CONFIG);
   const [showTubeAdStudio, setShowTubeAdStudio] = useState<boolean>(false);
   const [tubeMainPaused, setTubeMainPaused] = useState<boolean>(false);
   const [tubeAdBreakActive, setTubeAdBreakActive] = useState<boolean>(false);
+  const [tubeAdPreloading, setTubeAdPreloading] = useState<boolean>(false);
+  const [tubeCountdownSec, setTubeCountdownSec] = useState<number | null>(null);
   const [tubeAdBreakKind, setTubeAdBreakKind] = useState<'preroll' | 'midroll'>('preroll');
   const [tubeAdPhase, setTubeAdPhase] = useState<'video' | 'outro_tag'>('video');
   const [tubeAdTotalMs, setTubeAdTotalMs] = useState<number>(15000);
@@ -171,16 +183,48 @@ export function VibeLoopTubeHub({
   const [tubeAdMuted, setTubeAdMuted] = useState<boolean>(false);
   const [tubeCornerStep, setTubeCornerStep] = useState<number>(0);
   const [tubePendingNextVideoId, setTubePendingNextVideoId] = useState<string | null>(null);
+  const tubeAdStateRef = useRef<AdBreakState>('IDLE');
+  const tubeAdBreakActiveRef = useRef<boolean>(false);
+  const tubeAdPhaseRef = useRef<'video' | 'outro_tag'>('video');
   const tubeAdPodQueueRef = useRef<any[]>([]);
   const tubeAdPodIndexRef = useRef<number>(0);
   const tubePreRollPlayedIdRef = useRef<string>('');
   const tubeServedAdSecRef = useRef<number>(0);
   const tubeScenePrevLumaRef = useRef<number>(-1);
+  const tubeSceneCorsUnsupportedRef = useRef<boolean>(false);
+  const tubeSceneWaitStartMsRef = useRef<number>(0);
   const tubeResumeTimeRef = useRef<number>(0);
-  const tubeWatchSecRef = useRef<number>(0);
+  const tubeEmbedWatchSecRef = useRef<number>(0);
   const tubeBreakCountRef = useRef<number>(0);
   const tubeGlobalAdStepRef = useRef<number>(0);
   const tubeAutoMutedRef = useRef<boolean>(false);
+  const tubeCompletedCuesRef = useRef<Set<number>>(new Set());
+  const tubeLastPlaybackSecRef = useRef<number>(0);
+  const tubeLastBreakEndedAtMsRef = useRef<number>(0);
+  const tubePreloadSessionRef = useRef<number>(0);
+  const tubePreloadedPodRef = useRef<{
+    kind: 'preroll' | 'midroll';
+    cueSec: number;
+    pod: any[];
+    fallbackUsed: boolean;
+    requestTimestamp: string;
+    preloadStartTimestamp: string | null;
+    preloadReadyTimestamp: string | null;
+  } | null>(null);
+  const tubeActiveBreakDiagRef = useRef<AdBreakDiagnosticRecord | null>(null);
+  const tubeAdTriggerAtMsRef = useRef<number>(0);
+  const tubePendingResumeAtMsRef = useRef<number>(0);
+  const tubeAdBufferingStartMsRef = useRef<number>(0);
+  const tubeAdBufferingTotalMsRef = useRef<number>(0);
+  const tubeImpressionRecordedForSpotRef = useRef<string>('');
+
+  useEffect(() => {
+    tubeAdBreakActiveRef.current = tubeAdBreakActive;
+  }, [tubeAdBreakActive]);
+
+  useEffect(() => {
+    tubeAdPhaseRef.current = tubeAdPhase;
+  }, [tubeAdPhase]);
 
   useEffect(() => {
     const unlockTubeAudio = (ev: Event) => {
@@ -192,19 +236,19 @@ export function VibeLoopTubeHub({
       }
       tubeAutoMutedRef.current = false;
       setTubeAdMuted(false);
-      if (tubeAdVideoRef.current) {
+      if (tubeAdVideoRef.current && tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'video') {
         tubeAdVideoRef.current.volume = 1;
         tubeAdVideoRef.current.muted = false;
-        if (tubeAdVideoRef.current.paused && tubeAdVideoRef.current.offsetParent !== null) {
+        if (tubeAdVideoRef.current.paused) {
           tubeAdVideoRef.current.play().catch(() => {});
         }
       }
-      if (tubeAdTagAudioRef.current) {
+      if (tubeAdTagAudioRef.current && tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'outro_tag') {
         tubeAdTagAudioRef.current.volume = 1;
         tubeAdTagAudioRef.current.muted = false;
         if (tubeAdTagAudioRef.current.paused) tubeAdTagAudioRef.current.play().catch(() => {});
       }
-      if (tubeMainVideoRef.current) {
+      if (tubeMainVideoRef.current && !tubeAdBreakActiveRef.current) {
         tubeMainVideoRef.current.volume = 1;
         tubeMainVideoRef.current.muted = false;
       }
@@ -266,16 +310,12 @@ export function VibeLoopTubeHub({
   }, [initialVideoId]);
 
   const playableVideos = useMemo(() => {
-    const isEmbed = (u?: string | null) =>
-      Boolean(u && /(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(String(u)));
-    const base = Array.isArray(videos)
-      ? videos.filter((v) => v && v.videoUrl && !isEmbed(v.videoUrl))
-      : [];
+    const base = Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : [];
     if (importedVideos.length === 0) return base;
     const seen = new Set<string>();
     const merged: any[] = [];
     for (const v of [...importedVideos, ...base]) {
-      if (!v?.id || seen.has(v.id) || isEmbed(v.videoUrl)) continue;
+      if (!v?.id || seen.has(v.id)) continue;
       seen.add(v.id);
       merged.push(v);
     }
@@ -496,14 +536,105 @@ export function VibeLoopTubeHub({
   const activeCornerProduct = activeCornerCommercial?.linkedProduct || null;
   const activeTvAdProduct = (tubeAdCurrentCommercial || activeCornerCommercial)?.linkedProduct || null;
 
-  // Rotate corner product showcase gently every 12s while watching (pauses during full-stage TV advert!)
+  // Rotate corner product showcase gently every 12s while watching (pauses during full-stage TV advert & T-30s preload!)
   useEffect(() => {
-    if (tubeAdBreakActive || hubMode !== 'watch' || tubeCommercialPool.length < 2) return;
+    if (tubeAdBreakActive || tubeAdPreloading || hubMode !== 'watch' || tubeCommercialPool.length < 2) return;
     const t = window.setInterval(() => {
       setTubeCornerStep((s) => s + 1);
     }, 12000);
     return () => window.clearInterval(t);
-  }, [tubeAdBreakActive, hubMode, tubeCommercialPool.length, activeVideo?.id]);
+  }, [tubeAdBreakActive, tubeAdPreloading, hubMode, tubeCommercialPool.length, activeVideo?.id]);
+
+  const warmLoadVideoElement = useCallback(
+    (
+      videoEl: HTMLVideoElement | null,
+      url: string,
+      timeoutMs: number,
+      sessionToken: number
+    ): Promise<{ ok: boolean; reason?: 'timeout' | 'failed' | 'aborted' }> => {
+      return new Promise((resolve) => {
+        if (!videoEl || !url) {
+          resolve({ ok: false, reason: 'failed' });
+          return;
+        }
+        if (sessionToken !== tubePreloadSessionRef.current) {
+          resolve({ ok: false, reason: 'aborted' });
+          return;
+        }
+        try {
+          if (videoEl.currentSrc === url && videoEl.readyState >= 3) {
+            resolve({ ok: true });
+            return;
+          }
+        } catch {}
+
+        let settled = false;
+        const finish = (res: { ok: boolean; reason?: 'timeout' | 'failed' | 'aborted' }) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          videoEl.removeEventListener('canplay', onReady);
+          videoEl.removeEventListener('loadeddata', onReady);
+          videoEl.removeEventListener('error', onError);
+          resolve(res);
+        };
+        const onReady = () => {
+          if (sessionToken !== tubePreloadSessionRef.current) {
+            finish({ ok: false, reason: 'aborted' });
+            return;
+          }
+          finish({ ok: true });
+        };
+        const onError = () => finish({ ok: false, reason: 'failed' });
+
+        const timer = window.setTimeout(() => {
+          finish({ ok: false, reason: 'timeout' });
+        }, Math.max(1000, timeoutMs));
+
+        videoEl.addEventListener('canplay', onReady);
+        videoEl.addEventListener('loadeddata', onReady);
+        videoEl.addEventListener('error', onError);
+
+        try {
+          videoEl.pause();
+          videoEl.muted = true;
+          videoEl.preload = 'auto';
+          if (videoEl.getAttribute('src') !== url) {
+            videoEl.src = url;
+          }
+          videoEl.currentTime = 0;
+          videoEl.load();
+          if (videoEl.readyState >= 3) onReady();
+        } catch {
+          finish({ ok: false, reason: 'failed' });
+        }
+      });
+    },
+    []
+  );
+
+  const finalizeActiveDiagnostic = useCallback(
+    (finalState: AdBreakState, resumeLatencyMs: number | null) => {
+      const diag = tubeActiveBreakDiagRef.current;
+      if (diag) {
+        if (tubeAdBufferingStartMsRef.current > 0) {
+          tubeAdBufferingTotalMsRef.current += performance.now() - tubeAdBufferingStartMsRef.current;
+          tubeAdBufferingStartMsRef.current = 0;
+        }
+        recordSmartAdBreakDiagnostic({
+          ...diag,
+          bufferingMs: Math.max(0, Math.round(tubeAdBufferingTotalMsRef.current)),
+          resumeLatencyMs,
+          finalState,
+        });
+        tubeActiveBreakDiagRef.current = null;
+      }
+      tubePendingResumeAtMsRef.current = 0;
+      tubeAdStateRef.current = 'IDLE';
+      tubeLastBreakEndedAtMsRef.current = Date.now();
+    },
+    []
+  );
 
   const finishTubeAdBreak = useCallback(() => {
     if (tubeAdVideoRef.current) {
@@ -515,6 +646,9 @@ export function VibeLoopTubeHub({
         tubeAdTagAudioRef.current.currentTime = 0;
       } catch {}
     }
+    if (canTransitionAdState(tubeAdStateRef.current, 'COMPLETED')) {
+      tubeAdStateRef.current = 'COMPLETED';
+    }
     recordSmartAdEvent('complete', {
       kind: tubeAdBreakKind,
       durationSec: Math.round(tubeAdTotalMs / 1000),
@@ -522,22 +656,32 @@ export function VibeLoopTubeHub({
     });
     tubeAdPodQueueRef.current = [];
     tubeAdPodIndexRef.current = 0;
+    tubeImpressionRecordedForSpotRef.current = '';
     setTubeAdPhase('video');
     setTubeAdBreakActive(false);
+    setTubeCountdownSec(null);
     setTubeAdRemainingMs(15000);
+
+    if (canTransitionAdState(tubeAdStateRef.current, 'RESUME')) {
+      tubeAdStateRef.current = 'RESUME';
+    }
+    const resumeStartMs = performance.now();
+    tubePendingResumeAtMsRef.current = resumeStartMs;
 
     if (tubePendingNextVideoId) {
       const nextId = tubePendingNextVideoId;
       setTubePendingNextVideoId(null);
+      finalizeActiveDiagnostic('RESUME', 0);
       setSelectedVideoId(nextId);
       return;
     }
 
+    const isEmbed = Boolean(activeYtId || activeVimeoId);
     const vEl = tubeMainVideoRef.current;
-    if (vEl) {
+    if (vEl && !isEmbed) {
       vEl.volume = 1;
       vEl.muted = tubeAdMuted;
-      if (tubeResumeTimeRef.current >= 0 && Math.abs(vEl.currentTime - tubeResumeTimeRef.current) > 0.4) {
+      if (tubeResumeTimeRef.current >= 0 && Math.abs(vEl.currentTime - tubeResumeTimeRef.current) > 0.35) {
         try { vEl.currentTime = tubeResumeTimeRef.current; } catch {}
       }
       vEl.play().catch((err: any) => {
@@ -545,36 +689,118 @@ export function VibeLoopTubeHub({
           tubeAutoMutedRef.current = true;
           vEl.muted = true;
           setTubeAdMuted(true);
-          vEl.play().catch(() => {});
+          vEl.play().catch(() => {
+            finalizeActiveDiagnostic('RESUME', Math.round(performance.now() - resumeStartMs));
+          });
+        } else {
+          finalizeActiveDiagnostic('RESUME', Math.round(performance.now() - resumeStartMs));
         }
       });
+      // Safety cap so diagnostics still finalize if autoplay is blocked cleanly
+      window.setTimeout(() => {
+        if (tubePendingResumeAtMsRef.current === resumeStartMs) {
+          finalizeActiveDiagnostic('RESUME', Math.round(performance.now() - resumeStartMs));
+        }
+      }, 2500);
+    } else {
+      sendTubeYtCommand('playVideo');
+      finalizeActiveDiagnostic('RESUME', Math.max(0, Math.round(performance.now() - resumeStartMs)));
     }
-    sendTubeYtCommand('playVideo');
-  }, [tubePendingNextVideoId, tubeAdMuted, sendTubeYtCommand, tubeAdBreakKind, tubeAdTotalMs, smartAdCfg]);
+  }, [
+    tubePendingNextVideoId,
+    tubeAdMuted,
+    sendTubeYtCommand,
+    tubeAdBreakKind,
+    tubeAdTotalMs,
+    smartAdCfg,
+    activeYtId,
+    activeVimeoId,
+    finalizeActiveDiagnostic,
+  ]);
 
   const beginTubeAdOutroTag = useCallback(() => {
     const nextIdx = tubeAdPodIndexRef.current + 1;
     if (nextIdx < tubeAdPodQueueRef.current.length) {
       const nextAd = tubeAdPodQueueRef.current[nextIdx];
       tubeAdPodIndexRef.current = nextIdx;
+      tubeImpressionRecordedForSpotRef.current = '';
       const nextMs = Math.max(TUBE_AD_MIN_MS, Math.round(Number(nextAd.duration || 12) * 1000));
       tubeServedAdSecRef.current += Math.round(nextMs / 1000);
-      recordSmartAdEvent('impression', { kind: tubeAdBreakKind, cfg: smartAdCfg });
       setTubeAdCurrentCommercial(nextAd);
       setTubeAdTotalMs(nextMs + 4800);
       setTubeAdRemainingMs(nextMs + 4800);
       setTubeAdPhase('video');
+
+      const adVid = tubeAdVideoRef.current;
+      if (adVid && nextAd.videoUrl) {
+        try {
+          if (adVid.getAttribute('src') !== nextAd.videoUrl) {
+            adVid.src = nextAd.videoUrl;
+          }
+          adVid.currentTime = 0;
+          adVid.volume = 1;
+          adVid.muted = tubeAdMuted;
+          adVid.play().catch((err: any) => {
+            if (err?.name === 'NotAllowedError') {
+              tubeAutoMutedRef.current = true;
+              adVid.muted = true;
+              setTubeAdMuted(true);
+              adVid.play().catch(() => {});
+            }
+          });
+        } catch {}
+      }
+      // Pre-warm the following spot in the pod if one exists
+      const afterAd = tubeAdPodQueueRef.current[nextIdx + 1];
+      if (afterAd?.videoUrl && tubeAdNextVideoRef.current) {
+        try {
+          tubeAdNextVideoRef.current.src = afterAd.videoUrl;
+          tubeAdNextVideoRef.current.load();
+        } catch {}
+      }
       return;
     }
     setTubeAdPhase('outro_tag');
     setTubeAdTotalMs(4800);
     setTubeAdRemainingMs(4800);
-  }, [tubeAdBreakKind, smartAdCfg]);
+    const aEl = tubeAdTagAudioRef.current;
+    if (aEl) {
+      try {
+        aEl.currentTime = 0;
+        aEl.volume = 1;
+        aEl.muted = tubeAdMuted;
+        aEl.play().catch((err: any) => {
+          if (err?.name === 'NotAllowedError') {
+            tubeAutoMutedRef.current = true;
+            aEl.muted = true;
+            setTubeAdMuted(true);
+            aEl.play().catch(() => {});
+          }
+        });
+      } catch {}
+    }
+  }, [tubeAdMuted]);
 
-  const triggerTubeAdBreak = useCallback(
-    (kind: 'preroll' | 'midroll', nextVideoIdAfterAd: string | null = null) => {
-      if (tubeCommercialPool.length === 0 || hubMode !== 'watch') return;
-      if (smartAdCfg.subscriptionPlan === 'premium') return;
+  const preloadTubeAdPod = useCallback(
+    async (kind: 'preroll' | 'midroll', cueSec: number) => {
+      if (smartAdCfg.subscriptionPlan === 'premium' || tubeCommercialPool.length === 0) return null;
+      const existing = tubePreloadedPodRef.current;
+      if (existing && existing.kind === kind && existing.cueSec === cueSec && tubeAdStateRef.current === 'READY') {
+        return existing;
+      }
+      if (tubeAdStateRef.current !== 'IDLE' && tubeAdStateRef.current !== 'SCHEDULED') {
+        return null;
+      }
+
+      const sessionToken = tubePreloadSessionRef.current;
+      const requestTimestamp = new Date().toISOString();
+      if (canTransitionAdState(tubeAdStateRef.current, 'SCHEDULED')) {
+        tubeAdStateRef.current = 'SCHEDULED';
+      }
+      if (canTransitionAdState(tubeAdStateRef.current, 'FETCHING')) {
+        tubeAdStateRef.current = 'FETCHING';
+      }
+
       const step = tubeGlobalAdStepRef.current++;
       const pod = selectDynamicAdPod({
         pool: tubeCommercialPool,
@@ -582,37 +808,251 @@ export function VibeLoopTubeHub({
         kind,
         cfg: smartAdCfg,
         seedOffset: step,
+        recordHistory: false,
       });
-      if (pod.length === 0) return;
 
-      tubeWatchSecRef.current = 0;
-      if (kind === 'midroll') tubeBreakCountRef.current += 1;
+      if (pod.length === 0) {
+        tubeAdStateRef.current = 'IDLE';
+        return null;
+      }
+
+      if (canTransitionAdState(tubeAdStateRef.current, 'PRELOADING')) {
+        tubeAdStateRef.current = 'PRELOADING';
+      }
+      setTubeAdPreloading(true);
+      const preloadStartTimestamp = new Date().toISOString();
+      const timeoutMs = Math.max(1500, Number(smartAdCfg.adReadyTimeoutMs || 4000));
+
+      let readyPod = [...pod];
+      let fallbackUsed = false;
+      let loadRes = await warmLoadVideoElement(tubeAdVideoRef.current, pod[0].videoUrl, timeoutMs, sessionToken);
+
+      if (loadRes.reason === 'aborted') {
+        setTubeAdPreloading(false);
+        return null;
+      }
+
+      if (!loadRes.ok) {
+        const failState: AdBreakState = loadRes.reason === 'timeout' ? 'TIMEOUT' : 'FAILED';
+        if (canTransitionAdState(tubeAdStateRef.current, failState)) {
+          tubeAdStateRef.current = failState;
+        }
+        if (canTransitionAdState(tubeAdStateRef.current, 'FALLBACK')) {
+          tubeAdStateRef.current = 'FALLBACK';
+        }
+        const curId = String(activeVideo?.id || '');
+        const fallbacks = tubeCommercialPool
+          .filter((c) => c?.videoUrl && c.id !== curId && c.id !== pod[0].id)
+          .slice(0, 2);
+
+        for (const fb of fallbacks) {
+          const fbRes = await warmLoadVideoElement(tubeAdVideoRef.current, fb.videoUrl, timeoutMs, sessionToken);
+          if (fbRes.reason === 'aborted') {
+            setTubeAdPreloading(false);
+            return null;
+          }
+          if (fbRes.ok) {
+            readyPod = [fb, ...pod.slice(1)];
+            fallbackUsed = true;
+            loadRes = fbRes;
+            break;
+          }
+        }
+      }
+
+      if (sessionToken !== tubePreloadSessionRef.current) {
+        setTubeAdPreloading(false);
+        return null;
+      }
+
+      if (!loadRes.ok) {
+        if (canTransitionAdState(tubeAdStateRef.current, 'SKIPPED')) {
+          tubeAdStateRef.current = 'SKIPPED';
+        }
+        if (kind === 'midroll') {
+          tubeCompletedCuesRef.current.add(cueSec);
+        }
+        const isEmbed = Boolean(activeYtId || activeVimeoId);
+        const curPos = isEmbed ? tubeEmbedWatchSecRef.current : Number(tubeMainVideoRef.current?.currentTime || 0);
+        recordSmartAdBreakDiagnostic({
+          id: `brk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          videoId: String(activeVideo?.id || ''),
+          kind,
+          playerMode: isEmbed ? 'embed' : 'native',
+          scheduledCueSec: cueSec,
+          actualPlaybackSec: Number(curPos.toFixed(1)),
+          requestTimestamp,
+          preloadStartTimestamp,
+          preloadReadyTimestamp: null,
+          adStartTimestamp: null,
+          readinessStatus: loadRes.reason === 'timeout' ? 'timeout' : 'skipped',
+          startupLatencyMs: null,
+          sceneDelayMs: 0,
+          bufferingMs: 0,
+          resumeLatencyMs: null,
+          fallbackUsed: true,
+          finalState: 'SKIPPED',
+          spotCount: 0,
+          totalAdSec: 0,
+          reason: `Preload ${loadRes.reason || 'failed'} — movie uninterrupted`,
+        });
+        tubeAdStateRef.current = 'IDLE';
+        setTubeAdPreloading(false);
+        return null;
+      }
+
+      if (canTransitionAdState(tubeAdStateRef.current, 'READY')) {
+        tubeAdStateRef.current = 'READY';
+      }
+      const prepared = {
+        kind,
+        cueSec,
+        pod: readyPod,
+        fallbackUsed,
+        requestTimestamp,
+        preloadStartTimestamp,
+        preloadReadyTimestamp: new Date().toISOString(),
+      };
+      tubePreloadedPodRef.current = prepared;
+      setTubeAdPreloading(false);
+      return prepared;
+    },
+    [smartAdCfg, tubeCommercialPool, activeVideo, activeYtId, activeVimeoId, warmLoadVideoElement]
+  );
+
+  const executeTubeAdBreak = useCallback(
+    async (
+      kind: 'preroll' | 'midroll',
+      cueSec: number,
+      nextVideoIdAfterAd: string | null = null,
+      sceneDelayMs = 0
+    ) => {
+      if (tubeCommercialPool.length === 0 || hubMode !== 'watch') return;
+      if (smartAdCfg.subscriptionPlan === 'premium') return;
+      if (tubeAdBreakActiveRef.current) return;
+
+      let prepared =
+        tubePreloadedPodRef.current &&
+        tubePreloadedPodRef.current.kind === kind &&
+        (kind === 'preroll' || tubePreloadedPodRef.current.cueSec === cueSec)
+          ? tubePreloadedPodRef.current
+          : null;
+
+      if (!prepared) {
+        prepared = await preloadTubeAdPod(kind, cueSec);
+      }
+      if (!prepared || prepared.pod.length === 0) return;
+
+      const { pod, fallbackUsed, requestTimestamp, preloadStartTimestamp, preloadReadyTimestamp } = prepared;
+      tubePreloadedPodRef.current = null;
+      if (kind === 'midroll') {
+        tubeCompletedCuesRef.current.add(cueSec);
+        tubeBreakCountRef.current += 1;
+      }
 
       const firstAd = pod[0];
       const firstMs = Math.max(12000, Math.round(Number(firstAd.duration || 12) * 1000));
       tubeAdPodQueueRef.current = pod;
       tubeAdPodIndexRef.current = 0;
       tubeServedAdSecRef.current += Math.round(firstMs / 1000);
-      recordSmartAdEvent('impression', { kind, cfg: smartAdCfg });
+      tubeAdBufferingStartMsRef.current = 0;
+      tubeAdBufferingTotalMsRef.current = 0;
+      tubeImpressionRecordedForSpotRef.current = '';
 
+      const isEmbed = Boolean(activeYtId || activeVimeoId);
       const vEl = tubeMainVideoRef.current;
-      if (vEl) {
+      const actualPlaybackSec =
+        kind === 'preroll'
+          ? 0
+          : isEmbed
+            ? tubeEmbedWatchSecRef.current
+            : Number((vEl?.currentTime || 0).toFixed(1));
+
+      // Pause the movie ONLY now that the ad is READY to play!
+      tubeAdTriggerAtMsRef.current = performance.now();
+      if (vEl && !isEmbed) {
         tubeResumeTimeRef.current = kind === 'preroll' ? 0 : vEl.currentTime;
         try { vEl.pause(); } catch {}
       } else {
-        tubeResumeTimeRef.current = 0;
+        tubeResumeTimeRef.current = kind === 'preroll' ? 0 : tubeEmbedWatchSecRef.current;
       }
       sendTubeYtCommand('pauseVideo');
+
+      if (canTransitionAdState(tubeAdStateRef.current, 'PLAYING')) {
+        tubeAdStateRef.current = 'PLAYING';
+      }
+
+      tubeActiveBreakDiagRef.current = {
+        id: `brk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        videoId: String(activeVideo?.id || ''),
+        kind,
+        playerMode: isEmbed ? 'embed' : 'native',
+        scheduledCueSec: cueSec,
+        actualPlaybackSec,
+        requestTimestamp,
+        preloadStartTimestamp,
+        preloadReadyTimestamp,
+        adStartTimestamp: null,
+        readinessStatus: fallbackUsed ? 'fallback' : 'ready',
+        startupLatencyMs: null,
+        sceneDelayMs: Math.max(0, Math.round(sceneDelayMs)),
+        bufferingMs: 0,
+        resumeLatencyMs: null,
+        fallbackUsed,
+        finalState: 'PLAYING',
+        spotCount: pod.length,
+        totalAdSec: pod.reduce((acc, p) => acc + Math.max(8, Math.round(Number(p.duration || 12))), 0) + 5,
+      };
+
       setTubePendingNextVideoId(nextVideoIdAfterAd);
       setTubeCornerStep((s) => s + 1);
+      setTubeCountdownSec(null);
       setTubeAdBreakKind(kind);
       setTubeAdCurrentCommercial(firstAd);
       setTubeAdPhase('video');
       setTubeAdTotalMs(firstMs + 4800);
       setTubeAdRemainingMs(firstMs + 4800);
       setTubeAdBreakActive(true);
+
+      const adVid = tubeAdVideoRef.current;
+      if (adVid) {
+        try {
+          if (adVid.getAttribute('src') !== firstAd.videoUrl) {
+            adVid.src = firstAd.videoUrl;
+          }
+          adVid.currentTime = 0;
+          adVid.volume = 1;
+          adVid.muted = tubeAdMuted;
+          adVid.play().catch((err: any) => {
+            if (err?.name === 'NotAllowedError') {
+              tubeAutoMutedRef.current = true;
+              adVid.muted = true;
+              setTubeAdMuted(true);
+              adVid.play().catch(() => {});
+            }
+          });
+        } catch {}
+      }
+
+      // Pre-buffer Spot #2 in hidden warm video element while Spot #1 plays
+      if (pod.length > 1 && pod[1]?.videoUrl && tubeAdNextVideoRef.current) {
+        try {
+          tubeAdNextVideoRef.current.src = pod[1].videoUrl;
+          tubeAdNextVideoRef.current.load();
+        } catch {}
+      }
     },
-    [tubeCommercialPool, hubMode, activeVideo, smartAdCfg, sendTubeYtCommand]
+    [
+      tubeCommercialPool,
+      hubMode,
+      smartAdCfg,
+      activeYtId,
+      activeVimeoId,
+      activeVideo?.id,
+      tubeAdMuted,
+      preloadTubeAdPod,
+      sendTubeYtCommand,
+    ]
   );
 
   // Mid-roll advertisements only — NO advertisement is inserted after the movie ends!
@@ -623,14 +1063,29 @@ export function VibeLoopTubeHub({
     }
   }, [autoplayNext, upNextQueue]);
 
-  // Reset watch-time counters cleanly when switching to a new video
+  // Reset watch-time counters & preload state cleanly when switching to a new video
   useEffect(() => {
-    tubeWatchSecRef.current = 0;
+    tubePreloadSessionRef.current += 1;
+    tubeAdStateRef.current = 'IDLE';
+    tubePreloadedPodRef.current = null;
+    tubeActiveBreakDiagRef.current = null;
+    tubeCompletedCuesRef.current = new Set();
+    tubeSceneCorsUnsupportedRef.current = false;
+    tubeSceneWaitStartMsRef.current = 0;
+    tubeLastPlaybackSecRef.current = 0;
+    tubeEmbedWatchSecRef.current = 0;
+    tubeLastBreakEndedAtMsRef.current = Date.now();
+    tubePendingResumeAtMsRef.current = 0;
+    tubeAdBufferingStartMsRef.current = 0;
+    tubeAdBufferingTotalMsRef.current = 0;
+    tubeImpressionRecordedForSpotRef.current = '';
     tubeBreakCountRef.current = 0;
     tubeServedAdSecRef.current = 0;
     tubeScenePrevLumaRef.current = -1;
     tubeResumeTimeRef.current = 0;
     setTubeMainPaused(false);
+    setTubeAdPreloading(false);
+    setTubeCountdownSec(null);
     setTubeAdBreakActive(false);
     setTubeAdPhase('video');
   }, [activeVideo?.id]);
@@ -655,7 +1110,7 @@ export function VibeLoopTubeHub({
     if (tubeCommercialPool.length === 0) return;
 
     tubePreRollPlayedIdRef.current = activeVideo.id;
-    triggerTubeAdBreak('preroll', null);
+    void executeTubeAdBreak('preroll', 0, null, 0);
   }, [
     activeVideo?.id,
     hubMode,
@@ -664,44 +1119,138 @@ export function VibeLoopTubeHub({
     smartAdCfg.subscriptionPlan,
     smartAdCfg.preRollEnabled,
     tubeCommercialPool.length,
-    triggerTubeAdBreak,
+    executeTubeAdBreak,
   ]);
 
-  // Smart Balanced Mid-Roll Engine on VL Tube (Default: Every 20 minutes · Scene Detection · <= 5 min/hr Cap · Zero Post-Roll!)
+  const evaluatePlaybackAdSchedule = useCallback(
+    (curPosSec: number, realDurSec: number, isEmbed: boolean) => {
+      if (!activeVideo || tubeAdBreakActiveRef.current || hubMode !== 'watch' || Boolean(activePodcast)) return;
+      if (!isActiveMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
+
+      const totalDur = Math.max(15, Number.isFinite(realDurSec) && realDurSec > 15 ? realDurSec : Number(activeVideo.duration || 600));
+      const maxAllowedSec = Math.max(
+        60,
+        (Math.max(1800, totalDur) / 3600) * Number(smartAdCfg.maxAdLoadMinPerHour || 5) * 60
+      );
+      if (tubeServedAdSecRef.current >= maxAllowedSec) {
+        tubeLastPlaybackSecRef.current = curPosSec;
+        return;
+      }
+
+      const scheduleSec = computeSmartMidRollScheduleSec(totalDur, smartAdCfg);
+      const evalRes = evaluateMidRollCue({
+        currentTimeSec: curPosSec,
+        durationSec: totalDur,
+        scheduleSec,
+        completedCues: tubeCompletedCuesRef.current,
+        preloadLeadSec: Math.max(10, Number(smartAdCfg.preloadLeadSeconds ?? 30)),
+        lastPlaybackSec: tubeLastPlaybackSecRef.current,
+        msSinceLastBreak: Date.now() - tubeLastBreakEndedAtMsRef.current,
+        seekCatchUpCooldownSec: Math.max(0, Number(smartAdCfg.seekCatchUpCooldownSec ?? 180)),
+      });
+
+      tubeLastPlaybackSecRef.current = curPosSec;
+      for (const skipped of evalRes.skippedCues) {
+        tubeCompletedCuesRef.current.add(skipped);
+      }
+
+      if (evalRes.action === 'none' || evalRes.cueSec === null) {
+        setTubeCountdownSec(null);
+        return;
+      }
+
+      if (evalRes.action === 'preload') {
+        if (tubeAdStateRef.current === 'IDLE') {
+          void preloadTubeAdPod('midroll', evalRes.cueSec).then((prep) => {
+            if (prep && evalRes.isCatchUp && !tubeAdBreakActiveRef.current) {
+              void executeTubeAdBreak('midroll', evalRes.cueSec!, null, 0);
+            }
+          });
+        } else if (evalRes.isCatchUp && tubeAdStateRef.current === 'READY' && tubePreloadedPodRef.current) {
+          void executeTubeAdBreak('midroll', evalRes.cueSec, null, 0);
+        }
+
+        if (
+          smartAdCfg.preBreakCountdownEnabled &&
+          evalRes.secondsUntilCue !== null &&
+          evalRes.secondsUntilCue <= 5 &&
+          evalRes.secondsUntilCue > 0 &&
+          tubePreloadedPodRef.current
+        ) {
+          setTubeCountdownSec(Math.max(1, Math.ceil(evalRes.secondsUntilCue)));
+        } else {
+          setTubeCountdownSec(null);
+        }
+        return;
+      }
+
+      // action === 'trigger'
+      setTubeCountdownSec(null);
+      if (
+        smartAdCfg.sceneDetectionEnabled &&
+        !isEmbed &&
+        !tubeSceneCorsUnsupportedRef.current &&
+        !smartAdCfg.preBreakCountdownEnabled
+      ) {
+        if (tubeSceneWaitStartMsRef.current === 0) {
+          tubeSceneWaitStartMsRef.current = performance.now();
+        }
+        const elapsedSceneMs = performance.now() - tubeSceneWaitStartMsRef.current;
+        const maxSceneMs = Math.max(0, Math.min(5000, Number(smartAdCfg.maxSceneDelaySeconds ?? 5) * 1000));
+        const sceneRes = detectNaturalSceneTransitionDetailed(tubeMainVideoRef.current, tubeScenePrevLumaRef);
+        if (sceneRes === 'cors_unsupported') {
+          tubeSceneCorsUnsupportedRef.current = true;
+          tubeSceneWaitStartMsRef.current = 0;
+          void executeTubeAdBreak('midroll', evalRes.cueSec, null, 0);
+          return;
+        }
+        if (sceneRes === 'cut' || elapsedSceneMs >= maxSceneMs) {
+          tubeSceneWaitStartMsRef.current = 0;
+          void executeTubeAdBreak('midroll', evalRes.cueSec, null, elapsedSceneMs);
+        }
+        return;
+      }
+
+      tubeSceneWaitStartMsRef.current = 0;
+      void executeTubeAdBreak('midroll', evalRes.cueSec, null, 0);
+    },
+    [activeVideo, hubMode, activePodcast, isActiveMovieOrShow, smartAdCfg, preloadTubeAdPod, executeTubeAdBreak]
+  );
+
+  // Playback-Based Cue Watchdog (500ms precision check — uses real video.currentTime, skips paused/buffering!)
   useEffect(() => {
     if (!activeVideo || tubeAdBreakActive || hubMode !== 'watch' || Boolean(activePodcast)) return;
     if (!isActiveMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
-    const totalDur = Math.max(15, Number(activeVideo.duration || 600));
-    const intervalSec = Math.max(300, Number(smartAdCfg.intervalMinutes || 20) * 60);
     const isEmbed = Boolean(activeYtId || activeVimeoId);
 
     const watchTimer = window.setInterval(() => {
-      let curPos = tubeWatchSecRef.current;
-      if (!isEmbed) {
-        const vEl = tubeMainVideoRef.current;
-        if (!vEl || vEl.paused || vEl.readyState < 2) return;
-        curPos = vEl.currentTime;
+      if (isEmbed) {
+        if (tubeMainPaused) return;
+        tubeEmbedWatchSecRef.current += 0.5;
+        evaluatePlaybackAdSchedule(
+          tubeEmbedWatchSecRef.current,
+          Math.max(15, Number(activeVideo.duration || 600)),
+          true
+        );
+        return;
       }
-      // Never insert an advert right as or after the movie ends
-      if (totalDur - curPos < 30) return;
-
-      const maxAllowedSec = Math.max(60, (Math.max(1800, totalDur) / 3600) * Number(smartAdCfg.maxAdLoadMinPerHour || 5) * 60);
-      if (tubeServedAdSecRef.current >= maxAllowedSec) return;
-
-      tubeWatchSecRef.current += 1;
-      const watched = tubeWatchSecRef.current;
-      if (watched >= intervalSec - 10) {
-        const naturalCut =
-          !isEmbed && smartAdCfg.sceneDetectionEnabled
-            ? detectNaturalSceneTransition(tubeMainVideoRef.current, tubeScenePrevLumaRef)
-            : false;
-        if (naturalCut || watched >= intervalSec + (smartAdCfg.sceneDetectionEnabled && !isEmbed ? 8 : 0)) {
-          triggerTubeAdBreak('midroll', null);
-        }
-      }
-    }, 1000);
+      const vEl = tubeMainVideoRef.current;
+      if (!vEl || vEl.paused || vEl.readyState < 2) return;
+      evaluatePlaybackAdSchedule(vEl.currentTime, vEl.duration, false);
+    }, 500);
     return () => window.clearInterval(watchTimer);
-  }, [activeVideo, tubeAdBreakActive, hubMode, activePodcast, isActiveMovieOrShow, smartAdCfg, activeYtId, activeVimeoId, triggerTubeAdBreak]);
+  }, [
+    activeVideo,
+    tubeAdBreakActive,
+    tubeMainPaused,
+    hubMode,
+    activePodcast,
+    isActiveMovieOrShow,
+    smartAdCfg,
+    activeYtId,
+    activeVimeoId,
+    evaluatePlaybackAdSchedule,
+  ]);
 
   // Full-Advert + Spoken "VibeLoop & Sphera Bazaar" Tag Playback Sync on VL Tube
   useEffect(() => {
@@ -709,7 +1258,7 @@ export function VibeLoopTubeHub({
 
     if (tubeAdPhase === 'outro_tag') {
       const aEl = tubeAdTagAudioRef.current;
-      if (aEl) {
+      if (aEl && aEl.paused) {
         aEl.volume = 1;
         aEl.muted = tubeAdMuted;
         aEl.play().catch((err: any) => {
@@ -747,19 +1296,6 @@ export function VibeLoopTubeHub({
       return () => window.clearInterval(tagTimer);
     }
 
-    const adVid = tubeAdVideoRef.current;
-    if (adVid) {
-      adVid.volume = 1;
-      adVid.muted = tubeAdMuted;
-      adVid.play().catch((err: any) => {
-        if (err?.name === 'NotAllowedError') {
-          tubeAutoMutedRef.current = true;
-          adVid.muted = true;
-          setTubeAdMuted(true);
-          adVid.play().catch(() => {});
-        }
-      });
-    }
     const vidTimer = window.setInterval(() => {
       const elNow = tubeAdVideoRef.current;
       if (elNow && Number.isFinite(elNow.duration) && elNow.duration > 0.5) {
@@ -1385,13 +1921,24 @@ export function VibeLoopTubeHub({
                         autoPlay={!tubeAdBreakActive && !willRunTubePreRoll}
                         playsInline
                         onPause={() => {
-                          if (!tubeAdBreakActive) setTubeMainPaused(true);
+                          if (!tubeAdBreakActiveRef.current) setTubeMainPaused(true);
                         }}
                         onPlay={() => setTubeMainPaused(false)}
-                        onTimeUpdate={(e) => {
-                          if (tubeAdBreakActive && !e.currentTarget.paused) {
-                            e.currentTarget.pause();
+                        onPlaying={() => {
+                          setTubeMainPaused(false);
+                          if (tubePendingResumeAtMsRef.current > 0 && !tubeAdBreakActiveRef.current) {
+                            const resumeMs = Math.max(0, Math.round(performance.now() - tubePendingResumeAtMsRef.current));
+                            finalizeActiveDiagnostic('RESUME', resumeMs);
                           }
+                        }}
+                        onTimeUpdate={(e) => {
+                          if (tubeAdBreakActiveRef.current) {
+                            if (!e.currentTarget.paused) {
+                              e.currentTarget.pause();
+                            }
+                            return;
+                          }
+                          evaluatePlaybackAdSchedule(e.currentTarget.currentTime, e.currentTarget.duration, false);
                         }}
                         onEnded={handleVideoEnded}
                         style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
@@ -1574,18 +2121,26 @@ export function VibeLoopTubeHub({
 
                         {/* Full-Bleed Close-Up Motion Video + Razor-Sharp Studio Product Photo Cutout */}
                         <div style={{ position: 'relative', width: '100%', height: 118, background: '#050814' }}>
-                          <video
-                            key={`tube-corner-${activeCornerCommercial.id}`}
-                            src={activeCornerCommercial.videoUrl}
-                            poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
-                            autoPlay
-                            muted
-                            playsInline
-                            preload="auto"
-                            onEnded={() => setTubeCornerStep((s) => s + 1)}
-                            onError={() => setTubeCornerStep((s) => s + 1)}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: '#050814' }}
-                          />
+                          {tubeAdPreloading ? (
+                            <img
+                              src={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || ''}
+                              alt={activeCornerProduct.title}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: '#050814' }}
+                            />
+                          ) : (
+                            <video
+                              key={`tube-corner-${activeCornerCommercial.id}`}
+                              src={activeCornerCommercial.videoUrl}
+                              poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
+                              autoPlay
+                              muted
+                              playsInline
+                              preload="metadata"
+                              onEnded={() => setTubeCornerStep((s) => s + 1)}
+                              onError={() => setTubeCornerStep((s) => s + 1)}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: '#050814' }}
+                            />
+                          )}
                           {activeCornerProduct.imageUrl && (
                             <img
                               src={activeCornerProduct.imageUrl}
@@ -1643,16 +2198,73 @@ export function VibeLoopTubeHub({
                     );
                   })()}
 
-                  {/* ── FULL-STAGE UNSKIPPABLE VL TUBE PRODUCT ADVERT BREAK OVERLAY (Plays Full Advert + Spoken VibeLoop & Sphera Bazaar Tag!) ── */}
-                  {tubeAdBreakActive && (tubeAdCurrentCommercial || activeCornerCommercial) && activeTvAdProduct && (() => {
+                  {/* Optional 5-Second Pre-Break Countdown Notice (only when enabled & ad is already READY) */}
+                  {!tubeAdBreakActive &&
+                    tubeCountdownSec !== null &&
+                    smartAdCfg.subscriptionPlan !== 'premium' &&
+                    smartAdCfg.preBreakCountdownEnabled && (
+                      <div
+                        data-vl-tube-ad-countdown="true"
+                        style={{
+                          position: 'absolute',
+                          left: 14,
+                          bottom: 58,
+                          zIndex: 28,
+                          padding: '6px 13px',
+                          borderRadius: 999,
+                          background: 'rgba(8, 12, 24, 0.90)',
+                          border: '1px solid rgba(251, 191, 36, 0.65)',
+                          color: '#FEF3C7',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          pointerEvents: 'none',
+                          backdropFilter: 'blur(8px)',
+                        }}
+                      >
+                        Advertisement begins in {tubeCountdownSec}s
+                      </div>
+                    )}
+
+                  {/* Hidden warm buffer for Spot #2+ in multi-ad pods */}
+                  <video
+                    ref={tubeAdNextVideoRef}
+                    muted
+                    playsInline
+                    preload="auto"
+                    style={{ display: 'none' }}
+                  />
+
+                  {/* Persistent Outro Audio Element (never cold-mounted mid-break) */}
+                  <audio
+                    ref={tubeAdTagAudioRef}
+                    src={VIBELOOP_SPHERA_TAG_AUDIO_URL}
+                    preload="auto"
+                    muted={tubeAdMuted}
+                    onEnded={() => {
+                      if (tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'outro_tag') {
+                        finishTubeAdBreak();
+                      }
+                    }}
+                    onError={() => {
+                      if (tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'outro_tag') {
+                        finishTubeAdBreak();
+                      }
+                    }}
+                  />
+
+                  {/* ── FULL-STAGE UNSKIPPABLE VL TUBE PRODUCT ADVERT BREAK OVERLAY (Persistently Mounted Warm Ad Player!) ── */}
+                  {(() => {
                     const adClip = tubeAdCurrentCommercial || activeCornerCommercial;
                     const effTotal = Math.max(TUBE_AD_MIN_MS, tubeAdTotalMs);
                     const secsLeft = Math.max(1, Math.ceil(tubeAdRemainingMs / 1000));
                     const adPct = Math.min(100, Math.max(0, ((effTotal - tubeAdRemainingMs) / effTotal) * 100));
+                    const isOverlayVisible = Boolean(tubeAdBreakActive && adClip && activeTvAdProduct);
                     return (
                       <div
-                        data-vl-tube-midroll-break="true"
+                        data-vl-tube-midroll-break={isOverlayVisible ? 'true' : undefined}
+                        aria-hidden={!isOverlayVisible}
                         onClick={(e) => {
+                          if (!isOverlayVisible || !activeTvAdProduct) return;
                           e.stopPropagation();
                           handleProductCta(activeTvAdProduct);
                         }}
@@ -1660,31 +2272,59 @@ export function VibeLoopTubeHub({
                           position: 'absolute',
                           inset: 0,
                           background: '#050814',
-                          zIndex: 35,
-                          cursor: 'pointer',
+                          zIndex: isOverlayVisible ? 35 : -1,
+                          opacity: isOverlayVisible ? 1 : 0,
+                          pointerEvents: isOverlayVisible ? 'auto' : 'none',
+                          cursor: isOverlayVisible ? 'pointer' : 'default',
                         }}
                       >
                         <video
-                          key={`tube-midroll-${adClip.id}`}
                           ref={tubeAdVideoRef}
-                          src={adClip.videoUrl}
-                          poster={adClip.coverUrl || activeTvAdProduct.imageUrl || undefined}
-                          autoPlay
+                          poster={adClip?.coverUrl || activeTvAdProduct?.imageUrl || undefined}
                           playsInline
                           loop={false}
-                          muted={tubeAdMuted}
+                          muted={!isOverlayVisible || tubeAdMuted}
                           preload="auto"
                           onLoadedMetadata={(e) => {
+                            if (!tubeAdBreakActiveRef.current) return;
                             const v = e.currentTarget;
-                            try { v.currentTime = 0; } catch {}
                             if (Number.isFinite(v.duration) && v.duration > 0.5) {
                               const fullMs = Math.max(TUBE_AD_MIN_MS, Math.round(v.duration * 1000));
                               setTubeAdTotalMs(fullMs + 4800);
                               setTubeAdRemainingMs(fullMs + 4800);
                             }
                           }}
+                          onWaiting={() => {
+                            if (
+                              tubeAdBreakActiveRef.current &&
+                              tubeAdPhaseRef.current === 'video' &&
+                              tubeAdBufferingStartMsRef.current === 0
+                            ) {
+                              tubeAdBufferingStartMsRef.current = performance.now();
+                            }
+                          }}
+                          onPlaying={() => {
+                            if (!tubeAdBreakActiveRef.current || tubeAdPhaseRef.current !== 'video') return;
+                            if (tubeAdBufferingStartMsRef.current > 0) {
+                              tubeAdBufferingTotalMsRef.current += performance.now() - tubeAdBufferingStartMsRef.current;
+                              tubeAdBufferingStartMsRef.current = 0;
+                            }
+                            if (tubeActiveBreakDiagRef.current && tubeActiveBreakDiagRef.current.startupLatencyMs === null) {
+                              tubeActiveBreakDiagRef.current.startupLatencyMs = Math.max(
+                                0,
+                                Math.round(performance.now() - tubeAdTriggerAtMsRef.current)
+                              );
+                              tubeActiveBreakDiagRef.current.adStartTimestamp = new Date().toISOString();
+                            }
+                            const spotId = String(tubeAdPodQueueRef.current[tubeAdPodIndexRef.current]?.id || adClip?.id || '');
+                            if (spotId && tubeImpressionRecordedForSpotRef.current !== spotId) {
+                              tubeImpressionRecordedForSpotRef.current = spotId;
+                              recordSmartAdEvent('impression', { kind: tubeAdBreakKind, cfg: smartAdCfg });
+                              pushRecentAdHistory([spotId]);
+                            }
+                          }}
                           onTimeUpdate={(e) => {
-                            if (tubeAdPhase !== 'video') return;
+                            if (!tubeAdBreakActiveRef.current || tubeAdPhaseRef.current !== 'video') return;
                             const v = e.currentTarget;
                             if (Number.isFinite(v.duration) && v.duration > 0.5) {
                               const fullMs = Math.max(TUBE_AD_MIN_MS, Math.round(v.duration * 1000));
@@ -1693,8 +2333,16 @@ export function VibeLoopTubeHub({
                               setTubeAdRemainingMs(Math.max(4800, fullMs - curMs + 4800));
                             }
                           }}
-                          onEnded={() => beginTubeAdOutroTag()}
-                          onError={() => beginTubeAdOutroTag()}
+                          onEnded={() => {
+                            if (tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'video') {
+                              beginTubeAdOutroTag();
+                            }
+                          }}
+                          onError={() => {
+                            if (tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'video') {
+                              beginTubeAdOutroTag();
+                            }
+                          }}
                           style={{
                             width: '100%',
                             height: '100%',
@@ -1704,224 +2352,218 @@ export function VibeLoopTubeHub({
                           }}
                         />
 
-                        {tubeAdPhase === 'outro_tag' && (
-                          <>
-                            <audio
-                              ref={tubeAdTagAudioRef}
-                              src={VIBELOOP_SPHERA_TAG_AUDIO_URL}
-                              autoPlay
-                              muted={tubeAdMuted}
-                              onEnded={() => finishTubeAdBreak()}
-                              onError={() => finishTubeAdBreak()}
-                            />
-                            <div
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: 12,
-                                padding: '24px 20px 84px',
-                                boxSizing: 'border-box',
-                                background: 'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.28), rgba(5, 8, 20, 0.98) 72%)',
-                                textAlign: 'center',
-                              }}
-                            >
-                              {activeTvAdProduct.imageUrl && (
-                                <img
-                                  src={activeTvAdProduct.imageUrl}
-                                  alt={activeTvAdProduct.title}
-                                  style={{
-                                    width: 120,
-                                    height: 120,
-                                    borderRadius: 18,
-                                    objectFit: 'contain',
-                                    background: '#0B1120',
-                                    padding: 8,
-                                    border: '2px solid rgba(52, 211, 153, 0.65)',
-                                  }}
-                                />
-                              )}
-                              <div
-                                style={{
-                                  padding: '4px 14px',
-                                  borderRadius: 999,
-                                  background: 'rgba(16, 185, 129, 0.18)',
-                                  border: '1px solid rgba(52, 211, 153, 0.7)',
-                                  color: '#6EE7B7',
-                                  fontSize: 11,
-                                  fontWeight: 900,
-                                  letterSpacing: '0.06em',
-                                }}
-                              >
-                                AVAILABLE NOW ON VIBELOOP &amp; SPHERA BAZAAR
-                              </div>
-                              <div style={{ fontSize: 19, fontWeight: 900, color: '#FFFFFF', maxWidth: 560, lineHeight: 1.25 }}>
-                                {activeTvAdProduct.title} — ${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}
-                              </div>
-                              <div style={{ fontSize: 13, fontWeight: 800, color: '#FDE68A' }}>
-                                Get yours today on VibeLoop Market &amp; Sphera Bazaar!
-                              </div>
-                            </div>
-                          </>
-                        )}
-
-                        {/* Top Broadcast Ad Status Strip (Unskippable — No Skip Button!) */}
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: 12,
-                            left: 14,
-                            right: 14,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 8,
-                            flexWrap: 'wrap',
-                          }}
-                        >
+                        {isOverlayVisible && tubeAdPhase === 'outro_tag' && activeTvAdProduct && (
                           <div
                             style={{
-                              display: 'inline-flex',
+                              width: '100%',
+                              height: '100%',
+                              display: 'flex',
+                              flexDirection: 'column',
                               alignItems: 'center',
-                              gap: 8,
-                              padding: '6px 12px',
-                              borderRadius: 999,
-                              background: 'rgba(10, 14, 26, 0.88)',
-                              border: '1px solid rgba(251, 191, 36, 0.72)',
-                              backdropFilter: 'blur(8px)',
+                              justifyContent: 'center',
+                              gap: 12,
+                              padding: '24px 20px 84px',
+                              boxSizing: 'border-box',
+                              background: 'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.28), rgba(5, 8, 20, 0.98) 72%)',
+                              textAlign: 'center',
                             }}
                           >
-                            <span
-                              style={{
-                                padding: '2px 7px',
-                                borderRadius: 999,
-                                background: '#F59E0B',
-                                color: '#090D16',
-                                fontSize: 10,
-                                fontWeight: 900,
-                              }}
-                            >
-                              SPONSORED AD
-                            </span>
-                            <span style={{ fontSize: 12, fontWeight: 800, color: '#FEF3C7' }}>
-                              Get it on VibeLoop &amp; Sphera Bazaar · {tubePendingNextVideoId ? 'Next video' : 'Movie'} continues in {secsLeft}s
-                            </span>
-                          </div>
-
-                          <button
-                            type="button"
-                            data-vl-tube-mute-toggle="true"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              tubeAutoMutedRef.current = false;
-                              const nextMute = !tubeAdMuted;
-                              setTubeAdMuted(nextMute);
-                              if (tubeMainVideoRef.current) {
-                                tubeMainVideoRef.current.volume = 1;
-                                tubeMainVideoRef.current.muted = nextMute;
-                              }
-                              if (tubeAdVideoRef.current) {
-                                tubeAdVideoRef.current.volume = 1;
-                                tubeAdVideoRef.current.muted = nextMute;
-                              }
-                              if (tubeAdTagAudioRef.current) {
-                                tubeAdTagAudioRef.current.volume = 1;
-                                tubeAdTagAudioRef.current.muted = nextMute;
-                              }
-                            }}
-                            style={{
-                              padding: '6px 12px',
-                              borderRadius: 999,
-                              border: tubeAdMuted ? '1.5px solid #FBBF24' : '1px solid rgba(255,255,255,0.28)',
-                              background: tubeAdMuted ? '#F59E0B' : 'rgba(10, 14, 26, 0.82)',
-                              color: tubeAdMuted ? '#090D16' : '#F8FAFC',
-                              fontSize: 11.5,
-                              fontWeight: 900,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {tubeAdMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
-                          </button>
-                        </div>
-
-                        {/* Lower-Third VibeLoop & Sphera Bazaar CTA Banner */}
-                        <div
-                          style={{
-                            position: 'absolute',
-                            left: 14,
-                            right: 14,
-                            bottom: 14,
-                            padding: '10px 14px',
-                            borderRadius: 14,
-                            background: 'rgba(8, 12, 24, 0.92)',
-                            border: '1px solid rgba(52, 211, 153, 0.62)',
-                            backdropFilter: 'blur(10px)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 12,
-                            flexWrap: 'wrap',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
                             {activeTvAdProduct.imageUrl && (
                               <img
                                 src={activeTvAdProduct.imageUrl}
                                 alt={activeTvAdProduct.title}
                                 style={{
-                                  width: 44,
-                                  height: 44,
-                                  borderRadius: 9,
+                                  width: 120,
+                                  height: 120,
+                                  borderRadius: 18,
                                   objectFit: 'contain',
                                   background: '#0B1120',
-                                  border: '1px solid rgba(255,255,255,0.22)',
-                                  flexShrink: 0,
+                                  padding: 8,
+                                  border: '2px solid rgba(52, 211, 153, 0.65)',
                                 }}
                               />
                             )}
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                                AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR · {activeTvAdProduct.brand || 'VibeLoop'}
-                              </div>
-                              <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {activeTvAdProduct.title}
-                              </div>
-                              <div style={{ fontSize: 11, fontWeight: 700, color: '#FDE68A' }}>
-                                Get this product today on VibeLoop &amp; Sphera Bazaar
-                              </div>
+                            <div
+                              style={{
+                                padding: '4px 14px',
+                                borderRadius: 999,
+                                background: 'rgba(16, 185, 129, 0.18)',
+                                border: '1px solid rgba(52, 211, 153, 0.7)',
+                                color: '#6EE7B7',
+                                fontSize: 11,
+                                fontWeight: 900,
+                                letterSpacing: '0.06em',
+                              }}
+                            >
+                              AVAILABLE NOW ON VIBELOOP &amp; SPHERA BAZAAR
+                            </div>
+                            <div style={{ fontSize: 19, fontWeight: 900, color: '#FFFFFF', maxWidth: 560, lineHeight: 1.25 }}>
+                              {activeTvAdProduct.title} — ${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}
+                            </div>
+                            <div style={{ fontSize: 13, fontWeight: 800, color: '#FDE68A' }}>
+                              Get yours today on VibeLoop Market &amp; Sphera Bazaar!
                             </div>
                           </div>
+                        )}
 
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleProductCta(activeTvAdProduct);
-                            }}
-                            style={{
-                              padding: '9px 16px',
-                              borderRadius: 999,
-                              border: 'none',
-                              background: 'linear-gradient(135deg, #10B981, #059669)',
-                              color: '#042F2E',
-                              fontSize: 12.5,
-                              fontWeight: 900,
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                              boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
-                            }}
-                          >
-                            ⚡ Get on VibeLoop &amp; Sphera Bazaar (${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}) →
-                          </button>
-                        </div>
+                        {isOverlayVisible && activeTvAdProduct && (
+                          <>
+                            {/* Top Broadcast Ad Status Strip (Unskippable — No Skip Button!) */}
+                            <div
+                              style={{
+                                position: 'absolute',
+                                top: 12,
+                                left: 14,
+                                right: 14,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                flexWrap: 'wrap',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  padding: '6px 12px',
+                                  borderRadius: 999,
+                                  background: 'rgba(10, 14, 26, 0.88)',
+                                  border: '1px solid rgba(251, 191, 36, 0.72)',
+                                  backdropFilter: 'blur(8px)',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    padding: '2px 7px',
+                                    borderRadius: 999,
+                                    background: '#F59E0B',
+                                    color: '#090D16',
+                                    fontSize: 10,
+                                    fontWeight: 900,
+                                  }}
+                                >
+                                  SPONSORED AD
+                                </span>
+                                <span style={{ fontSize: 12, fontWeight: 800, color: '#FEF3C7' }}>
+                                  Get it on VibeLoop &amp; Sphera Bazaar · {tubePendingNextVideoId ? 'Next video' : 'Movie'} continues in {secsLeft}s
+                                </span>
+                              </div>
 
-                        {/* Ad Progress Bar */}
-                        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 5, background: 'rgba(255,255,255,0.18)' }}>
-                          <div style={{ width: `${adPct}%`, height: '100%', background: 'linear-gradient(90deg, #F59E0B, #FBBF24)', transition: 'width 0.1s linear' }} />
-                        </div>
+                              <button
+                                type="button"
+                                data-vl-tube-mute-toggle="true"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  tubeAutoMutedRef.current = false;
+                                  const nextMute = !tubeAdMuted;
+                                  setTubeAdMuted(nextMute);
+                                  if (tubeMainVideoRef.current) {
+                                    tubeMainVideoRef.current.volume = 1;
+                                    tubeMainVideoRef.current.muted = nextMute;
+                                  }
+                                  if (tubeAdVideoRef.current) {
+                                    tubeAdVideoRef.current.volume = 1;
+                                    tubeAdVideoRef.current.muted = nextMute;
+                                  }
+                                  if (tubeAdTagAudioRef.current) {
+                                    tubeAdTagAudioRef.current.volume = 1;
+                                    tubeAdTagAudioRef.current.muted = nextMute;
+                                  }
+                                }}
+                                style={{
+                                  padding: '6px 12px',
+                                  borderRadius: 999,
+                                  border: tubeAdMuted ? '1.5px solid #FBBF24' : '1px solid rgba(255,255,255,0.28)',
+                                  background: tubeAdMuted ? '#F59E0B' : 'rgba(10, 14, 26, 0.82)',
+                                  color: tubeAdMuted ? '#090D16' : '#F8FAFC',
+                                  fontSize: 11.5,
+                                  fontWeight: 900,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {tubeAdMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
+                              </button>
+                            </div>
+
+                            {/* Lower-Third VibeLoop & Sphera Bazaar CTA Banner */}
+                            <div
+                              style={{
+                                position: 'absolute',
+                                left: 14,
+                                right: 14,
+                                bottom: 14,
+                                padding: '10px 14px',
+                                borderRadius: 14,
+                                background: 'rgba(8, 12, 24, 0.92)',
+                                border: '1px solid rgba(52, 211, 153, 0.62)',
+                                backdropFilter: 'blur(10px)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 12,
+                                flexWrap: 'wrap',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                                {activeTvAdProduct.imageUrl && (
+                                  <img
+                                    src={activeTvAdProduct.imageUrl}
+                                    alt={activeTvAdProduct.title}
+                                    style={{
+                                      width: 44,
+                                      height: 44,
+                                      borderRadius: 9,
+                                      objectFit: 'contain',
+                                      background: '#0B1120',
+                                      border: '1px solid rgba(255,255,255,0.22)',
+                                      flexShrink: 0,
+                                    }}
+                                  />
+                                )}
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                                    AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR · {activeTvAdProduct.brand || 'VibeLoop'}
+                                  </div>
+                                  <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {activeTvAdProduct.title}
+                                  </div>
+                                  <div style={{ fontSize: 11, fontWeight: 700, color: '#FDE68A' }}>
+                                    Get this product today on VibeLoop &amp; Sphera Bazaar
+                                  </div>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleProductCta(activeTvAdProduct);
+                                }}
+                                style={{
+                                  padding: '9px 16px',
+                                  borderRadius: 999,
+                                  border: 'none',
+                                  background: 'linear-gradient(135deg, #10B981, #059669)',
+                                  color: '#042F2E',
+                                  fontSize: 12.5,
+                                  fontWeight: 900,
+                                  cursor: 'pointer',
+                                  whiteSpace: 'nowrap',
+                                  boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
+                                }}
+                              >
+                                ⚡ Get on VibeLoop &amp; Sphera Bazaar (${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}) →
+                              </button>
+                            </div>
+
+                            {/* Ad Progress Bar */}
+                            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 5, background: 'rgba(255,255,255,0.18)' }}>
+                              <div style={{ width: `${adPct}%`, height: '100%', background: 'linear-gradient(90deg, #F59E0B, #FBBF24)', transition: 'width 0.1s linear' }} />
+                            </div>
+                          </>
+                        )}
                       </div>
                     );
                   })()}

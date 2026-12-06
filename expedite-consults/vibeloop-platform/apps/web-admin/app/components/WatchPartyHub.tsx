@@ -49,6 +49,7 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
 
   if (roomCode === 'CINEMA-NIGHT') {
     return (
+      id.startsWith('vid-ytshop-') ||
       id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
       id.startsWith('vid-2020s-') ||
@@ -132,15 +133,7 @@ export function WatchPartyHub({
   const initializedStarterRef = useRef<boolean>(false);
 
   const playableVideos = useMemo(
-    () =>
-      Array.isArray(videos)
-        ? videos.filter(
-            (v) =>
-              v &&
-              v.videoUrl &&
-              !/(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(String(v.videoUrl))
-          )
-        : [],
+    () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
     [videos]
   );
 
