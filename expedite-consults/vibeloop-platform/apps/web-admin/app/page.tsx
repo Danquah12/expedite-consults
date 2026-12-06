@@ -831,17 +831,17 @@ export default function VibeLoopWebFeedPage() {
       const lp = (v as any)?.linkedProduct;
       if (!lp || !lp.title || !v.videoUrl) return false;
       const id = String(v.id || '');
+      // Exclude vid-bzr-* static text-slide clips so only full-motion HD close-up product commercials play!
       return (
         id.startsWith('vid-kling-prod-') ||
         id.startsWith('vid-org-w5-') ||
         id.startsWith('vid-omni-w3-') ||
         id.startsWith('vid-eats-w4-') ||
         id.startsWith('vid-omni-prod-') ||
-        id.startsWith('vid-omni-w2-') ||
-        id.startsWith('vid-bzr-')
+        id.startsWith('vid-omni-w2-')
       );
     });
-    const builtInCommercials = [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
+    const builtInCommercials = [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
       id: wv.id,
       videoUrl: wv.videoUrl,
       coverUrl: wv.coverUrl,
@@ -856,9 +856,8 @@ export default function VibeLoopWebFeedPage() {
         sku: String(wv.productId || wv.id).toUpperCase(),
       },
     }));
-    const anyShoppable = videos.filter((v) => Boolean((v as any)?.linkedProduct?.title && v.videoUrl)).slice(0, 30);
     const mergedMap = new Map<string, any>();
-    for (const item of [...flagship, ...builtInCommercials, ...anyShoppable]) {
+    for (const item of [...builtInCommercials, ...flagship]) {
       if (item?.id && item?.videoUrl && !mergedMap.has(item.id)) {
         mergedMap.set(item.id, item);
       }
@@ -7600,54 +7599,95 @@ export default function VibeLoopWebFeedPage() {
                     </div>
                   )}
 
-                {/* Corner Live Video Product Advert Showcase while ANY Movie Plays (Native MP4 OR YouTube) — Automatically Stops & Hides when Full-Stage TV Advert Starts, and Returns when Movie Resumes! */}
+                {/* Crystal-Clear HD Corner Product Showcase while Movie Plays — High-Contrast Readable Product Name, Price, Sharp Cutout Photo & Live Motion Preview! */}
                 {!vlzenActive && !tvAdBreakActive && smartAdCfg.subscriptionPlan !== 'premium' && activePipCommercial?.videoUrl && activePipProduct && (() => {
                   const isYtStage = Boolean(extractYouTubeId(current.videoUrl));
+                  const wideCard = isYtStage || useTvStage;
+                  const priceLabel = `$${Number(activePipProduct.priceUsd || 29.99).toFixed(2)}`;
                   return (
                     <div
                       data-vl-corner-product-ad="true"
                       onClick={(e) => {
                         e.stopPropagation();
+                        recordSmartAdEvent('click', { cfg: smartAdCfg });
                         openProductInMarket(activePipProduct);
                       }}
-                      title={`Available on VibeLoop & Sphera Bazaar: ${activePipProduct.title} ($${Number(activePipProduct.priceUsd).toFixed(2)})`}
+                      title={`Shop on VibeLoop & Sphera Bazaar: ${activePipProduct.title} (${priceLabel})`}
                       style={
                         isYtStage
                           ? {
                               position: 'fixed',
                               right: 20,
                               bottom: 20,
-                              width: 280,
+                              width: 288,
                               borderRadius: 14,
                               overflow: 'hidden',
-                              background: 'rgba(11, 16, 30, 0.96)',
-                              border: '1.5px solid rgba(52, 211, 153, 0.78)',
-                              boxShadow: '0 18px 44px rgba(0, 0, 0, 0.78)',
-                              backdropFilter: 'blur(10px)',
+                              background: '#080D1A',
+                              border: '2px solid rgba(52, 211, 153, 0.88)',
+                              boxShadow: '0 20px 48px rgba(0, 0, 0, 0.88)',
                               zIndex: 410,
                               cursor: 'pointer',
                             }
                           : {
                               position: 'absolute',
-                              top: useTvStage ? 114 : 46,
-                              right: useTvStage ? 28 : 12,
-                              width: useTvStage ? 216 : 148,
-                              borderRadius: 12,
+                              top: useTvStage ? 112 : 46,
+                              right: useTvStage ? 24 : 12,
+                              width: useTvStage ? 272 : 212,
+                              borderRadius: 13,
                               overflow: 'hidden',
-                              background: 'rgba(8, 12, 24, 0.92)',
-                              border: '1.5px solid rgba(52, 211, 153, 0.72)',
-                              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.72)',
-                              backdropFilter: 'blur(8px)',
+                              background: '#080D1A',
+                              border: '2px solid rgba(52, 211, 153, 0.85)',
+                              boxShadow: '0 16px 38px rgba(0, 0, 0, 0.85)',
                               zIndex: 25,
                               cursor: 'pointer',
                             }
                       }
                     >
+                      {/* Dedicated Top Header Strip (Never overlaps product image or video!) */}
+                      <div
+                        style={{
+                          padding: '5px 10px',
+                          background: 'linear-gradient(90deg, #065F46, #047857)',
+                          borderBottom: '1px solid rgba(110, 231, 183, 0.35)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: '#ECFDF5',
+                            fontSize: wideCard ? 10.5 : 9.5,
+                            fontWeight: 900,
+                            letterSpacing: '0.04em',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          🛍️ VIBELOOP &amp; BAZAAR
+                        </span>
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: '#090D16',
+                            border: '1.5px solid #FACC15',
+                            color: '#FEF08A',
+                            fontSize: wideCard ? 12.5 : 11.5,
+                            fontWeight: 900,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {priceLabel}
+                        </span>
+                      </div>
+
+                      {/* Full-Bleed Close-Up Motion Video + Razor-Sharp Studio Product Photo Badge */}
                       <div
                         style={{
                           position: 'relative',
                           width: '100%',
-                          height: isYtStage ? 148 : useTvStage ? 116 : 82,
+                          height: wideCard ? 118 : 94,
                           background: '#050814',
                         }}
                       >
@@ -7664,85 +7704,70 @@ export default function VibeLoopWebFeedPage() {
                           style={{
                             width: '100%',
                             height: '100%',
-                            objectFit: 'contain',
+                            objectFit: 'cover',
                             display: 'block',
                             background: '#050814',
                           }}
                         />
-                        <span
-                          style={{
-                            position: 'absolute',
-                            top: 6,
-                            left: 7,
-                            padding: '2px 7px',
-                            borderRadius: 999,
-                            background: 'rgba(16, 185, 129, 0.94)',
-                            color: '#042F2E',
-                            fontSize: 9,
-                            fontWeight: 900,
-                            letterSpacing: '0.04em',
-                          }}
-                        >
-                          ⚡ TAP TO SHOP · VIBELOOP &amp; BAZAAR
-                        </span>
+                        {activePipProduct.imageUrl && (
+                          <img
+                            src={activePipProduct.imageUrl}
+                            alt={activePipProduct.title}
+                            style={{
+                              position: 'absolute',
+                              left: 8,
+                              bottom: 8,
+                              width: wideCard ? 54 : 46,
+                              height: wideCard ? 54 : 46,
+                              borderRadius: 10,
+                              objectFit: 'contain',
+                              background: '#FFFFFF',
+                              padding: 3,
+                              border: '2px solid #34D399',
+                              boxShadow: '0 8px 20px rgba(0, 0, 0, 0.72)',
+                            }}
+                          />
+                        )}
                       </div>
+
+                      {/* Crystal-Clear Uncut 2-Line Product Name + Bold Buy CTA */}
                       <div
                         style={{
-                          padding: isYtStage ? '8px 10px' : '6px 8px',
+                          padding: wideCard ? '9px 11px 10px' : '7px 9px 8px',
+                          background: '#080D1A',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: 5,
+                          gap: 6,
                         }}
                       >
                         <div
                           style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 6,
+                            fontSize: wideCard ? 13 : 11.5,
+                            fontWeight: 900,
+                            color: '#FFFFFF',
+                            lineHeight: 1.28,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            textShadow: '0 1px 2px rgba(0,0,0,0.8)',
                           }}
                         >
-                          <div
-                            style={{
-                              fontSize: isYtStage ? 11.5 : 10.5,
-                              fontWeight: 800,
-                              color: '#F8FAFC',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              minWidth: 0,
-                              flex: 1,
-                            }}
-                          >
-                            {activePipProduct.title}
-                          </div>
-                          <span
-                            style={{
-                              padding: '2px 6px',
-                              borderRadius: 999,
-                              background: 'rgba(251, 191, 36, 0.22)',
-                              border: '1px solid rgba(251, 191, 36, 0.65)',
-                              color: '#FDE68A',
-                              fontSize: 10,
-                              fontWeight: 900,
-                              flexShrink: 0,
-                            }}
-                          >
-                            ${Number(activePipProduct.priceUsd).toFixed(2)}
-                          </span>
+                          {activePipProduct.title}
                         </div>
                         <div
                           style={{
-                            padding: '4px 8px',
+                            padding: wideCard ? '6px 10px' : '5px 8px',
                             borderRadius: 8,
-                            background: 'linear-gradient(135deg, #10B981, #059669)',
-                            color: '#042F2E',
-                            fontSize: 10,
+                            background: 'linear-gradient(135deg, #34D399, #10B981)',
+                            color: '#022C22',
+                            fontSize: wideCard ? 11.5 : 10.5,
                             fontWeight: 900,
                             textAlign: 'center',
+                            letterSpacing: '0.01em',
                           }}
                         >
-                          ⚡ Get on VibeLoop &amp; Bazaar →
+                          ⚡ Tap to Shop · {priceLabel} →
                         </div>
                       </div>
                     </div>

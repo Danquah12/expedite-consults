@@ -450,17 +450,17 @@ export function VibeLoopTubeHub({
       const lp = v?.linkedProduct;
       if (!lp || !lp.title || !v.videoUrl) return false;
       const id = String(v.id || '');
+      // Exclude vid-bzr-* static text-slide clips so only full-motion HD close-up product commercials play!
       return (
         id.startsWith('vid-kling-prod-') ||
         id.startsWith('vid-org-w5-') ||
         id.startsWith('vid-omni-w3-') ||
         id.startsWith('vid-eats-w4-') ||
         id.startsWith('vid-omni-prod-') ||
-        id.startsWith('vid-omni-w2-') ||
-        id.startsWith('vid-bzr-')
+        id.startsWith('vid-omni-w2-')
       );
     });
-    const builtIn = [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
+    const builtIn = [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
       id: wv.id,
       videoUrl: wv.videoUrl,
       coverUrl: wv.coverUrl,
@@ -476,7 +476,7 @@ export function VibeLoopTubeHub({
       },
     }));
     const map = new Map<string, any>();
-    for (const item of [...fromVideos, ...builtIn]) {
+    for (const item of [...builtIn, ...fromVideos]) {
       if (item?.id && item?.videoUrl && !map.has(item.id)) {
         map.set(item.id, item);
       }
@@ -1490,49 +1490,90 @@ export function VibeLoopTubeHub({
                       </div>
                     )}
 
-                  {/* Corner Live Video Product Advert while VL Tube Movie Plays — Stops & Hides during Full-Stage TV Advert, Returns when Movie Resumes! */}
+                  {/* Crystal-Clear HD Corner Product Showcase while VL Tube Movie Plays — High-Contrast Readable Title, Price, Sharp Studio Photo & Motion Preview! */}
                   {!tubeAdBreakActive && smartAdCfg.subscriptionPlan !== 'premium' && activeCornerCommercial?.videoUrl && activeCornerProduct && (() => {
                     const isEmbedStage = Boolean(activeYtId || activeVimeoId);
+                    const priceLabel = `$${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}`;
                     return (
                       <div
                         data-vl-tube-corner-ad="true"
                         onClick={(e) => {
                           e.stopPropagation();
+                          recordSmartAdEvent('click', { cfg: smartAdCfg });
                           handleProductCta(activeCornerProduct);
                         }}
+                        title={`Shop on VibeLoop & Sphera Bazaar: ${activeCornerProduct.title} (${priceLabel})`}
                         style={
                           isEmbedStage
                             ? {
                                 position: 'fixed',
                                 right: 20,
                                 bottom: 20,
-                                width: 272,
+                                width: 288,
                                 borderRadius: 14,
                                 overflow: 'hidden',
-                                background: 'rgba(11, 16, 30, 0.96)',
-                                border: '1.5px solid rgba(52, 211, 153, 0.78)',
-                                boxShadow: '0 18px 44px rgba(0, 0, 0, 0.78)',
-                                backdropFilter: 'blur(10px)',
+                                background: '#080D1A',
+                                border: '2px solid rgba(52, 211, 153, 0.88)',
+                                boxShadow: '0 20px 48px rgba(0, 0, 0, 0.88)',
                                 zIndex: 410,
                                 cursor: 'pointer',
                               }
                             : {
                                 position: 'absolute',
-                                top: 48,
+                                top: 46,
                                 right: 14,
-                                width: 208,
-                                borderRadius: 12,
+                                width: 276,
+                                borderRadius: 13,
                                 overflow: 'hidden',
-                                background: 'rgba(8, 12, 24, 0.92)',
-                                border: '1.5px solid rgba(52, 211, 153, 0.72)',
-                                boxShadow: '0 12px 30px rgba(0, 0, 0, 0.72)',
-                                backdropFilter: 'blur(8px)',
+                                background: '#080D1A',
+                                border: '2px solid rgba(52, 211, 153, 0.85)',
+                                boxShadow: '0 16px 38px rgba(0, 0, 0, 0.85)',
                                 zIndex: 18,
                                 cursor: 'pointer',
                               }
                         }
                       >
-                        <div style={{ position: 'relative', width: '100%', height: isEmbedStage ? 142 : 112, background: '#050814' }}>
+                        {/* Dedicated High-Contrast Header Strip (Never overlaps product image or video!) */}
+                        <div
+                          style={{
+                            padding: '5px 10px',
+                            background: 'linear-gradient(90deg, #065F46, #047857)',
+                            borderBottom: '1px solid rgba(110, 231, 183, 0.35)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 6,
+                          }}
+                        >
+                          <span
+                            style={{
+                              color: '#ECFDF5',
+                              fontSize: 10.5,
+                              fontWeight: 900,
+                              letterSpacing: '0.04em',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            🛍️ VIBELOOP &amp; BAZAAR
+                          </span>
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: '#090D16',
+                              border: '1.5px solid #FACC15',
+                              color: '#FEF08A',
+                              fontSize: 12.5,
+                              fontWeight: 900,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {priceLabel}
+                          </span>
+                        </div>
+
+                        {/* Full-Bleed Close-Up Motion Video + Razor-Sharp Studio Product Photo Cutout */}
+                        <div style={{ position: 'relative', width: '100%', height: 118, background: '#050814' }}>
                           <video
                             key={`tube-corner-${activeCornerCommercial.id}`}
                             src={activeCornerCommercial.videoUrl}
@@ -1543,31 +1584,60 @@ export function VibeLoopTubeHub({
                             preload="auto"
                             onEnded={() => setTubeCornerStep((s) => s + 1)}
                             onError={() => setTubeCornerStep((s) => s + 1)}
-                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#050814' }}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: '#050814' }}
                           />
-                          <span
+                          {activeCornerProduct.imageUrl && (
+                            <img
+                              src={activeCornerProduct.imageUrl}
+                              alt={activeCornerProduct.title}
+                              style={{
+                                position: 'absolute',
+                                left: 8,
+                                bottom: 8,
+                                width: 54,
+                                height: 54,
+                                borderRadius: 10,
+                                objectFit: 'contain',
+                                background: '#FFFFFF',
+                                padding: 3,
+                                border: '2px solid #34D399',
+                                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.72)',
+                              }}
+                            />
+                          )}
+                        </div>
+
+                        {/* Crystal-Clear Uncut 2-Line Product Name + Bold Shop Button */}
+                        <div style={{ padding: '9px 11px 10px', background: '#080D1A', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div
                             style={{
-                              position: 'absolute',
-                              top: 6,
-                              left: 7,
-                              padding: '2px 7px',
-                              borderRadius: 999,
-                              background: 'rgba(16, 185, 129, 0.94)',
-                              color: '#042F2E',
-                              fontSize: 9,
+                              fontSize: 13,
                               fontWeight: 900,
+                              color: '#FFFFFF',
+                              lineHeight: 1.28,
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                              textShadow: '0 1px 2px rgba(0,0,0,0.8)',
                             }}
                           >
-                            ⚡ TAP TO SHOP · VIBELOOP &amp; BAZAAR
-                          </span>
-                        </div>
-                        <div style={{ padding: '6px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                          <div style={{ fontSize: 10.5, fontWeight: 800, color: '#F8FAFC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
                             {activeCornerProduct.title}
                           </div>
-                          <span style={{ padding: '2px 6px', borderRadius: 999, background: 'rgba(251, 191, 36, 0.22)', border: '1px solid rgba(251, 191, 36, 0.65)', color: '#FDE68A', fontSize: 10, fontWeight: 900, flexShrink: 0 }}>
-                            ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}
-                          </span>
+                          <div
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: 'linear-gradient(135deg, #34D399, #10B981)',
+                              color: '#022C22',
+                              fontSize: 11.5,
+                              fontWeight: 900,
+                              textAlign: 'center',
+                              letterSpacing: '0.01em',
+                            }}
+                          >
+                            ⚡ Tap to Shop · {priceLabel} →
+                          </div>
                         </div>
                       </div>
                     );
