@@ -18,7 +18,7 @@ const ALLOWED_EVENT_TYPES = new Set([
 const PLATFORM_META = {
   bazaar: { label: 'Bazaar', url: 'https://bazaar-standalone.vercel.app' },
   vibeloop: { label: 'VibeLoop · noctis.social', url: 'https://noctis.social' },
-  sphera: { label: 'Sphera · ConnectLn', url: 'https://conectln.com' },
+  sphera: { label: 'Sphera', url: 'https://sphera-portal.vercel.app' },
   'expedite-consults': { label: 'Expedite Consults', url: 'https://expedite-consults.vercel.app' },
   'noctis-ai': { label: 'Noctis AI', url: 'https://noctis-ai.vercel.app' }
 };
@@ -27,7 +27,7 @@ function normalizePlatform(raw) {
   const s = String(raw || '').trim().toLowerCase();
   if (!s || s === 'bazaar' || s === 'bazaar-standalone') return 'bazaar';
   if (s === 'vibeloop' || s === 'vibeloop-platform' || s.includes('noctis.social')) return 'vibeloop';
-  if (s === 'sphera' || s === 'sphera-portal' || s === 'connectln' || s.includes('conectln')) return 'sphera';
+  if (s === 'sphera' || s === 'sphera-portal') return 'sphera';
   if (s === 'expedite-consults' || s === 'expedite') return 'expedite-consults';
   if (s === 'noctis-ai' || s === 'noctisai') return 'noctis-ai';
   return 'bazaar';

@@ -87,8 +87,14 @@ const {
 const {
   listEatKitchens,
   addEatKitchen,
-  removeEatKitchen
+  removeEatKitchen,
+  getRouteSteps,
+  suggestUsAddresses
 } = require('./_lib/eats');
+const {
+  discoverLocalPlaces,
+  addLocalLocation
+} = require('./_lib/global-places');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -362,15 +368,136 @@ async function handler(req, res) {
         });
         return res.status(200).json({ ok: true, count: listings.length, listings });
       }
-      if (action === 'eats_catalog') {
+      if (action === 'my_location') {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        const safeDecode = (v) => {
+          const s = String(v || '').trim();
+          if (!s) return '';
+          try { return decodeURIComponent(s); } catch (_) { return s; }
+        };
+        const h = req.headers || {};
+        const lat = parseFloat(String(h['x-vercel-ip-latitude'] || ''));
+        const lng = parseFloat(String(h['x-vercel-ip-longitude'] || ''));
+        const city = safeDecode(h['x-vercel-ip-city']);
+        const region = safeDecode(h['x-vercel-ip-country-region']);
+        const country = safeDecode(h['x-vercel-ip-country']).toUpperCase();
+        const rawPostal = safeDecode(h['x-vercel-ip-postal-code']);
+        const zip = country === 'US' || !country
+          ? rawPostal.replace(/\D+/g, '').slice(0, 5)
+          : rawPostal;
+        const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+        const label = [city, region, zip, country && country !== 'US' ? country : ''].filter(Boolean).join(', ');
+        return res.status(200).json({
+          ok: true,
+          detected: hasCoords || Boolean(zip || city),
+          lat: hasCoords ? lat : null,
+          lng: hasCoords ? lng : null,
+          city,
+          region,
+          zip,
+          postal: zip,
+          country,
+          distanceUnit: ['US', 'GB'].includes(country) ? 'mi' : (country ? 'km' : 'mi'),
+          label,
+          source: 'vercel_geo'
+        });
+      }
+      if (action === 'address_suggest') {
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+        const h = req.headers || {};
+        let sLat = req.query?.lat != null ? req.query.lat : null;
+        let sLng = req.query?.lng != null ? req.query.lng : null;
+        if (sLat == null || sLng == null) {
+          const hLat = parseFloat(String(h['x-vercel-ip-latitude'] || ''));
+          const hLng = parseFloat(String(h['x-vercel-ip-longitude'] || ''));
+          if (Number.isFinite(hLat) && Number.isFinite(hLng) && !(hLat === 0 && hLng === 0)) {
+            sLat = hLat;
+            sLng = hLng;
+          }
+        }
+        const out = await suggestUsAddresses({
+          q: String(req.query?.q || '').trim(),
+          lat: sLat,
+          lng: sLng,
+          country: String(req.query?.country || safeDecode(h['x-vercel-ip-country']) || '').trim().toUpperCase(),
+          limit: parseInt(req.query?.limit, 10) || 6
+        });
+        return res.status(200).json(out);
+      }
+      if (action === 'route_steps') {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        const safeDecode = (v) => {
+          const s = String(v || '').trim();
+          if (!s) return '';
+          try { return decodeURIComponent(s); } catch (_) { return s; }
+        };
+        const destination = String(req.query?.destination || '').trim();
+        const destName = String(req.query?.destName || destination).trim();
+        if (!destination && !destName) {
+          return res.status(400).json({ ok: false, error: 'destination query parameter is required.' });
+        }
+        let origin = String(req.query?.origin || '').trim();
+        let originLat = req.query?.originLat != null ? req.query.originLat : null;
+        let originLng = req.query?.originLng != null ? req.query.originLng : null;
+        const h = req.headers || {};
+        if (!origin && originLat == null && originLng == null) {
+          const hLat = parseFloat(String(h['x-vercel-ip-latitude'] || ''));
+          const hLng = parseFloat(String(h['x-vercel-ip-longitude'] || ''));
+          if (Number.isFinite(hLat) && Number.isFinite(hLng) && !(hLat === 0 && hLng === 0)) {
+            originLat = hLat;
+            originLng = hLng;
+            origin = [safeDecode(h['x-vercel-ip-city']), safeDecode(h['x-vercel-ip-country-region']), safeDecode(h['x-vercel-ip-postal-code'])].filter(Boolean).join(', ');
+          }
+        }
+        const routeOut = await getRouteSteps({
+          origin,
+          originLat,
+          originLng,
+          destination,
+          destName,
+          destLat: req.query?.destLat != null ? req.query.destLat : null,
+          destLng: req.query?.destLng != null ? req.query.destLng : null,
+          mode: String(req.query?.mode || 'driving').trim(),
+          country: String(req.query?.country || safeDecode(h['x-vercel-ip-country']) || '').trim().toUpperCase(),
+          unit: String(req.query?.unit || '').trim().toLowerCase()
+        });
+        return res.status(200).json(routeOut);
+      }
+      if (action === 'eats_catalog') {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+        const h = req.headers || {};
+        const safeHdr = (v) => { try { return decodeURIComponent(String(v || '').trim()); } catch (_) { return String(v || '').trim(); } };
         const out = await listEatKitchens({
           zip: String(req.query?.zip || '').trim(),
+          location: String(req.query?.location || '').trim(),
+          country: String(req.query?.country || safeHdr(h['x-vercel-ip-country']) || '').trim().toUpperCase(),
+          lat: req.query?.lat != null ? req.query.lat : null,
+          lng: req.query?.lng != null ? req.query.lng : null,
+          venue: String(req.query?.venue || 'all').trim(),
           cuisine: String(req.query?.cuisine || 'all').trim(),
           q: String(req.query?.q || '').trim()
         });
         return res.status(200).json({ ok: true, source: 'Bazaar Eat', ...out });
+      }
+      if (action === 'local_places') {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+        const h = req.headers || {};
+        const safeHdr = (v) => { try { return decodeURIComponent(String(v || '').trim()); } catch (_) { return String(v || '').trim(); } };
+        const out = await discoverLocalPlaces({
+          vertical: String(req.query?.vertical || 'all').trim(),
+          query: String(req.query?.location || req.query?.q || '').trim(),
+          postal: String(req.query?.zip || req.query?.postal || '').trim(),
+          country: String(req.query?.country || safeHdr(h['x-vercel-ip-country']) || 'US').trim().toUpperCase(),
+          lat: req.query?.lat != null && req.query?.lat !== '' ? Number(req.query.lat) : null,
+          lng: req.query?.lng != null && req.query?.lng !== '' ? Number(req.query.lng) : null,
+          radiusKm: Number(req.query?.radiusKm) || 15
+        });
+        return res.status(200).json(out);
       }
       return res.status(400).json({ ok: false, error: 'Unsupported action' });
     }
@@ -914,6 +1041,18 @@ async function handler(req, res) {
         const out = await removeEatKitchen({ id, contactEmail, isAdmin });
         if (!out.ok) return res.status(404).json({ ok: false, error: out.error || 'Kitchen not found.' });
         return res.status(200).json({ ok: true, id: out.id });
+      }
+
+      if (action === 'add_local_location') {
+        const name = String(body.name || '').trim();
+        const vertical = String(body.vertical || 'department_store').trim().toLowerCase();
+        const city = String(body.city || '').trim();
+        const countryCode = String(body.country_code || body.countryCode || 'US').trim().toUpperCase();
+        if (name.length < 2 || (!city && !body.address)) {
+          return res.status(400).json({ ok: false, error: 'Name and city or address are required.' });
+        }
+        const location = await addLocalLocation({ ...body, name, vertical, city, country_code: countryCode });
+        return res.status(200).json({ ok: true, location });
       }
 
       if (action === 'test_owner_alert') {

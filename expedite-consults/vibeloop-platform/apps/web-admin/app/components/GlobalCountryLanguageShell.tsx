@@ -21,7 +21,7 @@ import {
 const STORAGE_KEY_COUNTRY = 'vl_global_country_v1';
 const STORAGE_KEY_LANG = 'vl_global_lang_v1';
 const STORAGE_KEY_CONVERT_FX = 'vl_global_convert_fx_v1';
-const CACHE_PREFIX = 'vl_i18n_cache_v1_';
+const CACHE_PREFIX = 'vl_i18n_cache_v2_';
 
 const USD_PRICE_REGEX = /\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/g;
 const REGIONS: Array<'All' | WorldRegion> = [
@@ -156,6 +156,7 @@ export function GlobalCountryLanguageShell() {
   const originalTextMapRef = useRef<WeakMap<Text, string>>(new WeakMap());
   const originalPlaceholderMapRef = useRef<WeakMap<Element, string>>(new WeakMap());
   const lastAppliedTextMapRef = useRef<WeakMap<Text, string>>(new WeakMap());
+  const translatedValuesRef = useRef<Set<string>>(new Set());
   const langCachesRef = useRef<Record<string, Record<string, string>>>({});
   const inFlightSetRef = useRef<Set<string>>(new Set());
   const scanTimerRef = useRef<number | null>(null);
@@ -254,6 +255,14 @@ export function GlobalCountryLanguageShell() {
     let initFx = true;
 
     try {
+      // Purge stale v1 translation cache keys so fixed e-commerce glossary translations take effect immediately
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('vl_i18n_cache_v1_')) {
+          localStorage.removeItem(k);
+        }
+      }
+
       const segs = window.location.pathname.split('/').filter(Boolean);
       const sp = new URLSearchParams(window.location.search);
       const qCountry = sp.get('country');
@@ -262,8 +271,19 @@ export function GlobalCountryLanguageShell() {
       const pathLang =
         pathCountry && segs.length >= 2 && isValidLanguageSlug(segs[1]) ? segs[1] : null;
 
-      const savedCountry = localStorage.getItem(STORAGE_KEY_COUNTRY) || readCookie('vl_country');
-      const savedLang = localStorage.getItem(STORAGE_KEY_LANG) || readCookie('vl_lang');
+      let savedCountry = localStorage.getItem(STORAGE_KEY_COUNTRY) || readCookie('vl_country');
+      let savedLang = localStorage.getItem(STORAGE_KEY_LANG) || readCookie('vl_lang');
+      if (!savedCountry) {
+        const wsSaved = localStorage.getItem('vlGlobalLocale');
+        if (wsSaved) {
+          const p = JSON.parse(wsSaved);
+          if (p?.country) savedCountry = String(p.country).toUpperCase();
+          if (p?.lang && !savedLang) {
+            const raw = String(p.lang).toLowerCase();
+            savedLang = raw === 'zh' ? 'zh-CN' : raw === 'tw' ? 'ak' : raw;
+          }
+        }
+      }
       const savedFx = localStorage.getItem(STORAGE_KEY_CONVERT_FX);
       if (savedFx === '0') initFx = false;
 
@@ -300,6 +320,28 @@ export function GlobalCountryLanguageShell() {
         }
       })
       .catch(() => {});
+  }, []);
+
+  // Two-way sync when workspace header modal changes locale
+  useEffect(() => {
+    const onWorkspaceLocaleChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ country?: string; lang?: string }>).detail;
+      if (!detail?.country) return;
+      const c = resolveCountry(String(detail.country).toUpperCase());
+      const rawLang = String(detail.lang || c.defaultLang);
+      const mappedLang = rawLang === 'zh' ? 'zh-CN' : rawLang === 'tw' ? 'ak' : rawLang;
+      const l = resolveLanguage(mappedLang);
+      setCountryCode(c.code);
+      setLangCode(l.code);
+      try {
+        localStorage.setItem(STORAGE_KEY_COUNTRY, c.code);
+        localStorage.setItem(STORAGE_KEY_LANG, l.code);
+      } catch {}
+      writeCookie('vl_country', c.code);
+      writeCookie('vl_lang', l.code);
+    };
+    window.addEventListener('vl:workspace-locale-changed', onWorkspaceLocaleChanged);
+    return () => window.removeEventListener('vl:workspace-locale-changed', onWorkspaceLocaleChanged);
   }, []);
 
   // Core React-safe DOM translation + live local currency formatter
@@ -339,9 +381,13 @@ export function GlobalCountryLanguageShell() {
       const curVal = textNode.nodeValue || '';
       if (!curVal.trim()) continue;
 
-      // Capture pristine original English/USD string (detect if React refreshed this text node with new English text)
+      // Capture pristine original English/USD string (never overwrite with known translated text)
       const prevApplied = lastAppliedTextMapRef.current.get(textNode);
-      if (!originalTextMapRef.current.has(textNode) || (prevApplied !== undefined && curVal !== prevApplied)) {
+      const curTrimmed = curVal.trim();
+      if (
+        (!originalTextMapRef.current.has(textNode) || (prevApplied !== undefined && curVal !== prevApplied)) &&
+        !translatedValuesRef.current.has(curTrimmed)
+      ) {
         originalTextMapRef.current.set(textNode, curVal);
       }
       const orig = originalTextMapRef.current.get(textNode) || curVal;
@@ -376,6 +422,8 @@ export function GlobalCountryLanguageShell() {
       const cached = cache[template];
       if (cached) {
         const rendered = `${leading}${restorePriceTokens(cached, replacements)}${trailing}`;
+        translatedValuesRef.current.add(cached.trim());
+        translatedValuesRef.current.add(rendered.trim());
         if (curVal !== rendered) {
           textNode.nodeValue = rendered;
         }
@@ -470,6 +518,8 @@ export function GlobalCountryLanguageShell() {
             const tr = cache[item.template];
             if (tr && item.node.isConnected) {
               const rendered = `${item.leading}${restorePriceTokens(tr, item.replacements)}${item.trailing}`;
+              translatedValuesRef.current.add(tr.trim());
+              translatedValuesRef.current.add(rendered.trim());
               item.node.nodeValue = rendered;
               lastAppliedTextMapRef.current.set(item.node, rendered);
             }
@@ -536,11 +586,14 @@ export function GlobalCountryLanguageShell() {
       const c = resolveCountry(cc);
       const nextLang = keepCurrentLanguage ? activeLang.code : c.defaultLang;
       const l = resolveLanguage(nextLang);
+      const wsLang = l.code === 'zh-CN' || l.code === 'zh-TW' ? 'zh' : l.code === 'ak' ? 'tw' : l.code;
       setCountryCode(c.code);
       setLangCode(l.code);
       try {
         localStorage.setItem(STORAGE_KEY_COUNTRY, c.code);
         localStorage.setItem(STORAGE_KEY_LANG, l.code);
+        localStorage.setItem('vlGlobalLocale', JSON.stringify({ country: c.code, lang: wsLang }));
+        window.dispatchEvent(new CustomEvent('vl:locale-changed', { detail: { country: c.code, lang: wsLang } }));
       } catch {}
       writeCookie('vl_country', c.code);
       writeCookie('vl_lang', l.code);
@@ -554,9 +607,12 @@ export function GlobalCountryLanguageShell() {
   const selectLanguage = useCallback(
     (lc: string) => {
       const l = resolveLanguage(lc);
+      const wsLang = l.code === 'zh-CN' || l.code === 'zh-TW' ? 'zh' : l.code === 'ak' ? 'tw' : l.code;
       setLangCode(l.code);
       try {
         localStorage.setItem(STORAGE_KEY_LANG, l.code);
+        localStorage.setItem('vlGlobalLocale', JSON.stringify({ country: activeCountry.code, lang: wsLang }));
+        window.dispatchEvent(new CustomEvent('vl:locale-changed', { detail: { country: activeCountry.code, lang: wsLang } }));
       } catch {}
       writeCookie('vl_lang', l.code);
       showEditionToast(

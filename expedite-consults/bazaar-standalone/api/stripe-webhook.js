@@ -5,6 +5,7 @@ const { isEmailConfigured, sendOrderReceivedEmail, sendOwnerOrderPaidAlert, send
 const { recordBuyerEvent } = require('./_lib/tracking');
 const { deductStockForOrder } = require('./_lib/inventory');
 const { runOrderSourcing } = require('./_lib/sourcing');
+const { isCourierDbConfigured, provisionFoodDeliveryFromOrder } = require('./_lib/courier');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -150,6 +151,39 @@ async function handler(req, res) {
           });
         } catch (trkErr) {
           console.warn('[STRIPE WEBHOOK TRACK WARN]', trkErr.message);
+        }
+      }
+
+      const meta = session.metadata || {};
+      const isFoodOrder =
+        meta.provision_delivery === 'true' ||
+        meta.order_type === 'bazaar_eat' ||
+        (order.items || []).some((i) => /^eat_/i.test(String(i?.id || ''))) ||
+        /bazaar eat/i.test(String(meta.shipping_label || '')) ||
+        /bazaar eat/i.test(String(order.deliveryEstimate || ''));
+      if (isFoodOrder && isCourierDbConfigured()) {
+        try {
+          const firstItem = String((order.items && order.items[0]?.name) || '');
+          const inferredRest = firstItem.includes(' — ') ? firstItem.split(' — ')[0].trim() : '';
+          await provisionFoodDeliveryFromOrder({
+            orderNumber,
+            stripeSessionId: String(session.id || '').trim(),
+            storeName: String(meta.restaurant_name || inferredRest || 'Bazaar Eat Kitchen').trim(),
+            pickupAddress: String(meta.pickup_address || meta.restaurant_name || 'Bazaar Eat Partner Kitchen').trim(),
+            pickupPhone: String(meta.pickup_phone || '').trim(),
+            pickupLat: meta.pickup_lat ? Number(meta.pickup_lat) : null,
+            pickupLng: meta.pickup_lng ? Number(meta.pickup_lng) : null,
+            dropoffLat: meta.dropoff_lat ? Number(meta.dropoff_lat) : null,
+            dropoffLng: meta.dropoff_lng ? Number(meta.dropoff_lng) : null,
+            itemsText: (order.items || []).map(i => `${i.name} x${i.qty || 1}`).join(', '),
+            customerName: order.customerName || 'Bazaar Diner',
+            customerEmail: order.customerEmail || '',
+            customerPhone: String(order.customerPhone || meta.customer_phone || session.customer_details?.phone || '').trim(),
+            deliveryAddress: order.shippingAddress || String(meta.shipping_address || '').trim(),
+            deliveryFee: Number(order.shippingCost || 0) > 0 ? Number(order.shippingCost) : 4.99
+          });
+        } catch (delivErr) {
+          console.warn('[STRIPE WEBHOOK BAZAAR DELIVERY WARN]', delivErr.message);
         }
       }
     }

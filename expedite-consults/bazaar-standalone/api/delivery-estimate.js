@@ -7,6 +7,7 @@ const Stripe = require('stripe');
 const courier = require('./_lib/courier');
 const emailLib = require('./_lib/email');
 const { _test: { hashPassword, verifyPassword, signSessionToken, verifySessionToken } } = require('./auth');
+const { GLOBAL_CITY_HUBS, resolveGlobalPlace } = require('./_lib/global-places');
 
 const _zipGeoCache = new Map();
 const DRIVER_COOKIE_NAME = 'bzr_driver_session';
@@ -40,21 +41,108 @@ const US_ZIP3_CENTROIDS = {
 };
 
 const DEST_COUNTRY_META = {
-  US: { name: 'United States', customsRequired: false },
-  CA: { name: 'Canada', customsDays: [1, 3], transitStd: [3, 5], transitExp: [1, 3], incoterm: 'DDU', dutyNote: 'Cross-border clearance (GST/HST & duty assessed at import)' },
-  MX: { name: 'Mexico', customsDays: [2, 4], transitStd: [4, 6], transitExp: [2, 3], incoterm: 'DDU', dutyNote: 'Mexican customs IVA & import clearance required' },
-  GB: { name: 'United Kingdom', customsDays: [2, 4], transitStd: [4, 7], transitExp: [2, 4], incoterm: 'DDU', dutyNote: 'UK Border Force clearance (20% VAT / customs fees may apply)' },
-  EU: { name: 'European Union', customsDays: [2, 4], transitStd: [4, 8], transitExp: [2, 4], incoterm: 'DDU', dutyNote: 'EU IOSS / national customs clearance & local VAT check' },
-  AU: { name: 'Australia', customsDays: [2, 4], transitStd: [6, 10], transitExp: [3, 5], incoterm: 'DDU', dutyNote: 'Australian Border Force GST & biosecurity screening' },
-  GH: { name: 'Ghana', customsDays: [3, 5], transitStd: [6, 10], transitExp: [3, 5], incoterm: 'DDU', dutyNote: 'Kotoka/Tema customs clearance & import duty review' },
-  NG: { name: 'Nigeria', customsDays: [3, 5], transitStd: [6, 11], transitExp: [3, 5], incoterm: 'DDU', dutyNote: 'NCS customs inspection & import tariff clearance' },
-  INTL: { name: 'International', customsDays: [3, 5], transitStd: [6, 12], transitExp: [3, 6], incoterm: 'DDU', dutyNote: 'Destination country customs inspection & import fees apply' }
+  US: { name: 'United States', region: 'NA', customsRequired: false },
+  CA: { name: 'Canada', region: 'NA', customsDays: [1, 3], transitStd: [3, 5], transitExp: [1, 3], incoterm: 'DDU', dutyNote: 'Cross-border clearance (GST/HST & duty assessed at import)' },
+  MX: { name: 'Mexico', region: 'NA', customsDays: [2, 4], transitStd: [4, 6], transitExp: [2, 3], incoterm: 'DDU', dutyNote: 'Mexican customs IVA & import clearance required' },
+  GB: { name: 'United Kingdom', region: 'EU', customsDays: [0, 0], transitStd: [1, 3], transitExp: [1, 2], incoterm: 'DOMESTIC', dutyNote: 'UK Domestic London Hub dispatch — zero import delay' },
+  AU: { name: 'Australia', region: 'APAC', customsDays: [0, 0], transitStd: [2, 4], transitExp: [1, 2], incoterm: 'DOMESTIC', dutyNote: 'Sydney APAC Hub dispatch — fast domestic transit' },
+  GH: { name: 'Ghana', region: 'AF', customsDays: [0, 0], transitStd: [1, 3], transitExp: [1, 2], incoterm: 'DOMESTIC', dutyNote: 'Accra West Africa Hub dispatch — local courier & pickup' },
+  NG: { name: 'Nigeria', region: 'AF', customsDays: [0, 0], transitStd: [1, 3], transitExp: [1, 2], incoterm: 'DOMESTIC', dutyNote: 'Lagos West Africa Hub dispatch — local courier & pickup' },
+  INTL: { name: 'International', region: 'INTL', customsDays: [3, 5], transitStd: [6, 12], transitExp: [3, 6], incoterm: 'DDU', dutyNote: 'Destination country customs inspection & import fees apply' }
 };
 
-function resolveOriginProfile({ productId = '', cat = '', name = '', originCountry = '', originZip = '' }) {
+for (const [cc, h] of Object.entries(GLOBAL_CITY_HUBS)) {
+  if (!DEST_COUNTRY_META[cc]) {
+    DEST_COUNTRY_META[cc] = {
+      name: h.name,
+      region: h.region,
+      customsDays: [0, 0],
+      transitStd: [2, 4],
+      transitExp: [1, 2],
+      incoterm: 'DOMESTIC',
+      dutyNote: `Regional ${h.region} Hub fulfillment (${h.primaryCity})`
+    };
+  }
+}
+
+const REGIONAL_HUB_ORIGINS = {
+  EU: {
+    dept: { hubLabel: 'Bazaar Europe Flagship Hub — Paris, FR', originCity: 'Paris, FR', originZip: '75009', originCountry: 'FR', regionCode: 'EU', lat: 48.8566, lng: 2.3522 },
+    vitalroot: { hubLabel: 'Bazaar VitalRoot Europe Hub — London, UK', originCity: 'London, UK', originZip: 'W1F 8TE', originCountry: 'GB', regionCode: 'EU', lat: 51.5072, lng: -0.1276 },
+    pantry: { hubLabel: 'Bazaar Global Roots Europe Hub — Paris, FR', originCity: 'Paris, FR', originZip: '75018', originCountry: 'FR', regionCode: 'EU', lat: 48.8919, lng: 2.3490 }
+  },
+  AF: {
+    dept: { hubLabel: 'Bazaar Africa Flagship Hub — Accra, GH', originCity: 'Accra, GH', originZip: 'GA-183', originCountry: 'GH', regionCode: 'AF', lat: 5.6037, lng: -0.1870 },
+    vitalroot: { hubLabel: 'Bazaar VitalRoot Africa Botanical Hub — Accra, GH', originCity: 'Accra, GH', originZip: 'GA-183', originCountry: 'GH', regionCode: 'AF', lat: 5.5600, lng: -0.1800 },
+    pantry: { hubLabel: 'Bazaar Global Roots Africa Hub — Lagos, NG', originCity: 'Lagos, NG', originZip: '101241', originCountry: 'NG', regionCode: 'AF', lat: 6.5244, lng: 3.3792 }
+  },
+  ME: {
+    dept: { hubLabel: 'Bazaar Middle East Hub — Dubai, AE', originCity: 'Dubai, AE', originZip: '00000', originCountry: 'AE', regionCode: 'ME', lat: 25.2048, lng: 55.2708 },
+    vitalroot: { hubLabel: 'Bazaar VitalRoot Middle East Hub — Dubai, AE', originCity: 'Dubai, AE', originZip: '00000', originCountry: 'AE', regionCode: 'ME', lat: 25.2048, lng: 55.2708 },
+    pantry: { hubLabel: 'Bazaar Global Roots Middle East Hub — Dubai, AE', originCity: 'Dubai, AE', originZip: '00000', originCountry: 'AE', regionCode: 'ME', lat: 25.2048, lng: 55.2708 }
+  },
+  APAC: {
+    dept: { hubLabel: 'Bazaar Asia-Pacific Hub — Tokyo, JP', originCity: 'Tokyo, JP', originZip: '150-0002', originCountry: 'JP', regionCode: 'APAC', lat: 35.6762, lng: 139.6503 },
+    vitalroot: { hubLabel: 'Bazaar VitalRoot APAC Hub — Singapore, SG', originCity: 'Singapore, SG', originZip: '238861', originCountry: 'SG', regionCode: 'APAC', lat: 1.3521, lng: 103.8198 },
+    pantry: { hubLabel: 'Bazaar Global Roots APAC Hub — Tokyo, JP', originCity: 'Tokyo, JP', originZip: '169-0073', originCountry: 'JP', regionCode: 'APAC', lat: 35.7013, lng: 139.7003 }
+  },
+  LATAM: {
+    dept: { hubLabel: 'Bazaar Latin America Hub — São Paulo, BR', originCity: 'São Paulo, BR', originZip: '01310-100', originCountry: 'BR', regionCode: 'LATAM', lat: -23.5505, lng: -46.6333 },
+    vitalroot: { hubLabel: 'Bazaar VitalRoot LATAM Hub — São Paulo, BR', originCity: 'São Paulo, BR', originZip: '01310-100', originCountry: 'BR', regionCode: 'LATAM', lat: -23.5505, lng: -46.6333 },
+    pantry: { hubLabel: 'Bazaar Global Roots LATAM Hub — Bogotá, CO', originCity: 'Bogotá, CO', originZip: '110221', originCountry: 'CO', regionCode: 'LATAM', lat: 4.7110, lng: -74.0721 }
+  }
+};
+
+function resolveOriginProfile({ productId = '', cat = '', name = '', originCountry = '', originZip = '', destCountry = 'US' }) {
   const id = String(productId || '').toLowerCase();
   const c = String(cat || '').toLowerCase();
   const n = String(name || '').toLowerCase();
+  const dCc = String(destCountry || 'US').trim().toUpperCase();
+  const dHub = GLOBAL_CITY_HUBS[dCc];
+  const dReg = dHub?.region || 'NA';
+
+  if (!originCountry && dCc !== 'US' && dHub) {
+    if (dCc === 'CA') {
+      return {
+        hubLabel: `Bazaar Canada Hub — ${dHub.primaryCity}`,
+        originCity: `${dHub.primaryCity}, CA`,
+        originZip: dHub.postalSample,
+        originCountry: 'CA',
+        regionCode: 'NA',
+        lat: dHub.lat,
+        lng: dHub.lng,
+        handlingDays: [1, 2],
+        isMadeToOrder: false,
+        shippingNote: 'Regional Canadian domestic warehouse'
+      };
+    }
+    if (dCc === 'MX') {
+      return {
+        hubLabel: `Bazaar Mexico Hub — ${dHub.primaryCity}`,
+        originCity: `${dHub.primaryCity}, MX`,
+        originZip: dHub.postalSample,
+        originCountry: 'MX',
+        regionCode: 'NA',
+        lat: dHub.lat,
+        lng: dHub.lng,
+        handlingDays: [1, 2],
+        isMadeToOrder: false,
+        shippingNote: 'Regional Mexico City warehouse'
+      };
+    }
+    const regPack = REGIONAL_HUB_ORIGINS[dReg];
+    if (regPack) {
+      const slot = (id.startsWith('vr_') || c === 'vitalroot')
+        ? regPack.vitalroot
+        : ((id.startsWith('gr_') || c === 'pantry') ? regPack.pantry : regPack.dept);
+      return {
+        ...slot,
+        handlingDays: [1, 2],
+        isMadeToOrder: false,
+        shippingNote: `Regional ${dReg} local fulfillment hub`
+      };
+    }
+  }
 
   let profile = {
     hubLabel: 'Bazaar Mid-Atlantic Hub — Laurel, MD',
@@ -365,9 +453,12 @@ async function computeDeliveryEstimate(params) {
     cat,
     name,
     originCountry: params.originCountry,
-    originZip: params.originZip
+    originZip: params.originZip,
+    destCountry
   });
 
+  const destHub = GLOBAL_CITY_HUBS[destCountry];
+  const isSameCountryOrRegion = (origin.originCountry === destCountry) || Boolean(origin.regionCode && destHub && origin.regionCode === destHub.region);
   const isDomesticUS = origin.originCountry === 'US' && destCountry === 'US';
   const combinedName = `${name} ${cat}`.toLowerCase();
   const hasLithiumBattery = /keyboard|headphone|earbud|headset|power bank|heated|battery|wireless|anc\b|controller/i.test(combinedName);
@@ -376,6 +467,8 @@ async function computeDeliveryEstimate(params) {
 
   let destLabel = '';
   let distanceMiles = null;
+  let distanceKm = null;
+  let distanceUnit = ['US', 'GB'].includes(destCountry) ? 'mi' : 'km';
   let zone = null;
   let stdTransit = [3, 5];
   let expTransit = [2, 3];
@@ -383,16 +476,19 @@ async function computeDeliveryEstimate(params) {
   let customsPolicy = {
     required: false,
     incoterm: 'DOMESTIC',
-    badge: 'Domestic US · $0 Customs',
-    summary: 'Ships domestically inside the US — no customs clearance delays or import duties.'
+    badge: isDomesticUS ? 'Domestic US · $0 Customs' : `Regional ${destHub?.region || 'Local'} Fulfillment · $0 Customs`,
+    summary: isDomesticUS
+      ? 'Ships domestically inside the US — no customs clearance delays or import duties.'
+      : `Dispatches from Bazaar regional ${destHub?.region || 'local'} hub — fast regional delivery with no customs delays.`
   };
-  let carrierStandard = 'USPS Ground Advantage';
-  let carrierExpedited = 'UPS 2nd Day Air';
+  let carrierStandard = isDomesticUS ? 'USPS Ground Advantage' : 'Bazaar Regional Tracked Parcel';
+  let carrierExpedited = isDomesticUS ? 'UPS 2nd Day Air' : 'Bazaar Express Local Courier';
 
   if (isDomesticUS) {
     const destGeo = await resolveUsZipGeo(destZip);
     destLabel = `${destGeo.city ? destGeo.city + ', ' + destGeo.state : 'US'} (${destGeo.zip})`;
     distanceMiles = Math.round(haversineMiles(origin.lat, origin.lng, destGeo.lat, destGeo.lng));
+    distanceKm = Math.round(distanceMiles * 1.609344);
     zone = computeUspsZone(distanceMiles, destGeo.state, destGeo.zip);
     const zDays = zoneToTransitDays(zone);
     stdTransit = [...zDays.std];
@@ -406,6 +502,14 @@ async function computeDeliveryEstimate(params) {
       carrierStandard = 'USPS Ground Advantage (Hazmat UN3481 Compliant)';
       carrierExpedited = 'FedEx 2Day Air (IATA PI 967)';
     }
+  } else if (isSameCountryOrRegion && destHub) {
+    const destGeo = await resolveGlobalPlace({ postal: destZip, query: params.destCity || destHub.primaryCity, country: destCountry });
+    destLabel = destGeo.label || `${destHub.primaryCity}, ${destHub.name}${destZip ? ' (' + destZip.toUpperCase() + ')' : ''}`;
+    distanceMiles = Math.round(haversineMiles(origin.lat, origin.lng, destGeo.lat, destGeo.lng));
+    distanceKm = Math.round(distanceMiles * 1.609344);
+    stdTransit = distanceKm <= 120 ? [1, 2] : [2, 4];
+    expTransit = [1, 2];
+    customsDays = [0, 0];
   } else {
     // International lane (either HK->US import or US->International export)
     if (origin.originCountry !== 'US' && destCountry === 'US') {
@@ -443,17 +547,17 @@ async function computeDeliveryEstimate(params) {
   const specialNotices = [];
   if (hasLithiumBattery) {
     specialNotices.push('UN3481 Lithium-Ion compliance applies (labeled battery packaging)');
-    if (!isDomesticUS) {
+    if (!isDomesticUS && !isSameCountryOrRegion) {
       stdTransit[1] += 1;
     }
   }
   if (isOversizedHoliday) {
     specialNotices.push('Oversized seasonal parcel — routed via ground freight carrier');
   }
-  if (isConsumable && !isDomesticUS) {
+  if (isConsumable && !isDomesticUS && !isSameCountryOrRegion) {
     customsDays[0] += 1;
     customsDays[1] += 2;
-    specialNotices.push('Agricultural / FDA food & herbal customs inspection adds +1–2 business days');
+    specialNotices.push('Agricultural / food & herbal customs inspection adds +1–2 business days');
   }
 
   // Order cutoff: 2:00 PM ET shifts dispatch to next business day
@@ -465,10 +569,11 @@ async function computeDeliveryEstimate(params) {
     : 'Same-day order window active (2:00 PM ET cutoff)';
 
   const orderTotal = price * qty;
-  const stdCost = isDomesticUS
+  const isLocalTier = isDomesticUS || isSameCountryOrRegion;
+  const stdCost = isLocalTier
     ? (isOversizedHoliday ? 14.99 : (orderTotal >= 75 ? 0 : 4.99))
     : (origin.originCountry !== 'US' && destCountry === 'US' ? (orderTotal >= 95 ? 0 : 8.99) : (isOversizedHoliday ? 49.99 : 24.99));
-  const expCost = isDomesticUS
+  const expCost = isLocalTier
     ? (isOversizedHoliday ? 29.99 : 14.99)
     : (origin.originCountry !== 'US' && destCountry === 'US' ? 22.99 : (isOversizedHoliday ? 79.99 : 44.99));
 
@@ -511,8 +616,11 @@ async function computeDeliveryEstimate(params) {
     },
     routing: {
       isDomesticUS,
+      isSameCountryOrRegion,
       zone,
       distanceMiles,
+      distanceKm,
+      distanceUnit,
       afterCutoff,
       cutoffNote
     },
@@ -708,6 +816,35 @@ async function _handleCourierGet(req, res, action) {
     }
     const bookings = await courier.searchBookings({ bookingCode, email, phone, name, limit: 25 });
     return res.status(200).json({ ok: true, bookings });
+  }
+
+  if (action === 'courier_messages') {
+    const bookingCode = String(req.query?.bookingCode || '').trim().toUpperCase();
+    if (!bookingCode) {
+      return res.status(400).json({ ok: false, error: 'Missing bookingCode.' });
+    }
+    const [booking, messages] = await Promise.all([
+      courier.getBookingByCode(bookingCode),
+      courier.listBookingMessages(bookingCode, 80)
+    ]);
+    if (!booking) {
+      return res.status(404).json({ ok: false, error: 'Delivery booking not found.' });
+    }
+    return res.status(200).json({ ok: true, booking, messages });
+  }
+
+  if (action === 'courier_by_order') {
+    const orderNumber = String(req.query?.orderNumber || '').trim();
+    const stripeSessionId = String(req.query?.sessionId || req.query?.session_id || '').trim();
+    if (!orderNumber && !stripeSessionId) {
+      return res.status(400).json({ ok: false, error: 'Provide orderNumber or sessionId.' });
+    }
+    const booking = await courier.getBookingByOrderOrSession({ orderNumber, stripeSessionId });
+    if (!booking) {
+      return res.status(404).json({ ok: false, error: 'No Bazaar Delivery booking found for this order.' });
+    }
+    const messages = await courier.listBookingMessages(booking.bookingCode, 80);
+    return res.status(200).json({ ok: true, booking, messages });
   }
 
   if (action === 'courier_verify_payment') {
@@ -1041,6 +1178,14 @@ async function _handleCourierPost(req, res) {
     if (emailLib.isEmailConfigured() && updated.customerEmail) {
       try { await emailLib.sendCourierStatusUpdateEmail(updated); } catch (_) {}
     }
+    try {
+      await courier.addBookingMessage({
+        bookingCode: updated.bookingCode,
+        senderRole: 'system',
+        senderName: 'Bazaar Dispatch',
+        body: `🚗 Driver ${updated.driverName || 'Bazaar Driver'} accepted your delivery and is heading to ${updated.storeName || 'pickup'}.`
+      });
+    } catch (_) {}
     return res.status(200).json({ ok: true, booking: updated });
   }
 
@@ -1058,7 +1203,76 @@ async function _handleCourierPost(req, res) {
     if (emailLib.isEmailConfigured() && result.booking?.customerEmail) {
       try { await emailLib.sendCourierStatusUpdateEmail(result.booking); } catch (_) {}
     }
+    try {
+      const statusMsgMap = {
+        picked_up: `🥡 ${result.booking.driverName || 'Driver'} picked up your food from ${result.booking.storeName || 'the kitchen'} and is heading out.`,
+        in_transit: `🛣️ ${result.booking.driverName || 'Driver'} is in transit to your delivery address.`,
+        delivered: `✅ Delivered by ${result.booking.driverName || 'Bazaar Driver'}! Enjoy your order.`,
+        pending: `ℹ️ Delivery returned to Bazaar Dispatch queue.`
+      };
+      if (statusMsgMap[status]) {
+        await courier.addBookingMessage({
+          bookingCode: result.booking.bookingCode,
+          senderRole: 'system',
+          senderName: 'Bazaar Dispatch',
+          body: statusMsgMap[status]
+        });
+      }
+    } catch (_) {}
     return res.status(200).json({ ok: true, booking: result.booking });
+  }
+
+  if (action === 'driver_ping_location') {
+    const auth = await _requireDriver(req);
+    if (!auth.ok) return res.status(auth.status).json({ ok: false, error: auth.error });
+    if (auth.driver.status !== 'approved') {
+      return res.status(403).json({ ok: false, error: 'Approved driver status required.' });
+    }
+    const bookingCode = String(body.bookingCode || '').trim().toUpperCase();
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    const heading = body.heading != null ? Number(body.heading) : null;
+    const locationLabel = String(body.locationLabel || '').trim();
+    if (!bookingCode || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ ok: false, error: 'Provide bookingCode and finite lat/lng coordinates.' });
+    }
+    const updated = await courier.updateDriverLocation(bookingCode, auth.driver.id, {
+      lat,
+      lng,
+      heading,
+      locationLabel
+    });
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Assigned delivery booking not found for this driver.' });
+    }
+    return res.status(200).json({ ok: true, booking: updated });
+  }
+
+  if (action === 'courier_send_message') {
+    const bookingCode = String(body.bookingCode || '').trim().toUpperCase();
+    const text = String(body.body || body.message || '').trim();
+    const rawRole = String(body.senderRole || 'customer').trim().toLowerCase();
+    if (!bookingCode || !text || text.length > 500) {
+      return res.status(400).json({ ok: false, error: 'Provide bookingCode and a message (1–500 chars).' });
+    }
+    const booking = await courier.getBookingByCode(bookingCode);
+    if (!booking) {
+      return res.status(404).json({ ok: false, error: 'Delivery booking not found.' });
+    }
+    let senderRole = 'customer';
+    let senderName = String(body.senderName || booking.customerName || 'Customer').trim().slice(0, 80);
+    if (rawRole === 'driver') {
+      const auth = await _requireDriver(req);
+      if (!auth.ok) return res.status(auth.status).json({ ok: false, error: auth.error });
+      if (booking.driverId && booking.driverId !== auth.driver.id) {
+        return res.status(403).json({ ok: false, error: 'Only the assigned driver can message as driver on this job.' });
+      }
+      senderRole = 'driver';
+      senderName = auth.driver.fullName || 'Bazaar Driver';
+    }
+    const msg = await courier.addBookingMessage({ bookingCode, senderRole, senderName, body: text });
+    const messages = await courier.listBookingMessages(bookingCode, 80);
+    return res.status(200).json({ ok: true, message: msg, messages });
   }
 
   if (action === 'admin_update_booking') {

@@ -503,13 +503,111 @@
   var origText = new WeakMap();
   var lastText = new WeakMap();
   var origPh = new WeakMap();
+  var knownTranslatedValues = new Set();
   var langCaches = {};
   var inFlight = new Set();
   var scanTimer = null;
   var USD_RE = /\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/g;
 
+  var CLIENT_GLOSSARY = {
+    pt: {
+      Condition: 'Condição',
+      condition: 'Condição',
+      'Brand New': 'Novo em folha',
+      'Open Box': 'Caixa aberta',
+      'Certified Refurbished': 'Recondicionado Certificado',
+      'Threads & Fits': 'Moda e Roupas',
+      'The Icebox': 'Joias e Relógios',
+      'The IceBox': 'Joias e Relógios',
+      'The Garage': 'Automotivo e Garagem',
+      'The Arena': 'Esportes e Lazer',
+      'The Vault': 'Colecionáveis e Vault',
+      'Home Base': 'Casa e Decoração',
+      HomeBase: 'Casa e Decoração',
+      'Glow Up': 'Beleza e Cuidados',
+      'Sound & Motion': 'Áudio e Movimento',
+      'Bazaar Finds': 'Achados Bazaar',
+      'Bazaar Dept': 'Bazaar Departamentos',
+      'Bazaar Live': 'Bazaar Ao Vivo',
+      'Watch & Save': 'Assista e Economize',
+      'Get it fast': 'Entrega rápida',
+      'Shop All': 'Ver Tudo',
+      'All Departments': 'Todos os Departamentos',
+      'Best Match': 'Melhor correspondência',
+      'On Sale': 'Em oferta',
+      'For Sale': 'À venda',
+      'Sold & Shipped By': 'Vendido e entregue por'
+    },
+    es: {
+      Condition: 'Condición',
+      'Brand New': 'Nuevo',
+      'Open Box': 'Caja abierta',
+      'Certified Refurbished': 'Reacondicionado Certificado',
+      'Threads & Fits': 'Moda y Ropa',
+      'The Icebox': 'Joyería y Relojes',
+      'The IceBox': 'Joyería y Relojes',
+      'The Garage': 'Garaje y Auto',
+      'The Arena': 'Deportes y Arena',
+      'Home Base': 'Hogar y Decoración',
+      HomeBase: 'Hogar y Decoración',
+      'Glow Up': 'Belleza y Cuidado',
+      'Bazaar Finds': 'Hallazgos Bazaar',
+      'Bazaar Dept': 'Bazaar Departamentos',
+      'Watch & Save': 'Mira y Ahorra',
+      'Get it fast': 'Recíbelo rápido',
+      'Shop All': 'Ver Todo',
+      'All Departments': 'Todos los Departamentos'
+    },
+    fr: {
+      Condition: 'État',
+      'Brand New': 'Neuf',
+      'Threads & Fits': 'Mode et Vêtements',
+      'The Icebox': 'Bijoux et Montres',
+      'The IceBox': 'Bijoux et Montres',
+      'Bazaar Finds': 'Trouvailles Bazaar',
+      'Watch & Save': 'Regarder & Économiser',
+      'Get it fast': 'Livraison rapide',
+      'Shop All': 'Tout voir',
+      'All Departments': 'Tous les Rayons'
+    },
+    de: {
+      Condition: 'Zustand',
+      'Threads & Fits': 'Mode & Bekleidung',
+      'The Icebox': 'Schmuck & Uhren',
+      'The IceBox': 'Schmuck & Uhren',
+      'Bazaar Finds': 'Bazaar Fundstücke',
+      'Watch & Save': 'Ansehen & Sparen',
+      'Get it fast': 'Schnelle Lieferung'
+    },
+    it: {
+      Condition: 'Condizione',
+      'Threads & Fits': 'Moda e Abbigliamento',
+      'The Icebox': 'Gioielli e Orologi',
+      'The IceBox': 'Gioielli e Orologi',
+      'Bazaar Finds': 'Scoperte Bazaar',
+      'Watch & Save': 'Guarda e Risparmia',
+      'Get it fast': 'Consegna rapida'
+    }
+  };
+
+  function purgeOldCaches() {
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('bzr_i18n_v1_') === 0) localStorage.removeItem(k);
+      }
+    } catch (e) {}
+  }
+
   function loadCache(lang) {
-    try { return JSON.parse(localStorage.getItem('bzr_i18n_v1_' + lang) || '{}') || {}; } catch (e) { return {}; }
+    var obj = {};
+    try { obj = JSON.parse(localStorage.getItem('bzr_i18n_v2_' + lang) || '{}') || {}; } catch (e) { obj = {}; }
+    var base = String(lang || '').split('-')[0].toLowerCase();
+    var gl = CLIENT_GLOSSARY[lang] || CLIENT_GLOSSARY[base];
+    if (gl) {
+      Object.keys(gl).forEach(function (k) { obj[k] = gl[k]; });
+    }
+    return obj;
   }
   function saveCache(lang, obj) {
     try {
@@ -517,9 +615,9 @@
       if (ks.length > 2200) {
         var trim = {};
         ks.slice(-1800).forEach(function (k) { trim[k] = obj[k]; });
-        localStorage.setItem('bzr_i18n_v1_' + lang, JSON.stringify(trim));
+        localStorage.setItem('bzr_i18n_v2_' + lang, JSON.stringify(trim));
       } else {
-        localStorage.setItem('bzr_i18n_v1_' + lang, JSON.stringify(obj));
+        localStorage.setItem('bzr_i18n_v2_' + lang, JSON.stringify(obj));
       }
     } catch (e) {}
   }
@@ -644,7 +742,12 @@
       var cur = node.nodeValue || '';
       if (!cur.trim()) continue;
       var prev = lastText.get(node);
-      if (!origText.has(node) || (prev !== undefined && cur !== prev)) origText.set(node, cur);
+      if (!origText.has(node)) {
+        if (state.lang !== 'en' && knownTranslatedValues.has(cur.trim())) continue;
+        origText.set(node, cur);
+      } else if (prev !== undefined && cur !== prev && !knownTranslatedValues.has(cur.trim())) {
+        origText.set(node, cur);
+      }
       var orig = origText.get(node) || cur;
       if (!needTr && !needFx) {
         if (cur !== orig) node.nodeValue = orig;
@@ -662,6 +765,7 @@
       }
       if (cache[tr.tpl]) {
         var r1 = lead + untok(cache[tr.tpl], tr.reps) + trail;
+        knownTranslatedValues.add(r1.trim());
         if (cur !== r1) node.nodeValue = r1;
         lastText.set(node, r1);
       } else {
@@ -717,6 +821,7 @@
         pending.forEach(function (p) {
           if (cache[p.tpl] && p.node.isConnected) {
             var val = p.lead + untok(cache[p.tpl], p.reps) + p.trail;
+            knownTranslatedValues.add(val.trim());
             p.node.nodeValue = val;
             lastText.set(p.node, val);
           }
@@ -829,6 +934,22 @@
     });
   }
 
+  function mapForBrandGlobal(lc) {
+    var low = String(lc || 'en').toLowerCase();
+    if (low === 'zh-cn' || low === 'zh-tw' || low.indexOf('zh-') === 0) return 'zh';
+    if (low === 'ak') return 'tw';
+    return low.split('-')[0] || 'en';
+  }
+
+  function syncWithBrandGlobal(cc, lc) {
+    try {
+      localStorage.setItem('bzrGlobalLocale', JSON.stringify({ country: cc, lang: mapForBrandGlobal(lc) }));
+    } catch (e) {}
+    if (window.BZR_GLOBAL && typeof window.BZR_GLOBAL.setLocale === 'function') {
+      window.BZR_GLOBAL.setLocale(cc, mapForBrandGlobal(lc), false, true);
+    }
+  }
+
   function pickCountry(cc) {
     var c = resolveCountry(cc);
     var l = resolveLang(c.defaultLang);
@@ -839,15 +960,18 @@
       localStorage.setItem('bzr_global_lang_v1', l.code);
     } catch (e) {}
     syncMeta(); renderFab(); applyPass();
+    syncWithBrandGlobal(c.code, l.code);
   }
   function pickLang(lc) {
     var l = resolveLang(lc);
     state.lang = l.code;
     try { localStorage.setItem('bzr_global_lang_v1', l.code); } catch (e) {}
     syncMeta(); renderFab(); applyPass();
+    syncWithBrandGlobal(state.country, l.code);
   }
 
   function mount() {
+    purgeOldCaches();
     hydrateInitial();
     rootEl = document.createElement('div');
     rootEl.setAttribute('data-no-translate', 'true');
@@ -862,6 +986,23 @@
     syncMeta();
     renderFab();
     applyPass();
+    syncWithBrandGlobal(state.country, state.lang);
+
+    window.addEventListener('bzr:localechange', function (ev) {
+      if (ev && ev.detail && ev.detail.fromFab) return;
+      var detC = ev && ev.detail && ev.detail.country && ev.detail.country.code;
+      var detL = ev && ev.detail && ev.detail.lang && ev.detail.lang.code;
+      if (!detC) return;
+      state.country = resolveCountry(detC).code;
+      state.lang = resolveLang(detL === 'zh' ? 'zh-CN' : detL === 'tw' ? 'ak' : (detL || 'en')).code;
+      try {
+        localStorage.setItem('bzr_global_country_v1', state.country);
+        localStorage.setItem('bzr_global_lang_v1', state.lang);
+      } catch (e) {}
+      syncMeta();
+      renderFab();
+      applyPass();
+    });
 
     fetch('/api/i18n').then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.rates) { state.rates = Object.assign({}, FALLBACK_RATES, d.rates); }

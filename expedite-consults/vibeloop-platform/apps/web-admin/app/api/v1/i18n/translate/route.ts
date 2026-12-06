@@ -4,6 +4,195 @@ import { resolveLanguage, type LanguageSpec } from '@/lib/global-localization';
 const SERVER_I18N_CACHE = new Map<string, string>();
 const MAX_CACHE_ENTRIES = 30000;
 
+const ECOMMERCE_GLOSSARY: Record<string, Record<string, string>> = {
+  pt: {
+    condition: 'Condição',
+    'brand new': 'Novo em folha',
+    'open box': 'Caixa aberta',
+    'certified refurbished': 'Recondicionado Certificado',
+    'threads & fits': 'Moda e Roupas',
+    'the icebox': 'Joias e Relógios',
+    'the garage': 'Automotivo e Garagem',
+    'the arena': 'Esportes e Lazer',
+    'the vault': 'Colecionáveis e Vault',
+    'home base': 'Casa e Decoração',
+    'homebase': 'Casa e Decoração',
+    'glow up': 'Beleza e Cuidados',
+    'sound & motion': 'Áudio e Movimento',
+    'bazaar finds': 'Achados Bazaar',
+    'bazaar dept': 'Bazaar Departamentos',
+    'bazaar live': 'Bazaar Ao Vivo',
+    'bazaar eat': 'Bazaar Eat',
+    'global roots': 'Global Roots',
+    'vitalroot': 'VitalRoot',
+    'techvault': 'TechVault',
+    'watch & save': 'Assista e Economize',
+    'get it fast': 'Entrega rápida',
+    'shop all': 'Ver Tudo',
+    'pickup — ready tomorrow': 'Retirada — Pronto amanhã',
+    'shipping — free delivery': 'Envio — Frete Grátis',
+    'sold & shipped by': 'Vendido e entregue por',
+    'best match': 'Melhor correspondência',
+    'on sale': 'Em oferta',
+    'for sale': 'À venda',
+    'all departments': 'Todos os Departamentos',
+    'current deals': 'Ofertas Atuais',
+    'winter edit': 'Edição de Inverno',
+    'sign in': 'Entrar',
+    'sign out': 'Sair',
+    cart: 'Carrinho',
+    saved: 'Salvos',
+    watchlist: 'Lista de Observação',
+  },
+  es: {
+    condition: 'Condición',
+    'brand new': 'Nuevo',
+    'open box': 'Caja abierta',
+    'certified refurbished': 'Reacondicionado Certificado',
+    'threads & fits': 'Moda y Ropa',
+    'the icebox': 'Joyería y Relojes',
+    'the garage': 'Garaje y Auto',
+    'the arena': 'Deportes y Arena',
+    'the vault': 'Coleccionables y Bóveda',
+    'home base': 'Hogar y Decoración',
+    'homebase': 'Hogar y Decoración',
+    'glow up': 'Belleza y Cuidado',
+    'sound & motion': 'Audio y Movimiento',
+    'bazaar finds': 'Hallazgos Bazaar',
+    'bazaar dept': 'Bazaar Departamentos',
+    'bazaar live': 'Bazaar en Vivo',
+    'bazaar eat': 'Bazaar Eat',
+    'global roots': 'Global Roots',
+    'vitalroot': 'VitalRoot',
+    'techvault': 'TechVault',
+    'watch & save': 'Mira y Ahorra',
+    'get it fast': 'Recíbelo rápido',
+    'shop all': 'Ver Todo',
+    'pickup — ready tomorrow': 'Retiro — Listo mañana',
+    'shipping — free delivery': 'Envío — Entrega Gratis',
+    'sold & shipped by': 'Vendido y enviado por',
+    'best match': 'Mejor coincidencia',
+    'on sale': 'En oferta',
+    'for sale': 'En venta',
+    'all departments': 'Todos los Departamentos',
+    'current deals': 'Ofertas Actuales',
+    'winter edit': 'Edición de Invierno',
+    'sign in': 'Iniciar sesión',
+    'sign out': 'Cerrar sesión',
+    cart: 'Carrito',
+    saved: 'Guardados',
+    watchlist: 'Favoritos',
+  },
+  fr: {
+    condition: 'État',
+    'brand new': 'Neuf',
+    'open box': 'Boîte ouverte',
+    'certified refurbished': 'Reconditionné Certifié',
+    'threads & fits': 'Mode et Vêtements',
+    'the icebox': 'Bijoux et Montres',
+    'the garage': 'Garage et Auto',
+    'the arena': 'Sports et Loisirs',
+    'the vault': 'Coffre et Collections',
+    'home base': 'Maison et Déco',
+    'homebase': 'Maison et Déco',
+    'glow up': 'Beauté et Soins',
+    'sound & motion': 'Audio et Mouvement',
+    'bazaar finds': 'Trouvailles Bazaar',
+    'bazaar dept': 'Bazaar Grands Magasins',
+    'bazaar live': 'Bazaar en Direct',
+    'bazaar eat': 'Bazaar Eat',
+    'global roots': 'Global Roots',
+    'vitalroot': 'VitalRoot',
+    'techvault': 'TechVault',
+    'watch & save': 'Regarder & Économiser',
+    'get it fast': 'Livraison rapide',
+    'shop all': 'Tout voir',
+    'pickup — ready tomorrow': 'Retrait — Prêt demain',
+    'shipping — free delivery': 'Livraison — Gratuite',
+    'sold & shipped by': 'Vendu et expédié par',
+    'best match': 'Pertinence',
+    'on sale': 'En promotion',
+    'for sale': 'À vendre',
+    'all departments': 'Tous les Rayons',
+    'current deals': 'Offres du moment',
+    'winter edit': 'Collection Hiver',
+    'sign in': 'Connexion',
+    'sign out': 'Déconnexion',
+    cart: 'Panier',
+    saved: 'Enregistrés',
+    watchlist: 'Liste d\'envies',
+  },
+  de: {
+    condition: 'Zustand',
+    'brand new': 'Brandneu',
+    'threads & fits': 'Mode & Bekleidung',
+    'the icebox': 'Schmuck & Uhren',
+    'bazaar finds': 'Bazaar Fundstücke',
+    'watch & save': 'Ansehen & Sparen',
+    'get it fast': 'Schnelle Lieferung',
+    'all departments': 'Alle Abteilungen',
+    cart: 'Warenkorb',
+  },
+  it: {
+    condition: 'Condizione',
+    'brand new': 'Nuovo',
+    'threads & fits': 'Moda e Abbigliamento',
+    'the icebox': 'Gioielli e Orologi',
+    'bazaar finds': 'Scoperte Bazaar',
+    'watch & save': 'Guarda e Risparmia',
+    'get it fast': 'Consegna rapida',
+    'all departments': 'Tutti i Reparti',
+    cart: 'Carrello',
+  },
+  ar: {
+    condition: 'الحالة',
+    'threads & fits': 'الأزياء والملابس',
+    'the icebox': 'المجوهرات والساعات',
+    'bazaar finds': 'مختارات بازار',
+    'watch & save': 'شاهد ووفر',
+    'get it fast': 'توصيل سريع',
+    'all departments': 'جميع الأقسام',
+    cart: 'السلة',
+  },
+  'zh-CN': {
+    condition: '成色 / 状态',
+    'threads & fits': '潮流服饰',
+    'the icebox': '珠宝腕表',
+    'bazaar finds': 'Bazaar 精选发现',
+    'watch & save': '边看边省',
+    'get it fast': '极速达',
+    'all departments': '全部商品分类',
+    cart: '购物车',
+  },
+  ja: {
+    condition: '商品の状態',
+    'threads & fits': 'ファッション・アパレル',
+    'the icebox': 'ジュエリー＆時計',
+    'bazaar finds': 'Bazaar 注目アイテム',
+    'watch & save': '動画を見て節約',
+    'get it fast': 'スピード配送',
+    'all departments': 'すべてのカテゴリー',
+    cart: 'カート',
+  },
+  ko: {
+    condition: '상품 상태',
+    'threads & fits': '패션 & 의류',
+    'the icebox': '주얼리 & 시계',
+    'bazaar finds': 'Bazaar 추천 상품',
+    'watch & save': '영상 보고 할인받기',
+    'get it fast': '빠른 배송',
+    'all departments': '전체 카테고리',
+    cart: '장바구니',
+  },
+};
+
+function getGlossaryHit(text: string, targetLang: string): string | null {
+  const base = String(targetLang || '').split('-')[0].toLowerCase();
+  const dict = ECOMMERCE_GLOSSARY[targetLang] || ECOMMERCE_GLOSSARY[base];
+  if (!dict) return null;
+  return dict[String(text || '').trim().toLowerCase()] || null;
+}
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -34,10 +223,11 @@ async function translateBatchGemini(
 
   const prompt =
     `Translate each English UI/commerce string in the JSON array below naturally and concisely into ${langSpec.name} (${langSpec.nativeName}, BCP-47 code: ${langSpec.code}).\n` +
-    `Rules:\n` +
-    `1. Return ONLY a JSON array of strings of the EXACT same length (${items.length}) in the exact same order.\n` +
-    `2. Preserve emojis, arrows (→), symbols, @handles, brand names (VibeLoop, Bazaar, VL), and any 6-digit price placeholder tokens like 880900 exactly unchanged.\n` +
-    `3. Keep UI labels concise so buttons and menus stay clean.\n\n` +
+    `E-Commerce Context Rules (CRITICAL):\n` +
+    `1. This is an e-commerce retail marketplace (NOT medical): 'Condition' ALWAYS means item condition (New/Open Box/Refurbished — e.g. Portuguese 'Condição', Spanish 'Condición', French 'État'), NEVER illness/disease ('Doença').\n` +
+    `2. 'Threads & Fits' means fashion/clothing apparel (NEVER screw threads). 'The Icebox' means jewelry & watches (NEVER ice chest). 'Watch & Save' means watch videos & save money (NEVER save a file). 'The Garage' means auto & garage gear. 'HomeBase' means home goods.\n` +
+    `3. Preserve brand names (VibeLoop, Bazaar, Bazaar Live, Bazaar Dept, Bazaar Eat, Global Roots, VitalRoot, TechVault, VL), emojis, arrows (→), @handles, and any 6-digit price tokens like 880900 unchanged.\n` +
+    `4. Return ONLY a JSON array of strings of the EXACT same length (${items.length}) in the exact same order.\n\n` +
     `Input JSON array:\n${JSON.stringify(items)}`;
 
   for (const model of ['gemini-2.5-flash-lite', 'gemini-2.5-flash']) {
@@ -155,7 +345,12 @@ export async function POST(req: NextRequest) {
     const missing: string[] = [];
 
     for (const t of uniqueTexts) {
-      const hit = SERVER_I18N_CACHE.get(`${targetLang}::${t}`);
+      const glHit = getGlossaryHit(t, targetLang);
+      if (glHit) {
+        translations[t] = glHit;
+        continue;
+      }
+      const hit = SERVER_I18N_CACHE.get(`v2::${targetLang}::${t}`);
       if (hit) {
         translations[t] = hit;
       } else {
@@ -185,7 +380,7 @@ export async function POST(req: NextRequest) {
             const src = ch[i];
             const val = out[i] || src;
             translations[src] = val;
-            if (val !== src) setCache(`${targetLang}::${src}`, val);
+            if (val !== src) setCache(`v2::${targetLang}::${src}`, val);
           }
         } else {
           // Fallback to clients5 -> MyMemory for this chunk
@@ -208,7 +403,7 @@ export async function POST(req: NextRequest) {
             const src = ch[i];
             const val = fallbackOut[i] || src;
             translations[src] = val;
-            if (val !== src) setCache(`${targetLang}::${src}`, val);
+            if (val !== src) setCache(`v2::${targetLang}::${src}`, val);
           }
         }
       }

@@ -87,9 +87,36 @@ async function ensureCourierTables() {
     )
   `;
 
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS order_number TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS pickup_phone TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS pickup_lat DOUBLE PRECISION NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS pickup_lng DOUBLE PRECISION NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS dropoff_lat DOUBLE PRECISION NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS dropoff_lng DOUBLE PRECISION NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS driver_lat DOUBLE PRECISION NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS driver_lng DOUBLE PRECISION NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS driver_heading DOUBLE PRECISION NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS driver_location_label TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS driver_updated_at TIMESTAMPTZ NULL`;
+  await sql`ALTER TABLE bzr_courier_bookings ADD COLUMN IF NOT EXISTS eta_minutes INTEGER NULL`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS bzr_courier_messages (
+      id TEXT PRIMARY KEY,
+      booking_code TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      sender_name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
   await sql`CREATE INDEX IF NOT EXISTS idx_bzr_courier_bookings_status_created ON bzr_courier_bookings(status, created_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_bzr_courier_bookings_driver ON bzr_courier_bookings(driver_id)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_bzr_courier_bookings_email_lower ON bzr_courier_bookings(LOWER(customer_email))`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_bzr_courier_bookings_order_num ON bzr_courier_bookings(UPPER(order_number))`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_bzr_courier_bookings_stripe_sess ON bzr_courier_bookings(stripe_session_id)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_bzr_courier_messages_code_created ON bzr_courier_messages(UPPER(booking_code), created_at ASC)`;
 
   globalThis._bzrCourierSchemaReady = true;
   return sql;
@@ -141,15 +168,21 @@ function sanitizeBooking(r) {
   if (!r) return null;
   return {
     bookingCode: r.booking_code,
+    orderNumber: r.order_number || '',
     storeName: r.store_name || '',
     pickupAddress: r.pickup_address || '',
+    pickupPhone: r.pickup_phone || '',
     pickupZip: r.pickup_zip || '',
+    pickupLat: r.pickup_lat != null ? Number(r.pickup_lat) : null,
+    pickupLng: r.pickup_lng != null ? Number(r.pickup_lng) : null,
     items: r.items || '',
     customerName: r.customer_name || '',
     customerEmail: r.customer_email || '',
     customerPhone: r.customer_phone || '',
     deliveryAddress: r.delivery_address || '',
     deliveryZip: r.delivery_zip || '',
+    dropoffLat: r.dropoff_lat != null ? Number(r.dropoff_lat) : null,
+    dropoffLng: r.dropoff_lng != null ? Number(r.dropoff_lng) : null,
     preferredTime: r.preferred_time || 'asap',
     specialInstructions: r.special_instructions || '',
     distanceMiles: Number(r.distance_miles || 0),
@@ -164,6 +197,12 @@ function sanitizeBooking(r) {
     driverPhone: r.driver_phone || '',
     driverVehicle: r.driver_vehicle || '',
     driverAvatar: r.driver_name ? _initials(r.driver_name) : '',
+    driverLat: r.driver_lat != null ? Number(r.driver_lat) : null,
+    driverLng: r.driver_lng != null ? Number(r.driver_lng) : null,
+    driverHeading: r.driver_heading != null ? Number(r.driver_heading) : null,
+    driverLocationLabel: r.driver_location_label || '',
+    driverUpdatedAt: r.driver_updated_at ? new Date(r.driver_updated_at).toISOString() : null,
+    etaMinutes: r.eta_minutes != null ? Number(r.eta_minutes) : null,
     issueNote: r.issue_note || '',
     issueReportedAt: r.issue_reported_at ? new Date(r.issue_reported_at).toISOString() : null,
     createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
@@ -629,6 +668,250 @@ async function updateDriverAvailability(id, availability) {
   return sanitizeDriver(rows[0]);
 }
 
+function haversineMiles(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 3958.8;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function _extractZip5(text) {
+  const m = String(text || '').match(/\b(\d{5})\b/);
+  return m ? m[1] : '';
+}
+
+function sanitizeMessage(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    bookingCode: r.booking_code,
+    senderRole: r.sender_role || 'system',
+    senderName: r.sender_name || '',
+    body: r.body || '',
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : null
+  };
+}
+
+async function listBookingMessages(bookingCode, limit = 80) {
+  const clean = String(bookingCode || '').trim().toUpperCase();
+  if (!clean) return [];
+  const sql = await ensureCourierTables();
+  const safeLim = Math.max(1, Math.min(200, Number(limit) || 80));
+  const rows = await sql`
+    SELECT * FROM bzr_courier_messages
+    WHERE UPPER(booking_code) = ${clean}
+    ORDER BY created_at ASC
+    LIMIT ${safeLim}
+  `;
+  return rows.map(sanitizeMessage);
+}
+
+async function addBookingMessage({ bookingCode, senderRole = 'customer', senderName = '', body = '' }) {
+  const cleanCode = String(bookingCode || '').trim().toUpperCase();
+  const cleanBody = String(body || '').trim().slice(0, 500);
+  if (!cleanCode || !cleanBody) return null;
+  const role = ['customer', 'driver', 'system'].includes(String(senderRole).toLowerCase())
+    ? String(senderRole).toLowerCase()
+    : 'customer';
+  const sql = await ensureCourierTables();
+  const id = crypto.randomUUID();
+  const rows = await sql`
+    INSERT INTO bzr_courier_messages (id, booking_code, sender_role, sender_name, body)
+    VALUES (
+      ${id},
+      ${cleanCode},
+      ${role},
+      ${String(senderName || '').trim().slice(0, 80)},
+      ${cleanBody}
+    )
+    RETURNING *
+  `;
+  return sanitizeMessage(rows[0]);
+}
+
+async function getBookingByOrderOrSession({ orderNumber = '', stripeSessionId = '' } = {}) {
+  const sql = await ensureCourierTables();
+  const sess = String(stripeSessionId || '').trim();
+  const ord = String(orderNumber || '').trim().toUpperCase();
+  if (sess) {
+    const bySess = await sql`
+      SELECT * FROM bzr_courier_bookings
+      WHERE stripe_session_id = ${sess}
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+    if (bySess[0]) return sanitizeBooking(bySess[0]);
+  }
+  if (ord) {
+    const byOrd = await sql`
+      SELECT * FROM bzr_courier_bookings
+      WHERE UPPER(order_number) = ${ord}
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+    if (byOrd[0]) return sanitizeBooking(byOrd[0]);
+  }
+  return null;
+}
+
+async function provisionFoodDeliveryFromOrder(data) {
+  const sql = await ensureCourierTables();
+  const orderNumber = String(data.orderNumber || '').trim().toUpperCase();
+  const stripeSessionId = String(data.stripeSessionId || '').trim();
+
+  const existing = await getBookingByOrderOrSession({ orderNumber, stripeSessionId });
+  if (existing) {
+    if (existing.paymentStatus !== 'paid_stripe' || (!existing.stripeSessionId && stripeSessionId)) {
+      const updated = await sql`
+        UPDATE bzr_courier_bookings
+        SET payment_status = 'paid_stripe',
+            stripe_session_id = COALESCE(NULLIF(${stripeSessionId}, ''), stripe_session_id),
+            updated_at = NOW()
+        WHERE booking_code = ${existing.bookingCode}
+        RETURNING *
+      `;
+      return sanitizeBooking(updated[0]);
+    }
+    return existing;
+  }
+
+  let bookingCode = generateBookingCode();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const dup = await sql`SELECT booking_code FROM bzr_courier_bookings WHERE booking_code = ${bookingCode} LIMIT 1`;
+    if (dup.length === 0) break;
+    bookingCode = generateBookingCode();
+  }
+
+  const pickupAddress = String(data.pickupAddress || 'Bazaar Eat Partner Kitchen').trim().slice(0, 240);
+  const deliveryAddress = String(data.deliveryAddress || 'Customer Address').trim().slice(0, 240);
+  const pLat = data.pickupLat != null && Number.isFinite(Number(data.pickupLat)) ? Number(data.pickupLat) : null;
+  const pLng = data.pickupLng != null && Number.isFinite(Number(data.pickupLng)) ? Number(data.pickupLng) : null;
+  const dLat = data.dropoffLat != null && Number.isFinite(Number(data.dropoffLat)) ? Number(data.dropoffLat) : null;
+  const dLng = data.dropoffLng != null && Number.isFinite(Number(data.dropoffLng)) ? Number(data.dropoffLng) : null;
+
+  let distanceMiles = 2.8;
+  if (pLat != null && pLng != null && dLat != null && dLng != null) {
+    distanceMiles = Number(Math.max(0.5, haversineMiles(pLat, pLng, dLat, dLng)).toFixed(1));
+  }
+  const etaMinutes = Math.max(12, Math.round(14 + distanceMiles * 3.5));
+  const pickupZip = _extractZip5(pickupAddress);
+  const deliveryZip = _extractZip5(deliveryAddress);
+  const storeName = String(data.storeName || 'Bazaar Eat Kitchen').trim().slice(0, 120);
+  const routeSummary = `${storeName} → ${deliveryZip || deliveryAddress.slice(0, 42)} · ~${distanceMiles.toFixed(1)} mi`;
+
+  const availDrivers = await sql`
+    SELECT * FROM bzr_courier_drivers
+    WHERE status = 'approved' AND availability = 'available'
+    ORDER BY completed_deliveries ASC, created_at ASC
+    LIMIT 1
+  `;
+  const drv = availDrivers[0] || null;
+  const initStatus = drv ? 'assigned' : 'pending';
+  const driverId = drv ? String(drv.id) : null;
+  const driverName = drv ? String(drv.full_name || 'Bazaar Driver') : '';
+  const driverPhone = drv ? String(drv.phone || '') : '';
+  const driverVehicle = drv ? ([drv.vehicle_type, drv.vehicle_details].filter(Boolean).join(' · ') || 'Bazaar Courier') : '';
+
+  const rows = await sql`
+    INSERT INTO bzr_courier_bookings (
+      booking_code, order_number, store_name, pickup_address, pickup_phone, pickup_zip,
+      pickup_lat, pickup_lng, items, customer_name, customer_email, customer_phone,
+      delivery_address, delivery_zip, dropoff_lat, dropoff_lng, preferred_time, special_instructions,
+      distance_miles, route_summary, delivery_fee, status, payment_status, stripe_session_id,
+      driver_id, driver_name, driver_phone, driver_vehicle, eta_minutes
+    ) VALUES (
+      ${bookingCode},
+      ${orderNumber.slice(0, 40)},
+      ${storeName},
+      ${pickupAddress},
+      ${String(data.pickupPhone || '').trim().slice(0, 40)},
+      ${pickupZip},
+      ${pLat},
+      ${pLng},
+      ${String(data.itemsText || 'Bazaar Eat Order').trim().slice(0, 800)},
+      ${String(data.customerName || 'Bazaar Diner').trim().slice(0, 120)},
+      ${String(data.customerEmail || '').trim().toLowerCase().slice(0, 160)},
+      ${String(data.customerPhone || '').trim().slice(0, 40)},
+      ${deliveryAddress},
+      ${deliveryZip},
+      ${dLat},
+      ${dLng},
+      'asap',
+      ${String(data.specialInstructions || 'Leave at door or call on arrival').trim().slice(0, 500)},
+      ${distanceMiles},
+      ${routeSummary.slice(0, 240)},
+      ${Math.max(0, Number(data.deliveryFee != null ? data.deliveryFee : 4.99))},
+      ${initStatus},
+      'paid_stripe',
+      ${stripeSessionId},
+      ${driverId},
+      ${driverName},
+      ${driverPhone},
+      ${driverVehicle},
+      ${etaMinutes}
+    )
+    RETURNING *
+  `;
+  const booking = sanitizeBooking(rows[0]);
+
+  const introMsg = drv
+    ? `Order #${orderNumber || bookingCode} paid! Bazaar Driver ${driverName} has been assigned and is heading to ${storeName} (~${etaMinutes} min total ETA).`
+    : `Order #${orderNumber || bookingCode} paid! Your Bazaar Delivery is queued with priority dispatch for ${storeName} pickups (~${etaMinutes} min est.).`;
+  await addBookingMessage({
+    bookingCode: booking.bookingCode,
+    senderRole: 'system',
+    senderName: 'Bazaar Dispatch',
+    body: introMsg
+  });
+
+  return booking;
+}
+
+async function updateDriverLocation(bookingCode, driverId, { lat, lng, heading = null, locationLabel = '' } = {}) {
+  const sql = await ensureCourierTables();
+  const code = String(bookingCode || '').trim().toUpperCase();
+  const existingRows = driverId
+    ? await sql`SELECT * FROM bzr_courier_bookings WHERE UPPER(booking_code) = ${code} AND driver_id = ${String(driverId)} LIMIT 1`
+    : await sql`SELECT * FROM bzr_courier_bookings WHERE UPPER(booking_code) = ${code} LIMIT 1`;
+  const existing = existingRows[0];
+  if (!existing) return null;
+
+  const numLat = Number(lat);
+  const numLng = Number(lng);
+  if (!Number.isFinite(numLat) || !Number.isFinite(numLng)) return sanitizeBooking(existing);
+
+  const headingNum = heading != null && Number.isFinite(Number(heading)) ? Number(heading) : null;
+  let targetLat = existing.dropoff_lat != null ? Number(existing.dropoff_lat) : null;
+  let targetLng = existing.dropoff_lng != null ? Number(existing.dropoff_lng) : null;
+  if (existing.status === 'assigned' && existing.pickup_lat != null && existing.pickup_lng != null) {
+    targetLat = Number(existing.pickup_lat);
+    targetLng = Number(existing.pickup_lng);
+  }
+  let etaMinutes = existing.eta_minutes != null ? Number(existing.eta_minutes) : 12;
+  if (targetLat != null && targetLng != null) {
+    const milesLeft = haversineMiles(numLat, numLng, targetLat, targetLng);
+    etaMinutes = Math.max(2, Math.round(milesLeft * 3.2 + (existing.status === 'assigned' ? 6 : 2)));
+  }
+
+  const rows = await sql`
+    UPDATE bzr_courier_bookings
+    SET driver_lat = ${numLat},
+        driver_lng = ${numLng},
+        driver_heading = ${headingNum},
+        driver_location_label = ${String(locationLabel || existing.driver_location_label || 'Live GPS Active').slice(0, 140)},
+        eta_minutes = ${etaMinutes},
+        driver_updated_at = NOW(),
+        updated_at = NOW()
+    WHERE UPPER(booking_code) = ${code}
+    RETURNING *
+  `;
+  return sanitizeBooking(rows[0]);
+}
+
 async function getAdminOverviewStats() {
   const sql = await ensureCourierTables();
   const [drvStats] = await sql`
@@ -687,6 +970,12 @@ module.exports = {
   updateDriverStatus,
   updateDriverAvailability,
   getAdminOverviewStats,
+  getBookingByOrderOrSession,
+  provisionFoodDeliveryFromOrder,
+  updateDriverLocation,
+  listBookingMessages,
+  addBookingMessage,
   sanitizeDriver,
-  sanitizeBooking
+  sanitizeBooking,
+  sanitizeMessage
 };

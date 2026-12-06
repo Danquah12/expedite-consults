@@ -12,6 +12,7 @@ const {
 const { recordBuyerEvent, normalizeSource } = require('./_lib/tracking');
 const { checkCartStock, deductStockForOrder } = require('./_lib/inventory');
 const { runOrderSourcing } = require('./_lib/sourcing');
+const { isCourierDbConfigured, provisionFoodDeliveryFromOrder } = require('./_lib/courier');
 const {
   SUB_INTERVALS,
   createSubscription,
@@ -67,6 +68,55 @@ function _readJson(req) {
     try { return JSON.parse(req.body || '{}'); } catch (_) { return {}; }
   }
   return req.body;
+}
+
+function _resolveReturnOrigin(rawOrigin, req) {
+  const candidate = String(rawOrigin || '').trim().replace(/\/+$/, '');
+  if (
+    candidate &&
+    (
+      /^https:\/\/(bazaar-standalone\.vercel\.app|noctis\.social|www\.noctis\.social|[\w-]+\.vercel\.app)$/i.test(candidate) ||
+      /^http:\/\/localhost:\d+$/i.test(candidate)
+    )
+  ) {
+    return candidate;
+  }
+  return _getOrigin(req);
+}
+
+function _buildFoodProvisionPayload(session, order) {
+  const meta = session?.metadata || {};
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const isFoodOrder =
+    meta.provision_delivery === 'true' ||
+    meta.order_type === 'bazaar_eat' ||
+    items.some((i) => /^eat_/i.test(String(i?.id || ''))) ||
+    /bazaar eat/i.test(String(meta.shipping_label || '')) ||
+    /bazaar eat/i.test(String(order?.deliveryEstimate || ''));
+  if (!isFoodOrder) return null;
+
+  const firstItemName = String(items[0]?.name || '');
+  const inferredRestaurant = firstItemName.includes(' — ') ? firstItemName.split(' — ')[0].trim() : '';
+  const storeName = String(meta.restaurant_name || inferredRestaurant || 'Bazaar Eat Kitchen').trim();
+  const itemsText = items.map((i) => `${i.name || 'Dish'} x${Math.max(1, Number(i.qty) || 1)}`).join(', ');
+  const shippingCost = Number(order?.shippingCost || 0);
+  return {
+    orderNumber: order.orderNumber,
+    stripeSessionId: String(session.id || '').trim(),
+    storeName,
+    pickupAddress: String(meta.pickup_address || storeName).trim(),
+    pickupPhone: String(meta.pickup_phone || '').trim(),
+    pickupLat: meta.pickup_lat !== undefined && meta.pickup_lat !== '' ? Number(meta.pickup_lat) : null,
+    pickupLng: meta.pickup_lng !== undefined && meta.pickup_lng !== '' ? Number(meta.pickup_lng) : null,
+    dropoffLat: meta.dropoff_lat !== undefined && meta.dropoff_lat !== '' ? Number(meta.dropoff_lat) : null,
+    dropoffLng: meta.dropoff_lng !== undefined && meta.dropoff_lng !== '' ? Number(meta.dropoff_lng) : null,
+    itemsText,
+    customerName: order.customerName || 'Bazaar Diner',
+    customerEmail: order.customerEmail || '',
+    customerPhone: String(order.customerPhone || meta.customer_phone || session.customer_details?.phone || '').trim(),
+    deliveryAddress: order.shippingAddress || String(meta.shipping_address || '').trim(),
+    deliveryFee: shippingCost > 0 ? shippingCost : 4.99
+  };
 }
 
 function _getOrigin(req) {
@@ -314,6 +364,16 @@ async function handler(req, res) {
           }
         }
 
+        let deliveryBooking = null;
+        const foodProvision = _buildFoodProvisionPayload(session, order);
+        if (foodProvision && isCourierDbConfigured()) {
+          try {
+            deliveryBooking = await provisionFoodDeliveryFromOrder(foodProvision);
+          } catch (delivErr) {
+            console.warn('[STRIPE VERIFY BAZAAR DELIVERY PROVISION WARN]', delivErr.message);
+          }
+        }
+
         return res.status(200).json({
           ok: true,
           paid: true,
@@ -322,6 +382,7 @@ async function handler(req, res) {
           owner_alert_sent: Boolean(ownerAlertId),
           issued_gift_card: issuedGiftCard,
           created_subscriptions: createdSubscriptions,
+          delivery_booking: deliveryBooking,
           order: {
             ...order,
             status: order.status === 'shipped' ? 'shipped' : 'received',
@@ -525,9 +586,18 @@ async function handler(req, res) {
         console.warn('[STRIPE CREATE DB SAVE WARN]', dbErr.message);
       }
 
-      const origin = _getOrigin(req);
+      const checkoutOrigin = _resolveReturnOrigin(body.returnOrigin, req);
       const stripe = _getStripe();
       const mode = key.startsWith('sk_live_') ? 'live' : 'sandbox';
+      const isFoodDelivery =
+        Boolean(body.provisionDelivery) ||
+        String(body.orderType || '').toLowerCase() === 'bazaar_eat' ||
+        normalizedItems.some((it) => /^eat_/i.test(it.id)) ||
+        /bazaar eat/i.test(shippingLabel);
+      const pLatNum = Number(body.pickupLat);
+      const pLngNum = Number(body.pickupLng);
+      const dLatNum = Number(body.dropoffLat);
+      const dLngNum = Number(body.dropoffLng);
 
       const sessionParams = {
         mode: isSubscriptionCheckout ? 'subscription' : 'payment',
@@ -539,7 +609,8 @@ async function handler(req, res) {
           order_number: orderNumber,
           customer_name: customerName,
           customer_email: customerEmail,
-          shipping_address: shippingAddress.slice(0, 500),
+          customer_phone: customerPhone.slice(0, 40),
+          shipping_address: shippingAddress.slice(0, 450),
           shipping_label: shippingLabel,
           delivery_estimate: deliveryEstimate,
           traffic_source: trafficSource,
@@ -550,10 +621,19 @@ async function handler(req, res) {
           gc_purchase_json: gcPurchaseJson,
           sub_interval: subIntervalKey,
           is_gift: isGift ? 'true' : 'false',
-          gift_message: giftMessage.slice(0, 240)
+          gift_message: giftMessage.slice(0, 240),
+          order_type: isFoodDelivery ? 'bazaar_eat' : '',
+          provision_delivery: isFoodDelivery ? 'true' : '',
+          restaurant_name: String(body.restaurantName || '').trim().slice(0, 120),
+          pickup_address: String(body.pickupAddress || '').trim().slice(0, 240),
+          pickup_phone: String(body.pickupPhone || '').trim().slice(0, 40),
+          pickup_lat: Number.isFinite(pLatNum) && body.pickupLat !== '' && body.pickupLat != null ? String(pLatNum) : '',
+          pickup_lng: Number.isFinite(pLngNum) && body.pickupLng !== '' && body.pickupLng != null ? String(pLngNum) : '',
+          dropoff_lat: Number.isFinite(dLatNum) && body.dropoffLat !== '' && body.dropoffLat != null ? String(dLatNum) : '',
+          dropoff_lng: Number.isFinite(dLngNum) && body.dropoffLng !== '' && body.dropoffLng != null ? String(dLngNum) : ''
         },
-        success_url: `${origin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/?checkout=cancelled&order=${encodeURIComponent(orderNumber)}`
+        success_url: `${checkoutOrigin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${checkoutOrigin}/?checkout=cancelled&order=${encodeURIComponent(orderNumber)}`
       };
       if (!isSubscriptionCheckout) {
         sessionParams.shipping_options = [

@@ -333,7 +333,7 @@ async function _generateGeminiStudioPhoto(description, title) {
 
     const mime = String(imgPart.inlineData.mimeType || 'image/png');
     const b64 = String(imgPart.inlineData.data || '');
-    const blobToken = String(process.env.BLOB_READ_WRITE_TOKEN || '').trim();
+    const blobToken = String(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID || '').trim();
     if (blobToken) {
       try {
         const { put } = require('@vercel/blob');

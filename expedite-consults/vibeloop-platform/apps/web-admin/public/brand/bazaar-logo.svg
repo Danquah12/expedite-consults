@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bzrBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1A16"/>
+      <stop offset="100%" stop-color="#12100E"/>
+    </linearGradient>
+    <linearGradient id="bzrAccent" x1="24" y1="20" x2="104" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="55%" stop-color="#D4895E"/>
+      <stop offset="100%" stop-color="#9C4328"/>
+    </linearGradient>
+    <linearGradient id="bzrCream" x1="40" y1="26" x2="88" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#E7DEC9"/>
+    </linearGradient>
+  </defs>
+  <!-- Obsidian Squircle Crest -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bzrBg)"/>
+  <rect x="6" y="6" width="116" height="116" rx="26" stroke="url(#bzrAccent)" stroke-width="3"/>
+  <!-- Outer Bazaar Market Archway / Pin Silhouette -->
+  <path d="M64 16C42.46 16 25 33.46 25 55C25 79.8 54.4 104.2 61.9 110.1C63.14 111.08 64.86 111.08 66.1 110.1C73.6 104.2 103 79.8 103 55C103 33.46 85.54 16 64 16Z" fill="url(#bzrAccent)" fill-opacity="0.18" stroke="url(#bzrAccent)" stroke-width="3.5"/>
+  <!-- Moorish / Market Awning Crown -->
+  <path d="M40 38C45 27.5 54 23 64 23C74 23 83 27.5 88 38" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+  <!-- Stylized Geometric 'B' Monogram -->
+  <path d="M46 39H67.5C75.5 39 81 43.2 81 49.6C81 54.1 78.2 57.5 73.7 59.1C79.4 60.6 83 64.8 83 70.6C83 78.1 76.8 83 67.8 83H46V39ZM56 47.5V56.2H65.8C69.4 56.2 71.5 54.4 71.5 51.8C71.5 49.1 69.4 47.5 65.8 47.5H56ZM56 64.1V74.5H67C71.1 74.5 73.5 72.6 73.5 69.3C73.5 66 71.1 64.1 67 64.1H56Z" fill="url(#bzrCream)"/>
+  <!-- Live Compass Pin Dot -->
+  <circle cx="94" cy="34" r="7" fill="#10B981" stroke="#171512" stroke-width="2.5"/>
+</svg>

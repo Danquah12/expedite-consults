@@ -696,21 +696,13 @@ export default function BazaarBusinessSellerCenterPage() {
               color: '#FFFFFF',
             }}
           >
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 9,
-                background: 'linear-gradient(135deg, #b85c38, #0D9488)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 900,
-                fontSize: 17,
-                color: '#FFFFFF',
-                boxShadow: '0 0 14px rgba(33, 201, 183, 0.4)',
-              }}
-            >B</div>
+            <img
+              src="/brand/bazaar-logo-dark.svg"
+              alt="Bazaar"
+              width={32}
+              height={32}
+              style={{ width: 32, height: 32, display: 'block', flexShrink: 0 }}
+            />
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
               <span style={{ fontWeight: 900, fontSize: 17, letterSpacing: -0.3 }}>
                 Bazaar <span style={{ fontWeight: 800, fontSize: 13.5, color: '#21C9B7' }}>Business</span>

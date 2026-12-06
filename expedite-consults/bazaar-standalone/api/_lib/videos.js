@@ -19,7 +19,7 @@ function isGeminiVideoConfigured() {
 }
 
 function isBlobConfigured() {
-  return Boolean(String(process.env.BLOB_READ_WRITE_TOKEN || '').trim());
+  return Boolean(String(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID || '').trim());
 }
 
 function _getDbUrl() {

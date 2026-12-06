@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <style>
+    .bzr-u { fill: #1c1917; }
+    @media (prefers-color-scheme: dark) {
+      .bzr-u { fill: #faf8f5; }
+    }
+  </style>
+  <path class="bzr-u" fill-rule="evenodd" clip-rule="evenodd" d="M 28 20 H 68 C 83.5 20 93 28 93 39.5 C 93 50 85.5 57.5 72 59.5 L 52 63 V 107 H 28 V 100.5 C 34 100.5 36.5 98 36.5 93 V 34 C 36.5 29 34 26.5 28 26.5 Z M 52 30 H 65.5 C 74 30 79 34 79 40.5 C 79 47 74 51.5 65.5 51.5 H 52 Z"/>
+  <path fill="#b85c38" d="M 56.5 67 L 73 64 C 90 64 101 72.5 101 86 C 101 99 89.5 107 72 107 H 56.5 V 95.5 H 71 C 79.5 95.5 85.5 91.5 85.5 85 C 85.5 78.5 79.5 74.5 70.5 74.5 H 56.5 Z"/>
+</svg>

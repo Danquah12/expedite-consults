@@ -6,7 +6,11 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const subPath = sp.get('path') || '/';
-    const targetUrl = new URL(subPath, BAZAAR_ORIGIN).toString();
+    const target = new URL(subPath, BAZAAR_ORIGIN);
+    sp.forEach((v, k) => {
+      if (k !== 'path') target.searchParams.set(k, v);
+    });
+    const targetUrl = target.toString();
 
     const upstream = await fetch(targetUrl, {
       headers: {

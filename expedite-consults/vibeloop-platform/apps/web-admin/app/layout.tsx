@@ -17,6 +17,7 @@ export const metadata = {
     statusBarStyle: 'black-translucent' as const,
   },
   formatDetection: { telephone: false },
+  other: { google: 'notranslate' },
 };
 
 // Phones: real device width, no accidental zoom-out, draws under notches (safe-area handled in CSS)
@@ -31,7 +32,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" translate="no" className="notranslate" suppressHydrationWarning>
       <body
         suppressHydrationWarning
         style={{

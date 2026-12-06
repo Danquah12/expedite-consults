@@ -68,7 +68,10 @@ function _wrapLayout({ badgeText, badgeBg, title, intro, order, extraCardHtml })
             <td style="padding:24px 28px;border-bottom:1px solid #efeae2;background:#ffffff">
               <table width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td style="font-size:20px;font-weight:700;letter-spacing:0.08em;color:#1c1917">BAZAAR</td>
+                  <td style="vertical-align:middle">
+                    <img src="https://bazaar-standalone.vercel.app/brand/bazaar-logo-128.png" width="26" height="26" alt="Bazaar" style="display:inline-block;vertical-align:middle;margin-right:8px;border:0" />
+                    <span style="vertical-align:middle;font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:700;letter-spacing:-0.01em;color:#1c1917">Bazaar</span>
+                  </td>
                   <td align="right">
                     <span style="display:inline-block;background:${badgeBg};color:#ffffff;font-size:11px;font-weight:700;padding:5px 11px;border-radius:999px;letter-spacing:0.03em">${_esc(badgeText)}</span>
                   </td>
