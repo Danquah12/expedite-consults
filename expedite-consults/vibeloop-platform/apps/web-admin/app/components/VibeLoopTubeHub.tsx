@@ -1,8 +1,14 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { VlViewMode } from './VibeLoopWorkspace';
+import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
+
+const VIBELOOP_SPHERA_TAG_AUDIO_URL =
+  'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
+const TUBE_AD_MIN_MS = 5000;
 
 const WATCH_LATER_KEY = 'vl_tube_watch_later_v1';
 const SUBS_KEY = 'vl_tube_subscriptions_v1';
@@ -129,6 +135,33 @@ export function VibeLoopTubeHub({
   const [importError, setImportError] = useState<string>('');
 
   const playerTopRef = useRef<HTMLDivElement | null>(null);
+  const tubeMainVideoRef = useRef<HTMLVideoElement | null>(null);
+  const tubeYtIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const tubeAdVideoRef = useRef<HTMLVideoElement | null>(null);
+  const tubeAdTagAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // ── VL Tube Broadcast TV Mid-Roll Product Advert & Corner Showcase Engine ──
+  const [tubeAdBreakActive, setTubeAdBreakActive] = useState<boolean>(false);
+  const [tubeAdPhase, setTubeAdPhase] = useState<'video' | 'outro_tag'>('video');
+  const [tubeAdTotalMs, setTubeAdTotalMs] = useState<number>(15000);
+  const [tubeAdRemainingMs, setTubeAdRemainingMs] = useState<number>(15000);
+  const [tubeAdCurrentCommercial, setTubeAdCurrentCommercial] = useState<any | null>(null);
+  const [tubeAdMuted, setTubeAdMuted] = useState<boolean>(false);
+  const [tubeCornerStep, setTubeCornerStep] = useState<number>(0);
+  const [tubePendingNextVideoId, setTubePendingNextVideoId] = useState<string | null>(null);
+  const tubeResumeTimeRef = useRef<number>(0);
+  const tubeWatchSecRef = useRef<number>(0);
+  const tubeBreakCountRef = useRef<number>(0);
+  const tubeGlobalAdStepRef = useRef<number>(0);
+
+  const sendTubeYtCommand = useCallback((func: string, args: any[] = []) => {
+    try {
+      tubeYtIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+    } catch {}
+  }, []);
 
   useEffect(() => {
     try {
@@ -220,6 +253,7 @@ export function VibeLoopTubeHub({
   }, [filteredVideos, playableVideos, activeVideo]);
 
   const selectVideoAndScroll = (videoId: string) => {
+    if (tubeAdBreakActive) return;
     setSelectedVideoId(videoId);
     setDescExpanded(false);
     setHubMode('watch');
@@ -260,12 +294,6 @@ export function VibeLoopTubeHub({
       } catch {}
       return next;
     });
-  };
-
-  const handleVideoEnded = () => {
-    if (autoplayNext && upNextQueue.length > 0) {
-      setSelectedVideoId(upNextQueue[0].id);
-    }
   };
 
   const handleProductCta = (lp: any) => {
@@ -333,6 +361,253 @@ export function VibeLoopTubeHub({
   const activeLinkedProd = activeVideo?.linkedProduct || null;
   const activeYtId = extractYouTubeId(activeVideo?.videoUrl);
   const activeVimeoId = !activeYtId ? extractVimeoId(activeVideo?.videoUrl) : null;
+
+  const isActiveMovieOrShow = useMemo(() => {
+    if (!activeVideo) return false;
+    return !/^(vid-omni-|vid-kling-prod-|vid-eats-w4-|vid-org-w5-|vid-bzr-|vid-new-arrival-)/.test(
+      String(activeVideo.id || '')
+    );
+  }, [activeVideo]);
+
+  const tubeCommercialPool = useMemo(() => {
+    const fromVideos = playableVideos.filter((v) => {
+      const lp = v?.linkedProduct;
+      if (!lp || !lp.title || !v.videoUrl) return false;
+      const id = String(v.id || '');
+      return (
+        id.startsWith('vid-kling-prod-') ||
+        id.startsWith('vid-org-w5-') ||
+        id.startsWith('vid-omni-w3-') ||
+        id.startsWith('vid-eats-w4-') ||
+        id.startsWith('vid-omni-prod-') ||
+        id.startsWith('vid-omni-w2-') ||
+        id.startsWith('vid-bzr-')
+      );
+    });
+    if (fromVideos.length > 0) return fromVideos;
+    return [...ORGANIC_WAVE5_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
+      id: wv.id,
+      videoUrl: wv.videoUrl,
+      coverUrl: wv.coverUrl,
+      duration: 10,
+      linkedProduct: {
+        id: wv.productId,
+        title: wv.title,
+        priceUsd: wv.priceUsd,
+        imageUrl: wv.productImageUrl || wv.coverUrl,
+        ctaText: 'Quick Buy',
+        brand: wv.brand || 'VibeLoop · Sphera Bazaar',
+        sku: String(wv.productId || wv.id).toUpperCase(),
+      },
+    }));
+  }, [playableVideos]);
+
+  const activeCornerCommercial = useMemo(() => {
+    if (tubeCommercialPool.length === 0) return null;
+    const curId = String(activeVideo?.id || '');
+    const midId = String(tubeAdCurrentCommercial?.id || '');
+    const pool = tubeCommercialPool.filter((c) => c.id !== curId && (!midId || c.id !== midId));
+    if (pool.length === 0) return tubeCommercialPool[0] || null;
+    return pool[tubeCornerStep % pool.length] || pool[0];
+  }, [tubeCommercialPool, activeVideo?.id, tubeAdCurrentCommercial?.id, tubeCornerStep]);
+
+  const activeCornerProduct = activeCornerCommercial?.linkedProduct || null;
+  const activeTvAdProduct = (tubeAdCurrentCommercial || activeCornerCommercial)?.linkedProduct || null;
+
+  // Rotate corner product showcase gently every 12s while watching (pauses during full-stage TV advert!)
+  useEffect(() => {
+    if (tubeAdBreakActive || hubMode !== 'watch' || tubeCommercialPool.length < 2) return;
+    const t = window.setInterval(() => {
+      setTubeCornerStep((s) => s + 1);
+    }, 12000);
+    return () => window.clearInterval(t);
+  }, [tubeAdBreakActive, hubMode, tubeCommercialPool.length, activeVideo?.id]);
+
+  const finishTubeAdBreak = useCallback(() => {
+    if (tubeAdVideoRef.current) {
+      try { tubeAdVideoRef.current.pause(); } catch {}
+    }
+    if (tubeAdTagAudioRef.current) {
+      try {
+        tubeAdTagAudioRef.current.pause();
+        tubeAdTagAudioRef.current.currentTime = 0;
+      } catch {}
+    }
+    setTubeAdPhase('video');
+    setTubeAdBreakActive(false);
+    setTubeAdRemainingMs(15000);
+
+    // If this advert ran as a between-video transition right as the previous video ended, advance to the next video now!
+    if (tubePendingNextVideoId) {
+      const nextId = tubePendingNextVideoId;
+      setTubePendingNextVideoId(null);
+      setSelectedVideoId(nextId);
+      return;
+    }
+
+    // Otherwise resume the active movie right where it paused!
+    const vEl = tubeMainVideoRef.current;
+    if (vEl) {
+      if (tubeResumeTimeRef.current > 0 && Math.abs(vEl.currentTime - tubeResumeTimeRef.current) > 0.4) {
+        try { vEl.currentTime = tubeResumeTimeRef.current; } catch {}
+      }
+      vEl.play().catch(() => {});
+    }
+    sendTubeYtCommand('playVideo');
+  }, [tubePendingNextVideoId, sendTubeYtCommand]);
+
+  const beginTubeAdOutroTag = useCallback(() => {
+    setTubeAdPhase('outro_tag');
+    setTubeAdTotalMs(4800);
+    setTubeAdRemainingMs(4800);
+  }, []);
+
+  const triggerTubeAdBreak = useCallback(
+    (nextVideoIdAfterAd: string | null = null) => {
+      if (tubeCommercialPool.length === 0 || hubMode !== 'watch') return;
+      const curId = String(activeVideo?.id || '');
+      const pool = tubeCommercialPool.filter((c) => c.id !== curId);
+      if (pool.length === 0) return;
+      const step = tubeGlobalAdStepRef.current++;
+      tubeWatchSecRef.current = 0;
+      tubeBreakCountRef.current += 1;
+      const chosen = pool[step % pool.length] || pool[0];
+      const estMs = Math.max(15000, Math.round(Number(chosen.duration || 15) * 1000) + 4800);
+
+      const vEl = tubeMainVideoRef.current;
+      if (vEl) {
+        tubeResumeTimeRef.current = vEl.currentTime;
+        try { vEl.pause(); } catch {}
+      }
+      sendTubeYtCommand('pauseVideo');
+      setTubePendingNextVideoId(nextVideoIdAfterAd);
+      setTubeCornerStep((s) => s + 1);
+      setTubeAdCurrentCommercial(chosen);
+      setTubeAdPhase('video');
+      setTubeAdTotalMs(estMs);
+      setTubeAdRemainingMs(estMs);
+      setTubeAdBreakActive(true);
+    },
+    [tubeCommercialPool, hubMode, activeVideo?.id, sendTubeYtCommand]
+  );
+
+  const handleVideoEnded = useCallback(() => {
+    if (autoplayNext && upNextQueue.length > 0) {
+      const nextId = upNextQueue[0].id;
+      // Play a full between-video product advert as VL Tube advances to the next video!
+      if (isActiveMovieOrShow && tubeCommercialPool.length > 0) {
+        triggerTubeAdBreak(nextId);
+        return;
+      }
+      setSelectedVideoId(nextId);
+    }
+  }, [autoplayNext, upNextQueue, isActiveMovieOrShow, tubeCommercialPool.length, triggerTubeAdBreak]);
+
+  // Reset watch-time counters cleanly when switching to a new video
+  useEffect(() => {
+    tubeWatchSecRef.current = 0;
+    tubeBreakCountRef.current = 0;
+    tubeResumeTimeRef.current = 0;
+    setTubeAdBreakActive(false);
+    setTubeAdPhase('video');
+  }, [activeVideo?.id]);
+
+  // Active Watch-Time Mid-Roll Engine on VL Tube (fires 1st full advert at 12s, then every 42s as the video advances!)
+  useEffect(() => {
+    if (!activeVideo || tubeAdBreakActive || hubMode !== 'watch' || Boolean(activePodcast)) return;
+    if (!isActiveMovieOrShow) return;
+    const totalDur = Math.max(15, Number(activeVideo.duration || 600));
+    const isEmbed = Boolean(activeYtId || activeVimeoId);
+
+    const watchTimer = window.setInterval(() => {
+      if (!isEmbed) {
+        const vEl = tubeMainVideoRef.current;
+        if (!vEl || vEl.paused || vEl.readyState < 2) return;
+      }
+      tubeWatchSecRef.current += 1;
+      const watched = tubeWatchSecRef.current;
+      const brk = tubeBreakCountRef.current;
+      const firstTarget = totalDur <= 22 ? Math.max(4, Math.floor(totalDur * 0.45)) : 12;
+      const repeatTarget = 42;
+      if ((brk === 0 && watched >= firstTarget) || (brk > 0 && watched >= repeatTarget)) {
+        triggerTubeAdBreak(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(watchTimer);
+  }, [activeVideo, tubeAdBreakActive, hubMode, activePodcast, isActiveMovieOrShow, activeYtId, activeVimeoId, triggerTubeAdBreak]);
+
+  // Full-Advert + Spoken "VibeLoop & Sphera Bazaar" Tag Playback Sync on VL Tube
+  useEffect(() => {
+    if (!tubeAdBreakActive) return;
+
+    if (tubeAdPhase === 'outro_tag') {
+      const aEl = tubeAdTagAudioRef.current;
+      if (aEl) {
+        aEl.muted = tubeAdMuted;
+        aEl.play().catch(() => {
+          aEl.muted = true;
+          aEl.play().catch(() => {});
+        });
+      }
+      const tagTimer = window.setInterval(() => {
+        const nowA = tubeAdTagAudioRef.current;
+        if (nowA && Number.isFinite(nowA.duration) && nowA.duration > 0.5) {
+          const fullMs = Math.round(nowA.duration * 1000);
+          const curMs = Math.round(nowA.currentTime * 1000);
+          setTubeAdTotalMs(fullMs);
+          setTubeAdRemainingMs(Math.max(0, fullMs - curMs));
+          if (nowA.ended) {
+            window.clearInterval(tagTimer);
+            finishTubeAdBreak();
+          }
+          return;
+        }
+        setTubeAdRemainingMs((prev) => {
+          const next = prev - 100;
+          if (next <= 0) {
+            window.clearInterval(tagTimer);
+            finishTubeAdBreak();
+            return 0;
+          }
+          return next;
+        });
+      }, 100);
+      return () => window.clearInterval(tagTimer);
+    }
+
+    const adVid = tubeAdVideoRef.current;
+    if (adVid) {
+      adVid.muted = tubeAdMuted;
+      adVid.play().catch(() => {
+        adVid.muted = true;
+        adVid.play().catch(() => {});
+      });
+    }
+    const vidTimer = window.setInterval(() => {
+      const elNow = tubeAdVideoRef.current;
+      if (elNow && Number.isFinite(elNow.duration) && elNow.duration > 0.5) {
+        const fullVidMs = Math.max(TUBE_AD_MIN_MS, Math.round(elNow.duration * 1000));
+        const curMs = Math.round(elNow.currentTime * 1000);
+        setTubeAdTotalMs(fullVidMs + 4800);
+        setTubeAdRemainingMs(Math.max(4800, fullVidMs - curMs + 4800));
+        if (elNow.ended) {
+          window.clearInterval(vidTimer);
+          beginTubeAdOutroTag();
+        }
+        return;
+      }
+      setTubeAdRemainingMs((prev) => {
+        const next = prev - 100;
+        if (next <= 4800) {
+          window.clearInterval(vidTimer);
+          beginTubeAdOutroTag();
+          return 4800;
+        }
+        return next;
+      });
+    }, 100);
+    return () => window.clearInterval(vidTimer);
+  }, [tubeAdBreakActive, tubeAdPhase, tubeAdMuted, beginTubeAdOutroTag, finishTubeAdBreak]);
 
   const getCardThumb = (v: any) => {
     if (v?.coverUrl) return v.coverUrl;
@@ -878,11 +1153,18 @@ export function VibeLoopTubeHub({
                   {activeYtId ? (
                     <iframe
                       key={`yt-${activeYtId}`}
-                      src={`https://www.youtube-nocookie.com/embed/${activeYtId}?autoplay=1&rel=0&modestbranding=1`}
+                      ref={tubeYtIframeRef}
+                      src={`https://www.youtube.com/embed/${activeYtId}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1`}
                       title={activeVideo.caption || 'VL Tube Video'}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                       allowFullScreen
-                      style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        border: 'none',
+                        display: 'block',
+                        visibility: tubeAdBreakActive ? 'hidden' : 'visible',
+                      }}
                     />
                   ) : activeVimeoId ? (
                     <iframe
@@ -891,17 +1173,29 @@ export function VibeLoopTubeHub({
                       title={activeVideo.caption || 'VL Tube Video'}
                       allow="autoplay; fullscreen; picture-in-picture"
                       allowFullScreen
-                      style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        border: 'none',
+                        display: 'block',
+                        visibility: tubeAdBreakActive ? 'hidden' : 'visible',
+                      }}
                     />
                   ) : (
                     <>
                       <video
                         key={activeVideo.id}
+                        ref={tubeMainVideoRef}
                         src={activeVideo.videoUrl}
                         poster={getCardThumb(activeVideo) || undefined}
-                        controls
+                        controls={!tubeAdBreakActive}
                         autoPlay
                         playsInline
+                        onTimeUpdate={(e) => {
+                          if (tubeAdBreakActive && !e.currentTarget.paused) {
+                            e.currentTarget.pause();
+                          }
+                        }}
                         onEnded={handleVideoEnded}
                         style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                       />
@@ -942,6 +1236,360 @@ export function VibeLoopTubeHub({
                       </div>
                     </>
                   )}
+
+                  {/* Corner Live Video Product Advert while VL Tube Movie Plays — Stops & Hides during Full-Stage TV Advert, Returns when Movie Resumes! */}
+                  {!tubeAdBreakActive && activeCornerCommercial?.videoUrl && activeCornerProduct && (() => {
+                    const isEmbedStage = Boolean(activeYtId || activeVimeoId);
+                    return (
+                      <div
+                        data-vl-tube-corner-ad="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleProductCta(activeCornerProduct);
+                        }}
+                        style={
+                          isEmbedStage
+                            ? {
+                                position: 'fixed',
+                                right: 20,
+                                bottom: 20,
+                                width: 272,
+                                borderRadius: 14,
+                                overflow: 'hidden',
+                                background: 'rgba(11, 16, 30, 0.96)',
+                                border: '1.5px solid rgba(52, 211, 153, 0.78)',
+                                boxShadow: '0 18px 44px rgba(0, 0, 0, 0.78)',
+                                backdropFilter: 'blur(10px)',
+                                zIndex: 410,
+                                cursor: 'pointer',
+                              }
+                            : {
+                                position: 'absolute',
+                                top: 48,
+                                right: 14,
+                                width: 208,
+                                borderRadius: 12,
+                                overflow: 'hidden',
+                                background: 'rgba(8, 12, 24, 0.92)',
+                                border: '1.5px solid rgba(52, 211, 153, 0.72)',
+                                boxShadow: '0 12px 30px rgba(0, 0, 0, 0.72)',
+                                backdropFilter: 'blur(8px)',
+                                zIndex: 18,
+                                cursor: 'pointer',
+                              }
+                        }
+                      >
+                        <div style={{ position: 'relative', width: '100%', height: isEmbedStage ? 142 : 112, background: '#050814' }}>
+                          <video
+                            key={`tube-corner-${activeCornerCommercial.id}`}
+                            src={activeCornerCommercial.videoUrl}
+                            poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
+                            autoPlay
+                            muted
+                            playsInline
+                            preload="auto"
+                            onEnded={() => setTubeCornerStep((s) => s + 1)}
+                            onError={() => setTubeCornerStep((s) => s + 1)}
+                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#050814' }}
+                          />
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: 6,
+                              left: 7,
+                              padding: '2px 7px',
+                              borderRadius: 999,
+                              background: 'rgba(16, 185, 129, 0.94)',
+                              color: '#042F2E',
+                              fontSize: 9,
+                              fontWeight: 900,
+                            }}
+                          >
+                            ⚡ TAP TO SHOP · VIBELOOP &amp; BAZAAR
+                          </span>
+                        </div>
+                        <div style={{ padding: '6px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <div style={{ fontSize: 10.5, fontWeight: 800, color: '#F8FAFC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                            {activeCornerProduct.title}
+                          </div>
+                          <span style={{ padding: '2px 6px', borderRadius: 999, background: 'rgba(251, 191, 36, 0.22)', border: '1px solid rgba(251, 191, 36, 0.65)', color: '#FDE68A', fontSize: 10, fontWeight: 900, flexShrink: 0 }}>
+                            ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* ── FULL-STAGE UNSKIPPABLE VL TUBE PRODUCT ADVERT BREAK OVERLAY (Plays Full Advert + Spoken VibeLoop & Sphera Bazaar Tag!) ── */}
+                  {tubeAdBreakActive && (tubeAdCurrentCommercial || activeCornerCommercial) && activeTvAdProduct && (() => {
+                    const adClip = tubeAdCurrentCommercial || activeCornerCommercial;
+                    const effTotal = Math.max(TUBE_AD_MIN_MS, tubeAdTotalMs);
+                    const secsLeft = Math.max(1, Math.ceil(tubeAdRemainingMs / 1000));
+                    const adPct = Math.min(100, Math.max(0, ((effTotal - tubeAdRemainingMs) / effTotal) * 100));
+                    return (
+                      <div
+                        data-vl-tube-midroll-break="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleProductCta(activeTvAdProduct);
+                        }}
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          background: '#050814',
+                          zIndex: 35,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <video
+                          key={`tube-midroll-${adClip.id}`}
+                          ref={tubeAdVideoRef}
+                          src={adClip.videoUrl}
+                          poster={adClip.coverUrl || activeTvAdProduct.imageUrl || undefined}
+                          autoPlay
+                          playsInline
+                          loop={false}
+                          muted={tubeAdMuted}
+                          preload="auto"
+                          onLoadedMetadata={(e) => {
+                            const v = e.currentTarget;
+                            try { v.currentTime = 0; } catch {}
+                            if (Number.isFinite(v.duration) && v.duration > 0.5) {
+                              const fullMs = Math.max(TUBE_AD_MIN_MS, Math.round(v.duration * 1000));
+                              setTubeAdTotalMs(fullMs + 4800);
+                              setTubeAdRemainingMs(fullMs + 4800);
+                            }
+                          }}
+                          onTimeUpdate={(e) => {
+                            if (tubeAdPhase !== 'video') return;
+                            const v = e.currentTarget;
+                            if (Number.isFinite(v.duration) && v.duration > 0.5) {
+                              const fullMs = Math.max(TUBE_AD_MIN_MS, Math.round(v.duration * 1000));
+                              const curMs = Math.round(v.currentTime * 1000);
+                              setTubeAdTotalMs(fullMs + 4800);
+                              setTubeAdRemainingMs(Math.max(4800, fullMs - curMs + 4800));
+                            }
+                          }}
+                          onEnded={() => beginTubeAdOutroTag()}
+                          onError={() => beginTubeAdOutroTag()}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            background: '#050814',
+                            display: tubeAdPhase === 'outro_tag' ? 'none' : 'block',
+                          }}
+                        />
+
+                        {tubeAdPhase === 'outro_tag' && (
+                          <>
+                            <audio
+                              ref={tubeAdTagAudioRef}
+                              src={VIBELOOP_SPHERA_TAG_AUDIO_URL}
+                              autoPlay
+                              muted={tubeAdMuted}
+                              onEnded={() => finishTubeAdBreak()}
+                              onError={() => finishTubeAdBreak()}
+                            />
+                            <div
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 12,
+                                padding: '24px 20px 84px',
+                                boxSizing: 'border-box',
+                                background: 'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.28), rgba(5, 8, 20, 0.98) 72%)',
+                                textAlign: 'center',
+                              }}
+                            >
+                              {activeTvAdProduct.imageUrl && (
+                                <img
+                                  src={activeTvAdProduct.imageUrl}
+                                  alt={activeTvAdProduct.title}
+                                  style={{
+                                    width: 120,
+                                    height: 120,
+                                    borderRadius: 18,
+                                    objectFit: 'contain',
+                                    background: '#0B1120',
+                                    padding: 8,
+                                    border: '2px solid rgba(52, 211, 153, 0.65)',
+                                  }}
+                                />
+                              )}
+                              <div
+                                style={{
+                                  padding: '4px 14px',
+                                  borderRadius: 999,
+                                  background: 'rgba(16, 185, 129, 0.18)',
+                                  border: '1px solid rgba(52, 211, 153, 0.7)',
+                                  color: '#6EE7B7',
+                                  fontSize: 11,
+                                  fontWeight: 900,
+                                  letterSpacing: '0.06em',
+                                }}
+                              >
+                                AVAILABLE NOW ON VIBELOOP &amp; SPHERA BAZAAR
+                              </div>
+                              <div style={{ fontSize: 19, fontWeight: 900, color: '#FFFFFF', maxWidth: 560, lineHeight: 1.25 }}>
+                                {activeTvAdProduct.title} — ${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}
+                              </div>
+                              <div style={{ fontSize: 13, fontWeight: 800, color: '#FDE68A' }}>
+                                Get yours today on VibeLoop Market &amp; Sphera Bazaar!
+                              </div>
+                            </div>
+                          </>
+                        )}
+
+                        {/* Top Broadcast Ad Status Strip (Unskippable — No Skip Button!) */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: 12,
+                            left: 14,
+                            right: 14,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '6px 12px',
+                              borderRadius: 999,
+                              background: 'rgba(10, 14, 26, 0.88)',
+                              border: '1px solid rgba(251, 191, 36, 0.72)',
+                              backdropFilter: 'blur(8px)',
+                            }}
+                          >
+                            <span
+                              style={{
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                background: '#F59E0B',
+                                color: '#090D16',
+                                fontSize: 10,
+                                fontWeight: 900,
+                              }}
+                            >
+                              SPONSORED AD
+                            </span>
+                            <span style={{ fontSize: 12, fontWeight: 800, color: '#FEF3C7' }}>
+                              Get it on VibeLoop &amp; Sphera Bazaar · {tubePendingNextVideoId ? 'Next video' : 'Movie'} continues in {secsLeft}s
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const nextMute = !tubeAdMuted;
+                              setTubeAdMuted(nextMute);
+                              if (tubeAdVideoRef.current) tubeAdVideoRef.current.muted = nextMute;
+                              if (tubeAdTagAudioRef.current) tubeAdTagAudioRef.current.muted = nextMute;
+                            }}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(255,255,255,0.28)',
+                              background: 'rgba(10, 14, 26, 0.82)',
+                              color: '#F8FAFC',
+                              fontSize: 11.5,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {tubeAdMuted ? '🔇 Unmute' : '🔊 Sound On'}
+                          </button>
+                        </div>
+
+                        {/* Lower-Third VibeLoop & Sphera Bazaar CTA Banner */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 14,
+                            right: 14,
+                            bottom: 14,
+                            padding: '10px 14px',
+                            borderRadius: 14,
+                            background: 'rgba(8, 12, 24, 0.92)',
+                            border: '1px solid rgba(52, 211, 153, 0.62)',
+                            backdropFilter: 'blur(10px)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 12,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                            {activeTvAdProduct.imageUrl && (
+                              <img
+                                src={activeTvAdProduct.imageUrl}
+                                alt={activeTvAdProduct.title}
+                                style={{
+                                  width: 44,
+                                  height: 44,
+                                  borderRadius: 9,
+                                  objectFit: 'contain',
+                                  background: '#0B1120',
+                                  border: '1px solid rgba(255,255,255,0.22)',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                                AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR · {activeTvAdProduct.brand || 'VibeLoop'}
+                              </div>
+                              <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {activeTvAdProduct.title}
+                              </div>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: '#FDE68A' }}>
+                                Get this product today on VibeLoop &amp; Sphera Bazaar
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleProductCta(activeTvAdProduct);
+                            }}
+                            style={{
+                              padding: '9px 16px',
+                              borderRadius: 999,
+                              border: 'none',
+                              background: 'linear-gradient(135deg, #10B981, #059669)',
+                              color: '#042F2E',
+                              fontSize: 12.5,
+                              fontWeight: 900,
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
+                              boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
+                            }}
+                          >
+                            ⚡ Get on VibeLoop &amp; Sphera Bazaar (${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)}) →
+                          </button>
+                        </div>
+
+                        {/* Ad Progress Bar */}
+                        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 5, background: 'rgba(255,255,255,0.18)' }}>
+                          <div style={{ width: `${adPct}%`, height: '100%', background: 'linear-gradient(90deg, #F59E0B, #FBBF24)', transition: 'width 0.1s linear' }} />
+                        </div>
+                      </div>
+                    );
+                  })()}
                   </div>
                 </div>
 
@@ -951,11 +1599,18 @@ export function VibeLoopTubeHub({
                     {activeLinkedProd?.title || activeVideo.caption?.split(' #')[0] || 'VibeLoop Featured Broadcast'}
                   </h2>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                    {upNextQueue.length > 0 && (
+                    {upNextQueue.length > 0 && !tubeAdBreakActive && (
                       <button
                         type="button"
-                        onClick={() => selectVideoAndScroll(upNextQueue[0].id)}
-                        title="Skip to next video in queue"
+                        onClick={() => {
+                          const nextId = upNextQueue[0].id;
+                          if (isActiveMovieOrShow && tubeCommercialPool.length > 0) {
+                            triggerTubeAdBreak(nextId);
+                          } else {
+                            selectVideoAndScroll(nextId);
+                          }
+                        }}
+                        title="Advance to next video in queue"
                         style={{
                           padding: '6px 10px',
                           borderRadius: 8,

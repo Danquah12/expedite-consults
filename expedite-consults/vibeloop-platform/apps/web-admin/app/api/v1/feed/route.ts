@@ -126,16 +126,25 @@ export async function GET(req: NextRequest) {
       .sort();
     const headlinerEntertainmentIds = Array.from(
       new Set([
-        // Lead right out of the gate with Modern 2020–2026 Movies, Sci-Fi, Action, Comedy, Nollywood & 4K Cinema!
+        // Lead right out of the gate with Modern 2020–2026 Movies, Sci-Fi, Action, Stand-Up, Live Concerts, AI/Tech & 4K Cinema!
         'vid-cinema-09',  // CHARGE (2022 Cyberpunk Sci-Fi Action Blockbuster)
+        'vid-2020s-63',   // $30 MILLION HEIST (2020s Hollywood Action Movie)
         'vid-2020s-02',   // THE COLLECTIVE (2020s Action Thriller Full Movie)
+        'vid-2020s-65',   // Iron Fist Kung-Fu Action Full Movie (English Dub)
         'vid-movie-04',   // Wing It! (2023 Animated Comedy Short Film)
+        'vid-2020s-75',   // DISPLACEMENT (Time-Travel Sci-Fi Mystery Full Movie)
         'vid-2020s-27',   // DYNAMO DREAM Ep 1: Salad Mug (2021 Cyberpunk Sci-Fi)
+        'vid-2020s-90',   // Cardi B: NPR Tiny Desk Live Concert
         'vid-2020s-11',   // AFTERMATH (2024 Sci-Fi Action Full Movie)
+        'vid-2020s-81',   // Sam Morril: "You've Changed" (2024 Full Stand-Up Special)
         'vid-2020s-17',   // A BROOKLYN LOVE STORY (2020s Romantic Comedy Full Movie)
+        'vid-2020s-101',  // A.I. Revolution (Full NOVA PBS Documentary)
         'vid-movie-03',   // Sprite Fright (2021 Animated Comedy-Thriller)
+        'vid-2020s-76',   // Battle for Pandora (4K Sci-Fi Full Movie)
         'vid-2020s-21',   // Faultline (2024 Crime Thriller Full Movie)
+        'vid-2020s-93',   // Shimza for Cercle Live Set (Citadelle de Sisteron)
         'vid-2020s-25',   // THE FAMILY MAN (2026 Comedy-Drama Full Movie)
+        'vid-2020s-106',  // The 25 Biggest Megaprojects Completing in 2026
         'vid-cinema-16',  // Artemis I Moon Rocket Night Launch (2022 NASA Close-Up)
         'vid-2020s-23',   // Query | DUST Sci-Fi Short Film (2026)
         'vid-2020s-12',   // EARTHFALL (2024 4K Sci-Fi Action Full Movie)
