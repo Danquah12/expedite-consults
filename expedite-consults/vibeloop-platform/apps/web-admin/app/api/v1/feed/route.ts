@@ -316,7 +316,7 @@ export async function GET(req: NextRequest) {
     let commIdx = 0;
     for (let i = 0; i < entertainmentQueue.length; i++) {
       interleavedStream.push(entertainmentQueue[i]);
-      if ((i + 1) % 4 === 0 && commIdx < flagshipMotionCommercials.length) {
+      if ((i + 1) % 2 === 0 && commIdx < flagshipMotionCommercials.length) {
         interleavedStream.push(flagshipMotionCommercials[commIdx++]);
       }
     }

@@ -1811,20 +1811,28 @@ export function VibeLoopTubeHub({
         </div>
       ) : (
         <>
-          {/* YOUTUBE-STYLE MAIN THEATER + UP NEXT QUEUE */}
-          {activeVideo && (
+          {/* YOUTUBE-STYLE MAIN THEATER + EYE-LEVEL PRODUCT ADVERT RAIL (ON EMBEDS) + UP NEXT QUEUE */}
+          {activeVideo && (() => {
+            const showTubeSideAdRail =
+              Boolean(activeYtId || activeVimeoId) &&
+              smartAdCfg.subscriptionPlan !== 'premium' &&
+              tubeCommercialPool.length > 0;
+            return (
             <div
+              className="vl-tube-theater-grid"
               style={{
                 display: 'grid',
-                gridTemplateColumns: theaterWide
-                  ? 'minmax(0, 1fr)'
-                  : 'repeat(auto-fit, minmax(310px, 1fr))',
+                gridTemplateColumns: showTubeSideAdRail
+                  ? 'minmax(0, 1fr) 320px'
+                  : theaterWide
+                    ? 'minmax(0, 1fr)'
+                    : 'repeat(auto-fit, minmax(310px, 1fr))',
                 gap: 16,
                 alignItems: 'start',
               }}
             >
               {/* Left: Widescreen 16:9 Multi-Source Theater Player */}
-              <div style={{ gridColumn: theaterWide ? '1 / -1' : 'span 2', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ gridColumn: showTubeSideAdRail ? '1' : theaterWide ? '1 / -1' : 'span 2', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div
                   style={{
                     borderRadius: 16,
@@ -2623,138 +2631,6 @@ export function VibeLoopTubeHub({
                   </div>
                 </div>
 
-                {/* Full-Width 3-Card Live Video Product Showcase Strip Below Stretched YouTube/Vimeo Videos on VL Tube */}
-                {(activeYtId || activeVimeoId) && smartAdCfg.subscriptionPlan !== 'premium' && tubeCommercialPool.length > 0 && (() => {
-                  const showcase3: any[] = [];
-                  const seenP = new Set<string>();
-                  for (let k = 0; k < tubeCommercialPool.length && showcase3.length < 3; k++) {
-                    const cand = tubeCommercialPool[(tubeCornerStep + k) % tubeCommercialPool.length];
-                    const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
-                    if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
-                      seenP.add(pKey);
-                      showcase3.push(cand);
-                    }
-                  }
-                  if (showcase3.length === 0) return null;
-                  return (
-                    <div
-                      data-vl-tube-yt-fullwidth-shop-strip="true"
-                      style={{
-                        width: '100%',
-                        padding: '12px 14px',
-                        borderRadius: 16,
-                        background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.35), rgba(11, 16, 30, 0.96))',
-                        border: '1.5px solid rgba(52, 211, 153, 0.65)',
-                        boxSizing: 'border-box',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 10,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                        <span style={{ fontSize: 12, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                          🛍️ FEATURED ON VIBELOOP &amp; SPHERA BAZAAR · TAP ANY ITEM TO SHOP
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setTubeCornerStep((s) => s + 3)}
-                          style={{
-                            padding: '4px 10px',
-                            borderRadius: 999,
-                            border: '1px solid rgba(52, 211, 153, 0.55)',
-                            background: 'rgba(16, 185, 129, 0.16)',
-                            color: '#ECFDF5',
-                            fontSize: 11,
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          🔄 Show Next 3 Deals
-                        </button>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
-                        {showcase3.map((adItem) => {
-                          const lp = adItem.linkedProduct;
-                          const priceStr = `$${Number(lp.priceUsd || 29.99).toFixed(2)}`;
-                          return (
-                            <div
-                              key={adItem.id}
-                              onClick={() => {
-                                recordSmartAdEvent('click', { cfg: smartAdCfg });
-                                handleProductCta(lp);
-                              }}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 10,
-                                padding: '9px 11px',
-                                borderRadius: 13,
-                                background: '#080D1A',
-                                border: '1.5px solid rgba(52, 211, 153, 0.55)',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <div style={{ position: 'relative', width: 78, height: 64, borderRadius: 10, overflow: 'hidden', background: '#050814', flexShrink: 0 }}>
-                                <video
-                                  src={adItem.videoUrl}
-                                  poster={adItem.coverUrl || lp.imageUrl || undefined}
-                                  autoPlay
-                                  muted
-                                  loop
-                                  playsInline
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                                />
-                                {lp.imageUrl && (
-                                  <img
-                                    src={lp.imageUrl}
-                                    alt=""
-                                    style={{
-                                      position: 'absolute',
-                                      right: 3,
-                                      bottom: 3,
-                                      width: 28,
-                                      height: 28,
-                                      borderRadius: 6,
-                                      objectFit: 'contain',
-                                      background: '#FFFFFF',
-                                      padding: 1,
-                                      border: '1px solid #34D399',
-                                    }}
-                                  />
-                                )}
-                              </div>
-                              <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                                <div
-                                  style={{
-                                    fontSize: 12.5,
-                                    fontWeight: 900,
-                                    color: '#FFFFFF',
-                                    lineHeight: 1.25,
-                                    display: '-webkit-box',
-                                    WebkitLineClamp: 2,
-                                    WebkitBoxOrient: 'vertical',
-                                    overflow: 'hidden',
-                                  }}
-                                >
-                                  {lp.title}
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                                  <span style={{ padding: '2px 7px', borderRadius: 999, background: '#090D16', border: '1px solid #FACC15', color: '#FEF08A', fontSize: 11.5, fontWeight: 900 }}>
-                                    {priceStr}
-                                  </span>
-                                  <span style={{ padding: '3px 9px', borderRadius: 999, background: 'linear-gradient(135deg, #34D399, #10B981)', color: '#022C22', fontSize: 11, fontWeight: 900 }}>
-                                    ⚡ Shop →
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-
                 {/* Video Title & Theater Toggle */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
@@ -2972,9 +2848,174 @@ export function VibeLoopTubeHub({
                 </div>
               </div>
 
+              {/* Eye-Level Right-Side Expanded 3-Product Live Video Advert Rail beside YouTube/Vimeo Videos on VL Tube */}
+              {showTubeSideAdRail && (() => {
+                const sideAds: any[] = [];
+                const seenP = new Set<string>();
+                for (let k = 0; k < tubeCommercialPool.length && sideAds.length < 3; k++) {
+                  const cand = tubeCommercialPool[(tubeCornerStep + k) % tubeCommercialPool.length];
+                  const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
+                  if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
+                    seenP.add(pKey);
+                    sideAds.push(cand);
+                  }
+                }
+                if (sideAds.length === 0) return null;
+                return (
+                  <aside
+                    className="vl-yt-side-ad-rail"
+                    data-vl-tube-yt-side-ad-rail="true"
+                    style={{
+                      padding: 12,
+                      borderRadius: 18,
+                      background: '#0C1222',
+                      border: '1.5px solid rgba(52, 211, 153, 0.68)',
+                      boxShadow: '0 18px 44px rgba(0, 0, 0, 0.72)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                        🛍️ VIBELOOP &amp; BAZAAR DEALS
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTubeCornerStep((s) => s + 3)}
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(52, 211, 153, 0.55)',
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          color: '#ECFDF5',
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🔄 Next 3
+                      </button>
+                    </div>
+
+                    {sideAds.map((adItem, sIdx) => {
+                      const lp = adItem.linkedProduct;
+                      const priceLabel = `$${Number(lp.priceUsd || 29.99).toFixed(2)}`;
+                      return (
+                        <div
+                          key={`${adItem.id}-${sIdx}`}
+                          onClick={() => {
+                            recordSmartAdEvent('click', { cfg: smartAdCfg });
+                            handleProductCta(lp);
+                          }}
+                          style={{
+                            borderRadius: 13,
+                            overflow: 'hidden',
+                            background: '#080D1A',
+                            border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div
+                            style={{
+                              padding: '4px 9px',
+                              background: 'linear-gradient(90deg, #065F46, #047857)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 6,
+                            }}
+                          >
+                            <span style={{ color: '#ECFDF5', fontSize: 9.5, fontWeight: 900, letterSpacing: '0.04em' }}>
+                              {lp.brand === 'BAZAAR EAT' ? '🍽️ BAZAAR EAT' : '⚡ FEATURED DEAL'}
+                            </span>
+                            <span
+                              style={{
+                                padding: '1px 7px',
+                                borderRadius: 999,
+                                background: '#090D16',
+                                border: '1.5px solid #FACC15',
+                                color: '#FEF08A',
+                                fontSize: 11.5,
+                                fontWeight: 900,
+                              }}
+                            >
+                              {priceLabel}
+                            </span>
+                          </div>
+
+                          <div style={{ position: 'relative', width: '100%', height: 102, background: '#050814' }}>
+                            <video
+                              src={adItem.videoUrl}
+                              poster={adItem.coverUrl || lp.imageUrl || undefined}
+                              autoPlay
+                              muted
+                              loop
+                              playsInline
+                              preload="metadata"
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            />
+                            {lp.imageUrl && (
+                              <img
+                                src={lp.imageUrl}
+                                alt={lp.title}
+                                style={{
+                                  position: 'absolute',
+                                  left: 7,
+                                  bottom: 7,
+                                  width: 46,
+                                  height: 46,
+                                  borderRadius: 9,
+                                  objectFit: 'contain',
+                                  background: '#FFFFFF',
+                                  padding: 2,
+                                  border: '2px solid #34D399',
+                                  boxShadow: '0 6px 16px rgba(0,0,0,0.7)',
+                                }}
+                              />
+                            )}
+                          </div>
+
+                          <div style={{ padding: '7px 10px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                            <div
+                              style={{
+                                fontSize: 12.5,
+                                fontWeight: 900,
+                                color: '#FFFFFF',
+                                lineHeight: 1.25,
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical',
+                                overflow: 'hidden',
+                              }}
+                            >
+                              {lp.title}
+                            </div>
+                            <div
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: 7,
+                                background: 'linear-gradient(135deg, #34D399, #10B981)',
+                                color: '#022C22',
+                                fontSize: 11,
+                                fontWeight: 900,
+                                textAlign: 'center',
+                              }}
+                            >
+                              ⚡ Tap to Shop · {priceLabel} →
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </aside>
+                );
+              })()}
+
               {/* Right: Up Next Autoplay Queue */}
               <div
                 style={{
+                  gridColumn: showTubeSideAdRail ? '1 / -1' : undefined,
                   padding: 14,
                   borderRadius: 16,
                   background: '#111626',
@@ -3106,7 +3147,8 @@ export function VibeLoopTubeHub({
                 })}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* YOUTUBE-STYLE 4-COLUMN BROWSE GRID + LOAD MORE */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>

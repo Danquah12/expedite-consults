@@ -85,6 +85,8 @@ button, a, summary, label { touch-action: manipulation; }
   }
   .vl-workspace > *, .vl-center, .vl-center > * { min-width: 0; max-width: 100%; }
   .vl-comments { width: 100% !important; box-sizing: border-box; }
+  .vl-yt-side-ad-rail { width: 100% !important; position: static !important; box-sizing: border-box; }
+  .vl-tube-theater-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .vl-nav {
     width: 100% !important;
     max-width: 100% !important;
