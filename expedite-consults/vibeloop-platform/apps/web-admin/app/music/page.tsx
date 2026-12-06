@@ -14,70 +14,93 @@ interface AudioCard {
 }
 
 const HOT_ARTISTS = [
-  'Taylor Swift',
-  'Morgan Wallen',
-  'Ariana Grande',
-  'Mariah Carey',
-  'Olivia Rodrigo',
-  'Drake',
-  'Kelly Clarkson',
-  'Ella Langley',
   'Burna Boy',
-  'Michael Bublé',
+  'Tems',
+  'Wizkid',
+  'Tyla',
+  'Black Sherif',
+  'SZA',
+  'Bruno Mars',
+  'Kendrick Lamar',
+  'Taylor Swift',
+  'Sabrina Carpenter',
+  'Rema',
+  'Ayra Starr',
+  'Asake',
+  'Drake',
+  'Billie Eilish',
+  'Maverick City Music',
+  'Bob Marley',
+  'King Promise',
 ];
 
 const NEW_RELEASE_PLAYLISTS = [
-  { title: 'All Hits', sub: 'Ella Langley, Justice & more', q: 'Top Pop Hits 2026', grad: 'linear-gradient(135deg,#84cc16,#16a34a)' },
-  { title: 'Afro Rotation', sub: 'BNXN, Burna Boy, Tems & more', q: 'Burna Boy Afrobeats', grad: 'linear-gradient(135deg,#6d28d9,#ec4899)' },
-  { title: 'Country Heat', sub: 'Megan Moroney, Morgan Wallen', q: 'Morgan Wallen Country', grad: 'linear-gradient(135deg,#b45309,#f59e0b)' },
-  { title: 'Alternative Hits', sub: 'Tame Impala, Justice & more', q: 'Tame Impala Alternative', grad: 'linear-gradient(135deg,#0284c7,#3b82f6)' },
-  { title: 'Pop Culture', sub: 'Taylor Swift, Ariana Grande', q: 'Ariana Grande Pop', grad: 'linear-gradient(135deg,#db2777,#be123c)' },
-  { title: 'Acoustic Chill', sub: 'Taylor Swift, Miley Cyrus', q: 'Acoustic Chill Indie', grad: 'linear-gradient(135deg,#0f766e,#14b8a6)' },
-  { title: 'Rock Arena', sub: 'Modern & Classic Rock', q: 'Rock Arena Hits', grad: 'linear-gradient(135deg,#334155,#0f172a)' },
+  { title: 'Afro Rotation', sub: 'Burna Boy, Tems, Wizkid, Rema', q: 'Burna Boy Tems Afrobeats', grad: 'linear-gradient(135deg,#6d28d9,#ec4899)' },
+  { title: 'Amapiano Pulse', sub: 'Tyla, Kabza De Small, Uncle Waffles', q: 'Tyla Kabza Amapiano', grad: 'linear-gradient(135deg,#059669,#10b981)' },
+  { title: 'Global Top Hits', sub: 'Bruno Mars, Sabrina Carpenter, The Weeknd', q: 'Bruno Mars Sabrina Carpenter Pop', grad: 'linear-gradient(135deg,#84cc16,#16a34a)' },
+  { title: 'R&B Velvet', sub: 'SZA, Usher, Summer Walker, Daniel Caesar', q: 'SZA Usher R&B', grad: 'linear-gradient(135deg,#db2777,#be123c)' },
+  { title: 'Gospel & Praise', sub: 'Maverick City, CeCe Winans, Sinach, Joe Mettle', q: 'Maverick City Sinach Gospel', grad: 'linear-gradient(135deg,#b45309,#f59e0b)' },
+  { title: 'Hip-Hop Heat', sub: 'Kendrick Lamar, J. Cole, Future, Central Cee', q: 'Kendrick Lamar J Cole Hip Hop', grad: 'linear-gradient(135deg,#0284c7,#3b82f6)' },
+  { title: 'Reggae & Roots', sub: 'Bob Marley, Chronixx, Koffee, Buju Banton', q: 'Bob Marley Chronixx Reggae', grad: 'linear-gradient(135deg,#0f766e,#14b8a6)' },
+  { title: 'Jazz & Piano Focus', sub: 'Miles Davis, Norah Jones, Ludovico Einaudi', q: 'Miles Davis Norah Jones Jazz', grad: 'linear-gradient(135deg,#334155,#0f172a)' },
 ];
 
 const HOT_SONGS = [
-  { title: 'Last Christmas', artist: 'Wham!' },
-  { title: 'Sleigh Ride', artist: 'The Ronettes' },
-  { title: 'The Christmas Song', artist: 'Nat King Cole' },
-  { title: 'Santa Tell Me', artist: 'Ariana Grande' },
-  { title: 'Feliz Navidad', artist: 'José Feliciano' },
-  { title: 'Jingle Bell Rock', artist: 'Bobby Helms' },
-  { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey' },
-  { title: "Rockin' Around the Christmas Tree", artist: 'Brenda Lee' },
-  { title: 'Underneath the Tree', artist: 'Kelly Clarkson' },
+  { title: 'Last Last', artist: 'Burna Boy' },
+  { title: 'Love Me JeJe', artist: 'Tems' },
+  { title: 'Water', artist: 'Tyla' },
+  { title: 'Calm Down', artist: 'Rema' },
+  { title: 'Essence', artist: 'Wizkid' },
+  { title: 'Rush', artist: 'Ayra Starr' },
+  { title: 'Kwaku the Traveller', artist: 'Black Sherif' },
+  { title: 'Terminator', artist: 'King Promise' },
+  { title: 'Die With A Smile', artist: 'Lady Gaga & Bruno Mars' },
+  { title: 'Snooze', artist: 'SZA' },
+  { title: 'Birds of a Feather', artist: 'Billie Eilish' },
+  { title: 'Espresso', artist: 'Sabrina Carpenter' },
+  { title: 'Blinding Lights', artist: 'The Weeknd' },
+  { title: 'Three Little Birds', artist: 'Bob Marley & The Wailers' },
+  { title: 'Way Maker', artist: 'Sinach' },
+  { title: 'Goodness of God', artist: 'CeCe Winans' },
+  { title: 'Lonely At The Top', artist: 'Asake' },
+  { title: 'Unavailable', artist: 'Davido' },
 ];
 
 const POPULAR_PODCASTS = [
-  'MrBallen Podcast',
+  'The Diary Of A CEO',
+  'Huberman Lab',
   'NPR News Now',
-  'Morbid',
-  'Dateline NBC',
+  'How I Built This',
+  'TED Talks Daily',
   'SmartLess',
-  "Wait Wait... Don't Tell Me!",
-  'Crime Junkie',
-  '48 Hours',
+  'Freakonomics Radio',
+  'Acquired',
 ];
 
 const HOT_PLAYLISTS = [
-  { title: 'Greatest Christmas Songs', sub: 'Mariah Carey, Wham!, Nat King Cole', q: 'Christmas Classics' },
-  { title: 'Christmas Classics', sub: 'Dean Martin, Bobby Helms', q: 'Dean Martin Christmas' },
-  { title: 'Country Heat Holiday', sub: 'Megan Moroney, Morgan Wallen', q: 'Country Christmas' },
-  { title: 'Merry Mix', sub: 'Mariah Carey, Brenda Lee', q: 'Merry Christmas Mix' },
-  { title: 'Holiday Pop', sub: 'Olivia Rodrigo, Ariana Grande', q: 'Ariana Grande Santa Tell Me' },
-  { title: "Mellow '70s Gold", sub: 'Bee Gees, Classic Soft Rock', q: 'Bee Gees 70s' },
-  { title: 'Christmas Piano', sub: 'Holiday Solo Piano', q: 'Christmas Piano Instrumental' },
+  { title: 'Highlife & Ghana Classics', sub: 'Sarkodie, King Promise, Black Sherif, Stonebwoy', q: 'King Promise Sarkodie Stonebwoy' },
+  { title: 'Naija Street Anthems', sub: 'Asake, Burna Boy, Davido, Omah Lay', q: 'Asake Davido Omah Lay' },
+  { title: '90s & 2000s R&B Gold', sub: 'Usher, Alicia Keys, Boyz II Men, Whitney Houston', q: 'Usher Alicia Keys 90s R&B' },
+  { title: 'Motown & Classic Soul', sub: 'Stevie Wonder, Marvin Gaye, Aretha Franklin', q: 'Stevie Wonder Marvin Gaye' },
+  { title: 'Sunday Worship Live', sub: 'Kirk Franklin, Nathaniel Bassey, Tasha Cobbs', q: 'Kirk Franklin Nathaniel Bassey' },
+  { title: 'Latin & Afro-Carib Vibes', sub: 'Bad Bunny, Karol G, Sean Paul, Shenseea', q: 'Bad Bunny Sean Paul' },
+  { title: 'Deep Work Piano & Lo-Fi', sub: 'Ludovico Einaudi, Yiruma, Lofi Beats', q: 'Ludovico Einaudi Yiruma Piano' },
+  { title: 'Arena Rock Classics', sub: 'Coldplay, Queen, Fleetwood Mac, Imagine Dragons', q: 'Coldplay Queen Fleetwood Mac' },
 ];
 
 const HOT_ALBUMS = [
-  { title: 'The Christmas Song', artist: 'Nat King Cole' },
-  { title: 'A Christmas Gift For You', artist: 'The Ronettes' },
-  { title: 'The Andy Williams Christmas Album', artist: 'Andy Williams' },
-  { title: 'Christmas', artist: 'Michael Bublé' },
-  { title: 'Rudolph The Red-Nosed Reindeer', artist: 'Gene Autry' },
-  { title: 'Dandelion', artist: 'Ella Langley' },
-  { title: 'A Charlie Brown Christmas', artist: 'Vince Guaraldi Trio' },
-  { title: 'Merry Christmas', artist: 'Mariah Carey' },
+  { title: 'African Giant', artist: 'Burna Boy' },
+  { title: 'Born in the Wild', artist: 'Tems' },
+  { title: 'Made in Lagos', artist: 'Wizkid' },
+  { title: 'SOS', artist: 'SZA' },
+  { title: 'TYLA', artist: 'Tyla' },
+  { title: 'Work of Art', artist: 'Asake' },
+  { title: 'The Villain I Never Was', artist: 'Black Sherif' },
+  { title: 'Legend', artist: 'Bob Marley & The Wailers' },
+  { title: 'Thriller', artist: 'Michael Jackson' },
+  { title: 'Songs in the Key of Life', artist: 'Stevie Wonder' },
+  { title: 'Kind of Blue', artist: 'Miles Davis' },
+  { title: '24K Magic', artist: 'Bruno Mars' },
 ];
 
 function itunesJsonp(params: Record<string, string>): Promise<any[]> {
@@ -227,7 +250,7 @@ export default function VibeLoopMusicPage() {
     }
     setQuery(q);
     setSearching(true);
-    const hits = await itunesJsonp({ term: q, media: 'music', entity: 'song', limit: '12' });
+    const hits = await itunesJsonp({ term: q, media: 'music', entity: 'song', limit: '36' });
     setSearchResults(
       hits.map((h, i) => ({
         id: `sr_${i}_${h.trackId || i}`,
