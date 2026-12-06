@@ -126,6 +126,28 @@ export const CANONICAL_SEVEN_ENGINE_REGISTRY: readonly CanonicalEngineSpec[] = [
   }
 ] as const
 
+export type ScannerMaturityStageStatus = 'PASS' | 'LIMITED' | 'PENDING' | 'NOT_APPLICABLE' | 'FAIL'
+
+export interface ScannerMaturityStages {
+  stage_1_installed: ScannerMaturityStageStatus
+  stage_2_started: ScannerMaturityStageStatus
+  stage_3_target_acquired: ScannerMaturityStageStatus
+  stage_4_tests_executed: ScannerMaturityStageStatus
+  stage_5_results_parsed: ScannerMaturityStageStatus
+  stage_6_controls_validated: ScannerMaturityStageStatus
+  stage_7_independently_verified: ScannerMaturityStageStatus
+}
+
+export interface ScannerMaturitySummary {
+  stages: ScannerMaturityStages
+  completed_stages: number
+  total_stages: 7
+  tests_executed_count: number
+  positive_controls_count: number
+  negative_controls_count: number
+  maturity_label: string
+}
+
 export interface EngineExecutionRecord {
   engine_id: CanonicalEngineId
   sensor_engine: string
@@ -145,6 +167,7 @@ export interface EngineExecutionRecord {
   executed_scope: string
   coverage_impact: string
   raw_artifact_id?: string | null
+  maturity?: ScannerMaturitySummary
 }
 
 export interface SeparatedCoverageMetrics {
@@ -293,5 +316,49 @@ export function computeCanonicalSevenEngineCoverage(
         : `${nonIntrusiveExec}/2 (Limited Non-Intrusive HTTP/TLS Only)`,
     coverage_distinction_notice:
       'Engine execution percentage reflects how many of the 7 registered scanner capabilities processed >=1 target with persisted evidence — NOT the percentage of all possible vulnerabilities assessed (Gate TP222-AT-019).'
+  }
+}
+
+export function evaluateScannerMaturity(params: {
+  installed: boolean
+  started: boolean
+  targetsProcessed: number
+  testsExecutedCount: number
+  resultsParsed: boolean
+  positiveControlsCount: number
+  negativeControlsCount: number
+  externallyAttested: boolean
+}): ScannerMaturitySummary {
+  const s1: ScannerMaturityStageStatus = params.installed ? 'PASS' : 'FAIL'
+  const s2: ScannerMaturityStageStatus = params.started ? 'PASS' : params.installed ? 'FAIL' : 'NOT_APPLICABLE'
+  const s3: ScannerMaturityStageStatus = params.targetsProcessed > 0 ? 'PASS' : params.started ? 'FAIL' : 'NOT_APPLICABLE'
+  const s4: ScannerMaturityStageStatus = params.testsExecutedCount > 0 ? 'PASS' : params.started ? 'LIMITED' : 'NOT_APPLICABLE'
+  const s5: ScannerMaturityStageStatus = params.resultsParsed ? 'PASS' : params.started ? 'FAIL' : 'NOT_APPLICABLE'
+  const s6: ScannerMaturityStageStatus =
+    params.positiveControlsCount > 0 && params.negativeControlsCount > 0
+      ? 'PASS'
+      : params.positiveControlsCount > 0 || params.negativeControlsCount > 0
+      ? 'LIMITED'
+      : 'NOT_APPLICABLE'
+  const s7: ScannerMaturityStageStatus = params.externallyAttested ? 'PASS' : 'PENDING'
+
+  const stages: ScannerMaturityStages = {
+    stage_1_installed: s1,
+    stage_2_started: s2,
+    stage_3_target_acquired: s3,
+    stage_4_tests_executed: s4,
+    stage_5_results_parsed: s5,
+    stage_6_controls_validated: s6,
+    stage_7_independently_verified: s7
+  }
+  const completedStages = Object.values(stages).filter((v) => v === 'PASS').length
+  return {
+    stages,
+    completed_stages: completedStages,
+    total_stages: 7,
+    tests_executed_count: Math.max(0, Math.round(params.testsExecutedCount)),
+    positive_controls_count: Math.max(0, Math.round(params.positiveControlsCount)),
+    negative_controls_count: Math.max(0, Math.round(params.negativeControlsCount)),
+    maturity_label: `STAGE_${completedStages}_OF_7 (${s7 === 'PASS' ? 'EXTERNALLY_ATTESTED' : 'AWAITING_EXTERNAL_ATTESTATION'})`
   }
 }

@@ -5,7 +5,7 @@ import {
   Printer, Download, FileText, Upload, ShieldCheck
 } from 'lucide-react'
 const FindingWorkspace = lazy(() => import('./FindingWorkspace'))
-import ExpediteCheckObservabilityHub from './ExpediteCheckObservabilityHub'
+const ExpediteCheckObservabilityHub = lazy(() => import('./ExpediteCheckObservabilityHub'))
 import { ActiveScannerOperationsPanel } from './ActiveScannerOperationsPanel'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest'
 import {
@@ -370,6 +370,10 @@ export default function App() {
   const [xtrikeRoutingLoading, setXtrikeRoutingLoading] = useState<boolean>(false)
   const [vaultVerifyLoading, setVaultVerifyLoading] = useState<boolean>(false)
   const [vaultVerifyResult, setVaultVerifyResult] = useState<any | null>(null)
+  const [businessCriticalityTier, setBusinessCriticalityTier] = useState<'' | 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'>('')
+  const [externalAttestationJsonInput, setExternalAttestationJsonInput] = useState<string>('')
+  const [attestSubmitting, setAttestSubmitting] = useState<boolean>(false)
+  const [attestFeedback, setAttestFeedback] = useState<{ ok: boolean; message: string } | null>(null)
 
   // Modal / Form states
   const [selectedPreset, setSelectedPreset] = useState(PRESET_VMS[0].url)
@@ -936,6 +940,131 @@ export default function App() {
     }
   }
 
+  async function handleRefreshExternalAttestation(scanIdOverride?: number) {
+    const sid = Number(scanIdOverride ?? selectedScan?.id ?? 0)
+    if (!sid || sid <= 0) return
+    setAttestSubmitting(true)
+    setAttestFeedback(null)
+    try {
+      const r = await fetch(`/api/evidence/attest?scan_id=${sid}`)
+      const d = await r.json().catch(() => ({}))
+      if (r.ok && d.attested && d.attestation) {
+        applyVerifiedAttestationToState(d.attestation)
+        setAttestFeedback({
+          ok: true,
+          message: `External attestation VERIFIED: ${d.attestation.reviewer_name} (${d.attestation.reviewer_org}) · ${d.attestation.disposition}`
+        })
+      } else {
+        setAttestFeedback({
+          ok: false,
+          message: d?.status === 'PENDING_EXTERNAL_ATTESTATION'
+            ? 'SIGNOFF-023 PENDING: No independent external Ed25519 co-signature has been submitted for this scan yet.'
+            : d?.error || `No verified attestation found (HTTP ${r.status}).`
+        })
+      }
+    } catch (e: any) {
+      setAttestFeedback({ ok: false, message: e?.message || 'Failed to query attestation status.' })
+    } finally {
+      setAttestSubmitting(false)
+    }
+  }
+
+  function applyVerifiedAttestationToState(attestation: any) {
+    if (!selectedScan) return
+    const updatedScan = { ...selectedScan, external_attestation: attestation }
+    setSelectedScan(updatedScan)
+    setScans(prev => prev.map(s => (s.id === updatedScan.id ? updatedScan : s)))
+    try {
+      const { gateReport } = generateVerifiedClientPdfReport({
+        scan: updatedScan,
+        asset: assets[0] || null,
+        assets,
+        endpoints,
+        technologies,
+        intelMatches,
+        findings,
+        attackPaths,
+        remediations,
+        retestExecutions,
+        riskProfile,
+        workspaces: {},
+        sensorExecutionLedger,
+        sensorHealthEvents,
+        endpointExecutionInventory,
+        targetDispositions,
+        controlMatrix,
+        tlsHandshakeTranscripts,
+        endpointControlObservations,
+        originEndpointDrift,
+        rawScannerProcessLogs,
+        benchmarkAccuracy,
+        targetCompositionSummary,
+        untrustedContentSignals,
+        cryptographicEvidence,
+        runtimeIsolationVerification: (updatedScan as any)?.runtime_isolation_verification || null,
+        externalAttestation: attestation,
+        authorizationRecord,
+        authorizationStatus,
+        diagnosticEvents: assessmentDiagnostics,
+        xtrikeRecords:
+          xtrikeRoutedRepos.length > 0
+            ? xtrikeRoutedRepos
+            : Array.isArray((updatedScan as any)?.xtrike_routed_repositories)
+            ? (updatedScan as any).xtrike_routed_repositories
+            : [],
+        xtrikeWorkflowLifecycle: (updatedScan as any)?.xtrike_workflow_lifecycle || null,
+        independentColocatedExposures: Array.isArray((updatedScan as any)?.independent_colocated_exposures)
+          ? (updatedScan as any).independent_colocated_exposures
+          : []
+      })
+      setLastGateReport(gateReport)
+    } catch {
+      /* ignore transient re-eval error */
+    }
+  }
+
+  async function handleSubmitExternalAttestation() {
+    if (!selectedScan?.id) return
+    const raw = externalAttestationJsonInput.trim()
+    if (!raw) {
+      setAttestFeedback({ ok: false, message: 'Paste the signed Ed25519 external attestation JSON payload first.' })
+      return
+    }
+    let parsed: any
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      setAttestFeedback({ ok: false, message: 'Invalid JSON payload — paste output generated by trepath-cosign-evidence.mjs.' })
+      return
+    }
+    setAttestSubmitting(true)
+    setAttestFeedback(null)
+    try {
+      const r = await fetch('/api/evidence/attest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...parsed, scan_id: parsed.scan_id ?? selectedScan.id })
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.attested) {
+        setAttestFeedback({
+          ok: false,
+          message: `Attestation rejected (${r.status}${d?.code ? ` ${d.code}` : ''}): ${d?.error || 'Signature or manifest check failed'}`
+        })
+        return
+      }
+      applyVerifiedAttestationToState(d.attestation)
+      setAttestFeedback({
+        ok: true,
+        message: `SIGNOFF-023 VERIFIED & PERSISTED: ${d.attestation.reviewer_name} (${d.attestation.reviewer_org}) · Key FP=${String(d.attestation.reviewer_key_fingerprint_sha256 || '').slice(0, 12)}...`
+      })
+    } catch (e: any) {
+      setAttestFeedback({ ok: false, message: e?.message || 'Failed to submit external attestation.' })
+    } finally {
+      setAttestSubmitting(false)
+    }
+  }
+
   const hasCompletedValidScan = Boolean(
     selectedScan &&
       Number(selectedScan.id) > 0 &&
@@ -1145,7 +1274,8 @@ export default function App() {
         body: JSON.stringify({
           authorization_ref: benchmarkAuthRef.trim(),
           scan_mode: 'deep',
-          targets: expandedScope.targetUrls.slice(0, 12)
+          targets: expandedScope.targetUrls.slice(0, 12),
+          ...(businessCriticalityTier ? { business_criticality: { tier: businessCriticalityTier, internet_facing: true } } : {})
         })
       })
       const data = await resp.json().catch(() => ({}))
@@ -1349,7 +1479,8 @@ export default function App() {
         local_sensor_url: localSensorUrl || 'not_configured',
         local_sensor_error: cloudWorkersOnline
           ? 'Active cloud engines withheld pending signed system-owner authorization'
-          : 'No local active tunnel connected; cloud non-intrusive mode selected'
+          : 'No local active tunnel connected; cloud non-intrusive mode selected',
+        ...(businessCriticalityTier ? { business_criticality: { tier: businessCriticalityTier, internet_facing: true } } : {})
       })
     })
 
@@ -2321,7 +2452,8 @@ export default function App() {
   const isFreshZeroState = scanning || !selectedScan
 
   return (
-    <ExpediteCheckObservabilityHub
+    <Suspense fallback={<div style={{ padding: '24px', color: '#94a3b8', fontFamily: 'monospace' }}>Loading TrePath {TREPATH_BUILD_MANIFEST.platform_version} Assurance Console...</div>}>
+      <ExpediteCheckObservabilityHub
       scanId={isFreshZeroState ? 0 : selectedScan.id}
       isScanning={isFreshZeroState}
       scanProgress={scanProgress}
@@ -2908,6 +3040,27 @@ export default function App() {
                       width: '195px'
                     }}
                   />
+                  <select
+                    aria-label="Asset Business Criticality Profile"
+                    value={businessCriticalityTier}
+                    onChange={e => setBusinessCriticalityTier(e.target.value as any)}
+                    title="Optional Dimension #7 Asset Business Criticality context"
+                    style={{
+                      background: '#081426',
+                      color: businessCriticalityTier ? '#fcd34d' : '#94a3b8',
+                      border: '1px solid #1e3a5f',
+                      padding: '11px 10px',
+                      borderRadius: '7px',
+                      fontSize: '11.5px',
+                      fontFamily: 'monospace'
+                    }}
+                  >
+                    <option value="">Criticality: Not Assessed</option>
+                    <option value="CRITICAL">Criticality: CRITICAL (Tier 0 · 10/10)</option>
+                    <option value="HIGH">Criticality: HIGH (Tier 1 · 7.5/10)</option>
+                    <option value="MEDIUM">Criticality: MEDIUM (Tier 2 · 5.0/10)</option>
+                    <option value="LOW">Criticality: LOW (Tier 3 · 2.5/10)</option>
+                  </select>
                   {recentAssessments.length > 0 && !scanning && (
                     <select
                       aria-label="Load Persisted Assessment"
@@ -4289,6 +4442,13 @@ export default function App() {
                       >
                         Download Offline CLI Verifier (.mjs)
                       </a>
+                      <a
+                        href={`/api/evidence/bundle?scan_id=${selectedScan?.id || 1}&file=cosigner`}
+                        download="trepath-cosign-evidence.mjs"
+                        style={{ background: '#0f2942', color: '#38bdf8', border: '1px solid #0284c7', padding: '7px 12px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        Download External Co-Signer CLI (.mjs)
+                      </a>
                     </div>
                   </>
                 ) : (
@@ -4297,6 +4457,84 @@ export default function App() {
                   </p>
                 )}
               </div>
+
+              {selectedScan && Number(selectedScan.id) > 0 && (
+                <div style={{ background: '#090f1e', border: `1px solid ${(selectedScan as any)?.external_attestation ? '#10b981' : '#f59e0b'}`, borderRadius: '8px', padding: '16px', display: 'grid', gap: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <b style={{ color: '#f1f5f9', fontSize: '13px' }}>Independent External Attestation (SIGNOFF-023 · Non-Org Ed25519 Co-Signature)</b>
+                    <span style={{
+                      fontFamily: 'monospace',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      background: (selectedScan as any)?.external_attestation ? '#052e22' : '#451a03',
+                      color: (selectedScan as any)?.external_attestation ? '#6ee7b7' : '#fcd34d',
+                      border: `1px solid ${(selectedScan as any)?.external_attestation ? '#10b981' : '#d97706'}`
+                    }}>
+                      {(selectedScan as any)?.external_attestation ? 'VERIFIED (EXTERNAL_CO_SIGNED)' : 'PENDING_EXTERNAL_ATTESTATION'}
+                    </span>
+                  </div>
+
+                  {(selectedScan as any)?.external_attestation ? (
+                    <div style={{ fontFamily: 'monospace', fontSize: '11.5px', color: '#cbd5e1', background: '#051914', padding: '10px', borderRadius: '6px', border: '1px solid #065f46' }}>
+                      <div><b>Reviewer:</b> {(selectedScan as any).external_attestation.reviewer_name} ({(selectedScan as any).external_attestation.reviewer_org})</div>
+                      <div><b>Disposition:</b> {(selectedScan as any).external_attestation.disposition} | <b>Reviewed At:</b> {(selectedScan as any).external_attestation.reviewed_at}</div>
+                      <div><b>Reviewer Key FP (SHA-256):</b> {(selectedScan as any).external_attestation.reviewer_key_fingerprint_sha256}</div>
+                      <div><b>Co-Signature SHA-256:</b> {(selectedScan as any).external_attestation.cosignature_sha256}</div>
+                    </div>
+                  ) : (
+                    <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#94a3b8', background: '#060c1a', padding: '10px', borderRadius: '6px', border: '1px solid #1e293b', wordBreak: 'break-all' }}>
+                      <div style={{ marginBottom: '4px', color: '#cbd5e1' }}><b>External Auditor CLI Workflow (forbids org self-key, HTTP 403):</b></div>
+                      <code>
+                        node trepath-cosign-evidence.mjs --bundle scan-{selectedScan.id}-evidence.bundle.json --pubkey scan-{selectedScan.id}-ed25519-pub.pem --sig scan-{selectedScan.id}-manifest.sig --key &lt;auditor-priv.pem&gt; --reviewer &quot;Auditor Name&quot; --org &quot;Independent Firm&quot; --post https://trepath-2-0.vercel.app/api/evidence/attest
+                      </code>
+                    </div>
+                  )}
+
+                  {attestFeedback && (
+                    <div style={{
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      fontFamily: 'monospace',
+                      fontSize: '11.5px',
+                      background: attestFeedback.ok ? '#052e22' : '#3b0a0a',
+                      border: `1px solid ${attestFeedback.ok ? '#10b981' : '#ef4444'}`,
+                      color: attestFeedback.ok ? '#6ee7b7' : '#fecaca'
+                    }}>
+                      {attestFeedback.message}
+                    </div>
+                  )}
+
+                  <textarea
+                    aria-label="External Attestation Signed JSON"
+                    rows={3}
+                    value={externalAttestationJsonInput}
+                    onChange={e => setExternalAttestationJsonInput(e.target.value)}
+                    placeholder='Paste signed JSON from trepath-cosign-evidence.mjs (or leave blank and click Refresh if submitted via CLI)...'
+                    style={{ width: '100%', background: '#050b18', color: '#e2e8f0', border: '1px solid #243550', borderRadius: '6px', padding: '8px 10px', fontFamily: 'monospace', fontSize: '11px' }}
+                  />
+
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      disabled={attestSubmitting}
+                      onClick={handleSubmitExternalAttestation}
+                      style={{ background: '#064e3b', color: '#6ee7b7', border: '1px solid #10b981', fontWeight: 700, padding: '7px 14px', borderRadius: '6px', cursor: attestSubmitting ? 'wait' : 'pointer', fontSize: '11.5px' }}
+                    >
+                      {attestSubmitting ? 'Submitting...' : 'Verify & Submit External Co-Signature'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={attestSubmitting}
+                      onClick={() => handleRefreshExternalAttestation(selectedScan.id)}
+                      style={{ background: '#1e293b', color: '#cbd5e1', border: '1px solid #475569', fontWeight: 700, padding: '7px 14px', borderRadius: '6px', cursor: attestSubmitting ? 'wait' : 'pointer', fontSize: '11.5px' }}
+                    >
+                      Refresh Attestation Status
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {recentAssessments.length > 0 && (
                 <div style={{ background: '#090f1e', border: '1px solid #243550', borderRadius: '8px', padding: '16px' }}>
@@ -4329,5 +4567,6 @@ export default function App() {
     </div>
       }
     />
+    </Suspense>
   )
 }

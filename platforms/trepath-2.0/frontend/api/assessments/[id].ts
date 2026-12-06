@@ -1,4 +1,5 @@
 import { loadPersistentAssessmentById } from '../../src/assessmentStore.js'
+import { readPrivateText } from '../../src/blobStore.js'
 import { TREPATH_BUILD_MANIFEST } from '../../src/buildManifest.js'
 
 export async function GET(request: Request) {
@@ -19,7 +20,10 @@ export async function GET(request: Request) {
   }
 
   const scanId = Number(idRaw)
-  const assessment = await loadPersistentAssessmentById(scanId)
+  const [assessment, extRaw] = await Promise.all([
+    loadPersistentAssessmentById(scanId),
+    readPrivateText(`trepath-bundles/scan-${scanId}/external-attestation.json`).catch(() => null)
+  ])
   if (!assessment) {
     return Response.json(
       {
@@ -29,6 +33,13 @@ export async function GET(request: Request) {
       },
       { status: 404, headers: { 'Cache-Control': 'no-store' } }
     )
+  }
+  if (extRaw && !(assessment as any).external_attestation) {
+    try {
+      ;(assessment as any).external_attestation = JSON.parse(extRaw)
+    } catch {
+      /* ignore malformed stored attestation */
+    }
   }
 
   return Response.json(

@@ -5,11 +5,14 @@ import {
 } from 'lucide-react'
 import { TREPATH_BUILD_MANIFEST } from './buildManifest'
 
-// Loaded on demand only (3.5 MB offline fallback snapshot) so it never bloats the initial bundle
+// Loaded on demand only via static public asset so it never bloats Vite JS chunks
 let snapshotCache: any = null
 async function loadSnapshotWorkspace(findingId: number): Promise<any | null> {
   try {
-    if (!snapshotCache) snapshotCache = (await import('./realScanSnapshot.json')).default
+    if (!snapshotCache && typeof fetch === 'function') {
+      const resp = await fetch('/realScanSnapshot.json')
+      if (resp.ok) snapshotCache = await resp.json()
+    }
     return snapshotCache?.workspaces?.[String(findingId)] || null
   } catch {
     return null

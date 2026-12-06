@@ -18,7 +18,7 @@ import {
 } from '../src/rawTlsProbe.js'
 import { CANONICAL_SEVEN_ENGINE_REGISTRY, computeCanonicalSevenEngineCoverage, type EngineExecutionRecord } from '../src/engineRegistry.js'
 import { classifySubmittedTarget, classifyResponseAndAssessmentState } from '../src/targetClassifier.js'
-import { evaluateCanonicalRiskProfile, classifyEvidenceScoringTier } from '../src/riskEngine222.js'
+import { evaluateCanonicalRiskProfile, classifyEvidenceScoringTier, type BusinessCriticalityProfile } from '../src/riskEngine222.js'
 import { evaluateAssessmentDiagnostics, getExportBehaviorForLifecycle } from '../src/diagnosticEvents.js'
 import { saveCompletedAssessmentRecord } from '../src/assessmentStore.js'
 import { TREPATH_BUILD_MANIFEST } from '../src/buildManifest.js'
@@ -2342,6 +2342,11 @@ export async function POST(request: Request): Promise<Response> {
     const critCount = findings.filter(f => f.severity === 'critical').length
     const verifiedObservationsCount = endpoints.length + tlsHandshakeTranscripts.length
 
+    const businessCriticalityProfile: BusinessCriticalityProfile | null =
+      body?.business_criticality && body.business_criticality.tier
+        ? (body.business_criticality as BusinessCriticalityProfile)
+        : null
+
     const detRisk = evaluateCanonicalRiskProfile({
       scanId,
       verifiedObservationsCount,
@@ -2350,7 +2355,8 @@ export async function POST(request: Request): Promise<Response> {
       retrieved2xxUrlsCount: http2xxCount,
       executedRetestsCount: 0,
       assessmentMode: 'limited_non_intrusive_http_tls',
-      assetHostnames: assets.filter(a => a.reachability_state === 'ORIGIN_REACHABLE').map(a => String(a.hostname || ''))
+      assetHostnames: assets.filter(a => a.reachability_state === 'ORIGIN_REACHABLE').map(a => String(a.hostname || '')),
+      businessCriticalityProfile
     })
     const riskDimensionsBreakdown = detRisk.risk_dimensions_breakdown
 

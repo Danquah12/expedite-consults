@@ -3,7 +3,7 @@
  * Single source of truth consumed by HTML title, React UI, Serverless API,
  * Active Cloud Workers, Acceptance/Regression Suites, and PDF Report Builder (Gates VERSION-022 / VERSION-038).
  */
-function canonicalSha256HexSync(input: string): string {
+export function canonicalSha256HexSync(input: string): string {
   const K = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -51,14 +51,14 @@ function canonicalSha256HexSync(input: string): string {
 
 const EXECUTABLE_BUILD_SPEC = {
   platform_name: 'TrePath',
-  platform_version: '2.27.0',
-  release_id: 'TP227.0',
+  platform_version: '2.29.0',
+  release_id: 'TP229.0',
   release_codename: 'Unified 3-Mode SAST/DAST Operational Validation & Ground-Truth Assurance',
-  build_identifier: 'TP227.0-BUILD-20261202-DEEP-SAST-DAST-ASSURANCE',
-  risk_policy_version: 'TrePath-RiskPolicy-2.27.0',
-  report_schema_version: '2.27.0',
-  evidence_bundle_schema: 'TrePath-EvidenceBundle-v2.27.0',
-  xtrike_evidence_compatibility: 'XTRIKE-EvidenceSchema-v2.27',
+  build_identifier: 'TP229.0-BUILD-20261206-UNIFIED-SAST-DAST-ASSURANCE',
+  risk_policy_version: 'TrePath-RiskPolicy-2.29.0',
+  report_schema_version: '2.29.0',
+  evidence_bundle_schema: 'TrePath-EvidenceBundle-v2.29.0',
+  xtrike_evidence_compatibility: 'XTRIKE-EvidenceSchema-v2.29',
   exposure_severity_weights: { critical_high_exploit: 1.0, medium: 0.65, low_only: 0.35 },
   risk10_rounding_policy: 'Math.round(observed_scope_risk_100) / 10',
   xtrike_source_acquisition: 'GITHUB_TARBALL_STREAM_AT_COMMIT',
@@ -71,8 +71,8 @@ export const TREPATH_BUILD_MANIFEST = {
   platform_version: EXECUTABLE_BUILD_SPEC.platform_version,
   release_id: EXECUTABLE_BUILD_SPEC.release_id,
   release_codename: EXECUTABLE_BUILD_SPEC.release_codename,
-  release_title: 'TrePath 2.27.0 (TP227.0) - Unified 3-Mode SAST/DAST Operational Validation & Ground-Truth Assurance',
-  running_header_brand: 'TREPATH 2.27.0 (TP227.0) | UNIFIED SECURITY ASSURANCE',
+  release_title: 'TrePath 2.29.0 (TP229.0) - Unified 3-Mode SAST/DAST Operational Validation & Ground-Truth Assurance',
+  running_header_brand: 'TREPATH 2.29.0 (TP229.0) | UNIFIED SECURITY ASSURANCE',
   developer: 'Expedite Consults Ltd',
   build_identifier: EXECUTABLE_BUILD_SPEC.build_identifier,
   build_digest_sha256: canonicalSha256HexSync(JSON.stringify(EXECUTABLE_BUILD_SPEC)),

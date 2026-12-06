@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import TrePath215EnterpriseShowcase from './TrePath215EnterpriseShowcase'
+import { TREPATH_BUILD_MANIFEST } from './buildManifest'
 import {
   Activity,
   AlertTriangle,
@@ -4396,7 +4397,7 @@ ${buildNoctisPlatformLedgers()}`
                 </p>
               </div>
               <div className="border border-indigo-400/50 rounded-xl p-4 space-y-2 bg-gradient-to-b from-[#131c3d] to-[#0b1328] text-white">
-                <div className="font-bold text-indigo-300">Expedite Check + TrePath 2.27.0</div>
+                <div className="font-bold text-indigo-300">Expedite Check + TrePath {TREPATH_BUILD_MANIFEST.platform_version}</div>
                 <div className="text-xs text-slate-400">Autonomous Cyber Assurance</div>
                 <div className="text-xl font-extrabold text-white">Enterprise Assurance</div>
                 <p className="text-xs text-slate-300">

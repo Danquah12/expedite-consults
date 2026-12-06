@@ -189,8 +189,12 @@ function build(spec: Spec): SecurityCapabilityEntry {
 
 export const SECURITY_CAPABILITY_MATRIX: readonly SecurityCapabilityEntry[] = SPECS.map(build)
 
-export function getCapabilityMatrixSummary(opts?: { executedActiveEngines?: string[] }) {
+export function getCapabilityMatrixSummary(opts?: {
+  executedActiveEngines?: string[]
+  externalRepoScannersExecuted?: string[]
+}) {
   const execSet = new Set((opts?.executedActiveEngines || []).map((e) => e.toLowerCase()))
+  const extSet = new Set((opts?.externalRepoScannersExecuted || []).map((e) => e.toLowerCase()))
   const activeKeywords: Array<[RegExp, string]> = [
     [/nmap/i, 'Nmap + NSE'],
     [/nuclei|httpx/i, 'Nuclei + httpx'],
@@ -202,10 +206,22 @@ export function getCapabilityMatrixSummary(opts?: { executedActiveEngines?: stri
     .filter(([rx]) => Array.from(execSet).some((s) => rx.test(s)))
     .map(([, label]) => label)
 
+  const extKeywords: Array<[RegExp, string]> = [
+    [/semgrep/i, 'Semgrep'],
+    [/gitleaks/i, 'Gitleaks'],
+    [/checkov/i, 'Checkov'],
+    [/trivy/i, 'Trivy']
+  ]
+  const extLabelsRun = extKeywords
+    .filter(([rx]) => Array.from(extSet).some((s) => rx.test(s)))
+    .map(([, label]) => label)
+
+  const allExecutedLabels = [...activeLabelsRun, ...extLabelsRun]
+
   const categories = SECURITY_CAPABILITY_MATRIX.map((entry) => {
-    if (activeLabelsRun.length === 0) return entry
+    if (allExecutedLabels.length === 0) return entry
     const moved = entry.not_executed_by_production_scan.filter((n) =>
-      activeLabelsRun.some((lbl) => n.toLowerCase().includes(lbl.split(' ')[0].toLowerCase()))
+      allExecutedLabels.some((lbl) => n.toLowerCase().includes(lbl.split(' ')[0].toLowerCase()))
     )
     if (moved.length === 0 && entry.category !== 'Infrastructure') return entry
     const remainingNotExec = entry.not_executed_by_production_scan.filter((n) => !moved.includes(n))

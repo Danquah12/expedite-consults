@@ -233,6 +233,24 @@ export interface PerFindingRiskContribution {
   hostname: string
 }
 
+export interface BusinessCriticalityProfile {
+  tier: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
+  data_classification?: 'RESTRICTED_PII_PCI' | 'CONFIDENTIAL' | 'INTERNAL' | 'PUBLIC'
+  internet_facing?: boolean
+  owner?: string
+  justification?: string
+}
+
+export function computeBusinessCriticalityScore(profile?: BusinessCriticalityProfile | null): number | null {
+  if (!profile || !profile.tier) return null
+  const tier = String(profile.tier).toUpperCase()
+  if (tier === 'CRITICAL') return 10.0
+  if (tier === 'HIGH') return 7.5
+  if (tier === 'MEDIUM') return 5.0
+  if (tier === 'LOW') return 2.5
+  return null
+}
+
 export interface CanonicalRiskDimension {
   dimension: string
   state: string
@@ -451,6 +469,7 @@ function evaluateTechnicalDimensionsForFindingSet(params: {
   confirmedKevCount: number
   cveIntelEvaluated: boolean
   knownHostSet?: Set<string>
+  businessCriticalityScore?: number | null
 }) {
   const contributions = params.findings.map(f => classifyFindingRiskWeight(f, params.isActiveMode))
   const rawHardeningSum = Number(contributions.reduce((acc, c) => acc + c.weight_points, 0).toFixed(2))
@@ -516,6 +535,14 @@ function evaluateTechnicalDimensionsForFindingSet(params: {
       RISK_POLICY_222.attack_paths_dimension_max
   }
 
+  const bcScore = typeof params.businessCriticalityScore === 'number' && Number.isFinite(params.businessCriticalityScore)
+    ? params.businessCriticalityScore
+    : null
+  if (bcScore !== null) {
+    executedSum = round2(executedSum + bcScore)
+    executedMax = round2(executedMax + RISK_POLICY_222.business_criticality_dimension_max)
+  }
+
   const risk100 = executedMax > 0 ? round1((executedSum / executedMax) * 100) : 0
   const risk10 = Math.round(risk100) / 10
 
@@ -530,6 +557,7 @@ function evaluateTechnicalDimensionsForFindingSet(params: {
     impactScore,
     threatIntelScore,
     attackPathsScore,
+    businessCriticalityScore: bcScore,
     executedSum,
     executedMax,
     risk100,
@@ -551,12 +579,14 @@ export function computeDeterministicObservedRisk(params: {
   confirmedCveCount?: number
   confirmedKevCount?: number
   cveIntelEvaluated?: boolean
+  businessCriticalityProfile?: BusinessCriticalityProfile | null
 }) {
   const origins = Math.max(0, Number(params.reachableOriginsCount) || 0)
   const isActiveMode = isActiveAssessmentMode(params.assessmentMode, params.activeEnginesExecutedCount)
   const confirmedCveCount = Math.max(0, Number(params.confirmedCveCount) || 0)
   const confirmedKevCount = Math.max(0, Number(params.confirmedKevCount) || 0)
   const cveIntelEvaluated = Boolean(params.cveIntelEvaluated)
+  const bcScore = computeBusinessCriticalityScore(params.businessCriticalityProfile)
   const knownHostSet = new Set((params.assetHostnames || []).map(h => String(h || '').trim()).filter(Boolean))
 
   const t0 = evaluateTechnicalDimensionsForFindingSet({
@@ -567,7 +597,8 @@ export function computeDeterministicObservedRisk(params: {
     confirmedCveCount,
     confirmedKevCount,
     cveIntelEvaluated,
-    knownHostSet
+    knownHostSet,
+    businessCriticalityScore: bcScore
   })
 
   const {
@@ -581,6 +612,7 @@ export function computeDeterministicObservedRisk(params: {
     impactScore,
     threatIntelScore,
     attackPathsScore,
+    businessCriticalityScore,
     executedSum,
     executedMax,
     risk100,
@@ -620,7 +652,8 @@ export function computeDeterministicObservedRisk(params: {
       confirmedCveCount,
       confirmedKevCount,
       cveIntelEvaluated,
-      knownHostSet
+      knownHostSet,
+      businessCriticalityScore: bcScore
     })
     t1Risk100 = t1Eval.risk100
     t1Risk10 = t1Eval.risk10
@@ -694,10 +727,13 @@ export function computeDeterministicObservedRisk(params: {
         },
         {
           dimension: 'Asset Business Criticality (Context)',
-          state: 'NOT_ASSESSED',
-          score: null,
+          state: bcScore !== null ? 'CONTEXT_ASSESSED' : 'NOT_ASSESSED',
+          score: bcScore,
           max_score: 10.0,
-          rationale: 'NOT_ASSESSED — Context kept strictly separate from technical risk.'
+          rationale:
+            bcScore !== null && params.businessCriticalityProfile
+              ? `Assessed Tier=${params.businessCriticalityProfile.tier} (${bcScore}/10.0${params.businessCriticalityProfile.data_classification ? `, data=${params.businessCriticalityProfile.data_classification}` : ''}).`
+              : 'NOT_ASSESSED — Context kept strictly separate from technical risk.'
         }
       ]
     }
@@ -759,6 +795,7 @@ export function computeDeterministicObservedRisk(params: {
     impact_score: impactScore,
     threat_intel_score: threatIntelScore,
     attack_paths_score: attackPathsScore,
+    business_criticality_score: businessCriticalityScore,
     executed_observed_sum: executedSum,
     executed_max_sum: executedMax,
     observed_scope_risk_100: risk100,
@@ -800,14 +837,21 @@ export function computeDeterministicObservedRisk(params: {
       },
       assessment_coverage: {
         assessment_mode: params.assessmentMode || 'limited_non_intrusive_http_tls',
-        executed_dimensions_count: isActiveMode ? (threatIntelScore !== null ? 6 : 5) : 2,
-        untested_dimensions_count: isActiveMode ? (threatIntelScore !== null ? 1 : 2) : 5
+        executed_dimensions_count: (isActiveMode ? (threatIntelScore !== null ? 6 : 5) : 2) + (businessCriticalityScore !== null ? 1 : 0),
+        untested_dimensions_count: (isActiveMode ? (threatIntelScore !== null ? 1 : 2) : 5) - (businessCriticalityScore !== null ? 1 : 0)
       },
-      business_adjusted_risk: {
-        status: 'NOT_ASSESSED',
-        score: null,
-        note: 'No business criticality weighting provided; kept strictly separate from technical risk.'
-      }
+      business_adjusted_risk:
+        businessCriticalityScore !== null && params.businessCriticalityProfile
+          ? {
+              status: 'ASSESSED_FROM_ASSET_PROFILE',
+              score: businessCriticalityScore,
+              note: `Asset criticality tier=${params.businessCriticalityProfile.tier} (${businessCriticalityScore}/10.0)${params.businessCriticalityProfile.data_classification ? `; classification=${params.businessCriticalityProfile.data_classification}` : ''}${params.businessCriticalityProfile.owner ? `; owner=${params.businessCriticalityProfile.owner}` : ''}.`
+            }
+          : {
+              status: 'NOT_ASSESSED',
+              score: null,
+              note: 'No business criticality weighting provided; kept strictly separate from technical risk.'
+            }
     } as MultiLevelRiskMetrics,
     formula_disclosure: {
       hardening: `${RISK_POLICY_222.hardening_formula} => min(20.0, (${rawHardeningSum} / (${Math.max(1, origins)} * ${PER_ASSET_HARDENING_BASELINE})) * 20.0) = ${hardeningScore}/20.0`,
@@ -887,6 +931,7 @@ export function evaluateCanonicalRiskProfile(params: {
   confirmedCveCount?: number
   confirmedKevCount?: number
   cveIntelEvaluated?: boolean
+  businessCriticalityProfile?: BusinessCriticalityProfile | null
 }): CanonicalRiskEvaluationResult {
   // Guard 1: Reject missing or default scan_id <= 0 (AT-002 / AT-009 / AT-010 / AT-011)
   if (!Number.isFinite(params.scanId) || params.scanId <= 0) {
@@ -957,7 +1002,8 @@ export function evaluateCanonicalRiskProfile(params: {
     assetHostnames: params.assetHostnames,
     confirmedCveCount,
     confirmedKevCount,
-    cveIntelEvaluated
+    cveIntelEvaluated,
+    businessCriticalityProfile: params.businessCriticalityProfile ?? null
   })
 
   const medCount = params.findings.filter(f => String(f.severity || '').toLowerCase() === 'medium').length
@@ -1040,10 +1086,13 @@ export function evaluateCanonicalRiskProfile(params: {
     },
     {
       dimension: 'Asset Business Criticality (Context)',
-      state: 'NOT_ASSESSED',
-      score: null,
+      state: detRisk.business_criticality_score !== null ? 'CONTEXT_ASSESSED' : 'NOT_ASSESSED',
+      score: detRisk.business_criticality_score,
       max_score: 10.0,
-      rationale: 'NOT_ASSESSED — No documented business criticality assessment provided (kept strictly separate from technical risk).'
+      rationale:
+        detRisk.business_criticality_score !== null && params.businessCriticalityProfile
+          ? `CONTEXT_ASSESSED — Tier=${params.businessCriticalityProfile.tier} (${detRisk.business_criticality_score}/10.0${params.businessCriticalityProfile.data_classification ? `, data=${params.businessCriticalityProfile.data_classification}` : ''}${params.businessCriticalityProfile.internet_facing !== undefined ? `, internet_facing=${params.businessCriticalityProfile.internet_facing}` : ''}).`
+          : 'NOT_ASSESSED — No documented business criticality assessment provided (kept strictly separate from technical risk).'
     }
   ]
 

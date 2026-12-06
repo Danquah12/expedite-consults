@@ -958,6 +958,8 @@ interface TarballAcquisitionResult {
   /** Candidates the semantic layer suppressed (false-positive suppression evidence); capped sample + exact count. */
   semanticSuppressionCount: number
   semanticSuppressions: Array<{ rule_id: string; file_path: string; line_number: number; reason: string; evidence_line: string }>
+  /** Optional bounded subset of analyzed files + lockfiles for isolated Firecracker external scanners (not persisted in Blob JSON). */
+  stagedFiles?: Array<{ relPath: string; content: Buffer }>
 }
 
 function parseNullString(b: Buffer, start: number, end: number): string {
@@ -989,6 +991,8 @@ export async function acquireRepoSourceFromTarGz(
     resumable?: boolean
     /** Python/lock files retained from earlier slices (cross-file + supply-chain analyses need the whole project) */
     preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }>; go?: Array<{ path: string; content: string }>; cs?: Array<{ path: string; content: string }>; rs?: Array<{ path: string; content: string }>; cpp?: Array<{ path: string; content: string }> }
+    /** Optional bounded source collection for isolated Firecracker multi-engine repo scanning. */
+    collectSourceFiles?: { maxFilesPerRepo: number; maxBytesPerFile: number; maxRepoBytes?: number }
   } = {}
 ): Promise<TarballAcquisitionResult> {
   const archiveUrl = `https://codeload.github.com/${owner}/${repo}/tar.gz/${encodeURIComponent(ref)}`
@@ -1044,7 +1048,8 @@ export async function acquireRepoSourceFromTarGz(
     filesManifest: [],
     findings: [],
     semanticSuppressionCount: 0,
-    semanticSuppressions: []
+    semanticSuppressions: [],
+    ...(opts.collectSourceFiles ? { stagedFiles: [] } : {})
   })
 
   const ctrl = new AbortController()
@@ -1061,6 +1066,19 @@ export async function acquireRepoSourceFromTarGz(
 
     const result = emptyResult(200)
     const seenPaths = new Set<string>()
+    const collectOpts = opts.collectSourceFiles
+    const stagedFiles: Array<{ relPath: string; content: Buffer }> = []
+    let stagedBytes = 0
+    const tryStageFile = (rp: string, buf: Buffer) => {
+      if (!collectOpts) return
+      if (!rp || rp.includes('..') || rp.includes('\0') || rp.startsWith('/')) return
+      if (stagedFiles.length >= collectOpts.maxFilesPerRepo) return
+      if (buf.length === 0 || buf.length > collectOpts.maxBytesPerFile) return
+      const repoCap = collectOpts.maxRepoBytes ?? collectOpts.maxFilesPerRepo * collectOpts.maxBytesPerFile
+      if (stagedBytes + buf.length > repoCap) return
+      stagedFiles.push({ relPath: rp, content: Buffer.from(buf) })
+      stagedBytes += buf.length
+    }
     const pyProject: PythonProjectFile[] = [...(opts.preloaded?.py || [])]
     const lockTexts: Array<{ path: string; content: string }> = [...(opts.preloaded?.locks || [])]
     let pyProjectBytes = 0
@@ -1154,6 +1172,7 @@ export async function acquireRepoSourceFromTarGz(
         // TP228-P1-07: lockfiles feed the supply-chain engine (resolved/transitive versions, SBOM) regardless of the per-file size cap
         if (isLockfilePath(relPath) && size <= 12 * 1024 * 1024 && lockTexts.length < 60) {
           if (!lockTexts.some((x) => x.path === relPath)) lockTexts.push({ path: relPath, content: payload.toString('utf8') })
+          tryStageFile(relPath, payload)
           if (!/(^|\/)requirements[\w.-]*\.txt$/i.test(relPath)) {
             const bdl = (result.excludedReasonsCounts.by_disposition ??= {})
             bdl['LOCKFILE_SUPPLY_CHAIN'] = (bdl['LOCKFILE_SUPPLY_CHAIN'] ?? 0) + 1
@@ -1213,6 +1232,7 @@ export async function acquireRepoSourceFromTarGz(
         }
 
         seenPaths.add(relPath)
+        tryStageFile(relPath, payload)
         const fileSha = sha256(payload)
         const text = payload.toString('utf8')
         if (text.length > 90000) {
@@ -1664,6 +1684,7 @@ export async function acquireRepoSourceFromTarGz(
     result.telemetry.files_failed = result.filesFailed.length
     result.telemetry.compressed_bytes_read = result.compressedBytesRead
     result.telemetry.peak_rss_mb = Math.round(Math.max(peakRss, process.memoryUsage().rss) / 1048576)
+    if (collectOpts) result.stagedFiles = stagedFiles
     return result
   } catch {
     clearTimeout(timer)
@@ -1716,6 +1737,8 @@ export async function executeXtrikeRepoRouting(
     maxAnalyzed?: number
     /** stop (resumably) after this many eligible files; used for incremental slices and tests */
     eligibleBudget?: number
+    /** Optional source collection for isolated Firecracker external scanners (kept out of persisted records). */
+    collectSourceFiles?: { maxFilesPerRepo: number; maxBytesPerFile: number; maxTotalBytes: number }
   } = {}
 ) {
   const executeSastSca = options.executeSastSca !== false
@@ -1744,6 +1767,8 @@ export async function executeXtrikeRepoRouting(
 
   const cappedUrls = rawUrls.slice(0, maxTargets)
   let activeAnalyzeCount = 0
+  const stagedSourceFiles: Array<{ repo_slug: string; repo_url: string; commit_sha: string; rel_path: string; content: Buffer }> = []
+  let totalStagedBytes = 0
 
   const processRepoTarget = async (rawUrl: string): Promise<any> => {
     const cls = classifySubmittedTarget(rawUrl)
@@ -1891,8 +1916,35 @@ export async function executeXtrikeRepoRouting(
           commitSha: commitSha || refForFetch,
           xtrikeJobId
         },
-        { ...tarOpts, resumable: scanMode !== 'rapid', eligibleBudget: options.eligibleBudget }
+        {
+          ...tarOpts,
+          resumable: scanMode !== 'rapid',
+          eligibleBudget: options.eligibleBudget,
+          ...(options.collectSourceFiles
+            ? {
+                collectSourceFiles: {
+                  maxFilesPerRepo: options.collectSourceFiles.maxFilesPerRepo,
+                  maxBytesPerFile: options.collectSourceFiles.maxBytesPerFile,
+                  maxRepoBytes: Math.max(0, options.collectSourceFiles.maxTotalBytes - totalStagedBytes)
+                }
+              }
+            : {})
+        }
       )
+      if (tarRes.stagedFiles && tarRes.stagedFiles.length > 0 && options.collectSourceFiles) {
+        const slug = `${owner}__${repo}`.replace(/[^a-zA-Z0-9._-]/g, '_')
+        for (const sf of tarRes.stagedFiles) {
+          if (totalStagedBytes + sf.content.length > options.collectSourceFiles.maxTotalBytes) break
+          stagedSourceFiles.push({
+            repo_slug: slug,
+            repo_url: rawUrl,
+            commit_sha: commitSha || refForFetch,
+            rel_path: sf.relPath,
+            content: sf.content
+          })
+          totalStagedBytes += sf.content.length
+        }
+      }
       if (tarRes.checkpoint) {
         checkpointBlob = `trepath-xtrike/checkpoints/${xtrikeJobId}.json`
         await writePrivateJson(checkpointBlob, {
@@ -2248,7 +2300,8 @@ export async function executeXtrikeRepoRouting(
       files_discovered_count: totalFilesWalked,
       files_analyzed_count: totalFilesAnalyzed
     },
-    workflow_lifecycle
+    workflow_lifecycle,
+    ...(options.collectSourceFiles ? { staged_source_files: stagedSourceFiles } : {})
   }
 }
 

@@ -1992,6 +1992,13 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   const executedActiveEngineNames = activeLedger
     .filter((s) => isEngineRecordVerifiedExecuted(s))
     .map((s) => String(s.sensor_engine || ''))
+  const executedExternalRepoScanners = Array.from(
+    new Set(
+      xtrikeRoutedReposOnly.flatMap((xr: any) =>
+        Array.isArray(xr?.external_sandbox_sast?.tools_executed) ? xr.external_sandbox_sast.tools_executed.map(String) : []
+      )
+    )
+  )
   const assuranceComponents: AssuranceComponent[] = computeAssuranceComponents({
     isLimitedPassive,
     reportConsistencyFailed: gateSummary.failed,
@@ -1999,7 +2006,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     staticFindingsTotal: canonicalSummary.total,
     inventory: canonicalSummary,
     evidenceIntegrityOk: allXtrikeFindingsComplete && !anyXtrikeContradiction,
-    externalBenchmark: getCapabilityMatrixSummary({ executedActiveEngines: executedActiveEngineNames }).external_benchmark,
+    externalBenchmark: getCapabilityMatrixSummary({
+      executedActiveEngines: executedActiveEngineNames,
+      externalRepoScannersExecuted: executedExternalRepoScanners
+    }).external_benchmark,
     activeEnginesExecuted: executedActiveEngineNames.length,
     activeEnginesRegistered: activeLedger.length,
     hasValidExternalAttestation,
@@ -2481,6 +2491,40 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
     })
   }
 
+  const maturityRows = effectiveSensorLedger.filter((s: any) => s?.maturity?.stages)
+  if (maturityRows.length > 0) {
+    elements.push({ type: 'H2', text: '2.3A 7-Stage Scanner Execution Maturity Matrix (Independent Exit-Code vs Verification Proof)' })
+    elements.push({
+      type: 'TABLE',
+      headers: ['Scanner Engine', 'S1 Inst', 'S2 Start', 'S3 Target', 'S4 Tests', 'S5 Parse', 'S6 Ctrls', 'S7 Indep.', 'Stage'],
+      colWidths: [148, 42, 42, 44, 44, 44, 46, 70, 60],
+      rows: maturityRows.map((s: any) => {
+        const st = s.maturity.stages
+        const s7 = hasValidExternalAttestation ? 'PASS' : st.stage_7_independently_verified || 'PENDING'
+        const doneCount = [
+          st.stage_1_installed,
+          st.stage_2_started,
+          st.stage_3_target_acquired,
+          st.stage_4_tests_executed,
+          st.stage_5_results_parsed,
+          st.stage_6_controls_validated,
+          s7
+        ].filter((v) => v === 'PASS').length
+        return [
+          String(s.sensor_engine || 'Unknown'),
+          String(st.stage_1_installed || 'N/A'),
+          String(st.stage_2_started || 'N/A'),
+          String(st.stage_3_target_acquired || 'N/A'),
+          `${st.stage_4_tests_executed || 'N/A'}(${Number(s.maturity.tests_executed_count || 0)})`,
+          String(st.stage_5_results_parsed || 'N/A'),
+          `${st.stage_6_controls_validated || 'N/A'}(${Number(s.maturity.positive_controls_count || 0)}/${Number(s.maturity.negative_controls_count || 0)})`,
+          String(s7),
+          `${doneCount}/7`
+        ]
+      })
+    })
+  }
+
   // SECTION 2.3B: RUNTIME MICROVM ISOLATION & EGRESS-DENIAL VERIFICATION (TP227-A17)
   if (runtimeIsolationVerification) {
     const riv = runtimeIsolationVerification
@@ -2889,11 +2933,36 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
         })
       }
     }
+
+    const extRepoSummaries = xtrikeRoutedReposOnly.filter((xr: any) => xr?.external_sandbox_sast)
+    if (extRepoSummaries.length > 0) {
+      elements.push({ type: 'H2', text: '2.7D Firecracker Multi-Engine Repo Corroboration (Semgrep / Gitleaks / Checkov / Trivy)' })
+      elements.push({
+        type: 'TABLE',
+        headers: ['Repository', 'Staged', 'Semgrep', 'Gitleaks', 'Checkov', 'Trivy', 'Total'],
+        colWidths: [190, 50, 60, 60, 60, 60, 60],
+        rows: extRepoSummaries.map((xr: any) => {
+          const es = xr.external_sandbox_sast
+          return [
+            String(xr.original_url || es.repo_slug || ''),
+            String(es.files_staged ?? 0),
+            String(es.semgrep_findings ?? 0),
+            String(es.gitleaks_findings ?? 0),
+            String(es.checkov_findings ?? 0),
+            String(es.trivy_findings ?? 0),
+            String(es.total_findings ?? 0)
+          ]
+        })
+      })
+    }
   }
 
   // SECTION 2.8: VERSIONED 13-CATEGORY DETECTION CAPABILITY MATRIX
   {
-    const capSummary = getCapabilityMatrixSummary({ executedActiveEngines: executedActiveEngineNames })
+    const capSummary = getCapabilityMatrixSummary({
+      executedActiveEngines: executedActiveEngineNames,
+      externalRepoScannersExecuted: executedExternalRepoScanners
+    })
     elements.push({
       type: 'H2',
       text: `2.8 Versioned Security Detection Capability Matrix (${capSummary.version} — ${capSummary.supported_count} Supported, ${capSummary.partially_supported_count} Partial, ${capSummary.benchmark_verified_count}/${capSummary.total_categories} Benchmark-Verified)`
@@ -2918,7 +2987,10 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
 
   // SECTION 2.9: SEMANTIC INTEGRITY GATES (XTRIKE detection quality — separate from the 40 report-consistency gates)
   {
-    const capSummaryNow = getCapabilityMatrixSummary({ executedActiveEngines: executedActiveEngineNames })
+    const capSummaryNow = getCapabilityMatrixSummary({
+      executedActiveEngines: executedActiveEngineNames,
+      externalRepoScannersExecuted: executedExternalRepoScanners
+    })
     const gt = capSummaryNow.ground_truth
     const extBench = capSummaryNow.external_benchmark
     const classCounts: Record<string, number> = {}
@@ -3578,7 +3650,7 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
   elements.push({
     type: 'TABLE',
     headers: ['Gate ID', 'Gate Group', 'Validation Domain', 'Real Automated Evaluation Outcome', 'Status'],
-    colWidths: [62, 82, 106, 224, 66],
+    colWidths: [62, 82, 106, 216, 74],
     rows: gates.map(g => [g.gate_id, g.gate_group ? GATE_GROUP_LABELS[g.gate_group] : 'UNGROUPED', g.domain, g.detail, g.status])
   })
 
