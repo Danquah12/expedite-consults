@@ -184,6 +184,7 @@ async function main() {
     assert.ok(pdfDefaultText.includes('2.9B Independent Third-Party SAST Benchmark'), 'Expected Section 2.9B in PDF')
     assert.ok(pdfDefaultText.includes('2.9B-Java'), 'Expected the Java benchmark paragraph in PDF')
     assert.ok(pdfDefaultText.includes('2.9B-JSP'), 'Expected the WAVSEP JSP benchmark paragraph in PDF')
+    assert.ok(pdfDefaultText.includes('2.9B-MultiLang'), 'Expected the Multi-Language evaluation paragraph in PDF')
 
     // TP228: Section 2.7C execution telemetry renders from a job record and keeps the text-violation gate clean
     const telRecord = {
@@ -195,6 +196,8 @@ async function main() {
         cross_file_analysis: { participants: 3, findings_count: 1 },
         cross_file_js_ts: { participants: 2, findings_count: 1 },
         cross_file_php: { participants: 2, findings_count: 1 },
+        cross_file_go: { participants: 2, findings_count: 1 },
+        cross_file_csharp: { participants: 2, findings_count: 1 },
         supply_chain: { components_count: 10, advisories_count: 2, osv: { ok: true } },
         java_project_analysis: { java_files: 5, files_reanalyzed: 2, property_keys: 4 },
         execution_telemetry: { acquisition_total_ms: 3298, analysis_ms: 32, bytes_analyzed: 53177, bytes_walked_uncompressed: 14858356, peak_rss_mb: 306 },
@@ -207,6 +210,7 @@ async function main() {
     assert.equal(telReport.gateReport.total_gates, 40)
     const telText = await telReport.blob.text()
     assert.ok(telText.includes('2.7C Execution Telemetry'), 'Expected Section 2.7C in PDF')
+    assert.ok(telText.includes('go 2/1') && telText.includes('cs 2/1'), 'Expected Go and C# cross-file telemetry in Section 2.7C')
 
     // Valid external attestation + isolation verification
     const extKeys = crypto.generateKeyPairSync('ed25519')

@@ -51,6 +51,12 @@
     "api/xtrike/repo-route.ts": {
       "maxDuration": 300
     },
+    "api/xtrike/resume.ts": {
+      "maxDuration": 300
+    },
+    "api/xtrike/drain.ts": {
+      "maxDuration": 300
+    },
     "api/xtrike/sandbox-active.ts": {
       "maxDuration": 300
     },

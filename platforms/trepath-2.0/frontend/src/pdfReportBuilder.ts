@@ -2666,12 +2666,16 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           const cf = acq.cross_file_analysis || {}
           const cfJs = acq.cross_file_js_ts
           const cfPhp = acq.cross_file_php
+          const cfGo = acq.cross_file_go
+          const cfCs = acq.cross_file_csharp
           const sc = acq.supply_chain
           const jp = acq.java_project_analysis
           const osvLabel = sc ? (sc.osv ? (sc.osv.ok ? 'osv=ok' : 'osv=FAILED') : 'osv=off') : ''
           const xfileParts = [`py ${cf.participants ?? 0}/${cf.findings_count ?? 0}`]
           if (cfJs && (cfJs.participants > 0 || cfJs.findings_count > 0)) xfileParts.push(`js ${cfJs.participants}/${cfJs.findings_count}`)
           if (cfPhp && (cfPhp.participants > 0 || cfPhp.findings_count > 0)) xfileParts.push(`php ${cfPhp.participants}/${cfPhp.findings_count}`)
+          if (cfGo && (cfGo.participants > 0 || cfGo.findings_count > 0)) xfileParts.push(`go ${cfGo.participants}/${cfGo.findings_count}`)
+          if (cfCs && (cfCs.participants > 0 || cfCs.findings_count > 0)) xfileParts.push(`cs ${cfCs.participants}/${cfCs.findings_count}`)
           return [
             String(xr.original_url || ''),
             `${acq.scan_mode || 'rapid'} | ${acq.stop_reason || 'N/A'} | ${xr.sast_sca_execution_state || xr.lifecycle_status || 'N/A'}`,
@@ -2916,7 +2920,19 @@ export function generateVerifiedClientPdfReport(params: ClientPdfBuildParams): {
           : 'not evaluated'
         elements.push({
           type: 'BODY',
-          text: `2.9B-JSP Independent WAVSEP JSP benchmark (${jspBench.benchmark.repo} @ ${String(jspBench.benchmark.commit_sha).slice(0, 12)}, ${jspBench.benchmark.cases_evaluated} Case*.jsp pages across LFI, SQLi, RXSS & Open Redirect; helper/index & RFI/DOM-XSS/Obsolete/client-JS excluded transparently): development split TP/TN/FP/FN = ${jspBench.development.tp}/${jspBench.development.tn}/${jspBench.development.fp}/${jspBench.development.fn} (recall ${jspBench.development.recall}, precision ${jspBench.development.precision}, specificity ${jspBench.development.specificity}); held-out split = ${jspBench.held_out.tp}/${jspBench.held_out.tn}/${jspBench.held_out.fp}/${jspBench.held_out.fn} (recall ${jspBench.held_out.recall}, precision ${jspBench.held_out.precision}, specificity ${jspBench.held_out.specificity}). Partial attribute/CRLF encoders and whitelist boolean flags remain flagged (honest specificity trade-off; held-out unseen). Real-world Java reference check (unlabelled per line, not precision/recall ground truth): ${rwSummary}.`
+          text: `2.9B-JSP Independent WAVSEP JSP benchmark (${jspBench.benchmark.repo} @ ${String(jspBench.benchmark.commit_sha).slice(0, 12)}, ${jspBench.benchmark.cases_evaluated} Case*.jsp pages across LFI, SQLi, RXSS & Open Redirect; helper/index & RFI/DOM-XSS/Obsolete/client-JS excluded transparently): development split TP/TN/FP/FN = ${jspBench.development.tp}/${jspBench.development.tn}/${jspBench.development.fp}/${jspBench.development.fn} (recall ${jspBench.development.recall}, precision ${jspBench.development.precision}, specificity ${jspBench.development.specificity}); held-out split = ${jspBench.held_out.tp}/${jspBench.held_out.tn}/${jspBench.held_out.fp}/${jspBench.held_out.fn} (recall ${jspBench.held_out.recall}, precision ${jspBench.held_out.precision}, specificity ${jspBench.held_out.specificity}). Boolean-flag allowlist guard dominance suppresses guarded whitelist cases while partial attribute/CRLF encoders remain flagged (honest specificity trade-off; held-out unseen). Real-world Java reference check (unlabelled per line, not precision/recall ground truth): ${rwSummary}.`
+        })
+      }
+      const mlEval: any = (capSummaryNow as any).multi_language_evaluation
+      if (mlEval && Array.isArray(mlEval.repositories) && mlEval.repositories.length > 0) {
+        const mlRows = mlEval.repositories.map((r: any) => {
+          const xf = r.cross_file?.[r.primary_language]
+          const xfLabel = xf && xf.participants > 0 ? `, xfile ${xf.participants}p/${xf.xfile_findings}f` : ''
+          return `${r.repo} (${r.primary_language}, ${r.role}): ${r.eligible_files_analyzed} eligible, ${r.total_findings} findings${xfLabel}`
+        }).join('; ')
+        elements.push({
+          type: 'BODY',
+          text: `2.9B-MultiLang Multi-Language Real-World Evaluation (JS/TS, PHP, Go, C#; commit-pinned GitHub tarballs, unlabelled per line so NOT a precision/recall benchmark): ${mlRows}. Expected-clean reference libraries (${mlEval.repositories.filter((r: any) => r.role === 'EXPECTED_CLEAN_REFERENCE').map((r: any) => `${r.repo}=${r.total_findings}`).join(', ')}) test false-alarm discipline on idiomatic production code.`
         })
       }
     }

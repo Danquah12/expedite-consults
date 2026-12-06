@@ -21,6 +21,8 @@ import {
   versionInRanges
 } from './staticSemantics.js'
 import { analyzeDataflow, analyzeJsTsProject, analyzePhpProject } from './dataflowEngine.js'
+import { analyzeGoProject } from './goDataflow.js'
+import { analyzeCSharpProject } from './csharpDataflow.js'
 import { type JavaProjectIndex, buildJavaProjectIndex } from './javaDataflow.js'
 import { analyzePythonProject, type PythonProjectFile } from './pythonDataflow.js'
 import { misuseFindings } from './misuseRules.js'
@@ -903,12 +905,14 @@ interface TarballAcquisitionResult {
   crossFile?: { python_files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   crossFileJsTs?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   crossFilePhp?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
+  crossFileGo?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
+  crossFileCSharp?: { files_considered: number; participants: number; rounds: number; exported_functions: number; skipped_reason: string | null; findings_count: number; findings_dropped_by_cap: number }
   /** why acquisition stopped: COMPLETE | FILE_BUDGET | TIME_OR_BYTE_BUDGET | SLICE_BUDGET */
   stopReason: 'COMPLETE' | 'FILE_BUDGET' | 'TIME_OR_BYTE_BUDGET' | 'SLICE_BUDGET'
   /** number of eligible files already processed (resume point) when the walk stopped early in a resumable mode */
   nextCursor: number | null
   /** state needed to resume (and to run whole-project analyses once every slice has completed) */
-  checkpoint?: { cursor: number; py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }> }
+  checkpoint?: { cursor: number; py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }>; go?: Array<{ path: string; content: string }>; cs?: Array<{ path: string; content: string }> }
   /** findings recomputed for files analyzed in EARLIER slices once cross-file Java context became available */
   crossSliceUpdates?: Array<{ path: string; findings: SastScaFinding[] }>
   telemetry: {
@@ -963,7 +967,7 @@ export async function acquireRepoSourceFromTarGz(
     /** non-rapid modes can be resumed: whole-project analyses are deferred until the final slice */
     resumable?: boolean
     /** Python/lock files retained from earlier slices (cross-file + supply-chain analyses need the whole project) */
-    preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }> }
+    preloaded?: { py: PythonProjectFile[]; locks: Array<{ path: string; content: string }>; java?: Array<{ path: string; content: string }>; props?: Array<{ path: string; content: string }>; jsp?: Array<{ path: string; content: string }>; js?: Array<{ path: string; content: string }>; php?: Array<{ path: string; content: string }>; go?: Array<{ path: string; content: string }>; cs?: Array<{ path: string; content: string }> }
   } = {}
 ): Promise<TarballAcquisitionResult> {
   const archiveUrl = `https://codeload.github.com/${owner}/${repo}/tar.gz/${encodeURIComponent(ref)}`
@@ -1048,6 +1052,10 @@ export async function acquireRepoSourceFromTarGz(
     let jsBytes = jsFiles.reduce((a, f) => a + f.content.length, 0)
     const phpFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.php || [])]
     let phpBytes = phpFiles.reduce((a, f) => a + f.content.length, 0)
+    const goFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.go || [])]
+    let goBytes = goFiles.reduce((a, f) => a + f.content.length, 0)
+    const csFiles: Array<{ path: string; content: string }> = [...(opts.preloaded?.cs || [])]
+    let csBytes = csFiles.reduce((a, f) => a + f.content.length, 0)
     const tStart = Date.now()
     let analysisMs = 0
     let bytesWalked = 0
@@ -1206,6 +1214,14 @@ export async function acquireRepoSourceFromTarGz(
           phpFiles.push({ path: relPath, content: text })
           phpBytes += size
         }
+        if (((/\.go$/i.test(relPath) && !/_test\.go$/i.test(relPath)) || /(?:^|\/)go\.mod$/i.test(relPath)) && goFiles.length < 1500 && goBytes < 24 * 1024 * 1024) {
+          goFiles.push({ path: relPath, content: text })
+          goBytes += size
+        }
+        if (/\.cs$/i.test(relPath) && csFiles.length < 1500 && csBytes < 24 * 1024 * 1024) {
+          csFiles.push({ path: relPath, content: text })
+          csBytes += size
+        }
         let fFindings: SastScaFinding[] = []
         const tAnalysis0 = Date.now()
         try {
@@ -1303,7 +1319,7 @@ export async function acquireRepoSourceFromTarGz(
     if (result.stopReason === 'TIME_OR_BYTE_BUDGET') result.nextCursor = lastProcessedOrdinal
     const deferAnalyses = result.stopReason === 'SLICE_BUDGET' || (result.stopReason === 'TIME_OR_BYTE_BUDGET' && Boolean(opts.resumable))
     if (opts.resumable && result.nextCursor !== null) {
-      result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts, java: javaFiles, props: propTexts, jsp: jspFiles, js: jsFiles, php: phpFiles }
+      result.checkpoint = { cursor: result.nextCursor, py: pyProject, locks: lockTexts, java: javaFiles, props: propTexts, jsp: jspFiles, js: jsFiles, php: phpFiles, go: goFiles, cs: csFiles }
     }
     // TP228: Java/JSP project pass — resolve calls into helper classes of OTHER files, getProperty() values from
     // .properties files, and static `<%@ include file="..." %>` directives across JSP pages (when not deferred).
@@ -1489,6 +1505,16 @@ export async function acquireRepoSourceFromTarGz(
       phpFiles,
       analyzePhpProject,
       'Whole-project PHP dataflow: attacker input crosses an include/require boundary through function summaries into this sink.'
+    )
+    result.crossFileGo = runLangCrossFile(
+      goFiles,
+      analyzeGoProject,
+      'Whole-project Go dataflow: attacker input crosses a package/import boundary through function summaries into this sink.'
+    )
+    result.crossFileCSharp = runLangCrossFile(
+      csFiles,
+      analyzeCSharpProject,
+      'Whole-project C# dataflow: attacker input crosses a class/service boundary through method summaries into this sink.'
     )
     const tAfterXf = Date.now()
     result.telemetry.cross_file_ms = tAfterXf - tXf0
@@ -1821,7 +1847,9 @@ export async function executeXtrikeRepoRouting(
           props: tarRes.checkpoint.props,
           jsp: tarRes.checkpoint.jsp,
           js: tarRes.checkpoint.js,
-          php: tarRes.checkpoint.php
+          php: tarRes.checkpoint.php,
+          go: tarRes.checkpoint.go,
+          cs: tarRes.checkpoint.cs
         }).catch(() => { checkpointBlob = null })
       }
 
@@ -1975,6 +2003,8 @@ export async function executeXtrikeRepoRouting(
         cross_file_analysis: tarRes?.crossFile ?? { skipped_reason: 'NOT_RUN' },
         cross_file_js_ts: tarRes?.crossFileJsTs ?? null,
         cross_file_php: tarRes?.crossFilePhp ?? null,
+        cross_file_go: tarRes?.crossFileGo ?? null,
+        cross_file_csharp: tarRes?.crossFileCSharp ?? null,
         java_project_analysis: tarRes?.javaProject ?? null,
         supply_chain: tarRes?.supplyChain ?? null,
         files_failed_count: filesFailed.length,
@@ -2044,6 +2074,16 @@ export async function executeXtrikeRepoRouting(
 
     if (persistJobs) {
       await writePrivateJson(`trepath-xtrike/jobs/${xtrikeJobId}.json`, record).catch(() => null)
+      if (checkpointBlob && tarRes?.checkpoint) {
+        await upsertPendingCheckpoint({
+          xtrike_job_id: xtrikeJobId,
+          owner,
+          repo,
+          ref: commitSha || defaultBranch || 'HEAD',
+          cursor: tarRes.checkpoint.cursor,
+          checkpoint_blob: checkpointBlob
+        })
+      }
     }
     return record
   }
@@ -2170,7 +2210,7 @@ export async function resumeXtrikeRepoJob(
     cp.repo,
     cp.ref,
     { repositoryUrl: cp.repository_url, commitSha: cp.commit_sha, xtrikeJobId: jobId },
-    { ...tarOpts, resumable: true, skipEligible: cp.cursor, eligibleBudget: opts.eligibleBudget, preloaded: { py: cp.py, locks: cp.locks, java: cp.java, props: cp.props, jsp: cp.jsp, js: cp.js, php: cp.php } }
+    { ...tarOpts, resumable: true, skipEligible: cp.cursor, eligibleBudget: opts.eligibleBudget, preloaded: { py: cp.py, locks: cp.locks, java: cp.java, props: cp.props, jsp: cp.jsp, js: cp.js, php: cp.php, go: cp.go, cs: cp.cs } }
   )
   if (res.totalFilesWalked === 0) return { ok: false, error: 'ARCHIVE_UNAVAILABLE' }
 
@@ -2225,6 +2265,8 @@ export async function resumeXtrikeRepoJob(
   inv.cross_file_analysis = res.crossFile ?? inv.cross_file_analysis
   inv.cross_file_js_ts = res.crossFileJsTs ?? inv.cross_file_js_ts
   inv.cross_file_php = res.crossFilePhp ?? inv.cross_file_php
+  inv.cross_file_go = res.crossFileGo ?? inv.cross_file_go
+  inv.cross_file_csharp = res.crossFileCSharp ?? inv.cross_file_csharp
   inv.java_project_analysis = res.javaProject ?? inv.java_project_analysis
   inv.supply_chain = res.supplyChain ?? inv.supply_chain
   inv.execution_telemetry = {
@@ -2265,8 +2307,168 @@ export async function resumeXtrikeRepoJob(
     findings: merged
   }
   if (res.checkpoint) {
-    await writePrivateJson(cpPath, { ...cp, cursor: res.checkpoint.cursor, py: res.checkpoint.py, locks: res.checkpoint.locks, java: res.checkpoint.java, props: res.checkpoint.props, jsp: res.checkpoint.jsp, js: res.checkpoint.js, php: res.checkpoint.php })
+    await writePrivateJson(cpPath, { ...cp, cursor: res.checkpoint.cursor, py: res.checkpoint.py, locks: res.checkpoint.locks, java: res.checkpoint.java, props: res.checkpoint.props, jsp: res.checkpoint.jsp, js: res.checkpoint.js, php: res.checkpoint.php, go: res.checkpoint.go, cs: res.checkpoint.cs })
   }
   await writePrivateJson(`trepath-xtrike/jobs/${jobId}.json`, record)
+  if (complete) {
+    await removePendingCheckpoint(jobId)
+  } else if (res.checkpoint) {
+    await upsertPendingCheckpoint({
+      xtrike_job_id: jobId,
+      owner: cp.owner,
+      repo: cp.repo,
+      ref: cp.ref,
+      cursor: res.checkpoint.cursor,
+      checkpoint_blob: cpPath,
+      incrementAttempt: true
+    })
+  }
   return { ok: true, record, slice: { analyzed_this_slice: res.filesAnalyzed.length, cursor_before: cp.cursor, cursor_after: res.nextCursor, complete } }
+}
+
+export interface PendingXtrikeCheckpoint {
+  xtrike_job_id: string
+  owner: string
+  repo: string
+  ref: string
+  cursor: number
+  checkpoint_blob: string
+  updated_at: string
+  attempts: number
+}
+
+const PENDING_CHECKPOINTS_BLOB = 'trepath-xtrike/checkpoints/pending.json'
+
+async function readPendingCheckpoints(): Promise<PendingXtrikeCheckpoint[]> {
+  const list = await readPrivateJson<PendingXtrikeCheckpoint[]>(PENDING_CHECKPOINTS_BLOB, [])
+  return Array.isArray(list) ? list : []
+}
+
+async function upsertPendingCheckpoint(
+  entry: Omit<PendingXtrikeCheckpoint, 'updated_at' | 'attempts'> & { incrementAttempt?: boolean }
+): Promise<void> {
+  const list = await readPendingCheckpoints()
+  const idx = list.findIndex((x) => x.xtrike_job_id === entry.xtrike_job_id)
+  const prevAttempts = idx >= 0 ? list[idx].attempts : 0
+  const next: PendingXtrikeCheckpoint = {
+    xtrike_job_id: entry.xtrike_job_id,
+    owner: entry.owner,
+    repo: entry.repo,
+    ref: entry.ref,
+    cursor: entry.cursor,
+    checkpoint_blob: entry.checkpoint_blob,
+    updated_at: new Date().toISOString(),
+    attempts: entry.incrementAttempt ? prevAttempts + 1 : prevAttempts
+  }
+  if (idx >= 0) list[idx] = next
+  else list.push(next)
+  await writePrivateJson(PENDING_CHECKPOINTS_BLOB, list.slice(-100)).catch(() => null)
+}
+
+async function removePendingCheckpoint(jobId: string): Promise<void> {
+  const list = await readPendingCheckpoints()
+  const next = list.filter((x) => x.xtrike_job_id !== jobId)
+  if (next.length !== list.length) {
+    await writePrivateJson(PENDING_CHECKPOINTS_BLOB, next).catch(() => null)
+  }
+}
+
+export async function listPendingXtrikeCheckpoints(): Promise<PendingXtrikeCheckpoint[]> {
+  return readPendingCheckpoints()
+}
+
+/**
+ * Autonomous background checkpoint drainer (`TP228-DRAIN`): resumes incomplete multi-slice
+ * repo jobs stored in `pending.json` within a strict wall-clock and slice budget.
+ */
+export async function drainPendingXtrikeCheckpoints(
+  opts: {
+    maxJobs?: number
+    maxSlicesPerJob?: number
+    timeBudgetMs?: number
+    eligibleBudget?: number
+  } = {}
+): Promise<{
+  ok: boolean
+  jobs_attempted: number
+  jobs_completed: number
+  slices_run: number
+  remaining_pending: number
+  elapsed_ms: number
+  results: Array<{
+    xtrike_job_id: string
+    owner: string
+    repo: string
+    slices_run: number
+    complete: boolean
+    cursor_after: number | null
+    error?: string
+  }>
+}> {
+  const t0 = Date.now()
+  const maxJobs = opts.maxJobs ?? 4
+  const maxSlicesPerJob = opts.maxSlicesPerJob ?? 8
+  const timeBudgetMs = opts.timeBudgetMs ?? 90_000
+  const pending = (await readPendingCheckpoints()).slice(0, maxJobs)
+  const results: Array<{
+    xtrike_job_id: string
+    owner: string
+    repo: string
+    slices_run: number
+    complete: boolean
+    cursor_after: number | null
+    error?: string
+  }> = []
+  let jobsCompleted = 0
+  let totalSlices = 0
+
+  for (const item of pending) {
+    if (Date.now() - t0 >= timeBudgetMs) break
+    let jobSlices = 0
+    let complete = false
+    let cursorAfter: number | null = item.cursor
+    let lastErr: string | undefined
+    for (let s = 0; s < maxSlicesPerJob; s++) {
+      if (Date.now() - t0 >= timeBudgetMs) break
+      const out = await resumeXtrikeRepoJob(item.xtrike_job_id, { eligibleBudget: opts.eligibleBudget }).catch((e: any) => ({
+        ok: false as const,
+        error: String(e?.message || e)
+      }))
+      if (!out.ok) {
+        lastErr = out.error
+        if (out.error === 'JOB_NOT_FOUND' || out.error === 'JOB_NOT_RESUMABLE' || out.error === 'CHECKPOINT_MISSING') {
+          await removePendingCheckpoint(item.xtrike_job_id)
+        }
+        break
+      }
+      jobSlices++
+      totalSlices++
+      cursorAfter = out.slice?.cursor_after ?? null
+      complete = Boolean(out.slice?.complete)
+      if (complete) {
+        jobsCompleted++
+        break
+      }
+    }
+    results.push({
+      xtrike_job_id: item.xtrike_job_id,
+      owner: item.owner,
+      repo: item.repo,
+      slices_run: jobSlices,
+      complete,
+      cursor_after: cursorAfter,
+      ...(lastErr ? { error: lastErr } : {})
+    })
+  }
+
+  const remaining = (await readPendingCheckpoints()).length
+  return {
+    ok: true,
+    jobs_attempted: results.length,
+    jobs_completed: jobsCompleted,
+    slices_run: totalSlices,
+    remaining_pending: remaining,
+    elapsed_ms: Date.now() - t0,
+    results
+  }
 }

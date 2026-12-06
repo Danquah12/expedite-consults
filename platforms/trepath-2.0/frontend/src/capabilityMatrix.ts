@@ -22,6 +22,7 @@ import javaBenchmark from './javaBenchmarkResults.json' with { type: 'json' }
 import javaBaseline from './javaBaselineResults.json' with { type: 'json' }
 import wavsepJspBenchmark from './wavsepBenchmarkResults.json' with { type: 'json' }
 import realWorldJavaEval from './realWorldJavaEval.json' with { type: 'json' }
+import multiLangEval from './multiLangEvalResults.json' with { type: 'json' }
 
 export type CapabilitySupportLevel = 'SUPPORTED' | 'PARTIALLY_SUPPORTED' | 'UNSUPPORTED'
 
@@ -66,7 +67,7 @@ export const CAPABILITY_MATRIX_VERSION = '2026.12.3-xtrike-trepath-v10-dataflow-
 const STATIC_ENGINES = [
   'XTRIKE line-level rules + same-line semantic layer',
   'TypeScript Compiler AST (typescript-estree, JS/TS)',
-  'XTRIKE Single-File Intraprocedural/Interprocedural Dataflow & Guard-Dominance Engine (JS/TS AST + Python/PHP structured)'
+  'XTRIKE Intraprocedural & Cross-File Dataflow Engine (JS/TS AST, Python, PHP, Java/JSP, Go, C#)'
 ]
 
 type Tally = { tp: number; tn: number; fp: number; fn: number }
@@ -86,8 +87,8 @@ interface Spec {
 const SPECS: Spec[] = [
   {
     category: 'Injection', cwes: ['CWE-89', 'CWE-78', 'CWE-94', 'CWE-676'], staticDerived: true,
-    not_executed: ['Cross-file Whole-Program Alias Engine', 'CodeQL', 'Joern CPG', 'Semgrep', 'Tree-sitter'],
-    scope: 'SQL string construction, OS command and code-eval sinks with single-file intraprocedural def-use, single-file interprocedural function summaries, dominating guard checks, and dead-branch suppression. Whole-program cross-file call graphs and LDAP/XPath/template/NoSQL injection remain out of scope.'
+    not_executed: ['CodeQL', 'Joern CPG', 'Semgrep', 'Tree-sitter'],
+    scope: 'SQL string construction, OS command, LDAP/XPath/XXE and code-eval sinks across Python, JS/TS, PHP, Java/JSP, Go and C# with intraprocedural def-use, cross-file module/package/class function summaries, dominating guard checks, and dead-branch suppression. Arbitrary heap-aliasing, reflection, and NoSQL/template injection remain out of scope.'
   },
   {
     category: 'Authentication', cwes: ['CWE-287', 'CWE-384', 'CWE-613', 'CWE-306'], staticDerived: true,
@@ -103,12 +104,12 @@ const SPECS: Spec[] = [
     category: 'Browser security', cwes: ['CWE-79'], staticDerived: true,
     httpTls: ['TrePath Semantic HTTP (CSP / X-Frame-Options / nosniff header evaluation)'],
     not_executed: ['Semgrep', 'Playwright Chromium DOM Fuzzer'],
-    scope: 'Static: innerHTML / outerHTML / document.write / render_template_string / dangerouslySetInnerHTML with def-use propagation, sanitizer recognition, and sound branch-join checks (single-branch sanitize still flagged). CSRF and DOM-clobbering are NOT implemented.'
+    scope: 'Static: innerHTML / outerHTML / document.write / render_template_string / dangerouslySetInnerHTML / JSP EL & out.println / Go template.HTML & ResponseWriter / C# Html.Raw with def-use propagation, sanitizer recognition, and sound branch-join checks (single-branch sanitize still flagged). DOM-clobbering is NOT implemented.'
   },
   {
     category: 'Server-side security', cwes: ['CWE-22', 'CWE-502'], staticDerived: true,
-    not_executed: ['Cross-file Whole-Program Taint Engine', 'Semgrep'],
-    scope: 'Path traversal (including dataflow paths to file APIs) and unsafe deserialization (pickle / yaml.load without safe loader / ObjectInputStream). Arbitrary heap-aliasing, SSRF, and XXE are NOT implemented.'
+    not_executed: ['Semgrep'],
+    scope: 'Path traversal (including dataflow paths to file APIs across Python/JS/Java/JSP/Go/C# and allowlist flag guards), unsafe deserialization (pickle / yaml.load / ObjectInputStream / .NET BinaryFormatter), SSRF (CWE-918), and XXE (CWE-611). Arbitrary heap-aliasing and dynamic reflection remain out of scope.'
   },
   {
     category: 'API security', cwes: ['CWE-200', 'CWE-284', 'CWE-770'], staticDerived: true,
@@ -129,12 +130,12 @@ const SPECS: Spec[] = [
   {
     category: 'Secrets', cwes: ['CWE-798'], staticDerived: true,
     not_executed: ['Gitleaks', 'TruffleHog', 'Trivy', 'Semgrep'],
-    scope: 'Credential-named identifier assigned a string literal. Excludes masked values, variables/bind placeholders (incl. SQL column references), environment reads and documented placeholder words; test/fixture paths are classified as fixture credentials; secret values are redacted in reported evidence. No entropy analysis, no provider-format validation, no live verification.'
+    scope: 'Credential-named identifier assigned a string literal plus provider-key format classification (AWS/GitHub/Stripe/Slack/JWT patterns). Excludes masked values, variables/bind placeholders (incl. SQL column references), environment reads and documented placeholder words; test/fixture paths are classified as fixture credentials; secret values are redacted in reported evidence. No entropy analysis or live verification.'
   },
   {
     category: 'Supply chain', cwes: ['CWE-1395', 'CWE-1104'], staticDerived: true,
-    not_executed: ['OSV-Scanner', 'Live OSV.dev Batch API', 'Syft SBOM', 'Grype', 'Trivy'],
-    scope: 'package.json / requirements.txt checked against a SMALL table of advisories with verified affected ranges (npm: lodash, express, jsonwebtoken, ejs; PyPI: flask, pyyaml, werkzeug, jinja2); unpinned specs are reported as policy observations (CWE-1104), not vulnerabilities; Maven reports a version-branch heuristic as a policy observation only. No lockfile resolution, no transitive graph, no SBOM, no reachability.'
+    not_executed: ['Syft SBOM', 'Grype', 'Trivy'],
+    scope: 'Manifests + lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, requirements.txt, poetry.lock, go.sum) resolved with transitive dependency graphs, CycloneDX 1.5 SBOM emission, local advisory matching, and live OSV.dev batch matching (fail-closed when OSV unreachable); unpinned specs reported as policy observations (CWE-1104). Static call-graph reachability from app code to vulnerable library functions remains out of scope.'
   },
   {
     category: 'Cloud security', cwes: ['CWE-250'], staticDerived: true,
@@ -208,6 +209,7 @@ export function getCapabilityMatrixSummary() {
     external_benchmark_java_baseline: javaBaseline,
     external_benchmark_wavsep_jsp: wavsepJspBenchmark,
     real_world_java_evaluation: realWorldJavaEval,
+    multi_language_evaluation: multiLangEval,
     categories: SECURITY_CAPABILITY_MATRIX
   }
 }

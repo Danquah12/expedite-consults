@@ -15,15 +15,27 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Provide a valid xtrike_job_id.' }, { status: 400 })
   }
   const eligibleBudget = typeof body?.eligible_budget === 'number' && body.eligible_budget > 0 ? Math.floor(body.eligible_budget) : undefined
-  const out = await resumeXtrikeRepoJob(jobId, { eligibleBudget })
+  const autoDrain = Boolean(body?.auto_drain)
+  const maxSlices = autoDrain ? 12 : 1
+  const t0 = Date.now()
+  let slicesRun = 0
+  let out = await resumeXtrikeRepoJob(jobId, { eligibleBudget })
   if (!out.ok) {
     const status = out.error === 'JOB_NOT_FOUND' ? 404 : 409
     return Response.json({ ok: false, error: out.error }, { status, headers: { 'Cache-Control': 'no-store' } })
+  }
+  slicesRun++
+  while (autoDrain && !out.slice?.complete && slicesRun < maxSlices && Date.now() - t0 < 240_000) {
+    const next = await resumeXtrikeRepoJob(jobId, { eligibleBudget })
+    if (!next.ok) break
+    out = next
+    slicesRun++
   }
   return Response.json(
     {
       ok: true,
       xtrike_job_id: jobId,
+      slices_run: slicesRun,
       slice: out.slice,
       sast_sca_execution_state: out.record.sast_sca_execution_state,
       coverage_completeness: out.record.acquisition_and_inventory.coverage_completeness,

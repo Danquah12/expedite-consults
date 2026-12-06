@@ -2,6 +2,9 @@ import { parseSupplyChain, buildCycloneDxSbom, matchLocalAdvisories, matchOsvAdv
 import { analyzePythonProject } from '../src/pythonDataflow.js'
 import { analyzeJsTsProject, analyzePhpProject } from '../src/dataflowEngine.js'
 import { analyzeJspDataflow } from '../src/jspDataflow.js'
+import { analyzeJavaDataflow } from '../src/javaDataflow.js'
+import { analyzeGoProject } from '../src/goDataflow.js'
+import { analyzeCSharpProject } from '../src/csharpDataflow.js'
 import { classifyProviderKey } from '../src/staticSemantics.js'
 
 let pass = 0, fail = 0
@@ -83,6 +86,74 @@ t(
   'JSP static include: vulnerable flagged on include line (L5), safe constant twin clean',
   jspVuln.findings.some((f) => f.cwe_id === 'CWE-601' && f.line_number === 5) && jspSafe.findings.every((f) => f.cwe_id !== 'CWE-601'),
   JSON.stringify(jspVuln.findings.map((f) => `${f.cwe_id}@${f.line_number}`))
+)
+
+// 3-file cross-file Go chain: handlers/web.go -> service/user.go -> store/db.go + safe twin
+const goXfFiles = [
+  { path: 'go.mod', content: 'module example.com/app\ngo 1.22\n' },
+  { path: 'store/db.go', content: 'package store\nimport "database/sql"\nfunc ExecSql(db *sql.DB, q string) {\n  db.Query(q)\n}\n' },
+  { path: 'service/user.go', content: 'package service\nimport (\n  "database/sql"\n  "example.com/app/store"\n)\nfunc Lookup(db *sql.DB, name string) {\n  store.ExecSql(db, "SELECT * FROM users WHERE name=\'" + name + "\'")\n}\n' },
+  { path: 'handlers/web.go', content: 'package handlers\nimport (\n  "database/sql"\n  "net/http"\n  "example.com/app/service"\n)\nfunc GetUser(db *sql.DB, w http.ResponseWriter, r *http.Request) {\n  u := r.URL.Query().Get("user")\n  service.Lookup(db, u)\n}\n' },
+  { path: 'handlers/safe.go', content: 'package handlers\nimport (\n  "database/sql"\n  "example.com/app/service"\n)\nfunc SafeHealth(db *sql.DB) {\n  service.Lookup(db, "alice")\n}\n' }
+]
+const goXf = analyzeGoProject(goXfFiles)
+const goFlagged = [...goXf.findings.entries()].filter(([, v]) => v.length > 0).map(([k]) => k)
+t('cross-file Go 3-file chain: only tainted caller flagged', goFlagged.includes('handlers/web.go') && !goFlagged.includes('handlers/safe.go'), JSON.stringify(goFlagged))
+
+// 3-file cross-file C# chain: UsersController -> UserService -> DbRunner + safe twin
+const csXfFiles = [
+  { path: 'Data/DbRunner.cs', content: 'using System.Data.SqlClient;\nnamespace App.Data {\n  public class DbRunner {\n    public void Run(string sql) { new SqlCommand(sql); }\n  }\n}\n' },
+  { path: 'Services/UserService.cs', content: 'using App.Data;\nnamespace App.Services {\n  public class UserService {\n    private readonly DbRunner _db;\n    public void Find(string user) { _db.Run("SELECT * FROM Users WHERE Name=\'" + user + "\'"); }\n  }\n}\n' },
+  { path: 'Controllers/UsersController.cs', content: 'using Microsoft.AspNetCore.Mvc;\nusing App.Services;\nnamespace App.Controllers {\n  public class UsersController : ControllerBase {\n    private readonly UserService _svc;\n    [HttpGet("/find")] public void Get([FromQuery] string name) { _svc.Find(name); }\n    [HttpGet("/ok")] public void Ok() { _svc.Find("alice"); }\n  }\n}\n' },
+  { path: 'Controllers/SafeController.cs', content: 'using App.Services;\nnamespace App.Controllers {\n  public class SafeController {\n    private readonly UserService _svc;\n    public void Health() { _svc.Find("bob"); }\n  }\n}\n' }
+]
+const csXf = analyzeCSharpProject(csXfFiles)
+const csFlagged = [...csXf.findings.entries()].filter(([, v]) => v.length > 0).map(([k]) => k)
+t('cross-file C# 3-file chain: only tainted controller action flagged', csFlagged.includes('Controllers/UsersController.cs') && !csFlagged.includes('Controllers/SafeController.cs'), JSON.stringify(csFlagged))
+
+// Java boolean-flag allowlist guard dominance (positive & negative flag idioms) vs unguarded twin
+const javaFlagPositiveSafe = analyzeJavaDataflow(
+  'FlagPositiveSafe.java',
+  `import javax.servlet.http.*;
+public class FlagPositiveSafe extends HttpServlet {
+  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    String dest = request.getParameter("next");
+    boolean allowed = false;
+    if (dest.equals("home.jsp") || dest.equals("about.jsp")) { allowed = true; }
+    if (!allowed) { throw new SecurityException("bad"); }
+    response.sendRedirect(dest);
+  }
+}`
+)
+const javaFlagNegativeSafe = analyzeJavaDataflow(
+  'FlagNegativeSafe.java',
+  `import javax.servlet.http.*;
+public class FlagNegativeSafe extends HttpServlet {
+  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    String dest = request.getParameter("next");
+    boolean invalid = false;
+    if (!(dest.equals("home.jsp") || dest.equals("about.jsp"))) { invalid = true; }
+    if (invalid == true) { throw new SecurityException("bad"); }
+    response.sendRedirect(dest);
+  }
+}`
+)
+const javaFlagVuln = analyzeJavaDataflow(
+  'FlagVuln.java',
+  `import javax.servlet.http.*;
+public class FlagVuln extends HttpServlet {
+  public void doGet(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    String dest = request.getParameter("next");
+    response.sendRedirect(dest);
+  }
+}`
+)
+t(
+  'Java boolean-flag allowlist guard dominance kills FP on positive & negative idioms while flagging unguarded twin',
+  javaFlagPositiveSafe.findings.every((f) => f.cwe_id !== 'CWE-601') &&
+    javaFlagNegativeSafe.findings.every((f) => f.cwe_id !== 'CWE-601') &&
+    javaFlagVuln.findings.some((f) => f.cwe_id === 'CWE-601'),
+  JSON.stringify({ pos: javaFlagPositiveSafe.findings, neg: javaFlagNegativeSafe.findings, vuln: javaFlagVuln.findings })
 )
 
 console.log(`\n${pass} passed, ${fail} failed`)

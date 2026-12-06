@@ -1,5 +1,6 @@
 import { handleSchedule } from '@vercel/schedules'
 import { runScannerHealthCheck } from '../../src/scannerHealthCheck.js'
+import { drainPendingXtrikeCheckpoints } from '../../src/xtrikeRepoEngine.js'
 
 export const maxDuration = 300
 
@@ -14,4 +15,5 @@ export const POST = handleSchedule(async metadata => {
     return
   }
   await runScannerHealthCheck(metadata.executionId)
+  await drainPendingXtrikeCheckpoints({ maxJobs: 4, maxSlicesPerJob: 6, timeBudgetMs: 90_000 }).catch(() => null)
 })

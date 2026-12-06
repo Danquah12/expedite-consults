@@ -22,7 +22,7 @@ import {
   type Split
 } from './lib/benchmarkPython.js'
 
-const ENGINE_FILES = ['xtrikeRepoEngine.ts', 'staticSemantics.ts', 'dataflowEngine.ts', 'pythonDataflow.ts', 'javaDataflow.ts', 'jspDataflow.ts', 'misuseRules.ts', 'supplyChain.ts', 'groundTruthSuite.ts', 'groundTruthSuiteTp228.ts']
+const ENGINE_FILES = ['xtrikeRepoEngine.ts', 'staticSemantics.ts', 'dataflowEngine.ts', 'pythonDataflow.ts', 'javaDataflow.ts', 'jspDataflow.ts', 'goDataflow.ts', 'csharpDataflow.ts', 'misuseRules.ts', 'supplyChain.ts', 'groundTruthSuite.ts', 'groundTruthSuiteTp228.ts']
 const here = path.dirname(fileURLToPath(import.meta.url))
 const srcDir = path.resolve(here, '../src')
 const RESULTS_PATH = path.join(srcDir, 'externalBenchmarkResults.json')

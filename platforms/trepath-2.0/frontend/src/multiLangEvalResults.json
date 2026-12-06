@@ -1,0 +1,736 @@
+{
+  "schema": "XTRIKE-MULTILANG-REALWORLD-EVAL-v1",
+  "honesty_note": "Real-world repositories do NOT have per-line ground-truth vulnerability labels. Expected-clean reference libraries (`gorilla/mux`, `jbogard/MediatR`) test false-positive discipline on production Go and C# code; intentionally vulnerable repos (`OWASP/NodeGoat`, `digininja/DVWA`, `OWASP/crAPI`, `jerryhoff/WebGoat.NET`) show real-world per-file and cross-file breakdowns.",
+  "evaluated_at": "2026-12-06T00:49:52.039Z",
+  "repositories": [
+    {
+      "repo": "OWASP/NodeGoat",
+      "commit_sha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "tarball_sha256": "f9455e6c5c57471fcc213959f523d640d9454337cbdf870c731f1b588a19b5c3",
+      "primary_language": "js_ts",
+      "role": "INTENTIONALLY_VULNERABLE_APP",
+      "archive_entries_walked": 111,
+      "eligible_files_analyzed": 33,
+      "files_by_language": {
+        "js_ts": 27,
+        "php": 0,
+        "go": 0,
+        "csharp": 0,
+        "python": 0,
+        "java": 0
+      },
+      "total_findings": 10,
+      "findings_by_cwe": {
+        "CWE-78": 1,
+        "CWE-94": 3,
+        "CWE-798": 3,
+        "CWE-79": 1,
+        "CWE-1395": 1,
+        "CWE-1104": 1
+      },
+      "findings_by_class": {
+        "PATTERN_CANDIDATE": 8,
+        "FIXTURE_CREDENTIAL": 1,
+        "DEPENDENCY_POLICY_OBSERVATION": 1
+      },
+      "cross_file": {
+        "js_ts": {
+          "participants": 20,
+          "rounds": 3,
+          "exported_functions": 24,
+          "xfile_findings": 0,
+          "skipped_reason": null
+        },
+        "php": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_TWO_PHP_FILES"
+        },
+        "go": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_GO_FILES"
+        },
+        "csharp": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_CS_FILES"
+        }
+      },
+      "sample_findings": [
+        {
+          "file_path": "Gruntfile.js",
+          "line": 165,
+          "rule_id": "XTRIKE-AST-JS-002",
+          "cwe_id": "CWE-78",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "exec("
+        },
+        {
+          "file_path": "app/routes/contributions.js",
+          "line": 32,
+          "rule_id": "XTRIKE-AST-JS-001",
+          "cwe_id": "CWE-94",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "const preTax = eval(req.body.preTax);"
+        },
+        {
+          "file_path": "app/routes/contributions.js",
+          "line": 33,
+          "rule_id": "XTRIKE-AST-JS-001",
+          "cwe_id": "CWE-94",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "const afterTax = eval(req.body.afterTax);"
+        },
+        {
+          "file_path": "app/routes/contributions.js",
+          "line": 34,
+          "rule_id": "XTRIKE-AST-JS-001",
+          "cwe_id": "CWE-94",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "const roth = eval(req.body.roth);"
+        },
+        {
+          "file_path": "config/env/all.js",
+          "line": 8,
+          "rule_id": "XTRIKE-SEC-001",
+          "cwe_id": "CWE-798",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "cookieSecret: \"[REDACTED len=30 sha256:6f983a53]\","
+        },
+        {
+          "file_path": "config/env/development.js",
+          "line": 6,
+          "rule_id": "XTRIKE-SEC-001",
+          "cwe_id": "CWE-798",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "zapApiKey: \"[REDACTED len=26 sha256:e0f1906c]\","
+        },
+        {
+          "file_path": "config/env/development.js",
+          "line": 11,
+          "rule_id": "XTRIKE-SAST-002",
+          "cwe_id": "CWE-79",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "`<script>document.write(\"<script src='http://\" + (location.host || \"localhost\").split(\":\")[0] + \":35729/livereload.js'></\" + \"script>\");</sc"
+        },
+        {
+          "file_path": "config/env/test.js",
+          "line": 6,
+          "rule_id": "XTRIKE-SEC-001",
+          "cwe_id": "CWE-798",
+          "finding_class": "FIXTURE_CREDENTIAL",
+          "evidence_line": "zapApiKey: \"[REDACTED len=26 sha256:e0f1906c]\","
+        },
+        {
+          "file_path": "package.json",
+          "line": 13,
+          "rule_id": "XTRIKE-SCA-003",
+          "cwe_id": "CWE-1395",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "\"express\": \"^4.13.4\""
+        },
+        {
+          "file_path": "package.json",
+          "line": 50,
+          "rule_id": "XTRIKE-SCA-001",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "\"grunt-env\": \"latest\""
+        }
+      ]
+    },
+    {
+      "repo": "digininja/DVWA",
+      "commit_sha": "502ac150ce37c20ca6e04cab7c5ca959f315f2d0",
+      "tarball_sha256": "6fbfa1659796b2ccb659462085f2c32b3fbc2edff384a4a263e6cdcf89419c94",
+      "primary_language": "php",
+      "role": "INTENTIONALLY_VULNERABLE_APP",
+      "archive_entries_walked": 250,
+      "eligible_files_analyzed": 191,
+      "files_by_language": {
+        "js_ts": 9,
+        "php": 167,
+        "go": 0,
+        "csharp": 0,
+        "python": 0,
+        "java": 0
+      },
+      "total_findings": 82,
+      "findings_by_cwe": {
+        "CWE-328": 17,
+        "CWE-89": 35,
+        "CWE-676": 6,
+        "CWE-942": 2,
+        "CWE-79": 11,
+        "CWE-78": 8,
+        "CWE-94": 3
+      },
+      "findings_by_class": {
+        "PATTERN_CANDIDATE": 51,
+        "DATAFLOW_TAINT_CONFIRMED": 25,
+        "DANGEROUS_API_OBSERVATION": 6
+      },
+      "cross_file": {
+        "js_ts": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "NO_RELATIVE_IMPORTS_RESOLVED"
+        },
+        "php": {
+          "participants": 9,
+          "rounds": 3,
+          "exported_functions": 15,
+          "xfile_findings": 0,
+          "skipped_reason": null
+        },
+        "go": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_GO_FILES"
+        },
+        "csharp": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_CS_FILES"
+        }
+      },
+      "sample_findings": [
+        {
+          "file_path": "login.php",
+          "line": 27,
+          "rule_id": "XTRIKE-MISUSE-PHP-HASH",
+          "cwe_id": "CWE-328",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "$pass = md5( $pass );"
+        },
+        {
+          "file_path": "login.php",
+          "line": 47,
+          "rule_id": "XTRIKE-DF-001",
+          "cwe_id": "CWE-89",
+          "finding_class": "DATAFLOW_TAINT_CONFIRMED",
+          "evidence_line": "@mysqli_query($GLOBALS[\"___mysqli_ston\"],  $query ) or die( '<pre>' . ((is_object($GLOBALS[\"___mysqli_ston\"])) ? mysqli_error($GLOBALS[\"___m"
+        },
+        {
+          "file_path": "login.php",
+          "line": 46,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "$query  = \"SELECT * FROM `users` WHERE user='$user' AND password='$pass';\";"
+        },
+        {
+          "file_path": "setup.php",
+          "line": 58,
+          "rule_id": "XTRIKE-SAST-001-OBS",
+          "cwe_id": "CWE-676",
+          "finding_class": "DANGEROUS_API_OBSERVATION",
+          "evidence_line": "$out = shell_exec (\"apachectl -M | grep rewrite_module\");"
+        },
+        {
+          "file_path": "setup.php",
+          "line": 61,
+          "rule_id": "XTRIKE-SAST-001-OBS",
+          "cwe_id": "CWE-676",
+          "finding_class": "DANGEROUS_API_OBSERVATION",
+          "evidence_line": "$out1 = shell_exec (\"/usr/sbin/httpd -M | grep rewrite_module\");"
+        },
+        {
+          "file_path": "setup.php",
+          "line": 73,
+          "rule_id": "XTRIKE-SAST-001-OBS",
+          "cwe_id": "CWE-676",
+          "finding_class": "DANGEROUS_API_OBSERVATION",
+          "evidence_line": "$git_log = shell_exec (\"git -c 'safe.directory=*' log -1\");"
+        },
+        {
+          "file_path": "vulnerabilities/api/gen_openapi.php",
+          "line": 6,
+          "rule_id": "XTRIKE-MISUSE-PHP-CORS",
+          "cwe_id": "CWE-942",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "header(\"Access-Control-Allow-Origin: *\");"
+        },
+        {
+          "file_path": "vulnerabilities/api/index.php",
+          "line": 33,
+          "rule_id": "XTRIKE-SAST-001-OBS",
+          "cwe_id": "CWE-676",
+          "finding_class": "DANGEROUS_API_OBSERVATION",
+          "evidence_line": "$out = shell_exec (\"apachectl -M | grep rewrite_module\");"
+        },
+        {
+          "file_path": "vulnerabilities/api/public/index.php",
+          "line": 11,
+          "rule_id": "XTRIKE-MISUSE-PHP-CORS",
+          "cwe_id": "CWE-942",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "header(\"Access-Control-Allow-Origin: *\");"
+        },
+        {
+          "file_path": "vulnerabilities/api/source/low.php",
+          "line": 34,
+          "rule_id": "XTRIKE-SAST-002",
+          "cwe_id": "CWE-79",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "user_info.innerHTML = 'User details: ' + user_json.name + ' (' + level + ')';"
+        },
+        {
+          "file_path": "vulnerabilities/api/source/low.php",
+          "line": 81,
+          "rule_id": "XTRIKE-SAST-002",
+          "cwe_id": "CWE-79",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "cell.innerHTML = k;"
+        },
+        {
+          "file_path": "vulnerabilities/api/source/low.php",
+          "line": 94,
+          "rule_id": "XTRIKE-SAST-002",
+          "cwe_id": "CWE-79",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "cell.innerHTML = value;"
+        }
+      ]
+    },
+    {
+      "repo": "gorilla/mux",
+      "commit_sha": "db9d1d0073d27a0a2d9a8c1bc52aa0af4374d265",
+      "tarball_sha256": "5c3fd233de991eb26e9adf443c950b664f614531d0b735efd7b7c985bbc4cf45",
+      "primary_language": "go",
+      "role": "EXPECTED_CLEAN_REFERENCE",
+      "archive_entries_walked": 27,
+      "eligible_files_analyzed": 22,
+      "files_by_language": {
+        "js_ts": 0,
+        "php": 0,
+        "go": 6,
+        "csharp": 0,
+        "python": 0,
+        "java": 0
+      },
+      "total_findings": 0,
+      "findings_by_cwe": {},
+      "findings_by_class": {},
+      "cross_file": {
+        "js_ts": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_TWO_JS_TS_FILES"
+        },
+        "php": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_TWO_PHP_FILES"
+        },
+        "go": {
+          "participants": 6,
+          "rounds": 3,
+          "exported_functions": 55,
+          "xfile_findings": 0,
+          "skipped_reason": null
+        },
+        "csharp": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_CS_FILES"
+        }
+      },
+      "sample_findings": []
+    },
+    {
+      "repo": "OWASP/crAPI",
+      "commit_sha": "b5fc307f3e5f875809b095b771108ef342a33724",
+      "tarball_sha256": "6fbdfdea6f1cdffeed9b9d1fa0d42e7ad46ca479c9f77966183195497ece637e",
+      "primary_language": "go",
+      "role": "INTENTIONALLY_VULNERABLE_APP",
+      "archive_entries_walked": 1043,
+      "eligible_files_analyzed": 405,
+      "files_by_language": {
+        "js_ts": 87,
+        "php": 0,
+        "go": 18,
+        "csharp": 0,
+        "python": 67,
+        "java": 90
+      },
+      "total_findings": 41,
+      "findings_by_cwe": {
+        "CWE-798": 8,
+        "CWE-1104": 7,
+        "CWE-489": 2,
+        "CWE-79": 5,
+        "CWE-22": 3,
+        "CWE-295": 6,
+        "CWE-330": 5,
+        "CWE-367": 1,
+        "CWE-918": 1,
+        "CWE-89": 1,
+        "CWE-1395": 1,
+        "CWE-347": 1
+      },
+      "findings_by_class": {
+        "PATTERN_CANDIDATE": 24,
+        "DEPENDENCY_POLICY_OBSERVATION": 7,
+        "DATAFLOW_TAINT_CONFIRMED": 10
+      },
+      "cross_file": {
+        "js_ts": {
+          "participants": 85,
+          "rounds": 3,
+          "exported_functions": 291,
+          "xfile_findings": 0,
+          "skipped_reason": null
+        },
+        "php": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_TWO_PHP_FILES"
+        },
+        "go": {
+          "participants": 9,
+          "rounds": 3,
+          "exported_functions": 22,
+          "xfile_findings": 0,
+          "skipped_reason": null
+        },
+        "csharp": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_CS_FILES"
+        }
+      },
+      "sample_findings": [
+        {
+          "file_path": "deploy/k8s/base/chatbot/config.yaml",
+          "line": 14,
+          "rule_id": "XTRIKE-SEC-001",
+          "cwe_id": "CWE-798",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "DB_PASSWORD: \"[REDACTED len=19 sha256:299a70b7]\""
+        },
+        {
+          "file_path": "deploy/k8s/base/chatbot/config.yaml",
+          "line": 20,
+          "rule_id": "XTRIKE-SEC-001",
+          "cwe_id": "CWE-798",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "MONGO_DB_PASSWORD: \"[REDACTED len=19 sha256:299a70b7]\""
+        },
+        {
+          "file_path": "deploy/k8s/base/chatbot/config.yaml",
+          "line": 54,
+          "rule_id": "XTRIKE-SEC-001",
+          "cwe_id": "CWE-798",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "API_PASSWORD: \"[REDACTED len=9 sha256:1bb6e3a8]\""
+        },
+        {
+          "file_path": "services/chatbot/requirements-dev.txt",
+          "line": 1,
+          "rule_id": "XTRIKE-SCA-002",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "black"
+        },
+        {
+          "file_path": "services/chatbot/requirements.txt",
+          "line": 25,
+          "rule_id": "XTRIKE-SCA-002",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "langchain-aws"
+        },
+        {
+          "file_path": "services/chatbot/requirements.txt",
+          "line": 26,
+          "rule_id": "XTRIKE-SCA-002",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "langchain-google-vertexai"
+        },
+        {
+          "file_path": "services/chatbot/requirements.txt",
+          "line": 27,
+          "rule_id": "XTRIKE-SCA-002",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "langchain-anthropic"
+        },
+        {
+          "file_path": "services/chatbot/requirements.txt",
+          "line": 28,
+          "rule_id": "XTRIKE-SCA-002",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "langchain-groq"
+        },
+        {
+          "file_path": "services/chatbot/requirements.txt",
+          "line": 29,
+          "rule_id": "XTRIKE-SCA-002",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "langchain-mistralai"
+        },
+        {
+          "file_path": "services/chatbot/requirements.txt",
+          "line": 30,
+          "rule_id": "XTRIKE-SCA-002",
+          "cwe_id": "CWE-1104",
+          "finding_class": "DEPENDENCY_POLICY_OBSERVATION",
+          "evidence_line": "langchain-cohere"
+        },
+        {
+          "file_path": "services/chatbot/src/chatbot/app.py",
+          "line": 39,
+          "rule_id": "XTRIKE-DF-027",
+          "cwe_id": "CWE-489",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "app.run(debug=True, port=5555)"
+        },
+        {
+          "file_path": "services/chatbot/src/chatbot/chat_api.py",
+          "line": 131,
+          "rule_id": "XTRIKE-DF-004",
+          "cwe_id": "CWE-79",
+          "finding_class": "DATAFLOW_TAINT_CONFIRMED",
+          "evidence_line": "return jsonify({\"model_used\": model_name}), 200"
+        }
+      ]
+    },
+    {
+      "repo": "jbogard/MediatR",
+      "commit_sha": "1fad4c7a35c8dd4e733a0f8d43e28eddc1aa5f5b",
+      "tarball_sha256": "6749ac45d9c54448921ea99a348d0e50470a83aeea721403ea7d0e5991b83692",
+      "primary_language": "csharp",
+      "role": "EXPECTED_CLEAN_REFERENCE",
+      "archive_entries_walked": 224,
+      "eligible_files_analyzed": 90,
+      "files_by_language": {
+        "js_ts": 0,
+        "php": 0,
+        "go": 0,
+        "csharp": 83,
+        "python": 1,
+        "java": 0
+      },
+      "total_findings": 0,
+      "findings_by_cwe": {},
+      "findings_by_class": {},
+      "cross_file": {
+        "js_ts": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_TWO_JS_TS_FILES"
+        },
+        "php": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_TWO_PHP_FILES"
+        },
+        "go": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_GO_FILES"
+        },
+        "csharp": {
+          "participants": 83,
+          "rounds": 3,
+          "exported_functions": 141,
+          "xfile_findings": 0,
+          "skipped_reason": null
+        }
+      },
+      "sample_findings": []
+    },
+    {
+      "repo": "jerryhoff/WebGoat.NET",
+      "commit_sha": "1c6cab19f9029673cd98ba8624bf9cc91d04bae9",
+      "tarball_sha256": "bbb777d40785d1e1865af7db662d0ea93e0d52bc13684fb1f4fe2ccc528d3ce7",
+      "primary_language": "csharp",
+      "role": "INTENTIONALLY_VULNERABLE_APP",
+      "archive_entries_walked": 697,
+      "eligible_files_analyzed": 169,
+      "files_by_language": {
+        "js_ts": 3,
+        "php": 0,
+        "go": 0,
+        "csharp": 162,
+        "python": 0,
+        "java": 0
+      },
+      "total_findings": 85,
+      "findings_by_cwe": {
+        "CWE-89": 76,
+        "CWE-502": 4,
+        "CWE-798": 1,
+        "CWE-22": 1,
+        "CWE-94": 2,
+        "CWE-601": 1
+      },
+      "findings_by_class": {
+        "PATTERN_CANDIDATE": 83,
+        "INTERPROCEDURAL_TAINT_CONFIRMED": 1,
+        "DATAFLOW_TAINT_CONFIRMED": 1
+      },
+      "cross_file": {
+        "js_ts": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "NO_RELATIVE_IMPORTS_RESOLVED"
+        },
+        "php": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_TWO_PHP_FILES"
+        },
+        "go": {
+          "participants": 0,
+          "rounds": 0,
+          "exported_functions": 0,
+          "xfile_findings": 0,
+          "skipped_reason": "FEWER_THAN_2_GO_FILES"
+        },
+        "csharp": {
+          "participants": 162,
+          "rounds": 3,
+          "exported_functions": 313,
+          "xfile_findings": 1,
+          "skipped_reason": null
+        }
+      },
+      "sample_findings": [
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 118,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"select * from CustomerLogin where email = '\" + email +"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 152,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"select * from CustomerLogin where email = '\" + email + \"';\";"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 203,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"select email from CustomerLogin where customerNumber = \" + customerNumber;"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 273,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"insert into Comments(productCode, email, comment) values ('\" + productCode + \"','\" + email + \"','\" + comment + \"');\";"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 297,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"update CustomerLogin set password = '\" + Encoder.Encode(password) + \"' where customerNumber = \" + customerNumber;"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 354,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"select * from CustomerLogin where email = '\" + email + \"';\";"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 394,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"select * from Orders where customerNumber = \" + customerID;"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 415,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "sql = \"select * from Products where productCode = '\" + productCode + \"'\";"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 419,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "sql = \"select * from Comments where productCode = '\" + productCode + \"'\";"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 462,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "string sql = \"select * from Payments where customerNumber = \" + customerNumber;"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 495,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "sql = \"select * from Categories\" + catClause;"
+        },
+        {
+          "file_path": "WebGoat/App_Code/DB/MySqlDbProvider.cs",
+          "line": 499,
+          "rule_id": "XTRIKE-SAST-003",
+          "cwe_id": "CWE-89",
+          "finding_class": "PATTERN_CANDIDATE",
+          "evidence_line": "sql = \"select * from Products\" + catClause;"
+        }
+      ]
+    }
+  ]
+}

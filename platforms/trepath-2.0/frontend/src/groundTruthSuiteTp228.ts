@@ -543,5 +543,151 @@ export const GROUND_TRUTH_CASES_TP228: GtCase[] = [
     filePath: 'web/redir.jsp',
     content: `<%\n  String next = request.getParameter("next");\n  String dest = "/home.jsp";\n  response.sendRedirect(dest);\n%>\n`,
     expect: { kind: 'NO_FINDING', cwes: ['CWE-601'] }
+  },
+  // ---- Go dataflow & crypto/TLS (12 fixtures: 6 POS + 6 NEG) ------------------------------------------------
+  {
+    id: 'T228-POS-GO-SQLI', category: 'Server-side security', description: 'Go: r.URL.Query().Get concatenated into db.Query SQL string',
+    filePath: 'handlers/users.go',
+    content: `package handlers\nimport (\n  "database/sql"\n  "net/http"\n)\nfunc GetUser(db *sql.DB, w http.ResponseWriter, r *http.Request) {\n  u := r.URL.Query().Get("name")\n  rows, _ := db.Query("SELECT * FROM users WHERE name='" + u + "'")\n  _ = rows\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-GO-SQLI-PARAM', category: 'Server-side security', description: 'Go: parameterized $1 db.Query with tainted argument is safe',
+    filePath: 'handlers/users.go',
+    content: `package handlers\nimport (\n  "database/sql"\n  "net/http"\n)\nfunc GetUserSafe(db *sql.DB, w http.ResponseWriter, r *http.Request) {\n  u := r.URL.Query().Get("name")\n  rows, _ := db.Query("SELECT * FROM users WHERE name = $1", u)\n  _ = rows\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'T228-POS-GO-CMDI', category: 'Server-side security', description: 'Go: shell exec.Command("sh", "-c", ...) receives untrusted parameter',
+    filePath: 'handlers/cmd.go',
+    content: `package handlers\nimport (\n  "net/http"\n  "os/exec"\n)\nfunc RunPing(w http.ResponseWriter, r *http.Request) {\n  host := r.FormValue("host")\n  exec.Command("sh", "-c", "ping -c 1 " + host).Run()\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-GO-CMDI-ALLOWLIST', category: 'Server-side security', description: 'Go: early-return map allowlist guard neutralizes command argument',
+    filePath: 'handlers/cmd.go',
+    content: `package handlers\nimport (\n  "net/http"\n  "os/exec"\n)\nvar allowedHosts = map[string]bool{"localhost": true}\nfunc RunPingSafe(w http.ResponseWriter, r *http.Request) {\n  host := r.FormValue("host")\n  if !allowedHosts[host] {\n    http.Error(w, "bad host", 400)\n    return\n  }\n  exec.Command("sh", "-c", "ping -c 1 " + host).Run()\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'T228-POS-GO-PATH', category: 'Server-side security', description: 'Go: os.ReadFile with query parameter without traversal check',
+    filePath: 'handlers/files.go',
+    content: `package handlers\nimport (\n  "net/http"\n  "os"\n)\nfunc ReadDoc(w http.ResponseWriter, r *http.Request) {\n  f := r.URL.Query().Get("file")\n  data, _ := os.ReadFile("/var/docs/" + f)\n  w.Write(data)\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-22'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-GO-PATH-BASENAME', category: 'Server-side security', description: 'Go: filepath.Base neutralizes path traversal',
+    filePath: 'handlers/files.go',
+    content: `package handlers\nimport (\n  "net/http"\n  "os"\n  "path/filepath"\n)\nfunc ReadDocSafe(w http.ResponseWriter, r *http.Request) {\n  f := filepath.Base(r.URL.Query().Get("file"))\n  _, _ = os.ReadFile("/var/docs/" + f)\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-22'] }
+  },
+  {
+    id: 'T228-POS-GO-XSS', category: 'Server-side security', description: 'Go: fmt.Fprintf writes unescaped request query input',
+    filePath: 'handlers/greet.go',
+    content: `package handlers\nimport (\n  "fmt"\n  "net/http"\n)\nfunc Greet(w http.ResponseWriter, r *http.Request) {\n  name := r.URL.Query().Get("name")\n  fmt.Fprintf(w, "<h1>%s</h1>", name)\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-GO-XSS-ESCAPED', category: 'Server-side security', description: 'Go: html.EscapeString neutralizes XSS before fmt.Fprintf',
+    filePath: 'handlers/greet.go',
+    content: `package handlers\nimport (\n  "fmt"\n  "html"\n  "net/http"\n)\nfunc GreetSafe(w http.ResponseWriter, r *http.Request) {\n  name := html.EscapeString(r.URL.Query().Get("name"))\n  fmt.Fprintf(w, "<h1>%s</h1>", name)\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-POS-GO-REDIRECT', category: 'Server-side security', description: 'Go: http.Redirect receives unvalidated query redirect target',
+    filePath: 'handlers/auth.go',
+    content: `package handlers\nimport "net/http"\nfunc LoginRedirect(w http.ResponseWriter, r *http.Request) {\n  next := r.URL.Query().Get("next")\n  http.Redirect(w, r, next, http.StatusFound)\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-601'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-GO-REDIRECT-CONST', category: 'Server-side security', description: 'Go: http.Redirect to constant local route is safe',
+    filePath: 'handlers/auth.go',
+    content: `package handlers\nimport "net/http"\nfunc LoginRedirectSafe(w http.ResponseWriter, r *http.Request) {\n  _ = r.URL.Query().Get("next")\n  http.Redirect(w, r, "/home", http.StatusFound)\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-601'] }
+  },
+  {
+    id: 'T228-POS-GO-SSRF', category: 'Server-side security', description: 'Go: http.Get receives tainted URL from query parameter',
+    filePath: 'handlers/proxy.go',
+    content: `package handlers\nimport "net/http"\nfunc Proxy(w http.ResponseWriter, r *http.Request) {\n  u := r.URL.Query().Get("url")\n  http.Get(u)\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-918'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-POS-GO-TLS-SKIP', category: 'Server-side security', description: 'Go: tls.Config InsecureSkipVerify: true disables cert verification',
+    filePath: 'handlers/tls.go',
+    content: `package handlers\nimport "crypto/tls"\nfunc clientCfg() *tls.Config {\n  return &tls.Config{InsecureSkipVerify: true}\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-295'], findingClass: 'PATTERN_CANDIDATE' }
+  },
+  // ---- C# / ASP.NET dataflow & crypto/deser/XXE (12 fixtures: 7 POS + 5 NEG) --------------------------------
+  {
+    id: 'T228-POS-CS-SQLI', category: 'Server-side security', description: 'C#: ASP.NET controller concatenates route/query param into SqlCommand',
+    filePath: 'Controllers/UsersController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\nusing System.Data.SqlClient;\npublic class UsersController : ControllerBase {\n  [HttpGet("/users")]\n  public IActionResult Get([FromQuery] string name) {\n    var cmd = new SqlCommand("SELECT * FROM Users WHERE Name = '" + name + "'");\n    return Ok(cmd);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-89'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-CS-SQLI-PARAM', category: 'Server-side security', description: 'C#: parameterized SqlCommand with @name placeholder is safe',
+    filePath: 'Controllers/UsersController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\nusing System.Data.SqlClient;\npublic class UsersController : ControllerBase {\n  [HttpGet("/users")]\n  public IActionResult GetSafe([FromQuery] string name) {\n    var cmd = new SqlCommand("SELECT * FROM Users WHERE Name = @name");\n    cmd.Parameters.AddWithValue("@name", name);\n    return Ok(cmd);\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-89'] }
+  },
+  {
+    id: 'T228-POS-CS-CMDI', category: 'Server-side security', description: 'C#: Process.Start launches cmd.exe with tainted query parameter',
+    filePath: 'Controllers/DiagController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\nusing System.Diagnostics;\npublic class DiagController : ControllerBase {\n  [HttpGet("/diag")]\n  public IActionResult Ping([FromQuery] string host) {\n    Process.Start("cmd.exe", "/c ping " + host);\n    return Ok();\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-78'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-CS-CMDI-NUMERIC', category: 'Server-side security', description: 'C#: int.TryParse early-return guard neutralizes tainted string',
+    filePath: 'Controllers/DiagController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\nusing System.Diagnostics;\npublic class DiagController : ControllerBase {\n  [HttpGet("/diag")]\n  public IActionResult PingSafe([FromQuery] string count) {\n    if (!int.TryParse(count, out _)) { return BadRequest(); }\n    Process.Start("cmd.exe", "/c echo " + count);\n    return Ok();\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-78'] }
+  },
+  {
+    id: 'T228-POS-CS-PATH', category: 'Server-side security', description: 'C#: File.ReadAllText reads path concatenated with query input',
+    filePath: 'Controllers/FilesController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\nusing System.IO;\npublic class FilesController : ControllerBase {\n  [HttpGet("/file")]\n  public IActionResult Read([FromQuery] string name) {\n    var text = File.ReadAllText("/srv/data/" + name);\n    return Ok(text);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-22'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-CS-PATH-FILENAME', category: 'Server-side security', description: 'C#: Path.GetFileName prevents directory traversal',
+    filePath: 'Controllers/FilesController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\nusing System.IO;\npublic class FilesController : ControllerBase {\n  [HttpGet("/file")]\n  public IActionResult ReadSafe([FromQuery] string name) {\n    var safeName = Path.GetFileName(name);\n    var text = File.ReadAllText("/srv/data/" + safeName);\n    return Ok(text);\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-22'] }
+  },
+  {
+    id: 'T228-POS-CS-XSS', category: 'Server-side security', description: 'C#: HTML content response writes unencoded query param',
+    filePath: 'Controllers/HomeController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\npublic class HomeController : Controller {\n  [HttpGet("/greet")]\n  public IActionResult Greet([FromQuery] string name) {\n    return Content("<b>" + name + "</b>", "text/html");\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-79'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-CS-XSS-ENCODED', category: 'Server-side security', description: 'C#: HtmlEncoder.Default.Encode neutralizes XSS before Content output',
+    filePath: 'Controllers/HomeController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\nusing System.Text.Encodings.Web;\npublic class HomeController : Controller {\n  [HttpGet("/greet")]\n  public IActionResult GreetSafe([FromQuery] string name) {\n    var clean = HtmlEncoder.Default.Encode(name);\n    return Content("<b>" + clean + "</b>", "text/html");\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-79'] }
+  },
+  {
+    id: 'T228-POS-CS-REDIRECT', category: 'Server-side security', description: 'C#: Redirect receives untrusted query URL',
+    filePath: 'Controllers/AccountController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\npublic class AccountController : Controller {\n  [HttpGet("/go")]\n  public IActionResult Go([FromQuery] string next) {\n    return Redirect(next);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-601'], findingClass: 'DATAFLOW_TAINT_CONFIRMED' }
+  },
+  {
+    id: 'T228-NEG-CS-REDIRECT-LOCALURL', category: 'Server-side security', description: 'C#: Url.IsLocalUrl guard dominates Redirect safely',
+    filePath: 'Controllers/AccountController.cs',
+    content: `using Microsoft.AspNetCore.Mvc;\npublic class AccountController : Controller {\n  [HttpGet("/go")]\n  public IActionResult GoSafe([FromQuery] string next) {\n    if (!Url.IsLocalUrl(next)) { return BadRequest(); }\n    return Redirect(next);\n  }\n}\n`,
+    expect: { kind: 'NO_FINDING', cwes: ['CWE-601'] }
+  },
+  {
+    id: 'T228-POS-CS-DESER', category: 'Server-side security', description: 'C#: BinaryFormatter unsafe deserialization',
+    filePath: 'Services/SessionStore.cs',
+    content: `using System.Runtime.Serialization.Formatters.Binary;\npublic class SessionStore {\n  public object Load(System.IO.Stream s) {\n    return new BinaryFormatter().Deserialize(s);\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-502'], findingClass: 'PATTERN_CANDIDATE' }
+  },
+  {
+    id: 'T228-POS-CS-XXE', category: 'Server-side security', description: 'C#: XmlReaderSettings enables DtdProcessing.Parse (XXE)',
+    filePath: 'Services/XmlLoader.cs',
+    content: `using System.Xml;\npublic class XmlLoader {\n  public XmlReaderSettings Settings() {\n    return new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse };\n  }\n}\n`,
+    expect: { kind: 'DETECT', cwes: ['CWE-611'], findingClass: 'PATTERN_CANDIDATE' }
   }
 ]

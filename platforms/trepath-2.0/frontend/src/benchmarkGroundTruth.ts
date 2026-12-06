@@ -4,6 +4,7 @@ import javaBaseline from './javaBaselineResults.json' with { type: 'json' }
 import javaBenchmark from './javaBenchmarkResults.json' with { type: 'json' }
 import wavsepJspBenchmark from './wavsepBenchmarkResults.json' with { type: 'json' }
 import realWorldJavaEval from './realWorldJavaEval.json' with { type: 'json' }
+import multiLangEval from './multiLangEvalResults.json' with { type: 'json' }
 
 /**
  * TrePath — Independent Benchmark Ground Truth Specification
@@ -140,5 +141,6 @@ export const BENCHMARK_GROUND_TRUTH = {
   external_sast_benchmark_java_baseline: javaBaseline,
   external_sast_benchmark_java: javaBenchmark,
   external_sast_benchmark_wavsep_jsp: wavsepJspBenchmark,
-  real_world_java_evaluation: realWorldJavaEval
+  real_world_java_evaluation: realWorldJavaEval,
+  multi_language_evaluation: multiLangEval
 } as const

@@ -20,6 +20,8 @@ import { classifySqlConstruction, readBalancedArgs, splitTopLevelArgs } from './
 import { analyzePythonDataflow } from './pythonDataflow.js'
 import { analyzeJavaDataflow, type JavaProjectIndex } from './javaDataflow.js'
 import { analyzeJspDataflow } from './jspDataflow.js'
+import { analyzeGoDataflow } from './goDataflow.js'
+import { analyzeCSharpDataflow } from './csharpDataflow.js'
 
 export interface TaintState {
   tainted: boolean
@@ -57,7 +59,7 @@ export interface DataflowAnalysisResult {
   suppressions: DataflowSuppression[]
   /** Keys `${cwe_id}:${line_number}` whose sinks are dead, guarded, or proven reassigned clean. */
   suppressedSinkLines: Set<string>
-  analyzedLanguage: 'js_ts' | 'python' | 'php' | 'java' | 'none'
+  analyzedLanguage: 'js_ts' | 'python' | 'php' | 'java' | 'go' | 'csharp' | 'none'
 }
 
 type Env = Map<string, TaintState>
@@ -2140,6 +2142,12 @@ export function analyzeDataflow(
   }
   if (/\.java$/i.test(lp)) {
     return analyzeJavaDataflow(filePath, content, projectCtx)
+  }
+  if (/\.go$/i.test(lp) || lp.includes('.go#')) {
+    return analyzeGoDataflow(filePath, content)
+  }
+  if (/\.cs$/i.test(lp) || lp.includes('.cs#')) {
+    return analyzeCSharpDataflow(filePath, content)
   }
   if (/\.php$/i.test(lp) || lp.includes('.php#')) {
     return analyzeStructuredDataflow(filePath, content, 'php')

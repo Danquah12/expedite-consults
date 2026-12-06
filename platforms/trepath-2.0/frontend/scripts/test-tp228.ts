@@ -152,7 +152,7 @@ async function main() {
 
   await test('engine does not reference benchmark artifacts (no hardcoded file names / labels)', async () => {
     const fs = await import('node:fs')
-    for (const f of ['pythonDataflow.ts', 'javaDataflow.ts', 'jspDataflow.ts', 'dataflowEngine.ts', 'xtrikeRepoEngine.ts', 'staticSemantics.ts', 'misuseRules.ts', 'supplyChain.ts']) {
+    for (const f of ['pythonDataflow.ts', 'javaDataflow.ts', 'jspDataflow.ts', 'goDataflow.ts', 'csharpDataflow.ts', 'dataflowEngine.ts', 'xtrikeRepoEngine.ts', 'staticSemantics.ts', 'misuseRules.ts', 'supplyChain.ts']) {
       const src = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
       assert.ok(!/BenchmarkTest\d|expectedresults|OWASP-Benchmark|BenchmarkPython|BenchmarkJava|wavsep|inclusion-logic/i.test(src), `${f} references benchmark artifacts`)
     }

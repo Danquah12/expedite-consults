@@ -19,51 +19,51 @@
   },
   "development": {
     "tp": 520,
-    "tn": 10,
-    "fp": 6,
+    "tn": 11,
+    "fp": 5,
     "fn": 0,
     "recall": 1,
-    "precision": 0.9886,
-    "specificity": 0.625
+    "precision": 0.9905,
+    "specificity": 0.6875
   },
   "held_out": {
     "tp": 545,
-    "tn": 10,
-    "fp": 8,
+    "tn": 14,
+    "fp": 4,
     "fn": 0,
     "recall": 1,
-    "precision": 0.9855,
-    "specificity": 0.5556
+    "precision": 0.9927,
+    "specificity": 0.7778
   },
   "all": {
     "tp": 1065,
-    "tn": 20,
-    "fp": 14,
+    "tn": 25,
+    "fp": 9,
     "fn": 0,
     "recall": 1,
-    "precision": 0.987,
-    "specificity": 0.5882
+    "precision": 0.9916,
+    "specificity": 0.7353
   },
   "by_category": {
     "LFI": {
       "cwe": "CWE-22",
       "development": {
         "tp": 398,
-        "tn": 0,
-        "fp": 3,
+        "tn": 1,
+        "fp": 2,
         "fn": 0,
         "recall": 1,
-        "precision": 0.9925,
-        "specificity": 0
+        "precision": 0.995,
+        "specificity": 0.3333
       },
       "held_out": {
         "tp": 418,
-        "tn": 2,
-        "fp": 3,
+        "tn": 5,
+        "fp": 0,
         "fn": 0,
         "recall": 1,
-        "precision": 0.9929,
-        "specificity": 0.4
+        "precision": 1,
+        "specificity": 1
       }
     },
     "Reflected-XSS": {
@@ -121,12 +121,12 @@
       },
       "held_out": {
         "tp": 16,
-        "tn": 5,
-        "fp": 1,
+        "tn": 6,
+        "fp": 0,
         "fn": 0,
         "recall": 1,
-        "precision": 0.9412,
-        "specificity": 0.8333
+        "precision": 1,
+        "specificity": 1
       }
     }
   }

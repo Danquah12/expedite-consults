@@ -875,7 +875,14 @@ const WEAK_CIPHER = /^(?:DES|DESede|RC2|RC4|ARCFOUR|Blowfish|IDEA)(?:\/|$)|^(?!R
 // ---------------------------------------------------------------------------------------------------------
 // Interpreter
 // ---------------------------------------------------------------------------------------------------------
-interface Frame { env: Env; rets: Val[]; depth: number; stack: string[]; thrown?: Val | null }
+interface Frame {
+  env: Env
+  rets: Val[]
+  depth: number
+  stack: string[]
+  thrown?: Val | null
+  guardFlags?: Map<string, { varName: string; positive: boolean }>
+}
 type Flow = null | 'ret' | 'brk' | 'cont' | 'throw'
 
 export interface JavaProjectIndex {
@@ -1113,7 +1120,7 @@ ame with rgc params */
       if (a.t) a.t.hops.push(`call:${m.name}(${p.name})@L${line}`)
       env.set(p.name, a)
     })
-    const sub: Frame = { env, rets: [], depth: fr.depth + 1, stack: [...fr.stack, m.name] }
+    const sub: Frame = { env, rets: [], depth: fr.depth + 1, stack: [...fr.stack, m.name], guardFlags: new Map() }
     const prevForeign = foreignLine
     if (m.file && m.file !== filePath) foreignLine = foreignLine ?? line
     try { execBlock(m.body, sub) } finally { foreignLine = prevForeign }
@@ -1429,14 +1436,104 @@ ame with rgc params */
       }
       case 'assign': {
         const rhs = evalExpr(e.v, fr)
-        assignTo(e.target, e.op, rhs, fr, e.line)
+        assignTo(e.target, e.op, rhs, fr, e.line, e.v)
         return cloneVal(rhs)
       }
       default: return unk()
     }
   }
 
-  function assignTo(target: Expr, op: string, rhs: Val, fr: Frame, line: number) {
+  function evalStaticConst(e: Expr, fr: Frame): Val | null {
+    if (e.k === 'lit') return e.v === null ? { t: null, isNull: true } : { t: null, k: e.v, ch: e.ch }
+    if (e.k === 'id') {
+      const v = fr.env.get(e.name) ?? globals.get(e.name)
+      return v && v.k !== undefined && !taintOf(v) ? v : null
+    }
+    if (e.k === 'bin' && e.op === '+') {
+      const l = evalStaticConst(e.l, fr)
+      const r = evalStaticConst(e.r, fr)
+      if (l && r && l.k !== undefined && r.k !== undefined) return { t: null, k: `${l.k}${r.k}` }
+    }
+    return null
+  }
+
+  function isUntaintedPureExpr(e: Expr, fr: Frame): boolean {
+    if (e.k === 'lit') return true
+    if (e.k === 'id') {
+      const v = fr.env.get(e.name) ?? globals.get(e.name)
+      return !!v && !taintOf(v)
+    }
+    if (e.k === 'bin' && e.op === '+') {
+      return isUntaintedPureExpr(e.l, fr) && isUntaintedPureExpr(e.r, fr)
+    }
+    return false
+  }
+
+  function extractAllowlistGuard(cond: Expr | null, fr: Frame): { varName: string; positive: boolean } | null {
+    if (!cond) return null
+    if (cond.k === 'un' && cond.op === '!') {
+      const inner = extractAllowlistGuard(cond.e, fr)
+      return inner ? { varName: inner.varName, positive: !inner.positive } : null
+    }
+    if (cond.k === 'bin' && (cond.op === '==' || cond.op === '!=')) {
+      const lc = evalStaticConst(cond.l, fr)
+      const rc = evalStaticConst(cond.r, fr)
+      let idName: string | null = null
+      let boolConst: boolean | null = null
+      if (cond.l.k === 'id' && typeof rc?.k === 'boolean') { idName = cond.l.name; boolConst = rc.k }
+      else if (cond.r.k === 'id' && typeof lc?.k === 'boolean') { idName = cond.r.name; boolConst = lc.k }
+      if (idName && boolConst !== null) {
+        const gf = fr.guardFlags?.get(idName)
+        if (gf) {
+          const wantTrue = cond.op === '==' ? boolConst : !boolConst
+          return { varName: gf.varName, positive: wantTrue ? gf.positive : !gf.positive }
+        }
+      }
+    }
+    if (cond.k === 'id') {
+      const gf = fr.guardFlags?.get(cond.name)
+      if (gf) return { varName: gf.varName, positive: gf.positive }
+    }
+    if (cond.k === 'call') {
+      if ((cond.name === 'equals' || cond.name === 'equalsIgnoreCase' || cond.name === 'contentEquals') && cond.obj && cond.args.length === 1) {
+        if (cond.obj.k === 'id' && isUntaintedPureExpr(cond.args[0], fr)) {
+          return { varName: cond.obj.name, positive: true }
+        }
+        if (cond.args[0].k === 'id' && isUntaintedPureExpr(cond.obj, fr)) {
+          return { varName: cond.args[0].name, positive: true }
+        }
+      }
+      if (cond.name === 'contains' && cond.obj && cond.args.length === 1 && cond.args[0].k === 'id' && cond.obj.k === 'id') {
+        const recv = fr.env.get(cond.obj.name) ?? globals.get(cond.obj.name)
+        if (recv && !taintOf(recv)) {
+          return { varName: cond.args[0].name, positive: true }
+        }
+      }
+    }
+    if (cond.k === 'bin' && cond.op === '||') {
+      const l = extractAllowlistGuard(cond.l, fr)
+      const r = extractAllowlistGuard(cond.r, fr)
+      if (l && r && l.varName === r.varName && l.positive && r.positive) {
+        return { varName: l.varName, positive: true }
+      }
+    }
+    if (cond.k === 'bin' && cond.op === '&&') {
+      const l = extractAllowlistGuard(cond.l, fr)
+      const r = extractAllowlistGuard(cond.r, fr)
+      if (l && r && l.varName === r.varName && !l.positive && !r.positive) {
+        return { varName: l.varName, positive: false }
+      }
+    }
+    return null
+  }
+
+  function neutralizeGuardedVar(env: Env, varName: string) {
+    const cur = env.get(varName)
+    if (!cur?.t) return
+    env.set(varName, { t: null, cls: cur.cls, k: cur.k })
+  }
+
+  function assignTo(target: Expr, op: string, rhs: Val, fr: Frame, line: number, rhsExprRef?: Expr) {
     if (target.k === 'id') {
       let nv = rhs
       if (op !== '=') {
@@ -1447,6 +1544,9 @@ ame with rgc params */
       defLines.set(target.name, curRange ?? [line, line])
       if (nv.t) nv.t.hops.push(`L${line}:${target.name}`)
       fr.env.set(target.name, nv)
+      fr.guardFlags?.delete(target.name)
+      const guard = extractAllowlistGuard(rhsExprRef ?? null, fr)
+      if (guard) fr.guardFlags?.set(target.name, guard)
       return
     }
     if (target.k === 'index' && target.obj.k === 'id') {
@@ -1485,6 +1585,9 @@ ame with rgc params */
           if (/(?:^|\.)HttpServletResponse$/.test(s.type)) val = { ...val, cls: 'response' }
           if (/(?:^|\.)PrintWriter$/.test(s.type) && v.init && val.cls !== 'writer') { /* keep */ }
           fr.env.set(v.name, val)
+          fr.guardFlags?.delete(v.name)
+          const declGuard = v.init ? extractAllowlistGuard(v.init, fr) : null
+          if (declGuard) fr.guardFlags?.set(v.name, declGuard)
         }
         return null
       }
@@ -1501,18 +1604,44 @@ ame with rgc params */
       case 'cont': return 'cont'
       case 'block': return execBlock(s.body, fr)
       case 'if': {
+        const guard = extractAllowlistGuard(s.c, fr)
         const c = evalExpr(s.c, fr)
         const tv = truthy(c)
         if (tv === true) return execBlock(s.t, fr)
         if (tv === false) return s.e ? execBlock(s.e, fr) : null
         const pre = cloneEnv(fr.env)
+        const preFlags = fr.guardFlags ? new Map(fr.guardFlags) : new Map<string, { varName: string; positive: boolean }>()
+        if (guard?.positive === true) neutralizeGuardedVar(fr.env, guard.varName)
         const fT = execBlock(s.t, fr)
         const afterT = fr.env
-        const frE: Frame = { ...fr, env: pre }
+        const frE: Frame = { ...fr, env: pre, guardFlags: new Map(preFlags) }
+        if (guard?.positive === false) neutralizeGuardedVar(frE.env, guard.varName)
         const fE = s.e ? execBlock(s.e, frE) : null
         const afterE = frE.env
-        // a branch that returns/throws does not reach the join; break/continue branches DO reach the loop exit
         const dead = (x: Flow) => x === 'ret' || x === 'throw'
+        // Track boolean flag assignments controlled by a positive/negative allowlist check across all 4 flag idioms:
+        // e.g. `boolean allowed = false; if (x.equals("a")) { allowed = true; }`
+        // or   `boolean invalid = false; if (!(x.equals("a") || x.equals("b"))) { invalid = true; }`
+        const tStmts = s.t.length === 1 && s.t[0].k === 'block' ? s.t[0].body : s.t
+        if (guard && !s.e && !dead(fT)) {
+          for (const st of tStmts) {
+            if (st.k === 'expr' && st.e.k === 'assign' && st.e.op === '=' && st.e.target.k === 'id' && st.e.v.k === 'lit' && typeof st.e.v.v === 'boolean') {
+              const flagName = st.e.target.name
+              const assignedBool = st.e.v.v
+              const prevFlag = pre.get(flagName)
+              if (guard.positive && assignedBool === true && prevFlag?.k === false) {
+                fr.guardFlags?.set(flagName, { varName: guard.varName, positive: true })
+              } else if (!guard.positive && assignedBool === false && prevFlag?.k === true) {
+                fr.guardFlags?.set(flagName, { varName: guard.varName, positive: true })
+              } else if (!guard.positive && assignedBool === true && prevFlag?.k === false) {
+                fr.guardFlags?.set(flagName, { varName: guard.varName, positive: false })
+              } else if (guard.positive && assignedBool === false && prevFlag?.k === true) {
+                fr.guardFlags?.set(flagName, { varName: guard.varName, positive: false })
+              }
+            }
+          }
+        }
+        // a branch that returns/throws does not reach the join; break/continue branches DO reach the loop exit
         const out: Env = dead(fT) && dead(fE) ? cloneEnv(afterT) : dead(fT) ? cloneEnv(afterE) : dead(fE) ? cloneEnv(afterT) : joinEnv(afterT, afterE)
         afterT.clear()
         out.forEach((v, k) => afterT.set(k, v))
@@ -1622,7 +1751,7 @@ ame with rgc params */
       env.set(p.name, v)
     }
     void isHelper
-    try { execBlock(m.body, { env, rets: [], depth: 0, stack: [m.name] }) } catch (err) { if (process.env.JAVA_DF_DEBUG) console.error('java method error', m.name, String((err as Error).stack).split('\n').slice(0, 4).join(' | ')) }
+    try { execBlock(m.body, { env, rets: [], depth: 0, stack: [m.name], guardFlags: new Map() }) } catch (err) { if (process.env.JAVA_DF_DEBUG) console.error('java method error', m.name, String((err as Error).stack).split('\n').slice(0, 4).join(' | ')) }
   }
 
   for (const k of cleanKeys) if (!taintedKeys.has(k)) result.suppressedSinkLines.add(k)
