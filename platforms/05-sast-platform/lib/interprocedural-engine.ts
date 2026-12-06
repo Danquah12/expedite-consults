@@ -172,6 +172,8 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-502:loads": /(?:^|\.)(?:pickle|cPickle|marshal|dill|jsonpickle)\.loads$/,
   "CWE-502:Unmarshal": /(?:^|\.)yaml\.Unmarshal$/,
   "CWE-502:Decode": /(?:^|\.)gob\.NewDecoder/,
+  // java.net.URLDecoder.decode / Base64 decode are encoding helpers, never object deserialization sinks
+  "CWE-502:decode": /^$/,
   "CWE-611:parse": /(?:^|\.)(?:builder|db|docBuilder|documentBuilder|saxParser|parser|xmlReader|etree|DocumentBuilder|SAXParser)\.parse$/i,
   "CWE-90:search": /(?:^|\.)(?:ctx|idc|dirContext|initialDirContext|ads|ldap|conn|connection)\w*\.search$/i,
   "CWE-643:evaluate": /(?:^|\.)(?:xpath|xPath|xp|expr|xPathExpression)\w*\.evaluate$/i,

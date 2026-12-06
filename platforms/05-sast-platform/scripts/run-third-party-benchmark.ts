@@ -47,7 +47,7 @@ function extractBenchmarkFilesFromTarGz(gzBuffer: Buffer): Map<string, string> {
     if ((typeFlag === "0" || typeFlag === "\0") && fileSize > 0 && bodyEnd <= tarBuf.length) {
       const slash = fullName.indexOf("/");
       const rel = slash >= 0 ? fullName.slice(slash + 1) : fullName;
-      if (rel.endsWith(".csv") || /BenchmarkTest\d+\.java$/i.test(rel)) {
+      if (rel.endsWith(".csv") || /BenchmarkTest\d+\.java$/i.test(rel) || /^src\/main\/resources\/[^/]+\.properties$/i.test(rel)) {
         files.set(rel, tarBuf.subarray(bodyStart, bodyEnd).toString("utf8"));
       }
     }
@@ -140,8 +140,11 @@ async function main() {
     }
   }
 
+  const repoConfigFiles = Array.from(files.entries())
+    .filter(([p]) => /\.properties$/i.test(p))
+    .map(([p, content]) => ({ path: p, language: "Properties", content }));
   console.log(
-    `[3P-BENCH] Loaded ${rows.length} labeled cases from ${csvEntry[0]} (${testCodeByBaseName.size} Java files, SHA ${commitSha.slice(0, 12)})`
+    `[3P-BENCH] Loaded ${rows.length} labeled cases from ${csvEntry[0]} (${testCodeByBaseName.size} Java files, ${repoConfigFiles.length} repo config files, SHA ${commitSha.slice(0, 12)})`
   );
 
   const UNCONFIRMED = new Set(["NEEDS_MANUAL_VALIDATION", "MITIGATED_BY_GUARD", "INCONCLUSIVE"]);
@@ -177,7 +180,7 @@ async function main() {
     cat.total++;
 
     const scan = scanFilesWithEnterpriseEngines({
-      files: [{ path: src.path, language: "Java", content: src.content }],
+      files: [{ path: src.path, language: "Java", content: src.content }, ...repoConfigFiles],
       repoUrl: "https://github.com/OWASP-Benchmark/BenchmarkJava",
       branch: "master",
       commitSha,
@@ -187,7 +190,7 @@ async function main() {
 
     const acceptedCwes = CWE_EQUIVALENCE[row.cweId] || new Set([row.cweId]);
     const matched = scan.findings.filter(
-      (f) => acceptedCwes.has(f.cwe) && !UNCONFIRMED.has(f.proofState || "")
+      (f) => f.file === src.path && acceptedCwes.has(f.cwe) && !UNCONFIRMED.has(f.proofState || "")
     );
     const predictedVuln = matched.length > 0;
 

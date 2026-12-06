@@ -411,10 +411,12 @@ export function resolveTypedProofClassification(
       });
     }
     const hasFileIoSink =
-      /(?:readAllBytes|readAllLines|new\s+FileInputStream|new\s+FileReader|new\s+FileOutputStream|Files\.(?:read|write|newInputStream|copy|delete)|fs\.(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink)|res\.sendFile|open\s*\()/i.test(
+      /(?:readAllBytes|readAllLines|new\s+(?:java\.io\.)?(?:FileInputStream|FileReader|FileOutputStream|FileWriter|RandomAccessFile)\s*\(|Files\.(?:read|write|newInputStream|copy|delete)|fs\.(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink)|res\.sendFile|open\s*\()/i.test(
         `${f.codeSnippet || ""}\n${f.sink || ""}`
       );
-    if (!hasFileIoSink) {
+    const engineTracedFeasibleIo =
+      f.interprocedural?.status === "ESTABLISHED" && f.interprocedural.pathFeasibility?.status === "FEASIBLE";
+    if (!hasFileIoSink && !engineTracedFeasibleIo) {
       return qualifyArchCandidate({
         proofState: "NEEDS_MANUAL_VALIDATION",
         evidenceType: "TAINT_DATAFLOW",
@@ -793,7 +795,7 @@ public final class VerifiedTlsClientConfig {
 
   const pathCandidateWithoutSink =
     f.cwe === "CWE-22" &&
-    !/(?:readAllBytes|readAllLines|new\s+FileInputStream|new\s+FileReader|new\s+FileOutputStream|Files\.(?:read|write|newInputStream|copy|delete)|fs\.(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink)|res\.sendFile|open\s*\()/i.test(
+    !/(?:readAllBytes|readAllLines|new\s+(?:java\.io\.)?(?:FileInputStream|FileReader|FileOutputStream|FileWriter|RandomAccessFile)\s*\(|Files\.(?:read|write|newInputStream|copy|delete)|fs\.(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink)|res\.sendFile|open\s*\()/i.test(
       `${f.codeSnippet || ""}\n${f.sink || ""}`
     );
   if (pathCandidateWithoutSink) {

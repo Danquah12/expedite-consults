@@ -2941,7 +2941,7 @@ export function deriveFindingAuditMetadata(params: {
   // AT-07: Path traversal requires an actual file read/write/delete sink in scope to be DATAFLOW_CONFIRMED
   if (cwe === "CWE-22") {
     const hasFileIoSink =
-      /(?:readAllBytes|readAllLines|new\s+FileInputStream|new\s+FileReader|new\s+FileOutputStream|Files\.(?:read|write|newInputStream|copy|delete)|fs\.(?:readFile|readFileSync|createReadStream|writeFile|unlink)|open\s*\()/i.test(
+      /(?:readAllBytes|readAllLines|new\s+(?:java\.io\.)?(?:FileInputStream|FileReader|FileOutputStream|FileWriter|RandomAccessFile)\s*\(|Files\.(?:read|write|newInputStream|copy|delete)|fs\.(?:readFile|readFileSync|createReadStream|writeFile|unlink)|open\s*\()/i.test(
         surroundingText
       );
     if (!hasFileIoSink) {
@@ -3037,6 +3037,58 @@ export function deriveFindingAuditMetadata(params: {
   };
 }
 
+/**
+ * Collects key=value pairs from repository *.properties files (Java config) for config-aware rule evaluation.
+ */
+export function collectRepositoryProperties(
+  files: { path: string; content: string }[]
+): Map<string, string> {
+  const props = new Map<string, string>();
+  for (const f of files) {
+    if (!/\.properties$/i.test(f.path)) continue;
+    for (const rawLine of f.content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#") || line.startsWith("!")) continue;
+      const m = line.match(/^([A-Za-z0-9_.\-]+)\s*[=:]\s*(.*)$/);
+      if (m && !props.has(m[1])) props.set(m[1], m[2].trim());
+    }
+  }
+  return props;
+}
+
+/**
+ * Rewrites `x.getProperty("key", "default")` to the repository-configured literal (line-preserving),
+ * then substitutes `getInstance(var)` with the constant literal assigned to `var` in the same file.
+ */
+export function resolveConfigPropertyLiterals(
+  filePath: string,
+  content: string,
+  props: Map<string, string>
+): string {
+  if (!/\.(?:java|kt|scala|groovy)$/i.test(filePath)) return content;
+  let out = content;
+  if (props.size > 0) {
+    out = out.replace(
+      /\b[A-Za-z_$][\w$.]*\.getProperty\s*\(\s*"([^"]+)"\s*(?:,\s*"[^"]*"\s*)?\)/g,
+      (full, key: string) => {
+        const v = props.get(key);
+        return v !== undefined ? JSON.stringify(v) : full;
+      }
+    );
+  }
+  const literalVars = new Map<string, string>();
+  for (const m of out.matchAll(/\bString\s+([A-Za-z_$][\w$]*)\s*=\s*("(?:[^"\\]|\\.)*")\s*;/g)) {
+    literalVars.set(m[1], m[2]);
+  }
+  if (literalVars.size > 0) {
+    out = out.replace(/\bgetInstance\s*\(\s*([A-Za-z_$][\w$]*)\s*([,)])/g, (full, v: string, tail: string) => {
+      const lit = literalVars.get(v);
+      return lit ? `getInstance(${lit}${tail}` : full;
+    });
+  }
+  return out;
+}
+
 export function scanFilesWithEnterpriseEngines(params: {
   files: { path: string; language?: string; content: string }[];
   repoUrl: string;
@@ -3086,7 +3138,15 @@ export function scanFilesWithEnterpriseEngines(params: {
   const ENDPOINT_DEF_RE =
     /(?:@(?:GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|RequestMapping|app\.route|router\.(?:get|post|put|delete)|Http(?:Get|Post|Put|Delete))\b|\b(?:app|router|mux|r)\.(?:get|post|put|delete|HandleFunc|Handle)\s*\(|\bRoute::(?:get|post|put|delete)\s*\()/;
 
-  for (const fileObj of files) {
+  // Config-aware resolution: collect key=value pairs from scanned *.properties files so that
+  // `props.getProperty("key", "default")` resolves to the value actually deployed with the repo.
+  const repoProperties = collectRepositoryProperties(files);
+
+  for (const fileObjRaw of files) {
+    const fileObj = {
+      ...fileObjRaw,
+      content: resolveConfigPropertyLiterals(fileObjRaw.path, fileObjRaw.content, repoProperties),
+    };
     const rawLines = fileObj.content.split(/\r?\n/);
     linesScanned += rawLines.length;
     const fileLang = fileObj.language || detectLanguageFromPath(fileObj.path, primaryLanguage);
@@ -3100,7 +3160,7 @@ export function scanFilesWithEnterpriseEngines(params: {
 
     // Full-file SHA-256 + granular code role classification (P0-06 & P0-08)
     const fullText = fileObj.content;
-    const fileSha256 = (fileObj as { fileSha256?: string }).fileSha256 || sha256HexSync(fullText);
+    const fileSha256 = (fileObj as { fileSha256?: string }).fileSha256 || sha256HexSync(fileObjRaw.content);
     const fileRoleInfo = classifyCodeRole({
       filePath: fileObj.path,
       repoUrl,
@@ -4309,6 +4369,20 @@ export function scanFilesWithEnterpriseEngines(params: {
           if (traced.length >= 2) {
             f.taintPath = traced;
             f.source = flow.steps.find((s) => s.kind === "source")?.text || f.source;
+          }
+          // Engine traced a feasible untrusted source-to-sink path: promote unconfirmed regex/plugin matches
+          if (
+            flow.pathFeasibility.status === "FEASIBLE" &&
+            (f.proofState === "NEEDS_MANUAL_VALIDATION" || f.proofState === "DETECTED_STATIC")
+          ) {
+            f.proofState = "DATAFLOW_CONFIRMED";
+            f.status = "Open";
+            f.reachable = true;
+            f.auditDisposition = `Dataflow-Confirmed ${f.cwe} (${flow.functionChain.join(" -> ")}) — ${flow.pathFeasibility.reason}`;
+            if (vf) {
+              vf.status = "confirmed";
+              vf.groundTruthCategory = "actually_vulnerable";
+            }
           }
           if (f.language === "Java" && flow.pathFeasibility.status !== "FEASIBLE") {
             f.proofState = flow.pathFeasibility.status === "GUARDED" ? "MITIGATED_BY_GUARD" : "NEEDS_MANUAL_VALIDATION";
