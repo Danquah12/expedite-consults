@@ -188,8 +188,8 @@ export function parseSocialVideoUrl(rawInput: string): ParsedSocialVideo | null 
           ? `https://www.youtube.com/watch?v=${yt.id}&list=${encodeURIComponent(playlistId)}`
           : `https://www.youtube.com/watch?v=${yt.id}`
       const embedUrl = playlistId
-        ? `https://www.youtube.com/embed/${yt.id}?list=${encodeURIComponent(playlistId)}&autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
-        : `https://www.youtube.com/embed/${yt.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
+        ? `https://www.youtube.com/embed/${yt.id}?list=${encodeURIComponent(playlistId)}&autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
+        : `https://www.youtube.com/embed/${yt.id}?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
       return {
         provider: "youtube",
         platform: "YouTube",
@@ -218,7 +218,7 @@ export function parseSocialVideoUrl(rawInput: string): ParsedSocialVideo | null 
         platform: "YouTube",
         originalUrl,
         canonicalUrl: `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`,
-        embedUrl: `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`,
+        embedUrl: `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`,
         playlistId,
         isVertical: false,
         formatLabel: isMusicHost ? "YT MUSIC PLAYLIST" : "YT PLAYLIST",

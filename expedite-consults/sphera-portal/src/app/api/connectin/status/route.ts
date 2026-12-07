@@ -203,8 +203,8 @@ async function enrichSocialMetadata(item: ParsedSocialVideo, customTitle: string
         const extraTracks = pageMeta.videoIds.slice(1, 25)
         const embedUrl =
           extraTracks.length > 0
-            ? `https://www.youtube.com/embed/${firstId}?playlist=${extraTracks.join(",")}&autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
-            : `https://www.youtube.com/embed/${firstId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
+            ? `https://www.youtube.com/embed/${firstId}?playlist=${extraTracks.join(",")}&autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
+            : `https://www.youtube.com/embed/${firstId}?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
         active = {
           ...active,
           videoId: firstId,

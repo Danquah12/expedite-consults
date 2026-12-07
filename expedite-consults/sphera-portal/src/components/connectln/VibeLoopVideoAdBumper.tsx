@@ -140,14 +140,12 @@ export function VibeLoopVideoAdBumper({
 
     window.addEventListener("pointerdown", unmuteOnGesture, { passive: true })
     window.addEventListener("click", unmuteOnGesture, { passive: true })
-    window.addEventListener("touchend", unmuteOnGesture, { passive: true })
     window.addEventListener("keydown", unmuteOnGesture, { passive: true })
     window.addEventListener("connectln:audio-unlocked", unmuteOnGesture)
 
     return () => {
       window.removeEventListener("pointerdown", unmuteOnGesture)
       window.removeEventListener("click", unmuteOnGesture)
-      window.removeEventListener("touchend", unmuteOnGesture)
       window.removeEventListener("keydown", unmuteOnGesture)
       window.removeEventListener("connectln:audio-unlocked", unmuteOnGesture)
       if (errorFallbackTimerRef.current) {

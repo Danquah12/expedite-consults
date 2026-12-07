@@ -469,13 +469,11 @@ export function AutoPlayInViewVideo({
 
     window.addEventListener("pointerdown", enableSpeakerIfFocused, { passive: true })
     window.addEventListener("click", enableSpeakerIfFocused, { passive: true })
-    window.addEventListener("touchend", enableSpeakerIfFocused, { passive: true })
     window.addEventListener("keydown", enableSpeakerIfFocused, { passive: true })
     window.addEventListener("connectln:audio-unlocked", enableSpeakerIfFocused)
     return () => {
       window.removeEventListener("pointerdown", enableSpeakerIfFocused)
       window.removeEventListener("click", enableSpeakerIfFocused)
-      window.removeEventListener("touchend", enableSpeakerIfFocused)
       window.removeEventListener("keydown", enableSpeakerIfFocused)
       window.removeEventListener("connectln:audio-unlocked", enableSpeakerIfFocused)
     }

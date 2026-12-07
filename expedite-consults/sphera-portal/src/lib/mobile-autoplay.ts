@@ -63,8 +63,10 @@ export function isMobileAudioUnlocked(): boolean {
 
 /**
  * Installs a lightweight global first-interaction audio unlock listener for iOS & Android.
- * Uses `click`, `touchend`, and `keydown` (real iOS WebKit gesture activations — NOT `touchstart`,
- * which fires on scroll drags).
+ * IMPORTANT: Uses `click` and `keydown` ONLY (never `touchstart` or `touchend`), because
+ * scrolling on iPhone fires `touchstart` + `touchend` without granting WebKit media-unmute
+ * permission — firing audio unlock during a scroll drag causes iOS Safari to abort YouTube
+ * & HTML5 autoplay and show the red play button!
  */
 export function ensureGlobalMobileAudioUnlock(): void {
   if (typeof window === "undefined" || globalUnlockInstalled) return
@@ -95,7 +97,6 @@ export function ensureGlobalMobileAudioUnlock(): void {
     } catch {}
   }
 
-  window.addEventListener("touchend", unlockAudioSession, { capture: true, passive: true })
   window.addEventListener("click", unlockAudioSession, { capture: true, passive: true })
   window.addEventListener("keydown", unlockAudioSession, { capture: true, passive: true })
 }
@@ -345,6 +346,9 @@ export function safeAutoPlayVideo(
         .catch(() => {
           attachReadyRetry(true)
         })
+      if (video.readyState < 2) {
+        attachReadyRetry(true)
+      }
     })
   }
 }

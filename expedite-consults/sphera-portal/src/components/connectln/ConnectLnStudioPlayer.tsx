@@ -320,7 +320,12 @@ export function ConnectLnStudioPlayer({
     setInlineVideoHistory([])
   }, [youtubeId, directVideoUrl, embedUrl, title])
 
-  const rawYoutubeId = inlineVideoOverride ? inlineVideoOverride.youtubeId || "" : youtubeId
+  const explicitEmbedUrl = inlineVideoOverride ? inlineVideoOverride.embedUrl : embedUrl
+  const rawYoutubeId =
+    (inlineVideoOverride ? inlineVideoOverride.youtubeId || "" : youtubeId) ||
+    (explicitEmbedUrl && /youtube(?:-nocookie)?\.com\/embed\//i.test(explicitEmbedUrl)
+      ? extractPlayableYoutubeId(explicitEmbedUrl)
+      : "")
   const rawDirectVideoUrl = inlineVideoOverride ? inlineVideoOverride.directVideoUrl : directVideoUrl
   const geminiOriginal = !rawDirectVideoUrl ? resolveGeminiOriginalForYoutubeId(rawYoutubeId) : null
   const activeYoutubeId = geminiOriginal ? "" : rawYoutubeId
@@ -437,6 +442,8 @@ export function ConnectLnStudioPlayer({
   const dismissedPauseOverlayRef = useRef<boolean>(false)
   const lastInterceptedYtIdRef = useRef<string>("")
   const wasPlayingBeforeCallRef = useRef<boolean>(false)
+  const lastMobileYtUnmuteAtRef = useRef<number>(0)
+  const ytActualStateRef = useRef<number>(-1)
   const isPlayingStateRef = useRef<boolean>(effectiveAutoPlay)
   isPlayingStateRef.current = isPlaying
   const isVoiceDuckingRef = useRef<boolean>(false)
@@ -939,12 +946,13 @@ export function ConnectLnStudioPlayer({
       }
       if (!isPlayingStateRef.current || initialMuted) return
       if (shouldMuteForTranslation()) return
-      // On mobile touchscreens, ignore pointerdown/touchstart (which fire mid-scroll);
-      // enable sound automatically on touchend / click / keydown / audio-unlocked with iOS anti-pause recovery!
+      // On mobile touchscreens, NEVER unmute on scroll gestures (touchstart/touchend/pointerdown)
+      // or async cross-origin YouTube events — only real taps (`click`)!
       if (
         isMobileAutoplayRestricted() &&
         evt &&
-        (evt.type === "touchstart" || evt.type === "pointerdown")
+        evt.type !== "click" &&
+        evt.type !== "keydown"
       ) {
         return
       }
@@ -960,6 +968,10 @@ export function ConnectLnStudioPlayer({
           },
         })
       } else if (effectiveProvider === "youtube") {
+        // On iPhone/mobile, YouTube unMute MUST only run inside a synchronous `click` while already playing
+        if (isMobileAutoplayRestricted()) {
+          lastMobileYtUnmuteAtRef.current = Date.now()
+        }
         sendYtCommand("unMute")
         sendYtCommand("setVolume", [100])
         sendYtCommand("playVideo")
@@ -981,7 +993,6 @@ export function ConnectLnStudioPlayer({
     window.addEventListener("connectln:noctis-voice-duck", handleDuckEvt)
     window.addEventListener("pointerdown", handleUserGestureUnmute, { passive: true })
     window.addEventListener("keydown", handleUserGestureUnmute, { passive: true })
-    window.addEventListener("touchend", handleUserGestureUnmute, { passive: true })
     window.addEventListener("click", handleUserGestureUnmute, { passive: true })
     window.addEventListener("connectln:audio-unlocked", handleUserGestureUnmute)
     return () => {
@@ -992,7 +1003,6 @@ export function ConnectLnStudioPlayer({
       window.removeEventListener("connectln:noctis-voice-duck", handleDuckEvt)
       window.removeEventListener("pointerdown", handleUserGestureUnmute)
       window.removeEventListener("keydown", handleUserGestureUnmute)
-      window.removeEventListener("touchend", handleUserGestureUnmute)
       window.removeEventListener("click", handleUserGestureUnmute)
       window.removeEventListener("connectln:audio-unlocked", handleUserGestureUnmute)
     }
@@ -1116,7 +1126,8 @@ export function ConnectLnStudioPlayer({
     setShowMoreVideosOverlay(false)
     dismissedPauseOverlayRef.current = false
     lastInterceptedYtIdRef.current = ""
-    setIsMutedState(initialMuted || shouldMuteForTranslation())
+    ytActualStateRef.current = -1
+    setIsMutedState(initialMuted || shouldMuteForTranslation() || isMobileAutoplayRestricted())
     if (effectiveAutoPlay) {
       notifyExclusiveVideoPlay(effectivePlayerId)
     }
@@ -1129,6 +1140,20 @@ export function ConnectLnStudioPlayer({
       if (!e.data || typeof e.data !== "string") return
       try {
         const data = JSON.parse(e.data)
+        // Official YouTube IFrame API `onReady` event: immediately kick muted inline autoplay on iPhone/mobile!
+        if (data.event === "onReady" && effectiveAutoPlay && !effectiveStopped && adPhaseRef.current === "none") {
+          if (shouldMuteForTranslation() || isMobileAutoplayRestricted()) {
+            sendYtCommand("setVolume", [0])
+            sendYtCommand("mute")
+            setIsMutedState(true)
+            sendYtCommand("playVideo")
+          } else if (!initialMuted) {
+            sendYtCommand("unMute")
+            sendYtCommand("setVolume", [100])
+            setIsMutedState(false)
+            sendYtCommand("playVideo")
+          }
+        }
         if (data.event === "infoDelivery" && data.info) {
           const rawReportedId =
             typeof data.info.videoData?.video_id === "string"
@@ -1170,7 +1195,9 @@ export function ConnectLnStudioPlayer({
             setDuration(data.info.duration)
           }
           const translationMuting = shouldMuteForTranslation()
-          const canAutoUnmuteNow = !isMobileAutoplayRestricted() || isMobileAudioUnlocked()
+          // On mobile/iPhone, NEVER send async `unMute` inside postMessage telemetry (`infoDelivery` / `playerState === 1`).
+          // Apple WebKit intercepts async cross-origin unMute and immediately pauses YouTube back to the red play button!
+          const canAutoUnmuteAsync = !isMobileAutoplayRestricted()
           if (
             translationMuting &&
             (data.info.muted === false ||
@@ -1180,7 +1207,7 @@ export function ConnectLnStudioPlayer({
             sendYtCommand("mute")
             setIsMutedState(true)
           } else if (
-            canAutoUnmuteNow &&
+            canAutoUnmuteAsync &&
             !translationMuting &&
             !initialMuted &&
             (data.info.muted === true ||
@@ -1194,6 +1221,7 @@ export function ConnectLnStudioPlayer({
           }
           if (typeof data.info.playerState === "number") {
             const pState = data.info.playerState
+            ytActualStateRef.current = pState
             if ((window as any).__connectlnCallSilenceActive && pState === 1) {
               sendYtCommand("mute")
               sendYtCommand("pauseVideo")
@@ -1213,17 +1241,36 @@ export function ConnectLnStudioPlayer({
                 sendYtCommand("setVolume", [0])
                 sendYtCommand("mute")
                 setIsMutedState(true)
-              } else if (canAutoUnmuteNow && !initialMuted) {
+              } else if (canAutoUnmuteAsync && !initialMuted) {
                 sendYtCommand("unMute")
                 sendYtCommand("setVolume", [100])
                 setIsMutedState(false)
               }
             } else if (pState === 2) {
+              // iPhone WebKit anti-pause recovery: if YouTube paused immediately after a mobile unMute attempt,
+              // immediately re-mute and resume playback so the video never freezes on the red play button!
+              if (
+                isMobileAutoplayRestricted() &&
+                Date.now() - lastMobileYtUnmuteAtRef.current < 1800
+              ) {
+                lastMobileYtUnmuteAtRef.current = 0
+                sendYtCommand("mute")
+                sendYtCommand("playVideo")
+                setIsMutedState(true)
+                return
+              }
               setIsPlaying(false)
               setPlaybackPhase("paused")
               setControlsVisible(true)
               if (!dismissedPauseOverlayRef.current) {
                 setShowMoreVideosOverlay(true)
+              }
+            } else if (pState === -1) {
+              // Unstarted state (red play button): on mobile, immediately kick muted playVideo so it starts rolling!
+              if (isMobileAutoplayRestricted() && effectiveAutoPlay && !effectiveStopped) {
+                sendYtCommand("mute")
+                sendYtCommand("playVideo")
+                setIsMutedState(true)
               }
             } else if (pState === 0) {
               setIsPlaying(false)
@@ -1386,12 +1433,13 @@ export function ConnectLnStudioPlayer({
       modestbranding: "1",
       playsinline: "1",
       enablejsapi: "1",
+      widgetid: "1",
       origin: playerOrigin,
       cc_load_policy: initialLangRef.current !== normalizedSourceLang ? "1" : "0",
       cc_lang_pref: initialLangRef.current,
       hl: initialLangRef.current,
     })
-    return `https://www.youtube-nocookie.com/embed/${resolvedYoutubeId}?${params.toString()}`
+    return `https://www.youtube.com/embed/${resolvedYoutubeId}?${params.toString()}`
   }, [resolvedYoutubeId, effectiveAutoPlay, initialMuted, normalizedSourceLang, playerOrigin, shouldMuteForTranslation])
 
   // Ensure HTML5 direct <video> always starts playing when mounted with effectiveAutoPlay (iOS-safe muted inline start + desktop unmuted fallback)
@@ -1438,17 +1486,42 @@ export function ConnectLnStudioPlayer({
         sendYtCommand("setVolume", [0])
         sendYtCommand("mute")
         setIsMutedState(true)
+        sendYtCommand("playVideo")
+      } else if (isMobileAutoplayRestricted()) {
+        // On iPhone/mobile, start playVideo + track unmute attempt with automatic muted anti-pause recovery
+        lastMobileYtUnmuteAtRef.current = Date.now()
+        sendYtCommand("playVideo")
+        sendYtCommand("unMute")
+        sendYtCommand("setVolume", [100])
+        setIsMutedState(false)
       } else {
         sendYtCommand("unMute")
         sendYtCommand("setVolume", [100])
         setIsMutedState(false)
+        sendYtCommand("playVideo")
       }
-      sendYtCommand("playVideo")
     }
     revealControlsTemporarily()
   }, [effectivePlayerId, effectiveProvider, initialMuted, isHtml5Direct, playbackPhase, revealControlsTemporarily, sendYtCommand, shouldMuteForTranslation])
 
   const handleCanvasClick = useCallback(() => {
+    // If YouTube hasn't actually entered playing state yet (e.g. unstarted -1 / buffering / paused),
+    // tapping the canvas MUST start playback — never send pauseVideo!
+    if (effectiveProvider === "youtube" && ytActualStateRef.current !== 1) {
+      handleResumePlayer()
+      return
+    }
+    // On mobile/iPhone: if the video is playing muted, first tap immediately turns sound ON (like Instagram/TikTok/LinkedIn)
+    if (isPlaying && isMutedState && isMobileAutoplayRestricted() && !shouldMuteForTranslation()) {
+      lastMobileYtUnmuteAtRef.current = Date.now()
+      ;(window as any).__connectlnAudioUnlocked = true
+      sendYtCommand("unMute")
+      sendYtCommand("setVolume", [100])
+      sendYtCommand("playVideo")
+      setIsMutedState(false)
+      revealControlsTemporarily()
+      return
+    }
     if (isPlaying) {
       dismissedPauseOverlayRef.current = false
       sendYtCommand("pauseVideo")
@@ -1459,7 +1532,7 @@ export function ConnectLnStudioPlayer({
     } else {
       handleResumePlayer()
     }
-  }, [handleResumePlayer, isPlaying, sendYtCommand])
+  }, [effectiveProvider, handleResumePlayer, isMutedState, isPlaying, revealControlsTemporarily, sendYtCommand, shouldMuteForTranslation])
 
   const toggleYouTubePlayPause = useCallback(() => {
     if (isPlaying) {
@@ -1520,6 +1593,9 @@ export function ConnectLnStudioPlayer({
           } catch {}
         }
       } else {
+        if (isMobileAutoplayRestricted()) {
+          lastMobileYtUnmuteAtRef.current = Date.now()
+        }
         sendYtCommand("unMute")
         sendYtCommand("setVolume", [100])
         sendYtCommand("playVideo")
@@ -1839,8 +1915,7 @@ export function ConnectLnStudioPlayer({
               data-connectln-player-id={effectivePlayerId}
               src={compliantYouTubeSrc}
               title={activeTitle}
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               referrerPolicy="strict-origin-when-cross-origin"
               tabIndex={-1}
               onLoad={() => {
@@ -1849,18 +1924,33 @@ export function ConnectLnStudioPlayer({
                 if (win) {
                   win.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
                 }
-                const mobileLocked = isMobileAutoplayRestricted() && !isMobileAudioUnlocked()
-                if (shouldMuteForTranslation() || mobileLocked) {
+                const mobileRestricted = isMobileAutoplayRestricted()
+                // On iPhone/mobile: NEVER call unMute inside async onLoad (WebKit immediately aborts autoplay
+                // and shows YouTube's red play button!). Always start muted inline + playVideo!
+                if (shouldMuteForTranslation() || mobileRestricted) {
                   sendYtCommand("setVolume", [0])
                   sendYtCommand("mute")
                   setIsMutedState(true)
                   if (effectiveAutoPlay && !effectiveStopped) {
                     sendYtCommand("playVideo")
-                    setTimeout(() => {
-                      if (!effectiveStopped && adPhaseRef.current === "none") {
-                        sendYtCommand("playVideo")
-                      }
-                    }, 350)
+                    ;[250, 700, 1400].forEach((delay) => {
+                      setTimeout(() => {
+                        if (
+                          !effectiveStopped &&
+                          adPhaseRef.current === "none" &&
+                          ytActualStateRef.current !== 1
+                        ) {
+                          const w = ytIframeRef.current?.contentWindow
+                          if (w) {
+                            try {
+                              w.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
+                            } catch {}
+                          }
+                          sendYtCommand("mute")
+                          sendYtCommand("playVideo")
+                        }
+                      }, delay)
+                    })
                   }
                 } else if (!initialMuted) {
                   sendYtCommand("unMute")

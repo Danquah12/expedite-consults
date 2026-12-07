@@ -203,7 +203,6 @@ function HarvestedMp4Player({
     observer?.observe(vid)
 
     window.addEventListener("pointerdown", unlockMp4, { passive: true })
-    window.addEventListener("touchend", unlockMp4, { passive: true })
     window.addEventListener("click", unlockMp4, { passive: true })
     window.addEventListener("keydown", unlockMp4, { passive: true })
     window.addEventListener("connectln:audio-unlocked", unlockMp4)
@@ -213,7 +212,6 @@ function HarvestedMp4Player({
     return () => {
       observer?.disconnect()
       window.removeEventListener("pointerdown", unlockMp4)
-      window.removeEventListener("touchend", unlockMp4)
       window.removeEventListener("click", unlockMp4)
       window.removeEventListener("keydown", unlockMp4)
       window.removeEventListener("connectln:audio-unlocked", unlockMp4)

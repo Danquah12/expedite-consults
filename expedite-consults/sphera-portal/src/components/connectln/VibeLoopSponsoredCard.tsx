@@ -111,14 +111,12 @@ export function VibeLoopSponsoredCard({
       })
     }
 
-    window.addEventListener("touchend", unmuteIfInView, { passive: true })
     window.addEventListener("click", unmuteIfInView, { passive: true })
     window.addEventListener("connectln:audio-unlocked", unmuteIfInView)
 
     return () => {
       inViewRef.current = false
       obs.disconnect()
-      window.removeEventListener("touchend", unmuteIfInView)
       window.removeEventListener("click", unmuteIfInView)
       window.removeEventListener("connectln:audio-unlocked", unmuteIfInView)
     }

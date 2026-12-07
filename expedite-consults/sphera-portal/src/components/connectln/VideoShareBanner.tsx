@@ -319,7 +319,6 @@ export function VideoShareBanner({
     }
 
     window.addEventListener("pointerdown", unlockDirect, { passive: true })
-    window.addEventListener("touchend", unlockDirect, { passive: true })
     window.addEventListener("click", unlockDirect, { passive: true })
     window.addEventListener("keydown", unlockDirect, { passive: true })
     window.addEventListener("connectln:audio-unlocked", unlockDirect)
@@ -328,7 +327,6 @@ export function VideoShareBanner({
     window.addEventListener("connectln:noctis-command-language", onDuckOrLangChange)
     return () => {
       window.removeEventListener("pointerdown", unlockDirect)
-      window.removeEventListener("touchend", unlockDirect)
       window.removeEventListener("click", unlockDirect)
       window.removeEventListener("keydown", unlockDirect)
       window.removeEventListener("connectln:audio-unlocked", unlockDirect)
