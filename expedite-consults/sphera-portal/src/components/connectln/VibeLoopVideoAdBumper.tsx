@@ -7,6 +7,7 @@ import {
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
   safeAutoPlayVideo,
+  safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
 
 interface VibeLoopVideoAdBumperProps {
@@ -41,7 +42,7 @@ export function VibeLoopVideoAdBumper({
   const catalog = useUnifiedSponsoredCatalog()
   const [elapsed, setElapsed] = useState(0)
   const [totalDuration, setTotalDuration] = useState<number>(15)
-  const [isMuted, setIsMuted] = useState(() => isMobileAutoplayRestricted())
+  const [isMuted, setIsMuted] = useState(false)
   const userManuallyMutedRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const completedRef = useRef(false)
@@ -122,33 +123,33 @@ export function VibeLoopVideoAdBumper({
       ) {
         return
       }
-      // On iPhone / mobile touch devices, scrolling fires touchstart/pointerdown —
-      // let mobile users unmute via the explicit sound button so WebKit never pauses the ad mid-scroll.
-      if (isMobileAutoplayRestricted()) return
+      if (
+        isMobileAutoplayRestricted() &&
+        (evt.type === "touchstart" || evt.type === "pointerdown")
+      ) {
+        return
+      }
       if (userManuallyMutedRef.current || callSilent) return
       const el = videoRef.current
       if (!el) return
-      el.muted = false
-      el.volume = 1
-      setIsMuted(false)
-      if (typeof window !== "undefined") {
-        ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
-      }
-      if (el.paused && !el.ended) {
-        el.play().catch(() => {})
-      }
+      safeUnmuteVideo(el, {
+        shouldStayMuted: () => userManuallyMutedRef.current || callSilent,
+        onMuteChange: (muted) => setIsMuted(muted),
+      })
     }
 
     window.addEventListener("pointerdown", unmuteOnGesture, { passive: true })
     window.addEventListener("click", unmuteOnGesture, { passive: true })
-    window.addEventListener("touchstart", unmuteOnGesture, { passive: true })
+    window.addEventListener("touchend", unmuteOnGesture, { passive: true })
     window.addEventListener("keydown", unmuteOnGesture, { passive: true })
+    window.addEventListener("connectln:audio-unlocked", unmuteOnGesture)
 
     return () => {
       window.removeEventListener("pointerdown", unmuteOnGesture)
       window.removeEventListener("click", unmuteOnGesture)
-      window.removeEventListener("touchstart", unmuteOnGesture)
+      window.removeEventListener("touchend", unmuteOnGesture)
       window.removeEventListener("keydown", unmuteOnGesture)
+      window.removeEventListener("connectln:audio-unlocked", unmuteOnGesture)
       if (errorFallbackTimerRef.current) {
         window.clearTimeout(errorFallbackTimerRef.current)
         errorFallbackTimerRef.current = null
@@ -179,7 +180,7 @@ export function VibeLoopVideoAdBumper({
       <video
         ref={(el) => {
           videoRef.current = el
-          if (el) prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+          if (el) prepareVideoForMobileAutoplay(el, false)
         }}
         src={item.videoUrl}
         poster={item.posterUrl}

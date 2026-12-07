@@ -17,6 +17,7 @@ import {
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
   safeAutoPlayVideo,
+  safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
 
 interface VibeLoopSponsoredCardProps {
@@ -35,8 +36,10 @@ export function VibeLoopSponsoredCard({
   const catalog = useUnifiedSponsoredCatalog()
   const [dismissed, setDismissed] = useState(false)
   const [currentIdx, setCurrentIdx] = useState(() => Math.abs(adIndex))
-  const [isMuted, setIsMuted] = useState(true)
+  const [isMuted, setIsMuted] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
+  const userManuallyMutedRef = useRef(false)
+  const inViewRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const cardRef = useRef<HTMLDivElement | null>(null)
 
@@ -47,31 +50,33 @@ export function VibeLoopSponsoredCard({
   const platformLabel = item?.sourceLabel || (isBazaar ? "Bazaar Marketplace" : "VibeLoop Market")
   const secondaryCtaLabel = isBazaar ? "Bazaar Store" : "VibeLoop"
 
-  // Auto-play silently while the in-feed card is visibly in viewport (iOS / iPhone mobile-safe threshold + DOM attributes)
+  // Auto-play with sound enabled automatically while the in-feed sponsored card is visibly in viewport (iOS/mobile-safe!)
   useEffect(() => {
     if (variant !== "feed" || dismissed) return
     const el = cardRef.current
     const vid = videoRef.current
     if (!el || !vid || typeof IntersectionObserver === "undefined") return
 
-    prepareVideoForMobileAutoplay(vid, true)
+    prepareVideoForMobileAutoplay(vid, userManuallyMutedRef.current)
     const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.35
-    let inView = false
 
     const obs = new IntersectionObserver(
       (entries) => {
         const entry = entries[0]
         if (!entry) return
         if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
-          inView = true
+          inViewRef.current = true
           safeAutoPlayVideo(vid, {
-            wantMuted: isMuted,
-            shouldStillPlay: () => inView,
+            wantMuted: userManuallyMutedRef.current,
+            shouldStillPlay: () => inViewRef.current,
             onMuteChange: (muted) => setIsMuted(muted),
-            onPlaying: () => setIsPlaying(true),
+            onPlaying: (muted) => {
+              setIsMuted(muted)
+              setIsPlaying(true)
+            },
           })
         } else {
-          inView = false
+          inViewRef.current = false
           vid.pause()
           setIsPlaying(false)
         }
@@ -79,11 +84,45 @@ export function VibeLoopSponsoredCard({
       { threshold: [0, 0.2, 0.35, 0.6] }
     )
     obs.observe(el)
-    return () => {
-      inView = false
-      obs.disconnect()
+
+    const unmuteIfInView = (evt: Event) => {
+      if (
+        evt.target instanceof Element &&
+        evt.target.closest("[data-sponsored-mute-btn='true']")
+      ) {
+        return
+      }
+      if (
+        isMobileAutoplayRestricted() &&
+        (evt.type === "touchstart" || evt.type === "pointerdown")
+      ) {
+        return
+      }
+      if (!inViewRef.current || userManuallyMutedRef.current) return
+      const v = videoRef.current
+      if (!v) return
+      safeUnmuteVideo(v, {
+        shouldStayMuted: () => userManuallyMutedRef.current || !inViewRef.current,
+        onMuteChange: (muted) => setIsMuted(muted),
+        onPlaying: (muted) => {
+          setIsMuted(muted)
+          setIsPlaying(true)
+        },
+      })
     }
-  }, [variant, dismissed, currentIdx, isMuted, item?.videoUrl])
+
+    window.addEventListener("touchend", unmuteIfInView, { passive: true })
+    window.addEventListener("click", unmuteIfInView, { passive: true })
+    window.addEventListener("connectln:audio-unlocked", unmuteIfInView)
+
+    return () => {
+      inViewRef.current = false
+      obs.disconnect()
+      window.removeEventListener("touchend", unmuteIfInView)
+      window.removeEventListener("click", unmuteIfInView)
+      window.removeEventListener("connectln:audio-unlocked", unmuteIfInView)
+    }
+  }, [variant, dismissed, currentIdx, item?.videoUrl])
 
   if (dismissed || !item) return null
 
@@ -265,7 +304,7 @@ export function VibeLoopSponsoredCard({
         <video
           ref={(el) => {
             videoRef.current = el
-            if (el) prepareVideoForMobileAutoplay(el, true)
+            if (el) prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
           }}
           key={item.videoUrl}
           src={item.videoUrl}
@@ -294,12 +333,15 @@ export function VibeLoopSponsoredCard({
 
         <button
           type="button"
+          data-sponsored-mute-btn="true"
           onClick={(e) => {
             e.stopPropagation()
             const nextMuted = !isMuted
+            userManuallyMutedRef.current = nextMuted
             setIsMuted(nextMuted)
             if (videoRef.current) {
               videoRef.current.muted = nextMuted
+              videoRef.current.volume = nextMuted ? 0 : 1
               if (!nextMuted && videoRef.current.paused) {
                 videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {})
               }

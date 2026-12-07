@@ -3420,11 +3420,10 @@ export function ConnectLnCareerMasteryAcademyView({
                               poster={selectedVideo.thumbnailUrl}
                               controls
                               playsInline
-                              muted={isMobileAutoplayRestricted()}
                               preload="auto"
                               ref={(el) => {
                                 if (!el) return
-                                prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+                                prepareVideoForMobileAutoplay(el, false)
                                 if ((el as any).__clnObs) return
                                 ;(el as any).__clnObs = true
                                 if (typeof IntersectionObserver !== "undefined") {
@@ -3922,11 +3921,10 @@ export function ConnectLnCareerMasteryAcademyView({
                         poster={vid.thumbnailUrl}
                         controls
                         playsInline
-                        muted={isMobileAutoplayRestricted()}
                         preload="auto"
                         ref={(el) => {
                           if (!el) return
-                          prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+                          prepareVideoForMobileAutoplay(el, false)
                           if ((el as any).__clnObs) return
                           ;(el as any).__clnObs = true
                           if (typeof IntersectionObserver !== "undefined") {

@@ -1,23 +1,26 @@
 "use client"
 
 /**
- * Shared iOS / iPhone / Mobile WebKit Autoplay Utilities
+ * Shared iOS / iPhone / Android / Desktop Autoplay + Automatic Sound Engine
  *
- * Apple WebKit (iOS Safari, Chrome on iOS, Edge on iOS, in-app browsers) enforces
- * strict inline autoplay requirements:
- * 1. `<video>` MUST carry `playsinline`, `webkit-playsinline`, `muted`, and `defaultMuted = true`
- *    at the DOM attribute & property level BEFORE `.play()` is called.
- * 2. Unmuted programmatic autoplay is strictly blocked by iOS WebKit — and calling
- *    `video.muted = false` or YouTube `unMute` outside a direct synchronous tap handler
- *    (e.g., inside `onPlay`, `onLoad`, `IntersectionObserver`, or `touchstart` while scrolling)
- *    causes iOS WebKit to IMMEDIATELY PAUSE the playing video.
- * 3. Over cellular/Wi-Fi on iPhone, `.play()` called before `readyState >= 2` can stall;
- *    retrying automatically on `loadeddata` / `canplay` guarantees instant playback as soon
- *    as the first frame buffers.
+ * Strategy for maximum automatic sound WITHOUT ever stalling playback on iPhone:
+ * 1. Always stamp every inline attribute WebKit/Android inspects (`playsinline`,
+ *    `webkit-playsinline`, `x5-playsinline`) before calling `.play()`.
+ * 2. Always attempt UNMUTED `.play()` FIRST (when the user/translator hasn't requested mute).
+ *    - Works immediately with sound ON across Desktop, Android Chrome (MEI/post-gesture),
+ *      PWAs, and iOS once audio is unlocked.
+ * 3. If a mobile browser (e.g. cold-load iPhone Safari before the first tap) rejects unmuted
+ *    `.play()`, immediately fall back to muted inline `.play()` so the video STILL plays
+ *    automatically in view with zero freeze.
+ * 4. Automatically unlock & enable sound (`safeUnmuteVideo`) on the very first user tap /
+ *    touch-end (`click` / `touchend` / `keydown`) anywhere on the page — with an iOS
+ *    anti-pause watchdog that detects if WebKit paused the video after an unmute attempt
+ *    during a scroll gesture and immediately resumes playback cleanly until the next tap.
  */
 
 let cachedIsIOS: boolean | null = null
 let cachedIsMobileRestricted: boolean | null = null
+let globalUnlockInstalled = false
 
 export function isIOSDevice(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false
@@ -25,7 +28,6 @@ export function isIOSDevice(): boolean {
   const ua = navigator.userAgent || ""
   const platform = (navigator as unknown as { platform?: string }).platform || ""
   const maxTouchPoints = navigator.maxTouchPoints || 0
-  // iPhone, iPad, iPod, or iPadOS 13+ reporting Macintosh with touch screen
   cachedIsIOS =
     /iPad|iPhone|iPod/i.test(ua) ||
     (/Macintosh/i.test(platform) && maxTouchPoints > 1) ||
@@ -33,10 +35,6 @@ export function isIOSDevice(): boolean {
   return cachedIsIOS
 }
 
-/**
- * True on iPhone, iPad, iPod, Android mobile, and coarse-pointer touch devices where
- * browsers strictly require muted inline autoplay when videos scroll into view.
- */
 export function isMobileAutoplayRestricted(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false
   if (cachedIsMobileRestricted !== null) return cachedIsMobileRestricted
@@ -54,6 +52,54 @@ export function isMobileAutoplayRestricted(): boolean {
   return cachedIsMobileRestricted
 }
 
+export function isMobileAudioUnlocked(): boolean {
+  if (typeof window === "undefined") return false
+  const w = window as unknown as {
+    __connectlnAudioUnlocked?: boolean
+    __connectlnMobileSoundUnlocked?: boolean
+  }
+  return Boolean(w.__connectlnMobileSoundUnlocked || w.__connectlnAudioUnlocked)
+}
+
+/**
+ * Installs a lightweight global first-interaction audio unlock listener for iOS & Android.
+ * Uses `click`, `touchend`, and `keydown` (real iOS WebKit gesture activations — NOT `touchstart`,
+ * which fires on scroll drags).
+ */
+export function ensureGlobalMobileAudioUnlock(): void {
+  if (typeof window === "undefined" || globalUnlockInstalled) return
+  globalUnlockInstalled = true
+
+  const unlockAudioSession = () => {
+    const w = window as unknown as {
+      __connectlnAudioUnlocked?: boolean
+      __connectlnSharedAudioCtx?: AudioContext
+      webkitAudioContext?: typeof AudioContext
+    }
+    w.__connectlnAudioUnlocked = true
+    try {
+      const Ctx = window.AudioContext || w.webkitAudioContext
+      if (Ctx) {
+        if (!w.__connectlnSharedAudioCtx) {
+          w.__connectlnSharedAudioCtx = new Ctx()
+        }
+        if (w.__connectlnSharedAudioCtx.state === "suspended") {
+          w.__connectlnSharedAudioCtx.resume().catch(() => {})
+        }
+      }
+    } catch {
+      // ignore AudioContext restriction
+    }
+    try {
+      window.dispatchEvent(new Event("connectln:audio-unlocked"))
+    } catch {}
+  }
+
+  window.addEventListener("touchend", unlockAudioSession, { capture: true, passive: true })
+  window.addEventListener("click", unlockAudioSession, { capture: true, passive: true })
+  window.addEventListener("keydown", unlockAudioSession, { capture: true, passive: true })
+}
+
 /**
  * Stamps every DOM property and HTML content attribute iOS WebKit & Android WebViews
  * inspect before allowing inline autoplay.
@@ -63,6 +109,7 @@ export function prepareVideoForMobileAutoplay(
   forceMuted = false
 ): void {
   if (!video) return
+  ensureGlobalMobileAudioUnlock()
   try {
     video.playsInline = true
     video.setAttribute("playsinline", "")
@@ -71,14 +118,92 @@ export function prepareVideoForMobileAutoplay(
     video.setAttribute("x-webkit-airplay", "allow")
     video.disableRemotePlayback = false
 
-    const shouldStartMuted = forceMuted || isMobileAutoplayRestricted()
-    if (shouldStartMuted) {
+    if (forceMuted) {
       video.defaultMuted = true
       video.muted = true
       video.setAttribute("muted", "")
     }
   } catch {
     // ignore read-only / detached video errors
+  }
+}
+
+export interface SafeUnmuteOptions {
+  /** Guard returning true if the video should stay muted (e.g., translation dub or user manually muted) */
+  shouldStayMuted?: () => boolean
+  onMuteChange?: (muted: boolean) => void
+  onPlaying?: (muted: boolean) => void
+}
+
+/**
+ * Safely enables sound on a playing HTML5 `<video>` across iPhone & Android.
+ * Includes an iOS WebKit anti-pause watchdog: if WebKit pauses the video immediately
+ * after unmuting (e.g., when triggered by a swipe/scroll release instead of a tap),
+ * it automatically resumes muted playback within 160ms so the video NEVER freezes.
+ */
+export function safeUnmuteVideo(
+  video: HTMLVideoElement | null,
+  options: SafeUnmuteOptions = {}
+): void {
+  if (!video) return
+  const { shouldStayMuted, onMuteChange, onPlaying } = options
+  if (shouldStayMuted && shouldStayMuted()) return
+  if (!video.muted && video.volume > 0 && !video.paused) return
+
+  const wasPlaying = !video.paused && !video.ended
+  try {
+    video.defaultMuted = false
+    video.removeAttribute("muted")
+    video.muted = false
+    video.volume = 1
+    onMuteChange?.(false)
+  } catch {
+    return
+  }
+
+  const recoverIfWebKitPaused = () => {
+    if (!video || video.ended) return
+    if (shouldStayMuted && shouldStayMuted()) return
+    if (video.paused && wasPlaying) {
+      // WebKit rejected the unmute gesture and paused playback — immediately recover muted so video keeps rolling!
+      video.defaultMuted = true
+      video.muted = true
+      video.setAttribute("muted", "")
+      video.volume = 0
+      onMuteChange?.(true)
+      video
+        .play()
+        .then(() => onPlaying?.(true))
+        .catch(() => {})
+    } else if (!video.paused && !video.muted) {
+      if (typeof window !== "undefined") {
+        ;(window as unknown as { __connectlnMobileSoundUnlocked?: boolean }).__connectlnMobileSoundUnlocked = true
+        ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+      }
+      onMuteChange?.(false)
+      onPlaying?.(false)
+    }
+  }
+
+  if (video.paused && !video.ended) {
+    const p = video.play()
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        window.setTimeout(recoverIfWebKitPaused, 120)
+      }).catch(() => {
+        video.defaultMuted = true
+        video.muted = true
+        video.setAttribute("muted", "")
+        video.volume = 0
+        onMuteChange?.(true)
+        video
+          .play()
+          .then(() => onPlaying?.(true))
+          .catch(() => {})
+      })
+    }
+  } else {
+    window.setTimeout(recoverIfWebKitPaused, 160)
   }
 }
 
@@ -94,26 +219,26 @@ export interface SafeAutoPlayOptions {
 }
 
 /**
- * Reliably starts HTML5 `<video>` playback across iPhone (iOS Safari/WebKit), Android, and Desktop:
- * - On iOS / mobile touch devices: prepares inline attributes + starts muted immediately so
- *   WebKit NEVER rejects or pauses autoplay.
- * - On desktop: attempts unmuted playback first (when `wantMuted` is false), seamlessly
- *   falling back to muted autoplay if browser autoplay policy requires a prior gesture.
- * - On all platforms: if the video has not buffered its first frame yet (`readyState < 2`),
- *   automatically retries once `loadeddata` / `canplay` fires (as long as `shouldStillPlay()` is true).
+ * Reliably starts HTML5 `<video>` playback WITH SOUND ENABLED AUTOMATICALLY across
+ * iPhone (iOS Safari/WebKit), Android, and Desktop:
+ * - Always attempts unmuted inline playback FIRST when `wantMuted` is false.
+ * - If a mobile browser temporarily blocks unmuted autoplay before the first tap,
+ *   immediately falls back to muted inline autoplay (zero stall!) AND automatically
+ *   enables sound via `safeUnmuteVideo` on the user's very first tap / touch-end!
+ * - If the video hasn't buffered frames yet (`readyState < 2`), automatically retries
+ *   on `loadeddata` / `canplay` while `shouldStillPlay()` is true.
  */
 export function safeAutoPlayVideo(
   video: HTMLVideoElement | null,
   options: SafeAutoPlayOptions = {}
 ): void {
   if (!video) return
+  ensureGlobalMobileAudioUnlock()
   const { wantMuted = false, shouldStillPlay, onPlaying, onMuteChange } = options
-  const mobileRestricted = isMobileAutoplayRestricted()
-  const mustStartMuted = wantMuted || mobileRestricted
 
-  prepareVideoForMobileAutoplay(video, mustStartMuted)
+  prepareVideoForMobileAutoplay(video, wantMuted)
 
-  const attachReadyRetry = () => {
+  const attachReadyRetry = (mutedRetry: boolean) => {
     const retryKey = "__clnReadyRetryAttached"
     if ((video as unknown as Record<string, boolean>)[retryKey]) return
     ;(video as unknown as Record<string, boolean>)[retryKey] = true
@@ -124,11 +249,19 @@ export function safeAutoPlayVideo(
       video.removeEventListener("canplay", retry)
       if (shouldStillPlay && !shouldStillPlay()) return
       if (!video.paused && !video.ended) return
-      prepareVideoForMobileAutoplay(video, mustStartMuted)
-      if (mustStartMuted) {
+      prepareVideoForMobileAutoplay(video, mutedRetry)
+      if (mutedRetry) {
+        video.defaultMuted = true
         video.muted = true
+        video.setAttribute("muted", "")
         video.volume = 0
         onMuteChange?.(true)
+      } else {
+        video.defaultMuted = false
+        video.removeAttribute("muted")
+        video.muted = false
+        video.volume = 1
+        onMuteChange?.(false)
       }
       video
         .play()
@@ -136,7 +269,6 @@ export function safeAutoPlayVideo(
           onPlaying?.(video.muted)
         })
         .catch(() => {
-          // Last-resort muted retry if browser rejected unmuted retry
           if (!video.muted) {
             video.defaultMuted = true
             video.muted = true
@@ -153,7 +285,6 @@ export function safeAutoPlayVideo(
 
     video.addEventListener("loadeddata", retry, { once: true })
     video.addEventListener("canplay", retry, { once: true })
-    // Kick network load if iOS left preload stalled at HAVE_NOTHING
     if (video.readyState === 0 && video.networkState === HTMLMediaElement.NETWORK_IDLE) {
       try {
         video.load()
@@ -161,7 +292,7 @@ export function safeAutoPlayVideo(
     }
   }
 
-  if (mustStartMuted) {
+  if (wantMuted) {
     video.defaultMuted = true
     video.muted = true
     video.setAttribute("muted", "")
@@ -174,16 +305,18 @@ export function safeAutoPlayVideo(
         onPlaying?.(true)
       }).catch(() => {
         if (shouldStillPlay && !shouldStillPlay()) return
-        attachReadyRetry()
+        attachReadyRetry(true)
       })
     }
     if (video.readyState < 2) {
-      attachReadyRetry()
+      attachReadyRetry(true)
     }
     return
   }
 
-  // Desktop unmuted-first attempt with immediate muted fallback
+  // Always attempt UNMUTED inline autoplay FIRST on both mobile and desktop!
+  video.defaultMuted = false
+  video.removeAttribute("muted")
   video.muted = false
   video.volume = 1
   onMuteChange?.(false)
@@ -191,9 +324,14 @@ export function safeAutoPlayVideo(
   const p = video.play()
   if (p && typeof p.then === "function") {
     p.then(() => {
+      if (typeof window !== "undefined") {
+        ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+        ;(window as unknown as { __connectlnMobileSoundUnlocked?: boolean }).__connectlnMobileSoundUnlocked = true
+      }
       onPlaying?.(video.muted)
     }).catch(() => {
       if (shouldStillPlay && !shouldStillPlay()) return
+      // Mobile/browser blocked cold unmuted autoplay: immediately start muted inline so video plays NOW
       video.defaultMuted = true
       video.muted = true
       video.setAttribute("muted", "")
@@ -201,9 +339,11 @@ export function safeAutoPlayVideo(
       onMuteChange?.(true)
       video
         .play()
-        .then(() => onPlaying?.(true))
+        .then(() => {
+          onPlaying?.(true)
+        })
         .catch(() => {
-          attachReadyRetry()
+          attachReadyRetry(true)
         })
     })
   }

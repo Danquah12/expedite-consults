@@ -5,6 +5,7 @@ import {
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
   safeAutoPlayVideo,
+  safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
 import {
   Film,
@@ -76,7 +77,7 @@ function HarvestedMp4Player({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(120)
   const [isPlaying, setIsPlaying] = useState(true)
-  const [isMuted, setIsMuted] = useState(() => initialMuted || isMobileAutoplayRestricted())
+  const [isMuted, setIsMuted] = useState(initialMuted)
 
   const isNoctisTranslationMutingActive = useCallback((incomingLang?: string) => {
     if (typeof window === "undefined") return false
@@ -132,8 +133,14 @@ function HarvestedMp4Player({
       },
     })
 
-    const unlockMp4 = () => {
-      if (isMobileAutoplayRestricted()) return
+    const unlockMp4 = (evt?: Event) => {
+      if (
+        isMobileAutoplayRestricted() &&
+        evt &&
+        (evt.type === "touchstart" || evt.type === "pointerdown")
+      ) {
+        return
+      }
       if (!videoRef.current) return
       if (isNoctisTranslationMutingActive()) {
         videoRef.current.muted = true
@@ -141,10 +148,11 @@ function HarvestedMp4Player({
         setIsMuted(true)
         return
       }
-      if (!videoRef.current.paused && !initialMuted) {
-        videoRef.current.muted = false
-        videoRef.current.volume = 1
-        setIsMuted(false)
+      if (!initialMuted) {
+        safeUnmuteVideo(videoRef.current, {
+          shouldStayMuted: () => initialMuted || isNoctisTranslationMutingActive(),
+          onMuteChange: (muted) => setIsMuted(muted),
+        })
       }
     }
 
@@ -195,14 +203,20 @@ function HarvestedMp4Player({
     observer?.observe(vid)
 
     window.addEventListener("pointerdown", unlockMp4, { passive: true })
+    window.addEventListener("touchend", unlockMp4, { passive: true })
+    window.addEventListener("click", unlockMp4, { passive: true })
     window.addEventListener("keydown", unlockMp4, { passive: true })
+    window.addEventListener("connectln:audio-unlocked", unlockMp4)
     window.addEventListener("connectln:noctis-voice-duck", onDuckOrLangChange)
     window.addEventListener("sphera-lang-changed", onDuckOrLangChange)
     window.addEventListener("connectln:noctis-command-language", onDuckOrLangChange)
     return () => {
       observer?.disconnect()
       window.removeEventListener("pointerdown", unlockMp4)
+      window.removeEventListener("touchend", unlockMp4)
+      window.removeEventListener("click", unlockMp4)
       window.removeEventListener("keydown", unlockMp4)
+      window.removeEventListener("connectln:audio-unlocked", unlockMp4)
       window.removeEventListener("connectln:noctis-voice-duck", onDuckOrLangChange)
       window.removeEventListener("sphera-lang-changed", onDuckOrLangChange)
       window.removeEventListener("connectln:noctis-command-language", onDuckOrLangChange)
@@ -215,7 +229,7 @@ function HarvestedMp4Player({
         <video
           ref={(el) => {
             ;(videoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el
-            if (el) prepareVideoForMobileAutoplay(el, initialMuted || isMobileAutoplayRestricted())
+            if (el) prepareVideoForMobileAutoplay(el, initialMuted)
           }}
           src={item.videoUrl}
           data-connectln-player-id={playerId}

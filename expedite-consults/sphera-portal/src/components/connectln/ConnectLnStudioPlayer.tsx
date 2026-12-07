@@ -30,8 +30,10 @@ import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-origin
 import { inferVideoSourceLanguage } from "@/lib/video-source-language"
 import {
   isMobileAutoplayRestricted,
+  isMobileAudioUnlocked,
   prepareVideoForMobileAutoplay,
   safeAutoPlayVideo,
+  safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
 
 export const CONNECTLN_VIDEO_PLAY_EVENT = "connectln:exclusive-video-play"
@@ -440,7 +442,7 @@ export function ConnectLnStudioPlayer({
   const isVoiceDuckingRef = useRef<boolean>(false)
   const [isMutedState, setIsMutedState] = useState<boolean>(() => {
     if (initialMuted || isVoiceDuckingRef.current || isInterpretingNeededRef.current) return true
-    if (isMobileAutoplayRestricted()) return true
+    if (isMobileAutoplayRestricted() && !isMobileAudioUnlocked()) return true
     return !hasSessionAudioActivation()
   })
   const [controlsVisible, setControlsVisible] = useState<boolean>(true)
@@ -931,27 +933,36 @@ export function ConnectLnStudioPlayer({
       syncMuteOnLangOrDuck(Boolean(custom.detail?.duck))
     }
 
-    const handleUserGestureUnmute = () => {
+    const handleUserGestureUnmute = (evt?: Event) => {
       if (typeof window !== "undefined") {
         ;(window as any).__connectlnAudioUnlocked = true
       }
-      // On iPhone / iOS & mobile touch devices, scrolling fires touchstart/pointerdown.
-      // Programmatically unmuting during a touch/scroll causes WebKit to IMMEDIATELY PAUSE autoplay!
-      // Mobile users unmute cleanly via the explicit "Sound" button instead.
-      if (isMobileAutoplayRestricted()) return
       if (!isPlayingStateRef.current || initialMuted) return
       if (shouldMuteForTranslation()) return
+      // On mobile touchscreens, ignore pointerdown/touchstart (which fire mid-scroll);
+      // enable sound automatically on touchend / click / keydown / audio-unlocked with iOS anti-pause recovery!
+      if (
+        isMobileAutoplayRestricted() &&
+        evt &&
+        (evt.type === "touchstart" || evt.type === "pointerdown")
+      ) {
+        return
+      }
       isVoiceDuckingRef.current = false
       isInterpretingNeededRef.current = false
       if (isHtml5Direct && html5VideoRef.current) {
-        if (html5VideoRef.current.muted || html5VideoRef.current.volume === 0) {
-          html5VideoRef.current.muted = false
-          html5VideoRef.current.volume = 1
-          setIsMutedState(false)
-        }
+        safeUnmuteVideo(html5VideoRef.current, {
+          shouldStayMuted: () => initialMuted || shouldMuteForTranslation(),
+          onMuteChange: (muted) => setIsMutedState(muted),
+          onPlaying: (muted) => {
+            setIsMutedState(muted)
+            setIsPlaying(true)
+          },
+        })
       } else if (effectiveProvider === "youtube") {
         sendYtCommand("unMute")
         sendYtCommand("setVolume", [100])
+        sendYtCommand("playVideo")
         setIsMutedState(false)
       } else if (effectiveProvider === "vimeo") {
         const extWin = externalIframeRef.current?.contentWindow
@@ -970,8 +981,9 @@ export function ConnectLnStudioPlayer({
     window.addEventListener("connectln:noctis-voice-duck", handleDuckEvt)
     window.addEventListener("pointerdown", handleUserGestureUnmute, { passive: true })
     window.addEventListener("keydown", handleUserGestureUnmute, { passive: true })
-    window.addEventListener("touchstart", handleUserGestureUnmute, { passive: true })
+    window.addEventListener("touchend", handleUserGestureUnmute, { passive: true })
     window.addEventListener("click", handleUserGestureUnmute, { passive: true })
+    window.addEventListener("connectln:audio-unlocked", handleUserGestureUnmute)
     return () => {
       duckReinforceTimersRef.current.forEach((t) => clearTimeout(t))
       duckReinforceTimersRef.current = []
@@ -980,8 +992,9 @@ export function ConnectLnStudioPlayer({
       window.removeEventListener("connectln:noctis-voice-duck", handleDuckEvt)
       window.removeEventListener("pointerdown", handleUserGestureUnmute)
       window.removeEventListener("keydown", handleUserGestureUnmute)
-      window.removeEventListener("touchstart", handleUserGestureUnmute)
+      window.removeEventListener("touchend", handleUserGestureUnmute)
       window.removeEventListener("click", handleUserGestureUnmute)
+      window.removeEventListener("connectln:audio-unlocked", handleUserGestureUnmute)
     }
   }, [language, isInterpretingNeeded, applyVoiceDuckingToPlayer, effectiveProvider, initialMuted, isHtml5Direct, sendYtCommand, shouldMuteForTranslation])
 
@@ -1157,7 +1170,7 @@ export function ConnectLnStudioPlayer({
             setDuration(data.info.duration)
           }
           const translationMuting = shouldMuteForTranslation()
-          const mobileRestricted = isMobileAutoplayRestricted()
+          const canAutoUnmuteNow = !isMobileAutoplayRestricted() || isMobileAudioUnlocked()
           if (
             translationMuting &&
             (data.info.muted === false ||
@@ -1167,7 +1180,7 @@ export function ConnectLnStudioPlayer({
             sendYtCommand("mute")
             setIsMutedState(true)
           } else if (
-            !mobileRestricted &&
+            canAutoUnmuteNow &&
             !translationMuting &&
             !initialMuted &&
             (data.info.muted === true ||
@@ -1200,7 +1213,7 @@ export function ConnectLnStudioPlayer({
                 sendYtCommand("setVolume", [0])
                 sendYtCommand("mute")
                 setIsMutedState(true)
-              } else if (!mobileRestricted && !initialMuted) {
+              } else if (canAutoUnmuteNow && !initialMuted) {
                 sendYtCommand("unMute")
                 sendYtCommand("setVolume", [100])
                 setIsMutedState(false)
@@ -1723,7 +1736,7 @@ export function ConnectLnStudioPlayer({
               if (el) {
                 prepareVideoForMobileAutoplay(
                   el,
-                  initialMuted || shouldMuteForTranslation() || isMobileAutoplayRestricted()
+                  initialMuted || shouldMuteForTranslation()
                 )
               }
             }}
@@ -1735,7 +1748,7 @@ export function ConnectLnStudioPlayer({
             loop={false}
             preload="auto"
             autoPlay={!effectiveStopped}
-            muted={initialMuted || shouldMuteForTranslation() || isMobileAutoplayRestricted()}
+            muted={initialMuted || shouldMuteForTranslation()}
             data-connectln-player-id={effectivePlayerId}
             onCanPlay={(e) => {
               const v = e.currentTarget
@@ -1836,8 +1849,8 @@ export function ConnectLnStudioPlayer({
                 if (win) {
                   win.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
                 }
-                const mobileRestricted = isMobileAutoplayRestricted()
-                if (shouldMuteForTranslation() || mobileRestricted) {
+                const mobileLocked = isMobileAutoplayRestricted() && !isMobileAudioUnlocked()
+                if (shouldMuteForTranslation() || mobileLocked) {
                   sendYtCommand("setVolume", [0])
                   sendYtCommand("mute")
                   setIsMutedState(true)
@@ -1845,7 +1858,6 @@ export function ConnectLnStudioPlayer({
                     sendYtCommand("playVideo")
                     setTimeout(() => {
                       if (!effectiveStopped && adPhaseRef.current === "none") {
-                        sendYtCommand("mute")
                         sendYtCommand("playVideo")
                       }
                     }, 350)
@@ -1853,6 +1865,9 @@ export function ConnectLnStudioPlayer({
                 } else if (!initialMuted) {
                   sendYtCommand("unMute")
                   sendYtCommand("setVolume", [100])
+                  if (effectiveAutoPlay && !effectiveStopped) {
+                    sendYtCommand("playVideo")
+                  }
                   setIsMutedState(false)
                   setTimeout(() => {
                     if (!shouldMuteForTranslation() && !initialMuted) {

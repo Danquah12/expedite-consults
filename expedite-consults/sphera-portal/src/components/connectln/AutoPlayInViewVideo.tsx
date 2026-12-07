@@ -25,6 +25,7 @@ import {
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
   safeAutoPlayVideo,
+  safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
 
 const SAFE_FALLBACK_AI_VIDEO = {
@@ -138,7 +139,7 @@ export function AutoPlayInViewVideo({
   const activeTakeaways = inlineOverride?.takeaways || takeaways
 
   const [isPlaying, setIsPlaying] = useState(false)
-  const [isMuted, setIsMuted] = useState(() => isMobileAutoplayRestricted())
+  const [isMuted, setIsMuted] = useState(false)
   const [isTranslatingDuck, setIsTranslatingDuck] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(35)
@@ -189,7 +190,7 @@ export function AutoPlayInViewVideo({
     videoRef.current = el
     if (videoRefExternal) videoRefExternal.current = el
     if (el) {
-      prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+      prepareVideoForMobileAutoplay(el, false)
     }
   }
 
@@ -322,13 +323,21 @@ export function AutoPlayInViewVideo({
 
       const translating = isTargetNonEnglish()
       const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
-      const mobileRestricted = isMobileAutoplayRestricted()
-      const wantMuted = translating || callSilent || mobileRestricted
+      const wantMuted = translating || callSilent
 
-      // If already playing in focus, simply ensure speaker is enabled on desktop when not translating/in-call
+      // If already playing in focus, ensure speaker is enabled automatically when not translating/in-call
       if (!v.paused && !v.ended) {
         if (!wantMuted && (v.muted || v.volume === 0)) {
-          setVideoMuteProgrammatically(v, false)
+          safeUnmuteVideo(v, {
+            shouldStayMuted: () => userManuallyMutedRef.current || isTargetNonEnglish(),
+            onMuteChange: (muted) => {
+              programmaticMuteRef.current = true
+              setIsMuted(muted)
+              window.setTimeout(() => {
+                programmaticMuteRef.current = false
+              }, 60)
+            },
+          })
         }
         return
       }
@@ -419,10 +428,13 @@ export function AutoPlayInViewVideo({
       ) {
         return
       }
-      // On iPhone / mobile touch devices, scrolling fires touchstart/pointerdown —
-      // unmuting programmatically during a scroll causes iOS WebKit to immediately pause playback.
-      // Mobile users unmute cleanly via the explicit "Tap for Sound" button.
-      if (isMobileAutoplayRestricted()) return
+      if (
+        isMobileAutoplayRestricted() &&
+        evt &&
+        (evt.type === "touchstart" || evt.type === "pointerdown")
+      ) {
+        return
+      }
       if (typeof window !== "undefined") {
         ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
       }
@@ -435,7 +447,20 @@ export function AutoPlayInViewVideo({
         (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
       )
       if (callSilent) return
-      setVideoMuteProgrammatically(v, false)
+      safeUnmuteVideo(v, {
+        shouldStayMuted: () => userManuallyMutedRef.current || isTargetNonEnglish(),
+        onMuteChange: (muted) => {
+          programmaticMuteRef.current = true
+          setIsMuted(muted)
+          window.setTimeout(() => {
+            programmaticMuteRef.current = false
+          }, 60)
+        },
+        onPlaying: (muted) => {
+          setIsMuted(muted)
+          setIsPlaying(true)
+        },
+      })
     }
 
     if (hasSessionAudioActivation()) {
@@ -444,13 +469,13 @@ export function AutoPlayInViewVideo({
 
     window.addEventListener("pointerdown", enableSpeakerIfFocused, { passive: true })
     window.addEventListener("click", enableSpeakerIfFocused, { passive: true })
-    window.addEventListener("touchstart", enableSpeakerIfFocused, { passive: true })
+    window.addEventListener("touchend", enableSpeakerIfFocused, { passive: true })
     window.addEventListener("keydown", enableSpeakerIfFocused, { passive: true })
     window.addEventListener("connectln:audio-unlocked", enableSpeakerIfFocused)
     return () => {
       window.removeEventListener("pointerdown", enableSpeakerIfFocused)
       window.removeEventListener("click", enableSpeakerIfFocused)
-      window.removeEventListener("touchstart", enableSpeakerIfFocused)
+      window.removeEventListener("touchend", enableSpeakerIfFocused)
       window.removeEventListener("keydown", enableSpeakerIfFocused)
       window.removeEventListener("connectln:audio-unlocked", enableSpeakerIfFocused)
     }

@@ -12,6 +12,7 @@ import {
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
   safeAutoPlayVideo,
+  safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
 import {
   useAutoplayVideosPref,
@@ -117,7 +118,7 @@ export function VideoShareBanner({
   const autoplayAllowedRef = useRef(autoplayAllowed)
   autoplayAllowedRef.current = autoplayAllowed
   const [startedByScroll, setStartedByScroll] = useState(true)
-  const [isDirectMuted, setIsDirectMuted] = useState(() => isMobileAutoplayRestricted())
+  const [isDirectMuted, setIsDirectMuted] = useState(false)
   const directVideoRef = useRef<HTMLVideoElement>(null)
   const [copiedLink, setCopiedLink] = useState(false)
   const [showMemberPicker, setShowMemberPicker] = useState(false)
@@ -214,7 +215,7 @@ export function VideoShareBanner({
         if (!autoplayAllowedRef.current) return
         userManuallyStoppedRef.current = false
         setStartedByScroll(true)
-        setIsDirectMuted(isMobileAutoplayRestricted())
+        setIsDirectMuted(false)
         setIsPlayingInline(true)
       },
       stopAutoplay: () => {
@@ -276,8 +277,14 @@ export function VideoShareBanner({
       onPlaying: (muted) => setIsDirectMuted(muted),
     })
 
-    const unlockDirect = () => {
-      if (isMobileAutoplayRestricted()) return
+    const unlockDirect = (evt?: Event) => {
+      if (
+        isMobileAutoplayRestricted() &&
+        evt &&
+        (evt.type === "touchstart" || evt.type === "pointerdown")
+      ) {
+        return
+      }
       if (!directVideoRef.current) return
       if (isNoctisTranslationMutingActive()) {
         directVideoRef.current.muted = true
@@ -285,11 +292,10 @@ export function VideoShareBanner({
         setIsDirectMuted(true)
         return
       }
-      if (!directVideoRef.current.paused) {
-        directVideoRef.current.muted = false
-        directVideoRef.current.volume = 1
-        setIsDirectMuted(false)
-      }
+      safeUnmuteVideo(directVideoRef.current, {
+        shouldStayMuted: () => isNoctisTranslationMutingActive(),
+        onMuteChange: (muted) => setIsDirectMuted(muted),
+      })
     }
 
     const onDuckOrLangChange = (e: Event) => {
@@ -313,13 +319,19 @@ export function VideoShareBanner({
     }
 
     window.addEventListener("pointerdown", unlockDirect, { passive: true })
+    window.addEventListener("touchend", unlockDirect, { passive: true })
+    window.addEventListener("click", unlockDirect, { passive: true })
     window.addEventListener("keydown", unlockDirect, { passive: true })
+    window.addEventListener("connectln:audio-unlocked", unlockDirect)
     window.addEventListener("connectln:noctis-voice-duck", onDuckOrLangChange)
     window.addEventListener("sphera-lang-changed", onDuckOrLangChange)
     window.addEventListener("connectln:noctis-command-language", onDuckOrLangChange)
     return () => {
       window.removeEventListener("pointerdown", unlockDirect)
+      window.removeEventListener("touchend", unlockDirect)
+      window.removeEventListener("click", unlockDirect)
       window.removeEventListener("keydown", unlockDirect)
+      window.removeEventListener("connectln:audio-unlocked", unlockDirect)
       window.removeEventListener("connectln:noctis-voice-duck", onDuckOrLangChange)
       window.removeEventListener("sphera-lang-changed", onDuckOrLangChange)
       window.removeEventListener("connectln:noctis-command-language", onDuckOrLangChange)
