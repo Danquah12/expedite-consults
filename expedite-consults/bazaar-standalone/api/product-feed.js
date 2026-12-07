@@ -496,8 +496,17 @@ ${ogImages}
     .meta{font-size:13px;color:#6b655e;margin-bottom:16px}
     .meta div{margin:3px 0}
     .desc{font-size:15px;color:#1c1917;margin:16px 0;padding-top:14px;border-top:1px solid #e7e1d8}
-    .cta{display:inline-block;margin-top:10px;background:#b85c38;color:#ffffff;font-weight:600;font-size:15px;padding:12px 22px;border-radius:10px;text-decoration:none}
+    .buy-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+    .qty-select,.promo-input{height:44px;border:1px solid #d6cfc4;border-radius:10px;padding:0 12px;font-size:14px;background:#fff;color:#1c1917}
+    .qty-select{width:76px;font-weight:600}
+    .promo-input{width:170px;text-transform:uppercase}
+    .cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;background:#b85c38;color:#ffffff;font-weight:700;font-size:15px;padding:0 22px;border-radius:10px;text-decoration:none;border:none;cursor:pointer}
     .cta:hover{opacity:.92}
+    .cta:disabled{opacity:.6;cursor:wait}
+    .cta-sec{display:inline-flex;align-items:center;justify-content:center;height:44px;background:#fff;color:#1c1917;font-weight:600;font-size:13px;padding:0 16px;border-radius:10px;text-decoration:none;border:1px solid #d6cfc4}
+    .cta-sec:hover{background:#f5f0e8}
+    .checkout-msg{margin-top:8px;font-size:13px;color:#b91c1c;min-height:18px}
+    .trust-note{margin-top:6px;font-size:12px;color:#6b655e}
     footer{max-width:1040px;margin:24px auto 40px;padding:0 20px;font-size:12px;color:#6b655e}
   </style>
 </head>
@@ -531,12 +540,72 @@ ${ogImages}
           <div><strong>Shipping:</strong> ${_htmlEsc(shippingText)}</div>
           <div><strong>Returns:</strong> 30-day returns via Expedite Consults LLC (Laurel, MD)</div>
         </div>
-        <a class="cta" href="${_htmlEsc(it.link)}">Buy Now on Bazaar &rarr;</a>
-        <div class="desc">${_htmlEsc(it.description)}</div>
+        <div class="buy-box">
+          <select id="bzrQty" class="qty-select" aria-label="Quantity">
+            <option value="1" selected>Qty 1</option>
+            <option value="2">Qty 2</option>
+            <option value="3">Qty 3</option>
+            <option value="4">Qty 4</option>
+            <option value="5">Qty 5</option>
+          </select>
+          <input id="bzrPromo" class="promo-input" type="text" placeholder="Promo: WELCOME10" aria-label="Promo code" />
+          <button id="bzrBuyBtn" type="button" class="cta" onclick="window.__bzrStripeBuyNow && window.__bzrStripeBuyNow()">Buy Now on Bazaar &rarr;</button>
+          <a class="cta-sec" href="${BASE_URL}/?product=${encodeURIComponent(it.id)}">Open Full Store</a>
+        </div>
+        <div class="trust-note">Secure Stripe Checkout · Card, Apple Pay &amp; Google Pay · Use code <strong>WELCOME10</strong> for 10% off</div>
+        <div id="bzrBuyErr" class="checkout-msg" role="alert"></div>
+        <div class="desc">${_htmlEsc(String(it.description || '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&'))}</div>
       </div>
     </article>
   </main>
   <footer>Operated by Expedite Consults LLC · Laurel, MD 20724 · Questions? kasiedu@expediteconsults.com</footer>
+  <script>
+    window.__bzrStripeBuyNow = async function () {
+      var btn = document.getElementById('bzrBuyBtn');
+      var errEl = document.getElementById('bzrBuyErr');
+      var qtyEl = document.getElementById('bzrQty');
+      var promoEl = document.getElementById('bzrPromo');
+      if (errEl) errEl.textContent = '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Opening Stripe Checkout...'; }
+      try {
+        var qty = Math.max(1, parseInt(qtyEl ? qtyEl.value : '1', 10) || 1);
+        var promo = promoEl ? String(promoEl.value || '').trim().toUpperCase() : '';
+        var unitPrice = ${Number(it.price) || 0};
+        var subtotal = unitPrice * qty;
+        var shippingCost = subtotal >= 75 ? 0 : 4.99;
+        var params = new URLSearchParams(window.location.search);
+        var src = params.get('utm_source') || 'bazaar_product_page';
+        if (typeof fbq === 'function') {
+          try { fbq('track', 'InitiateCheckout', { content_ids: [${JSON.stringify(it.id).replace(/</g, '\\u003c')}], value: subtotal, currency: 'USD' }); } catch (_) {}
+        }
+        var res = await fetch('/api/stripe-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quickCheckout: true,
+            items: [{
+              id: ${JSON.stringify(it.id).replace(/</g, '\\u003c')},
+              name: ${JSON.stringify(it.title).replace(/</g, '\\u003c')},
+              price: unitPrice,
+              qty: qty
+            }],
+            shippingCost: shippingCost,
+            shippingLabel: shippingCost === 0 ? 'Free US Tracked Shipping' : 'US Tracked Shipping',
+            couponCode: promo,
+            trafficSource: src
+          })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.url) {
+          throw new Error(data.error || 'Could not start Stripe Checkout. Please try again.');
+        }
+        window.location.href = data.url;
+      } catch (e) {
+        if (errEl) errEl.textContent = (e && e.message) ? e.message : 'Unable to reach Stripe Checkout.';
+        if (btn) { btn.disabled = false; btn.innerHTML = 'Buy Now on Bazaar &rarr;'; }
+      }
+    };
+  </script>
 </body>
 </html>`;
 }

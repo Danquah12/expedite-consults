@@ -406,8 +406,9 @@ async function handler(req, res) {
       }
 
       const body = _readJson(req);
+      const isQuickCheckout = Boolean(body.quickCheckout);
       const customerEmail = String(body.customerEmail || body.email || '').trim();
-      if (!EMAIL_RE.test(customerEmail)) {
+      if (!isQuickCheckout && !EMAIL_RE.test(customerEmail)) {
         return res.status(400).json({ ok: false, error: 'Enter a valid email address for order confirmation.' });
       }
 
@@ -602,7 +603,15 @@ async function handler(req, res) {
       const sessionParams = {
         mode: isSubscriptionCheckout ? 'subscription' : 'payment',
         allow_promotion_codes: true,
-        customer_email: customerEmail,
+        ...(EMAIL_RE.test(customerEmail) ? { customer_email: customerEmail } : {}),
+        ...(!isDigitalOnly && (!shippingAddress || isQuickCheckout)
+          ? {
+              shipping_address_collection: {
+                allowed_countries: ['US', 'CA', 'GB', 'AU', 'DE', 'FR', 'NL', 'IE', 'SE', 'GH', 'NG']
+              },
+              phone_number_collection: { enabled: true }
+            }
+          : {}),
         client_reference_id: orderNumber,
         line_items: lineItems,
         metadata: {

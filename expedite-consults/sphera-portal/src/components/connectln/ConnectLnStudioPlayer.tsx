@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { useLanguage } from "@/context/LanguageContext"
 import { NoctisVideoInterpreterPopup } from "./NoctisVideoInterpreterPopup"
+import { VibeLoopVideoAdBumper } from "./VibeLoopVideoAdBumper"
 import type { LearnVideoSourceProvider } from "@/lib/skilled-trades-learn-by-doing-data"
 import {
   stageConnectLnVideo,
@@ -131,7 +132,7 @@ if (typeof window !== "undefined" && !(window as any).__connectlnGlobalVideoGuar
     "play",
     (e) => {
       const target = e.target
-      if (target instanceof HTMLVideoElement && !target.srcObject) {
+      if (target instanceof HTMLVideoElement && !target.srcObject && target.dataset.connectlnBumper !== "true") {
         if (!target.dataset.connectlnPlayerId) {
           target.dataset.connectlnPlayerId = `html5-video-${Math.random().toString(36).slice(2, 10)}`
         }
@@ -443,6 +444,62 @@ export function ConnectLnStudioPlayer({
     }
     return 180
   })
+
+  // Short 5s VibeLoop Market Pre-Roll & Pre-End Video Ad Bumper state
+  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "endroll">(() =>
+    !isExternallyPaused && effectiveAutoPlay ? "preroll" : "none"
+  )
+  const adPhaseRef = useRef<"none" | "preroll" | "endroll">(adPhase)
+  const preRollDoneRef = useRef<boolean>(false)
+  const endRollDoneRef = useRef<boolean>(false)
+  adPhaseRef.current = adPhase
+
+  const activeMediaSeedKey = `${activeDirectVideoUrl || activeYoutubeId || activeEmbedUrl || ""}::${activeTitle}`
+  useEffect(() => {
+    preRollDoneRef.current = false
+    endRollDoneRef.current = false
+    setAdPhase(!effectiveStopped ? "preroll" : "none")
+  }, [activeMediaSeedKey])
+
+  // Start pre-roll bumper cleanly whenever this Studio player becomes active for the first time; clear if stopped
+  useEffect(() => {
+    if (effectiveStopped) {
+      if (adPhaseRef.current !== "none") setAdPhase("none")
+      return
+    }
+    if (!preRollDoneRef.current && adPhaseRef.current === "none") {
+      setAdPhase("preroll")
+    }
+  }, [effectiveStopped])
+
+  // Trigger short 5s pre-end bumper right before the video ends (~last 2.5 seconds)
+  useEffect(() => {
+    if (
+      effectiveStopped ||
+      !isPlaying ||
+      adPhaseRef.current !== "none" ||
+      !preRollDoneRef.current ||
+      endRollDoneRef.current
+    ) {
+      return
+    }
+    if (duration >= 8 && currentTime >= duration - 2.5) {
+      endRollDoneRef.current = true
+      if (html5VideoRef.current && !html5VideoRef.current.paused) {
+        try {
+          html5VideoRef.current.pause()
+        } catch {}
+      } else if (ytIframeRef.current?.contentWindow) {
+        try {
+          ytIframeRef.current.contentWindow.postMessage(
+            JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+            "*"
+          )
+        } catch {}
+      }
+      setAdPhase("endroll")
+    }
+  }, [currentTime, duration, isPlaying, effectiveStopped])
 
   useEffect(() => {
     const parts = (activeDurationLabel || "").split(":").map(Number)
@@ -1505,6 +1562,23 @@ export function ConnectLnStudioPlayer({
               </div>
             )}
           </div>
+        ) : adPhase === "preroll" ? (
+          <div className="relative h-full w-full bg-black">
+            <VibeLoopVideoAdBumper
+              phase="preroll"
+              seedKey={activeMediaSeedKey}
+              playerId={effectivePlayerId}
+              durationSeconds={5}
+              skipAfterSeconds={2}
+              preferMuted={isMutedState || shouldMuteForTranslation()}
+              onComplete={() => {
+                preRollDoneRef.current = true
+                setAdPhase("none")
+                setIsPlaying(true)
+                setPlaybackPhase("playing")
+              }}
+            />
+          </div>
         ) : isHtml5Direct && activeDirectVideoUrl ? (
           <video
             ref={html5VideoRef}
@@ -1688,9 +1762,35 @@ export function ConnectLnStudioPlayer({
           </div>
         )}
 
+        {/* Short 5s VibeLoop Market Pre-End Video Ad Bumper (triggers right before video ends) */}
+        {!effectiveStopped && adPhase === "endroll" && (
+          <VibeLoopVideoAdBumper
+            phase="endroll"
+            seedKey={activeMediaSeedKey}
+            playerId={effectivePlayerId}
+            durationSeconds={5}
+            skipAfterSeconds={2}
+            preferMuted={isMutedState || shouldMuteForTranslation()}
+            onComplete={() => {
+              setAdPhase("none")
+              if (html5VideoRef.current) {
+                html5VideoRef.current.play().catch(() => {})
+              } else if (ytIframeRef.current?.contentWindow) {
+                try {
+                  ytIframeRef.current.contentWindow.postMessage(
+                    JSON.stringify({ event: "command", func: "playVideo", args: [] }),
+                    "*"
+                  )
+                } catch {}
+              }
+            }}
+          />
+        )}
+
         {/* ConnectLn Native Custom Player Controls Overlay (Zero YouTube Popups/Links) */}
         {effectiveProvider === "youtube" &&
           activeYoutubeId &&
+          adPhase === "none" &&
           !isStoppedByOther &&
           !showMoreVideosOverlay && (
             <div

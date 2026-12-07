@@ -13,6 +13,7 @@ import {
   notifyExclusiveVideoPlay,
 } from "@/components/connectln/ConnectLnStudioPlayer"
 import { NoctisVideoInterpreterPopup } from "@/components/connectln/NoctisVideoInterpreterPopup"
+import { VibeLoopVideoAdBumper } from "@/components/connectln/VibeLoopVideoAdBumper"
 import {
   getConnectLnMoreVideosCatalog,
   type StagedConnectLnVideo,
@@ -135,6 +136,47 @@ export function AutoPlayInViewVideo({
   const [isTranslatingDuck, setIsTranslatingDuck] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(35)
+  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "endroll">("none")
+  const adPhaseRef = useRef<"none" | "preroll" | "endroll">("none")
+  const preRollDoneRef = useRef(false)
+  const endRollDoneRef = useRef(false)
+  adPhaseRef.current = adPhase
+
+  useEffect(() => {
+    preRollDoneRef.current = false
+    endRollDoneRef.current = false
+    setAdPhase("none")
+  }, [activeSrc])
+
+  const resumeMainVideoAfterBumper = () => {
+    const v = videoRef.current
+    if (!v) return
+    const translating = isTargetNonEnglish()
+    const callSilent = Boolean(
+      (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
+    )
+    const wantMuted = translating || callSilent || userManuallyMutedRef.current
+    silenceOtherMedia(v, translating)
+    programmaticPlayRef.current = true
+    setVideoMuteProgrammatically(v, wantMuted)
+    v.play()
+      .then(() => {
+        setIsMuted(v.muted)
+        setIsPlaying(true)
+      })
+      .catch(() => {
+        if (!videoRef.current) return
+        setVideoMuteProgrammatically(v, true)
+        v.play()
+          .then(() => setIsPlaying(true))
+          .catch(() => {})
+      })
+      .finally(() => {
+        window.setTimeout(() => {
+          programmaticPlayRef.current = false
+        }, 120)
+      })
+  }
 
   const setRefs = (el: HTMLVideoElement | null) => {
     videoRef.current = el
@@ -236,6 +278,9 @@ export function AutoPlayInViewVideo({
       const detail = (e as CustomEvent<{ playerId?: string }>).detail
       if (detail?.playerId && detail.playerId !== resolvedSlotId) {
         isInFocusRef.current = false
+        if (adPhaseRef.current !== "none") {
+          setAdPhase("none")
+        }
         const v = videoRef.current
         if (v && !v.paused) {
           programmaticPauseRef.current = true
@@ -262,6 +307,28 @@ export function AutoPlayInViewVideo({
 
       isInFocusRef.current = true
       userManuallyMutedRef.current = false
+
+      // Insert short 5s VibeLoop pre-roll bumper before the main video begins
+      if (!preRollDoneRef.current) {
+        if (adPhaseRef.current !== "preroll") {
+          silenceOtherMedia(v, isTargetNonEnglish())
+          notifyExclusiveVideoPlay(resolvedSlotId)
+          if (!v.paused) {
+            programmaticPauseRef.current = true
+            try {
+              v.pause()
+            } catch {}
+            window.setTimeout(() => {
+              programmaticPauseRef.current = false
+            }, 80)
+          }
+          setAdPhase("preroll")
+        }
+        return
+      }
+
+      if (adPhaseRef.current !== "none") return
+
       const translating = isTargetNonEnglish()
       const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
       const wantMuted = translating || callSilent
@@ -311,6 +378,9 @@ export function AutoPlayInViewVideo({
       isInFocusRef.current = false
       userPausedInViewRef.current = false
       userManuallyMutedRef.current = false
+      if (adPhaseRef.current !== "none") {
+        setAdPhase("none")
+      }
       const v = videoRef.current
       if (v) {
         if (!v.paused) {
@@ -540,14 +610,51 @@ export function AutoPlayInViewVideo({
             if (Number.isFinite(d) && d > 0) setDuration(d)
           }}
           onTimeUpdate={(e) => {
+            const vid = e.currentTarget
+            const t = vid.currentTime || 0
+            const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
             const now = performance.now()
             if (now - lastTimeEmitRef.current >= 320) {
               lastTimeEmitRef.current = now
-              setCurrentTime(e.currentTarget.currentTime || 0)
+              setCurrentTime(t)
+            }
+            // Insert short 5s VibeLoop pre-end bumper right before the video finishes
+            if (
+              preRollDoneRef.current &&
+              !endRollDoneRef.current &&
+              adPhaseRef.current === "none" &&
+              d >= 6 &&
+              t >= d - 2.5
+            ) {
+              endRollDoneRef.current = true
+              programmaticPauseRef.current = true
+              try {
+                vid.pause()
+              } catch {}
+              window.setTimeout(() => {
+                programmaticPauseRef.current = false
+              }, 80)
+              setAdPhase("endroll")
             }
           }}
           onPlay={(e) => {
             const current = e.currentTarget
+            // If user manually clicks Play before pre-roll has played, run the short pre-roll bumper first
+            if (!preRollDoneRef.current && adPhaseRef.current === "none") {
+              isInFocusRef.current = true
+              userPausedInViewRef.current = false
+              programmaticPauseRef.current = true
+              try {
+                current.pause()
+              } catch {}
+              window.setTimeout(() => {
+                programmaticPauseRef.current = false
+              }, 80)
+              notifyExclusiveVideoPlay(resolvedSlotId)
+              notifyManualVideoOverride(resolvedSlotId, containerRef.current)
+              setAdPhase("preroll")
+              return
+            }
             const translating = isTargetNonEnglish()
             const callSilent = Boolean(
               (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
@@ -593,6 +700,27 @@ export function AutoPlayInViewVideo({
           }}
           className={className}
         />
+
+        {/* Short 5s VibeLoop Market Pre-Roll & Pre-End Video Ad Bumper */}
+        {adPhase !== "none" && (
+          <VibeLoopVideoAdBumper
+            phase={adPhase}
+            seedKey={`${activeSrc}::${activeTitle}`}
+            playerId={resolvedSlotId}
+            durationSeconds={5}
+            skipAfterSeconds={2}
+            preferMuted={userManuallyMutedRef.current || isTargetNonEnglish()}
+            onComplete={() => {
+              if (adPhaseRef.current === "preroll") {
+                preRollDoneRef.current = true
+              }
+              setAdPhase("none")
+              window.setTimeout(() => {
+                resumeMainVideoAfterBumper()
+              }, 30)
+            }}
+          />
+        )}
 
         {/* Crisp floating unmute pill when autoplaying muted before first user click */}
         {isPlaying && isMuted && !isTranslatingDuck && (
