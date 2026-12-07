@@ -29,8 +29,10 @@ import {
 import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
 import { inferVideoSourceLanguage } from "@/lib/video-source-language"
 import {
+  isIOSDevice,
   isMobileAutoplayRestricted,
   isMobileAudioUnlocked,
+  markUserEnabledMobileSound,
   prepareVideoForMobileAutoplay,
   safeAutoPlayVideo,
   safeUnmuteVideo,
@@ -139,7 +141,12 @@ if (typeof window !== "undefined" && !(window as any).__connectlnGlobalVideoGuar
     "play",
     (e) => {
       const target = e.target
-      if (target instanceof HTMLVideoElement && !target.srcObject && target.dataset.connectlnBumper !== "true") {
+      if (
+        target instanceof HTMLVideoElement &&
+        !target.srcObject &&
+        target.dataset.connectlnBumper !== "true" &&
+        target.dataset.connectlnPriming !== "true"
+      ) {
         if (!target.dataset.connectlnPlayerId) {
           target.dataset.connectlnPlayerId = `html5-video-${Math.random().toString(36).slice(2, 10)}`
         }
@@ -444,6 +451,7 @@ export function ConnectLnStudioPlayer({
   const wasPlayingBeforeCallRef = useRef<boolean>(false)
   const lastMobileYtUnmuteAtRef = useRef<number>(0)
   const ytActualStateRef = useRef<number>(-1)
+  const mountedYtVideoIdRef = useRef<string>("")
   const isPlayingStateRef = useRef<boolean>(effectiveAutoPlay)
   isPlayingStateRef.current = isPlaying
   const isVoiceDuckingRef = useRef<boolean>(false)
@@ -1195,9 +1203,11 @@ export function ConnectLnStudioPlayer({
             setDuration(data.info.duration)
           }
           const translationMuting = shouldMuteForTranslation()
-          // On mobile/iPhone, NEVER send async `unMute` inside postMessage telemetry (`infoDelivery` / `playerState === 1`).
-          // Apple WebKit intercepts async cross-origin unMute and immediately pauses YouTube back to the red play button!
-          const canAutoUnmuteAsync = !isMobileAutoplayRestricted()
+          // On desktop and unlocked Android mobile, automatically enable sound once playing;
+          // on iOS Safari, avoid async cross-origin unMute on fresh iframes (Apple WebKit pauses them!),
+          // while already-unlocked reused iframes (via loadVideoById) keep sound on automatically!
+          const canAutoUnmuteAsync =
+            !isMobileAutoplayRestricted() || (!isIOSDevice() && isMobileAudioUnlocked())
           if (
             translationMuting &&
             (data.info.muted === false ||
@@ -1408,9 +1418,24 @@ export function ConnectLnStudioPlayer({
     setExternalIframeLoaded(false)
   }, [resolvedExternalEmbedSrc])
 
+  // Lock the initial YouTube iframe src so switching videos via `Up Next` / `More Videos`
+  // uses `loadVideoById` on the SAME already-unlocked iframe (preserving sound on iPhone!)
+  const initialYtIdForIframeRef = useRef<string>("")
+  if (resolvedYoutubeId && !effectiveStopped && !initialYtIdForIframeRef.current) {
+    initialYtIdForIframeRef.current = resolvedYoutubeId
+  }
+  if (!resolvedYoutubeId || effectiveStopped) {
+    initialYtIdForIframeRef.current = ""
+    mountedYtVideoIdRef.current = ""
+  }
+
   useEffect(() => {
-    setYtIframeLoaded(false)
-  }, [activeYoutubeId])
+    if (effectiveStopped || !resolvedYoutubeId) {
+      setYtIframeLoaded(false)
+      initialYtIdForIframeRef.current = ""
+      mountedYtVideoIdRef.current = ""
+    }
+  }, [effectiveStopped, resolvedYoutubeId])
 
   const resolvedPoster =
     activePosterImageUrl ||
@@ -1419,8 +1444,9 @@ export function ConnectLnStudioPlayer({
   const providerMeta = getProviderMeta(effectiveProvider)
 
   const compliantYouTubeSrc = useMemo(() => {
-    if (!resolvedYoutubeId) return ""
-    // Always pass mute=1 when effectiveAutoPlay is true so cross-origin YouTube iframes are NEVER blocked from autoplaying on scroll by browser autoplay policy; onLoad/infoDelivery unmutes automatically when session audio is unlocked!
+    const iframeYtId = initialYtIdForIframeRef.current || resolvedYoutubeId
+    if (!iframeYtId) return ""
+    // Always pass mute=1 when effectiveAutoPlay is true so cross-origin YouTube iframes are NEVER blocked from autoplaying on scroll by browser autoplay policy
     const muteFlag = effectiveAutoPlay || initialMuted || shouldMuteForTranslation() ? 1 : 0
     const params = new URLSearchParams({
       autoplay: effectiveAutoPlay ? "1" : "0",
@@ -1439,8 +1465,34 @@ export function ConnectLnStudioPlayer({
       cc_lang_pref: initialLangRef.current,
       hl: initialLangRef.current,
     })
-    return `https://www.youtube.com/embed/${resolvedYoutubeId}?${params.toString()}`
-  }, [resolvedYoutubeId, effectiveAutoPlay, initialMuted, normalizedSourceLang, playerOrigin, shouldMuteForTranslation])
+    return `https://www.youtube.com/embed/${iframeYtId}?${params.toString()}`
+  }, [resolvedYoutubeId ? "yt-mounted" : "", effectiveAutoPlay, initialMuted, normalizedSourceLang, playerOrigin, shouldMuteForTranslation])
+
+  // When `resolvedYoutubeId` changes while the YouTube iframe is ALREADY mounted (e.g. Up Next auto-advance),
+  // seamlessly load the next video inside the SAME iframe via `loadVideoById` so iOS keeps sound enabled!
+  useEffect(() => {
+    if (effectiveProvider !== "youtube" || !resolvedYoutubeId || effectiveStopped) return
+    if (!ytIframeLoaded) {
+      mountedYtVideoIdRef.current = resolvedYoutubeId
+      return
+    }
+    if (mountedYtVideoIdRef.current && mountedYtVideoIdRef.current !== resolvedYoutubeId) {
+      mountedYtVideoIdRef.current = resolvedYoutubeId
+      sendYtCommand("loadVideoById", [resolvedYoutubeId])
+      if (shouldMuteForTranslation() || initialMuted) {
+        sendYtCommand("setVolume", [0])
+        sendYtCommand("mute")
+        setIsMutedState(true)
+      } else if (!isMutedState || !isIOSDevice()) {
+        sendYtCommand("unMute")
+        sendYtCommand("setVolume", [100])
+        setIsMutedState(false)
+      }
+      sendYtCommand("playVideo")
+    } else {
+      mountedYtVideoIdRef.current = resolvedYoutubeId
+    }
+  }, [effectiveProvider, effectiveStopped, initialMuted, isMutedState, resolvedYoutubeId, sendYtCommand, shouldMuteForTranslation, ytIframeLoaded])
 
   // Ensure HTML5 direct <video> always starts playing when mounted with effectiveAutoPlay (iOS-safe muted inline start + desktop unmuted fallback)
   useEffect(() => {
@@ -1511,10 +1563,10 @@ export function ConnectLnStudioPlayer({
       handleResumePlayer()
       return
     }
-    // On mobile/iPhone: if the video is playing muted, first tap immediately turns sound ON (like Instagram/TikTok/LinkedIn)
+    // On mobile/iPhone: if the video is playing muted, first tap anywhere on the video immediately turns sound ON
     if (isPlaying && isMutedState && isMobileAutoplayRestricted() && !shouldMuteForTranslation()) {
       lastMobileYtUnmuteAtRef.current = Date.now()
-      ;(window as any).__connectlnAudioUnlocked = true
+      markUserEnabledMobileSound()
       sendYtCommand("unMute")
       sendYtCommand("setVolume", [100])
       sendYtCommand("playVideo")
@@ -1577,7 +1629,7 @@ export function ConnectLnStudioPlayer({
         revealControlsTemporarily()
         return
       }
-      ;(window as any).__connectlnAudioUnlocked = true
+      markUserEnabledMobileSound()
       if (isHtml5Direct && html5VideoRef.current) {
         html5VideoRef.current.muted = false
         html5VideoRef.current.volume = 1
@@ -1911,7 +1963,6 @@ export function ConnectLnStudioPlayer({
             )}
             <iframe
               ref={ytIframeRef}
-              key={activeYoutubeId}
               data-connectln-player-id={effectivePlayerId}
               src={compliantYouTubeSrc}
               title={activeTitle}

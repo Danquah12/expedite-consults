@@ -57,8 +57,83 @@ export function isMobileAudioUnlocked(): boolean {
   const w = window as unknown as {
     __connectlnAudioUnlocked?: boolean
     __connectlnMobileSoundUnlocked?: boolean
+    __connectlnUserEnabledSound?: boolean
   }
-  return Boolean(w.__connectlnMobileSoundUnlocked || w.__connectlnAudioUnlocked)
+  return Boolean(
+    w.__connectlnUserEnabledSound ||
+      w.__connectlnMobileSoundUnlocked ||
+      w.__connectlnAudioUnlocked
+  )
+}
+
+export function markUserEnabledMobileSound(): void {
+  if (typeof window === "undefined") return
+  const w = window as unknown as {
+    __connectlnAudioUnlocked?: boolean
+    __connectlnMobileSoundUnlocked?: boolean
+    __connectlnUserEnabledSound?: boolean
+  }
+  w.__connectlnAudioUnlocked = true
+  w.__connectlnMobileSoundUnlocked = true
+  w.__connectlnUserEnabledSound = true
+  primeMountedVideosForMobileSound()
+}
+
+/**
+ * Synchronously primes mounted off-screen HTML5 `<video>` elements inside a trusted user `click`
+ * handler so iOS Safari whitelists them for programmatic unmuted `.play()` when scrolled into view!
+ * Uses volume=0 during the brief prime cycle so off-screen videos never produce an audible blip.
+ */
+export function primeMountedVideosForMobileSound(): void {
+  if (typeof document === "undefined" || !isMobileAutoplayRestricted()) return
+  const videos = document.querySelectorAll("video")
+  let primedCount = 0
+  videos.forEach((vid) => {
+    if (primedCount >= 10) return
+    if (vid.srcObject) return // never touch WebRTC camera/call streams
+    if ((vid as unknown as { __clnIosSoundPrimed?: boolean }).__clnIosSoundPrimed) return
+    if (!vid.paused && !vid.ended) {
+      ;(vid as unknown as { __clnIosSoundPrimed?: boolean }).__clnIosSoundPrimed = true
+      return
+    }
+    ;(vid as unknown as { __clnIosSoundPrimed?: boolean }).__clnIosSoundPrimed = true
+    primedCount += 1
+    try {
+      vid.dataset.connectlnPriming = "true"
+      vid.playsInline = true
+      vid.setAttribute("playsinline", "")
+      vid.setAttribute("webkit-playsinline", "")
+      const prevMuted = vid.muted
+      const prevVol = vid.volume
+      // Prime synchronously inside user click with muted=false & volume=0 so iOS grants audio token silently
+      vid.muted = false
+      vid.volume = 0
+      const p = vid.play()
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          try {
+            vid.pause()
+            vid.volume = prevVol || 1
+            vid.muted = prevMuted
+          } catch {}
+        })
+          .catch(() => {
+            try {
+              vid.volume = prevVol || 1
+              vid.muted = prevMuted
+            } catch {}
+          })
+          .finally(() => {
+            delete vid.dataset.connectlnPriming
+          })
+      } else {
+        delete vid.dataset.connectlnPriming
+      }
+    } catch {
+      delete vid.dataset.connectlnPriming
+      // ignore unready media elements
+    }
+  })
 }
 
 /**
@@ -75,10 +150,12 @@ export function ensureGlobalMobileAudioUnlock(): void {
   const unlockAudioSession = () => {
     const w = window as unknown as {
       __connectlnAudioUnlocked?: boolean
+      __connectlnUserEnabledSound?: boolean
       __connectlnSharedAudioCtx?: AudioContext
       webkitAudioContext?: typeof AudioContext
     }
     w.__connectlnAudioUnlocked = true
+    w.__connectlnUserEnabledSound = true
     try {
       const Ctx = window.AudioContext || w.webkitAudioContext
       if (Ctx) {
@@ -92,6 +169,8 @@ export function ensureGlobalMobileAudioUnlock(): void {
     } catch {
       // ignore AudioContext restriction
     }
+    // Synchronously prime mounted HTML5 videos inside this trusted click so iPhone lets them play with sound on scroll!
+    primeMountedVideosForMobileSound()
     try {
       window.dispatchEvent(new Event("connectln:audio-unlocked"))
     } catch {}

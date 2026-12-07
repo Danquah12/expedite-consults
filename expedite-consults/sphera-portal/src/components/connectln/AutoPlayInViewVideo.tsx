@@ -697,6 +697,7 @@ export function AutoPlayInViewVideo({
           }}
           onPlay={(e) => {
             const current = e.currentTarget
+            if (current.dataset.connectlnPriming === "true") return
             const translating = isTargetNonEnglish()
             const callSilent = Boolean(
               (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
