@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
-import { ConnectInLogo } from "@/components/brand/ConnectInLogo"
+import { ConnectInLogo, ConnectLnSymbol } from "@/components/brand/ConnectInLogo"
 import { ConnectLnNavbar } from "@/components/connectln/ConnectLnNavbar"
 import { ConnectLn360LeftRail } from "@/components/connectln/ConnectLn360LeftRail"
 import { MeetingReminders } from "@/components/connectln/MeetingReminders"
@@ -4133,12 +4133,12 @@ export default function ConnectLnPage() {
           className="flex-1 flex items-center justify-center px-4 py-10 sm:py-16"
         >
           <div className="w-full max-w-md rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 shadow-sm text-center space-y-5">
-            {/* Animated Brand Emblem Spinner */}
-            <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
+            {/* Animated Brand Emblem Spinner — Official ConnectLn Logo */}
+            <div className="relative mx-auto flex h-[72px] w-[72px] items-center justify-center">
               <div className="absolute inset-0 rounded-full border-[3px] border-sky-100 dark:border-zinc-800" />
               <div className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-[#0A66C2] border-r-emerald-500 animate-spin" />
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0A66C2]/10 dark:bg-sky-950/60 text-[#0A66C2] dark:text-sky-300">
-                <Sparkles className="h-5 w-5 animate-pulse" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1a1917] overflow-hidden shadow-sm border border-zinc-900/10 dark:border-white/15">
+                <ConnectLnSymbol className="h-full w-full" />
               </div>
             </div>
 

@@ -11,6 +11,34 @@ interface ConnectInLogoProps {
   inverted?: boolean
 }
 
+/**
+ * Official ConnectLn Inline Vector Symbol (zero-latency first paint — never flickers blank while loading).
+ */
+export function ConnectLnSymbol({ className = "h-full w-full" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-label="ConnectLn Logo"
+      role="img"
+      className={className}
+    >
+      {/* Charcoal squircle fill */}
+      <rect width="100" height="100" rx="22" fill="#1a1917" />
+      {/* Warm cream open C */}
+      <path
+        d="M67.5 31.5C62.2 26.1 54.9 22.8 46.8 22.8C30.8 22.8 18 35.0 18 50C18 65.0 30.8 77.2 46.8 77.2C54.9 77.2 62.2 73.9 67.5 68.5"
+        stroke="#efeae0"
+        strokeWidth="12.5"
+        strokeLinecap="butt"
+      />
+      {/* Official terracotta horizontal bar */}
+      <rect x="49" y="43.5" width="32.5" height="13" rx="2.5" fill="#923b26" />
+    </svg>
+  )
+}
+
 export function ConnectInLogo({
   size = "md",
   showSubtitle = true,
@@ -45,16 +73,11 @@ export function ConnectInLogo({
 
   return (
     <div className={`flex items-center gap-2 select-none shrink-0 ${className}`}>
-      {/* ─── Official ConnectLn Squircle Emblem ─── */}
+      {/* ─── Official ConnectLn Squircle Emblem (inline SVG for instant 0ms paint) ─── */}
       <div
         className={`relative flex ${iconSizes[size]} shrink-0 items-center justify-center rounded-xl overflow-hidden shadow-sm transition-transform group-hover:scale-105 bg-[#1a1917] border border-white/10`}
       >
-        <img
-          src="/brand/connectln-icon.png"
-          alt="ConnectLn Emblem"
-          className="h-full w-full object-contain rounded-xl"
-          loading="eager"
-        />
+        <ConnectLnSymbol className="h-full w-full" />
       </div>
 
       {/* ─── Typography & Subtitle ─── */}
