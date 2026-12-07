@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Volume2, VolumeX, Zap, ExternalLink } from "lucide-react"
-import { useUnifiedSponsoredCatalog } from "@/lib/vibeloop-sponsored-ads"
+import { useUnifiedSponsoredCatalog } from "@/lib/use-sponsored-catalog"
 
 interface VibeLoopVideoAdBumperProps {
   phase: "midroll" | "endroll" | "preroll"

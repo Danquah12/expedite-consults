@@ -11,10 +11,8 @@ import {
   Zap,
   Play,
 } from "lucide-react"
-import {
-  useUnifiedSponsoredCatalog,
-  type VibeLoopSponsoredItem,
-} from "@/lib/vibeloop-sponsored-ads"
+import { type VibeLoopSponsoredItem } from "@/lib/vibeloop-sponsored-ads"
+import { useUnifiedSponsoredCatalog } from "@/lib/use-sponsored-catalog"
 
 interface VibeLoopSponsoredCardProps {
   variant?: "feed" | "sidebar"

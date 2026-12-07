@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react"
-
 export interface VibeLoopSponsoredItem {
   id: string
   productId?: string
@@ -294,26 +292,6 @@ export function loadUnifiedSponsoredCatalog(): Promise<VibeLoopSponsoredItem[]> 
   return catalogFetchPromise
 }
 
-export function useUnifiedSponsoredCatalog(): VibeLoopSponsoredItem[] {
-  const [items, setItems] = useState<VibeLoopSponsoredItem[]>(
-    () => cachedUnifiedCatalog || VIBELOOP_SPONSORED_ITEMS
-  )
-
-  useEffect(() => {
-    if (cachedUnifiedCatalog) {
-      setItems(cachedUnifiedCatalog)
-      return
-    }
-    let cancelled = false
-    loadUnifiedSponsoredCatalog().then((loaded) => {
-      if (!cancelled && loaded.length > 0) {
-        setItems(loaded)
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  return items
+export function getCachedUnifiedSponsoredCatalog(): VibeLoopSponsoredItem[] | null {
+  return cachedUnifiedCatalog
 }
