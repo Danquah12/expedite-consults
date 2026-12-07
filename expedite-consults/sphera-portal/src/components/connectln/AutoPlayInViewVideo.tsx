@@ -14,6 +14,7 @@ import {
 } from "@/components/connectln/ConnectLnStudioPlayer"
 import { NoctisVideoInterpreterPopup } from "@/components/connectln/NoctisVideoInterpreterPopup"
 import { VibeLoopVideoAdBumper } from "@/components/connectln/VibeLoopVideoAdBumper"
+import { loadUnifiedSponsoredCatalog } from "@/lib/vibeloop-sponsored-ads"
 import {
   getConnectLnMoreVideosCatalog,
   type StagedConnectLnVideo,
@@ -146,6 +147,7 @@ export function AutoPlayInViewVideo({
     midRollDoneRef.current = false
     endRollDoneRef.current = false
     setAdPhase("none")
+    void loadUnifiedSponsoredCatalog()
   }, [activeSrc])
 
   const resumeMainVideoAfterBumper = () => {

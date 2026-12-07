@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Volume2, VolumeX, Zap, ExternalLink } from "lucide-react"
-import { VIBELOOP_SPONSORED_ITEMS } from "@/lib/vibeloop-sponsored-ads"
+import { useUnifiedSponsoredCatalog } from "@/lib/vibeloop-sponsored-ads"
 
 interface VibeLoopVideoAdBumperProps {
   phase: "midroll" | "endroll" | "preroll"
@@ -22,9 +22,10 @@ function hashSeed(input: string): number {
 }
 
 /**
- * Full-length VibeLoop Market video advert rendered inline inside ConnectLn's cinema frame
- * at mid-roll (50%) and right before the video ends.
- * Plays completely to natural completion (`onEnded`) with sound automatically enabled.
+ * Full-length VibeLoop Market + Bazaar Marketplace video advert rendered inline inside
+ * ConnectLn's cinema frame at mid-roll (50%) and right before the video ends.
+ * Showcases BOTH VibeLoop Market and Bazaar Marketplace products across the full 205+ live catalog,
+ * plays completely to natural completion (`onEnded`), and enables sound automatically.
  */
 export function VibeLoopVideoAdBumper({
   phase,
@@ -32,8 +33,9 @@ export function VibeLoopVideoAdBumper({
   playerId,
   onComplete,
 }: VibeLoopVideoAdBumperProps) {
+  const catalog = useUnifiedSponsoredCatalog()
   const [elapsed, setElapsed] = useState(0)
-  const [totalDuration, setTotalDuration] = useState<number>(12)
+  const [totalDuration, setTotalDuration] = useState<number>(15)
   const [isMuted, setIsMuted] = useState(false)
   const userManuallyMutedRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -42,11 +44,32 @@ export function VibeLoopVideoAdBumper({
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
 
-  const item = useMemo(() => {
-    const baseIdx = hashSeed(seedKey || "connectln") % VIBELOOP_SPONSORED_ITEMS.length
-    const offset = phase === "endroll" ? 5 : 0
-    return VIBELOOP_SPONSORED_ITEMS[(baseIdx + offset) % VIBELOOP_SPONSORED_ITEMS.length]
+  // Lock the selected item for this ad break so background catalog hydration never swaps mid-commercial
+  const initialSelection = useMemo(() => {
+    const h = hashSeed(seedKey || "connectln")
+    const vibeList = catalog.filter((it) => it.source !== "bazaar")
+    const bazaarList = catalog.filter((it) => it.source === "bazaar")
+
+    // Pair one VibeLoop Market commercial & one Bazaar Marketplace commercial per video!
+    const useBazaar =
+      bazaarList.length > 0 &&
+      ((phase === "endroll" && h % 2 === 0) || (phase === "midroll" && h % 2 === 1))
+
+    if (useBazaar) {
+      const idx = (h + (phase === "endroll" ? 13 : 0)) % bazaarList.length
+      return bazaarList[idx]
+    }
+    if (vibeList.length > 0) {
+      const idx = (h + (phase === "endroll" ? 5 : 0)) % vibeList.length
+      return vibeList[idx]
+    }
+    return catalog[h % Math.max(1, catalog.length)]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedKey, phase])
+
+  const item = initialSelection
+  const isBazaar = item?.source === "bazaar"
+  const platformLabel = item?.sourceLabel || (isBazaar ? "Bazaar Marketplace" : "VibeLoop Market")
 
   const finishOnce = () => {
     if (completedRef.current) return
@@ -63,10 +86,10 @@ export function VibeLoopVideoAdBumper({
     completedRef.current = false
     userManuallyMutedRef.current = false
     setElapsed(0)
-    setTotalDuration(12)
+    setTotalDuration(15)
 
     const v = videoRef.current
-    if (!v) return
+    if (!v || !item) return
 
     const callSilent = Boolean(
       typeof window !== "undefined" &&
@@ -92,7 +115,6 @@ export function VibeLoopVideoAdBumper({
       })
       .catch(() => {
         if (!videoRef.current) return
-        // Browser blocked unmuted autoplay before first user gesture — start muted and unmute on very first gesture
         videoRef.current.muted = true
         videoRef.current.volume = 0
         setIsMuted(true)
@@ -135,7 +157,9 @@ export function VibeLoopVideoAdBumper({
         errorFallbackTimerRef.current = null
       }
     }
-  }, [item.videoUrl, phase, seedKey])
+  }, [item?.videoUrl, phase, seedKey])
+
+  if (!item) return null
 
   const remaining = Math.max(0, Math.ceil(totalDuration - elapsed))
   const pct =
@@ -154,7 +178,7 @@ export function VibeLoopVideoAdBumper({
       className="absolute inset-0 z-30 flex flex-col justify-between bg-black overflow-hidden select-none"
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Full-Length VibeLoop Commercial Video — Plays Completely to onEnded with Sound On */}
+      {/* Full-Length VibeLoop / Bazaar Commercial Video — Plays Completely to onEnded with Sound On */}
       <video
         ref={videoRef}
         src={item.videoUrl}
@@ -178,7 +202,6 @@ export function VibeLoopVideoAdBumper({
         }}
         onEnded={finishOnce}
         onError={() => {
-          // Only fall back if the ad video stream itself fails to load
           if (!errorFallbackTimerRef.current) {
             errorFallbackTimerRef.current = window.setTimeout(() => {
               finishOnce()
@@ -195,11 +218,15 @@ export function VibeLoopVideoAdBumper({
       {/* Top Row: Subtle Sponsored Tag + Live Countdown + Sound Toggle */}
       <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-2.5">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-black/70 border border-white/20 px-2.5 py-1 text-[10.5px] font-bold text-white backdrop-blur-xs">
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-amber-400 text-black text-[9px] font-black">
+          <span
+            className={`inline-flex h-4 px-1 items-center justify-center rounded text-[9px] font-black ${
+              isBazaar ? "bg-[#b85c38] text-white" : "bg-amber-400 text-black"
+            }`}
+          >
             Ad
           </span>
           <span>
-            VibeLoop Market · {phase === "preroll" ? "Video starts in" : "Resuming in"} {remaining}s
+            {platformLabel} · {phase === "preroll" ? "Video starts in" : "Resuming in"} {remaining}s
           </span>
         </div>
 
@@ -264,7 +291,7 @@ export function VibeLoopVideoAdBumper({
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-bold text-white transition-colors"
             >
-              <span>VibeLoop</span>
+              <span>{isBazaar ? "Bazaar" : "VibeLoop"}</span>
               <ExternalLink className="h-3 w-3" />
             </a>
             <a
@@ -283,7 +310,9 @@ export function VibeLoopVideoAdBumper({
       {/* Slim Progress Bar Along Bottom Edge */}
       <div className="relative z-10 h-[3px] w-full bg-white/20">
         <div
-          className="h-full bg-amber-400 transition-[width] duration-150 ease-linear"
+          className={`h-full transition-[width] duration-150 ease-linear ${
+            isBazaar ? "bg-[#d97742]" : "bg-amber-400"
+          }`}
           style={{ width: `${pct}%` }}
         />
       </div>

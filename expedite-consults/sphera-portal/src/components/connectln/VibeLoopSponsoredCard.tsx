@@ -12,7 +12,7 @@ import {
   Play,
 } from "lucide-react"
 import {
-  VIBELOOP_SPONSORED_ITEMS,
+  useUnifiedSponsoredCatalog,
   type VibeLoopSponsoredItem,
 } from "@/lib/vibeloop-sponsored-ads"
 
@@ -22,24 +22,27 @@ interface VibeLoopSponsoredCardProps {
 }
 
 /**
- * Clean, understated LinkedIn-style Promoted card for VibeLoop Market & SPHERA-BAZAAR.
- * Matches ConnectLn's card geometry, stays muted by default, and can be dismissed with one click.
+ * Clean, understated LinkedIn-style Promoted card for BOTH VibeLoop Market & Bazaar Marketplace
+ * (rotates seamlessly across all 205+ unified catalog products without cluttering ConnectLn).
  */
 export function VibeLoopSponsoredCard({
   variant = "feed",
   adIndex = 0,
 }: VibeLoopSponsoredCardProps) {
+  const catalog = useUnifiedSponsoredCatalog()
   const [dismissed, setDismissed] = useState(false)
-  const [currentIdx, setCurrentIdx] = useState(
-    () => Math.abs(adIndex) % VIBELOOP_SPONSORED_ITEMS.length
-  )
+  const [currentIdx, setCurrentIdx] = useState(() => Math.abs(adIndex))
   const [isMuted, setIsMuted] = useState(true)
   const [isPlaying, setIsPlaying] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const cardRef = useRef<HTMLDivElement | null>(null)
 
   const item: VibeLoopSponsoredItem =
-    VIBELOOP_SPONSORED_ITEMS[currentIdx % VIBELOOP_SPONSORED_ITEMS.length]
+    catalog[currentIdx % Math.max(1, catalog.length)]
+
+  const isBazaar = item?.source === "bazaar"
+  const platformLabel = item?.sourceLabel || (isBazaar ? "Bazaar Marketplace" : "VibeLoop Market")
+  const secondaryCtaLabel = isBazaar ? "Bazaar Store" : "VibeLoop"
 
   // Auto-play silently only while the in-feed card is visibly centered in viewport
   useEffect(() => {
@@ -67,11 +70,11 @@ export function VibeLoopSponsoredCard({
     )
     obs.observe(el)
     return () => obs.disconnect()
-  }, [variant, dismissed, currentIdx, isMuted])
+  }, [variant, dismissed, currentIdx, isMuted, item?.videoUrl])
 
   if (dismissed || !item) return null
 
-  // ─── COMPACT DESKTOP RIGHT-SIDEBAR PROMOTED PICK (LinkedIn-style subtle card) ───
+  // ─── COMPACT DESKTOP RIGHT-SIDEBAR PROMOTED PICK (Bazaar + VibeLoop Rotation) ───
   if (variant === "sidebar") {
     return (
       <div
@@ -80,20 +83,24 @@ export function VibeLoopSponsoredCard({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-black shrink-0">
-              V
+            <span
+              className={`inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-black shrink-0 ${
+                isBazaar
+                  ? "bg-[#b85c38] text-white"
+                  : "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
+              }`}
+            >
+              {isBazaar ? "B" : "V"}
             </span>
             <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 truncate">
-              Promoted · VibeLoop Market
+              Promoted · {platformLabel}
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() =>
-                setCurrentIdx((prev) => (prev + 1) % VIBELOOP_SPONSORED_ITEMS.length)
-              }
-              title="Next VibeLoop pick"
+              onClick={() => setCurrentIdx((prev) => (prev + 1) % catalog.length)}
+              title="Next Bazaar / VibeLoop pick"
               className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-0.5"
             >
               <span>Next</span>
@@ -111,7 +118,7 @@ export function VibeLoopSponsoredCard({
         </div>
 
         <a
-          href={item.vibeloopUrl}
+          href={item.quickBuyUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="group flex items-center gap-3 rounded-lg p-1 -m-1 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors"
@@ -141,7 +148,11 @@ export function VibeLoopSponsoredCard({
               </span>
             </div>
             <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-              Code <span className="font-mono font-bold text-zinc-700 dark:text-zinc-300">{item.promoCode}</span> · 10% off
+              Code{" "}
+              <span className="font-mono font-bold text-zinc-700 dark:text-zinc-300">
+                {item.promoCode}
+              </span>{" "}
+              · 10% off
             </p>
           </div>
         </a>
@@ -162,7 +173,7 @@ export function VibeLoopSponsoredCard({
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-1 rounded-full border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 px-3 py-1.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
           >
-            <span>VibeLoop</span>
+            <span>{secondaryCtaLabel}</span>
             <ExternalLink className="h-3 w-3" />
           </a>
         </div>
@@ -170,7 +181,7 @@ export function VibeLoopSponsoredCard({
     )
   }
 
-  // ─── NATIVE LINKEDIN-STYLE IN-FEED PROMOTED VIDEO CARD ───
+  // ─── NATIVE LINKEDIN-STYLE IN-FEED PROMOTED VIDEO CARD (VibeLoop & Bazaar) ───
   return (
     <article
       ref={cardRef}
@@ -180,8 +191,14 @@ export function VibeLoopSponsoredCard({
       {/* Subtle Native Header */}
       <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1a1917] text-white font-black text-sm shrink-0 border border-zinc-800">
-            VL
+          <div
+            className={`flex h-10 w-10 items-center justify-center rounded-lg font-black text-sm shrink-0 border ${
+              isBazaar
+                ? "bg-[#b85c38] text-white border-[#a34e2e]"
+                : "bg-[#1a1917] text-white border-zinc-800"
+            }`}
+          >
+            {isBazaar ? "BZ" : "VL"}
           </div>
           <div className="min-w-0">
             <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate leading-tight">
@@ -190,19 +207,30 @@ export function VibeLoopSponsoredCard({
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
               <span>Promoted</span>
               <span>·</span>
-              <span>SPHERA-BAZAAR Verified Checkout</span>
+              <span>{platformLabel} · Stripe Verified</span>
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          aria-label="Hide promoted post"
-          title="Hide this promoted item"
-          className="rounded-full p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setCurrentIdx((prev) => (prev + 1) % catalog.length)}
+            title="See next product"
+            className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-0.5"
+          >
+            <span>Next</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            aria-label="Hide promoted post"
+            title="Hide this promoted item"
+            className="rounded-full p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Concise 2-Line Copy */}
@@ -210,15 +238,20 @@ export function VibeLoopSponsoredCard({
         <p className="text-[13.5px] text-zinc-800 dark:text-zinc-200 leading-relaxed">
           {item.tagline}{" "}
           <span className="text-zinc-500 dark:text-zinc-400">
-            Use code <strong className="font-mono text-zinc-800 dark:text-zinc-200">{item.promoCode}</strong> for 10% off.
+            Use code{" "}
+            <strong className="font-mono text-zinc-800 dark:text-zinc-200">
+              {item.promoCode}
+            </strong>{" "}
+            for 10% off.
           </span>
         </p>
       </div>
 
-      {/* Clean Bounded Video Stage (Never Oversized, Muted by Default) */}
+      {/* Clean Bounded Video Stage (Never Oversized, Muted by Default in Feed) */}
       <div className="relative bg-zinc-950 w-full flex items-center justify-center max-h-[380px] overflow-hidden">
         <video
           ref={videoRef}
+          key={item.videoUrl}
           src={item.videoUrl}
           poster={item.posterUrl}
           muted={isMuted}
@@ -287,7 +320,7 @@ export function VibeLoopSponsoredCard({
           <p className="text-xs text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
             <span className="font-extrabold text-zinc-900 dark:text-zinc-100">{item.price}</span>
             <span>·</span>
-            <span>Apple Pay &amp; Card · Free shipping $50+</span>
+            <span>Apple Pay &amp; Card · Free shipping $75+</span>
           </p>
         </div>
 
@@ -299,7 +332,7 @@ export function VibeLoopSponsoredCard({
             className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
-            <span>VibeLoop</span>
+            <span>{secondaryCtaLabel}</span>
           </a>
           <a
             href={item.quickBuyUrl}

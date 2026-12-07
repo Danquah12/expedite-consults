@@ -1,6 +1,11 @@
+import { useEffect, useState } from "react"
+
 export interface VibeLoopSponsoredItem {
   id: string
+  productId?: string
   videoId: string
+  source?: "vibeloop" | "bazaar"
+  sourceLabel?: string
   title: string
   brand: string
   price: string
@@ -260,3 +265,55 @@ export const VIBELOOP_SPONSORED_ITEMS: VibeLoopSponsoredItem[] = [
       "https://bazaar-standalone.vercel.app/p/st_kingofchristmas_8351441387720?utm_source=connectln&utm_campaign=vl_promoted",
   },
 ]
+
+let cachedUnifiedCatalog: VibeLoopSponsoredItem[] | null = null
+let catalogFetchPromise: Promise<VibeLoopSponsoredItem[]> | null = null
+
+/**
+ * Fetches and caches the full unified VibeLoop Market + Bazaar Marketplace video ad catalog (205+ products).
+ * Starts immediately with the 12 flagship items so UI renders in 0ms with zero layout shift.
+ */
+export function loadUnifiedSponsoredCatalog(): Promise<VibeLoopSponsoredItem[]> {
+  if (cachedUnifiedCatalog) return Promise.resolve(cachedUnifiedCatalog)
+  if (catalogFetchPromise) return catalogFetchPromise
+
+  catalogFetchPromise = fetch("/api/connectin/sponsored-catalog", { cache: "force-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && Array.isArray(data.items) && data.items.length > 0) {
+        cachedUnifiedCatalog = data.items as VibeLoopSponsoredItem[]
+        return cachedUnifiedCatalog
+      }
+      return VIBELOOP_SPONSORED_ITEMS
+    })
+    .catch(() => VIBELOOP_SPONSORED_ITEMS)
+    .finally(() => {
+      catalogFetchPromise = null
+    })
+
+  return catalogFetchPromise
+}
+
+export function useUnifiedSponsoredCatalog(): VibeLoopSponsoredItem[] {
+  const [items, setItems] = useState<VibeLoopSponsoredItem[]>(
+    () => cachedUnifiedCatalog || VIBELOOP_SPONSORED_ITEMS
+  )
+
+  useEffect(() => {
+    if (cachedUnifiedCatalog) {
+      setItems(cachedUnifiedCatalog)
+      return
+    }
+    let cancelled = false
+    loadUnifiedSponsoredCatalog().then((loaded) => {
+      if (!cancelled && loaded.length > 0) {
+        setItems(loaded)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return items
+}
