@@ -52,13 +52,16 @@ import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
   attachYouTubeTelemetryListener,
+  buildYouTubeEmbedUrl,
   computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
   detectNaturalSceneTransition,
   evaluateMidRollCue,
   loadSmartAdConfig,
   recordSmartAdEvent,
+  resolveEffectiveEmbedDurationSec,
   selectDynamicAdPod,
+  sendYouTubePlayerCommand,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { SmartAdEngineConsole } from './components/SmartAdEngineConsole';
@@ -289,14 +292,14 @@ export default function VibeLoopWebFeedPage() {
   // Feed Player & Procedural Motion Canvas refs
   const feedVideoRef = useRef<HTMLVideoElement | null>(null);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
-  const sendYtCommand = useCallback((func: string, args: any[] = []) => {
-    try {
-      ytIframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: 'command', func, args }),
-        '*'
-      );
-    } catch {}
-  }, []);
+  const ytLiveWatchSecRef = useRef<number>(0);
+  const ytLiveRealDurRef = useRef<number>(0);
+  const sendYtCommand = useCallback(
+    (func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute', args: any[] = [], exitFs = false) => {
+      sendYouTubePlayerCommand(ytIframeRef.current, func, args, exitFs);
+    },
+    []
+  );
   const creatorStripScrollRef = useRef<HTMLDivElement | null>(null);
   const feedVoiceoverRef = useRef<HTMLAudioElement | null>(null);
   const lastVideoTimeRef = useRef<number>(0);
@@ -1066,12 +1069,16 @@ export default function VibeLoopWebFeedPage() {
       }
     }
     if (isPlaying) {
+      ytLivePausedRef.current = false;
       sendYtCommand(isMuted ? 'mute' : 'unMute');
       sendYtCommand('playVideo');
       window.setTimeout(() => {
         sendYtCommand(isMuted ? 'mute' : 'unMute');
         sendYtCommand('playVideo');
       }, 280);
+      window.setTimeout(() => {
+        sendYtCommand('playVideo');
+      }, 850);
     }
   }, [isPlaying, isMuted, current?.originalVolume, current?.voiceoverUrl, sendYtCommand, tvAdBreakKind, tvAdTotalMs, smartAdCfg]);
 
@@ -1130,7 +1137,7 @@ export default function VibeLoopWebFeedPage() {
       } else {
         tvAdResumeTimeRef.current = 0;
       }
-      sendYtCommand('pauseVideo');
+      sendYtCommand('pauseVideo', [], true);
       ambientVideoRef.current?.pause();
       feedVoiceoverRef.current?.pause();
       tvAdMediaDrivenRef.current = false;
@@ -1172,23 +1179,31 @@ export default function VibeLoopWebFeedPage() {
     tvLastPlaybackSecRef.current = 0;
     tvLastBreakEndedAtMsRef.current = 0;
     ytLivePausedRef.current = false;
+    ytLiveWatchSecRef.current = 0;
+    ytLiveRealDurRef.current = 0;
     tvAdBreakCountForMovieRef.current = 0;
     tvAdResumeTimeRef.current = 0;
   }, [current?.id]);
 
-  // Live YouTube IFrame API telemetry (`infoDelivery`) so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  // Live YouTube IFrame API telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
   useEffect(() => {
     if (!current?.videoUrl || !extractYouTubeId(current.videoUrl) || vlView !== 'for_you') return;
     return attachYouTubeTelemetryListener(
       () => ytIframeRef.current,
       (info) => {
         if (typeof info.duration === 'number' && info.duration > 1) {
+          ytLiveRealDurRef.current = info.duration;
           setClipRealDurationSec(info.duration);
         }
-        if (typeof info.playerState === 'number') {
-          ytLivePausedRef.current = info.playerState === 2 || info.playerState === 0;
+        if (typeof info.playerState === 'number' && !tvAdBreakActive) {
+          if (info.playerState === 1 || info.playerState === 3) {
+            ytLivePausedRef.current = false;
+          } else if (info.playerState === 2 || info.playerState === 0) {
+            ytLivePausedRef.current = true;
+          }
         }
         if (typeof info.currentTime === 'number' && !tvAdBreakActive) {
+          ytLiveWatchSecRef.current = info.currentTime;
           setClipElapsedSec(info.currentTime);
         }
       }
@@ -1262,22 +1277,36 @@ export default function VibeLoopWebFeedPage() {
   useEffect(() => {
     if (!current?.videoUrl || !isPlaying || tvAdBreakActive || Boolean(quickBuyProduct) || vlView !== 'for_you') return;
     const isYt = Boolean(extractYouTubeId(current.videoUrl));
-    const totalDur = Math.max(15, Number(clipRealDurationSec > 0.5 ? clipRealDurationSec : current.duration || 600));
 
     const watchClock = window.setInterval(() => {
-      let currentPosSec = clipElapsedSec;
+      let currentPosSec = 0;
+      let totalDur = 600;
+
       if (isYt) {
         if (ytLivePausedRef.current) return;
-        setClipElapsedSec((prev) => {
-          const next = prev + 1;
-          currentPosSec = next;
-          setProgressPct(Math.min(100, (next / totalDur) * 100));
-          return next >= totalDur ? 0 : next;
-        });
+        ytLiveWatchSecRef.current += 0.5;
+        currentPosSec = ytLiveWatchSecRef.current;
+        totalDur = resolveEffectiveEmbedDurationSec(
+          ytLiveRealDurRef.current,
+          Number(current.duration || 0),
+          currentPosSec
+        );
+        setClipElapsedSec(currentPosSec);
+        setProgressPct(Math.min(100, (currentPosSec / Math.max(15, totalDur)) * 100));
       } else {
         const vEl = feedVideoRef.current;
         if (!vEl || vEl.paused || vEl.readyState < 2) return;
         currentPosSec = vEl.currentTime;
+        totalDur = Math.max(
+          15,
+          Number(
+            Number.isFinite(vEl.duration) && vEl.duration > 0.5
+              ? vEl.duration
+              : clipRealDurationSec > 0.5
+                ? clipRealDurationSec
+                : current.duration || 600
+          )
+        );
       }
 
       if (totalDur < 90 || !isCurrentMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
@@ -1297,7 +1326,7 @@ export default function VibeLoopWebFeedPage() {
           tvLastBreakEndedAtMsRef.current > 0
             ? Date.now() - tvLastBreakEndedAtMsRef.current
             : Number.MAX_SAFE_INTEGER,
-        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 180,
+        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 15,
       });
 
       for (const sk of decision.skippedCues) {
@@ -1311,8 +1340,8 @@ export default function VibeLoopWebFeedPage() {
         decision.secondsUntilCue <= 5
       ) {
         setPreBreakNoticeSec(Math.max(1, Math.ceil(decision.secondsUntilCue)));
-      } else if (preBreakNoticeSec !== null) {
-        setPreBreakNoticeSec(null);
+      } else {
+        setPreBreakNoticeSec((prev) => (prev !== null ? null : prev));
       }
 
       if (decision.action === 'trigger' && decision.cueSec !== null) {
@@ -1325,21 +1354,19 @@ export default function VibeLoopWebFeedPage() {
           triggerSmartAdBreak('midroll');
         }
       }
-    }, 1000);
+    }, 500);
     return () => window.clearInterval(watchClock);
   }, [
     current?.id,
     current?.videoUrl,
     current?.duration,
     clipRealDurationSec,
-    clipElapsedSec,
     isPlaying,
     tvAdBreakActive,
     quickBuyProduct,
     vlView,
     isCurrentMovieOrShow,
     smartAdCfg,
-    preBreakNoticeSec,
     triggerSmartAdBreak,
   ]);
 
@@ -7249,39 +7276,47 @@ export default function VibeLoopWebFeedPage() {
                         </div>
                       </div>
                     )}
-                    <iframe
-                      key={`yt-${current.id}`}
-                      ref={ytIframeRef}
-                      src={`https://www.youtube.com/embed/${extractYouTubeId(current.videoUrl)}?autoplay=1&enablejsapi=1&loop=1&playlist=${extractYouTubeId(current.videoUrl)}&playsinline=1&rel=0&modestbranding=1&controls=1`}
-                      title={current.caption || 'VibeLoop YouTube Broadcast'}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      style={
-                        useTvStage
-                          ? {
-                              position: 'absolute',
-                              top: 102,
-                              left: 16,
-                              width: 'calc(100% - 32px)',
-                              height: 460,
-                              border: '1px solid #2C3144',
-                              borderRadius: '0 0 14px 14px',
-                              background: '#000000',
-                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
-                              zIndex: 12,
-                            }
-                          : {
-                              position: 'absolute',
-                              inset: 0,
-                              width: '100%',
-                              height: '100%',
-                              border: 'none',
-                              background: '#000000',
-                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
-                              zIndex: 12,
-                            }
-                      }
-                    />
+                    {willRunPreRollForCurrent || (tvAdBreakActive && tvAdBreakKind === 'preroll') ? (
+                      <div style={{ position: 'absolute', inset: 0, background: '#050814' }} />
+                    ) : (
+                      <iframe
+                        key={`yt-${current.id}`}
+                        ref={ytIframeRef}
+                        src={buildYouTubeEmbedUrl(extractYouTubeId(current.videoUrl) || '', {
+                          autoplay: true,
+                          loop: true,
+                          controls: true,
+                        })}
+                        title={current.caption || 'VibeLoop YouTube Broadcast'}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        style={
+                          useTvStage
+                            ? {
+                                position: 'absolute',
+                                top: 102,
+                                left: 16,
+                                width: 'calc(100% - 32px)',
+                                height: 460,
+                                border: '1px solid #2C3144',
+                                borderRadius: '0 0 14px 14px',
+                                background: '#000000',
+                                visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                                zIndex: 12,
+                              }
+                            : {
+                                position: 'absolute',
+                                inset: 0,
+                                width: '100%',
+                                height: '100%',
+                                border: 'none',
+                                background: '#000000',
+                                visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                                zIndex: 12,
+                              }
+                        }
+                      />
+                    )}
                   </>
                 ) : (
                 <video

@@ -13,12 +13,15 @@ import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
   attachYouTubeTelemetryListener,
+  buildYouTubeEmbedUrl,
   computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
   evaluateMidRollCue,
   loadSmartAdConfig,
   recordSmartAdEvent,
+  resolveEffectiveEmbedDurationSec,
   selectDynamicAdPod,
+  sendYouTubePlayerCommand,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 
@@ -227,13 +230,12 @@ export default function EndCardVideo({
     return () => window.clearInterval(t);
   }, [adBreakActive, commercialPool.length]);
 
-  const sendYtCommand = useCallback((func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute') => {
-    const win = ytIframeRef.current?.contentWindow;
-    if (!win) return;
-    try {
-      win.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
-    } catch {}
-  }, []);
+  const sendYtCommand = useCallback(
+    (func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute', exitFs = false) => {
+      sendYouTubePlayerCommand(ytIframeRef.current, func, [], exitFs);
+    },
+    []
+  );
 
   useEffect(() => {
     if (ref.current) {
@@ -287,12 +289,16 @@ export default function EndCardVideo({
       });
     }
     if (ytId) {
+      ytPausedRef.current = false;
       sendYtCommand(adMuted ? 'mute' : 'unMute');
       sendYtCommand('playVideo');
       window.setTimeout(() => {
         sendYtCommand(adMuted ? 'mute' : 'unMute');
         sendYtCommand('playVideo');
       }, 280);
+      window.setTimeout(() => {
+        if (!adBreakActiveRef.current) sendYtCommand('playVideo');
+      }, 850);
     }
   }, [adBreakKind, adTotalMs, smartAdCfg, adMuted, originalVolume, ytId, sendYtCommand]);
 
@@ -340,7 +346,7 @@ export default function EndCardVideo({
         resumeTimeRef.current = 0;
       }
       voRef.current?.pause();
-      sendYtCommand('pauseVideo');
+      sendYtCommand('pauseVideo', true);
 
       setCornerStep((s) => s + 1);
       setMainPaused(false);
@@ -384,7 +390,7 @@ export default function EndCardVideo({
     return () => window.clearInterval(hold);
   }, [adBreakActive, ytId, sendYtCommand]);
 
-  // Live YouTube telemetry (`infoDelivery`) + 7m-on-15m / every-10m-on-20m+ mid-roll scheduler
+  // Live YouTube telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) + 7m-on-15m / every-10m-on-20m+ mid-roll scheduler
   useEffect(() => {
     if (!ytId) return;
     return attachYouTubeTelemetryListener(
@@ -393,9 +399,13 @@ export default function EndCardVideo({
         if (typeof info.duration === 'number' && info.duration > 1) {
           ytRealDurRef.current = info.duration;
         }
-        if (typeof info.playerState === 'number') {
-          ytPausedRef.current = info.playerState === 2 || info.playerState === 0;
-          if (info.playerState === 0 && !adBreakActiveRef.current) {
+        if (typeof info.playerState === 'number' && !adBreakActiveRef.current) {
+          if (info.playerState === 1 || info.playerState === 3) {
+            ytPausedRef.current = false;
+          } else if (info.playerState === 2 || info.playerState === 0) {
+            ytPausedRef.current = true;
+          }
+          if (info.playerState === 0) {
             setEnded(true);
           }
         }
@@ -404,7 +414,7 @@ export default function EndCardVideo({
         }
       }
     );
-  }, [ytId, videoId]);
+  }, [ytId, videoId, adBreakActive]);
 
   useEffect(() => {
     if (!ytId || !isMovieOrShow) return;
@@ -413,13 +423,14 @@ export default function EndCardVideo({
     const tick = window.setInterval(() => {
       if (adBreakActiveRef.current || ytPausedRef.current) return;
       const prevSec = ytWatchSecRef.current;
-      ytWatchSecRef.current += 1;
+      ytWatchSecRef.current += 0.5;
       const curSec = ytWatchSecRef.current;
       lastPlaybackSecRef.current = curSec;
-      const dur =
-        ytRealDurRef.current > 15
-          ? ytRealDurRef.current
-          : Math.max(120, Number(durationSec || 900));
+      const dur = resolveEffectiveEmbedDurationSec(
+        ytRealDurRef.current,
+        Number(durationSec || 0),
+        curSec
+      );
       const schedule = computeSmartMidRollScheduleSec(dur, smartAdCfg);
       const decision = evaluateMidRollCue({
         currentTimeSec: curSec,
@@ -432,7 +443,7 @@ export default function EndCardVideo({
           lastBreakEndedAtMsRef.current > 0
             ? Date.now() - lastBreakEndedAtMsRef.current
             : Number.MAX_SAFE_INTEGER,
-        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 180,
+        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 15,
       });
       for (const sk of decision.skippedCues) {
         completedCuesRef.current.add(sk);
@@ -441,7 +452,7 @@ export default function EndCardVideo({
         completedCuesRef.current.add(decision.cueSec);
         triggerAdBreak('midroll');
       }
-    }, 1000);
+    }, 500);
     return () => window.clearInterval(tick);
   }, [ytId, isMovieOrShow, durationSec, smartAdCfg, triggerAdBreak]);
 
@@ -662,21 +673,25 @@ export default function EndCardVideo({
           }}
         >
           {ytId ? (
-            <iframe
-              key={`vlvid-yt-${ytId}`}
-              ref={ytIframeRef}
-              src={`https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1`}
-              title="VibeLoop VL Video Stream"
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-              allowFullScreen
-              style={{
-                width: '100%',
-                height: '100%',
-                border: 'none',
-                display: 'block',
-                visibility: adBreakActive ? 'hidden' : 'visible',
-              }}
-            />
+            adBreakActive && adBreakKind === 'preroll' ? (
+              <div style={{ width: '100%', height: '100%', background: '#050814' }} />
+            ) : (
+              <iframe
+                key={`vlvid-yt-${ytId}`}
+                ref={ytIframeRef}
+                src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
+                title="VibeLoop VL Video Stream"
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                allowFullScreen
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  border: 'none',
+                  display: 'block',
+                  visibility: adBreakActive ? 'hidden' : 'visible',
+                }}
+              />
+            )
           ) : (
             <video
               ref={ref}

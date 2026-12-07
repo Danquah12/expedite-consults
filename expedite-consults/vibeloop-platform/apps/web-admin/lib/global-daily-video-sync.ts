@@ -490,12 +490,17 @@ async function verifyYouTubeEmbeddableAndDuration(
       return { ok: false, durationSec: 0 };
     }
     const lenMatch = html.match(/"lengthSeconds":"(\d+)"/);
-    const dur = lenMatch?.[1] ? Number(lenMatch[1]) : 480;
+    const approxMatch = !lenMatch ? html.match(/"approxDurationMs":"(\d+)"/) : null;
+    const dur = lenMatch?.[1]
+      ? Number(lenMatch[1])
+      : approxMatch?.[1]
+        ? Math.round(Number(approxMatch[1]) / 1000)
+        : 1260;
     // Skip ultra-short < 65s vertical Shorts disguised as regular uploads
     if (dur > 0 && dur < 65) {
       return { ok: false, durationSec: dur };
     }
-    return { ok: true, durationSec: Math.max(90, dur || 480) };
+    return { ok: true, durationSec: Math.max(90, dur || 1260) };
   } catch {
     return { ok: false, durationSec: 0 };
   }

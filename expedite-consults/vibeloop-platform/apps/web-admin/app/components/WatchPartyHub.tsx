@@ -6,12 +6,15 @@ import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
   attachYouTubeTelemetryListener,
+  buildYouTubeEmbedUrl,
   computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
   evaluateMidRollCue,
   loadSmartAdConfig,
   recordSmartAdEvent,
+  resolveEffectiveEmbedDurationSec,
   selectDynamicAdPod,
+  sendYouTubePlayerCommand,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { SmartAdEngineConsole } from './SmartAdEngineConsole';
@@ -230,13 +233,12 @@ export function WatchPartyHub({
     };
   }, []);
 
-  const sendPartyYtCommand = useCallback((func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute') => {
-    const win = partyYtIframeRef.current?.contentWindow;
-    if (!win) return;
-    try {
-      win.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
-    } catch {}
-  }, []);
+  const sendPartyYtCommand = useCallback(
+    (func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute', exitFs = false) => {
+      sendYouTubePlayerCommand(partyYtIframeRef.current, func, [], exitFs);
+    },
+    []
+  );
 
   const playableVideos = useMemo(
     () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
@@ -558,12 +560,16 @@ export function WatchPartyHub({
         }
       });
     }
+    partyEmbedPausedRef.current = false;
     sendPartyYtCommand(partyAdMuted ? 'mute' : 'unMute');
     sendPartyYtCommand('playVideo');
     window.setTimeout(() => {
       sendPartyYtCommand(partyAdMuted ? 'mute' : 'unMute');
       sendPartyYtCommand('playVideo');
     }, 280);
+    window.setTimeout(() => {
+      if (!partyAdBreakActiveRef.current) sendPartyYtCommand('playVideo');
+    }, 850);
   }, [partyAdBreakKind, partyAdTotalMs, smartAdCfg, partyAdMuted, sendPartyYtCommand]);
 
   const beginPartyAdOutroTag = useCallback(() => {
@@ -610,7 +616,7 @@ export function WatchPartyHub({
       } else {
         partyResumeTimeRef.current = 0;
       }
-      sendPartyYtCommand('pauseVideo');
+      sendPartyYtCommand('pauseVideo', true);
 
       setPartyCornerStep((s) => s + 1);
       setPartyMainPaused(false);
@@ -669,7 +675,7 @@ export function WatchPartyHub({
     return () => window.clearInterval(holdTimer);
   }, [partyAdBreakActive, ytId, sendPartyYtCommand]);
 
-  // Subscribe to real YouTube IFrame telemetry (`infoDelivery`) in Watch Party so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) in Watch Party so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
   useEffect(() => {
     if (!activeVideo?.id || !ytId) return;
     return attachYouTubeTelemetryListener(
@@ -678,15 +684,19 @@ export function WatchPartyHub({
         if (typeof info.duration === 'number' && info.duration > 1) {
           partyEmbedRealDurRef.current = info.duration;
         }
-        if (typeof info.playerState === 'number') {
-          partyEmbedPausedRef.current = info.playerState === 2 || info.playerState === 0;
+        if (typeof info.playerState === 'number' && !partyAdBreakActiveRef.current) {
+          if (info.playerState === 1 || info.playerState === 3) {
+            partyEmbedPausedRef.current = false;
+          } else if (info.playerState === 2 || info.playerState === 0) {
+            partyEmbedPausedRef.current = true;
+          }
         }
         if (typeof info.currentTime === 'number' && !partyAdBreakActiveRef.current) {
           partyEmbedWatchSecRef.current = info.currentTime;
         }
       }
     );
-  }, [activeVideo?.id, ytId]);
+  }, [activeVideo?.id, ytId, partyAdBreakActive]);
 
   // 10-Minute Interval + Smart-Adaptive Mid-Roll Scheduler for YouTube Streams in Watch Party
   useEffect(() => {
@@ -696,13 +706,14 @@ export function WatchPartyHub({
     const embedTick = window.setInterval(() => {
       if (partyAdBreakActiveRef.current || partyEmbedPausedRef.current) return;
       const prevSec = partyEmbedWatchSecRef.current;
-      partyEmbedWatchSecRef.current += 1;
+      partyEmbedWatchSecRef.current += 0.5;
       const curSec = partyEmbedWatchSecRef.current;
       partyLastPlaybackSecRef.current = curSec;
-      const durSec =
-        partyEmbedRealDurRef.current > 15
-          ? partyEmbedRealDurRef.current
-          : Math.max(120, Number(activeVideo?.duration || 900));
+      const durSec = resolveEffectiveEmbedDurationSec(
+        partyEmbedRealDurRef.current,
+        Number(activeVideo?.duration || 0),
+        curSec
+      );
       const schedule = computeSmartMidRollScheduleSec(durSec, smartAdCfg);
       const decision = evaluateMidRollCue({
         currentTimeSec: curSec,
@@ -715,7 +726,7 @@ export function WatchPartyHub({
           partyLastBreakEndedAtMsRef.current > 0
             ? Date.now() - partyLastBreakEndedAtMsRef.current
             : Number.MAX_SAFE_INTEGER,
-        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 180,
+        seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 15,
       });
       for (const sk of decision.skippedCues) {
         partyCompletedCuesRef.current.add(sk);
@@ -724,7 +735,7 @@ export function WatchPartyHub({
         partyCompletedCuesRef.current.add(decision.cueSec);
         triggerPartyAdBreak('midroll');
       }
-    }, 1000);
+    }, 500);
     return () => window.clearInterval(embedTick);
   }, [activeVideo, ytId, isActiveMovieOrShow, smartAdCfg, triggerPartyAdBreak]);
 
@@ -1114,21 +1125,25 @@ export function WatchPartyHub({
           >
             {activeVideo &&
               (ytId ? (
-                <iframe
-                  key={`wp-yt-${ytId}`}
-                  ref={partyYtIframeRef}
-                  src={`https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1`}
-                  title="Watch Party Stream"
-                  allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                  allowFullScreen
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    border: 'none',
-                    display: 'block',
-                    visibility: partyAdBreakActive ? 'hidden' : 'visible',
-                  }}
-                />
+                partyAdBreakActive && partyAdBreakKind === 'preroll' ? (
+                  <div style={{ width: '100%', height: '100%', background: '#050814' }} />
+                ) : (
+                  <iframe
+                    key={`wp-yt-${ytId}`}
+                    ref={partyYtIframeRef}
+                    src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
+                    title="Watch Party Stream"
+                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                    allowFullScreen
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      border: 'none',
+                      display: 'block',
+                      visibility: partyAdBreakActive ? 'hidden' : 'visible',
+                    }}
+                  />
+                )
               ) : (
                 <>
                   <video

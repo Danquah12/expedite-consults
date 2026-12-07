@@ -249,7 +249,7 @@ export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
   preloadLeadSeconds: 30,
   maxSceneDelaySeconds: 5,
   adReadyTimeoutMs: 4000,
-  seekCatchUpCooldownSec: 180,
+  seekCatchUpCooldownSec: 15,
 };
 
 export interface SmartAdAnalytics {
@@ -267,7 +267,7 @@ export interface SmartAdAnalytics {
   updatedAt: string;
 }
 
-const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v2';
+const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v3';
 const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
 const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
 const DIAGNOSTICS_STORAGE_KEY = 'vl_smart_ad_diagnostics_v1';
@@ -410,12 +410,117 @@ export function computeSmartMidRollScheduleSec(
 export interface YouTubeLiveTelemetry {
   currentTime?: number;
   duration?: number;
-  playerState?: number; // 1 = playing, 2 = paused, 0 = ended
+  playerState?: number; // -1 = unstarted, 0 = ended, 1 = playing, 2 = paused, 3 = buffering, 5 = cued
+}
+
+const ytPlayerMap = new WeakMap<HTMLIFrameElement, any>();
+let ytApiScriptInjected = false;
+
+function ensureYouTubeIframeApiScript(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if ((window as any).YT?.Player || ytApiScriptInjected) return;
+  if (document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+    ytApiScriptInjected = true;
+    return;
+  }
+  ytApiScriptInjected = true;
+  try {
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.async = true;
+    document.head.appendChild(tag);
+  } catch {}
 }
 
 /**
- * Subscribes to YouTube IFrame API postMessage telemetry (`infoDelivery`) on an `?enablejsapi=1` embed
- * so VibeLoop receives the exact real YouTube video duration & currentTime (7m on 15m, 10m on 20m/1h/2h/3h/20h).
+ * Builds a clean YouTube embed URL with `enablejsapi=1` and matching `origin` so YouTube IFrame API
+ * `YT.Player` and `postMessage` telemetry (`infoDelivery` + `onStateChange` + `pauseVideo`/`playVideo`) always work.
+ */
+export function buildYouTubeEmbedUrl(
+  ytId: string,
+  options?: {
+    autoplay?: boolean;
+    loop?: boolean;
+    controls?: boolean;
+  }
+): string {
+  const autoplay = options?.autoplay !== false ? '1' : '0';
+  const controls = options?.controls !== false ? '1' : '0';
+  const params = new URLSearchParams({
+    autoplay,
+    enablejsapi: '1',
+    playsinline: '1',
+    rel: '0',
+    modestbranding: '1',
+    controls,
+  });
+  if (options?.loop) {
+    params.set('loop', '1');
+    params.set('playlist', ytId);
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    params.set('origin', window.location.origin);
+  }
+  return `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?${params.toString()}`;
+}
+
+/**
+ * Sends a YouTube player command (`pauseVideo`, `playVideo`, `mute`, `unMute`) via BOTH any bound
+ * `YT.Player` instance AND raw `postMessage`, and exits iframe fullscreen when pausing for a VibeLoop ad break!
+ */
+export function sendYouTubePlayerCommand(
+  iframe: HTMLIFrameElement | null,
+  func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute',
+  args: any[] = [],
+  exitIframeFullscreen = false
+): void {
+  if (!iframe) return;
+  if (exitIframeFullscreen && typeof document !== 'undefined') {
+    try {
+      const fsEl = document.fullscreenElement;
+      if (fsEl && (fsEl === iframe || fsEl.tagName === 'IFRAME')) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch {}
+  }
+  try {
+    const player = ytPlayerMap.get(iframe);
+    if (player && typeof player[func] === 'function') {
+      player[func](...args);
+    }
+  } catch {}
+  try {
+    iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+  } catch {}
+}
+
+/**
+ * Resolves the effective duration of an embedded YouTube/Vimeo video for scheduling 10-minute ad breaks.
+ * - Uses `reportedRealDurSec` from `YT.Player.getDuration()` / `infoDelivery` whenever available.
+ * - If `reportedRealDurSec` has not arrived yet (e.g. strict browser blocking YT bridge) and metadata had
+ *   a default `480s` placeholder, expands dynamically so 10m, 20m, 30m, 40m... breaks never get cut off!
+ */
+export function resolveEffectiveEmbedDurationSec(
+  reportedRealDurSec: number,
+  metadataDurSec: number,
+  currentWatchSec: number
+): number {
+  if (Number.isFinite(reportedRealDurSec) && reportedRealDurSec > 20) {
+    return reportedRealDurSec;
+  }
+  const meta = Number(metadataDurSec || 0);
+  // 480s was the server-side default when YouTube watch HTML omitted lengthSeconds; treat unknown YouTube streams as long-form until YT.Player reports real duration
+  const base = meta > 20 && meta !== 480 ? meta : 3600;
+  if (currentWatchSec >= base - 35) {
+    return Math.max(base, Math.ceil((currentWatchSec + 1800) / 600) * 600);
+  }
+  return base;
+}
+
+/**
+ * Subscribes to BOTH YouTube's official `YT.Player` IFrame API AND raw `postMessage` telemetry
+ * (`infoDelivery`, `initialDelivery`, and numeric `onStateChange`) so VibeLoop receives exact
+ * real YouTube duration, currentTime, and play/pause state across all browsers.
  */
 export function attachYouTubeTelemetryListener(
   getIframe: () => HTMLIFrameElement | null,
@@ -423,36 +528,116 @@ export function attachYouTubeTelemetryListener(
 ): () => void {
   if (typeof window === 'undefined') return () => {};
 
-  const sendListeningHandshake = () => {
-    const win = getIframe()?.contentWindow;
-    if (!win) return;
+  ensureYouTubeIframeApiScript();
+  let disposed = false;
+  let boundIframe: HTMLIFrameElement | null = null;
+  let boundPlayer: any = null;
+
+  const tryBindYtPlayer = () => {
+    if (disposed) return;
+    const iframe = getIframe();
+    if (!iframe) return;
+    const YTGlobal = (window as any).YT;
+    if (!YTGlobal?.Player) return;
+    if (boundIframe === iframe && boundPlayer) return;
+    boundIframe = iframe;
+    const existing = ytPlayerMap.get(iframe);
+    if (existing) {
+      boundPlayer = existing;
+      return;
+    }
     try {
-      win.postMessage(JSON.stringify({ event: 'listening', id: 'vl-yt-telemetry' }), '*');
-      win.postMessage(
-        JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
-        '*'
-      );
+      const p = new YTGlobal.Player(iframe, {
+        events: {
+          onReady: (ev: any) => {
+            if (disposed) return;
+            try {
+              const d = Number(ev?.target?.getDuration?.() || 0);
+              const t = Number(ev?.target?.getCurrentTime?.() || 0);
+              const st = ev?.target?.getPlayerState?.();
+              const out: YouTubeLiveTelemetry = {};
+              if (Number.isFinite(d) && d > 1) out.duration = d;
+              if (Number.isFinite(t) && t >= 0) out.currentTime = t;
+              if (typeof st === 'number') out.playerState = st;
+              if (Object.keys(out).length > 0) onInfo(out);
+            } catch {}
+          },
+          onStateChange: (ev: any) => {
+            if (disposed) return;
+            if (typeof ev?.data === 'number') {
+              const out: YouTubeLiveTelemetry = { playerState: ev.data };
+              try {
+                const d = Number(ev?.target?.getDuration?.() || 0);
+                const t = Number(ev?.target?.getCurrentTime?.() || 0);
+                if (Number.isFinite(d) && d > 1) out.duration = d;
+                if (Number.isFinite(t) && t >= 0) out.currentTime = t;
+              } catch {}
+              onInfo(out);
+            }
+          },
+        },
+      });
+      boundPlayer = p;
+      ytPlayerMap.set(iframe, p);
     } catch {}
   };
 
+  const sendListeningHandshake = () => {
+    tryBindYtPlayer();
+    const iframe = getIframe();
+    const win = iframe?.contentWindow;
+    if (win) {
+      try {
+        win.postMessage(JSON.stringify({ event: 'listening', id: 'vl-yt-telemetry' }), '*');
+        win.postMessage(
+          JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
+          '*'
+        );
+      } catch {}
+    }
+    // Also poll bound YT.Player directly every 500ms for guaranteed duration/currentTime/state sync!
+    if (boundPlayer) {
+      try {
+        const d = Number(boundPlayer.getDuration?.() || 0);
+        const t = Number(boundPlayer.getCurrentTime?.() || 0);
+        const st = boundPlayer.getPlayerState?.();
+        const out: YouTubeLiveTelemetry = {};
+        if (Number.isFinite(d) && d > 1) out.duration = d;
+        if (Number.isFinite(t) && t >= 0) out.currentTime = t;
+        if (typeof st === 'number') out.playerState = st;
+        if (Object.keys(out).length > 0) onInfo(out);
+      } catch {}
+    }
+  };
+
   const handleMessage = (ev: MessageEvent) => {
+    if (disposed) return;
     const iframeWin = getIframe()?.contentWindow;
     if (!iframeWin || ev.source !== iframeWin) return;
     if (typeof ev.data !== 'string' || !ev.data.startsWith('{')) return;
     try {
       const payload = JSON.parse(ev.data);
-      const info = payload?.info;
-      if (!info || typeof info !== 'object') return;
       const out: YouTubeLiveTelemetry = {};
-      if (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime) && info.currentTime >= 0) {
-        out.currentTime = info.currentTime;
+
+      // Numeric onStateChange: { event: "onStateChange", info: 1 }
+      if (payload?.event === 'onStateChange' && typeof payload?.info === 'number') {
+        out.playerState = payload.info;
       }
-      if (typeof info.duration === 'number' && Number.isFinite(info.duration) && info.duration > 1) {
-        out.duration = info.duration;
+
+      // Object infoDelivery / initialDelivery: { event: "infoDelivery", info: { currentTime, duration, playerState } }
+      const info = payload?.info;
+      if (info && typeof info === 'object') {
+        if (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime) && info.currentTime >= 0) {
+          out.currentTime = info.currentTime;
+        }
+        if (typeof info.duration === 'number' && Number.isFinite(info.duration) && info.duration > 1) {
+          out.duration = info.duration;
+        }
+        if (typeof info.playerState === 'number') {
+          out.playerState = info.playerState;
+        }
       }
-      if (typeof info.playerState === 'number') {
-        out.playerState = info.playerState;
-      }
+
       if (out.currentTime !== undefined || out.duration !== undefined || out.playerState !== undefined) {
         onInfo(out);
       }
@@ -461,9 +646,10 @@ export function attachYouTubeTelemetryListener(
 
   window.addEventListener('message', handleMessage);
   sendListeningHandshake();
-  const handshakeTimer = window.setInterval(sendListeningHandshake, 1500);
+  const handshakeTimer = window.setInterval(sendListeningHandshake, 500);
 
   return () => {
+    disposed = true;
     window.removeEventListener('message', handleMessage);
     window.clearInterval(handshakeTimer);
   };
@@ -551,7 +737,7 @@ export function evaluateMidRollCue(params: EvaluateMidRollCueParams): EvaluateMi
       const latestPassed = passedCues[passedCues.length - 1];
       const olderPassed = passedCues.slice(0, -1);
       return {
-        action: 'preload',
+        action: 'trigger',
         cueSec: latestPassed,
         skippedCues: olderPassed,
         isCatchUp: true,
