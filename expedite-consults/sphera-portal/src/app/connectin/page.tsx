@@ -4107,24 +4107,84 @@ export default function ConnectLnPage() {
   }
 
   if (!hasHydrated || isAuthenticated !== true) {
+    const isRedirectingToSignIn = isAuthenticated === false
     return (
-      <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[var(--bg-core,#f3f2f0)] text-[var(--text-pure,#18181b)] antialiased">
+      <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[var(--bg-core,#f3f2f0)] text-[var(--text-pure,#18181b)] antialiased flex flex-col">
         <header
-          className="sticky top-0 z-50 w-full border-b border-[#2a2723] bg-[#171513] text-[#F5F0EB]"
+          className="sticky top-0 z-50 w-full border-b border-zinc-200/90 dark:border-[#2a2723] bg-white/95 dark:bg-[#171513] text-zinc-900 dark:text-[#F5F0EB] backdrop-blur-md"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-            <ConnectInLogo size="sm" showSubtitle={true} className="text-[#F5F0EB]" />
-            <div className="flex items-center gap-2 text-xs font-semibold text-stone-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>
-                {isAuthenticated === false
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 gap-3">
+            <ConnectInLogo size="sm" showSubtitle={true} className="shrink-0" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-stone-300 min-w-0">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <span className="truncate">
+                {isRedirectingToSignIn
                   ? "Redirecting to ConnectLn sign in..."
                   : "Connecting to your ConnectLn profile..."}
               </span>
             </div>
           </div>
         </header>
+
+        {/* Welcoming Center Card — Reassures users while ConnectLn prepares their personalized workspace */}
+        <div
+          data-testid="connectln-profile-preparing-screen"
+          className="flex-1 flex items-center justify-center px-4 py-10 sm:py-16"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 shadow-sm text-center space-y-5">
+            {/* Animated Brand Emblem Spinner */}
+            <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
+              <div className="absolute inset-0 rounded-full border-[3px] border-sky-100 dark:border-zinc-800" />
+              <div className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-[#0A66C2] border-r-emerald-500 animate-spin" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0A66C2]/10 dark:bg-sky-950/60 text-[#0A66C2] dark:text-sky-300">
+                <Sparkles className="h-5 w-5 animate-pulse" />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 px-3 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
+                <span>{isRedirectingToSignIn ? "Opening Sign In" : "Preparing Your Workspace"}</span>
+              </span>
+
+              <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-snug">
+                {isRedirectingToSignIn
+                  ? "Taking you to ConnectLn Sign In..."
+                  : "Please be patient — ConnectLn is preparing your profile"}
+              </h1>
+
+              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                {isRedirectingToSignIn
+                  ? "Hold on for a moment while we bring up your secure sign-in screen."
+                  : "We are setting up your personalized Home feed, Jobs, and Learning space for an exciting user experience. You will be in momentarily!"}
+              </p>
+            </div>
+
+            {/* Live Progress Bar */}
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+              <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#0A66C2] via-sky-400 to-emerald-500 animate-pulse" />
+            </div>
+
+            {/* Clear 3-Step Preparation Indicators */}
+            {!isRedirectingToSignIn && (
+              <div className="rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 p-3 text-left space-y-2 text-[11.5px] font-medium text-zinc-600 dark:text-zinc-300">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Verifying your ConnectLn credentials &amp; profile</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-[#0A66C2] dark:text-sky-400 shrink-0" />
+                  <span>Tailoring Home, Jobs &amp; Learn to your profession</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Globe className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Loading your network, messages &amp; live briefings</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     )
   }
