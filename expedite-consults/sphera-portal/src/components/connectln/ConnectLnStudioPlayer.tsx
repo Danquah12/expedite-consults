@@ -639,6 +639,82 @@ export function ConnectLnStudioPlayer({
   const playVideoInlineRef = useRef(playVideoInline)
   playVideoInlineRef.current = playVideoInline
 
+  // Track played videos in this player so Up Next auto-advances cleanly through the highlighted More Videos queue until the user scrolls up or down
+  const playedInlineKeysRef = useRef<Set<string>>(new Set())
+  const [upNextCountdown, setUpNextCountdown] = useState<number | null>(null)
+  const upNextCancelledRef = useRef<boolean>(false)
+
+  useEffect(() => {
+    const k = activeYoutubeId || activeDirectVideoUrl || activeTitle
+    if (k) playedInlineKeysRef.current.add(k)
+    upNextCancelledRef.current = false
+    setUpNextCountdown(null)
+  }, [activeYoutubeId, activeDirectVideoUrl, activeTitle])
+
+  const nextUpVideo = useMemo(() => {
+    const list = moreVideosList.slice(0, 8)
+    if (list.length === 0) return null
+    const unplayed = list.find((v) => {
+      const k = v.youtubeId || v.directVideoUrl || v.title
+      return k && !playedInlineKeysRef.current.has(k)
+    })
+    return unplayed || list[0]
+  }, [moreVideosList, activeYoutubeId, activeDirectVideoUrl, activeTitle])
+
+  // Auto-play the highlighted Up Next videos one by one when a video ends — stops immediately if the user scrolls up or down
+  useEffect(() => {
+    if (
+      playbackPhase !== "ended" ||
+      !showMoreVideosOverlay ||
+      effectiveStopped ||
+      adPhase !== "none" ||
+      upNextCancelledRef.current ||
+      !nextUpVideo
+    ) {
+      setUpNextCountdown(null)
+      return
+    }
+
+    const startY = typeof window !== "undefined" ? window.scrollY : 0
+    let cancelled = false
+    let secs = 3
+    setUpNextCountdown(secs)
+
+    const cancelOnScroll = () => {
+      if (typeof window === "undefined") return
+      if (Math.abs(window.scrollY - startY) > 60) {
+        cancelled = true
+        upNextCancelledRef.current = true
+        setUpNextCountdown(null)
+      }
+    }
+
+    window.addEventListener("scroll", cancelOnScroll, { passive: true })
+
+    const timer = window.setInterval(() => {
+      if (cancelled) {
+        window.clearInterval(timer)
+        return
+      }
+      secs -= 1
+      if (secs <= 0) {
+        window.clearInterval(timer)
+        setUpNextCountdown(null)
+        if (!cancelled && !upNextCancelledRef.current) {
+          playVideoInlineRef.current(nextUpVideo)
+        }
+      } else {
+        setUpNextCountdown(secs)
+      }
+    }, 1000)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener("scroll", cancelOnScroll)
+    }
+  }, [playbackPhase, showMoreVideosOverlay, effectiveStopped, adPhase, nextUpVideo])
+
   const handleReturnToPreviousInlineVideo = useCallback(() => {
     if (inlineVideoHistory.length === 0) return
     const previous = inlineVideoHistory[inlineVideoHistory.length - 1]
@@ -1909,10 +1985,24 @@ export function ConnectLnStudioPlayer({
                   <Film className="h-3 w-3" />
                   <span>
                     {playbackPhase === "ended"
-                      ? "Up Next"
+                      ? upNextCountdown !== null
+                        ? `Auto-playing Up Next in ${upNextCountdown}s…`
+                        : "Up Next"
                       : "Paused · More Videos"}
                   </span>
                 </span>
+                {playbackPhase === "ended" && upNextCountdown !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      upNextCancelledRef.current = true
+                      setUpNextCountdown(null)
+                    }}
+                    className="rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 py-1 text-[10px] font-bold text-white cursor-pointer"
+                  >
+                    Cancel Auto-Play
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -1969,13 +2059,24 @@ export function ConnectLnStudioPlayer({
               </div>
 
               <div className="flex gap-2.5 overflow-x-auto pb-1">
-                {moreVideosList.slice(0, 8).map((vid, idx) => (
+                {moreVideosList.slice(0, 8).map((vid, idx) => {
+                  const isNextAuto =
+                    playbackPhase === "ended" &&
+                    upNextCountdown !== null &&
+                    nextUpVideo &&
+                    (vid.youtubeId || vid.directVideoUrl || vid.title) ===
+                      (nextUpVideo.youtubeId || nextUpVideo.directVideoUrl || nextUpVideo.title)
+                  return (
                   <button
                     key={`${vid.youtubeId || vid.directVideoUrl || vid.title}-${idx}`}
                     type="button"
                     data-connectln-inplayer-video-card="true"
                     onClick={() => playVideoInline(vid)}
-                    className="group flex w-44 sm:w-52 shrink-0 flex-col overflow-hidden rounded-xl border border-white/20 bg-zinc-900/95 hover:border-amber-400 text-left shadow-lg transition-all cursor-pointer"
+                    className={`group flex w-44 sm:w-52 shrink-0 flex-col overflow-hidden rounded-xl border bg-zinc-900/95 hover:border-amber-400 text-left shadow-lg transition-all cursor-pointer ${
+                      isNextAuto
+                        ? "border-amber-400 ring-2 ring-amber-400/60"
+                        : "border-white/20"
+                    }`}
                   >
                     <div className="relative h-22 sm:h-24 w-full bg-black overflow-hidden">
                       {vid.thumbnailUrl ? (
@@ -1988,6 +2089,11 @@ export function ConnectLnStudioPlayer({
                         <div className="h-full w-full flex items-center justify-center bg-zinc-800 text-zinc-400 text-xs">
                           HD Video
                         </div>
+                      )}
+                      {isNextAuto && (
+                        <span className="absolute top-1.5 left-1.5 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-[9.5px] font-black text-zinc-950 shadow">
+                          Next in {upNextCountdown}s
+                        </span>
                       )}
                       <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A66C2]/95 text-white shadow-md">
@@ -2004,7 +2110,8 @@ export function ConnectLnStudioPlayer({
                       </p>
                     </div>
                   </button>
-                ))}
+                  )
+                })}
               </div>
             </div>
           </div>
