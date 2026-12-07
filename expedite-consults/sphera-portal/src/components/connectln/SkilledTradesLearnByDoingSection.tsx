@@ -212,8 +212,7 @@ export function SkilledTradesLearnByDoingSection({
   const isHomeVideos = mode === 'home_videos_only'
   const autoplayPrefRef = useRef(autoplayPref)
   autoplayPrefRef.current = autoplayPref
-  const initialMatchedCat =
-    initialCategory || (mode === 'home_videos_only' ? resolveLearnCategoryForUser(user) : 'All')
+  const initialMatchedCat = initialCategory || resolveLearnCategoryForUser(user)
   const [selectedIndustryGroup, setSelectedIndustryGroup] = useState<LearnIndustryGroupId>(() =>
     initialMatchedCat !== 'All' &&
     initialMatchedCat !== 'Global Interpreted' &&
@@ -299,10 +298,24 @@ export function SkilledTradesLearnByDoingSection({
     })
   }
 
+  const initialMatchedLesson = useMemo(() => {
+    if (initialLessonId) return initialLessonId
+    const matchedCat = initialCategory || resolveLearnCategoryForUser(user)
+    if (
+      matchedCat &&
+      matchedCat !== 'All' &&
+      matchedCat !== 'Global Interpreted' &&
+      matchedCat !== 'Saved' &&
+      matchedCat !== 'Learning Journey'
+    ) {
+      const hit = SKILLED_TRADES_LEARN_BY_DOING_LESSONS.find((l) => l.category === matchedCat)
+      if (hit) return hit.id
+    }
+    return SKILLED_TRADES_LEARN_BY_DOING_LESSONS[0]?.id || null
+  }, [initialLessonId, initialCategory, user?.professionId, user?.profession, user?.professionEnclave])
+
   const [activeVideoLessonId, setActiveVideoLessonId] = useState<string | null>(
-    initialLessonId ||
-      (mode === 'home_videos_only' ? null : SKILLED_TRADES_LEARN_BY_DOING_LESSONS[0]?.id) ||
-      null
+    initialLessonId || (mode === 'home_videos_only' ? null : initialMatchedLesson) || null
   )
   const activeVideoLessonIdRef = useRef<string | null>(activeVideoLessonId)
   activeVideoLessonIdRef.current = activeVideoLessonId
@@ -315,7 +328,7 @@ export function SkilledTradesLearnByDoingSection({
     setAutoPlayMuted(false)
   }
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(
-    initialLessonId || SKILLED_TRADES_LEARN_BY_DOING_LESSONS[0]?.id || null
+    initialLessonId || initialMatchedLesson || null
   )
   const [homeVisibleLimit, setHomeVisibleLimit] = useState<number>(6)
   const [homeRotationOffset, setHomeRotationOffset] = useState<number>(0)
@@ -526,10 +539,13 @@ export function SkilledTradesLearnByDoingSection({
     }
   }, [isHomeVideos, autoplayPref, autoPlayMuted])
 
-  // Auto-sync the Learn a Trade or Profession video filter to the user's selected Logged-In Profession or Enclave
+  // Auto-sync the Learn a Trade or Profession filter & featured lesson to the logged-in user's exact profession
+  // across BOTH Home and the Learn tab (respecting manual category switches until the user's profile changes)
+  const lastSyncedLearnProfKeyRef = useRef<string>("")
   useEffect(() => {
     if (initialCategory) return
     const nextCat = resolveLearnCategoryForUser(user)
+    const profKey = `${user?.id || ""}::${user?.professionId || ""}::${user?.profession || ""}::${user?.professionEnclave || ""}::${nextCat}`
     const resolvedTradeRec =
       nextCat !== 'All' &&
       nextCat !== 'Global Interpreted' &&
@@ -538,16 +554,26 @@ export function SkilledTradesLearnByDoingSection({
         ? (nextCat as SkilledTradesCategory)
         : 'All'
     setRecommendedCategory(resolvedTradeRec)
-    if (mode === 'home_videos_only') {
+    if (profKey !== lastSyncedLearnProfKeyRef.current) {
+      lastSyncedLearnProfKeyRef.current = profKey
       setSelectedCategory(nextCat)
       setSelectedIndustryGroup(
         nextCat === 'All'
           ? 'all'
           : getIndustryGroupForCategory(nextCat as SkilledTradesCategory)
       )
+      if (!initialLessonId && resolvedTradeRec !== 'All') {
+        const firstMatchedLesson = allLessons.find((l) => l.category === resolvedTradeRec)
+        if (firstMatchedLesson) {
+          setExpandedLessonId(firstMatchedLesson.id)
+          if (mode === 'full_academy') {
+            setActiveVideoLessonId(firstMatchedLesson.id)
+          }
+        }
+      }
     }
     setHomeRotationOffset(0)
-  }, [user?.professionId, user?.profession, user?.professionEnclave, user?.headline, initialCategory, mode])
+  }, [user?.id, user?.professionId, user?.profession, user?.professionEnclave, user?.headline, initialCategory, initialLessonId, mode, allLessons])
 
   // Load persisted telemetry and queued upcoming curriculum topics on mount
   useEffect(() => {

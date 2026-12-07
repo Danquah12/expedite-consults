@@ -3159,6 +3159,16 @@ export default function ConnectLnPage() {
   const activeProfId = resolvedUserProf?.id || userData?.professionId
   const activeProfTitle = (resolvedUserProf?.title || userData?.profession || "").trim()
 
+  // Keep Home enclave locked to the logged-in user's resolved profession enclave on login / hydration
+  const lastSyncedHomeProfKeyRef = useRef<string>("")
+  useEffect(() => {
+    const targetEnc = resolvedUserProf?.enclaveId || userData?.professionEnclave
+    const profKey = `${userData?.id || ""}::${activeProfId || ""}::${targetEnc || ""}`
+    if (!targetEnc || profKey === lastSyncedHomeProfKeyRef.current) return
+    lastSyncedHomeProfKeyRef.current = profKey
+    setSelectedEnclaves([targetEnc])
+  }, [userData?.id, activeProfId, resolvedUserProf?.enclaveId, userData?.professionEnclave])
+
   // Live Exact-Profession Video Fetcher: guarantees that switching the Logged-In Profession Feed
   // to ANY of the 300+ professions (e.g. Pool Cleaning Technician, Veterans, Locksmith, Nurse, etc.)
   // immediately pulls & surfaces real videos specifically about THAT exact profession!
@@ -4275,12 +4285,12 @@ export default function ConnectLnPage() {
         isAdminUser={isSuperAdminUser(userData)}
       />
 
-      {/* Main Content Area (Shifted beside 68px Desktop Rail on lg+) */}
-      <div className="lg:pl-[68px]">
+      {/* Main Content Area (Shifted beside 68px Desktop Rail on lg+; Mobile Phone Responsive Container) */}
+      <div className="lg:pl-[68px] min-w-0 max-w-full overflow-x-clip">
       <main
         className={
           activeTab === 'home'
-            ? "mx-auto max-w-[1460px] px-0 sm:px-4 pt-2 sm:pt-5 pb-20 lg:pb-12"
+            ? "mx-auto max-w-[1460px] px-0 sm:px-4 pt-2 sm:pt-5 pb-20 lg:pb-12 min-w-0"
             : activeTab === 'messaging' ||
           activeTab === 'powerapps' ||
           activeTab === 'noctissocial' ||
@@ -4293,8 +4303,8 @@ export default function ConnectLnPage() {
           activeTab === 'boards' ||
           activeTab === 'forms' ||
           activeTab === 'servicedesk'
-            ? "mx-auto max-w-[1480px] px-2 sm:px-4 pt-3 pb-24 lg:pb-4"
-            : "mx-auto max-w-[1460px] px-3 sm:px-4 pt-5 pb-24 lg:pb-12"
+            ? "mx-auto max-w-[1480px] px-2 sm:px-4 pt-2 sm:pt-3 pb-20 lg:pb-4 min-w-0"
+            : "mx-auto max-w-[1460px] px-2.5 sm:px-4 pt-2.5 sm:pt-5 pb-20 lg:pb-12 min-w-0"
         }
       >
         {/* VIEW 1: HOME FEED */}

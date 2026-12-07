@@ -1498,7 +1498,7 @@ export function WorkAndBusinessHubView({
                       </div>
 
                       {/* Stage Progress Bar */}
-                      <div className="grid grid-cols-4 gap-1.5 pt-1">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
                         {stages.map((st, idx) => {
                           const reached = idx <= currentIdx
                           return (

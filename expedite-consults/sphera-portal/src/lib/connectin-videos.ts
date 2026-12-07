@@ -2029,66 +2029,94 @@ export function resolveProfessionForUser(user?: {
     if (exact) return exact
   }
 
+  const primaryProfText = `${user.profession || ""}`.toLowerCase().trim()
   const combinedText = `${user.profession || ""} ${user.headline || ""} ${user.name || ""}`.toLowerCase()
 
-  // Fast keyword detection for explicit professions (Carpenter, Nurse, Doctor, Electrician, Plumber, Welder, Mechanic, Cyber, etc.)
-  if (combinedText.includes("trauma nurse") || combinedText.includes("icu nurse") || combinedText.includes("er nurse") || combinedText.includes("ccrn")) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "critical_care_er_nurse")
-    if (p) return p
-  }
-  if (combinedText.includes("nurse practitioner") || combinedText.includes("aprn") || combinedText.includes("fnp")) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "nurse_practitioner_pa")
-    if (p) return p
-  }
-  if (combinedText.includes("lpn") || combinedText.includes("lvn") || combinedText.includes("practical nurse")) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "licensed_practical_nurse")
-    if (p) return p
-  }
-  if (combinedText.includes("nurse") || combinedText.includes("nursing") || /\brn\b/.test(combinedText) || /\bbsn\b/.test(combinedText)) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "registered_nurse")
-    if (p) return p
-  }
-  if (combinedText.includes("finish carpenter") || combinedText.includes("joiner")) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "finish_carpenter")
-    if (p) return p
-  }
-  if (combinedText.includes("cabinetmaker") || combinedText.includes("cabinet")) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "cabinetmaker")
-    if (p) return p
-  }
-  if (combinedText.includes("carpenter") || combinedText.includes("carpentry") || combinedText.includes("timber framing")) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "carpenter")
-    if (p) return p
-  }
-  if (combinedText.includes("surgeon") || combinedText.includes("surgical") || combinedText.includes("orthopedic")) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "surgeon_specialist_md")
-    if (p) return p
-  }
-  if (combinedText.includes("physician") || combinedText.includes("doctor") || combinedText.includes("cardiologist") || /\bmd\b/.test(combinedText)) {
-    const p = ALL_PROFESSIONS.find(x => x.id === "physician")
-    if (p) return p
+  // Helper: check explicit user.profession FIRST so a logged-in user's chosen profession
+  // ALWAYS wins over any generic headline words, then fall back to combinedText.
+  const matchProfessionKeywords = (text: string) => {
+    if (!text) return undefined
+    if (text.includes("trauma nurse") || text.includes("icu nurse") || text.includes("er nurse") || text.includes("ccrn")) {
+      return ALL_PROFESSIONS.find(x => x.id === "critical_care_er_nurse")
+    }
+    if (text.includes("nurse practitioner") || text.includes("aprn") || text.includes("fnp")) {
+      return ALL_PROFESSIONS.find(x => x.id === "nurse_practitioner_pa")
+    }
+    if (text.includes("lpn") || text.includes("lvn") || text.includes("practical nurse")) {
+      return ALL_PROFESSIONS.find(x => x.id === "licensed_practical_nurse")
+    }
+    if (text.includes("nurse") || text.includes("nursing") || /\brn\b/.test(text) || /\bbsn\b/.test(text)) {
+      return ALL_PROFESSIONS.find(x => x.id === "registered_nurse")
+    }
+    if (text.includes("auto mechanic") || text.includes("automotive") || text.includes("diesel mechanic") || /\bmechanic\b/.test(text)) {
+      return ALL_PROFESSIONS.find(x => x.id === "mechanic" || x.id === "auto_mechanic" || x.enclaveId === "automotive_mechanics")
+    }
+    if (text.includes("electrician") || text.includes("electrical tech") || text.includes("lineman")) {
+      return ALL_PROFESSIONS.find(x => x.id === "electrician")
+    }
+    if (text.includes("plumber") || text.includes("plumbing") || text.includes("pipefitter")) {
+      return ALL_PROFESSIONS.find(x => x.id === "plumber")
+    }
+    if (text.includes("hvac") || text.includes("refrigeration") || text.includes("air conditioning")) {
+      return ALL_PROFESSIONS.find(x => x.id === "hvac_refrigeration_tech" || x.id === "hvac_tech")
+    }
+    if (text.includes("welder") || text.includes("welding") || text.includes("ironworker")) {
+      return ALL_PROFESSIONS.find(x => x.id === "welder")
+    }
+    if (text.includes("painter") || text.includes("painting") || text.includes("decorating")) {
+      return ALL_PROFESSIONS.find(x => x.id === "painter")
+    }
+    if (text.includes("finish carpenter") || text.includes("joiner")) {
+      return ALL_PROFESSIONS.find(x => x.id === "finish_carpenter")
+    }
+    if (text.includes("cabinetmaker") || text.includes("cabinet")) {
+      return ALL_PROFESSIONS.find(x => x.id === "cabinetmaker")
+    }
+    if (text.includes("carpenter") || text.includes("carpentry") || text.includes("timber framing")) {
+      return ALL_PROFESSIONS.find(x => x.id === "carpenter")
+    }
+    if (text.includes("surgeon") || text.includes("surgical") || text.includes("orthopedic")) {
+      return ALL_PROFESSIONS.find(x => x.id === "surgeon_specialist_md")
+    }
+    if (text.includes("physician") || text.includes("doctor") || text.includes("cardiologist") || /\bmd\b/.test(text)) {
+      return ALL_PROFESSIONS.find(x => x.id === "physician")
+    }
+    if (text.includes("cybersecurity") || text.includes("cyber security") || text.includes("soc analyst") || text.includes("pentest") || text.includes("ciso")) {
+      return ALL_PROFESSIONS.find(x => x.id === "cybersecurity_architect" || x.enclaveId === "tech_cybersecurity")
+    }
+    if (text.includes("software engineer") || text.includes("software developer") || text.includes("full stack") || text.includes("devops")) {
+      return ALL_PROFESSIONS.find(x => x.id === "software_engineer" || x.enclaveId === "tech_software")
+    }
+    return undefined
   }
 
-  if (user.profession) {
-    const cleanProf = user.profession.trim().toLowerCase()
-    const mappedAlias = PROFESSION_ALIAS_MAP[cleanProf]
+  // 1. Check user.profession exact/alias/partial match FIRST
+  if (primaryProfText) {
+    const mappedAlias = PROFESSION_ALIAS_MAP[primaryProfText]
     if (mappedAlias) {
       const aliasHit = ALL_PROFESSIONS.find(p => p.id === mappedAlias)
       if (aliasHit) return aliasHit
     }
     const exactTitle = ALL_PROFESSIONS.find(
-      p => p.title.toLowerCase() === cleanProf || p.id.toLowerCase() === cleanProf
+      p => p.title.toLowerCase() === primaryProfText || p.id.toLowerCase() === primaryProfText
     )
     if (exactTitle) return exactTitle
 
+    const primaryKeywordHit = matchProfessionKeywords(primaryProfText)
+    if (primaryKeywordHit) return primaryKeywordHit
+
     const partialTitle = ALL_PROFESSIONS.find(
       p =>
-        cleanProf.includes(p.title.toLowerCase()) ||
-        p.title.toLowerCase().includes(cleanProf) ||
-        cleanProf.includes(p.id.replace(/_/g, " "))
+        primaryProfText.includes(p.title.toLowerCase()) ||
+        p.title.toLowerCase().includes(primaryProfText) ||
+        primaryProfText.includes(p.id.replace(/_/g, " "))
     )
     if (partialTitle) return partialTitle
   }
+
+  // 2. Fallback to combinedText keyword detection (headline / name)
+  const combinedKeywordHit = matchProfessionKeywords(combinedText)
+  if (combinedKeywordHit) return combinedKeywordHit
 
   if (user.headline) {
     const cleanHeadline = user.headline.toLowerCase()

@@ -69,8 +69,8 @@ import { UserProfile } from "@/lib/connectln-data"
 import { useLanguage } from "@/context/LanguageContext"
 import { ConnectLnStudioPlayer } from "@/components/connectln/ConnectLnStudioPlayer"
 import { ConnectLnProfessionAnimatedVideo } from "@/components/connectln/ConnectLnProfessionAnimatedVideo"
-import { HOME_TAB_EXCLUSIVE_YOUTUBE_IDS } from "@/lib/connectin-videos"
-import { SkilledTradesLearnByDoingSection } from "@/components/connectln/SkilledTradesLearnByDoingSection"
+import { HOME_TAB_EXCLUSIVE_YOUTUBE_IDS, resolveProfessionForUser } from "@/lib/connectin-videos"
+import { SkilledTradesLearnByDoingSection, resolveLearnCategoryForUser } from "@/components/connectln/SkilledTradesLearnByDoingSection"
 import {
   LEARN_CATEGORY_META,
   SKILLED_TRADES_LEARN_BY_DOING_LESSONS,
@@ -251,15 +251,38 @@ export function LearningView({
     completedLessonIds: [],
     overallProgressPercent: 0
   })
-  const [overrideLearnCategory, setOverrideLearnCategory] = useState<SkilledTradesCategory | null>(null)
-  const [blueprintCategory, setBlueprintCategory] = useState<SkilledTradesCategory>(() => {
+  const resolvedLoginProf = React.useMemo(
+    () => resolveProfessionForUser(user),
+    [user?.id, user?.professionId, user?.profession, user?.professionEnclave, user?.headline]
+  )
+  const effectiveEnclave = resolvedLoginProf?.enclaveId || user?.professionEnclave
+  const loginProfessionTitle = (resolvedLoginProf?.title || user?.profession || "").trim()
+
+  const resolveInitialBlueprintCat = (u?: UserProfile | null): SkilledTradesCategory => {
     if (initialLearnByDoingCategory) return initialLearnByDoingCategory
+    const exactLearnCat = resolveLearnCategoryForUser(u)
+    if (
+      exactLearnCat !== 'All' &&
+      exactLearnCat !== 'Global Interpreted' &&
+      exactLearnCat !== 'Saved' &&
+      exactLearnCat !== 'Learning Journey'
+    ) {
+      return exactLearnCat as SkilledTradesCategory
+    }
     const allCats = Object.keys(LEARN_CATEGORY_META) as SkilledTradesCategory[]
-    const match = allCats.find((c) =>
-      LEARN_CATEGORY_META[c]?.enclaveIds?.includes(user?.professionEnclave || "")
-    )
+    const enc = resolveProfessionForUser(u || undefined)?.enclaveId || u?.professionEnclave || ""
+    const match = allCats.find((c) => LEARN_CATEGORY_META[c]?.enclaveIds?.includes(enc))
     return match || "Carpentry"
-  })
+  }
+
+  const [overrideLearnCategory, setOverrideLearnCategory] = useState<SkilledTradesCategory | null>(null)
+  const [blueprintCategory, setBlueprintCategory] = useState<SkilledTradesCategory>(() =>
+    resolveInitialBlueprintCat(user)
+  )
+
+  useEffect(() => {
+    setBlueprintCategory(resolveInitialBlueprintCat(user))
+  }, [user?.id, user?.professionId, user?.profession, user?.professionEnclave, initialLearnByDoingCategory])
   const [selectedMobilityCareerNumber, setSelectedMobilityCareerNumber] = useState<number | null>(null)
   const [vibetokExpanded, setVibetokExpanded] = useState(false)
   const [vibetokKey, setVibetokKey] = useState(0)
@@ -314,12 +337,12 @@ export function LearningView({
     return matchCat && matchText
   })
 
-  const learningPath = getEnclaveLearningPath(user.professionEnclave)
-  const enclaveLabs = getEnclaveInteractiveLabs(user.professionEnclave)
-  const enclaveCertTracks = getEnclaveCertificationTracks(user.professionEnclave)
+  const learningPath = getEnclaveLearningPath(effectiveEnclave)
+  const enclaveLabs = getEnclaveInteractiveLabs(effectiveEnclave)
+  const enclaveCertTracks = getEnclaveCertificationTracks(effectiveEnclave)
 
   // Course & Labs State
-  const [courses, setCourses] = useState<LearningCourse[]>(getEnclaveLearningCourses(user.professionEnclave))
+  const [courses, setCourses] = useState<LearningCourse[]>(getEnclaveLearningCourses(effectiveEnclave))
   const [selectedCourseCat, setSelectedCourseCat] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [selectedCourse, setSelectedCourse] = useState<LearningCourse | null>(null)
@@ -349,10 +372,10 @@ export function LearningView({
   }, [learningMode, initialLearnByDoingLessonId])
 
   useEffect(() => {
-    setCourses(getEnclaveLearningCourses(user.professionEnclave))
+    setCourses(getEnclaveLearningCourses(effectiveEnclave))
     setSelectedStepNumber(null)
     setHighlightedSkillName(null)
-  }, [user.professionEnclave])
+  }, [effectiveEnclave, user?.professionId, user?.profession])
 
   const getStepEffectiveStatus = (step: LearningPathStep): 'Completed' | 'In Progress' | 'Up Next' => {
     const key = `${learningPath.id}:${step.stepNumber}`
@@ -440,7 +463,7 @@ export function LearningView({
 
   // Ecosystem Live Learning & Practice Platforms for Current Enclave
   const getEcosystemLivePlatforms = () => {
-    switch (user.professionEnclave) {
+    switch (effectiveEnclave) {
       case 'trades_construction':
         return [
           {
@@ -589,17 +612,26 @@ export function LearningView({
   const liveEcosystemPlatforms = getEcosystemLivePlatforms()
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-20">
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6 pb-16 sm:pb-20 overflow-x-hidden">
       {/* 1. TOP LEARNING BANNER */}
-      <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 text-zinc-900 dark:text-zinc-100 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-xl sm:rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 sm:p-5 text-zinc-900 dark:text-zinc-100 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
           <div className="space-y-1 min-w-0">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0A66C2] dark:text-sky-300 border border-blue-200/60 dark:border-blue-800/60">
-              <GraduationCap className="h-3.5 w-3.5" />
-              <span>ConnectLn Learning</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0A66C2] dark:text-sky-300 border border-blue-200/60 dark:border-blue-800/60">
+                <GraduationCap className="h-3.5 w-3.5" />
+                <span>ConnectLn Learning</span>
+              </div>
+              {loginProfessionTitle && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#0A66C2] px-2.5 py-0.5 text-[11px] font-bold text-white max-w-full truncate">
+                  <span>Tailored: {loginProfessionTitle}</span>
+                </span>
+              )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Skills, Trades &amp; Career Blueprints
+            <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+              {loginProfessionTitle
+                ? `${loginProfessionTitle} — Lessons, Labs & Blueprints`
+                : "Skills, Trades & Career Blueprints"}
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
               Hands-on profession videos, interactive labs, career paths, and certifications.

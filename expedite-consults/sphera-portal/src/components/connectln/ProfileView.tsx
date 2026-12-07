@@ -1733,7 +1733,7 @@ export function ProfileView({
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-20">
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6 pb-20 overflow-x-hidden">
       {/* 0. MEMBER WORKSPACE INSPECTION BANNER (Shown when viewing another member's workspace) */}
       {isViewingOtherMember && (
         <div className="rounded-2xl border-2 border-[#0A66C2]/40 bg-gradient-to-r from-blue-50 via-white to-indigo-50/70 dark:from-blue-950/40 dark:via-zinc-900 dark:to-indigo-950/30 p-3.5 sm:p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">

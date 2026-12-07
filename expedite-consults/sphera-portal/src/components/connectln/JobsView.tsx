@@ -45,6 +45,7 @@ import {
   filterJobsByDomainCategory
 } from "@/lib/global-jobs-data"
 import { PROFESSION_ENCLAVES, CONNECTIN_WORKER_PILLARS, ALL_PROFESSIONS } from "@/lib/connectin-professions"
+import { resolveProfessionForUser } from "@/lib/connectin-videos"
 import {
   HANDYMAN_250_FOLDERS,
   HANDYMAN_250_PROFESSIONS,
@@ -472,8 +473,21 @@ export function JobsView({
   // Primary Master Mode
   const [masterMode, setMasterMode] = useState<'find' | 'applications' | 'recruiting' | 'resumeprep'>('find')
 
-  // Active Profession Enclave Filter — default to 'all' so real jobs across all 20 industry enclaves & 467 professions appear immediately
-  const [selectedEnclave, setSelectedEnclave] = useState<string>('all')
+  // Resolve the logged-in user's exact profession & enclave so Jobs automatically tailors to their profile on login
+  const resolvedLoginProf = React.useMemo(
+    () => resolveProfessionForUser(currentUser),
+    [currentUser?.id, currentUser?.professionId, currentUser?.profession, currentUser?.professionEnclave, currentUser?.headline]
+  )
+  const loginProfessionEnclave =
+    resolvedLoginProf?.enclaveId ||
+    (currentUser?.professionEnclave && currentUser.professionEnclave !== 'all'
+      ? currentUser.professionEnclave
+      : 'all')
+  const loginProfessionId = resolvedLoginProf?.id || currentUser?.professionId || 'all'
+  const loginProfessionTitle = (resolvedLoginProf?.title || currentUser?.profession || '').trim()
+
+  // Active Profession Enclave Filter — automatically defaults to the logged-in user's profession enclave (e.g. Auto Mechanics, Carpentry/Trades, Healthcare)
+  const [selectedEnclave, setSelectedEnclave] = useState<string>(() => loginProfessionEnclave || 'all')
   const [visibleJobsCount, setVisibleJobsCount] = useState<number>(50)
 
   // Resume Preparation App (https://tuhousing.vercel.app/) State
@@ -544,14 +558,31 @@ export function JobsView({
     selectedDomain !== 'All',
     searchQuery.trim() !== ''
   ].filter(Boolean).length
-  // Seed with the instant local catalog so the page never opens empty while the live API (several MB) loads
+  // Seed with the instant local catalog matched to the logged-in user's profession enclave
   const [jobs, setJobs] = useState<GlobalJobItem[]>(() => {
     try {
-      return getLocalizedJobsForCountryAndEnclave('US', 'all')
+      return getLocalizedJobsForCountryAndEnclave('US', loginProfessionEnclave || 'all')
     } catch {
       return []
     }
   })
+
+  // Auto-sync Jobs view whenever the logged-in user's profession hydrates or changes on login
+  const lastSyncedJobsProfKeyRef = React.useRef<string>("")
+  useEffect(() => {
+    const profKey = `${currentUser?.id || ""}::${loginProfessionId}::${loginProfessionEnclave}`
+    if (!loginProfessionEnclave || loginProfessionEnclave === "all" || profKey === lastSyncedJobsProfKeyRef.current) {
+      return
+    }
+    lastSyncedJobsProfKeyRef.current = profKey
+    // Respect explicit deep-linked trade folder if one was just opened from Home
+    if (selectedTradeFolderNumber === "all") {
+      setSelectedEnclave(loginProfessionEnclave)
+      setSelectedDomain("All")
+      setSelectedPillar("all")
+      setSelectedProfessionId("all")
+    }
+  }, [currentUser?.id, loginProfessionId, loginProfessionEnclave])
   const [liveSyncCount, setLiveSyncCount] = useState<number>(0)
   const [lastSyncedAt, setLastSyncedAt] = useState<string>("Just now")
   const [selectedJob, setSelectedJob] = useState<GlobalJobItem | null>(null)
@@ -1128,9 +1159,87 @@ export function JobsView({
       return ensureLocalizedCurrency(merged)
     }
 
-    return ensureLocalizedCurrency(
-      selectedDomain !== 'All' ? filterJobsByDomainCategory(jobs, selectedDomain) : jobs
-    )
+    // Score and prioritize jobs matching the logged-in user's exact profession FIRST
+    // (e.g. Carpenter -> Carpentry jobs at top; Auto Mechanic -> Automotive Mechanic jobs at top)
+    const loginProfKeywords = (() => {
+      const stop = new Set(["and", "the", "for", "with", "lead", "senior", "master", "general", "specialist", "technician", "services", "operations"])
+      const rawTokens = `${loginProfessionTitle} ${(loginProfessionId || "").replace(/_/g, " ")}`
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 4 && !stop.has(w))
+      const expanded = new Set<string>(rawTokens)
+      if (rawTokens.some((t) => t.startsWith("carpent"))) {
+        expanded.add("carpentry"); expanded.add("framing"); expanded.add("millwork"); expanded.add("timber"); expanded.add("cabinet")
+      }
+      if (rawTokens.some((t) => t.startsWith("mechan") || t.startsWith("auto"))) {
+        expanded.add("mechanic"); expanded.add("automotive"); expanded.add("diesel"); expanded.add("brake"); expanded.add("engine"); expanded.add("ase")
+      }
+      if (rawTokens.some((t) => t.startsWith("electri"))) {
+        expanded.add("electrical"); expanded.add("electrician"); expanded.add("wiring"); expanded.add("lineman")
+      }
+      if (rawTokens.some((t) => t.startsWith("plumb"))) {
+        expanded.add("plumbing"); expanded.add("plumber"); expanded.add("pipefitter")
+      }
+      if (rawTokens.some((t) => t.startsWith("hvac") || t.startsWith("refrig"))) {
+        expanded.add("hvac"); expanded.add("refrigeration"); expanded.add("boiler")
+      }
+      if (rawTokens.some((t) => t.startsWith("weld"))) {
+        expanded.add("welding"); expanded.add("welder"); expanded.add("ironworker")
+      }
+      if (rawTokens.some((t) => t.startsWith("nurse") || t.startsWith("nurs"))) {
+        expanded.add("nurse"); expanded.add("nursing"); expanded.add("ccrn"); expanded.add("bsn")
+      }
+      if (rawTokens.some((t) => t.startsWith("physic") || t.startsWith("doctor") || t.startsWith("surg"))) {
+        expanded.add("physician"); expanded.add("doctor"); expanded.add("surgeon"); expanded.add("clinical")
+      }
+      return Array.from(expanded)
+    })()
+
+    const rankByLoginProfession = (list: GlobalJobItem[]): GlobalJobItem[] => {
+      if (!loginProfessionTitle && (!loginProfessionId || loginProfessionId === 'all')) return list
+      const scoreJob = (j: GlobalJobItem): number => {
+        let s = 0
+        if (loginProfessionId && loginProfessionId !== 'all' && j.professionId === loginProfessionId) s += 100
+        if (loginProfessionEnclave && loginProfessionEnclave !== 'all' && j.professionEnclave === loginProfessionEnclave) s += 20
+        const titleLower = (j.title || "").toLowerCase()
+        const tagsLower = (j.tags || []).join(" ").toLowerCase()
+        const descLower = (j.description || "").toLowerCase()
+        for (const kw of loginProfKeywords) {
+          if (titleLower.includes(kw)) s += 35
+          else if (tagsLower.includes(kw)) s += 18
+          else if (descLower.includes(kw)) s += 6
+        }
+        return s
+      }
+      return [...list].sort((a, b) => scoreJob(b) - scoreJob(a))
+    }
+
+    // Include matching 20-Trade-Folder roles inside the user's enclave so e.g. Carpenters & Auto Mechanics see their synced trade openings immediately
+    const enclaveFolderMatches =
+      selectedEnclave !== 'all' && selectedDomain === 'All' && selectedProfessionId === 'all'
+        ? folderAdminJobsAll.filter((j) => {
+            if (j.professionEnclave !== selectedEnclave) return false
+            if (!q) return true
+            return (
+              j.title.toLowerCase().includes(q) ||
+              j.company.toLowerCase().includes(q) ||
+              j.description.toLowerCase().includes(q) ||
+              j.tags.some((t) => t.toLowerCase().includes(q))
+            )
+          })
+        : []
+
+    const baseFiltered = selectedDomain !== 'All' ? filterJobsByDomainCategory(jobs, selectedDomain) : jobs
+    const mergedEnclaveJobs: GlobalJobItem[] = []
+    const seenEnclaveIds = new Set<string>()
+    for (const item of [...baseFiltered, ...enclaveFolderMatches]) {
+      if (!seenEnclaveIds.has(item.id)) {
+        seenEnclaveIds.add(item.id)
+        mergedEnclaveJobs.push(item)
+      }
+    }
+
+    return ensureLocalizedCurrency(rankByLoginProfession(mergedEnclaveJobs))
   }, [
     jobs,
     searchQuery,
@@ -1141,7 +1250,10 @@ export function JobsView({
     selectedPillar,
     selectedDomain,
     adminFolderSyncInfo,
-    currentCountry
+    currentCountry,
+    loginProfessionEnclave,
+    loginProfessionId,
+    loginProfessionTitle
   ])
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -1614,12 +1726,33 @@ export function JobsView({
   })
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6 pb-8 sm:pb-20">
+    <div className="mx-auto max-w-7xl space-y-3 sm:space-y-6 pb-8 sm:pb-20 overflow-x-hidden">
       {/* 1. TOP JOBS BANNER & 4-MODE SWITCHER */}
-      <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 sm:p-6 text-zinc-900 dark:text-zinc-100 shadow-xs relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
+      <div className="rounded-xl sm:rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 sm:p-6 text-zinc-900 dark:text-zinc-100 shadow-xs relative overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-5">
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              {loginProfessionTitle && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedEnclave === loginProfessionEnclave) {
+                      handleEnclaveChange('all')
+                    } else {
+                      handleEnclaveChange(loginProfessionEnclave)
+                    }
+                  }}
+                  className="rounded-full bg-[#0A66C2] text-white px-2.5 sm:px-3 py-0.5 text-[11px] sm:text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-[#004182] transition-colors"
+                  title="Jobs are automatically prioritized for your logged-in profession. Click to toggle between your profession and all industries."
+                >
+                  <Target className="h-3 w-3 shrink-0" />
+                  <span className="truncate max-w-[200px] sm:max-w-none">
+                    {selectedEnclave === loginProfessionEnclave
+                      ? `Tailored: ${loginProfessionTitle}`
+                      : `Back to ${loginProfessionTitle}`}
+                  </span>
+                </button>
+              )}
               <span className="rounded-full bg-blue-50 dark:bg-blue-950/50 px-2.5 sm:px-3 py-0.5 text-[11px] sm:text-xs font-semibold text-[#0A66C2] dark:text-sky-300 border border-blue-200/60 dark:border-blue-800/60 flex items-center gap-1.5">
                 <Briefcase className="h-3.5 w-3.5 shrink-0" />
                 <span>20-Enclave · 42-Category Live Jobs</span>

@@ -691,3 +691,36 @@ html, body {
 .online-dot-blink {
   animation: connectlnOnlineDotBlink 1.15s ease-in-out infinite !important;
 }
+
+/* ── Hide horizontal scrollbars on sleek mobile pill/tab strips ── */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Mobile Device Responsive Safeguards Across All ConnectLn Tabs (< 768px) ── */
+@media (max-width: 767px) {
+  main,
+  main > div {
+    max-width: 100%;
+    min-width: 0;
+  }
+  main img,
+  main video,
+  main iframe,
+  main canvas {
+    max-width: 100%;
+  }
+  /* Ensure data tables scroll gracefully inside their wrapper instead of pushing the page wider */
+  main table {
+    max-width: 100%;
+  }
+  /* Touch-friendly tap feel across all tabs */
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}

@@ -1891,7 +1891,7 @@ export function NotificationsView({
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-20">
+    <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6 pb-20 overflow-x-hidden">
       {/* 1. TOP NOTIFICATIONS BANNER */}
       <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 text-zinc-900 dark:text-zinc-100 shadow-xs relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

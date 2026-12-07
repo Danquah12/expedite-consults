@@ -551,7 +551,7 @@ export function AdminIAMConsoleView({
   ]
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-20">
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6 pb-20 overflow-x-hidden">
       {/* Impersonation Active Top Banner */}
       {impersonatedUser && (
         <div className="rounded-2xl bg-amber-500 p-4 text-zinc-950 shadow-xl border-2 border-amber-600 flex flex-col sm:flex-row items-center justify-between gap-3 animate-pulse">
@@ -681,10 +681,33 @@ export function AdminIAMConsoleView({
         </div>
       </div>
 
+      {/* Mobile Backend Module Switcher (< md) — Horizontal Pill Strip so content appears immediately on phones */}
+      <div className="md:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+        {adminNavSections.flatMap((sec) => sec.items).map((item) => {
+          const Icon = item.icon
+          const isSelected = activeAdminTab === item.id
+          return (
+            <button
+              key={`mob-${item.id}`}
+              type="button"
+              onClick={() => setActiveAdminTab(item.id as any)}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold border whitespace-nowrap transition-colors cursor-pointer ${
+                isSelected
+                  ? "bg-[#0A66C2] text-white border-[#0A66C2] shadow-xs"
+                  : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{item.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
       {/* Main Admin Grid Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-        {/* Left Rail Navigation */}
-        <div className="md:col-span-4 lg:col-span-3 min-w-0 space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
+        {/* Left Rail Navigation (Tablet & Desktop; phones use the compact horizontal strip above) */}
+        <div className="hidden md:block md:col-span-4 lg:col-span-3 min-w-0 space-y-4">
           <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 space-y-4">
             {adminNavSections.map((section, idx) => (
               <div key={idx} className="space-y-1">
