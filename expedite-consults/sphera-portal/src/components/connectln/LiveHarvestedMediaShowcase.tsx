@@ -2,6 +2,11 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react"
 import {
+  isMobileAutoplayRestricted,
+  prepareVideoForMobileAutoplay,
+  safeAutoPlayVideo,
+} from "@/lib/mobile-autoplay"
+import {
   Film,
   Image as ImageIcon,
   Play,
@@ -71,7 +76,7 @@ function HarvestedMp4Player({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(120)
   const [isPlaying, setIsPlaying] = useState(true)
-  const [isMuted, setIsMuted] = useState(initialMuted)
+  const [isMuted, setIsMuted] = useState(() => initialMuted || isMobileAutoplayRestricted())
 
   const isNoctisTranslationMutingActive = useCallback((incomingLang?: string) => {
     if (typeof window === "undefined") return false
@@ -118,16 +123,17 @@ function HarvestedMp4Player({
     }
 
     const startMuted = initialMuted || isNoctisTranslationMutingActive()
-    vid.muted = startMuted
-    vid.volume = startMuted ? 0 : 1
-    setIsMuted(startMuted)
-    vid.play().catch(() => {
-      vid.muted = true
-      setIsMuted(true)
-      vid.play().catch(() => {})
+    safeAutoPlayVideo(vid, {
+      wantMuted: startMuted,
+      onMuteChange: (muted) => setIsMuted(muted),
+      onPlaying: (muted) => {
+        setIsMuted(muted)
+        setIsPlaying(true)
+      },
     })
 
     const unlockMp4 = () => {
+      if (isMobileAutoplayRestricted()) return
       if (!videoRef.current) return
       if (isNoctisTranslationMutingActive()) {
         videoRef.current.muted = true
@@ -207,13 +213,17 @@ function HarvestedMp4Player({
     <div className="bg-black">
       <div className="relative aspect-video w-full">
         <video
-          ref={videoRef}
+          ref={(el) => {
+            ;(videoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el
+            if (el) prepareVideoForMobileAutoplay(el, initialMuted || isMobileAutoplayRestricted())
+          }}
           src={item.videoUrl}
           data-connectln-player-id={playerId}
           controls
           autoPlay
           muted={isMuted}
           playsInline
+          preload="auto"
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 120)}
           onPlay={(e) => {

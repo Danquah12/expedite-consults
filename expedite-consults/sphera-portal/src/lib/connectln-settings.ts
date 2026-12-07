@@ -63,10 +63,20 @@ let manualOverrideId: string | null = null
 let manualOverrideElement: HTMLElement | null = null
 let listenersAttached = false
 let evalRafId: number | null = null
+let retryWatchdogTimer: number | null = null
 let sharedObserver: IntersectionObserver | null = null
 const observedElements = new WeakSet<HTMLElement>()
 
 const STICKY_HEADER_HEIGHT = 52
+
+function getEffectiveViewportHeight(): number {
+  if (typeof window === "undefined") return 800
+  const vv = window.visualViewport
+  if (vv && Number.isFinite(vv.height) && vv.height > 100) {
+    return vv.height
+  }
+  return window.innerHeight || document.documentElement.clientHeight || 800
+}
 
 function computeVisibleRatio(el: HTMLElement, vh: number): number {
   const rect = el.getBoundingClientRect()
@@ -82,7 +92,7 @@ function evaluateViewportAutoplayNow() {
   if (typeof window === "undefined") return
   // Never start videos while the browser tab is hidden
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return
-  const vh = window.innerHeight || document.documentElement.clientHeight || 800
+  const vh = getEffectiveViewportHeight()
 
   // Check whether a manually started video has been scrolled out of center view
   if (manualOverrideId) {
@@ -163,10 +173,25 @@ function evaluateViewportAutoplayNow() {
       prevSlot?.stopAutoplay()
     }
     currentAutoActiveId = bestId
+    if (retryWatchdogTimer !== null) {
+      window.clearTimeout(retryWatchdogTimer)
+      retryWatchdogTimer = null
+    }
     if (bestId && bestSlot) {
       lastAutoStartAtMs = nowMs
       notifyExclusiveVideoPlay(bestId)
       bestSlot.startAutoplay()
+      // Mobile / iPhone buffering watchdog: if iOS Safari was still buffering or finishing momentum layout,
+      // re-kick playback once after 650ms while this slot is still the active in-view target.
+      const expectedId = bestId
+      retryWatchdogTimer = window.setTimeout(() => {
+        retryWatchdogTimer = null
+        if (currentAutoActiveId !== expectedId) return
+        const s = registeredSlots.get(expectedId)
+        if (s && s.isActive && !s.isActive()) {
+          s.startAutoplay()
+        }
+      }, 650)
     }
   }
 }
@@ -206,6 +231,36 @@ function ensureGlobalListeners() {
     capture: true,
     passive: true,
   })
+  window.addEventListener("scrollend", requestViewportAutoplayEvaluation, {
+    capture: true,
+    passive: true,
+  })
+  // iPhone / iOS Safari momentum scrolling & dynamic address bar settle hooks
+  window.addEventListener(
+    "touchend",
+    () => {
+      requestViewportAutoplayEvaluation()
+      window.setTimeout(requestViewportAutoplayEvaluation, 220)
+      window.setTimeout(requestViewportAutoplayEvaluation, 520)
+    },
+    { passive: true }
+  )
+  window.addEventListener("orientationchange", () => {
+    window.setTimeout(requestViewportAutoplayEvaluation, 150)
+    window.setTimeout(requestViewportAutoplayEvaluation, 450)
+  })
+  window.addEventListener("pageshow", () => {
+    requestViewportAutoplayEvaluation()
+    window.setTimeout(requestViewportAutoplayEvaluation, 250)
+  })
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", requestViewportAutoplayEvaluation, {
+      passive: true,
+    })
+    window.visualViewport.addEventListener("scroll", requestViewportAutoplayEvaluation, {
+      passive: true,
+    })
+  }
   window.addEventListener("resize", requestViewportAutoplayEvaluation, { passive: true })
   window.addEventListener("popstate", requestViewportAutoplayEvaluation, { passive: true })
   window.addEventListener("connectln:call-silence-change", requestViewportAutoplayEvaluation)

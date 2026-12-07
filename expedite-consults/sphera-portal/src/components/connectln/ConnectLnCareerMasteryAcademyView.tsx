@@ -2,6 +2,11 @@
 
 import React, { useState, useRef, useMemo, useEffect } from "react"
 import {
+  isMobileAutoplayRestricted,
+  prepareVideoForMobileAutoplay,
+  safeAutoPlayVideo,
+} from "@/lib/mobile-autoplay"
+import {
   GraduationCap,
   BookOpen,
   FileText,
@@ -3415,26 +3420,32 @@ export function ConnectLnCareerMasteryAcademyView({
                               poster={selectedVideo.thumbnailUrl}
                               controls
                               playsInline
+                              muted={isMobileAutoplayRestricted()}
+                              preload="auto"
                               ref={(el) => {
-                                if (!el || (el as any).__clnObs) return
+                                if (!el) return
+                                prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+                                if ((el as any).__clnObs) return
                                 ;(el as any).__clnObs = true
                                 if (typeof IntersectionObserver !== "undefined") {
+                                  const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.4
+                                  let inView = false
                                   const obs = new IntersectionObserver(
                                     (entries) => {
                                       const entry = entries[0]
                                       if (!entry) return
-                                      if (entry.isIntersecting && entry.intersectionRatio >= 0.4) {
-                                        el.muted = false
-                                        el.volume = 1
-                                        el.play().catch(() => {
-                                          el.muted = true
-                                          el.play().catch(() => {})
+                                      if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
+                                        inView = true
+                                        safeAutoPlayVideo(el, {
+                                          wantMuted: false,
+                                          shouldStillPlay: () => inView,
                                         })
                                       } else if (!entry.isIntersecting || entry.intersectionRatio < 0.15) {
+                                        inView = false
                                         if (!el.paused) el.pause()
                                       }
                                     },
-                                    { threshold: [0, 0.15, 0.4] }
+                                    { threshold: [0, 0.15, 0.2, 0.4] }
                                   )
                                   obs.observe(el)
                                 }
@@ -3911,26 +3922,32 @@ export function ConnectLnCareerMasteryAcademyView({
                         poster={vid.thumbnailUrl}
                         controls
                         playsInline
+                        muted={isMobileAutoplayRestricted()}
+                        preload="auto"
                         ref={(el) => {
-                          if (!el || (el as any).__clnObs) return
+                          if (!el) return
+                          prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+                          if ((el as any).__clnObs) return
                           ;(el as any).__clnObs = true
                           if (typeof IntersectionObserver !== "undefined") {
+                            const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.45
+                            let inView = false
                             const obs = new IntersectionObserver(
                               (entries) => {
                                 const entry = entries[0]
                                 if (!entry) return
-                                if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
-                                  el.muted = false
-                                  el.volume = 1
-                                  el.play().catch(() => {
-                                    el.muted = true
-                                    el.play().catch(() => {})
+                                if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
+                                  inView = true
+                                  safeAutoPlayVideo(el, {
+                                    wantMuted: false,
+                                    shouldStillPlay: () => inView,
                                   })
                                 } else if (!entry.isIntersecting || entry.intersectionRatio < 0.15) {
+                                  inView = false
                                   if (!el.paused) el.pause()
                                 }
                               },
-                              { threshold: [0, 0.15, 0.45] }
+                              { threshold: [0, 0.15, 0.2, 0.45] }
                             )
                             obs.observe(el)
                           }

@@ -9,6 +9,11 @@ import type { LearnVideoSourceProvider } from "@/lib/skilled-trades-learn-by-doi
 import { NoctisVideoInterpreterPopup } from "./NoctisVideoInterpreterPopup"
 import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
 import {
+  isMobileAutoplayRestricted,
+  prepareVideoForMobileAutoplay,
+  safeAutoPlayVideo,
+} from "@/lib/mobile-autoplay"
+import {
   useAutoplayVideosPref,
   registerViewportVideoSlot,
   notifyManualVideoOverride,
@@ -112,7 +117,7 @@ export function VideoShareBanner({
   const autoplayAllowedRef = useRef(autoplayAllowed)
   autoplayAllowedRef.current = autoplayAllowed
   const [startedByScroll, setStartedByScroll] = useState(true)
-  const [isDirectMuted, setIsDirectMuted] = useState(false)
+  const [isDirectMuted, setIsDirectMuted] = useState(() => isMobileAutoplayRestricted())
   const directVideoRef = useRef<HTMLVideoElement>(null)
   const [copiedLink, setCopiedLink] = useState(false)
   const [showMemberPicker, setShowMemberPicker] = useState(false)
@@ -209,7 +214,7 @@ export function VideoShareBanner({
         if (!autoplayAllowedRef.current) return
         userManuallyStoppedRef.current = false
         setStartedByScroll(true)
-        setIsDirectMuted(false)
+        setIsDirectMuted(isMobileAutoplayRestricted())
         setIsPlayingInline(true)
       },
       stopAutoplay: () => {
@@ -264,22 +269,15 @@ export function VideoShareBanner({
       }
     }
 
-    if (isNoctisTranslationMutingActive()) {
-      vid.muted = true
-      vid.volume = 0
-      setIsDirectMuted(true)
-      vid.play().catch(() => {})
-    } else {
-      vid.muted = false
-      vid.volume = 1
-      vid.play().catch(() => {
-        vid.muted = true
-        setIsDirectMuted(true)
-        vid.play().catch(() => {})
-      })
-    }
+    safeAutoPlayVideo(vid, {
+      wantMuted: isNoctisTranslationMutingActive(),
+      shouldStillPlay: () => isPlayingInlineRef.current,
+      onMuteChange: (muted) => setIsDirectMuted(muted),
+      onPlaying: (muted) => setIsDirectMuted(muted),
+    })
 
     const unlockDirect = () => {
+      if (isMobileAutoplayRestricted()) return
       if (!directVideoRef.current) return
       if (isNoctisTranslationMutingActive()) {
         directVideoRef.current.muted = true
@@ -533,13 +531,17 @@ export function VideoShareBanner({
                     </span>
                   </div>
                   <video
-                    ref={directVideoRef}
+                    ref={(el) => {
+                      ;(directVideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el
+                      if (el) prepareVideoForMobileAutoplay(el, isDirectMuted)
+                    }}
                     src={videoUrl}
                     data-connectln-player-id={bannerPlayerIdRef.current}
                     controls
                     autoPlay
                     muted={isDirectMuted}
                     playsInline
+                    preload="auto"
                     loop
                     onPlay={(e) => {
                       const w = typeof window !== "undefined" ? (window as any) : {}

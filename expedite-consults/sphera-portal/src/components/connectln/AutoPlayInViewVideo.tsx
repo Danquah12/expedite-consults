@@ -21,6 +21,11 @@ import {
 } from "@/lib/connectln-video-stage"
 import { PROFESSION_KLING_VIDEO_FEED_SHOWCASE } from "@/lib/connectln-profession-photos"
 import { inferVideoSourceLanguage } from "@/lib/video-source-language"
+import {
+  isMobileAutoplayRestricted,
+  prepareVideoForMobileAutoplay,
+  safeAutoPlayVideo,
+} from "@/lib/mobile-autoplay"
 
 const SAFE_FALLBACK_AI_VIDEO = {
   src: "/videos/connectln-professions/carpenter-timber-kling.mp4?v=2",
@@ -133,7 +138,7 @@ export function AutoPlayInViewVideo({
   const activeTakeaways = inlineOverride?.takeaways || takeaways
 
   const [isPlaying, setIsPlaying] = useState(false)
-  const [isMuted, setIsMuted] = useState(false)
+  const [isMuted, setIsMuted] = useState(() => isMobileAutoplayRestricted())
   const [isTranslatingDuck, setIsTranslatingDuck] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(35)
@@ -160,29 +165,32 @@ export function AutoPlayInViewVideo({
     const wantMuted = translating || callSilent || userManuallyMutedRef.current
     silenceOtherMedia(v, translating)
     programmaticPlayRef.current = true
-    setVideoMuteProgrammatically(v, wantMuted)
-    v.play()
-      .then(() => {
-        setIsMuted(v.muted)
-        setIsPlaying(true)
-      })
-      .catch(() => {
-        if (!videoRef.current) return
-        setVideoMuteProgrammatically(v, true)
-        v.play()
-          .then(() => setIsPlaying(true))
-          .catch(() => {})
-      })
-      .finally(() => {
+    safeAutoPlayVideo(v, {
+      wantMuted,
+      shouldStillPlay: () => isInFocusRef.current && adPhaseRef.current === "none",
+      onMuteChange: (muted) => {
+        programmaticMuteRef.current = true
+        setIsMuted(muted)
         window.setTimeout(() => {
-          programmaticPlayRef.current = false
-        }, 120)
-      })
+          programmaticMuteRef.current = false
+        }, 60)
+      },
+      onPlaying: (muted) => {
+        setIsMuted(muted)
+        setIsPlaying(true)
+      },
+    })
+    window.setTimeout(() => {
+      programmaticPlayRef.current = false
+    }, 150)
   }
 
   const setRefs = (el: HTMLVideoElement | null) => {
     videoRef.current = el
     if (videoRefExternal) videoRefExternal.current = el
+    if (el) {
+      prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+    }
   }
 
   const inferredSourceInfo = useMemo(
@@ -314,9 +322,10 @@ export function AutoPlayInViewVideo({
 
       const translating = isTargetNonEnglish()
       const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
-      const wantMuted = translating || callSilent
+      const mobileRestricted = isMobileAutoplayRestricted()
+      const wantMuted = translating || callSilent || mobileRestricted
 
-      // If already playing in focus, simply ensure speaker is enabled when not translating/in-call
+      // If already playing in focus, simply ensure speaker is enabled on desktop when not translating/in-call
       if (!v.paused && !v.ended) {
         if (!wantMuted && (v.muted || v.volume === 0)) {
           setVideoMuteProgrammatically(v, false)
@@ -327,34 +336,29 @@ export function AutoPlayInViewVideo({
       silenceOtherMedia(v, translating)
       programmaticPlayRef.current = true
 
-      // ALWAYS attempt playback with speaker enabled FIRST whenever the AI video enters focus!
-      // Only fall back to muted autoplay if the browser strictly blocks unmuted autoplay prior to first gesture.
-      setVideoMuteProgrammatically(v, wantMuted)
-
-      v.play()
-        .then(() => {
-          if (!wantMuted) {
+      // iPhone / mobile WebKit: immediately prepare muted inline attributes so scroll autoplay NEVER stalls.
+      // Desktop: attempts speaker-enabled playback first, falling back seamlessly to muted if needed.
+      safeAutoPlayVideo(v, {
+        wantMuted: translating || callSilent,
+        shouldStillPlay: () => isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none",
+        onMuteChange: (muted) => {
+          programmaticMuteRef.current = true
+          setIsMuted(muted)
+          window.setTimeout(() => {
+            programmaticMuteRef.current = false
+          }, 60)
+        },
+        onPlaying: (muted) => {
+          if (!muted) {
             ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
           }
-          setIsMuted(v.muted)
+          setIsMuted(muted)
           setIsPlaying(true)
-        })
-        .catch(() => {
-          if (!videoRef.current) return
-          setVideoMuteProgrammatically(v, true)
-          v.play()
-            .then(() => {
-              setIsPlaying(true)
-            })
-            .catch(() => {
-              // ignore browser abort during rapid scroll
-            })
-        })
-        .finally(() => {
-          window.setTimeout(() => {
-            programmaticPlayRef.current = false
-          }, 120)
-        })
+        },
+      })
+      window.setTimeout(() => {
+        programmaticPlayRef.current = false
+      }, 150)
     }
 
     const stopAutoplay = () => {
@@ -415,6 +419,10 @@ export function AutoPlayInViewVideo({
       ) {
         return
       }
+      // On iPhone / mobile touch devices, scrolling fires touchstart/pointerdown —
+      // unmuting programmatically during a scroll causes iOS WebKit to immediately pause playback.
+      // Mobile users unmute cleanly via the explicit "Tap for Sound" button.
+      if (isMobileAutoplayRestricted()) return
       if (typeof window !== "undefined") {
         ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
       }
@@ -584,8 +592,33 @@ export function AutoPlayInViewVideo({
           poster={activePoster}
           controls
           playsInline
+          muted={isMuted}
           loop={loop}
-          preload="metadata"
+          preload="auto"
+          onCanPlay={(e) => {
+            const v = e.currentTarget
+            if (isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none" && v.paused) {
+              programmaticPlayRef.current = true
+              safeAutoPlayVideo(v, {
+                wantMuted: isTargetNonEnglish() || userManuallyMutedRef.current,
+                shouldStillPlay: () => isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none",
+                onMuteChange: (muted) => {
+                  programmaticMuteRef.current = true
+                  setIsMuted(muted)
+                  window.setTimeout(() => {
+                    programmaticMuteRef.current = false
+                  }, 60)
+                },
+                onPlaying: (muted) => {
+                  setIsMuted(muted)
+                  setIsPlaying(true)
+                },
+              })
+              window.setTimeout(() => {
+                programmaticPlayRef.current = false
+              }, 150)
+            }
+          }}
           onError={() => {
             if (!failedSrc) setFailedSrc(true)
           }}

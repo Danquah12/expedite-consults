@@ -680,8 +680,17 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
 
 .bzr-hc-slide--live{background:radial-gradient(circle at 78% 35%,rgba(34,197,94,.14),transparent 52%),linear-gradient(125deg,#18181b 0%,#111827 65%,#0f172a 100%);color:#fff}
 .bzr-hc-slide--outlet{background:radial-gradient(circle at 82% 20%,rgba(255,255,255,.16),transparent 46%),linear-gradient(125deg,#ef2323 0%,#dc2626 58%,#b91c1c 100%);color:#fff}
+.bzr-hc-slide--home{background:radial-gradient(circle at 78% 28%,rgba(245,158,11,.24),transparent 52%),linear-gradient(125deg,#451a03 0%,#7c2d12 56%,#9a3412 100%);color:#fff}
+.bzr-hc-slide--vault{background:radial-gradient(circle at 78% 26%,rgba(217,119,6,.28),transparent 52%),linear-gradient(125deg,#18181b 0%,#27272a 55%,#451a03 100%);color:#fff}
+.bzr-hc-slide--arena{background:radial-gradient(circle at 80% 28%,rgba(56,189,248,.24),transparent 52%),linear-gradient(125deg,#0c4a6e 0%,#1e3a8a 58%,#172554 100%);color:#fff}
+.bzr-hc-slide--organic{background:radial-gradient(circle at 78% 30%,rgba(74,222,128,.24),transparent 52%),linear-gradient(125deg,#14532d 0%,#166534 55%,#1b4332 100%);color:#fff}
 .bzr-hc-slide--guarantee{background:radial-gradient(circle at 74% 35%,rgba(63,107,84,.48),transparent 56%),linear-gradient(118deg,#1c1917 0%,#292524 52%,#3f6b54 100%);color:#fff}
 .bzr-hc-slide--maker{background:radial-gradient(circle at 80% 30%,rgba(20,184,166,.26),transparent 52%),linear-gradient(125deg,#064e3b 0%,#0f172a 62%,#1e293b 100%);color:#fff}
+.bzr-hc-vcap{position:absolute;inset:auto 0 0 0;padding:22px 9px 8px;background:linear-gradient(180deg,transparent 0%,rgba(9,13,22,.82) 55%,rgba(9,13,22,.96) 100%);color:#fff;display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.bzr-hc-vcap-name{font-size:10.5px;font-weight:800;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#fff}
+.bzr-hc-vcap-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:9.5px;font-weight:700;color:#86efac}
+.bzr-hc-vcap-dept{color:rgba(255,255,255,.76);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64%}
+.bzr-hc-tile-sub{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
 
 .bzr-hc-copy{display:flex;flex-direction:column;align-items:flex-start;gap:11px;z-index:2}
 .bzr-hc-live-pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.01em;color:#f4f4f5}
@@ -1921,60 +1930,220 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
     <!-- Left-to-Right Auto-Sliding Bazaar Hero Carousel -->
     <div class="bzr-hero-carousel" id="bzrHeroCarousel" role="region" aria-roledescription="carousel" aria-label="Bazaar Featured Highlights" onmouseenter="bzrHeroSetHover(true)" onmouseleave="bzrHeroSetHover(false)">
       <div class="bzr-hc-stage" id="bzrHeroStage">
-        <!-- Slide 0: Bazaar Live & Video Drops -->
+        <!-- Slide 0: Bazaar Live — Rotates Across ALL Bazaar Products & Departments -->
         <div class="bzr-hc-slide bzr-hc-slide--live is-active" data-slide="0">
           <div class="bzr-hc-copy">
-            <span class="bzr-hc-live-pill"><span class="bzr-hc-live-dot"></span>Bazaar Live</span>
+            <span class="bzr-hc-live-pill"><span class="bzr-hc-live-dot"></span>Bazaar Live · <span id="bzrHcCatalogCount">3,600+</span> Products</span>
             <h2 class="bzr-hc-title">Standout finds on Bazaar Live</h2>
-            <p class="bzr-hc-sub">Watch 15-second HD product commercials across tech, power stations, retro gaming, and streetwear.</p>
+            <p class="bzr-hc-sub">Watch 15-second HD product commercials &amp; live drops across TechVault, HomeBase, Threads &amp; Fits, Glow Up, The IceBox, The Arena, The Garage, and Organic Market.</p>
             <button type="button" class="bzr-hc-cta bzr-hc-cta-light" onclick="bzrOpenVideoHubModal('videos')">Watch and save</button>
           </div>
           <div class="bzr-hc-visual">
             <div class="bzr-hc-live-cards">
-              <div class="bzr-hc-vcard bzr-hc-vcard--tall" onclick="bzrOpenVideoHubModal('videos')" title="Open Bazaar Shoppable Video Hub">
+              <div class="bzr-hc-vcard bzr-hc-vcard--tall" id="bzrHcLiveCard0" onclick="bzrHeroOpenLiveCard(0)" title="Watch product showcase">
                 <span class="bzr-hc-vbadge"><span></span>VIDEO</span>
-                <img id="bzrHcLiveImg0" src="https://us.elegoo.com/cdn/shop/files/ELEGOO_Centauri_Carbon_3D_Printer_1.jpg?v=1739778000&width=600" alt="Featured 15s product drop" loading="eager">
+                <img id="bzrHcLiveImg0" src="https://us.elegoo.com/cdn/shop/files/ELEGOO_Centauri_Carbon_3D_Printer_1.jpg?v=1739778000&width=600" alt="Featured Bazaar product drop" loading="eager">
+                <div class="bzr-hc-vcap">
+                  <span class="bzr-hc-vcap-name" id="bzrHcLiveTitle0">Featured Bazaar Drop</span>
+                  <span class="bzr-hc-vcap-meta"><span id="bzrHcLivePrice0">Shop Now</span><span class="bzr-hc-vcap-dept" id="bzrHcLiveDept0">TechVault</span></span>
+                </div>
               </div>
-              <div class="bzr-hc-vcard" onclick="bzrOpenVideoHubModal('videos')" title="Open Bazaar Shoppable Video Hub">
+              <div class="bzr-hc-vcard" id="bzrHcLiveCard1" onclick="bzrHeroOpenLiveCard(1)" title="Watch product showcase">
                 <span class="bzr-hc-vbadge"><span></span>VIDEO</span>
-                <img id="bzrHcLiveImg1" src="https://www.skullcandy.com/cdn/shop/files/Crusher_ANC_2_True_Black_S6CAW-R740_Hero_v001.png?width=500" alt="Audio drop video" loading="eager">
+                <img id="bzrHcLiveImg1" src="https://www.skullcandy.com/cdn/shop/files/Crusher_ANC_2_True_Black_S6CAW-R740_Hero_v001.png?width=500" alt="Featured Bazaar product drop" loading="eager">
+                <div class="bzr-hc-vcap">
+                  <span class="bzr-hc-vcap-name" id="bzrHcLiveTitle1">Trending Bazaar Pick</span>
+                  <span class="bzr-hc-vcap-meta"><span id="bzrHcLivePrice1">Shop Now</span><span class="bzr-hc-vcap-dept" id="bzrHcLiveDept1">HomeBase</span></span>
+                </div>
               </div>
-              <div class="bzr-hc-vcard" onclick="bzrOpenVideoHubModal('videos')" title="Open Bazaar Shoppable Video Hub">
+              <div class="bzr-hc-vcard" id="bzrHcLiveCard2" onclick="bzrHeroOpenLiveCard(2)" title="Watch product showcase">
                 <span class="bzr-hc-vbadge"><span></span>VIDEO</span>
-                <img id="bzrHcLiveImg2" src="https://shop.8bitdo.com/cdn/shop/files/8BitDo-Ultimate-2C-Wireless-Controller-Purple.jpg?width=500" alt="Gaming drop video" loading="eager">
+                <img id="bzrHcLiveImg2" src="https://shop.8bitdo.com/cdn/shop/files/8BitDo-Ultimate-2C-Wireless-Controller-Purple.jpg?width=500" alt="Featured Bazaar product drop" loading="eager">
+                <div class="bzr-hc-vcap">
+                  <span class="bzr-hc-vcap-name" id="bzrHcLiveTitle2">Top Rated Drop</span>
+                  <span class="bzr-hc-vcap-meta"><span id="bzrHcLivePrice2">Shop Now</span><span class="bzr-hc-vcap-dept" id="bzrHcLiveDept2">Threads &amp; Fits</span></span>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Slide 1: The Bazaar Outlet -->
+        <!-- Slide 1: The Bazaar Outlet — Deals Across Tech, Fashion & Home -->
         <div class="bzr-hc-slide bzr-hc-slide--outlet" data-slide="1">
           <div class="bzr-hc-copy">
             <span class="bzr-hc-eyebrow">CURATED MARKDOWNS</span>
             <h2 class="bzr-hc-title">Up to 60% off at The Bazaar Outlet</h2>
-            <p class="bzr-hc-sub">Save big on top-rated portable power stations, maker gear, retro consoles, and seasonal apparel.</p>
+            <p class="bzr-hc-sub">Save big on verified markdowns across TechVault, Threads &amp; Fits, HomeBase, and Bazaar Dept Super Deals.</p>
             <button type="button" class="bzr-hc-cta bzr-hc-cta-dark" onclick="bzrNavDeals()">Save now</button>
           </div>
           <div class="bzr-hc-visual">
             <div class="bzr-hc-outlet-grid">
-              <a class="bzr-hc-tile" href="#" onclick="bzrOpenGarageHub();return false;">
-                <div class="bzr-hc-tile-box"><img id="bzrHcOutletImg0" src="https://www.bluettipower.com/cdn/shop/files/AC180_1.png?width=500" alt="Power &amp; Tech" loading="lazy"></div>
-                <span class="bzr-hc-tile-lbl">Power &amp; Tech ›</span>
+              <a class="bzr-hc-tile" href="#" id="bzrHcTileLink_outlet0" onclick="bzrHeroOpenTile('outlet0','tech');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcOutletImg0" src="https://www.bluettipower.com/cdn/shop/files/AC180_1.png?width=500" alt="TechVault Deals" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">TechVault ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcOutletSub0">Electronics &amp; Audio</span>
               </a>
-              <a class="bzr-hc-tile" href="#" onclick="bzrOpenGamingHub();return false;">
-                <div class="bzr-hc-tile-box"><img id="bzrHcOutletImg1" src="https://www.goretroid.com/cdn/shop/files/RP5-Black.jpg?width=500" alt="Gaming &amp; Retro" loading="lazy"></div>
-                <span class="bzr-hc-tile-lbl">Gaming &amp; Retro ›</span>
-              </a>
-              <a class="bzr-hc-tile" href="#" onclick="bzrOpenFashionHub();return false;">
-                <div class="bzr-hc-tile-box"><img id="bzrHcOutletImg2" src="https://www.youngla.com/cdn/shop/files/2024_Hero.jpg?width=500" alt="Threads &amp; Fits" loading="lazy"></div>
+              <a class="bzr-hc-tile" href="#" id="bzrHcTileLink_outlet1" onclick="bzrHeroOpenTile('outlet1','threads');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcOutletImg1" src="https://www.youngla.com/cdn/shop/files/2024_Hero.jpg?width=500" alt="Threads &amp; Fits" loading="lazy"></div>
                 <span class="bzr-hc-tile-lbl">Threads &amp; Fits ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcOutletSub1">Streetwear &amp; Apparel</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" id="bzrHcTileLink_outlet2" onclick="bzrHeroOpenTile('outlet2','home');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcOutletImg2" src="https://us.elegoo.com/cdn/shop/files/ELEGOO_Centauri_Carbon_3D_Printer_1.jpg?v=1739778000&width=500" alt="HomeBase" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">HomeBase ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcOutletSub2">Living &amp; Decor</span>
               </a>
             </div>
           </div>
         </div>
 
-        <!-- Slide 2: Bazaar Buyer Protection -->
-        <div class="bzr-hc-slide bzr-hc-slide--guarantee" data-slide="2">
+        <!-- Slide 2: HomeBase, Glow Up & Holiday Living -->
+        <div class="bzr-hc-slide bzr-hc-slide--home" data-slide="2">
+          <div class="bzr-hc-copy">
+            <span class="bzr-hc-eyebrow">HOMEBASE · GLOW UP · SEASONAL</span>
+            <h2 class="bzr-hc-title">HomeBase, Glow Up &amp; Everyday Living</h2>
+            <p class="bzr-hc-sub">Elevate your space and routine with top-selling bedding, decor, skincare, beauty essentials, and seasonal favorites.</p>
+            <button type="button" class="bzr-hc-cta bzr-hc-cta-light" onclick="bzrHeroJumpCat('home')">Explore HomeBase</button>
+          </div>
+          <div class="bzr-hc-visual">
+            <div class="bzr-hc-outlet-grid">
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('home0','home');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcHomeImg0" src="https://us.elegoo.com/cdn/shop/files/ELEGOO_Centauri_Carbon_3D_Printer_1.jpg?v=1739778000&width=500" alt="HomeBase Essentials" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">HomeBase ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcHomeSub0">Home &amp; Kitchen</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('home1','beauty');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcHomeImg1" src="https://www.skullcandy.com/cdn/shop/files/Crusher_ANC_2_True_Black_S6CAW-R740_Hero_v001.png?width=500" alt="Glow Up Beauty" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Glow Up ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcHomeSub1">Beauty &amp; Self-Care</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('home2','holiday');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcHomeImg2" src="https://www.youngla.com/cdn/shop/files/2024_Hero.jpg?width=500" alt="Holiday &amp; Winter" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Holiday &amp; Winter ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcHomeSub2">Gifts &amp; Cold Weather</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 3: The IceBox, The Vault & Luxury Finds -->
+        <div class="bzr-hc-slide bzr-hc-slide--vault" data-slide="3">
+          <div class="bzr-hc-copy">
+            <span class="bzr-hc-eyebrow">THE ICEBOX · THE VAULT</span>
+            <h2 class="bzr-hc-title">Jewelry, Timepieces &amp; Vault Collectibles</h2>
+            <p class="bzr-hc-sub">Discover standout watches, fine accessories, sneakers, limited-run collectibles, and curated luxury drops on Bazaar.</p>
+            <button type="button" class="bzr-hc-cta bzr-hc-cta-light" onclick="bzrHeroJumpCat('icebox')">Shop The IceBox</button>
+          </div>
+          <div class="bzr-hc-visual">
+            <div class="bzr-hc-outlet-grid">
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('vault0','icebox');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcVaultImg0" src="https://www.skullcandy.com/cdn/shop/files/Crusher_ANC_2_True_Black_S6CAW-R740_Hero_v001.png?width=500" alt="The IceBox" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">The IceBox ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcVaultSub0">Watches &amp; Jewelry</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('vault1','vault');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcVaultImg1" src="https://www.goretroid.com/cdn/shop/files/RP5-Black.jpg?width=500" alt="The Vault" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">The Vault ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcVaultSub1">Rare &amp; Curated Picks</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('vault2','threads');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcVaultImg2" src="https://www.youngla.com/cdn/shop/files/2024_Hero.jpg?width=500" alt="Threads &amp; Fits" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Signature Style ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcVaultSub2">Apparel &amp; Accessories</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 4: The Arena, The Garage & Outdoor Performance -->
+        <div class="bzr-hc-slide bzr-hc-slide--arena" data-slide="4">
+          <div class="bzr-hc-copy">
+            <span class="bzr-hc-eyebrow">THE ARENA · THE GARAGE</span>
+            <h2 class="bzr-hc-title">Fitness, Auto, Tools &amp; Pro Gear</h2>
+            <p class="bzr-hc-sub">Built for training, workshops, and adventure — shop high-output power stations, automotive gear, sports equipment, and smart gadgets.</p>
+            <button type="button" class="bzr-hc-cta bzr-hc-cta-light" onclick="bzrHeroJumpCat('arena')">Shop The Arena</button>
+          </div>
+          <div class="bzr-hc-visual">
+            <div class="bzr-hc-outlet-grid">
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('arena0','arena');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcArenaImg0" src="https://shop.8bitdo.com/cdn/shop/files/8BitDo-Ultimate-2C-Wireless-Controller-Purple.jpg?width=500" alt="The Arena" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">The Arena ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcArenaSub0">Sports &amp; Fitness</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('arena1','garage');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcArenaImg1" src="https://www.bluettipower.com/cdn/shop/files/AC180_1.png?width=500" alt="The Garage" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">The Garage ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcArenaSub1">Tools, Solar &amp; Auto</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('arena2','tech');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcArenaImg2" src="https://www.eblmall.com/cdn/shop/files/EBL_Portable_Power_Station.jpg?width=500" alt="Smart Gear" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Smart Tech ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcArenaSub2">Everyday Gadgets</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 5: Organic Market, Global Roots & VitalRoot -->
+        <div class="bzr-hc-slide bzr-hc-slide--organic" data-slide="5">
+          <div class="bzr-hc-copy">
+            <span class="bzr-hc-eyebrow">ORGANIC · GLOBAL ROOTS · VITALROOT</span>
+            <h2 class="bzr-hc-title">Organic Market, Global Pantry &amp; Wellness</h2>
+            <p class="bzr-hc-sub">Authentic African &amp; Caribbean pantry staples, certified organic produce, herbal wellness, and direct local market picks.</p>
+            <button type="button" class="bzr-hc-cta bzr-hc-cta-light" onclick="bzrHeroJumpCat('organic')">Shop Organic Market</button>
+          </div>
+          <div class="bzr-hc-visual">
+            <div class="bzr-hc-outlet-grid">
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('org0','organic');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcOrgImg0" src="https://www.bluettipower.com/cdn/shop/files/AC180_1.png?width=500" alt="Organic Market" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Organic Market ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcOrgSub0">Fresh &amp; Natural</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('org1','pantry');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcOrgImg1" src="https://www.jayo3d.com/cdn/shop/files/JAYO_PLA_Plus_Filament.jpg?width=500" alt="Global Roots" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Global Roots ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcOrgSub1">Spices, Grains &amp; Sauces</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('org2','vitalroot');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcOrgImg2" src="https://www.eblmall.com/cdn/shop/files/EBL_Portable_Power_Station.jpg?width=500" alt="VitalRoot" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">VitalRoot ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcOrgSub2">Herbal &amp; Daily Wellness</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 6: New Arrivals — 3D Printing, Power & Retro Gear -->
+        <div class="bzr-hc-slide bzr-hc-slide--maker" data-slide="6">
+          <div class="bzr-hc-copy">
+            <span class="bzr-hc-eyebrow">NEW ARRIVALS JUST DROPPED</span>
+            <h2 class="bzr-hc-title">3D Printing, Solar Power &amp; Retro Gear</h2>
+            <p class="bzr-hc-sub">Fresh direct-from-maker filaments, LiFePO4 rechargeable batteries, handhelds, robotics, and oversized hoodies.</p>
+            <button type="button" class="bzr-hc-cta bzr-hc-cta-light" onclick="bzrOpenNewReleasesHub()">Explore new drops</button>
+          </div>
+          <div class="bzr-hc-visual">
+            <div class="bzr-hc-outlet-grid">
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('new0','tech');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcNewImg0" src="https://www.jayo3d.com/cdn/shop/files/JAYO_PLA_Plus_Filament.jpg?width=500" alt="3D Printers &amp; Filament" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">3D &amp; Filament ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcNewSub0">Maker Supplies</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('new1','garage');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcNewImg1" src="https://www.eblmall.com/cdn/shop/files/EBL_Portable_Power_Station.jpg?width=500" alt="Power &amp; Batteries" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Power &amp; Solar ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcNewSub1">Off-Grid Energy</span>
+              </a>
+              <a class="bzr-hc-tile" href="#" onclick="bzrHeroOpenTile('new2','tech');return false;">
+                <div class="bzr-hc-tile-box"><img id="bzrHcNewImg2" src="https://shop.8bitdo.com/cdn/shop/files/8BitDo-Ultimate-2C-Wireless-Controller-Purple.jpg?width=500" alt="Retro &amp; Gamepads" loading="lazy"></div>
+                <span class="bzr-hc-tile-lbl">Retro &amp; Gamepads ›</span>
+                <span class="bzr-hc-tile-sub" id="bzrHcNewSub2">Controllers &amp; Consoles</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 7: Bazaar Buyer Protection -->
+        <div class="bzr-hc-slide bzr-hc-slide--guarantee" data-slide="7">
           <div class="bzr-hc-copy">
             <span class="bzr-hc-eyebrow">BAZAAR BUYER PROTECTION</span>
             <h2 class="bzr-hc-title">Get your order or your money back</h2>
@@ -2001,39 +2170,17 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
             </div>
           </div>
         </div>
-
-        <!-- Slide 3: New Arrivals — 3D Printing, Power & Retro Gear -->
-        <div class="bzr-hc-slide bzr-hc-slide--maker" data-slide="3">
-          <div class="bzr-hc-copy">
-            <span class="bzr-hc-eyebrow">NEW ARRIVALS JUST DROPPED</span>
-            <h2 class="bzr-hc-title">3D Printing, Solar Power &amp; Retro Gear</h2>
-            <p class="bzr-hc-sub">Fresh direct-from-maker filaments, LiFePO4 rechargeable batteries, handhelds, robotics, and oversized hoodies.</p>
-            <button type="button" class="bzr-hc-cta bzr-hc-cta-light" onclick="bzrOpenNewReleasesHub()">Explore new drops</button>
-          </div>
-          <div class="bzr-hc-visual">
-            <div class="bzr-hc-outlet-grid">
-              <a class="bzr-hc-tile" href="#" onclick="bzrHeroQuickSearch('filament');return false;">
-                <div class="bzr-hc-tile-box"><img id="bzrHcNewImg0" src="https://www.jayo3d.com/cdn/shop/files/JAYO_PLA_Plus_Filament.jpg?width=500" alt="3D Printers &amp; Filament" loading="lazy"></div>
-                <span class="bzr-hc-tile-lbl">3D &amp; Filament ›</span>
-              </a>
-              <a class="bzr-hc-tile" href="#" onclick="bzrHeroQuickSearch('power station');return false;">
-                <div class="bzr-hc-tile-box"><img id="bzrHcNewImg1" src="https://www.eblmall.com/cdn/shop/files/EBL_Portable_Power_Station.jpg?width=500" alt="Power &amp; Batteries" loading="lazy"></div>
-                <span class="bzr-hc-tile-lbl">Power &amp; Solar ›</span>
-              </a>
-              <a class="bzr-hc-tile" href="#" onclick="bzrHeroQuickSearch('controller');return false;">
-                <div class="bzr-hc-tile-box"><img id="bzrHcNewImg2" src="https://shop.8bitdo.com/cdn/shop/files/8BitDo-Ultimate-2C-Wireless-Controller-Purple.jpg?width=500" alt="Retro &amp; Gamepads" loading="lazy"></div>
-                <span class="bzr-hc-tile-lbl">Retro &amp; Gamepads ›</span>
-              </a>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div class="bzr-hc-dots" id="bzrHeroDots" role="tablist" aria-label="Hero slide pagination">
-        <button type="button" class="bzr-hc-dot active" onclick="bzrHeroGoTo(0)" aria-label="Slide 1"></button>
-        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(1)" aria-label="Slide 2"></button>
-        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(2)" aria-label="Slide 3"></button>
-        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(3)" aria-label="Slide 4"></button>
+        <button type="button" class="bzr-hc-dot active" onclick="bzrHeroGoTo(0)" aria-label="Bazaar Live"></button>
+        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(1)" aria-label="Bazaar Outlet"></button>
+        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(2)" aria-label="HomeBase &amp; Glow Up"></button>
+        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(3)" aria-label="The IceBox &amp; The Vault"></button>
+        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(4)" aria-label="The Arena &amp; The Garage"></button>
+        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(5)" aria-label="Organic &amp; Global Roots"></button>
+        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(6)" aria-label="New Arrivals"></button>
+        <button type="button" class="bzr-hc-dot" onclick="bzrHeroGoTo(7)" aria-label="Buyer Protection"></button>
       </div>
 
       <div class="bzr-hc-controls">
@@ -3473,7 +3620,7 @@ body.dark-mode #pageDash [style*="color:#1c1917"],body.dark-mode #pageDash [styl
     </div>
     <div style="padding:14px 18px 18px;overflow-y:auto">
       <div id="bzrAdVideoWrap" style="display:none;background:#020617;border-radius:12px;overflow:hidden;margin-bottom:12px">
-        <video id="bzrAdVideoEl" controls playsinline style="width:100%;max-height:380px;display:block;background:#000"></video>
+        <video id="bzrAdVideoEl" controls autoplay playsinline webkit-playsinline="true" preload="auto" style="width:100%;max-height:380px;display:block;background:#000"></video>
       </div>
       <div id="bzrAdSpotlightStage" style="display:none;position:relative;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 25% 20%,#1e293b,#020617 75%);border:1px solid rgba(255,255,255,.12);height:340px;margin-bottom:12px">
         <img id="bzrAdSpotlightImg" src="" alt="" style="width:100%;height:100%;object-fit:contain;padding:18px;box-sizing:border-box;transition:transform 4s ease-out,opacity .4s ease"/>
@@ -25046,9 +25193,18 @@ function bzrOpenProductVideoModal(productId) {
     if (spotStage) spotStage.style.display = 'none';
     if (spotCtrls) spotCtrls.style.display = 'none';
     if (vidEl) {
+      vidEl.playsInline = true;
+      vidEl.setAttribute('playsinline', '');
+      vidEl.setAttribute('webkit-playsinline', '');
       vidEl.poster = entry.coverUrl || prod.img || '';
       vidEl.src = entry.videoUrl;
-      vidEl.play().catch(() => {});
+      vidEl.muted = false;
+      vidEl.play().catch(() => {
+        vidEl.defaultMuted = true;
+        vidEl.muted = true;
+        vidEl.setAttribute('muted', '');
+        vidEl.play().catch(() => {});
+      });
     }
   } else {
     if (badgeEl) badgeEl.textContent = '🎬 BAZAAR 15-SECOND SPOTLIGHT COMMERCIAL';
@@ -25459,18 +25615,104 @@ async function bzrRunBatchGeminiAds(count) {
     if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  let _bzrHeroBatchCycle = 0;
+  const _bzrHeroLiveProducts = [null, null, null];
+  const _bzrHeroTileProducts = {};
+
+  const _BZR_DEPT_NAMES = {
+    tech: 'TechVault',
+    threads: 'Threads & Fits',
+    home: 'HomeBase',
+    icebox: 'The IceBox',
+    beauty: 'Glow Up',
+    arena: 'The Arena',
+    garage: 'The Garage',
+    vault: 'The Vault',
+    holiday: 'Holiday & Winter',
+    organic: 'Organic Market',
+    pantry: 'Global Roots',
+    vitalroot: 'VitalRoot',
+    books: 'Books',
+    deals: 'Super Deals',
+  };
+
+  function _deptLabel(cat) {
+    const k = String(cat || '').toLowerCase().trim();
+    return _BZR_DEPT_NAMES[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) : 'Bazaar');
+  }
+
+  function _fmtHeroPrice(p) {
+    if (!p) return 'Shop Now';
+    const raw = typeof p.price === 'object' && p.price ? Number(p.price.value) : Number(String(p.price || '').replace(/[^0-9.]/g, ''));
+    if (Number.isFinite(raw) && raw > 0) {
+      if (typeof _fmtG === 'function') return _fmtG(raw);
+      return '$' + raw.toFixed(2);
+    }
+    return typeof p.price === 'string' && p.price.trim() ? p.price.trim() : 'Shop Now';
+  }
+
+  window.bzrHeroJumpCat = function (cat) {
+    const el = document.querySelector(`.cat[data-cat="${cat}"]`);
+    if (typeof filterCat === 'function') {
+      filterCat(el || null, cat);
+    }
+    const sec = document.getElementById('productsSection');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  window.bzrHeroOpenLiveCard = function (slotIdx) {
+    const prod = _bzrHeroLiveProducts[slotIdx];
+    if (prod && prod.id) {
+      if (window._bzrVideoMap && window._bzrVideoMap[prod.id] && typeof bzrOpenProductVideoModal === 'function') {
+        bzrOpenProductVideoModal(String(prod.id));
+        return;
+      }
+      if (typeof viewProduct === 'function') {
+        viewProduct(String(prod.id));
+        return;
+      }
+    }
+    if (typeof bzrOpenVideoHubModal === 'function') bzrOpenVideoHubModal('videos');
+  };
+
+  window.bzrHeroOpenTile = function (slotKey, fallbackCat) {
+    const prod = _bzrHeroTileProducts[slotKey];
+    if (prod && prod.id && typeof viewProduct === 'function') {
+      viewProduct(String(prod.id));
+      return;
+    }
+    window.bzrHeroJumpCat(fallbackCat || '');
+  };
+
   function bzrHeroStartTimer() {
     if (_bzrHeroTimer) { clearInterval(_bzrHeroTimer); _bzrHeroTimer = null; }
     if (_bzrHeroPaused) return;
     _bzrHeroTimer = setInterval(() => {
       if (_bzrHeroPaused || _bzrHeroHovered || document.hidden) return;
-      bzrHeroTransition(_bzrHeroIdx + 1, 'ltr');
+      const slides = _slides();
+      const next = slides.length ? (_bzrHeroIdx + 1) % slides.length : 0;
+      if (next === 0) {
+        // Each time the carousel completes a loop, rotate in the next wave of Bazaar products across all departments!
+        _bzrHeroBatchCycle += 1;
+        bzrHydrateHeroCarouselImages();
+      }
+      bzrHeroTransition(next, 'ltr');
     }, 5200);
   }
 
-  function _pickProductImg(products, re, fallbackUrl) {
-    const hit = products.find(p => p && p.img && String(p.img).startsWith('http') && re.test(`${p.name || ''} ${p.subcat || ''} ${p.cat || ''}`));
-    return (hit && hit.img) || fallbackUrl;
+  function _hasValidImg(p) {
+    return Boolean(p && p.img && /^https?:\/\//i.test(String(p.img)));
+  }
+
+  function _pickByCatOrRegex(products, catList, re, cycleOffset, usedIds) {
+    const cats = Array.isArray(catList) ? catList.map(c => c.toLowerCase()) : [];
+    const byCat = products.filter(p => _hasValidImg(p) && cats.includes(String(p.cat || '').toLowerCase()) && !usedIds.has(String(p.id)));
+    const byRe = re ? products.filter(p => _hasValidImg(p) && re.test(`${p.name || ''} ${p.subcat || ''} ${p.cat || ''}`) && !usedIds.has(String(p.id))) : [];
+    const pool = byCat.length ? byCat : (byRe.length ? byRe : products.filter(p => _hasValidImg(p) && !usedIds.has(String(p.id))));
+    if (!pool.length) return null;
+    const pick = pool[cycleOffset % pool.length];
+    if (pick && pick.id) usedIds.add(String(pick.id));
+    return pick;
   }
 
   function _setImgSafe(id, url) {
@@ -25481,47 +25723,131 @@ async function bzrRunBatchGeminiAds(count) {
       el.onerror = function () {
         this.onerror = null;
         const pool = typeof _bzrAllKnownProducts === 'function'
-          ? _bzrAllKnownProducts().filter(p => p && p.img && String(p.img).startsWith('http'))
+          ? _bzrAllKnownProducts().filter(_hasValidImg)
           : [];
-        if (pool.length) this.src = pool[0].img;
+        if (pool.length) this.src = pool[Math.floor(Math.random() * Math.min(pool.length, 40))].img;
       };
     }
     if (el.src !== url) el.src = url;
   }
 
-  function bzrHydrateHeroCarouselImages() {
-    const products = typeof _bzrAllKnownProducts === 'function' ? _bzrAllKnownProducts() : [];
-    const vids = Object.values(window._bzrVideoMap || {});
-    if (!products.length && !vids.length) return;
-
-    const vidImgs = vids
-      .map(v => {
-        const match = products.find(p => String(p.id) === String(v.productId));
-        return (match && match.img) || v.coverUrl || '';
-      })
-      .filter(u => u && String(u).startsWith('http'));
-
-    const fallbackPool = products.map(p => p && p.img).filter(u => u && String(u).startsWith('http'));
-    const getLive = (i) => vidImgs[i] || fallbackPool[i] || '';
-
-    _setImgSafe('bzrHcLiveImg0', getLive(0));
-    _setImgSafe('bzrHcLiveImg1', getLive(1));
-    _setImgSafe('bzrHcLiveImg2', getLive(2));
-
-    _setImgSafe('bzrHcOutletImg0', _pickProductImg(products, /power\s*station|solar|generator|charger/i, fallbackPool[3] || getLive(0)));
-    _setImgSafe('bzrHcOutletImg1', _pickProductImg(products, /gamepad|controller|handheld|gaming|keyboard/i, fallbackPool[4] || getLive(1)));
-    _setImgSafe('bzrHcOutletImg2', _pickProductImg(products, /hoodie|jacket|jogger|tee|fleece|sweater/i, fallbackPool[5] || getLive(2)));
-
-    _setImgSafe('bzrHcNewImg0', _pickProductImg(products, /filament|3d\s*print|pla|petg|resin/i, fallbackPool[6] || getLive(0)));
-    _setImgSafe('bzrHcNewImg1', _pickProductImg(products, /power\s*station|lifepo4|batter|solar/i, fallbackPool[7] || getLive(1)));
-    _setImgSafe('bzrHcNewImg2', _pickProductImg(products, /controller|gamepad|handheld|retro|console/i, fallbackPool[8] || getLive(2)));
+  function _setTileProduct(slotKey, imgId, subId, prod) {
+    if (!prod) return;
+    _bzrHeroTileProducts[slotKey] = prod;
+    _setImgSafe(imgId, prod.img);
+    const subEl = document.getElementById(subId);
+    if (subEl && prod.name) {
+      const cleanName = String(prod.name).trim();
+      const priceText = _fmtHeroPrice(prod);
+      subEl.textContent = `${cleanName.slice(0, 26)}${cleanName.length > 26 ? '…' : ''} · ${priceText}`;
+    }
   }
+
+  function bzrHydrateHeroCarouselImages() {
+    const allProducts = typeof _bzrAllKnownProducts === 'function' ? _bzrAllKnownProducts() : [];
+    const validProducts = allProducts.filter(_hasValidImg);
+    const vids = Object.values(window._bzrVideoMap || {});
+    if (!validProducts.length && !vids.length) return;
+
+    const countEl = document.getElementById('bzrHcCatalogCount');
+    if (countEl && allProducts.length > 50) {
+      countEl.textContent = `${allProducts.length.toLocaleString()}+`;
+    }
+
+    // Build a cross-department round-robin pool so Bazaar Live showcases products from ALL Bazaar departments (not just 3 tech items!)
+    const deptBuckets = new Map();
+    for (const p of validProducts) {
+      const key = String(p.cat || 'general').toLowerCase().trim() || 'general';
+      if (!deptBuckets.has(key)) deptBuckets.set(key, []);
+      deptBuckets.get(key).push(p);
+    }
+    // Prefer products that have HD video ads first inside each department bucket
+    const vidMap = window._bzrVideoMap || {};
+    for (const arr of deptBuckets.values()) {
+      arr.sort((a, b) => (vidMap[b.id] ? 1 : 0) - (vidMap[a.id] ? 1 : 0));
+    }
+    const bucketKeys = Array.from(deptBuckets.keys());
+    const diversifiedPool = [];
+    let round = 0;
+    while (diversifiedPool.length < Math.min(validProducts.length, 240)) {
+      let addedAny = false;
+      for (const k of bucketKeys) {
+        const list = deptBuckets.get(k);
+        if (list && round < list.length) {
+          diversifiedPool.push(list[round]);
+          addedAny = true;
+        }
+      }
+      if (!addedAny) break;
+      round += 1;
+    }
+
+    const usedIds = new Set();
+    const liveBase = (_bzrHeroBatchCycle * 3) % Math.max(1, diversifiedPool.length);
+
+    for (let i = 0; i < 3; i++) {
+      const prod = diversifiedPool[(liveBase + i) % Math.max(1, diversifiedPool.length)];
+      if (!prod) continue;
+      _bzrHeroLiveProducts[i] = prod;
+      if (prod.id) usedIds.add(String(prod.id));
+      _setImgSafe(`bzrHcLiveImg${i}`, prod.img);
+      const tEl = document.getElementById(`bzrHcLiveTitle${i}`);
+      const pEl = document.getElementById(`bzrHcLivePrice${i}`);
+      const dEl = document.getElementById(`bzrHcLiveDept${i}`);
+      if (tEl) tEl.textContent = prod.name || 'Bazaar Featured Drop';
+      if (pEl) pEl.textContent = _fmtHeroPrice(prod);
+      if (dEl) dEl.textContent = _deptLabel(prod.cat);
+    }
+
+    const c = _bzrHeroBatchCycle;
+
+    // Slide 1: Outlet (TechVault, Threads & Fits, HomeBase)
+    _setTileProduct('outlet0', 'bzrHcOutletImg0', 'bzrHcOutletSub0', _pickByCatOrRegex(validProducts, ['tech', 'deals'], /power\s*station|headphone|keyboard|speaker|watch|laptop|charger/i, c, usedIds));
+    _setTileProduct('outlet1', 'bzrHcOutletImg1', 'bzrHcOutletSub1', _pickByCatOrRegex(validProducts, ['threads'], /hoodie|jacket|jogger|tee|fleece|sweater|beanie|shirt/i, c, usedIds));
+    _setTileProduct('outlet2', 'bzrHcOutletImg2', 'bzrHcOutletSub2', _pickByCatOrRegex(validProducts, ['home'], /pillow|blanket|lamp|mug|decor|kitchen|rug|organizer/i, c, usedIds));
+
+    // Slide 2: HomeBase, Glow Up & Holiday
+    _setTileProduct('home0', 'bzrHcHomeImg0', 'bzrHcHomeSub0', _pickByCatOrRegex(validProducts, ['home'], /home|pillow|towel|bed|kitchen|living|candle/i, c + 1, usedIds));
+    _setTileProduct('home1', 'bzrHcHomeImg1', 'bzrHcHomeSub1', _pickByCatOrRegex(validProducts, ['beauty'], /serum|skin|beauty|glow|hair|cream|oil|cosmetic|makeup/i, c, usedIds));
+    _setTileProduct('home2', 'bzrHcHomeImg2', 'bzrHcHomeSub2', _pickByCatOrRegex(validProducts, ['holiday'], /winter|holiday|beanie|fleece|gift|thermal|scarf/i, c, usedIds));
+
+    // Slide 3: The IceBox, The Vault & Signature Style
+    _setTileProduct('vault0', 'bzrHcVaultImg0', 'bzrHcVaultSub0', _pickByCatOrRegex(validProducts, ['icebox'], /watch|ring|chain|bracelet|necklace|jewelry|diamond|pendant/i, c, usedIds));
+    _setTileProduct('vault1', 'bzrHcVaultImg1', 'bzrHcVaultSub1', _pickByCatOrRegex(validProducts, ['vault'], /vault|limited|collect|sneaker|luxury|edition/i, c, usedIds));
+    _setTileProduct('vault2', 'bzrHcVaultImg2', 'bzrHcVaultSub2', _pickByCatOrRegex(validProducts, ['threads', 'books'], /bag|backpack|hat|cap|jacket|hoodie|book/i, c + 2, usedIds));
+
+    // Slide 4: The Arena, The Garage & Smart Tech
+    _setTileProduct('arena0', 'bzrHcArenaImg0', 'bzrHcArenaSub0', _pickByCatOrRegex(validProducts, ['arena'], /gym|fitness|sport|dumbbell|yoga|jersey|training|athletic/i, c, usedIds));
+    _setTileProduct('arena1', 'bzrHcArenaImg1', 'bzrHcArenaSub1', _pickByCatOrRegex(validProducts, ['garage'], /tool|garage|auto|car|solar|generator|drill|power/i, c, usedIds));
+    _setTileProduct('arena2', 'bzrHcArenaImg2', 'bzrHcArenaSub2', _pickByCatOrRegex(validProducts, ['tech'], /case|mouse|dock|hub|camera|drone|smart|led/i, c + 2, usedIds));
+
+    // Slide 5: Organic Market, Global Roots & VitalRoot
+    _setTileProduct('org0', 'bzrHcOrgImg0', 'bzrHcOrgSub0', _pickByCatOrRegex(validProducts, ['organic'], /organic|natural|honey|tea|produce|farm|green/i, c, usedIds));
+    _setTileProduct('org1', 'bzrHcOrgImg1', 'bzrHcOrgSub1', _pickByCatOrRegex(validProducts, ['pantry'], /spice|rice|pepper|sauce|jollof|gari|palm|yam|plantain/i, c, usedIds));
+    _setTileProduct('org2', 'bzrHcOrgImg2', 'bzrHcOrgSub2', _pickByCatOrRegex(validProducts, ['vitalroot'], /herbal|vitamin|moss|moringa|ginger|turmeric|wellness|supplement/i, c, usedIds));
+
+    // Slide 6: New Arrivals (3D & Filament, Power & Solar, Retro & Gamepads)
+    _setTileProduct('new0', 'bzrHcNewImg0', 'bzrHcNewSub0', _pickByCatOrRegex(validProducts, ['tech'], /filament|3d\s*print|pla|petg|resin/i, c, usedIds));
+    _setTileProduct('new1', 'bzrHcNewImg1', 'bzrHcNewSub1', _pickByCatOrRegex(validProducts, ['garage', 'tech'], /power\s*station|lifepo4|batter|solar/i, c + 1, usedIds));
+    _setTileProduct('new2', 'bzrHcNewImg2', 'bzrHcNewSub2', _pickByCatOrRegex(validProducts, ['tech', 'arena'], /controller|gamepad|handheld|retro|console/i, c, usedIds));
+  }
+
+  window.bzrHydrateHeroCarouselImages = bzrHydrateHeroCarouselImages;
 
   window.addEventListener('DOMContentLoaded', () => {
     bzrHeroStartTimer();
     setTimeout(bzrHydrateHeroCarouselImages, 900);
     setTimeout(bzrHydrateHeroCarouselImages, 2600);
     setTimeout(bzrHydrateHeroCarouselImages, 5500);
+    setTimeout(bzrHydrateHeroCarouselImages, 9500);
+    // Periodically rotate showcased Bazaar Live product cards while viewing Slide 0 so users see fresh catalog picks
+    setInterval(() => {
+      if (_bzrHeroPaused || _bzrHeroHovered || document.hidden) return;
+      if (_bzrHeroIdx === 0) {
+        _bzrHeroBatchCycle += 1;
+        bzrHydrateHeroCarouselImages();
+      }
+    }, 10500);
     try {
       const spInit = new URLSearchParams(window.location.search);
       const vp = spInit.get('view');

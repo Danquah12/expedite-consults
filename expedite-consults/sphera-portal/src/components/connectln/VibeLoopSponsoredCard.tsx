@@ -13,6 +13,11 @@ import {
 } from "lucide-react"
 import { type VibeLoopSponsoredItem } from "@/lib/vibeloop-sponsored-ads"
 import { useUnifiedSponsoredCatalog } from "@/lib/use-sponsored-catalog"
+import {
+  isMobileAutoplayRestricted,
+  prepareVideoForMobileAutoplay,
+  safeAutoPlayVideo,
+} from "@/lib/mobile-autoplay"
 
 interface VibeLoopSponsoredCardProps {
   variant?: "feed" | "sidebar"
@@ -42,32 +47,42 @@ export function VibeLoopSponsoredCard({
   const platformLabel = item?.sourceLabel || (isBazaar ? "Bazaar Marketplace" : "VibeLoop Market")
   const secondaryCtaLabel = isBazaar ? "Bazaar Store" : "VibeLoop"
 
-  // Auto-play silently only while the in-feed card is visibly centered in viewport
+  // Auto-play silently while the in-feed card is visibly in viewport (iOS / iPhone mobile-safe threshold + DOM attributes)
   useEffect(() => {
     if (variant !== "feed" || dismissed) return
     const el = cardRef.current
     const vid = videoRef.current
     if (!el || !vid || typeof IntersectionObserver === "undefined") return
 
+    prepareVideoForMobileAutoplay(vid, true)
+    const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.35
+    let inView = false
+
     const obs = new IntersectionObserver(
       (entries) => {
         const entry = entries[0]
         if (!entry) return
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
-          vid.muted = isMuted
-          vid
-            .play()
-            .then(() => setIsPlaying(true))
-            .catch(() => {})
+        if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
+          inView = true
+          safeAutoPlayVideo(vid, {
+            wantMuted: isMuted,
+            shouldStillPlay: () => inView,
+            onMuteChange: (muted) => setIsMuted(muted),
+            onPlaying: () => setIsPlaying(true),
+          })
         } else {
+          inView = false
           vid.pause()
           setIsPlaying(false)
         }
       },
-      { threshold: [0.2, 0.45, 0.7] }
+      { threshold: [0, 0.2, 0.35, 0.6] }
     )
     obs.observe(el)
-    return () => obs.disconnect()
+    return () => {
+      inView = false
+      obs.disconnect()
+    }
   }, [variant, dismissed, currentIdx, isMuted, item?.videoUrl])
 
   if (dismissed || !item) return null
@@ -248,14 +263,18 @@ export function VibeLoopSponsoredCard({
       {/* Clean Bounded Video Stage (Never Oversized, Muted by Default in Feed) */}
       <div className="relative bg-zinc-950 w-full flex items-center justify-center max-h-[380px] overflow-hidden">
         <video
-          ref={videoRef}
+          ref={(el) => {
+            videoRef.current = el
+            if (el) prepareVideoForMobileAutoplay(el, true)
+          }}
           key={item.videoUrl}
           src={item.videoUrl}
           poster={item.posterUrl}
+          autoPlay
           muted={isMuted}
           loop
           playsInline
-          preload="metadata"
+          preload="auto"
           onClick={() => {
             const vid = videoRef.current
             if (!vid) return

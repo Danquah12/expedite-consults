@@ -3,6 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Volume2, VolumeX, Zap, ExternalLink } from "lucide-react"
 import { useUnifiedSponsoredCatalog } from "@/lib/use-sponsored-catalog"
+import {
+  isMobileAutoplayRestricted,
+  prepareVideoForMobileAutoplay,
+  safeAutoPlayVideo,
+} from "@/lib/mobile-autoplay"
 
 interface VibeLoopVideoAdBumperProps {
   phase: "midroll" | "endroll" | "preroll"
@@ -36,7 +41,7 @@ export function VibeLoopVideoAdBumper({
   const catalog = useUnifiedSponsoredCatalog()
   const [elapsed, setElapsed] = useState(0)
   const [totalDuration, setTotalDuration] = useState<number>(15)
-  const [isMuted, setIsMuted] = useState(false)
+  const [isMuted, setIsMuted] = useState(() => isMobileAutoplayRestricted())
   const userManuallyMutedRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const completedRef = useRef(false)
@@ -98,28 +103,17 @@ export function VibeLoopVideoAdBumper({
     )
 
     v.currentTime = 0
-    v.muted = callSilent
-    v.volume = callSilent ? 0 : 1
-    setIsMuted(callSilent)
-
-    v.play()
-      .then(() => {
-        if (!callSilent) {
-          v.muted = false
-          v.volume = 1
-          setIsMuted(false)
-          if (typeof window !== "undefined") {
-            ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
-          }
+    safeAutoPlayVideo(v, {
+      wantMuted: callSilent,
+      shouldStillPlay: () => !completedRef.current,
+      onMuteChange: (muted) => setIsMuted(muted),
+      onPlaying: (muted) => {
+        setIsMuted(muted)
+        if (!muted && typeof window !== "undefined") {
+          ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
         }
-      })
-      .catch(() => {
-        if (!videoRef.current) return
-        videoRef.current.muted = true
-        videoRef.current.volume = 0
-        setIsMuted(true)
-        videoRef.current.play().catch(() => {})
-      })
+      },
+    })
 
     const unmuteOnGesture = (evt: Event) => {
       if (
@@ -128,6 +122,9 @@ export function VibeLoopVideoAdBumper({
       ) {
         return
       }
+      // On iPhone / mobile touch devices, scrolling fires touchstart/pointerdown —
+      // let mobile users unmute via the explicit sound button so WebKit never pauses the ad mid-scroll.
+      if (isMobileAutoplayRestricted()) return
       if (userManuallyMutedRef.current || callSilent) return
       const el = videoRef.current
       if (!el) return
@@ -180,11 +177,16 @@ export function VibeLoopVideoAdBumper({
     >
       {/* Full-Length VibeLoop / Bazaar Commercial Video — Plays Completely to onEnded with Sound On */}
       <video
-        ref={videoRef}
+        ref={(el) => {
+          videoRef.current = el
+          if (el) prepareVideoForMobileAutoplay(el, isMobileAutoplayRestricted())
+        }}
         src={item.videoUrl}
         poster={item.posterUrl}
         data-connectln-player-id={playerId}
         data-connectln-bumper="true"
+        autoPlay
+        muted={isMuted}
         playsInline
         preload="auto"
         onLoadedMetadata={(e) => {
