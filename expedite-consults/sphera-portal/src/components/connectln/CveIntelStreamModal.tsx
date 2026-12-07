@@ -319,18 +319,12 @@ export function useLiveCveIntelStream() {
     }
   }, [syncLiveCves])
 
-  // Auto-open announcement popup once per session when an active Zero-Day CVE is present,
-  // and always pop up immediately when a zero-day announcement event fires.
+  // Floating Zero-Day CVE Announcement popup is globally hidden on every login for all users.
+  // Users can still inspect any CVE dossier directly by clicking a CVE item in the stream widget.
   useEffect(() => {
-    if (typeof window === "undefined") return
     const firstZeroDay = records.find((r) => r.isZeroDay)
     if (firstZeroDay) {
-      const storageKey = `connectln_zeroday_popup_${firstZeroDay.cveId}`
-      if (!window.sessionStorage.getItem(storageKey)) {
-        window.sessionStorage.setItem(storageKey, "1")
-        setAnnouncedZeroDay(firstZeroDay)
-        setShowZeroDayPopup(true)
-      }
+      setAnnouncedZeroDay(firstZeroDay)
     }
   }, [records])
 
@@ -350,7 +344,6 @@ export function useLiveCveIntelStream() {
       ])
       setIsRedAlertDismissed(false)
       setAnnouncedZeroDay(urgentRecord)
-      setShowZeroDayPopup(true)
     }
     window.addEventListener(ZERO_DAY_ANNOUNCEMENT_EVENT, handleEvent)
     return () => window.removeEventListener(ZERO_DAY_ANNOUNCEMENT_EVENT, handleEvent)
@@ -691,105 +684,12 @@ export function ZeroDayAnnouncementPopup({
   onInspectCve: (record: CveIntelRecord) => void
   onDismiss: () => void
 }) {
-  if (!open || !record) return null
-
-  return (
-    <div
-      className="fixed bottom-5 right-5 z-[120] w-[calc(100vw-2rem)] max-w-md rounded-2xl border-2 border-red-400 bg-gradient-to-br from-red-950 via-red-900 to-rose-950 text-white shadow-2xl ring-4 ring-red-500/35 animate-in fade-in slide-in-from-bottom-4"
-      role="alertdialog"
-      aria-label={`Zero-Day CVE Announcement: ${record.cveId}`}
-    >
-      <div className="p-4 space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white border border-red-300/60">
-              <span className="h-2 w-2 rounded-full bg-white animate-ping" />
-              ZERO-DAY CVE ANNOUNCED
-            </span>
-            <button
-              type="button"
-              onClick={() => onInspectCve(record)}
-              className="rounded-md bg-white text-red-950 hover:bg-red-100 px-2 py-0.5 font-mono text-xs font-black cursor-pointer underline decoration-red-500"
-            >
-              {record.cveId}
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={onDismiss}
-            aria-label="Close zero-day popup"
-            className="rounded-lg bg-white/10 hover:bg-white/25 p-1 text-white cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="space-y-1">
-          <p className="text-sm font-black text-white leading-snug">
-            {record.title}
-          </p>
-          <p className="text-xs text-red-100/95 leading-relaxed line-clamp-3">
-            {record.whatItIs}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
-          <a
-            href={record.nvdUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-md bg-black/40 hover:bg-black/60 border border-white/20 px-2 py-1 font-bold text-white"
-          >
-            NVD ↗
-          </a>
-          <a
-            href={record.exploitDbUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-md bg-black/40 hover:bg-black/60 border border-white/20 px-2 py-1 font-bold text-white"
-          >
-            Exploit-DB ({record.edbId}) ↗
-          </a>
-          <a
-            href={record.metasploitUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-md bg-black/40 hover:bg-black/60 border border-white/20 px-2 py-1 font-bold text-white"
-          >
-            Metasploit ↗
-          </a>
-          <a
-            href={record.searchsploitUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-md bg-black/40 hover:bg-black/60 border border-white/20 px-2 py-1 font-bold text-white"
-          >
-            SearchSploit ↗
-          </a>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              onInspectCve(record)
-              onDismiss()
-            }}
-            className="flex-1 rounded-xl bg-white hover:bg-red-50 text-red-950 px-3 py-2 text-xs font-black cursor-pointer transition-colors"
-          >
-            Inspect {record.cveId} Dossier →
-          </button>
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="rounded-xl bg-red-800/80 hover:bg-red-700 border border-red-400/40 px-3 py-2 text-xs font-bold text-white cursor-pointer transition-colors"
-          >
-            Acknowledge
-          </button>
-        </div>
-      </div>
-    </div>
-  )
+  // Globally hidden on every login for all users so the floating bottom-right alert never obscures the feed.
+  void record
+  void open
+  void onInspectCve
+  void onDismiss
+  return null
 }
 
 export function CveIntelStreamBanner({
