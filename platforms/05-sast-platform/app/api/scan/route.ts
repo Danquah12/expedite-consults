@@ -4,6 +4,7 @@ import { detectAvailableWorkerToolchains } from "@/lib/server-worker-runner";
 import { createAndStartScanJob } from "@/lib/scan-job-store";
 import { getCapabilityMatrixSummary } from "@/lib/capability-matrix";
 import { evaluateScanIntegrity, buildScanContract } from "@/lib/scan-integrity-gate";
+import { validateDastTargetUrl } from "@/lib/authorized-dast-engine";
 import {
   normalizeExecutionCategory,
   runScanAssessmentPipeline,
@@ -29,6 +30,7 @@ export async function GET() {
       "C#",
       "PHP",
       "Ruby",
+      "Rust",
       "Kotlin",
       "Swift",
     ],
@@ -46,7 +48,7 @@ export async function GET() {
         mode: "COMPREHENSIVE_SAST",
         label: "Mode 2 — Comprehensive Security Assessment",
         description:
-          "Complete eligible source acquisition (zero 24-file/45KB truncation), compiler AST & interprocedural taint analysis, full OSV/Syft/Grype/Trivy SCA, IaC & secret validation.",
+          "Complete eligible source acquisition (zero 24-file/45KB truncation), compiler AST & 9-language interprocedural taint analysis, full OSV/Syft/Grype/Trivy SCA, IaC & secret validation.",
         illustrativeDuration: "5 – 60 minutes (chunked checkpoints for multi-thousand-file repos)",
         partialAssessment: false,
       },
@@ -56,6 +58,14 @@ export async function GET() {
         description:
           "Full comprehensive SAST + Firecracker microVM multi-engine execution (Semgrep, Tree-sitter, Gitleaks, Syft, Grype, Trivy, Checkov) + isolated runtime validation & cross-engine correlation.",
         illustrativeDuration: "30 minutes – multi-hour deep validation",
+        partialAssessment: false,
+      },
+      {
+        mode: "AUTHORIZED_DAST",
+        label: "Mode 4 — Authorized DAST",
+        description:
+          "Explicitly authorized, SSRF-validated HTTP crawler, form/API discovery, security header/CORS/cookie/exposure checks, bounded non-destructive active probes (XSS/open-redirect/TRACE), and optional same-origin authenticated session headers.",
+        illustrativeDuration: "10 seconds – 3 minutes",
         partialAssessment: false,
       },
     ],
@@ -113,6 +123,22 @@ export async function POST(req: NextRequest) {
     );
     if (urlError) {
       return NextResponse.json({ error: urlError }, { status: 400 });
+    }
+
+    const rawDastUrl = typeof body.dastTargetUrl === "string" ? body.dastTargetUrl.trim() : "";
+    if (rawDastUrl) {
+      const dastCheck = validateDastTargetUrl(
+        rawDastUrl,
+        Array.isArray(body.dastAllowedHosts)
+          ? (body.dastAllowedHosts.filter((h): h is string => typeof h === "string") as string[])
+          : undefined
+      );
+      if (!dastCheck.ok) {
+        return NextResponse.json(
+          { error: dastCheck.reason || "Blocked unsafe dastTargetUrl." },
+          { status: 400 }
+        );
+      }
     }
 
     const requestPayload = body as unknown as ScanAssessmentRequest & { async?: boolean };

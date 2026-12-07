@@ -11,7 +11,16 @@
  *    Flows that need those are reported as NOT_ESTABLISHED, never as confirmed.
  */
 
-export type EngineLanguage = "python" | "js" | "java" | "csharp" | "go";
+export type EngineLanguage =
+  | "python"
+  | "js"
+  | "java"
+  | "csharp"
+  | "go"
+  | "php"
+  | "ruby"
+  | "rust"
+  | "swift";
 
 export type StepKind = "source" | "propagation" | "call" | "return" | "sink";
 export interface TraceStep {
@@ -81,6 +90,10 @@ export function engineLanguageForPath(path: string): EngineLanguage | null {
   if (p.endsWith(".py")) return "python";
   if (p.endsWith(".cs")) return "csharp";
   if (p.endsWith(".go")) return "go";
+  if (p.endsWith(".php")) return "php";
+  if (p.endsWith(".rb")) return "ruby";
+  if (p.endsWith(".rs")) return "rust";
+  if (p.endsWith(".swift")) return "swift";
   if (/\.(java|kt)$/.test(p)) return "java";
   if (/\.(js|jsx|ts|tsx|mjs|cjs)$/.test(p)) return "js";
   return null;
@@ -118,6 +131,27 @@ const SOURCE_PATTERNS: Record<EngineLanguage, RegExp[]> = {
     /\bos\.(?:Args|Getenv)\b/,
     /\bgetUserInput\s*\(/,
   ],
+  php: [
+    /\$_(?:GET|POST|REQUEST|COOKIE|SERVER)\b/,
+    /\$(?:request|req)->(?:input|query|post|cookie|header|get)\s*\(/i,
+    /\bfile_get_contents\s*\(\s*['"]php:\/\/input['"]\s*\)/i,
+  ],
+  ruby: [
+    /\bparams\s*\[/,
+    /\brequest\.(?:params|headers|query_parameters|raw_post|body)\b/,
+    /\bcookies\s*\[/,
+    /\bARGV\b/,
+  ],
+  rust: [
+    /\b(?:std::)?env::(?:args|var)\s*\(/,
+    /\b(?:req|request)\.(?:query|param|header|uri)\b/,
+    /\b(?:Query|Path|Json|Form)\s*\(/,
+  ],
+  swift: [
+    /\b(?:req|request)\.(?:query|parameters|content|headers)\b/,
+    /\bProcessInfo\.processInfo\.arguments\b/,
+    /\bCommandLine\.arguments\b/,
+  ],
 };
 
 const JAVA_SOURCE_ANNOTATIONS = /@(?:RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute)\b/;
@@ -133,43 +167,46 @@ interface SinkDef {
 }
 
 const SINKS: SinkDef[] = [
-  { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|batchUpdate|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar|Query|QueryRow|QueryContext|QueryRowContext|Exec|ExecContext|Raw|Where)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
-  { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder|command)$|(?:^|\.)(?:Process\.Start|exec\.Command|exec\.CommandContext)$/, args: [0, 1, 2] },
-  { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string|Fprintf|Fprint|Fprintln)$|(?:^|\.)(?:Response\.Write|template\.HTML|template\.JS|template\.URL)$/, args: [0, 1, 2] },
+  { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|batchUpdate|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar|Query|QueryRow|QueryContext|QueryRowContext|Exec|ExecContext|Raw|Where|where|find_by_sql)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
+  { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:mysqli_query|mysql_query|pg_query|pg_exec|sqlite3_exec)$/, args: [0, 1] },
+  { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder|command|shell_exec|passthru|proc_open|Command\.new)$|(?:^|\.)(?:Process\.Start|exec\.Command|exec\.CommandContext)$/, args: [0, 1, 2] },
+  { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string|Fprintf|Fprint|Fprintln|echo)$|(?:^|\.)(?:Response\.Write|template\.HTML|template\.JS|template\.URL)$/, args: [0, 1, 2] },
   { cwe: "CWE-502", name: "Native deserialization", callee: /(?:^|\.)(?:loads?|unserialize|readObject|unsafe_load|Unmarshal|Decode)$|(?:^|\.)(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|formatter|bf|binaryFormatter)\.Deserialize$/i },
-  { cwe: "CWE-611", name: "XML external entity parsing", callee: /(?:^|\.)(?:parse|fromstring|XML)$|(?:^|\.)XmlReader\.Create$/ },
-  { cwe: "CWE-90", name: "LDAP directory query", callee: /(?:^|\.)(?:search|search_s)$/, args: [0, 1, 2] },
-  { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode)$|(?:^|\.)(?:xPath|xpath|xp|xPathExpression)\.compile$/i, args: [0, 1] },
+  { cwe: "CWE-611", name: "XML external entity parsing", callee: /(?:^|\.)(?:parse|fromstring|XML|simplexml_load_string)$|(?:^|\.)XmlReader\.Create$/ },
+  { cwe: "CWE-90", name: "LDAP directory query", callee: /(?:^|\.)(?:search|search_s|ldap_search)$/, args: [0, 1, 2] },
+  { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode|xpath)$|(?:^|\.)(?:xPath|xpath|xp|xPathExpression)\.compile$/i, args: [0, 1] },
   { cwe: "CWE-501", name: "Session trust boundary", callee: /(?:^|\.)(?:setAttribute|putValue)$/, args: [0, 1] },
-  { cwe: "CWE-918", name: "Outbound HTTP request", callee: /(?:^|\.)(?:get|post|put|delete|head|request|urlopen|fetch|openConnection|openStream|GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|DeleteAsync|DownloadString|DownloadStringAsync|DownloadData|DownloadFile|Get|Post|Head|NewRequest|NewRequestWithContext|Do)$|(?:^|\.)(?:WebRequest|HttpWebRequest)\.Create$/, args: [0, 1] },
-  { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect)$/, args: [0, 1, 2] },
-  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|newInputStream|newOutputStream|readAllBytes|readAllLines|readString|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|File|Paths\.get|Path\.of|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
-  { cwe: "CWE-94", name: "Dynamic code evaluation", callee: /(?:^|\.)(?:eval|Function|compile)$|(?:^|\.)CSharpScript\.(?:EvaluateAsync|RunAsync)$/ },
+  { cwe: "CWE-918", name: "Outbound HTTP request", callee: /(?:^|\.)(?:get|post|put|delete|head|request|urlopen|fetch|openConnection|openStream|GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|DeleteAsync|DownloadString|DownloadStringAsync|DownloadData|DownloadFile|Get|Post|Head|NewRequest|NewRequestWithContext|Do|curl_init)$|(?:^|\.)(?:WebRequest|HttpWebRequest)\.Create$/, args: [0, 1] },
+  { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect|redirect_to)$/, args: [0, 1, 2] },
+  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|newInputStream|newOutputStream|readAllBytes|readAllLines|readString|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|File|Paths\.get|Path\.of|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader|file_get_contents|file_put_contents|fopen|readfile|include|require|include_once|require_once|read_to_string|read|contentsOfFile)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText|read|open)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
+  { cwe: "CWE-94", name: "Dynamic code evaluation", callee: /(?:^|\.)(?:eval|Function|compile|instance_eval|class_eval)$|(?:^|\.)CSharpScript\.(?:EvaluateAsync|RunAsync)$/ },
 ];
 
 /** Callee-name qualifiers that must co-occur for ambiguous method names. */
 const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-78:run": /(?:^|\.)subprocess\.run$/,
   "CWE-78:call": /(?:^|\.)subprocess\.call$/,
-  "CWE-78:system": /(?:^|\.)os\.system$/,
-  "CWE-78:popen": /(?:^|\.)os\.popen$/,
+  "CWE-78:system": /^(?:os\.system|system)$/,
+  "CWE-78:popen": /^(?:os\.popen|popen)$/,
   "CWE-78:exec": /(?:^|\.)(?:child_process\.exec|cp\.exec|Runtime\.getRuntime\(\)\.exec|r\.exec|runtime\.exec|exec)$/,
   "CWE-78:command": /(?:^|\.)(?:pb|processBuilder|cmdBuilder|builder)\.command$/i,
   "CWE-78:Command": /^exec\.Command(?:Context)?$/,
   "CWE-78:CommandContext": /^exec\.CommandContext$/,
+  "CWE-78:new": /^(?:std\.process\.)?Command\.new$/,
   "CWE-79:println": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|PrintWriter)\.println$/,
   "CWE-79:print": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|PrintWriter)\.print$/,
   "CWE-79:write": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|res|response|document)\.write$/,
   "CWE-79:printf": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\))\.printf$/,
   "CWE-79:format": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\))\.format$/,
   "CWE-79:send": /(?:^|\.)(?:res|response)\.send$/,
+  "CWE-79:echo": /^echo$/,
   "CWE-79:Fprintf": /^fmt\.Fprintf$/,
   "CWE-79:Fprint": /^fmt\.Fprint$/,
   "CWE-79:Fprintln": /^fmt\.Fprintln$/,
   "CWE-79:HTML": /^template\.HTML$/,
   "CWE-501:setAttribute": /(?:^|\.)(?:session|getSession\(\)|httpSession)\.setAttribute$/i,
   "CWE-501:putValue": /(?:^|\.)(?:session|getSession\(\)|httpSession)\.putValue$/i,
-  "CWE-502:load": /(?:^|\.)(?:pickle|cPickle|marshal|yaml|dill|jsonpickle)\.load$/,
+  "CWE-502:load": /(?:^|\.)(?:pickle|cPickle|marshal|Marshal|yaml|YAML|dill|jsonpickle)\.load$/,
   "CWE-502:loads": /(?:^|\.)(?:pickle|cPickle|marshal|dill|jsonpickle)\.loads$/,
   "CWE-502:Unmarshal": /(?:^|\.)yaml\.Unmarshal$/,
   "CWE-502:Decode": /(?:^|\.)gob\.NewDecoder/,
@@ -193,7 +230,8 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-918:Do": /(?:^|\.)(?:client|httpClient)\.Do$/i,
   "CWE-601:redirect": /(?:^|\.)(?:res|response|ctx)\.redirect$/,
   "CWE-601:Redirect": /^http\.Redirect$/,
-  "CWE-89:query": /(?:^|\.)(?:db|cursor|conn|connection|pool|client|sequelize|knex|statement|stmt|jdbcTemplate)\.query$/i,
+  "CWE-89:query": /(?:^|\.)(?:\$?db|cursor|\$?conn|connection|pool|client|sequelize|knex|statement|stmt|jdbcTemplate|\$?pdo|\$?mysqli|sqlx|sqlite)\w*\.query$/i,
+  "CWE-89:where": /(?:^|\.)(?:[A-Z]\w*|db|relation)\.where$/,
   "CWE-89:Query": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.Query$/i,
   "CWE-89:QueryRow": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.QueryRow$/i,
   "CWE-89:QueryContext": /(?:^|\.)(?:db|tx|conn|sqlDB|store)\.QueryContext$/i,
@@ -202,7 +240,9 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-89:raw": /(?:^|\.)(?:objects|manager|db|knex)\.raw$/i,
   "CWE-89:Raw": /(?:^|\.)(?:db|gorm|tx)\.Raw$/i,
   "CWE-89:Where": /(?:^|\.)(?:db|gorm|tx)\.Where$/i,
-  "CWE-22:open": /^(?:open|io\.open|fs\.open)$/,
+  "CWE-22:open": /^(?:open|io\.open|fs\.open|File\.open|(?:std\.fs\.)?File\.open)$/,
+  "CWE-22:read": /^(?:File\.read|(?:std\.)?fs\.read)$/,
+  "CWE-22:read_to_string": /^(?:(?:std\.)?fs\.read_to_string)$/,
   "CWE-22:Open": /^os\.Open$/,
   "CWE-22:OpenFile": /^os\.OpenFile$/,
   "CWE-22:ReadFile": /^(?:os|ioutil)\.ReadFile$/,
@@ -218,11 +258,11 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
 };
 
 const SANITIZER_CALLEES =
-  /^(?:int|float|bool|len|str\.isdigit|shlex\.quote|shlex\.join|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP|.*(?:encodeForLDAP|encodeForDN|encodeForXPath|encodeForSQL|encodeForOS))$/;
+  /^(?:int|float|bool|len|intval|floatval|boolval|Int|str\.isdigit|shlex\.quote|shlex\.join|escapeshellarg|escapeshellcmd|Shellwords\.escape|mysqli_real_escape_string|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|basename|File\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP|.*(?:encodeForLDAP|encodeForDN|encodeForXPath|encodeForSQL|encodeForOS))$/;
 
 /** HTML / JavaScript output encoders: neutralize XSS (CWE-79) only, never SQL, session, path or LDAP sinks. */
 const HTML_OUTPUT_ENCODER =
-  /^(?:htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|escapeHtml4?|escapeHtml|escapeEcmaScript|escapeJavaScript|forHtml|forHtmlAttribute|forHtmlContent|forJavaScript)$/;
+  /^(?:htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|escapeHtml4?|escapeHtml|escapeEcmaScript|escapeJavaScript|forHtml|forHtmlAttribute|forHtmlContent|forJavaScript|htmlspecialchars|htmlentities|html_escape|escapeHTML)$/;
 
 /** Maps a call found in a string-reduced expression back to its raw (literal-preserving) argument texts. */
 function rawArgsForCall(raw: string, reduced: string, call: ParsedCall): string[] {
@@ -274,8 +314,8 @@ function stripStringsAndComments(line: string, lang: EngineLanguage): string {
       i++;
       continue;
     }
-    if (lang === "python" && ch === "#") break;
-    if (lang !== "python" && ch === "/" && line[i + 1] === "/") break;
+    if ((lang === "python" || lang === "ruby" || lang === "php") && ch === "#") break;
+    if (lang !== "python" && lang !== "ruby" && ch === "/" && line[i + 1] === "/") break;
     out += ch;
     i++;
   }
@@ -296,16 +336,16 @@ function stripComment(line: string, lang: EngineLanguage): string {
       quote = ch;
       continue;
     }
-    if (lang === "python" && ch === "#") return line.slice(0, i);
-    if (lang !== "python" && ch === "/" && line[i + 1] === "/") return line.slice(0, i);
+    if ((lang === "python" || lang === "ruby" || lang === "php") && ch === "#") return line.slice(0, i);
+    if (lang !== "python" && lang !== "ruby" && ch === "/" && line[i + 1] === "/") return line.slice(0, i);
   }
   return line;
 }
 
 /**
  * Blanks the literal text of string constants (so words inside SQL/shell strings are not mistaken for
- * variables or calls) while keeping interpolated expressions of Python f-strings and JS/TS template
- * literals. Length-preserving.
+ * variables or calls) while keeping interpolated expressions of Python f-strings, JS/TS templates,
+ * Ruby `#{...}`, Swift `\(... )`, and PHP `$var` interpolations. Length-preserving.
  */
 export function reduceStrings(expr: string): string {
   let out = "";
@@ -324,6 +364,25 @@ export function reduceStrings(expr: string): string {
     i++;
     while (i < expr.length && expr[i] !== quote) {
       const c = expr[i];
+      if (quote === '"' && c === "\\" && expr[i + 1] === "(") {
+        out += "\\(";
+        i += 2;
+        let depth = 1;
+        while (i < expr.length && depth > 0) {
+          if (expr[i] === "(") depth++;
+          else if (expr[i] === ")") {
+            depth--;
+            if (depth === 0) break;
+          }
+          out += expr[i];
+          i++;
+        }
+        if (i < expr.length) {
+          out += ")";
+          i++;
+        }
+        continue;
+      }
       if (c === "\\") {
         out += "  ";
         i += 2;
@@ -331,9 +390,10 @@ export function reduceStrings(expr: string): string {
       }
       const interp =
         (quote === "`" && c === "$" && expr[i + 1] === "{") ||
+        (quote === '"' && c === "#" && expr[i + 1] === "{") ||
         (isF && c === "{" && expr[i + 1] !== "{");
       if (interp) {
-        const openLen = quote === "`" ? 2 : 1;
+        const openLen = quote === "`" || (quote === '"' && c === "#") ? 2 : 1;
         out += expr.slice(i, i + openLen); // keep the delimiter so reduction is idempotent
         i += openLen;
         let depth = 1;
@@ -348,6 +408,13 @@ export function reduceStrings(expr: string): string {
         }
         out += "}";
         i++; // closing }
+        continue;
+      }
+      if (quote === '"' && c === "$" && /[A-Za-z_]/.test(expr[i + 1] || "")) {
+        let k = i + 1;
+        while (k < expr.length && /[A-Za-z0-9_]/.test(expr[k])) k++;
+        out += expr.slice(i, k);
+        i = k;
         continue;
       }
       out += " ";
@@ -399,7 +466,7 @@ interface ParsedCall {
 /** Finds calls in an expression (outermost-first; nested calls live inside arg strings). */
 function findCalls(expr: string): ParsedCall[] {
   const calls: ParsedCall[] = [];
-  const re = /((?:new\s+)?[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*|\(\)\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\(/g;
+  const re = /((?:new\s+)?[A-Za-z_$][\w$]*(?:\s*(?:\.|->|::)\s*[A-Za-z_$][\w$]*|\(\)\s*(?:\.|->|::)\s*[A-Za-z_$][\w$]*)*)!?\s*\(/g;
   let m: RegExpExecArray | null;
   let skipUntil = 0;
   while ((m = re.exec(expr))) {
@@ -426,7 +493,7 @@ function findCalls(expr: string): ParsedCall[] {
       }
     }
     if (depth !== 0) continue;
-    const callee = m[1].replace(/^new\s+/, "").replace(/\s+/g, "");
+    const callee = m[1].replace(/^new\s+/, "").replace(/\s+/g, "").replace(/->|::/g, ".");
     const inner = expr.slice(open + 1, j);
     calls.push({ callee, args: splitTopLevel(inner), start: m.index, end: j + 1 });
     skipUntil = j + 1;
@@ -560,6 +627,34 @@ function parseParams(
           names.push(clean);
           source.push(false);
         }
+      }
+    } else if (lang === "php") {
+      const pm = p.match(/(\$[A-Za-z_]\w*)/);
+      if (pm) {
+        names.push(pm[1]);
+        source.push(false);
+      }
+    } else if (lang === "ruby") {
+      const name = p.replace(/^[*&]+/, "").split(/[=:]/)[0].trim();
+      if (/^[A-Za-z_]\w*$/.test(name)) {
+        names.push(name);
+        source.push(false);
+      }
+    } else if (lang === "rust") {
+      const isSource = /\b(?:Query|Path|Json|Form)\s*\(/.test(p) || /:\s*(?:web::)?(?:Query|Path|Json|Form)\s*</.test(p);
+      const wrapM = p.match(/(?:Query|Path|Json|Form)\s*\(\s*(?:mut\s+)?([A-Za-z_]\w*)\s*\)/);
+      const name = wrapM ? wrapM[1] : p.split(":")[0].replace(/\b(?:mut|ref)\b/g, "").replace(/^&+/, "").trim();
+      if (/^[A-Za-z_]\w*$/.test(name) && name !== "self") {
+        names.push(name);
+        source.push(isSource);
+      }
+    } else if (lang === "swift") {
+      const beforeType = p.split(":")[0].trim();
+      const toks = beforeType.split(/\s+/);
+      const name = toks[toks.length - 1];
+      if (name && /^[A-Za-z_]\w*$/.test(name) && name !== "_") {
+        names.push(name);
+        source.push(false);
       }
     } else {
       if (p.startsWith("{") || p.startsWith("[")) {
@@ -716,6 +811,39 @@ function extractBraceLang(file: string, lines: string[], lang: EngineLanguage): 
           openLineIdx: i,
         });
       }
+    } else if (lang === "php") {
+      const phpFnRe = /^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?\s*([A-Za-z_]\w*)\s*\(([^)]*)\)[^{]*\{/;
+      const pm = line.match(phpFnRe);
+      if (pm && !KEYWORDS.has(pm[1])) {
+        candidates.push({
+          name: pm[1],
+          params: pm[2],
+          col: line.indexOf("{", line.indexOf(pm[0]) + pm[0].length - 1),
+          openLineIdx: i,
+        });
+      }
+    } else if (lang === "rust") {
+      const rsFnRe = /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+([A-Za-z_]\w*)(?:<[^>]*>)?\s*\(((?:[^()]|\([^)]*\))*)\)[^{]*\{/;
+      const rm = line.match(rsFnRe);
+      if (rm && !KEYWORDS.has(rm[1])) {
+        candidates.push({
+          name: rm[1],
+          params: rm[2],
+          col: line.indexOf("{", line.indexOf(rm[0]) + rm[0].length - 1),
+          openLineIdx: i,
+        });
+      }
+    } else if (lang === "swift") {
+      const swFnRe = /^\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:(?:public|private|internal|fileprivate|open|static|class|override|mutating|final)\s+)*func\s+([A-Za-z_]\w*)(?:<[^>]*>)?\s*\(([^)]*)\)[^{]*\{/;
+      const swm = line.match(swFnRe);
+      if (swm && !KEYWORDS.has(swm[1])) {
+        candidates.push({
+          name: swm[1],
+          params: swm[2],
+          col: line.indexOf("{", line.indexOf(swm[0]) + swm[0].length - 1),
+          openLineIdx: i,
+        });
+      }
     } else {
       const methodSigRe =
         /^\s*(?:@\w+(?:\([^)]*\))?\s*|\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|final|synchronized|abstract|default|async|override|virtual|sealed|partial|unsafe|extern)\s+)*(?:[\w<>\[\],.?]+\s+)+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*(?:where\s+[^{]+)?\{/;
@@ -780,9 +908,61 @@ function extractBraceLang(file: string, lines: string[], lang: EngineLanguage): 
   return fns;
 }
 
+function extractRuby(file: string, lines: string[]): FunctionInfo[] {
+  const fns: FunctionInfo[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\s*def\s+(?:self\.)?([A-Za-z_]\w*[!?]?)(?:\s*\(([^)]*)\)|\s+([^#\r\n]+))?/);
+    if (!m) continue;
+    const name = m[1];
+    const paramText = (m[2] ?? m[3] ?? "").trim();
+    const body: string[] = [];
+    let depth = 1;
+    for (let k = i + 1; k < lines.length; k++) {
+      const stripped = stripStringsAndComments(lines[k], "ruby").trim();
+      if (/^(?:def|class|module|if|unless|case|while|until|for|begin)\b/.test(stripped) || /\bdo\b(?:\s*\|[^|]*\|)?\s*$/.test(stripped)) {
+        depth++;
+      }
+      if (/^end\b/.test(stripped)) {
+        depth--;
+        if (depth === 0) break;
+      }
+      body.push(lines[k]);
+    }
+    const { names, source } = parseParams(paramText, "ruby");
+    fns.push({
+      id: `${file}::${name}@${i + 1}`,
+      name,
+      file,
+      language: "ruby",
+      startLine: i + 1,
+      params: names,
+      sourceParams: source,
+      bodyStartLine: i + 2,
+      body,
+    });
+  }
+  return fns;
+}
+
 export function extractFunctions(file: string, content: string, lang: EngineLanguage): FunctionInfo[] {
   const lines = content.split(/\r?\n/);
-  return lang === "python" ? extractPython(file, lines) : extractBraceLang(file, lines, lang);
+  if (lang === "python") return extractPython(file, lines);
+  if (lang === "ruby") return extractRuby(file, lines);
+  const fns = extractBraceLang(file, lines, lang);
+  if (lang === "php" && fns.length === 0 && lines.some((l) => /\$_(?:GET|POST|REQUEST|COOKIE|SERVER)\b/.test(l))) {
+    fns.push({
+      id: `${file}::<php_script>@1`,
+      name: "<php_script>",
+      file,
+      language: "php",
+      startLine: 1,
+      params: [],
+      sourceParams: [],
+      bodyStartLine: 1,
+      body: lines,
+    });
+  }
+  return fns;
 }
 
 /* ------------------------------------------------------------------ */
@@ -825,15 +1005,21 @@ function withStep(t: Taint, step: TraceStep): Taint {
 }
 
 function sinkFor(callee: string, lang: EngineLanguage): SinkDef | null {
-  void lang;
   for (const s of SINKS) {
     if (!s.callee.test(callee)) continue;
     const last = callee.split(".").pop() || callee;
+    if ((last === "system" || last === "popen") && !callee.includes(".") && lang !== "php" && lang !== "ruby") {
+      continue;
+    }
+    if (last === "echo" && lang !== "php") continue;
+    if ((last === "include" || last === "require" || last === "include_once" || last === "require_once") && lang !== "php") {
+      continue;
+    }
     const hintKey = `${s.cwe}:${last}`;
     const hint = SINK_RECEIVER_HINTS[hintKey];
     if (hint && !hint.test(callee)) continue;
     // Bare ambiguous names without a hint entry are accepted only when they are unambiguous sinks.
-    if (!hint && /^(?:get|post|put|delete|head|request|load|loads|run|call|exec|query|raw|open|File|compile|Function)$/.test(last)) continue;
+    if (!hint && /^(?:get|post|put|delete|head|request|load|loads|run|call|exec|query|raw|open|File|compile|Function|read|where|new)$/.test(last)) continue;
     return s;
   }
   return null;
@@ -1251,8 +1437,8 @@ class FunctionAnalyzer {
       if (HTML_OUTPUT_ENCODER.test(last) && this.xssMode) {
         continue;
       }
-      // Zero-arg length/size/boolean accessors yield primitive integers/booleans, never injectable payloads.
-      if (rawArgs.length === 0 && /^(?:length|size|isEmpty|hashCode)$/.test(last)) {
+      // Zero-arg length/size/boolean/numeric conversion accessors yield primitive integers/booleans, never injectable payloads.
+      if (rawArgs.length === 0 && /^(?:length|size|isEmpty|hashCode|to_i|to_f|parse)$/.test(last)) {
         continue;
       }
       // Track exact container key/index reads (`map.get(k)` and `list.get(i)`)
@@ -1354,7 +1540,7 @@ class FunctionAnalyzer {
     return t;
   }
 
-  private checkSinks(stmt: string, line: number): void {
+  private checkSinks(stmt: string, line: number, rawDisplayText?: string): void {
     const reducedStmt = reduceStrings(stmt);
     for (const call of findAllCalls(reducedStmt)) {
       const rawArgs = rawArgsForCall(stmt, reducedStmt, call);
@@ -1395,7 +1581,7 @@ class FunctionAnalyzer {
       const sinkStep: TraceStep = {
         file: this.fn.file,
         line,
-        text: stmt.trim().slice(0, 140),
+        text: (rawDisplayText ?? stmt).trim().slice(0, 140),
         kind: "sink",
       };
       this.hits.push({
@@ -1433,10 +1619,21 @@ class FunctionAnalyzer {
       this.returnXssTainted = false;
       const finalPass = pass === 1;
 
-      if (fn.language === "python") {
+      if (fn.language === "python" || fn.language === "ruby") {
         this.inUnknownBranch = false;
-        for (const st of stmts) {
+        for (let idx = 0; idx < stmts.length; idx++) {
+          const st = stmts[idx];
           this.processStatement(st.text, st.line, finalPass);
+          // Ruby methods implicitly return their final expression
+          if (
+            fn.language === "ruby" &&
+            idx === stmts.length - 1 &&
+            !/^(?:return|if|unless|while|until|for|end|else|elsif|def|class|module)\b/.test(st.text.trim()) &&
+            !st.text.includes("=")
+          ) {
+            const rt = this.exprTaint(st.text, st.line);
+            mergeTaint(this.returnLabels, withStep(rt, { file: fn.file, line: st.line, text: st.text.slice(0, 120), kind: "propagation" }));
+          }
         }
         continue;
       }
@@ -1614,6 +1811,25 @@ class FunctionAnalyzer {
   private processStatement(textRaw: string, line: number, finalPass: boolean): void {
     let text = textRaw.trim().replace(/;\s*$/, "").replace(/^\}+/, "").trim();
     if (!text) return;
+    if (this.fn.language === "php") {
+      const phpBare = text.match(/^(echo|print|include|require|include_once|require_once)\s+(.+)$/);
+      if (phpBare) {
+        const syntheticCall = `${phpBare[1]}(${phpBare[2]})`;
+        if (finalPass) this.checkSinks(syntheticCall, line, text);
+        return;
+      }
+    }
+    if (this.fn.language === "ruby") {
+      const rbBare = text.match(/^(system|exec|eval|send_file|redirect_to)\s+(?!\()(.+)$/);
+      if (rbBare) {
+        const syntheticCall = `${rbBare[1]}(${rbBare[2]})`;
+        if (finalPass) this.checkSinks(syntheticCall, line, text);
+        return;
+      }
+    }
+    if (this.fn.language === "rust") {
+      text = text.replace(/^let\s+mut\s+/, "let ");
+    }
     if (this.fn.language === "csharp") {
       // `using var x = ...` / `await expr` / `var x = await expr` are statement prefixes, not part of the value
       text = text.replace(/^using\s+(?=var\b|[\w<>\[\],.?]+\s+\w+\s*=)/, "").replace(/^await\s+/, "");
@@ -1909,7 +2125,7 @@ export function solvePathFeasibility(fn: FunctionInfo, sinkLine: number, tainted
 
   const active: { cond: string; negated: boolean }[] = [];
 
-  if (lang === "python") {
+  if (lang === "python" || lang === "ruby") {
     const indentOf = (s: string) => s.length - s.trimStart().length;
     const frames: { indent: number; cond: string; negated: boolean }[] = [];
     let lastIf: { indent: number; cond: string } | null = null;

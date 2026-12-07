@@ -4529,13 +4529,7 @@ export function scanFilesWithEnterpriseEngines(params: {
       rootCause: `Untrusted input flows directly to ${flow.sinkName} without parameterization or canonical validation.`,
       falsePositiveLikelihood: "Low",
       compliance: [{ framework: "OWASP Top 10", reference: "A03:2021", description: flow.sinkName }],
-      remediation: [
-        {
-          platform: (fileLang === "Java" || fileLang === "Python" || fileLang === "Go" || fileLang === "C#" ? fileLang : "Node.js") as "Java",
-          explanation: `Enforce parameterized APIs, canonical boundary checks, or context-aware encoding before calling ${flow.sinkName}.`,
-          code: `// Sanitize or parameterize tainted input before reaching ${flow.sinkName} (${flow.cwe})`,
-        },
-      ],
+      remediation: getLanguageMatchedRemediation([], fileLang, flow.cwe),
       validationSteps: [`Verify untrusted payloads cannot control ${flow.sinkName} arguments at ${flow.sinkFile}:${flow.sinkLine}.`],
       slaDeadline: today,
       owner: "Application Security Engineering",

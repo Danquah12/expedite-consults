@@ -14,6 +14,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import FINDINGS from "../data/findings";
+import { BENCHMARK_32_REPOS } from "../data/benchmark-repos";
+import {
+  buildPhpHarnessSource,
+  buildCSharpHarnessSource,
+} from "../lib/server-worker-runner";
 import type { SASTFinding } from "../types/sast";
 import type { ScanExecutionLedger } from "../lib/scan-execution-ledger";
 import {
@@ -378,6 +383,12 @@ t("a genuine finding is not misclassified as a fixture member", !isFixtureCorpus
   t("[static] evidence verify POST rejects empty findings instead of using the fixture", /NO_FINDINGS_SUPPLIED/.test(verify) && !/body\.findings\.length > 0 \? body\.findings : FINDINGS/.test(verify));
   const live = read("lib/live-sast-scanner.ts");
   t("[static] session upgrade path no longer stamps VERIFIED on unproven findings", /UNVERIFIED_NO_PROVENANCE/.test(live) && !/detail: `Verified against scanned source file \$\{f\.file\}:\$\{f\.line\}\.`/.test(live));
+  const phpHarness = buildPhpHarnessSource(mkFinding({ id: "PHP-1", cwe: "CWE-89", language: "PHP", file: "index.php" }));
+  t("PHP verification harness compiles SQLi PRE_PATCH_REPRO & SEC_REG branches", phpHarness.includes("PRE_PATCH_REPRODUCED_SQLI") && phpHarness.includes("SEC_BLOCKED_SQLI_PREPARED"));
+  const csHarness = buildCSharpHarnessSource(mkFinding({ id: "CS-1", cwe: "CWE-79", language: "C#", file: "HomeController.cs" }));
+  t("C# verification harness builds valid net8.0 csproj & WebUtility.HtmlEncode SEC_REG branch", csHarness.csproj.includes("<TargetFramework>net8.0</TargetFramework>") && csHarness.programCs.includes("SEC_BLOCKED_XSS_HTMLENCODE"));
+  const deadJuice = BENCHMARK_32_REPOS.filter((r) => /github\.com\/(?:OWASP|bkimminich)\/juice-shop/i.test(r.url));
+  t("benchmark presets contain zero dead OWASP/juice-shop or bkimminich/juice-shop 404 URLs", deadJuice.length === 0, JSON.stringify(deadJuice.map((r) => r.url)));
 }
 
 // ---------------------------------------------------------------------------------------------------------

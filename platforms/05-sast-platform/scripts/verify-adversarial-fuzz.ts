@@ -284,8 +284,8 @@ def export_user_rows():
     }
   }
 
-  // Malformed JSON across all 4 POST API routes -> clean 400 (never unhandled 500)
-  for (const ep of ["/api/scan", "/api/noctis", "/api/v3/evidence/verify", "/api/v3/strike/verification-jobs"]) {
+  // Malformed JSON across all 5 POST API routes -> clean 400 (never unhandled 500)
+  for (const ep of ["/api/scan", "/api/scan/jobs", "/api/noctis", "/api/v3/evidence/verify", "/api/v3/strike/verification-jobs"]) {
     const malRes = await fetch(`${BASE_URL}${ep}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -293,6 +293,23 @@ def export_user_rows():
     });
     if (malRes.status !== 400) {
       throw new Error(`Expected 400 on malformed JSON at ${ep}, got ${malRes.status}`);
+    }
+  }
+
+  // SSRF dastTargetUrl probe on /api/scan and /api/scan/jobs -> clean 400 fail-closed
+  for (const ep of ["/api/scan", "/api/scan/jobs"]) {
+    const ssrfDastRes = await fetch(`${BASE_URL}${ep}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        executionCategory: "AUTHORIZED_DAST",
+        repoUrl: "https://05-sast-platform.vercel.app",
+        dastTargetUrl: "http://169.254.169.254/latest/meta-data/",
+        dastAuthorized: true,
+      }),
+    });
+    if (ssrfDastRes.status !== 400) {
+      throw new Error(`Expected 400 on SSRF dastTargetUrl at ${ep}, got ${ssrfDastRes.status}`);
     }
   }
 

@@ -4,6 +4,7 @@ import type { SASTFinding } from "@/types/sast";
 import { type StrikeVerificationJobRequestV53 } from "@/lib/xtrike-v53-engine";
 import {
   detectAvailableWorkerToolchains,
+  runFirecrackerVerificationWorkerForFinding,
   runRealVerificationWorkerForFinding,
   sha256HexServer,
 } from "@/lib/server-worker-runner";
@@ -12,11 +13,17 @@ import { synchronizeFindingWithEvidenceLedger } from "@/lib/finding-evidence-led
 
 export async function GET() {
   const toolchains = detectAvailableWorkerToolchains();
+  const firecrackerSnapshotId = (
+    process.env.XTRIKE_SCANNER_SNAPSHOT_ID ||
+    process.env.TREPATH_SCANNER_SNAPSHOT_ID ||
+    ""
+  ).trim();
   return NextResponse.json({
     specVersion: "XTRIKE-SAST-DESK-v6.3.0",
     workerMode: "REAL_SUBPROCESS_VERIFICATION_WORKER",
     installedToolchains: toolchains,
-    note: "No verification job is executed on GET. POST a finding and valid authorization token to execute real compiler/runtime checks where host toolchains are available.",
+    firecrackerVerificationAvailable: Boolean(firecrackerSnapshotId),
+    note: "No verification job is executed on GET. POST a finding and valid authorization token to execute real compiler/runtime checks where host toolchains are available, or pass use_firecracker=true (or target_environment='ISOLATED_FIRECRACKER_SANDBOX') to execute multi-toolchain verification inside an isolated Firecracker microVM.",
   });
 }
 
@@ -48,6 +55,7 @@ export async function POST(req: Request) {
       asset_ownership_verified: Boolean(jobRequest.authorization_token && jobRequest.authorization_token.trim().length >= 8),
       environment_approved:
         jobRequest.target_environment === "ISOLATED_SANDBOX" ||
+        jobRequest.target_environment === "ISOLATED_FIRECRACKER_SANDBOX" ||
         jobRequest.target_environment === "AUTHORIZED_STAGING",
       time_window_active: jobRequest.time_window_valid !== false,
       rate_limit_within_bounds:
@@ -119,10 +127,23 @@ export async function POST(req: Request) {
       matchedFinding.evidenceRecord?.repositoryCommitSha ||
       "UNVERIFIED_COMMIT_NOT_SUPPLIED";
 
-    const workerEvents = runRealVerificationWorkerForFinding({
-      finding: matchedFinding,
-      commitSha,
-    });
+    const useFirecracker =
+      body.use_firecracker === true ||
+      jobRequest.target_environment === "ISOLATED_FIRECRACKER_SANDBOX";
+
+    const firecrackerRun = useFirecracker
+      ? await runFirecrackerVerificationWorkerForFinding({
+          finding: matchedFinding,
+          commitSha,
+        })
+      : null;
+
+    const workerEvents = firecrackerRun
+      ? firecrackerRun.events
+      : runRealVerificationWorkerForFinding({
+          finding: matchedFinding,
+          commitSha,
+        });
     const stageSummary = summarizeWorkerEventsByStage(workerEvents);
     const updatedFinding = synchronizeFindingWithEvidenceLedger(
       { ...matchedFinding, workerEvents },
@@ -155,6 +176,15 @@ export async function POST(req: Request) {
       finding_id: matchedFinding.id,
       authorization_status: "AUTHORIZED",
       verdict,
+      worker_execution_backend: firecrackerRun
+        ? "FIRECRACKER_MICROVM"
+        : "LOCAL_SUBPROCESS_WORKER",
+      ...(firecrackerRun
+        ? {
+            firecracker_snapshot_id: firecrackerRun.snapshotId,
+            ...(firecrackerRun.note ? { audit_note: firecrackerRun.note } : {}),
+          }
+        : {}),
       remediation_certified_by_runtime: Boolean(
         updatedFinding.evidenceRecord?.canonicalRegistry.remediation_state === "VERIFIED"
       ),

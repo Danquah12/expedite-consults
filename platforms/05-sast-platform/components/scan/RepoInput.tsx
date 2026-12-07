@@ -35,10 +35,20 @@ export type AttachedSourceFile = {
   content: string;
 };
 
-type ScanDepthSelection =
+export type ScanDepthSelection =
   | "RAPID_SECURITY_SCAN"
   | "COMPREHENSIVE_SAST"
-  | "DEEP_SECURITY_ASSESSMENT";
+  | "DEEP_SECURITY_ASSESSMENT"
+  | "AUTHORIZED_DAST";
+
+export type DastLaunchConfig = {
+  dastTargetUrl?: string;
+  dastAuthorized?: boolean;
+  dastMaxPages?: number;
+  dastActiveProbing?: boolean;
+  dastBearerToken?: string;
+  dastAuthCookie?: string;
+};
 
 type Props = {
   onStart: (params: {
@@ -49,6 +59,7 @@ type Props = {
     engines: string[];
     attachedFiles: AttachedSourceFile[];
     executionCategory: ScanDepthSelection;
+    dastConfig?: DastLaunchConfig;
   }) => void;
 };
 
@@ -108,6 +119,13 @@ export default function RepoInput({ onStart }: Props) {
   const [repoSearch, setRepoSearch] = useState("");
   const [scanMode, setScanMode] = useState<"repo_and_adapter" | "attached_code">("repo_and_adapter");
   const [executionCategory, setExecutionCategory] = useState<ScanDepthSelection>("COMPREHENSIVE_SAST");
+  const [dastTargetUrl, setDastTargetUrl] = useState("");
+  const [dastAuthorized, setDastAuthorized] = useState(false);
+  const [dastMaxPages, setDastMaxPages] = useState(8);
+  const [dastActiveProbing, setDastActiveProbing] = useState(true);
+  const [dastBearerToken, setDastBearerToken] = useState("");
+  const [dastAuthCookie, setDastAuthCookie] = useState("");
+  const [showDastAuth, setShowDastAuth] = useState(false);
   const [attachedFiles, setAttachedFiles] = useState<AttachedSourceFile[]>([]);
   const [activeFileIdx, setActiveFileIdx] = useState(0);
   const [showPluginCatalog, setShowPluginCatalog] = useState(false);
@@ -155,7 +173,8 @@ export default function RepoInput({ onStart }: Props) {
       language: repo.language,
       engines: selectedEngines,
       attachedFiles: [],
-      executionCategory,
+      executionCategory:
+        executionCategory === "AUTHORIZED_DAST" ? "COMPREHENSIVE_SAST" : executionCategory,
     });
   };
 
@@ -223,15 +242,30 @@ export default function RepoInput({ onStart }: Props) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     clearActiveScanSession();
-    const url = repoUrl || SAMPLE_REPOS[0].url;
+    const trimmedDastUrl = dastTargetUrl.trim();
+    const isDastMode = executionCategory === "AUTHORIZED_DAST";
+    const url = isDastMode
+      ? trimmedDastUrl || repoUrl || SAMPLE_REPOS[0].url
+      : repoUrl || SAMPLE_REPOS[0].url;
+    const includeDast = isDastMode || trimmedDastUrl.length > 0;
     onStart({
       repoUrl: url,
       branch,
       commitSha,
       language,
       engines: selectedEngines,
-      attachedFiles: scanMode === "attached_code" ? attachedFiles : [],
+      attachedFiles: !isDastMode && scanMode === "attached_code" ? attachedFiles : [],
       executionCategory,
+      dastConfig: includeDast
+        ? {
+            dastTargetUrl: trimmedDastUrl || url,
+            dastAuthorized,
+            dastMaxPages: Math.max(1, Math.min(20, Number(dastMaxPages) || 8)),
+            dastActiveProbing,
+            dastBearerToken: dastBearerToken.trim() || undefined,
+            dastAuthCookie: dastAuthCookie.trim() || undefined,
+          }
+        : undefined,
     });
   };
 
@@ -1044,7 +1078,7 @@ export default function RepoInput({ onStart }: Props) {
             </div>
           </div>
 
-          {/* 3-Mode Execution Depth Selector */}
+          {/* 4-Mode Execution Depth Selector */}
           <div
             style={{
               background: "var(--surface)",
@@ -1070,7 +1104,7 @@ export default function RepoInput({ onStart }: Props) {
                   color: "#2d6a4f",
                 }}
               >
-                Live Git Acquisition · Zero Seed Fallback
+                Live Acquisition · Zero Seed Fallback
               </span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
@@ -1084,12 +1118,17 @@ export default function RepoInput({ onStart }: Props) {
                   {
                     id: "COMPREHENSIVE_SAST" as const,
                     title: "Mode 2 — Comprehensive Security Assessment (~5–60m+ · Full Repo)",
-                    desc: "100% eligible source acquisition (0 truncation/file caps), TypeScript Compiler AST, interprocedural taint, full OSV/Syft/Grype/Trivy SCA.",
+                    desc: "100% eligible source acquisition (0 truncation/file caps), TypeScript Compiler AST, 9-language interprocedural taint, full OSV/Syft/Grype/Trivy SCA.",
                   },
                   {
                     id: "DEEP_SECURITY_ASSESSMENT" as const,
                     title: "Mode 3 — Deep Security Assurance (~30m+ · Firecracker Multi-Engine + Runtime)",
                     desc: "Full SAST + isolated Firecracker MicroVM execution (Semgrep, Tree-sitter, Gitleaks, Checkov, Grype, Trivy) & runtime validation.",
+                  },
+                  {
+                    id: "AUTHORIZED_DAST" as const,
+                    title: "Mode 4 — Authorized DAST (Active Probing + Authenticated Session)",
+                    desc: "Authorization-gated HTTP crawler, form/API discovery, header/CORS/cookie/exposure checks, bounded non-destructive XSS/redirect/TRACE probes, and same-origin auth context.",
                   },
                 ]
               ).map((m) => {
@@ -1118,6 +1157,189 @@ export default function RepoInput({ onStart }: Props) {
                 );
               })}
             </div>
+
+            {executionCategory === "AUTHORIZED_DAST" && (
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: 12,
+                  borderRadius: 10,
+                  background: "var(--background)",
+                  border: "1.5px solid #8b4528",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: "#8b4528" }}>
+                    Authorized DAST Target &amp; Scope Controls
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: "2px 7px",
+                      borderRadius: 99,
+                      background: dastAuthorized ? "rgba(45, 106, 79, 0.14)" : "rgba(192, 86, 33, 0.14)",
+                      color: dastAuthorized ? "#2d6a4f" : "#9a4a12",
+                    }}
+                  >
+                    {dastAuthorized ? "Explicitly Authorized" : "Fail-Closed (NOT_AUTHORIZED)"}
+                  </span>
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--foreground)", marginBottom: 4 }}>
+                    Target Web Origin URL (public HTTPS/HTTP, SSRF-validated)
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    value={dastTargetUrl}
+                    onChange={(e) => setDastTargetUrl(e.target.value)}
+                    placeholder="https://staging.example.com"
+                    style={{
+                      width: "100%",
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      border: "1px solid var(--border)",
+                      background: "var(--surface)",
+                      color: "var(--foreground)",
+                      fontSize: 12,
+                      fontFamily: "monospace",
+                    }}
+                  />
+                </div>
+
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: 8,
+                    fontSize: 11,
+                    color: "var(--foreground)",
+                    cursor: "pointer",
+                    lineHeight: 1.4,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={dastAuthorized}
+                    onChange={(e) => setDastAuthorized(e.target.checked)}
+                    style={{ marginTop: 2, accentColor: "#8b4528" }}
+                  />
+                  <span>
+                    <strong>Written Ownership Authorization:</strong> I confirm explicit authorization to crawl and execute bounded non-destructive HTTP security checks against this target origin.
+                  </span>
+                </label>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, alignItems: "center" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: 10.5, fontWeight: 700, color: "var(--muted)", marginBottom: 3 }}>
+                      Max Crawled Pages (1–20)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={dastMaxPages}
+                      onChange={(e) => setDastMaxPages(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+                      style={{
+                        width: "100%",
+                        padding: "6px 8px",
+                        borderRadius: 7,
+                        border: "1px solid var(--border)",
+                        background: "var(--surface)",
+                        color: "var(--foreground)",
+                        fontSize: 12,
+                      }}
+                    />
+                  </div>
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 7,
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: "var(--foreground)",
+                      cursor: "pointer",
+                      paddingTop: 14,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={dastActiveProbing}
+                      onChange={(e) => setDastActiveProbing(e.target.checked)}
+                      style={{ accentColor: "#8b4528" }}
+                    />
+                    Active Non-Destructive Probes
+                  </label>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDastAuth((v) => !v)}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      padding: 0,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "#8b4528",
+                      cursor: "pointer",
+                      textDecoration: "underline",
+                    }}
+                  >
+                    {showDastAuth ? "Hide Authenticated Session Context" : "+ Optional Authenticated Session (Bearer Token / Cookie)"}
+                  </button>
+
+                  {showDastAuth && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+                      <div style={{ fontSize: 10, color: "var(--muted)", lineHeight: 1.35 }}>
+                        Credentials are strictly scoped to the target origin (stripped on cross-origin redirects) and redacted from persisted job records and logs.
+                      </div>
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        value={dastBearerToken}
+                        onChange={(e) => setDastBearerToken(e.target.value)}
+                        placeholder="Bearer token (without 'Bearer ' prefix)"
+                        style={{
+                          width: "100%",
+                          padding: "7px 9px",
+                          borderRadius: 7,
+                          border: "1px solid var(--border)",
+                          background: "var(--surface)",
+                          color: "var(--foreground)",
+                          fontSize: 11.5,
+                          fontFamily: "monospace",
+                        }}
+                      />
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        value={dastAuthCookie}
+                        onChange={(e) => setDastAuthCookie(e.target.value)}
+                        placeholder="Session cookie header (e.g. session=abc123)"
+                        style={{
+                          width: "100%",
+                          padding: "7px 9px",
+                          borderRadius: 7,
+                          border: "1px solid var(--border)",
+                          background: "var(--surface)",
+                          color: "var(--foreground)",
+                          fontSize: 11.5,
+                          fontFamily: "monospace",
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           <button
@@ -1140,7 +1362,9 @@ export default function RepoInput({ onStart }: Props) {
           >
             <Play size={17} />
             <span>
-              {scanMode === "attached_code"
+              {executionCategory === "AUTHORIZED_DAST"
+                ? `Launch Mode 4 Authorized DAST (${dastAuthorized ? "Authorized Active Crawl" : "Fail-Closed Dry Check"})`
+                : scanMode === "attached_code"
                 ? `Scan Attached ${language} Codebase (${attachedFiles.length} File${attachedFiles.length === 1 ? "" : "s"}) [${executionCategory === "DEEP_SECURITY_ASSESSMENT" ? "Deep Assurance" : executionCategory === "RAPID_SECURITY_SCAN" ? "Rapid Sample" : "Comprehensive"}]`
                 : executionCategory === "DEEP_SECURITY_ASSESSMENT"
                 ? `Launch Mode 3 Deep Security Assurance (${language} + Firecracker)`

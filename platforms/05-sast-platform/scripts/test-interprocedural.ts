@@ -316,6 +316,73 @@ cases.push(
 }
 ` }],
     expect: [{ cwe: "CWE-501", cross: true }],
+  },
+  {
+    name: "php cross-function SQLi via $_GET",
+    files: [{ path: "src/users.php", content: `<?php
+function runQuery($conn, $uid) {
+    return mysqli_query($conn, "SELECT * FROM users WHERE id = '" . $uid . "'");
+}
+function handleRequest($conn) {
+    $id = $_GET['id'];
+    return runQuery($conn, $id);
+}
+` }],
+    expect: [{ cwe: "CWE-89", cross: true }],
+  },
+  {
+    name: "php htmlspecialchars blocks echo XSS while keeping mysqli SQLi taint",
+    files: [{ path: "src/search.php", content: `<?php
+$q = $_GET['q'];
+$safeHtml = htmlspecialchars($q);
+echo $safeHtml;
+mysqli_query($conn, "SELECT * FROM products WHERE title = '$safeHtml'");
+` }],
+    expect: [{ cwe: "CWE-89", cross: false }],
+  },
+  {
+    name: "ruby ActiveRecord where interpolation SQLi",
+    files: [{ path: "app/controllers/items_controller.rb", content: `class ItemsController
+  def show
+    name = params[:name]
+    Item.where("name = '#{name}'")
+  end
+end
+` }],
+    expect: [{ cwe: "CWE-89", cross: false }],
+  },
+  {
+    name: "ruby Shellwords.escape blocks CMDi",
+    files: [{ path: "app/controllers/diag_controller.rb", content: `class DiagController
+  def ping
+    host = Shellwords.escape(params[:host])
+    system "ping -c 1 #{host}"
+  end
+end
+` }],
+    expect: [],
+  },
+  {
+    name: "rust Query extractor to fs::read_to_string path traversal",
+    files: [{ path: "src/download.rs", content: `pub async fn download(Query(file): Query<String>) -> String {
+    let target = format!("/var/data/{}", file);
+    std::fs::read_to_string(target).unwrap_or_default()
+}
+` }],
+    expect: [{ cwe: "CWE-22", cross: false }],
+  },
+  {
+    name: "swift cross-function sqlite3_exec SQLi",
+    files: [{ path: "Sources/App/UserRepo.swift", content: `func execLookup(_ db: OpaquePointer, _ user: String) {
+    let sql = "SELECT * FROM users WHERE name = '\\(user)'"
+    sqlite3_exec(db, sql, nil, nil, nil)
+}
+func handleLookup(req: Request, db: OpaquePointer) {
+    let name = req.query["name"]
+    execLookup(db, name)
+}
+` }],
+    expect: [{ cwe: "CWE-89", cross: true }],
   }
 );
 let failed = 0;

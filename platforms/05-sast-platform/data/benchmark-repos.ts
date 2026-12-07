@@ -616,9 +616,9 @@ export async function profileImageUrlUpload(req: Request, res: Response) {
   },
   {
     id: "owasp-juice-shop-alias",
-    name: "OWASP Juice Shop (OWASP Org)",
-    ownerRepo: "OWASP/juice-shop",
-    url: "https://github.com/OWASP/juice-shop",
+    name: "OWASP Juice Shop (DAST + TypeScript)",
+    ownerRepo: "juice-shop/juice-shop",
+    url: "https://github.com/juice-shop/juice-shop",
     fallbackGitHubUrl: "https://github.com/juice-shop/juice-shop",
     category: "DAST — Vulnerable Web & API Apps",
     testingMode: "DAST + SAST",
@@ -627,7 +627,7 @@ export async function profileImageUrlUpload(req: Request, res: Response) {
     defaultCommitSha: "c201f3d91b4c1099",
     expectedFindings: 34,
     keyCwes: ["CWE-89", "CWE-79", "CWE-94", "CWE-918", "CWE-611"],
-    description: "OWASP organization mirror of Juice Shop for combined DAST active probing and SAST TypeScript route analysis.",
+    description: "Official OWASP Juice Shop repository for combined DAST active probing and SAST TypeScript route analysis.",
     seedFiles: [
       {
         path: "routes/b2bOrder.ts",
@@ -648,9 +648,9 @@ export function b2bOrderLines(req: Request, res: Response) {
   },
   {
     id: "bkimminich-juice-shop",
-    name: "Juice Shop (bkimminich Mirror)",
-    ownerRepo: "bkimminich/juice-shop",
-    url: "https://github.com/bkimminich/juice-shop",
+    name: "OWASP Juice Shop (Node.js Routes)",
+    ownerRepo: "juice-shop/juice-shop",
+    url: "https://github.com/juice-shop/juice-shop",
     fallbackGitHubUrl: "https://github.com/juice-shop/juice-shop",
     category: "DAST — Vulnerable Web & API Apps",
     testingMode: "DAST + SAST",
@@ -659,7 +659,7 @@ export function b2bOrderLines(req: Request, res: Response) {
     defaultCommitSha: "c202b7d45f8a2012",
     expectedFindings: 33,
     keyCwes: ["CWE-89", "CWE-79", "CWE-94", "CWE-22", "CWE-798"],
-    description: "Upstream creator repository of OWASP Juice Shop covering JWT forgery, NoSQL/$where injection, B2B XML/XXE, and SSRF.",
+    description: "Official OWASP Juice Shop repository covering JWT forgery, NoSQL/$where injection, B2B XML/XXE, and SSRF.",
     seedFiles: [
       {
         path: "routes/login.ts",

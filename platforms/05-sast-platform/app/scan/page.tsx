@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import RepoInput, { type AttachedSourceFile } from "@/components/scan/RepoInput";
+import RepoInput, {
+  type AttachedSourceFile,
+  type DastLaunchConfig,
+  type ScanDepthSelection,
+} from "@/components/scan/RepoInput";
 import ScanProgress from "@/components/scan/ScanProgress";
 import PostScanValidation from "@/components/scan/PostScanValidation";
 import type { LiveScanTelemetry } from "@/lib/enterprise-sast-engine";
@@ -20,9 +24,9 @@ export default function ScanPage() {
   const [language, setLanguage] = useState("Java");
   const [engines, setEngines] = useState<string[]>([]);
   const [attachedFiles, setAttachedFiles] = useState<AttachedSourceFile[]>([]);
-  const [executionCategory, setExecutionCategory] = useState<
-    "RAPID_SECURITY_SCAN" | "COMPREHENSIVE_SAST" | "DEEP_SECURITY_ASSESSMENT"
-  >("COMPREHENSIVE_SAST");
+  const [executionCategory, setExecutionCategory] =
+    useState<ScanDepthSelection>("COMPREHENSIVE_SAST");
+  const [dastConfig, setDastConfig] = useState<DastLaunchConfig | undefined>(undefined);
   const [telemetry, setTelemetry] = useState<LiveScanTelemetry | null>(null);
   const router = useRouter();
 
@@ -33,7 +37,8 @@ export default function ScanPage() {
     language: string;
     engines: string[];
     attachedFiles: AttachedSourceFile[];
-    executionCategory?: "RAPID_SECURITY_SCAN" | "COMPREHENSIVE_SAST" | "DEEP_SECURITY_ASSESSMENT";
+    executionCategory?: ScanDepthSelection;
+    dastConfig?: DastLaunchConfig;
   }) => {
     // 1. Immediately wipe all previous scan information from memory, sessionStorage, and localStorage
     clearActiveScanSession();
@@ -47,6 +52,7 @@ export default function ScanPage() {
     setEngines(params.engines);
     setAttachedFiles(params.attachedFiles);
     setExecutionCategory(params.executionCategory || "COMPREHENSIVE_SAST");
+    setDastConfig(params.dastConfig);
     setScanRunKey((prev) => prev + 1);
     setStep("scanning");
   };
@@ -207,6 +213,7 @@ export default function ScanPage() {
               engines={engines}
               attachedFiles={attachedFiles}
               initialMode={executionCategory}
+              dastConfig={dastConfig}
               onComplete={handleScanComplete}
             />
           )}

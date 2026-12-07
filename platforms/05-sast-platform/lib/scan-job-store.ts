@@ -642,6 +642,11 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
       } else {
         job.completedAtIso = endIso;
         job.status = mergedLedger.completionStatus as PersistentJobStatus;
+        if (job.request) {
+          delete job.request.dastBearerToken;
+          delete job.request.dastAuthCookie;
+          delete job.request.dastAuthHeaders;
+        }
         job.checkpoints.push({
           stage: mergedLedger.completionStatus,
           timestampIso: endIso,
@@ -656,6 +661,11 @@ export async function stepScanJob(jobId: string, batchLimitOverride?: number): P
       job.completedAtIso = failIso;
       job.updatedAtIso = failIso;
       job.status = "FAILED";
+      if (job.request) {
+        delete job.request.dastBearerToken;
+        delete job.request.dastAuthCookie;
+        delete job.request.dastAuthHeaders;
+      }
       job.error = err?.message || "Pipeline execution error";
       job.progress.phase = "FAILED";
       job.checkpoints.push({

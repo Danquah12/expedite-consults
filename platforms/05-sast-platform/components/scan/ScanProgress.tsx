@@ -19,7 +19,7 @@ import {
   XCircle,
   ShieldCheck,
 } from "lucide-react";
-import type { AttachedSourceFile } from "./RepoInput";
+import type { AttachedSourceFile, DastLaunchConfig } from "./RepoInput";
 import type { LiveScanTelemetry } from "@/lib/enterprise-sast-engine";
 import { getCapabilityMatrixSummary } from "@/lib/capability-matrix";
 import { clearActiveScanSession } from "@/lib/live-sast-scanner";
@@ -96,7 +96,11 @@ const SEVEN_DEEP_PHASES = [
   },
 ];
 
-type ScanExecutionMode = "COMPREHENSIVE_SAST" | "DEEP_SECURITY_ASSESSMENT" | "RAPID_SECURITY_SCAN";
+type ScanExecutionMode =
+  | "COMPREHENSIVE_SAST"
+  | "DEEP_SECURITY_ASSESSMENT"
+  | "RAPID_SECURITY_SCAN"
+  | "AUTHORIZED_DAST";
 
 type Props = {
   repo: string;
@@ -106,6 +110,7 @@ type Props = {
   engines: string[];
   attachedFiles?: AttachedSourceFile[];
   initialMode?: ScanExecutionMode;
+  dastConfig?: DastLaunchConfig;
   onComplete: (telemetry?: LiveScanTelemetry) => void;
 };
 
@@ -117,6 +122,7 @@ export default function ScanProgress({
   engines,
   attachedFiles = [],
   initialMode = "COMPREHENSIVE_SAST",
+  dastConfig,
   onComplete,
 }: Props) {
   const activeEngines =
@@ -198,7 +204,11 @@ export default function ScanProgress({
 
     const runCheckpointedSteps = async (activeJobId: string) => {
       const batchLimit =
-        attachedFiles.length > 0 || executionCategory === "RAPID_SECURITY_SCAN" ? 0 : 220;
+        attachedFiles.length > 0 ||
+        executionCategory === "RAPID_SECURITY_SCAN" ||
+        executionCategory === "AUTHORIZED_DAST"
+          ? 0
+          : 220;
 
       while (!cancelled) {
         if (isPausedRef.current) {
@@ -307,6 +317,23 @@ export default function ScanProgress({
             allowSyntheticSeedFallback: false,
             includeSyntheticHypotheses: false,
             runRuntimeValidation: executionCategory === "DEEP_SECURITY_ASSESSMENT",
+            ...(dastConfig?.dastTargetUrl
+              ? {
+                  dastTargetUrl: dastConfig.dastTargetUrl,
+                  dastAuthorized: Boolean(dastConfig.dastAuthorized),
+                  dastMaxPages: dastConfig.dastMaxPages,
+                  dastActiveProbing: dastConfig.dastActiveProbing,
+                  dastBearerToken: dastConfig.dastBearerToken,
+                  dastAuthCookie: dastConfig.dastAuthCookie,
+                }
+              : executionCategory === "AUTHORIZED_DAST"
+              ? {
+                  dastTargetUrl: repo,
+                  dastAuthorized: Boolean(dastConfig?.dastAuthorized),
+                  dastMaxPages: dastConfig?.dastMaxPages ?? 8,
+                  dastActiveProbing: dastConfig?.dastActiveProbing ?? true,
+                }
+              : {}),
             startedAt: freshStartIso,
           }),
         });
@@ -509,8 +536,12 @@ export default function ScanProgress({
               {scanError
                 ? `Assessment Failed: ${scanError}`
                 : isCompleted
-                  ? `Evaluated ${filesScanned} / ${totalFiles} Eligible Source Files · ${allFindings.length} Findings (${pass1Count} Primary Observed + ${reEnumCount} Synthetic)`
-                  : `Executing ${executionCategory} — Acquiring Complete Eligible Source Tree & AST Graph`}
+                  ? executionCategory === "AUTHORIZED_DAST"
+                    ? `Authorized DAST ${telemetryData?.executionLedger?.completionStatus || "COMPLETED"} · ${allFindings.length} Dynamic Finding(s) Observed`
+                    : `Evaluated ${filesScanned} / ${totalFiles} Eligible Source Files · ${allFindings.length} Findings (${pass1Count} Primary Observed + ${reEnumCount} Synthetic)`
+                  : executionCategory === "AUTHORIZED_DAST"
+                    ? `Executing AUTHORIZED_DAST — Crawling Target Origin & Running Non-Destructive Probes`
+                    : `Executing ${executionCategory} — Acquiring Complete Eligible Source Tree & AST Graph`}
             </div>
           </div>
 
@@ -530,6 +561,7 @@ export default function ScanProgress({
                 { id: "COMPREHENSIVE_SAST" as const, label: "Mode 2: Comprehensive" },
                 { id: "DEEP_SECURITY_ASSESSMENT" as const, label: "Mode 3: Deep + Firecracker" },
                 { id: "RAPID_SECURITY_SCAN" as const, label: "Mode 1: Rapid (Partial)" },
+                { id: "AUTHORIZED_DAST" as const, label: "Mode 4: Authorized DAST" },
               ].map((m) => (
                 <button
                   key={m.id}

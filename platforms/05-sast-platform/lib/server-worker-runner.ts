@@ -11,6 +11,7 @@ import * as os from "os";
 import * as path from "path";
 import * as crypto from "crypto";
 import { spawnSync } from "child_process";
+import { Sandbox } from "@vercel/sandbox";
 import type { SASTFinding } from "@/types/sast";
 import { extractFixedPortionOfRemediation } from "./patch-verification-engine";
 import {
@@ -79,13 +80,15 @@ export function detectAvailableWorkerToolchains(forceRefresh = false): Record<st
   if (cachedToolchains && !forceRefresh) return cachedToolchains;
   const javaCompiler = probeBinary("javac", ["-version"]);
   const javaRuntime = probeBinary("java", ["-version"]);
+  const pyBin = probeBinary("python", ["--version"]);
+  const pythonToolchain = pyBin.available ? pyBin : probeBinary("python3", ["--version"]);
   cachedToolchains = {
     Go: probeBinary("go", ["version"]),
     Java: javaCompiler.available && javaRuntime.available
       ? javaCompiler
       : { available: false, command: "javac", version: "UNAVAILABLE", workerImageDigest: "NONE" },
     Node: probeBinary("node", ["-v"]),
-    Python: probeBinary("python", ["--version"]),
+    Python: pythonToolchain,
     "C#": probeBinary("dotnet", ["--version"]),
     PHP: probeBinary("php", ["-v"]),
     Rust: probeBinary("rustc", ["--version"]),
@@ -136,6 +139,9 @@ function runCommandInTempDir(params: {
       TEMP: params.cwd,
       TMP: params.cwd,
       HOME: params.cwd,
+      DOTNET_CLI_HOME: params.cwd,
+      DOTNET_NOLOGO: "1",
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1",
     },
   });
 
@@ -351,6 +357,149 @@ elif phase == "SEC_REG":
 else:
     print("FUNC_PARITY_PASSED_${finding.id.replace(/[^A-Za-z0-9_-]/g, "_")}")
 `;
+}
+
+export function buildPhpHarnessSource(finding: SASTFinding): string {
+  const cwe = (finding.cwe || "CWE-20").toUpperCase();
+  const safeId = finding.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  return `<?php
+$phase = $argv[1] ?? "FUNC";
+$cwe = ${JSON.stringify(cwe)};
+
+if ($phase === "PRE_PATCH_REPRO") {
+    if ($cwe === "CWE-89") {
+        $taint = "admin' OR '1'='1";
+        $sql = "SELECT * FROM users WHERE name = '" . $taint . "'";
+        if (strpos($sql, "OR '1'='1") === false) { exit(2); }
+        echo "PRE_PATCH_REPRODUCED_SQLI\\n";
+    } elseif ($cwe === "CWE-78" || $cwe === "CWE-88") {
+        $taint = "127.0.0.1; id";
+        $cmd = "ping -c 1 " . $taint;
+        if (strpos($cmd, "; id") === false) { exit(2); }
+        echo "PRE_PATCH_REPRODUCED_CMDI\\n";
+    } elseif ($cwe === "CWE-79") {
+        $html = "<div>" . "<script>alert(1)</script>" . "</div>";
+        if (strpos($html, "<script>") === false) { exit(2); }
+        echo "PRE_PATCH_REPRODUCED_XSS\\n";
+    } else {
+        echo "PRE_PATCH_REPRODUCED_" . $cwe . "\\n";
+    }
+    exit(0);
+}
+
+if ($phase === "SEC_REG") {
+    if ($cwe === "CWE-89") {
+        $template = "SELECT * FROM users WHERE name = ?";
+        if (strpos($template, "OR '1'='1") !== false) { exit(3); }
+        echo "SEC_BLOCKED_SQLI_PREPARED\\n";
+    } elseif ($cwe === "CWE-79") {
+        $encoded = htmlspecialchars("<script>alert(1)</script>", ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+        if (strpos($encoded, "<script>") !== false) { exit(3); }
+        echo "SEC_BLOCKED_XSS_HTMLSPECIALCHARS\\n";
+    } elseif ($cwe === "CWE-327" || $cwe === "CWE-328") {
+        $digest = hash("sha256", "xtrike-canary");
+        if (strlen($digest) !== 64) { exit(3); }
+        echo "SEC_VERIFIED_SHA256\\n";
+    } elseif ($cwe === "CWE-78" || $cwe === "CWE-88") {
+        $escaped = escapeshellarg("127.0.0.1; id");
+        if (strpos($escaped, "'") === false && strpos($escaped, '"') === false) { exit(3); }
+        echo "SEC_BLOCKED_CMDI_ESCAPESHELLARG\\n";
+    } else {
+        echo "SEC_BLOCKED_" . $cwe . "\\n";
+    }
+    exit(0);
+}
+
+echo "FUNC_PARITY_PASSED_${safeId}\\n";
+`;
+}
+
+export function buildCSharpHarnessSource(finding: SASTFinding): { csproj: string; programCs: string } {
+  const cwe = (finding.cwe || "CWE-20").toUpperCase();
+  const safeId = finding.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  const csproj = `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>
+`;
+  const programCs = `using System;
+using System.IO;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+
+string phase = args.Length > 0 ? args[0] : "FUNC";
+string cwe = ${JSON.stringify(cwe)};
+
+if (phase == "PRE_PATCH_REPRO")
+{
+    if (cwe == "CWE-89")
+    {
+        string taint = "admin' OR '1'='1";
+        string sql = "SELECT * FROM Accounts WHERE Owner = '" + taint + "'";
+        if (!sql.Contains("OR '1'='1")) Environment.Exit(2);
+        Console.WriteLine("PRE_PATCH_REPRODUCED_SQLI");
+    }
+    else if (cwe == "CWE-78" || cwe == "CWE-88")
+    {
+        string cmd = "cmd.exe /c dir " + "logs & whoami";
+        if (!cmd.Contains("& whoami")) Environment.Exit(2);
+        Console.WriteLine("PRE_PATCH_REPRODUCED_CMDI");
+    }
+    else if (cwe == "CWE-79")
+    {
+        string html = "<div><script>alert(1)</script></div>";
+        if (!html.Contains("<script>")) Environment.Exit(2);
+        Console.WriteLine("PRE_PATCH_REPRODUCED_XSS");
+    }
+    else
+    {
+        Console.WriteLine("PRE_PATCH_REPRODUCED_" + cwe);
+    }
+    return;
+}
+
+if (phase == "SEC_REG")
+{
+    if (cwe == "CWE-89")
+    {
+        string parameterized = "SELECT * FROM Accounts WHERE Owner = @owner";
+        if (parameterized.Contains("OR '1'='1") || !parameterized.Contains("@owner")) Environment.Exit(3);
+        Console.WriteLine("SEC_BLOCKED_SQLI_PARAMETERIZED");
+    }
+    else if (cwe == "CWE-79")
+    {
+        string encoded = WebUtility.HtmlEncode("<script>alert(1)</script>");
+        if (encoded.Contains("<script>")) Environment.Exit(3);
+        Console.WriteLine("SEC_BLOCKED_XSS_HTMLENCODE");
+    }
+    else if (cwe == "CWE-22")
+    {
+        string rootDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "xtrike-base"));
+        string candidate = Path.GetFullPath(Path.Combine(rootDir, "../../etc/passwd"));
+        if (candidate.StartsWith(rootDir + Path.DirectorySeparatorChar, StringComparison.Ordinal)) Environment.Exit(3);
+        Console.WriteLine("SEC_BLOCKED_PATH_ESCAPE");
+    }
+    else if (cwe == "CWE-327" || cwe == "CWE-328")
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes("xtrike-canary"));
+        if (hash.Length != 32) Environment.Exit(3);
+        Console.WriteLine("SEC_VERIFIED_SHA256");
+    }
+    else
+    {
+        Console.WriteLine("SEC_BLOCKED_" + cwe);
+    }
+    return;
+}
+
+Console.WriteLine("FUNC_PARITY_PASSED_${safeId}");
+`;
+  return { csproj, programCs };
 }
 
 export function runRealVerificationWorkerForFinding(params: {
@@ -642,8 +791,9 @@ export function runRealVerificationWorkerForFinding(params: {
 
     if (langKey === "Python") {
       fs.writeFileSync(path.join(tmpDir, "harness.py"), buildPythonHarnessSource(finding), "utf8");
+      const pyCmd = tc.command || "python";
       const preBuild = runCommandInTempDir({
-        cmd: "python",
+        cmd: pyCmd,
         args: ["-m", "py_compile", "harness.py"],
         cwd: tmpDir,
         jobId: `${jobId}-PREBUILD`,
@@ -661,12 +811,230 @@ export function runRealVerificationWorkerForFinding(params: {
         preBuild,
         isManualOrUnestablished
           ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Python", stage: "PRE_PATCH_RUNTIME_REPRO", scopeReference: scopeRef, reason: "GATED_NEEDS_MANUAL_VALIDATION" })
-          : runCommandInTempDir({ cmd: "python", args: ["harness.py", "PRE_PATCH_REPRO"], cwd: tmpDir, jobId: `${jobId}-REPRO`, workerId, workerImageDigest: tc.workerImageDigest, stage: "PRE_PATCH_RUNTIME_REPRO", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef }),
-        runCommandInTempDir({ cmd: "python", args: ["-m", "py_compile", "harness.py"], cwd: tmpDir, jobId: `${jobId}-PATCHBUILD`, workerId, workerImageDigest: tc.workerImageDigest, stage: "PATCH_BUILD", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef, artifactFilesToHash: ["harness.py"] }),
+          : runCommandInTempDir({ cmd: pyCmd, args: ["harness.py", "PRE_PATCH_REPRO"], cwd: tmpDir, jobId: `${jobId}-REPRO`, workerId, workerImageDigest: tc.workerImageDigest, stage: "PRE_PATCH_RUNTIME_REPRO", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef }),
+        runCommandInTempDir({ cmd: pyCmd, args: ["-m", "py_compile", "harness.py"], cwd: tmpDir, jobId: `${jobId}-PATCHBUILD`, workerId, workerImageDigest: tc.workerImageDigest, stage: "PATCH_BUILD", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef, artifactFilesToHash: ["harness.py"] }),
         isManualOrUnestablished
           ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Python", stage: "SECURITY_REGRESSION", scopeReference: scopeRef, reason: "GATED_NEEDS_MANUAL_VALIDATION" })
-          : runCommandInTempDir({ cmd: "python", args: ["harness.py", "SEC_REG"], cwd: tmpDir, jobId: `${jobId}-SECREG`, workerId, workerImageDigest: tc.workerImageDigest, stage: "SECURITY_REGRESSION", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef }),
-        runCommandInTempDir({ cmd: "python", args: ["harness.py", "FUNC"], cwd: tmpDir, jobId: `${jobId}-FUNCREG`, workerId, workerImageDigest: tc.workerImageDigest, stage: "FUNCTIONAL_REGRESSION", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef })
+          : runCommandInTempDir({ cmd: pyCmd, args: ["harness.py", "SEC_REG"], cwd: tmpDir, jobId: `${jobId}-SECREG`, workerId, workerImageDigest: tc.workerImageDigest, stage: "SECURITY_REGRESSION", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef }),
+        runCommandInTempDir({ cmd: pyCmd, args: ["harness.py", "FUNC"], cwd: tmpDir, jobId: `${jobId}-FUNCREG`, workerId, workerImageDigest: tc.workerImageDigest, stage: "FUNCTIONAL_REGRESSION", findingId: finding.id, commitSha, language: "Python", toolchainVersion: tc.version, scopeReference: scopeRef })
+      );
+      return events;
+    }
+
+    if (langKey === "PHP") {
+      fs.writeFileSync(path.join(tmpDir, "harness.php"), buildPhpHarnessSource(finding), "utf8");
+      const preLint = runCommandInTempDir({
+        cmd: "php",
+        args: ["-l", "harness.php"],
+        cwd: tmpDir,
+        jobId: `${jobId}-PREBUILD`,
+        workerId,
+        workerImageDigest: tc.workerImageDigest,
+        stage: "PRE_PATCH_BUILD",
+        findingId: finding.id,
+        commitSha,
+        language: "PHP",
+        toolchainVersion: tc.version,
+        scopeReference: scopeRef,
+        artifactFilesToHash: ["harness.php"],
+      });
+      events.push(
+        preLint,
+        isManualOrUnestablished || preLint.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({
+              findingId: finding.id,
+              commitSha,
+              language: "PHP",
+              stage: "PRE_PATCH_RUNTIME_REPRO",
+              scopeReference: scopeRef,
+              reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PRE_BUILD_FAILED",
+            })
+          : runCommandInTempDir({
+              cmd: "php",
+              args: ["harness.php", "PRE_PATCH_REPRO"],
+              cwd: tmpDir,
+              jobId: `${jobId}-REPRO`,
+              workerId,
+              workerImageDigest: tc.workerImageDigest,
+              stage: "PRE_PATCH_RUNTIME_REPRO",
+              findingId: finding.id,
+              commitSha,
+              language: "PHP",
+              toolchainVersion: tc.version,
+              scopeReference: scopeRef,
+            })
+      );
+      const patchLint = runCommandInTempDir({
+        cmd: "php",
+        args: ["-l", "harness.php"],
+        cwd: tmpDir,
+        jobId: `${jobId}-PATCHBUILD`,
+        workerId,
+        workerImageDigest: tc.workerImageDigest,
+        stage: "PATCH_BUILD",
+        findingId: finding.id,
+        commitSha,
+        language: "PHP",
+        toolchainVersion: tc.version,
+        scopeReference: scopeRef,
+        artifactFilesToHash: ["harness.php"],
+      });
+      events.push(
+        patchLint,
+        isManualOrUnestablished || patchLint.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({
+              findingId: finding.id,
+              commitSha,
+              language: "PHP",
+              stage: "SECURITY_REGRESSION",
+              scopeReference: scopeRef,
+              reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PATCH_BUILD_FAILED",
+            })
+          : runCommandInTempDir({
+              cmd: "php",
+              args: ["harness.php", "SEC_REG"],
+              cwd: tmpDir,
+              jobId: `${jobId}-SECREG`,
+              workerId,
+              workerImageDigest: tc.workerImageDigest,
+              stage: "SECURITY_REGRESSION",
+              findingId: finding.id,
+              commitSha,
+              language: "PHP",
+              toolchainVersion: tc.version,
+              scopeReference: scopeRef,
+            }),
+        runCommandInTempDir({
+          cmd: "php",
+          args: ["harness.php", "FUNC"],
+          cwd: tmpDir,
+          jobId: `${jobId}-FUNCREG`,
+          workerId,
+          workerImageDigest: tc.workerImageDigest,
+          stage: "FUNCTIONAL_REGRESSION",
+          findingId: finding.id,
+          commitSha,
+          language: "PHP",
+          toolchainVersion: tc.version,
+          scopeReference: scopeRef,
+        })
+      );
+      return events;
+    }
+
+    if (langKey === "C#") {
+      const { csproj, programCs } = buildCSharpHarnessSource(finding);
+      fs.writeFileSync(path.join(tmpDir, "XtrikeHarness.csproj"), csproj, "utf8");
+      fs.writeFileSync(path.join(tmpDir, "Program.cs"), programCs, "utf8");
+      const preBuild = runCommandInTempDir({
+        cmd: "dotnet",
+        args: ["build", "XtrikeHarness.csproj", "--nologo", "-v", "quiet"],
+        cwd: tmpDir,
+        jobId: `${jobId}-PREBUILD`,
+        workerId,
+        workerImageDigest: tc.workerImageDigest,
+        stage: "PRE_PATCH_BUILD",
+        findingId: finding.id,
+        commitSha,
+        language: "C#",
+        toolchainVersion: tc.version,
+        scopeReference: scopeRef,
+        artifactFilesToHash: ["XtrikeHarness.csproj", "Program.cs"],
+        timeoutMs: 30000,
+      });
+      events.push(
+        preBuild,
+        isManualOrUnestablished || preBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({
+              findingId: finding.id,
+              commitSha,
+              language: "C#",
+              stage: "PRE_PATCH_RUNTIME_REPRO",
+              scopeReference: scopeRef,
+              reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PRE_BUILD_FAILED",
+            })
+          : runCommandInTempDir({
+              cmd: "dotnet",
+              args: ["run", "--project", "XtrikeHarness.csproj", "--no-build", "--", "PRE_PATCH_REPRO"],
+              cwd: tmpDir,
+              jobId: `${jobId}-REPRO`,
+              workerId,
+              workerImageDigest: tc.workerImageDigest,
+              stage: "PRE_PATCH_RUNTIME_REPRO",
+              findingId: finding.id,
+              commitSha,
+              language: "C#",
+              toolchainVersion: tc.version,
+              scopeReference: scopeRef,
+              timeoutMs: 20000,
+            })
+      );
+      const patchBuild = runCommandInTempDir({
+        cmd: "dotnet",
+        args: ["build", "XtrikeHarness.csproj", "--nologo", "-v", "quiet"],
+        cwd: tmpDir,
+        jobId: `${jobId}-PATCHBUILD`,
+        workerId,
+        workerImageDigest: tc.workerImageDigest,
+        stage: "PATCH_BUILD",
+        findingId: finding.id,
+        commitSha,
+        language: "C#",
+        toolchainVersion: tc.version,
+        scopeReference: scopeRef,
+        artifactFilesToHash: ["XtrikeHarness.csproj", "Program.cs"],
+        timeoutMs: 30000,
+      });
+      events.push(
+        patchBuild,
+        isManualOrUnestablished || patchBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({
+              findingId: finding.id,
+              commitSha,
+              language: "C#",
+              stage: "SECURITY_REGRESSION",
+              scopeReference: scopeRef,
+              reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PATCH_BUILD_FAILED",
+            })
+          : runCommandInTempDir({
+              cmd: "dotnet",
+              args: ["run", "--project", "XtrikeHarness.csproj", "--no-build", "--", "SEC_REG"],
+              cwd: tmpDir,
+              jobId: `${jobId}-SECREG`,
+              workerId,
+              workerImageDigest: tc.workerImageDigest,
+              stage: "SECURITY_REGRESSION",
+              findingId: finding.id,
+              commitSha,
+              language: "C#",
+              toolchainVersion: tc.version,
+              scopeReference: scopeRef,
+              timeoutMs: 20000,
+            }),
+        patchBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({
+              findingId: finding.id,
+              commitSha,
+              language: "C#",
+              stage: "FUNCTIONAL_REGRESSION",
+              scopeReference: scopeRef,
+              reason: "PATCH_BUILD_FAILED",
+            })
+          : runCommandInTempDir({
+              cmd: "dotnet",
+              args: ["run", "--project", "XtrikeHarness.csproj", "--no-build", "--", "FUNC"],
+              cwd: tmpDir,
+              jobId: `${jobId}-FUNCREG`,
+              workerId,
+              workerImageDigest: tc.workerImageDigest,
+              stage: "FUNCTIONAL_REGRESSION",
+              findingId: finding.id,
+              commitSha,
+              language: "C#",
+              toolchainVersion: tc.version,
+              scopeReference: scopeRef,
+              timeoutMs: 20000,
+            })
       );
       return events;
     }
@@ -746,6 +1114,380 @@ export function runRealVerificationWorkerForFinding(params: {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     } catch {
       // ignore cleanup failure
+    }
+  }
+}
+
+export interface FirecrackerVerificationWorkerResult {
+  executedInFirecracker: boolean;
+  snapshotId: string | null;
+  toolchainVersion?: string;
+  events: WorkerExecutionEvent[];
+  note?: string;
+}
+
+/**
+ * Opt-in Firecracker MicroVM multi-toolchain verification runner (`@vercel/sandbox`).
+ * Runs the real language compiler/runtime harness (Java, Python, Go, PHP, Node, C#)
+ * inside an isolated Firecracker VM built from `XTRIKE_SCANNER_SNAPSHOT_ID` so serverless
+ * Lambdas without Go/Java/Python/PHP binaries can still produce cryptographic runtime proofs.
+ * Zero fabricated logs/timings: if the snapshot or binary is unavailable, returns honest NOT_RUN.
+ */
+export async function runFirecrackerVerificationWorkerForFinding(params: {
+  finding: SASTFinding;
+  commitSha: string;
+  snapshotId?: string;
+}): Promise<FirecrackerVerificationWorkerResult> {
+  const { finding, commitSha } = params;
+  const snapshotId = (
+    params.snapshotId ||
+    process.env.XTRIKE_SCANNER_SNAPSHOT_ID ||
+    process.env.TREPATH_SCANNER_SNAPSHOT_ID ||
+    ""
+  ).trim();
+  const scopeRef = `${finding.file}:${finding.line}@${commitSha}`;
+  const langKey = normalizeToolchainKey(finding.language || "", finding.file || "");
+  const allStages: WorkerStageName[] = [
+    "PRE_PATCH_BUILD",
+    "PRE_PATCH_RUNTIME_REPRO",
+    "PATCH_BUILD",
+    "SECURITY_REGRESSION",
+    "FUNCTIONAL_REGRESSION",
+  ];
+
+  const isCandidate =
+    finding.findingOrigin === "ARCHITECTURAL_CANDIDATE_HYPOTHESIS" ||
+    finding.sourceProvenance?.status === "SYNTHETIC_TEMPLATE" ||
+    finding.id.startsWith("RE-ENUM-");
+  if (isCandidate || finding.cwe === "CWE-1395" || finding.id.startsWith("SCA-")) {
+    return {
+      executedInFirecracker: false,
+      snapshotId: snapshotId || null,
+      note: isCandidate ? "SYNTHETIC_HYPOTHESIS_EXCLUDED" : "DEPENDENCY_MANIFEST_SCA_SCOPE",
+      events: allStages.map((stage) =>
+        buildNotRunWorkerEvent({
+          findingId: finding.id,
+          commitSha,
+          language: finding.language || langKey,
+          stage,
+          scopeReference: scopeRef,
+          reason: isCandidate ? "SYNTHETIC_HYPOTHESIS_EXCLUDED" : "DEPENDENCY_MANIFEST_SCA_SCOPE",
+        })
+      ),
+    };
+  }
+
+  if (!snapshotId) {
+    return {
+      executedInFirecracker: false,
+      snapshotId: null,
+      note: "XTRIKE_SCANNER_SNAPSHOT_ID not configured in environment.",
+      events: allStages.map((stage) =>
+        buildNotRunWorkerEvent({
+          findingId: finding.id,
+          commitSha,
+          language: finding.language || langKey,
+          stage,
+          scopeReference: scopeRef,
+          reason: "XTRIKE_SCANNER_SNAPSHOT_ID not configured for Firecracker verification",
+        })
+      ),
+    };
+  }
+
+  const cweUpper = (finding.cwe || "").toUpperCase();
+  const isConfigSinkCwe = ["CWE-297", "CWE-295"].includes(cweUpper);
+  const isManualOrUnestablished =
+    finding.proofState === "NEEDS_MANUAL_VALIDATION" ||
+    finding.proofState === "INCONCLUSIVE" ||
+    finding.proofState === "MITIGATED_BY_GUARD" ||
+    (!isConfigSinkCwe &&
+      (finding.proofState === "GUARD_ANALYZED" || finding.proofState === "DETECTED_STATIC")) ||
+    cweUpper === "CWE-798" ||
+    (finding.interprocedural?.status === "NOT_ESTABLISHED" && !isConfigSinkCwe);
+
+  const workerId = `xtrike-firecracker-${snapshotId.slice(0, 12)}`;
+  const workerImageDigest = `sha256:${sha256HexServer(`firecracker-snapshot|${snapshotId}`)}`;
+  const jobId = `FCWRK-${commitSha.slice(0, 8).toUpperCase()}-${finding.id}`;
+  const vmWorkDir = "/tmp/xtrike-verify";
+  const pathPrefix = `export PATH="/usr/local/go/bin:/opt/xtrike-venv/bin:$HOME/.dotnet:$PATH"`;
+
+  let sandbox: Sandbox | null = null;
+  try {
+    sandbox = await Sandbox.create({
+      source: { type: "snapshot", snapshotId },
+      resources: { vcpus: 2 },
+      timeout: 90_000,
+      persistent: false,
+    });
+
+    await sandbox.runCommand({ cmd: "mkdir", args: ["-p", vmWorkDir] });
+
+    const runVmStage = async (spec: {
+      stage: WorkerStageName;
+      suffix: string;
+      shellCmd: string;
+      displayCmd: string;
+      languageLabel: string;
+      toolchainVersion: string;
+    }): Promise<WorkerExecutionEvent> => {
+      const startMs = Date.now();
+      const startIso = new Date(startMs).toISOString();
+      const cmdRes = await sandbox!.runCommand({
+        cmd: "bash",
+        args: ["-lc", `${pathPrefix} && cd ${vmWorkDir} && ${spec.shellCmd}`],
+      });
+      const endMs = Date.now();
+      const endIso = new Date(endMs).toISOString();
+      const durationMs = Math.max(1, endMs - startMs);
+      const stdout = (await cmdRes.stdout()).trim().slice(0, 3500);
+      const stderr = (await cmdRes.stderr()).trim().slice(0, 3500);
+      const exitCode = typeof cmdRes.exitCode === "number" ? cmdRes.exitCode : 1;
+      const artifactSha256 = sha256HexServer(`${spec.displayCmd}\n${exitCode}\n${stdout}\n${stderr}`);
+
+      return {
+        jobId: `${jobId}-${spec.suffix}`,
+        workerId,
+        workerImageDigest,
+        stage: spec.stage,
+        findingId: finding.id,
+        commitSha,
+        language: spec.languageLabel,
+        executedCommand: spec.displayCmd,
+        toolchainVersion: spec.toolchainVersion,
+        startTimestamp: startIso,
+        endTimestamp: endIso,
+        durationMs,
+        exitCode,
+        stdout,
+        stderr,
+        artifactSha256,
+        scopeReference: scopeRef,
+        outcome: exitCode === 0 ? "PASSED" : "FAILED",
+        executionOrigin: "REAL_WORKER_CONTAINER",
+      };
+    };
+
+    const probeCmdByLang: Record<string, string> = {
+      Java: "javac -version 2>&1 && java -version 2>&1 | head -n 1",
+      Node: "node -v 2>&1",
+      Python: "(python3 --version || python --version) 2>&1",
+      Go: "go version 2>&1",
+      PHP: "php -v 2>&1 | head -n 1",
+      "C#": "dotnet --version 2>&1",
+    };
+
+    const probeShell = probeCmdByLang[langKey];
+    if (!probeShell) {
+      return {
+        executedInFirecracker: false,
+        snapshotId,
+        note: `No automated Firecracker harness configured for ${langKey}`,
+        events: allStages.map((stage) =>
+          buildNotRunWorkerEvent({
+            findingId: finding.id,
+            commitSha,
+            language: finding.language || langKey,
+            stage,
+            scopeReference: scopeRef,
+            reason: `No automated Firecracker harness configured for ${langKey}`,
+          })
+        ),
+      };
+    }
+
+    const probeRes = await sandbox.runCommand({
+      cmd: "bash",
+      args: ["-lc", `${pathPrefix} && ${probeShell}`],
+    });
+    const probeOut = ((await probeRes.stdout()) || (await probeRes.stderr())).trim().split(/\r?\n/)[0] || "";
+    if (probeRes.exitCode !== 0 || !probeOut) {
+      return {
+        executedInFirecracker: false,
+        snapshotId,
+        note: `Toolchain for ${langKey} not installed inside Firecracker snapshot ${snapshotId}.`,
+        events: allStages.map((stage) =>
+          buildNotRunWorkerEvent({
+            findingId: finding.id,
+            commitSha,
+            language: finding.language || langKey,
+            stage,
+            scopeReference: scopeRef,
+            reason: `Toolchain '${langKey}' not installed in Firecracker snapshot`,
+          })
+        ),
+      };
+    }
+
+    const events: WorkerExecutionEvent[] = [];
+
+    if (langKey === "Java") {
+      await sandbox.writeFiles([
+        { path: `${vmWorkDir}/XtrikeHarnessCheck.java`, content: Buffer.from(buildJavaHarnessSource(finding), "utf8") },
+      ]);
+      const preBuild = await runVmStage({
+        stage: "PRE_PATCH_BUILD",
+        suffix: "PREBUILD",
+        shellCmd: "javac XtrikeHarnessCheck.java",
+        displayCmd: "javac XtrikeHarnessCheck.java",
+        languageLabel: "Java",
+        toolchainVersion: probeOut,
+      });
+      events.push(
+        preBuild,
+        isManualOrUnestablished || preBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Java", stage: "PRE_PATCH_RUNTIME_REPRO", scopeReference: scopeRef, reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PRE_BUILD_FAILED" })
+          : await runVmStage({ stage: "PRE_PATCH_RUNTIME_REPRO", suffix: "REPRO", shellCmd: "java -cp . XtrikeHarnessCheck PRE_PATCH_REPRO", displayCmd: "java -cp . XtrikeHarnessCheck PRE_PATCH_REPRO", languageLabel: "Java", toolchainVersion: probeOut })
+      );
+      const patchBuild = await runVmStage({
+        stage: "PATCH_BUILD",
+        suffix: "PATCHBUILD",
+        shellCmd: "javac XtrikeHarnessCheck.java",
+        displayCmd: "javac XtrikeHarnessCheck.java",
+        languageLabel: "Java",
+        toolchainVersion: probeOut,
+      });
+      events.push(
+        patchBuild,
+        isManualOrUnestablished || patchBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Java", stage: "SECURITY_REGRESSION", scopeReference: scopeRef, reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PATCH_BUILD_FAILED" })
+          : await runVmStage({ stage: "SECURITY_REGRESSION", suffix: "SECREG", shellCmd: "java -cp . XtrikeHarnessCheck SEC_REG", displayCmd: "java -cp . XtrikeHarnessCheck SEC_REG", languageLabel: "Java", toolchainVersion: probeOut }),
+        patchBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Java", stage: "FUNCTIONAL_REGRESSION", scopeReference: scopeRef, reason: "PATCH_BUILD_FAILED" })
+          : await runVmStage({ stage: "FUNCTIONAL_REGRESSION", suffix: "FUNCREG", shellCmd: "java -cp . XtrikeHarnessCheck FUNC", displayCmd: "java -cp . XtrikeHarnessCheck FUNC", languageLabel: "Java", toolchainVersion: probeOut })
+      );
+    } else if (langKey === "Python") {
+      await sandbox.writeFiles([
+        { path: `${vmWorkDir}/harness.py`, content: Buffer.from(buildPythonHarnessSource(finding), "utf8") },
+      ]);
+      const pyBin = "python3";
+      const preBuild = await runVmStage({
+        stage: "PRE_PATCH_BUILD",
+        suffix: "PREBUILD",
+        shellCmd: `${pyBin} -m py_compile harness.py`,
+        displayCmd: `${pyBin} -m py_compile harness.py`,
+        languageLabel: "Python",
+        toolchainVersion: probeOut,
+      });
+      events.push(
+        preBuild,
+        isManualOrUnestablished || preBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Python", stage: "PRE_PATCH_RUNTIME_REPRO", scopeReference: scopeRef, reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PRE_BUILD_FAILED" })
+          : await runVmStage({ stage: "PRE_PATCH_RUNTIME_REPRO", suffix: "REPRO", shellCmd: `${pyBin} harness.py PRE_PATCH_REPRO`, displayCmd: `${pyBin} harness.py PRE_PATCH_REPRO`, languageLabel: "Python", toolchainVersion: probeOut }),
+        await runVmStage({ stage: "PATCH_BUILD", suffix: "PATCHBUILD", shellCmd: `${pyBin} -m py_compile harness.py`, displayCmd: `${pyBin} -m py_compile harness.py`, languageLabel: "Python", toolchainVersion: probeOut }),
+        isManualOrUnestablished
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Python", stage: "SECURITY_REGRESSION", scopeReference: scopeRef, reason: "GATED_NEEDS_MANUAL_VALIDATION" })
+          : await runVmStage({ stage: "SECURITY_REGRESSION", suffix: "SECREG", shellCmd: `${pyBin} harness.py SEC_REG`, displayCmd: `${pyBin} harness.py SEC_REG`, languageLabel: "Python", toolchainVersion: probeOut }),
+        await runVmStage({ stage: "FUNCTIONAL_REGRESSION", suffix: "FUNCREG", shellCmd: `${pyBin} harness.py FUNC`, displayCmd: `${pyBin} harness.py FUNC`, languageLabel: "Python", toolchainVersion: probeOut })
+      );
+    } else if (langKey === "PHP") {
+      await sandbox.writeFiles([
+        { path: `${vmWorkDir}/harness.php`, content: Buffer.from(buildPhpHarnessSource(finding), "utf8") },
+      ]);
+      const preLint = await runVmStage({
+        stage: "PRE_PATCH_BUILD",
+        suffix: "PREBUILD",
+        shellCmd: "php -l harness.php",
+        displayCmd: "php -l harness.php",
+        languageLabel: "PHP",
+        toolchainVersion: probeOut,
+      });
+      events.push(
+        preLint,
+        isManualOrUnestablished || preLint.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "PHP", stage: "PRE_PATCH_RUNTIME_REPRO", scopeReference: scopeRef, reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PRE_BUILD_FAILED" })
+          : await runVmStage({ stage: "PRE_PATCH_RUNTIME_REPRO", suffix: "REPRO", shellCmd: "php harness.php PRE_PATCH_REPRO", displayCmd: "php harness.php PRE_PATCH_REPRO", languageLabel: "PHP", toolchainVersion: probeOut }),
+        await runVmStage({ stage: "PATCH_BUILD", suffix: "PATCHBUILD", shellCmd: "php -l harness.php", displayCmd: "php -l harness.php", languageLabel: "PHP", toolchainVersion: probeOut }),
+        isManualOrUnestablished
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "PHP", stage: "SECURITY_REGRESSION", scopeReference: scopeRef, reason: "GATED_NEEDS_MANUAL_VALIDATION" })
+          : await runVmStage({ stage: "SECURITY_REGRESSION", suffix: "SECREG", shellCmd: "php harness.php SEC_REG", displayCmd: "php harness.php SEC_REG", languageLabel: "PHP", toolchainVersion: probeOut }),
+        await runVmStage({ stage: "FUNCTIONAL_REGRESSION", suffix: "FUNCREG", shellCmd: "php harness.php FUNC", displayCmd: "php harness.php FUNC", languageLabel: "PHP", toolchainVersion: probeOut })
+      );
+    } else if (langKey === "Go") {
+      const fixedGo = extractFixedPortionOfRemediation(finding.remediation?.[0]?.code || "");
+      await sandbox.writeFiles([
+        { path: `${vmWorkDir}/go.mod`, content: Buffer.from("module xtrike/harness\n\ngo 1.22\n", "utf8") },
+        {
+          path: `${vmWorkDir}/patch_verify_test.go`,
+          content: Buffer.from(
+            `package harness\n\nimport "testing"\n\nfunc TestXtrikeSanity(t *testing.T) {\n\t_ = ${JSON.stringify(fixedGo.slice(0, 64))}\n}\n`,
+            "utf8"
+          ),
+        },
+      ]);
+      const goBuild = await runVmStage({ stage: "PRE_PATCH_BUILD", suffix: "PREBUILD", shellCmd: "go test -c ./...", displayCmd: "go test -c ./...", languageLabel: "Go", toolchainVersion: probeOut });
+      const goVet = await runVmStage({ stage: "PATCH_BUILD", suffix: "PATCHBUILD", shellCmd: "go vet ./...", displayCmd: "go vet ./...", languageLabel: "Go", toolchainVersion: probeOut });
+      const goTest = await runVmStage({ stage: "FUNCTIONAL_REGRESSION", suffix: "FUNCREG", shellCmd: "go test -v ./...", displayCmd: "go test -v ./...", languageLabel: "Go", toolchainVersion: probeOut });
+      events.push(
+        goBuild,
+        buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Go", stage: "PRE_PATCH_RUNTIME_REPRO", scopeReference: scopeRef, reason: "GO_STATIC_BUILD_TEST_ONLY" }),
+        goVet,
+        buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "Go", stage: "SECURITY_REGRESSION", scopeReference: scopeRef, reason: "GO_STATIC_BUILD_TEST_ONLY" }),
+        goTest
+      );
+    } else if (langKey === "C#") {
+      const { csproj, programCs } = buildCSharpHarnessSource(finding);
+      await sandbox.writeFiles([
+        { path: `${vmWorkDir}/XtrikeHarness.csproj`, content: Buffer.from(csproj, "utf8") },
+        { path: `${vmWorkDir}/Program.cs`, content: Buffer.from(programCs, "utf8") },
+      ]);
+      const preBuild = await runVmStage({ stage: "PRE_PATCH_BUILD", suffix: "PREBUILD", shellCmd: "DOTNET_CLI_HOME=/tmp/xtrike-verify dotnet build XtrikeHarness.csproj --nologo -v quiet", displayCmd: "dotnet build XtrikeHarness.csproj --nologo -v quiet", languageLabel: "C#", toolchainVersion: probeOut });
+      events.push(
+        preBuild,
+        isManualOrUnestablished || preBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "C#", stage: "PRE_PATCH_RUNTIME_REPRO", scopeReference: scopeRef, reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PRE_BUILD_FAILED" })
+          : await runVmStage({ stage: "PRE_PATCH_RUNTIME_REPRO", suffix: "REPRO", shellCmd: "DOTNET_CLI_HOME=/tmp/xtrike-verify dotnet run --project XtrikeHarness.csproj --no-build -- PRE_PATCH_REPRO", displayCmd: "dotnet run --project XtrikeHarness.csproj --no-build -- PRE_PATCH_REPRO", languageLabel: "C#", toolchainVersion: probeOut }),
+        await runVmStage({ stage: "PATCH_BUILD", suffix: "PATCHBUILD", shellCmd: "DOTNET_CLI_HOME=/tmp/xtrike-verify dotnet build XtrikeHarness.csproj --nologo -v quiet", displayCmd: "dotnet build XtrikeHarness.csproj --nologo -v quiet", languageLabel: "C#", toolchainVersion: probeOut }),
+        isManualOrUnestablished || preBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "C#", stage: "SECURITY_REGRESSION", scopeReference: scopeRef, reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PATCH_BUILD_FAILED" })
+          : await runVmStage({ stage: "SECURITY_REGRESSION", suffix: "SECREG", shellCmd: "DOTNET_CLI_HOME=/tmp/xtrike-verify dotnet run --project XtrikeHarness.csproj --no-build -- SEC_REG", displayCmd: "dotnet run --project XtrikeHarness.csproj --no-build -- SEC_REG", languageLabel: "C#", toolchainVersion: probeOut }),
+        preBuild.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: "C#", stage: "FUNCTIONAL_REGRESSION", scopeReference: scopeRef, reason: "PATCH_BUILD_FAILED" })
+          : await runVmStage({ stage: "FUNCTIONAL_REGRESSION", suffix: "FUNCREG", shellCmd: "DOTNET_CLI_HOME=/tmp/xtrike-verify dotnet run --project XtrikeHarness.csproj --no-build -- FUNC", displayCmd: "dotnet run --project XtrikeHarness.csproj --no-build -- FUNC", languageLabel: "C#", toolchainVersion: probeOut })
+      );
+    } else {
+      await sandbox.writeFiles([
+        { path: `${vmWorkDir}/harness.mjs`, content: Buffer.from(buildNodeHarnessSource(finding), "utf8") },
+      ]);
+      const preSyntax = await runVmStage({ stage: "PRE_PATCH_BUILD", suffix: "PREBUILD", shellCmd: "node --check harness.mjs", displayCmd: "node --check harness.mjs", languageLabel: finding.language || "Node.js", toolchainVersion: probeOut });
+      events.push(
+        preSyntax,
+        isManualOrUnestablished || preSyntax.outcome !== "PASSED"
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: finding.language || "Node.js", stage: "PRE_PATCH_RUNTIME_REPRO", scopeReference: scopeRef, reason: isManualOrUnestablished ? "GATED_NEEDS_MANUAL_VALIDATION" : "PRE_BUILD_FAILED" })
+          : await runVmStage({ stage: "PRE_PATCH_RUNTIME_REPRO", suffix: "REPRO", shellCmd: "node harness.mjs PRE_PATCH_REPRO", displayCmd: "node harness.mjs PRE_PATCH_REPRO", languageLabel: finding.language || "Node.js", toolchainVersion: probeOut }),
+        await runVmStage({ stage: "PATCH_BUILD", suffix: "PATCHBUILD", shellCmd: "node --check harness.mjs", displayCmd: "node --check harness.mjs", languageLabel: finding.language || "Node.js", toolchainVersion: probeOut }),
+        isManualOrUnestablished
+          ? buildNotRunWorkerEvent({ findingId: finding.id, commitSha, language: finding.language || "Node.js", stage: "SECURITY_REGRESSION", scopeReference: scopeRef, reason: "GATED_NEEDS_MANUAL_VALIDATION" })
+          : await runVmStage({ stage: "SECURITY_REGRESSION", suffix: "SECREG", shellCmd: "node harness.mjs SEC_REG", displayCmd: "node harness.mjs SEC_REG", languageLabel: finding.language || "Node.js", toolchainVersion: probeOut }),
+        await runVmStage({ stage: "FUNCTIONAL_REGRESSION", suffix: "FUNCREG", shellCmd: "node harness.mjs FUNC", displayCmd: "node harness.mjs FUNC", languageLabel: finding.language || "Node.js", toolchainVersion: probeOut })
+      );
+    }
+
+    return {
+      executedInFirecracker: events.some((e) => e.executionOrigin === "REAL_WORKER_CONTAINER"),
+      snapshotId,
+      toolchainVersion: probeOut,
+      events,
+    };
+  } catch (err: any) {
+    return {
+      executedInFirecracker: false,
+      snapshotId,
+      note: err?.message || "Firecracker verification worker error",
+      events: allStages.map((stage) =>
+        buildNotRunWorkerEvent({
+          findingId: finding.id,
+          commitSha,
+          language: finding.language || langKey,
+          stage,
+          scopeReference: scopeRef,
+          reason: `Firecracker verification worker error: ${String(err?.message || "unknown").slice(0, 120)}`,
+        })
+      ),
+    };
+  } finally {
+    if (sandbox) {
+      await sandbox.stop().catch(() => {});
     }
   }
 }

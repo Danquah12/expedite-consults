@@ -1018,7 +1018,11 @@ export function verifyAssessmentV53(rawFindings: SASTFinding[]): VerificationRes
 export interface StrikeVerificationJobRequestV53 {
   assessment_id: string;
   finding_id: string;
-  target_environment: "ISOLATED_SANDBOX" | "AUTHORIZED_STAGING" | "PRODUCTION_UNAPPROVED";
+  target_environment:
+    | "ISOLATED_SANDBOX"
+    | "ISOLATED_FIRECRACKER_SANDBOX"
+    | "AUTHORIZED_STAGING"
+    | "PRODUCTION_UNAPPROVED";
   target_url_or_harness: string;
   authorization_token: string;
   payload_policy: "SAFE_CANARY" | "DESTRUCTIVE_PROHIBITED";
@@ -1027,6 +1031,7 @@ export interface StrikeVerificationJobRequestV53 {
   approved_by?: string;
   time_window_valid?: boolean;
   waf_interception_simulated?: boolean;
+  use_firecracker?: boolean;
 }
 
 export interface StrikeVerificationJobResponseV53 {
