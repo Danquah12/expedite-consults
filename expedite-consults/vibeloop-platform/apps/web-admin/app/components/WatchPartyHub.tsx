@@ -10,6 +10,7 @@ import {
   computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
   evaluateMidRollCue,
+  isEnteringClosingAdWindow,
   loadSmartAdConfig,
   recordSmartAdEvent,
   resolveEffectiveEmbedDurationSec,
@@ -178,6 +179,8 @@ export function WatchPartyHub({
   const partyEmbedWatchSecRef = useRef<number>(0);
   const partyEmbedRealDurRef = useRef<number>(0);
   const partyEmbedPausedRef = useRef<boolean>(false);
+  const partyClosingAdPlayedIdRef = useRef<string>('');
+  const partyPendingNextVideoIdRef = useRef<string | null>(null);
   const partyGlobalAdStepRef = useRef<number>(0);
   const partyAutoMutedRef = useRef<boolean>(false);
   const seenBurstIdsRef = useRef<Set<string>>(new Set());
@@ -429,13 +432,6 @@ export function WatchPartyHub({
       .slice(0, 32);
   }, [basePickerPool, pickerSearch]);
 
-  const handleEndedAutoAdvance = () => {
-    if (!activeVideo || roomThemedVideos.length < 2) return;
-    const idx = roomThemedVideos.findIndex((v) => v.id === activeVideo.id);
-    const next = roomThemedVideos[(idx + 1) % roomThemedVideos.length];
-    if (next) broadcastVideoChange(roomCode, next.id);
-  };
-
   const ytId = extractYtId(activeVideo?.videoUrl);
   const lp = activeVideo?.linkedProduct;
 
@@ -542,6 +538,14 @@ export function WatchPartyHub({
     setPartyAdRemainingMs(15000);
     setPartyMainPaused(false);
 
+    if (partyPendingNextVideoIdRef.current) {
+      const nextId = partyPendingNextVideoIdRef.current;
+      partyPendingNextVideoIdRef.current = null;
+      partyPreRollPlayedIdRef.current = nextId;
+      broadcastVideoChange(roomCode, nextId);
+      return;
+    }
+
     const mainEl = videoRef.current;
     if (mainEl) {
       mainEl.muted = partyAdMuted;
@@ -630,6 +634,41 @@ export function WatchPartyHub({
     [activeVideo, partyCommercialPool, smartAdCfg, sendPartyYtCommand]
   );
 
+  const handleEndedAutoAdvance = useCallback(() => {
+    const pool = roomThemedVideos.length >= 2 ? roomThemedVideos : playableVideos;
+    if (!activeVideo || pool.length < 2) return;
+    const idx = pool.findIndex((v) => v.id === activeVideo.id);
+    const next = pool[(idx + 1) % pool.length];
+    if (!next) return;
+    if (
+      isActiveMovieOrShow &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      partyCommercialPool.length > 0 &&
+      partyClosingAdPlayedIdRef.current !== activeVideo.id
+    ) {
+      partyClosingAdPlayedIdRef.current = activeVideo.id;
+      partyPendingNextVideoIdRef.current = next.id;
+      triggerPartyAdBreak('midroll');
+      return;
+    }
+    broadcastVideoChange(roomCode, next.id);
+  }, [
+    activeVideo,
+    roomThemedVideos,
+    playableVideos,
+    isActiveMovieOrShow,
+    smartAdCfg.subscriptionPlan,
+    partyCommercialPool.length,
+    triggerPartyAdBreak,
+    broadcastVideoChange,
+    roomCode,
+  ]);
+
+  const handleEndedAutoAdvanceRef = useRef(handleEndedAutoAdvance);
+  useEffect(() => {
+    handleEndedAutoAdvanceRef.current = handleEndedAutoAdvance;
+  }, [handleEndedAutoAdvance]);
+
   // Reset ad schedule and run Pre-Roll (0:00) whenever active Watch Party video changes
   useEffect(() => {
     setPartyAdBreakActive(false);
@@ -638,6 +677,8 @@ export function WatchPartyHub({
     partyAdPodQueueRef.current = [];
     partyAdPodIndexRef.current = 0;
     partyCompletedCuesRef.current = new Set();
+    partyClosingAdPlayedIdRef.current = '';
+    partyPendingNextVideoIdRef.current = null;
     partyLastPlaybackSecRef.current = 0;
     partyLastBreakEndedAtMsRef.current = 0;
     partyResumeTimeRef.current = 0;
@@ -690,6 +731,9 @@ export function WatchPartyHub({
           } else if (info.playerState === 2 || info.playerState === 0) {
             partyEmbedPausedRef.current = true;
           }
+          if (info.playerState === 0) {
+            handleEndedAutoAdvanceRef.current();
+          }
         }
         if (typeof info.currentTime === 'number' && !partyAdBreakActiveRef.current) {
           partyEmbedWatchSecRef.current = info.currentTime;
@@ -709,6 +753,23 @@ export function WatchPartyHub({
       partyEmbedWatchSecRef.current += 0.5;
       const curSec = partyEmbedWatchSecRef.current;
       partyLastPlaybackSecRef.current = curSec;
+      if (
+        partyEmbedRealDurRef.current > 10 &&
+        partyClosingAdPlayedIdRef.current !== activeVideo.id &&
+        isEnteringClosingAdWindow(curSec, partyEmbedRealDurRef.current)
+      ) {
+        partyClosingAdPlayedIdRef.current = activeVideo.id;
+        triggerPartyAdBreak('midroll');
+        return;
+      }
+      if (
+        partyEmbedRealDurRef.current > 10 &&
+        curSec >= partyEmbedRealDurRef.current - 0.25
+      ) {
+        partyEmbedPausedRef.current = true;
+        handleEndedAutoAdvanceRef.current();
+        return;
+      }
       const durSec = resolveEffectiveEmbedDurationSec(
         partyEmbedRealDurRef.current,
         Number(activeVideo?.duration || 0),
@@ -1169,6 +1230,16 @@ export function WatchPartyHub({
                       const prevSec = partyLastPlaybackSecRef.current;
                       const curSec = el.currentTime || 0;
                       partyLastPlaybackSecRef.current = curSec;
+                      if (
+                        Number.isFinite(el.duration) &&
+                        el.duration > 10 &&
+                        partyClosingAdPlayedIdRef.current !== activeVideo.id &&
+                        isEnteringClosingAdWindow(curSec, el.duration)
+                      ) {
+                        partyClosingAdPlayedIdRef.current = activeVideo.id;
+                        triggerPartyAdBreak('midroll');
+                        return;
+                      }
                       const durSec =
                         Number.isFinite(el.duration) && el.duration > 30
                           ? el.duration

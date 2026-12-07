@@ -518,6 +518,23 @@ export function resolveEffectiveEmbedDurationSec(
 }
 
 /**
+ * Returns true when a video (Native MP4 or verified-duration YouTube) enters its "about to end"
+ * closing-sponsor window (~8s before the end on multi-minute videos, ~3.5s on shorter clips).
+ */
+export function isEnteringClosingAdWindow(
+  currentTimeSec: number,
+  verifiedDurationSec: number
+): boolean {
+  if (!Number.isFinite(verifiedDurationSec) || verifiedDurationSec < 10) return false;
+  if (!Number.isFinite(currentTimeSec) || currentTimeSec < Math.min(4, verifiedDurationSec * 0.35)) {
+    return false;
+  }
+  const remaining = verifiedDurationSec - currentTimeSec;
+  const leadSec = Math.min(8, Math.max(3.5, verifiedDurationSec * 0.08));
+  return remaining > 0.35 && remaining <= leadSec;
+}
+
+/**
  * Subscribes to BOTH YouTube's official `YT.Player` IFrame API AND raw `postMessage` telemetry
  * (`infoDelivery`, `initialDelivery`, and numeric `onStateChange`) so VibeLoop receives exact
  * real YouTube duration, currentTime, and play/pause state across all browsers.

@@ -13,6 +13,7 @@ import {
   DEFAULT_SMART_AD_CONFIG,
   detectNaturalSceneTransitionDetailed,
   evaluateMidRollCue,
+  isEnteringClosingAdWindow,
   loadSmartAdConfig,
   pushRecentAdHistory,
   recordSmartAdBreakDiagnostic,
@@ -196,6 +197,8 @@ export function VibeLoopTubeHub({
   const [tubeAdMuted, setTubeAdMuted] = useState<boolean>(false);
   const [tubeCornerStep, setTubeCornerStep] = useState<number>(0);
   const [tubePendingNextVideoId, setTubePendingNextVideoId] = useState<string | null>(null);
+  const tubePendingNextVideoIdRef = useRef<string | null>(null);
+  const tubeClosingAdPlayedIdRef = useRef<string>('');
   const tubeAdStateRef = useRef<AdBreakState>('IDLE');
   const tubeAdBreakActiveRef = useRef<boolean>(false);
   const tubeAdPhaseRef = useRef<'video' | 'outro_tag'>('video');
@@ -744,11 +747,13 @@ export function VibeLoopTubeHub({
     const resumeStartMs = performance.now();
     tubePendingResumeAtMsRef.current = resumeStartMs;
 
-    if (tubePendingNextVideoId) {
-      const nextId = tubePendingNextVideoId;
+    const pendingNext = tubePendingNextVideoIdRef.current || tubePendingNextVideoId;
+    if (pendingNext) {
+      tubePendingNextVideoIdRef.current = null;
       setTubePendingNextVideoId(null);
+      tubePreRollPlayedIdRef.current = pendingNext;
       finalizeActiveDiagnostic('RESUME', 0);
-      setSelectedVideoId(nextId);
+      setSelectedVideoId(pendingNext);
       return;
     }
 
@@ -1060,6 +1065,7 @@ export function VibeLoopTubeHub({
         totalAdSec: pod.reduce((acc, p) => acc + Math.max(8, Math.round(Number(p.duration || 12))), 0) + 5,
       };
 
+      tubePendingNextVideoIdRef.current = nextVideoIdAfterAd;
       setTubePendingNextVideoId(nextVideoIdAfterAd);
       setTubeCornerStep((s) => s + 1);
       setTubeCountdownSec(null);
@@ -1111,13 +1117,44 @@ export function VibeLoopTubeHub({
     ]
   );
 
-  // Mid-roll advertisements only — NO advertisement is inserted after the movie ends!
-  // (When the next movie starts, Pre-Roll handles the before-movie slot cleanly.)
+  // When a VL Tube video ends: if the closing VibeLoop advert hasn't played yet, show it first and then auto-advance;
+  // otherwise immediately advance to the next video in upNextQueue!
   const handleVideoEnded = useCallback(() => {
-    if (autoplayNext && upNextQueue.length > 0) {
-      setSelectedVideoId(upNextQueue[0].id);
+    const nextId = upNextQueue[0]?.id || null;
+    if (
+      activeVideo?.id &&
+      isActiveMovieOrShow &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      tubeCommercialPool.length > 0 &&
+      tubeClosingAdPlayedIdRef.current !== activeVideo.id
+    ) {
+      tubeClosingAdPlayedIdRef.current = activeVideo.id;
+      void executeTubeAdBreak(
+        'midroll',
+        Math.max(1, Math.round(Number(activeVideo.duration || 30))),
+        autoplayNext ? nextId : null,
+        0
+      );
+      return;
     }
-  }, [autoplayNext, upNextQueue]);
+    if (autoplayNext && nextId) {
+      setSelectedVideoId(nextId);
+    }
+  }, [
+    autoplayNext,
+    upNextQueue,
+    activeVideo?.id,
+    activeVideo?.duration,
+    isActiveMovieOrShow,
+    smartAdCfg.subscriptionPlan,
+    tubeCommercialPool.length,
+    executeTubeAdBreak,
+  ]);
+
+  const handleVideoEndedRef = useRef(handleVideoEnded);
+  useEffect(() => {
+    handleVideoEndedRef.current = handleVideoEnded;
+  }, [handleVideoEnded]);
 
   // Reset watch-time counters & preload state cleanly when switching to a new video
   useEffect(() => {
@@ -1126,6 +1163,9 @@ export function VibeLoopTubeHub({
     tubePreloadedPodRef.current = null;
     tubeActiveBreakDiagRef.current = null;
     tubeCompletedCuesRef.current = new Set();
+    tubeClosingAdPlayedIdRef.current = '';
+    tubePendingNextVideoIdRef.current = null;
+    setTubePendingNextVideoId(null);
     tubeSceneCorsUnsupportedRef.current = false;
     tubeSceneWaitStartMsRef.current = 0;
     tubeLastPlaybackSecRef.current = 0;
@@ -1148,7 +1188,7 @@ export function VibeLoopTubeHub({
     setTubeAdPhase('video');
   }, [activeVideo?.id]);
 
-  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 15m -> 7m, every 10m, about-to-end ad, and auto-advance work cleanly!
   useEffect(() => {
     if (!activeVideo?.id || !activeYtId || hubMode !== 'watch') return;
     return attachYouTubeTelemetryListener(
@@ -1162,6 +1202,9 @@ export function VibeLoopTubeHub({
             tubeEmbedPausedRef.current = false;
           } else if (info.playerState === 2 || info.playerState === 0) {
             tubeEmbedPausedRef.current = true;
+          }
+          if (info.playerState === 0) {
+            handleVideoEndedRef.current();
           }
         }
         if (typeof info.currentTime === 'number' && !tubeAdBreakActiveRef.current) {
@@ -1313,6 +1356,24 @@ export function VibeLoopTubeHub({
         if (isEmbed) {
           if (tubeMainPaused || tubeEmbedPausedRef.current) return;
           tubeEmbedWatchSecRef.current += 0.5;
+          // About-to-end VibeLoop Advert on YouTube (~3.5s–8s before verified YouTube end, then resumes & auto-advances on end!)
+          if (
+            tubeEmbedRealDurRef.current > 10 &&
+            tubeClosingAdPlayedIdRef.current !== activeVideo.id &&
+            isEnteringClosingAdWindow(tubeEmbedWatchSecRef.current, tubeEmbedRealDurRef.current)
+          ) {
+            tubeClosingAdPlayedIdRef.current = activeVideo.id;
+            void executeTubeAdBreak('midroll', Math.max(1, Math.round(tubeEmbedWatchSecRef.current)), null, 0);
+            return;
+          }
+          if (
+            tubeEmbedRealDurRef.current > 10 &&
+            tubeEmbedWatchSecRef.current >= tubeEmbedRealDurRef.current - 0.25
+          ) {
+            tubeEmbedPausedRef.current = true;
+            handleVideoEndedRef.current();
+            return;
+          }
           const embedDur = resolveEffectiveEmbedDurationSec(
             tubeEmbedRealDurRef.current,
             Number(activeVideo.duration || 0),
@@ -1321,10 +1382,20 @@ export function VibeLoopTubeHub({
           evaluatePlaybackAdSchedule(tubeEmbedWatchSecRef.current, embedDur, true);
           return;
         }
-      const vEl = tubeMainVideoRef.current;
-      if (!vEl || vEl.paused || vEl.readyState < 2) return;
-      evaluatePlaybackAdSchedule(vEl.currentTime, vEl.duration, false);
-    }, 500);
+        const vEl = tubeMainVideoRef.current;
+        if (!vEl || vEl.paused || vEl.readyState < 2) return;
+        if (
+          Number.isFinite(vEl.duration) &&
+          vEl.duration > 10 &&
+          tubeClosingAdPlayedIdRef.current !== activeVideo.id &&
+          isEnteringClosingAdWindow(vEl.currentTime, vEl.duration)
+        ) {
+          tubeClosingAdPlayedIdRef.current = activeVideo.id;
+          void executeTubeAdBreak('midroll', Math.max(1, Math.round(vEl.currentTime)), null, 0);
+          return;
+        }
+        evaluatePlaybackAdSchedule(vEl.currentTime, vEl.duration, false);
+      }, 500);
     return () => window.clearInterval(watchTimer);
   }, [
     activeVideo,
@@ -2159,7 +2230,20 @@ export function VibeLoopTubeHub({
                             }
                             return;
                           }
-                          evaluatePlaybackAdSchedule(e.currentTarget.currentTime, e.currentTarget.duration, false);
+                          const el = e.currentTarget;
+                          if (
+                            isActiveMovieOrShow &&
+                            smartAdCfg.subscriptionPlan !== 'premium' &&
+                            Number.isFinite(el.duration) &&
+                            el.duration > 10 &&
+                            tubeClosingAdPlayedIdRef.current !== activeVideo.id &&
+                            isEnteringClosingAdWindow(el.currentTime, el.duration)
+                          ) {
+                            tubeClosingAdPlayedIdRef.current = activeVideo.id;
+                            void executeTubeAdBreak('midroll', Math.max(1, Math.round(el.currentTime)), null, 0);
+                            return;
+                          }
+                          evaluatePlaybackAdSchedule(el.currentTime, el.duration, false);
                         }}
                         onEnded={handleVideoEnded}
                         style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}

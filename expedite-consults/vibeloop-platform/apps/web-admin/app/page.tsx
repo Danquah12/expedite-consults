@@ -57,6 +57,7 @@ import {
   DEFAULT_SMART_AD_CONFIG,
   detectNaturalSceneTransition,
   evaluateMidRollCue,
+  isEnteringClosingAdWindow,
   loadSmartAdConfig,
   recordSmartAdEvent,
   resolveEffectiveEmbedDurationSec,
@@ -294,6 +295,8 @@ export default function VibeLoopWebFeedPage() {
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const ytLiveWatchSecRef = useRef<number>(0);
   const ytLiveRealDurRef = useRef<number>(0);
+  const tvClosingAdPlayedIdRef = useRef<string>('');
+  const tvPendingNextIndexRef = useRef<number | null>(null);
   const sendYtCommand = useCallback(
     (func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute', args: any[] = [], exitFs = false) => {
       sendYouTubePlayerCommand(ytIframeRef.current, func, args, exitFs);
@@ -1040,6 +1043,17 @@ export default function VibeLoopWebFeedPage() {
     setTvAdBreakActive(false);
     setTvAdRemainingMs(15000);
     tvLastBreakEndedAtMsRef.current = Date.now();
+    if (tvPendingNextIndexRef.current !== null) {
+      const nextIdx = tvPendingNextIndexRef.current;
+      tvPendingNextIndexRef.current = null;
+      const nextClip = videos[nextIdx];
+      if (nextClip?.id) {
+        tvPreRollPlayedIdRef.current = nextClip.id;
+      }
+      setActiveIndex(nextIdx);
+      setIsPlaying(true);
+      return;
+    }
     const el = feedVideoRef.current;
     const bg = ambientVideoRef.current;
     const vo = feedVoiceoverRef.current;
@@ -1080,7 +1094,7 @@ export default function VibeLoopWebFeedPage() {
         sendYtCommand('playVideo');
       }, 850);
     }
-  }, [isPlaying, isMuted, current?.originalVolume, current?.voiceoverUrl, sendYtCommand, tvAdBreakKind, tvAdTotalMs, smartAdCfg]);
+  }, [videos, isPlaying, isMuted, current?.originalVolume, current?.voiceoverUrl, sendYtCommand, tvAdBreakKind, tvAdTotalMs, smartAdCfg]);
 
   const beginTvAdOutroTag = useCallback(() => {
     // If the ad pod has more commercials remaining (up to maxAdsPerBreak <= 3, within 90s max break), play the next full commercial in the pod first!
@@ -1104,7 +1118,7 @@ export default function VibeLoopWebFeedPage() {
   }, [tvAdBreakKind, smartAdCfg]);
 
   const triggerSmartAdBreak = useCallback(
-    (kind: 'preroll' | 'midroll') => {
+    (kind: 'preroll' | 'midroll', customLabel?: string) => {
       if (!current || pipCommercialPool.length === 0 || vlView !== 'for_you') return;
       if (smartAdCfg.subscriptionPlan === 'premium') return;
       const step = tvAdGlobalStepRef.current++;
@@ -1145,11 +1159,12 @@ export default function VibeLoopWebFeedPage() {
       setTvAdBreakKind(kind);
       setTvAdCurrentCommercial(firstAd);
       setTvAdSlotLabel(
-        kind === 'preroll'
-          ? 'Pre-Roll Sponsor'
-          : pod.length > 1
-            ? `Ad 1 of ${pod.length}`
-            : 'Mid-Roll Sponsor'
+        customLabel ||
+          (kind === 'preroll'
+            ? 'Pre-Roll Sponsor'
+            : pod.length > 1
+              ? `Ad 1 of ${pod.length}`
+              : 'Mid-Roll Sponsor')
       );
       setTvAdPhase('video');
       setTvAdTotalMs(firstMs + 4800);
@@ -1158,6 +1173,41 @@ export default function VibeLoopWebFeedPage() {
     },
     [current, pipCommercialPool, vlView, activeIndex, smartAdCfg, sendYtCommand]
   );
+
+  const handleHomeVideoEnded = useCallback(() => {
+    const nextIdx = videos.length > 1 ? (activeIndex + 1) % videos.length : activeIndex;
+    if (
+      current?.id &&
+      isCurrentMovieOrShow &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      pipCommercialPool.length > 0 &&
+      tvClosingAdPlayedIdRef.current !== current.id
+    ) {
+      tvClosingAdPlayedIdRef.current = current.id;
+      if (videos.length > 1) {
+        tvPendingNextIndexRef.current = nextIdx;
+      }
+      triggerSmartAdBreak('midroll', 'Closing Sponsor');
+      return;
+    }
+    if (videos.length > 1) {
+      setActiveIndex(nextIdx);
+      setIsPlaying(true);
+    }
+  }, [
+    videos.length,
+    activeIndex,
+    current?.id,
+    isCurrentMovieOrShow,
+    smartAdCfg.subscriptionPlan,
+    pipCommercialPool.length,
+    triggerSmartAdBreak,
+  ]);
+
+  const handleHomeVideoEndedRef = useRef(handleHomeVideoEnded);
+  useEffect(() => {
+    handleHomeVideoEndedRef.current = handleHomeVideoEnded;
+  }, [handleHomeVideoEnded]);
 
   // Reset mid-roll state cleanly whenever the user switches to a different movie/clip + trigger Pre-Roll before movie starts!
   useEffect(() => {
@@ -1175,6 +1225,8 @@ export default function VibeLoopWebFeedPage() {
     setTvAdRemainingMs(15000);
     setClipRealDurationSec(0);
     tvAdFiredSlotsRef.current.clear();
+    tvClosingAdPlayedIdRef.current = '';
+    tvPendingNextIndexRef.current = null;
     tvAdWatchSecRef.current = 0;
     tvLastPlaybackSecRef.current = 0;
     tvLastBreakEndedAtMsRef.current = 0;
@@ -1200,6 +1252,9 @@ export default function VibeLoopWebFeedPage() {
             ytLivePausedRef.current = false;
           } else if (info.playerState === 2 || info.playerState === 0) {
             ytLivePausedRef.current = true;
+          }
+          if (info.playerState === 0) {
+            handleHomeVideoEndedRef.current();
           }
         }
         if (typeof info.currentTime === 'number' && !tvAdBreakActive) {
@@ -1286,6 +1341,22 @@ export default function VibeLoopWebFeedPage() {
         if (ytLivePausedRef.current) return;
         ytLiveWatchSecRef.current += 0.5;
         currentPosSec = ytLiveWatchSecRef.current;
+        if (
+          isCurrentMovieOrShow &&
+          smartAdCfg.subscriptionPlan !== 'premium' &&
+          ytLiveRealDurRef.current > 10 &&
+          tvClosingAdPlayedIdRef.current !== current.id &&
+          isEnteringClosingAdWindow(currentPosSec, ytLiveRealDurRef.current)
+        ) {
+          tvClosingAdPlayedIdRef.current = current.id;
+          triggerSmartAdBreak('midroll', 'Closing Sponsor');
+          return;
+        }
+        if (ytLiveRealDurRef.current > 10 && currentPosSec >= ytLiveRealDurRef.current - 0.25) {
+          ytLivePausedRef.current = true;
+          handleHomeVideoEndedRef.current();
+          return;
+        }
         totalDur = resolveEffectiveEmbedDurationSec(
           ytLiveRealDurRef.current,
           Number(current.duration || 0),
@@ -1297,11 +1368,24 @@ export default function VibeLoopWebFeedPage() {
         const vEl = feedVideoRef.current;
         if (!vEl || vEl.paused || vEl.readyState < 2) return;
         currentPosSec = vEl.currentTime;
+        const realNativeDur =
+          Number.isFinite(vEl.duration) && vEl.duration > 0.5 ? vEl.duration : 0;
+        if (
+          isCurrentMovieOrShow &&
+          smartAdCfg.subscriptionPlan !== 'premium' &&
+          realNativeDur > 10 &&
+          tvClosingAdPlayedIdRef.current !== current.id &&
+          isEnteringClosingAdWindow(currentPosSec, realNativeDur)
+        ) {
+          tvClosingAdPlayedIdRef.current = current.id;
+          triggerSmartAdBreak('midroll', 'Closing Sponsor');
+          return;
+        }
         totalDur = Math.max(
           15,
           Number(
-            Number.isFinite(vEl.duration) && vEl.duration > 0.5
-              ? vEl.duration
+            realNativeDur > 0.5
+              ? realNativeDur
               : clipRealDurationSec > 0.5
                 ? clipRealDurationSec
                 : current.duration || 600
@@ -7284,7 +7368,7 @@ export default function VibeLoopWebFeedPage() {
                         ref={ytIframeRef}
                         src={buildYouTubeEmbedUrl(extractYouTubeId(current.videoUrl) || '', {
                           autoplay: true,
-                          loop: true,
+                          loop: false,
                           controls: true,
                         })}
                         title={current.caption || 'VibeLoop YouTube Broadcast'}
@@ -7339,8 +7423,8 @@ export default function VibeLoopWebFeedPage() {
                   onSeeked={markVideoReady}
                   onPause={clearBufferingIndicator}
                   onEnded={() => {
-                    if (autoAdvanceNext && videos.length > 1) {
-                      setActiveIndex((p) => (p + 1) % videos.length);
+                    if (autoAdvanceNext) {
+                      handleHomeVideoEnded();
                     }
                   }}
                   onLoadedMetadata={(e) => {
@@ -7423,7 +7507,7 @@ export default function VibeLoopWebFeedPage() {
                     if (tStart > 0 && el.currentTime < tStart) el.currentTime = tStart;
                     if (hasExplicitTrim && tEnd > tStart && el.currentTime >= tEnd) {
                       if (autoAdvanceNext && videos.length > 1) {
-                        setActiveIndex((p) => (p + 1) % videos.length);
+                        handleHomeVideoEnded();
                         return;
                       }
                       el.currentTime = tStart;
