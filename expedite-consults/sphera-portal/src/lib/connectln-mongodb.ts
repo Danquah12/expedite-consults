@@ -104,6 +104,9 @@ export async function getConnectLnMongoDb(): Promise<Db | null> {
       db
         .collection("connectln_calendar_events")
         .createIndex({ ownerKey: 1, startMs: 1 }, { background: true }),
+      db
+        .collection("connectln_kv_items")
+        .createIndex({ mapName: 1, expiresAtMs: 1 }, { background: true }),
     ]).catch(() => {
       g.__connectlnMongoIndexesReady = false
     })

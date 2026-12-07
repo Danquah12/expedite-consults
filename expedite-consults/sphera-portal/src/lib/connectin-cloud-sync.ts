@@ -6,6 +6,17 @@ import { firebaseKvGetItem, firebaseKvListItems, firebaseKvSetItem } from "./con
 const SYNC_MAP_NAME = "connectin_users_map_v1"
 const SYNC_DOC_NAME = "connectin_cloud_db_v1"
 const SYNC_ACTIVITY_MAP_NAME = "connectin_activity_logs_map_v1"
+const CLOUD_USERS_CACHE_TTL_MS = 45_000
+
+const globalForCloudUsers = globalThis as unknown as {
+  __connectlnCloudUsersCache?: CloudUserPayload[]
+  __connectlnCloudUsersLastPullMs?: number
+  __connectlnCloudUsersInFlight?: Promise<CloudUserPayload[]> | null
+}
+
+export function invalidateCloudUsersCache(): void {
+  globalForCloudUsers.__connectlnCloudUsersLastPullMs = 0
+}
 
 export function formatActivityTimestampDisplay(iso?: string, fallback?: string): string {
   if (fallback && typeof fallback === "string" && fallback.trim() && !fallback.includes("undefined")) {
@@ -289,6 +300,9 @@ export async function upsertCloudUser(payload: CloudUserPayload): Promise<boolea
     skills: (payload.skills || []).slice(0, 15)
   }
 
+  // Invalidate short TTL cache so subsequent pulls immediately include the updated user record
+  invalidateCloudUsersCache()
+
   // Always write directly to primary MongoDB Atlas KV (unbounded collection, no 50-item Sync page cap)
   const kvPromise = firebaseKvSetItem(SYNC_MAP_NAME, key, compactData).catch(() => false)
 
@@ -353,154 +367,196 @@ export async function upsertCloudUser(payload: CloudUserPayload): Promise<boolea
  * Twilio Sync Map (`connectin_users_map_v1`), and verified calling directory members (`connectln_whatsapp_directory_v1`),
  * and merges them into `connectinDb` so every member worldwide appears in Search & Network.
  */
-export async function pullCloudUsersIntoDb(): Promise<CloudUserPayload[]> {
-  const byIdentityKey = new Map<string, CloudUserPayload>()
-  const kvKeysExisting = new Set<string>()
-  const backfillCandidates: Array<{ key: string; data: CloudUserPayload }> = []
+export async function pullCloudUsersIntoDb(options?: { force?: boolean; includeTwilio?: boolean }): Promise<CloudUserPayload[]> {
+  const now = Date.now()
+  const force = Boolean(options?.force)
 
-  const addRecord = (raw: any, recordKey?: string, isFromKv = false) => {
-    if (!raw || typeof raw !== "object") return
-    const cleanEmail = String(raw.email || "").toLowerCase().trim()
-    const cleanName = String(raw.name || "").trim()
-    if (!cleanEmail && !cleanName) return
-    const effectiveEmail =
-      cleanEmail ||
-      `${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@connectin.app`
-    const dedupKey = makeUserMapKey(effectiveEmail, cleanName, raw.id)
-    if (isFromKv) {
-      kvKeysExisting.add(dedupKey)
-      if (recordKey) kvKeysExisting.add(recordKey)
-    }
-
-    const existing = byIdentityKey.get(dedupKey)
-    if (!existing) {
-      const normalized: CloudUserPayload = {
-        ...raw,
-        email: effectiveEmail,
-        name: cleanName || effectiveEmail.split("@")[0],
-      }
-      byIdentityKey.set(dedupKey, normalized)
-      if (!isFromKv && !kvKeysExisting.has(dedupKey)) {
-        backfillCandidates.push({ key: dedupKey, data: normalized })
-      }
-    } else {
-      // Merge fresher timestamp / phone / avatar / headline without losing fields
-      const existingTs = Date.parse(String(existing.lastLoginAt || existing.updatedAt || "")) || 0
-      const incomingTs = Date.parse(String(raw.lastLoginAt || raw.updatedAt || "")) || 0
-      const newer = incomingTs >= existingTs ? raw : existing
-      const older = incomingTs >= existingTs ? existing : raw
-      byIdentityKey.set(dedupKey, {
-        ...older,
-        ...newer,
-        email: effectiveEmail,
-        name: (cleanName || existing.name).trim(),
-        phone: newer.phone || older.phone || "",
-        avatar: newer.avatar || older.avatar,
-        headline: newer.headline || older.headline,
-      })
-    }
+  // Fast-path in-memory TTL cache: prevents redundant 10-24s full-collection + Twilio Sync crawls on hot auth routes
+  if (
+    !force &&
+    globalForCloudUsers.__connectlnCloudUsersCache &&
+    globalForCloudUsers.__connectlnCloudUsersCache.length > 0 &&
+    globalForCloudUsers.__connectlnCloudUsersLastPullMs &&
+    now - globalForCloudUsers.__connectlnCloudUsersLastPullMs < CLOUD_USERS_CACHE_TTL_MS
+  ) {
+    return globalForCloudUsers.__connectlnCloudUsersCache
   }
 
-  const fetchTwilioAllPages = async (): Promise<void> => {
-    const auth = getTwilioAuthHeader()
-    if (!auth) return
-    let nextUrl: string | null =
-      `https://sync.twilio.com/v1/Services/default/Maps/${SYNC_MAP_NAME}/Items?PageSize=100`
-    let pageCount = 0
-    while (nextUrl && pageCount < 25) {
-      pageCount += 1
-      try {
-        const res = await fetch(nextUrl, {
-          method: "GET",
-          headers: { Authorization: auth },
-          cache: "no-store",
-          signal: AbortSignal.timeout(4000)
-        })
-        if (!res.ok) break
-        const json: any = await res.json()
-        const pageItems = Array.isArray(json?.items) ? json.items : []
-        for (const it of pageItems) {
-          if (it?.data) {
-            addRecord(it.data, it.key, false)
-          }
+  // Deduplicate concurrent pulls on the same serverless worker
+  if (!force && globalForCloudUsers.__connectlnCloudUsersInFlight) {
+    return globalForCloudUsers.__connectlnCloudUsersInFlight
+  }
+
+  const runPull = async (): Promise<CloudUserPayload[]> => {
+    const byIdentityKey = new Map<string, CloudUserPayload>()
+    const kvKeysExisting = new Set<string>()
+    const backfillCandidates: Array<{ key: string; data: CloudUserPayload }> = []
+
+    const addRecord = (raw: any, recordKey?: string, isFromKv = false) => {
+      if (!raw || typeof raw !== "object") return
+      const cleanEmail = String(raw.email || "").toLowerCase().trim()
+      const cleanName = String(raw.name || "").trim()
+      if (!cleanEmail && !cleanName) return
+      const effectiveEmail =
+        cleanEmail ||
+        `${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@connectin.app`
+      const dedupKey = makeUserMapKey(effectiveEmail, cleanName, raw.id)
+      if (isFromKv) {
+        kvKeysExisting.add(dedupKey)
+        if (recordKey) kvKeysExisting.add(recordKey)
+      }
+
+      const existing = byIdentityKey.get(dedupKey)
+      if (!existing) {
+        const normalized: CloudUserPayload = {
+          ...raw,
+          email: effectiveEmail,
+          name: cleanName || effectiveEmail.split("@")[0],
         }
-        nextUrl = typeof json?.meta?.next_page_url === "string" && json.meta.next_page_url
-          ? json.meta.next_page_url
-          : null
-      } catch (err) {
-        console.warn("[connectin-cloud-sync] pullCloudUsersIntoDb Twilio page notice:", err)
-        break
+        byIdentityKey.set(dedupKey, normalized)
+        if (!isFromKv && !kvKeysExisting.has(dedupKey)) {
+          backfillCandidates.push({ key: dedupKey, data: normalized })
+        }
+      } else {
+        // Merge fresher timestamp / phone / avatar / headline without losing fields
+        const existingTs = Date.parse(String(existing.lastLoginAt || existing.updatedAt || "")) || 0
+        const incomingTs = Date.parse(String(raw.lastLoginAt || raw.updatedAt || "")) || 0
+        const newer = incomingTs >= existingTs ? raw : existing
+        const older = incomingTs >= existingTs ? existing : raw
+        byIdentityKey.set(dedupKey, {
+          ...older,
+          ...newer,
+          email: effectiveEmail,
+          name: (cleanName || existing.name).trim(),
+          phone: newer.phone || older.phone || "",
+          avatar: newer.avatar || older.avatar,
+          headline: newer.headline || older.headline,
+        })
       }
     }
-  }
 
-  const [kvUserItems, kvDirItems] = await Promise.all([
-    firebaseKvListItems<CloudUserPayload>(SYNC_MAP_NAME, false).catch(() => []),
-    firebaseKvListItems<any>("connectln_whatsapp_directory_v1", false).catch(() => []),
-    fetchTwilioAllPages(),
-  ])
-
-  for (const item of kvUserItems) {
-    if (item?.data) {
-      addRecord(item.data, item.key, true)
-    }
-  }
-
-  // Merge verified members from the calling/2FA directory if missing from SYNC_MAP_NAME
-  for (const dirEntry of kvDirItems) {
-    const m = dirEntry?.data
-    if (!m || !m.name) continue
-    const cleanEmail = String(m.email || "").toLowerCase().trim()
-    const cleanName = String(m.name || "").trim()
-    if (!cleanName || cleanName.toLowerCase() === "connectin member") continue
-    const synthEmail =
-      cleanEmail ||
-      (m.phone
-        ? `${String(m.phone).replace(/[^\d]/g, "")}@connectin.phone`
-        : `${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@connectin.app`)
-    const dedupKey = makeUserMapKey(synthEmail, cleanName, m.userId)
-    const alreadyPresent = Array.from(byIdentityKey.values()).some(
-      (u) =>
-        (cleanEmail && u.email.toLowerCase().trim() === cleanEmail) ||
-        u.name.toLowerCase().trim() === cleanName.toLowerCase().trim()
-    )
-    if (!alreadyPresent && !byIdentityKey.has(dedupKey)) {
-      const synthesized: CloudUserPayload = {
-        id: m.userId || `USR-DIR-${dedupKey.slice(-6).toUpperCase()}`,
-        email: synthEmail,
-        phone: m.phone || "",
-        name: cleanName,
-        role: "personal",
-        status: "Active",
-        headline: m.headline || "Verified Professional · ConnectLn Member",
-        avatar:
-          m.avatar ||
-          `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(cleanName)}&backgroundColor=0a66c2`,
-        location: "Global Network",
-        authProvider: m.verifiedBy2FA ? "Verified 2FA Member" : "ConnectLn Directory",
-        lastLoginAt: m.updatedAtIso || new Date().toISOString(),
-        createdAt: m.updatedAtIso || new Date().toISOString(),
-        updatedAt: m.updatedAtIso || new Date().toISOString(),
+    const fetchTwilioQuickPages = async (maxPages: number): Promise<void> => {
+      const auth = getTwilioAuthHeader()
+      if (!auth) return
+      let nextUrl: string | null =
+        `https://sync.twilio.com/v1/Services/default/Maps/${SYNC_MAP_NAME}/Items?PageSize=100`
+      let pageCount = 0
+      while (nextUrl && pageCount < maxPages) {
+        pageCount += 1
+        try {
+          const res = await fetch(nextUrl, {
+            method: "GET",
+            headers: { Authorization: auth },
+            cache: "no-store",
+            signal: AbortSignal.timeout(1800)
+          })
+          if (!res.ok) break
+          const json: any = await res.json()
+          const pageItems = Array.isArray(json?.items) ? json.items : []
+          for (const it of pageItems) {
+            if (it?.data) {
+              addRecord(it.data, it.key, false)
+            }
+          }
+          nextUrl = typeof json?.meta?.next_page_url === "string" && json.meta.next_page_url
+            ? json.meta.next_page_url
+            : null
+        } catch (err) {
+          console.warn("[connectin-cloud-sync] pullCloudUsersIntoDb Twilio page notice:", err)
+          break
+        }
       }
-      byIdentityKey.set(dedupKey, synthesized)
     }
+
+    // Primary fast read from MongoDB Atlas KV (indexed by mapName) with a strict 2.2s safety cap
+    const [kvUserItems, kvDirItems] = await Promise.all([
+      Promise.race([
+        firebaseKvListItems<CloudUserPayload>(SYNC_MAP_NAME, false).catch(() => []),
+        new Promise<Array<{ key: string; data: CloudUserPayload; updatedAtMs: number }>>((r) => setTimeout(() => r([]), 2200)),
+      ]),
+      Promise.race([
+        firebaseKvListItems<any>("connectln_whatsapp_directory_v1", false).catch(() => []),
+        new Promise<Array<{ key: string; data: any; updatedAtMs: number }>>((r) => setTimeout(() => r([]), 2200)),
+      ]),
+    ])
+
+    for (const item of kvUserItems) {
+      if (item?.data) {
+        addRecord(item.data, item.key, true)
+      }
+    }
+
+    // Only crawl legacy Twilio Sync when MongoDB KV is empty or caller explicitly requests Twilio sync
+    if (options?.includeTwilio || kvUserItems.length === 0) {
+      await fetchTwilioQuickPages(options?.includeTwilio ? 6 : 2).catch(() => {})
+    }
+
+    // Merge verified members from the calling/2FA directory if missing from SYNC_MAP_NAME
+    for (const dirEntry of kvDirItems) {
+      const m = dirEntry?.data
+      if (!m || !m.name) continue
+      const cleanEmail = String(m.email || "").toLowerCase().trim()
+      const cleanName = String(m.name || "").trim()
+      if (!cleanName || cleanName.toLowerCase() === "connectin member") continue
+      const synthEmail =
+        cleanEmail ||
+        (m.phone
+          ? `${String(m.phone).replace(/[^\d]/g, "")}@connectin.phone`
+          : `${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@connectin.app`)
+      const dedupKey = makeUserMapKey(synthEmail, cleanName, m.userId)
+      const alreadyPresent = Array.from(byIdentityKey.values()).some(
+        (u) =>
+          (cleanEmail && u.email.toLowerCase().trim() === cleanEmail) ||
+          u.name.toLowerCase().trim() === cleanName.toLowerCase().trim()
+      )
+      if (!alreadyPresent && !byIdentityKey.has(dedupKey)) {
+        const synthesized: CloudUserPayload = {
+          id: m.userId || `USR-DIR-${dedupKey.slice(-6).toUpperCase()}`,
+          email: synthEmail,
+          phone: m.phone || "",
+          name: cleanName,
+          role: "personal",
+          status: "Active",
+          headline: m.headline || "Verified Professional · ConnectLn Member",
+          avatar:
+            m.avatar ||
+            `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(cleanName)}&backgroundColor=0a66c2`,
+          location: "Global Network",
+          authProvider: m.verifiedBy2FA ? "Verified 2FA Member" : "ConnectLn Directory",
+          lastLoginAt: m.updatedAtIso || new Date().toISOString(),
+          createdAt: m.updatedAtIso || new Date().toISOString(),
+          updatedAt: m.updatedAtIso || new Date().toISOString(),
+        }
+        byIdentityKey.set(dedupKey, synthesized)
+      }
+    }
+
+    // Background-backfill Twilio-only legacy users into MongoDB KV (bounded batch of 20 per call)
+    const pendingBackfill = backfillCandidates.filter((c) => !kvKeysExisting.has(c.key))
+    if (pendingBackfill.length > 0) {
+      void Promise.allSettled(
+        pendingBackfill
+          .slice(0, 20)
+          .map((c) => firebaseKvSetItem(SYNC_MAP_NAME, c.key, c.data))
+      )
+    }
+
+    const allItems = Array.from(byIdentityKey.values())
+    if (allItems.length > 0) {
+      connectinDb.mergeCloudUsers(allItems)
+      globalForCloudUsers.__connectlnCloudUsersCache = allItems
+      globalForCloudUsers.__connectlnCloudUsersLastPullMs = Date.now()
+    }
+    return allItems
   }
 
-  // Background-backfill Twilio-only legacy users into MongoDB KV (bounded batch of 20 per call)
-  const pendingBackfill = backfillCandidates.filter((c) => !kvKeysExisting.has(c.key))
-  if (pendingBackfill.length > 0) {
-    void Promise.allSettled(
-      pendingBackfill
-        .slice(0, 20)
-        .map((c) => firebaseKvSetItem(SYNC_MAP_NAME, c.key, c.data))
-    )
-  }
-
-  const allItems = Array.from(byIdentityKey.values())
-  if (allItems.length > 0) {
-    connectinDb.mergeCloudUsers(allItems)
-  }
-  return allItems
+  const inflight = runPull().finally(() => {
+    if (globalForCloudUsers.__connectlnCloudUsersInFlight === inflight) {
+      globalForCloudUsers.__connectlnCloudUsersInFlight = null
+    }
+  })
+  globalForCloudUsers.__connectlnCloudUsersInFlight = inflight
+  return inflight
 }
 
 export interface CloudTelemetryState {

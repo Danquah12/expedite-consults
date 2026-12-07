@@ -1248,12 +1248,35 @@ export default function ConnectLnPage() {
     // New users start with 0 connections, 0 sent invitations, and 0 received invitations until explicitly accepted
   }
 
-  // Authentication Lifecycle — optimistic-first, never redirects, shows modal only if truly needed
+  // Authentication Lifecycle — instant localStorage hydration + bounded fast /auth/me check + hard failsafe
   useEffect(() => {
     let isMounted = true
 
+    // Hard 4-second failsafe: guarantees the loading card can NEVER hang indefinitely under any browser or network state
+    const hydrationFailsafeTimer = window.setTimeout(() => {
+      if (!isMounted) return
+      try {
+        const storedFallback = getExplicitStoredUser()
+        if (storedFallback && localStorage.getItem("connectin_is_signed_out") !== "true") {
+          setUserData(storedFallback)
+          setIsAuthenticated(true)
+          setHasHydrated(true)
+          return
+        }
+      } catch {}
+      setIsAuthenticated((prev) => {
+        if (prev === true) return prev
+        setHasHydrated(true)
+        if (typeof window !== "undefined") {
+          window.location.replace("/connectin-login")
+        }
+        return false
+      })
+    }, 4000)
+
     const initializeAuth = async () => {
       if (typeof window === "undefined") return
+      try {
 
       const urlParams = new URLSearchParams(window.location.search)
       const tabParam = urlParams.get("tab")
@@ -1581,9 +1604,15 @@ export default function ConnectLnPage() {
       }
 
       if (hasVerified) {
-        // User has signed in before but localStorage profile is missing — hydrate real credentials from /api/connectin/auth/me before showing profile
+        // User has signed in before but localStorage profile is missing — hydrate real credentials from /api/connectin/auth/me with strict 2.2s timeout
         try {
-          const meRes = await fetch("/api/connectin/auth/me", { cache: "no-store" })
+          const verifiedCtrl = new AbortController()
+          const verifiedTid = window.setTimeout(() => verifiedCtrl.abort(), 2200)
+          const meRes = await fetch("/api/connectin/auth/me", {
+            cache: "no-store",
+            signal: verifiedCtrl.signal,
+          })
+          window.clearTimeout(verifiedTid)
           if (meRes.ok && isMounted) {
             const meData = await meRes.json()
             if (meData.authenticated && meData.profile) {
@@ -1664,11 +1693,14 @@ export default function ConnectLnPage() {
         return
       }
 
-      // Check server session cleanly before finalizing hydration so fresh visits don't flash content while redirecting
+      // Check server session cleanly with a fast 2.2s cap so fresh visits never stall on the loading screen
       try {
         const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), 3500)
-        const meRes = await fetch("/api/connectin/auth/me", { signal: controller.signal })
+        const timeoutId = setTimeout(() => controller.abort(), 2200)
+        const meRes = await fetch("/api/connectin/auth/me", {
+          cache: "no-store",
+          signal: controller.signal,
+        })
         clearTimeout(timeoutId)
         if (meRes.ok && isMounted) {
           const meData = await meRes.json()
@@ -1748,10 +1780,33 @@ export default function ConnectLnPage() {
           window.location.replace("/connectin-login")
         }
       }
+      } catch (fatalAuthErr) {
+        console.warn("[Auth] Hydration recovery triggered:", fatalAuthErr)
+        if (isMounted) {
+          const fallbackUser = getExplicitStoredUser()
+          if (fallbackUser && localStorage.getItem("connectin_is_signed_out") !== "true") {
+            setUserData(fallbackUser)
+            setIsAuthenticated(true)
+            setHasHydrated(true)
+          } else {
+            setUserData(NEUTRAL_UNAUTHENTICATED_USER)
+            setIsAuthenticated(false)
+            setHasHydrated(true)
+            if (typeof window !== "undefined") {
+              window.location.replace("/connectin-login")
+            }
+          }
+        }
+      } finally {
+        window.clearTimeout(hydrationFailsafeTimer)
+      }
     }
 
     initializeAuth()
-    return () => { isMounted = false }
+    return () => {
+      isMounted = false
+      window.clearTimeout(hydrationFailsafeTimer)
+    }
   }, [router])
 
   // Direct Deep-Link Handler for Shared Feed Posts (?postId=...) & Embedded Power Apps Post Bridge

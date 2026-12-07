@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 import { connectinDb } from "@/lib/connectin-db"
-import { pullCloudUsersIntoDb } from "@/lib/connectin-cloud-sync"
 import { auth } from "@/auth"
 import { isSuperAdminUser } from "@/lib/connectin-profile"
 
+export const dynamic = "force-dynamic"
+
 export async function GET(req: NextRequest) {
   try {
-    await pullCloudUsersIntoDb().catch(() => {})
-    // 1. Check custom connectin_session token cookie or Authorization Bearer header
+    // 1. Fast-path: check custom cryptographically signed connectin_session cookie or Authorization Bearer header FIRST (< 5ms, zero network waits)
     let token = req.cookies.get("connectin_session")?.value
     if (!token) {
       const authHeader = req.headers.get("authorization")
@@ -56,10 +56,20 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 2. Check NextAuth OAuth session (Google / Microsoft Entra ID)
-    try {
-      const nextAuthSession = await auth()
-      if (nextAuthSession?.user?.email) {
+    // 2. Check NextAuth OAuth session (Google / Microsoft Entra ID) only if a NextAuth session cookie is present (capped at 1.5s)
+    const hasNextAuthCookie = Boolean(
+      req.cookies.get("authjs.session-token")?.value ||
+        req.cookies.get("__Secure-authjs.session-token")?.value ||
+        req.cookies.get("next-auth.session-token")?.value ||
+        req.cookies.get("__Secure-next-auth.session-token")?.value
+    )
+    if (hasNextAuthCookie) {
+      try {
+        const nextAuthSession = await Promise.race([
+          auth(),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ])
+        if (nextAuthSession?.user?.email) {
         const email = nextAuthSession.user.email.toLowerCase().trim()
         const provider = (nextAuthSession.user as any).provider || "oauth"
         let user = connectinDb.findUserByEmail(email)
@@ -133,9 +143,10 @@ export async function GET(req: NextRequest) {
         })
 
         return res
+        }
+      } catch (authErr) {
+        console.warn("[/api/connectin/auth/me] NextAuth check notice:", authErr)
       }
-    } catch (authErr) {
-      console.warn("[/api/connectin/auth/me] NextAuth check notice:", authErr)
     }
 
     return NextResponse.json({ authenticated: false }, { status: 401 })

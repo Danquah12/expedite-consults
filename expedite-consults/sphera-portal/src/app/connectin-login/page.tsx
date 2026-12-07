@@ -225,6 +225,10 @@ export default function ConnectInLoginPage() {
   // Detect invitation links on mount, immediately clear any existing inviter session, and force fresh authentication
   useEffect(() => {
     if (typeof window === "undefined") return
+    // Pre-warm /connectin route bundles in background while the user fills in Sign In so post-login load is instant
+    try {
+      router.prefetch("/connectin")
+    } catch {}
     const urlParams = new URLSearchParams(window.location.search)
     const inviteParam = urlParams.get("invite")
     const invitedEmailParam = (urlParams.get("invitedEmail") || "").trim()
@@ -546,9 +550,7 @@ export default function ConnectInLoginPage() {
         setSuccessMessage(
           `✓ Phone already verified! Welcome back, ${profileToSave.name} — signing in...`
         )
-        setTimeout(() => {
-          window.location.href = targetUrl
-        }, 120)
+        router.replace(targetUrl)
         return
       }
 
@@ -751,9 +753,7 @@ export default function ConnectInLoginPage() {
           ? `✓ Verified as Platform Administrator (${profileToSave.name})! Launching Master Control Enclave...`
           : `✓ Verified as ${profileToSave.name} (${selectedProf?.title || profileToSave.profession || 'Professional'})! Launching your ${selectedProf?.categoryName || 'segregated'} workspace...`
       )
-      setTimeout(() => {
-        window.location.href = targetUrl
-      }, 150)
+      router.replace(targetUrl)
     } catch (err: any) {
       setSuccessMessage(null)
       setErrorMessage(err.message || "Verification failed.")
@@ -944,9 +944,7 @@ export default function ConnectInLoginPage() {
       }
 
       setSuccessMessage(`✓ Welcome to ConnectLn, ${profileToSave.name}! Launching your Home page...`)
-      setTimeout(() => {
-        window.location.href = "/connectin"
-      }, 150)
+      router.replace("/connectin")
     } catch (err: any) {
       setSuccessMessage(null)
       setErrorMessage(err.message || "Verification failed.")

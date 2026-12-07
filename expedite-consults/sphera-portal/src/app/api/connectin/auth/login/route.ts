@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { connectinDb } from "@/lib/connectin-db"
 import { normalizeAuthName } from "@/lib/connectin-registered-auth"
 import {
@@ -79,16 +79,16 @@ export async function POST(req: NextRequest) {
         ? formatE164Phone(submittedRawPhone)
         : ""
 
-    // Run cloud user sync, phone directory refresh, and lockout check in ONE parallel pass (2.0s cap) so sign-in NEVER times out
+    // Run cloud user sync (45s TTL cached), phone directory refresh, and lockout check in ONE parallel pass (1.4s cap) so sign-in is snappy
     const [, dirCache, lockCheck] = await Promise.all([
-      withTimeout(pullCloudUsersIntoDb(), 2000, []),
-      withTimeout(refreshWhatsAppDirectoryCache(false), 2000, new Map()),
+      withTimeout(pullCloudUsersIntoDb(), 1400, []),
+      withTimeout(refreshWhatsAppDirectoryCache(false), 1400, new Map()),
       withTimeout(
         checkLoginLockout({
           email: !isPhoneInput ? cleanTarget : undefined,
           phone: normSubmittedPhone || undefined,
         }),
-        1800,
+        1200,
         {
           locked: false,
           attempts: 0,
@@ -370,8 +370,9 @@ export async function POST(req: NextRequest) {
       const nowIso = new Date().toISOString()
       const timeStr = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
 
-      await withTimeout(
-        Promise.allSettled([
+      // Flush cloud sync, directory registration, and telemetry AFTER sending the HTTP response so verified login feels instant
+      after(async () => {
+        await Promise.allSettled([
           clearLoginLockout({ email: user.email, phone: dispatchPhone }).catch(() => {}),
           registerWhatsAppMemberNumber({
             phone: dispatchPhone,
@@ -422,10 +423,8 @@ export async function POST(req: NextRequest) {
               createdAtIso: nowIso,
             },
           }).catch(() => {}),
-        ]),
-        900,
-        undefined
-      )
+        ])
+      })
 
       const prettyPhone = formatInternationalPhonePretty(dispatchPhone)
       const directRes = NextResponse.json({
