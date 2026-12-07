@@ -701,14 +701,13 @@ export function AutoPlayInViewVideo({
           className={className}
         />
 
-        {/* Short 5s VibeLoop Market Pre-Roll & Pre-End Video Ad Bumper */}
+        {/* Full-Length VibeLoop Market Pre-Roll & Pre-End Video Ad Bumper */}
         {adPhase !== "none" && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
             seedKey={`${activeSrc}::${activeTitle}`}
             playerId={resolvedSlotId}
-            durationSeconds={5}
-            skipAfterSeconds={2}
+            skipAfterSeconds={5}
             preferMuted={userManuallyMutedRef.current || isTargetNonEnglish()}
             onComplete={() => {
               if (adPhaseRef.current === "preroll") {

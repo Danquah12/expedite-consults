@@ -8,7 +8,6 @@ interface VibeLoopVideoAdBumperProps {
   phase: "preroll" | "endroll"
   seedKey: string
   playerId: string
-  durationSeconds?: number
   skipAfterSeconds?: number
   preferMuted?: boolean
   onComplete: () => void
@@ -23,22 +22,24 @@ function hashSeed(input: string): number {
 }
 
 /**
- * Broadcast-grade 5-second VibeLoop Market short video bumper rendered inline inside
- * ConnectLn's cinema frame before a video starts (pre-roll) and right before it ends (pre-end).
+ * Full-length VibeLoop Market video advert rendered inline inside ConnectLn's cinema frame
+ * before a video starts (pre-roll) and right before it ends (pre-end).
+ * Plays the entire commercial to completion (`onEnded`), with an optional Skip Ad button after 5s.
  */
 export function VibeLoopVideoAdBumper({
   phase,
   seedKey,
   playerId,
-  durationSeconds = 5,
-  skipAfterSeconds = 2,
+  skipAfterSeconds = 5,
   preferMuted = false,
   onComplete,
 }: VibeLoopVideoAdBumperProps) {
   const [elapsed, setElapsed] = useState(0)
+  const [totalDuration, setTotalDuration] = useState<number>(12)
   const [isMuted, setIsMuted] = useState(preferMuted)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const completedRef = useRef(false)
+  const errorFallbackTimerRef = useRef<number | null>(null)
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
 
@@ -51,27 +52,19 @@ export function VibeLoopVideoAdBumper({
   const finishOnce = () => {
     if (completedRef.current) return
     completedRef.current = true
+    if (errorFallbackTimerRef.current) {
+      window.clearTimeout(errorFallbackTimerRef.current)
+      errorFallbackTimerRef.current = null
+    }
     onCompleteRef.current()
   }
 
-  // Smooth 5-second countdown timer (auto-hands off back to main ConnectLn video)
+  // Start full advert video cleanly (respecting browser autoplay policy & call silence)
   useEffect(() => {
     completedRef.current = false
     setElapsed(0)
-    const startedAt = Date.now()
-    const tick = window.setInterval(() => {
-      const secs = (Date.now() - startedAt) / 1000
-      setElapsed(secs)
-      if (secs >= durationSeconds) {
-        window.clearInterval(tick)
-        finishOnce()
-      }
-    }, 100)
-    return () => window.clearInterval(tick)
-  }, [durationSeconds, phase, seedKey])
+    setTotalDuration(12)
 
-  // Start bumper video cleanly (respecting browser autoplay policy & call silence)
-  useEffect(() => {
     const v = videoRef.current
     if (!v) return
     const callSilent = Boolean(
@@ -95,11 +88,19 @@ export function VibeLoopVideoAdBumper({
       setIsMuted(true)
       videoRef.current.play().catch(() => {})
     })
-  }, [item.videoUrl, preferMuted])
 
-  const remaining = Math.max(0, Math.ceil(durationSeconds - elapsed))
+    return () => {
+      if (errorFallbackTimerRef.current) {
+        window.clearTimeout(errorFallbackTimerRef.current)
+        errorFallbackTimerRef.current = null
+      }
+    }
+  }, [item.videoUrl, preferMuted, phase, seedKey])
+
+  const remaining = Math.max(0, Math.ceil(totalDuration - elapsed))
   const canSkip = elapsed >= skipAfterSeconds
-  const pct = Math.min(100, Math.max(0, (elapsed / durationSeconds) * 100))
+  const pct =
+    totalDuration > 0 ? Math.min(100, Math.max(0, (elapsed / totalDuration) * 100)) : 0
 
   const utmSuffix =
     phase === "preroll"
@@ -112,7 +113,7 @@ export function VibeLoopVideoAdBumper({
       className="absolute inset-0 z-30 flex flex-col justify-between bg-black overflow-hidden select-none"
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Short VibeLoop Commercial Video */}
+      {/* Full-Length VibeLoop Commercial Video — Plays Completely to onEnded */}
       <video
         ref={videoRef}
         src={item.videoUrl}
@@ -122,8 +123,27 @@ export function VibeLoopVideoAdBumper({
         playsInline
         muted={isMuted}
         preload="auto"
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration
+          if (Number.isFinite(d) && d > 0) {
+            setTotalDuration(d)
+          }
+        }}
+        onTimeUpdate={(e) => {
+          const v = e.currentTarget
+          setElapsed(v.currentTime || 0)
+          if (Number.isFinite(v.duration) && v.duration > 0) {
+            setTotalDuration(v.duration)
+          }
+        }}
+        onEnded={finishOnce}
         onError={() => {
-          // Even if network is slow, keep poster visible for countdown without breaking main video
+          // Only fall back if the ad video stream itself fails to load
+          if (!errorFallbackTimerRef.current) {
+            errorFallbackTimerRef.current = window.setTimeout(() => {
+              finishOnce()
+            }, 4000)
+          }
         }}
         className="absolute inset-0 h-full w-full object-contain bg-black"
       />
@@ -139,7 +159,7 @@ export function VibeLoopVideoAdBumper({
             Ad
           </span>
           <span>
-            VibeLoop Market · {phase === "preroll" ? "Starts in" : "Resuming in"} {remaining}s
+            VibeLoop Market · {phase === "preroll" ? "Video starts in" : "Resuming in"} {remaining}s
           </span>
         </div>
 
@@ -176,7 +196,11 @@ export function VibeLoopVideoAdBumper({
                 : "bg-black/65 text-zinc-300 border-white/20 cursor-default"
             }`}
           >
-            <span>{canSkip ? "Skip Ad" : `Skip in ${Math.max(1, Math.ceil(skipAfterSeconds - elapsed))}s`}</span>
+            <span>
+              {canSkip
+                ? "Skip Ad"
+                : `Skip in ${Math.max(1, Math.ceil(skipAfterSeconds - elapsed))}s`}
+            </span>
             {canSkip && <SkipForward className="h-3 w-3" />}
           </button>
         </div>
@@ -229,7 +253,7 @@ export function VibeLoopVideoAdBumper({
       {/* Slim Progress Bar Along Bottom Edge */}
       <div className="relative z-10 h-[3px] w-full bg-white/20">
         <div
-          className="h-full bg-amber-400 transition-[width] duration-100 ease-linear"
+          className="h-full bg-amber-400 transition-[width] duration-150 ease-linear"
           style={{ width: `${pct}%` }}
         />
       </div>

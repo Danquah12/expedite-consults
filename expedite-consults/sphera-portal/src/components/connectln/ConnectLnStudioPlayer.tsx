@@ -1568,8 +1568,7 @@ export function ConnectLnStudioPlayer({
               phase="preroll"
               seedKey={activeMediaSeedKey}
               playerId={effectivePlayerId}
-              durationSeconds={5}
-              skipAfterSeconds={2}
+              skipAfterSeconds={5}
               preferMuted={isMutedState || shouldMuteForTranslation()}
               onComplete={() => {
                 preRollDoneRef.current = true
@@ -1762,14 +1761,13 @@ export function ConnectLnStudioPlayer({
           </div>
         )}
 
-        {/* Short 5s VibeLoop Market Pre-End Video Ad Bumper (triggers right before video ends) */}
+        {/* Full-Length VibeLoop Market Pre-End Video Ad Bumper (triggers right before video ends) */}
         {!effectiveStopped && adPhase === "endroll" && (
           <VibeLoopVideoAdBumper
             phase="endroll"
             seedKey={activeMediaSeedKey}
             playerId={effectivePlayerId}
-            durationSeconds={5}
-            skipAfterSeconds={2}
+            skipAfterSeconds={5}
             preferMuted={isMutedState || shouldMuteForTranslation()}
             onComplete={() => {
               setAdPhase("none")
