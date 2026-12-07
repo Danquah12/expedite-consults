@@ -343,7 +343,14 @@ export async function POST(req: NextRequest) {
       if (typeof connectinDb.updateUser === "function") {
         connectinDb.updateUser(user.id, { phone: dispatchPhone })
       }
-      if (profDef) {
+      // Default & preserve the user's registered profession on returning logins:
+      // only populate from login payload if the account does not already have a registered profession.
+      // Changing an existing profession requires the dedicated 2FA Profile Settings portal (/connectin/profile-settings).
+      const hasRegisteredProfession = Boolean(
+        (activeProfile.professionId && activeProfile.professionId.trim()) ||
+          (activeProfile.profession && activeProfile.profession.trim())
+      )
+      if (profDef && !hasRegisteredProfession) {
         activeProfile.profession = profDef.title
         activeProfile.professionId = profDef.id
         activeProfile.professionCategory = profDef.categoryName
@@ -458,7 +465,14 @@ export async function POST(req: NextRequest) {
             : "all"
 
     if (activeProfile) {
-      if (profDef) {
+      // Default & preserve the user's registered profession on returning logins:
+      // only populate from login payload if the account does not already have a registered profession.
+      // Changing an existing profession requires the dedicated 2FA Profile Settings portal (/connectin/profile-settings).
+      const hasRegisteredProfession = Boolean(
+        (activeProfile.professionId && activeProfile.professionId.trim()) ||
+          (activeProfile.profession && activeProfile.profession.trim())
+      )
+      if (profDef && !hasRegisteredProfession) {
         activeProfile.profession = profDef.title
         activeProfile.professionId = profDef.id
         activeProfile.professionCategory = profDef.categoryName

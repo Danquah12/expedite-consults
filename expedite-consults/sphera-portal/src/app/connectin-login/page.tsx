@@ -475,37 +475,35 @@ export default function ConnectInLoginPage() {
             professionId: signInProfessionId,
           })
 
-        const explicitSelectedProf =
-          signInProfessionId && signInProfessionId !== "auto_detect"
-            ? findProfessionById(signInProfessionId)
-            : undefined
-        const resolvedServerOrVaultProf =
-          explicitSelectedProf ||
+        // Always default to & preserve the user's registered profession from the server on returning logins
+        const resolvedServerProf =
           (data.profile?.professionId ? findProfessionById(data.profile.professionId) : undefined) ||
           (vaultProfile?.professionId ? findProfessionById(vaultProfile.professionId) : undefined)
         const finalProfessionId =
-          explicitSelectedProf?.id ||
           data.profile?.professionId ||
+          resolvedServerProf?.id ||
           vaultProfile?.professionId ||
           baseProfile.professionId
         const finalProfession =
-          explicitSelectedProf?.title ||
           data.profile?.profession ||
+          resolvedServerProf?.title ||
           vaultProfile?.profession ||
           baseProfile.profession
         const finalProfessionCategory =
-          explicitSelectedProf?.categoryName ||
           data.profile?.professionCategory ||
+          resolvedServerProf?.categoryName ||
           vaultProfile?.professionCategory ||
           baseProfile.professionCategory
         const finalProfessionEnclave =
-          explicitSelectedProf?.enclaveId ||
           data.profile?.professionEnclave ||
+          resolvedServerProf?.enclaveId ||
           vaultProfile?.professionEnclave ||
           baseProfile.professionEnclave
-        const finalHeadline = explicitSelectedProf
-          ? explicitSelectedProf.defaultHeadline || `${explicitSelectedProf.title} · Verified ConnectLn Member`
-          : data.profile?.headline || vaultProfile?.headline || resolvedServerOrVaultProf?.defaultHeadline || baseProfile.headline
+        const finalHeadline =
+          data.profile?.headline ||
+          vaultProfile?.headline ||
+          resolvedServerProf?.defaultHeadline ||
+          baseProfile.headline
 
         const profileToSave = {
           ...baseProfile,
@@ -1214,47 +1212,22 @@ export default function ConnectInLoginPage() {
                   </div>
 
                   <form onSubmit={handleSignInSubmit} className="space-y-4">
-                    {/* Professional Profile Search & Popout Selector (Determines Platform View) */}
-                    <ProfessionSearchPopout
-                      selectedProfessionId={signInProfessionId}
-                      onSelectProfession={(profId) => setSignInProfessionId(profId)}
-                      label={t("profession_label", "Select Your Profession (Determines Your Videos & Feed)")}
-                      showAutoDetectOption={true}
-                    />
-
-                    {/* Quick 1-Click Profession Selector Pills */}
-                    <div className="space-y-1.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block">
-                        Quick Select Profession (Tailors Videos & Feed on Login):
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { id: "carpenter", label: "🔨 Carpenter", desc: "Carpentry & Joinery Videos" },
-                          { id: "registered_nurse", label: "🩺 Nurse (RN / Medical)", desc: "Nursing & Clinical Videos" },
-                          { id: "physician", label: "⚕️ Doctor / Physician", desc: "Medical & Surgical Videos" },
-                          { id: "electrician", label: "⚡ Electrician", desc: "Electrical Trade Videos" },
-                          { id: "plumber", label: "🔧 Plumber", desc: "Plumbing & Piping Videos" },
-                          { id: "mechanic", label: "🚗 Auto Mechanic", desc: "Automotive Diagnostic Videos" },
-                          { id: "red_team_operator", label: "🛡️ Cybersecurity", desc: "Cyber & Red Team Videos" },
-                          { id: "software_engineer", label: "💻 Software Engineer", desc: "Software & Cloud Videos" }
-                        ].map((preset) => {
-                          const isSelected = signInProfessionId === preset.id
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              onClick={() => setSignInProfessionId(preset.id)}
-                              title={preset.desc}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${
-                                isSelected
-                                  ? "bg-[#0A66C2] text-white border-[#0A66C2] shadow-xs"
-                                  : "bg-zinc-100 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-[#0A66C2]"
-                              }`}
-                            >
-                              {preset.label}
-                            </button>
-                          )
-                        })}
+                    {/* Returning-User Registered Profession Notice (Profession is chosen at Registration & changed only via the separate 2FA Profile Settings Portal) */}
+                    <div className="rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/30 px-3.5 py-2.5 flex items-start gap-2.5">
+                      <ShieldCheck className="h-4 w-4 text-[#0A66C2] dark:text-sky-400 shrink-0 mt-0.5" />
+                      <div className="text-[11.5px] leading-snug text-zinc-700 dark:text-zinc-300">
+                        <p className="font-bold text-zinc-900 dark:text-zinc-100">
+                          Your registered profession defaults automatically
+                        </p>
+                        <p className="text-zinc-600 dark:text-zinc-400 mt-0.5">
+                          Home, Jobs, and Learn load automatically for your registered profession. Need to change your profession or profile? Use the separate{" "}
+                          <Link
+                            href="/connectin/profile-settings"
+                            className="font-bold text-[#0A66C2] dark:text-sky-400 hover:underline"
+                          >
+                            2FA Profile Settings Portal →
+                          </Link>
+                        </p>
                       </div>
                     </div>
 

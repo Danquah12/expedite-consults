@@ -2174,6 +2174,15 @@ export function ProfileView({
                         <span>Edit Profile</span>
                       </button>
 
+                      <a
+                        href="/connectin/profile-settings"
+                        className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-400/80 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-4 py-2.5 text-sm font-extrabold text-emerald-800 dark:text-emerald-300 shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                        title="Open separate 2-Factor Authenticated Profile & Profession Settings Portal"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        <span>Change Profession (2FA Portal)</span>
+                      </a>
+
                       <button
                         type="button"
                         onClick={() => setIsResumeModalOpen(true)}

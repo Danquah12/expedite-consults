@@ -1682,6 +1682,21 @@ export function ConnectLnNavbar({
                         </span>
                       </button>
 
+                      {/* Dedicated 2FA Profile & Profession Settings Portal (Separate LinkedIn-Style Preferences Interface) */}
+                      <Link
+                        href="/connectin/profile-settings"
+                        onClick={() => setIsMeOpen(false)}
+                        className="w-full rounded-lg px-2.5 py-2.5 flex items-center justify-between gap-3 text-left text-sm font-semibold text-[#0A66C2] dark:text-sky-400 hover:bg-sky-50/70 dark:hover:bg-zinc-800 transition-colors"
+                      >
+                        <div className="flex items-center gap-3">
+                          <ShieldCheck className="h-5 w-5 shrink-0" />
+                          <span>Change Profession &amp; Profile</span>
+                        </div>
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                          2FA Portal
+                        </span>
+                      </Link>
+
                       {/* Settings & Privacy */}
                       <button
                         type="button"
@@ -2567,6 +2582,26 @@ export function ConnectLnNavbar({
                 </div>
                 <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
               </button>
+
+              {/* Dedicated 2FA Profile & Profession Settings Portal inside Mobile Drawer */}
+              <Link
+                href="/connectin/profile-settings"
+                onClick={() => setIsMobileDrawerOpen(false)}
+                className="w-full flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/70 px-3 py-2.5 text-left transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-emerald-900 dark:text-emerald-300 truncate">
+                      Change Profession &amp; Profile (2FA Portal)
+                    </p>
+                    <p className="text-[10px] text-zinc-600 dark:text-zinc-400 truncate">
+                      Verify with 2FA to update your default profession
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              </Link>
 
               {/* Admin-Only Quick Backend & Home Controls Entry inside Drawer */}
               {isAdminUser && (
