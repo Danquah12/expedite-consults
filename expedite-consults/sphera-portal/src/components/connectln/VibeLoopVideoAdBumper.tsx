@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useMemo, useRef, useState } from "react"
-import { Volume2, VolumeX, Zap, SkipForward, ExternalLink } from "lucide-react"
+import { Volume2, VolumeX, Zap, ExternalLink } from "lucide-react"
 import { VIBELOOP_SPONSORED_ITEMS } from "@/lib/vibeloop-sponsored-ads"
 
 interface VibeLoopVideoAdBumperProps {
@@ -23,20 +23,19 @@ function hashSeed(input: string): number {
 
 /**
  * Full-length VibeLoop Market video advert rendered inline inside ConnectLn's cinema frame
- * before a video starts (pre-roll) and right before it ends (pre-end).
- * Plays the entire commercial to completion (`onEnded`), with an optional Skip Ad button after 5s.
+ * at mid-roll (50%) and right before the video ends.
+ * Plays completely to natural completion (`onEnded`) with sound automatically enabled.
  */
 export function VibeLoopVideoAdBumper({
   phase,
   seedKey,
   playerId,
-  skipAfterSeconds = 5,
-  preferMuted = false,
   onComplete,
 }: VibeLoopVideoAdBumperProps) {
   const [elapsed, setElapsed] = useState(0)
   const [totalDuration, setTotalDuration] = useState<number>(12)
-  const [isMuted, setIsMuted] = useState(preferMuted)
+  const [isMuted, setIsMuted] = useState(false)
+  const userManuallyMutedRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const completedRef = useRef(false)
   const errorFallbackTimerRef = useRef<number | null>(null)
@@ -59,46 +58,86 @@ export function VibeLoopVideoAdBumper({
     onCompleteRef.current()
   }
 
-  // Start full advert video cleanly (respecting browser autoplay policy & call silence)
+  // Always attempt full unmuted audio playback FIRST; only fall back to muted if browser autoplay policy blocks prior to gesture
   useEffect(() => {
     completedRef.current = false
+    userManuallyMutedRef.current = false
     setElapsed(0)
     setTotalDuration(12)
 
     const v = videoRef.current
     if (!v) return
+
     const callSilent = Boolean(
       typeof window !== "undefined" &&
         (window as unknown as { __connectlnCallSilenceActive?: boolean })
           .__connectlnCallSilenceActive
     )
-    const audioUnlocked = Boolean(
-      typeof window !== "undefined" &&
-        (window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked
-    )
-    const startMuted = preferMuted || callSilent || !audioUnlocked
-    v.muted = startMuted
-    v.volume = startMuted ? 0 : 0.85
-    setIsMuted(startMuted)
+
     v.currentTime = 0
-    v.play().catch(() => {
-      if (!videoRef.current) return
-      videoRef.current.muted = true
-      videoRef.current.volume = 0
-      setIsMuted(true)
-      videoRef.current.play().catch(() => {})
-    })
+    v.muted = callSilent
+    v.volume = callSilent ? 0 : 1
+    setIsMuted(callSilent)
+
+    v.play()
+      .then(() => {
+        if (!callSilent) {
+          v.muted = false
+          v.volume = 1
+          setIsMuted(false)
+          if (typeof window !== "undefined") {
+            ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+          }
+        }
+      })
+      .catch(() => {
+        if (!videoRef.current) return
+        // Browser blocked unmuted autoplay before first user gesture — start muted and unmute on very first gesture
+        videoRef.current.muted = true
+        videoRef.current.volume = 0
+        setIsMuted(true)
+        videoRef.current.play().catch(() => {})
+      })
+
+    const unmuteOnGesture = (evt: Event) => {
+      if (
+        evt.target instanceof Element &&
+        evt.target.closest("[data-vibeloop-mute-btn='true']")
+      ) {
+        return
+      }
+      if (userManuallyMutedRef.current || callSilent) return
+      const el = videoRef.current
+      if (!el) return
+      el.muted = false
+      el.volume = 1
+      setIsMuted(false)
+      if (typeof window !== "undefined") {
+        ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+      }
+      if (el.paused && !el.ended) {
+        el.play().catch(() => {})
+      }
+    }
+
+    window.addEventListener("pointerdown", unmuteOnGesture, { passive: true })
+    window.addEventListener("click", unmuteOnGesture, { passive: true })
+    window.addEventListener("touchstart", unmuteOnGesture, { passive: true })
+    window.addEventListener("keydown", unmuteOnGesture, { passive: true })
 
     return () => {
+      window.removeEventListener("pointerdown", unmuteOnGesture)
+      window.removeEventListener("click", unmuteOnGesture)
+      window.removeEventListener("touchstart", unmuteOnGesture)
+      window.removeEventListener("keydown", unmuteOnGesture)
       if (errorFallbackTimerRef.current) {
         window.clearTimeout(errorFallbackTimerRef.current)
         errorFallbackTimerRef.current = null
       }
     }
-  }, [item.videoUrl, preferMuted, phase, seedKey])
+  }, [item.videoUrl, phase, seedKey])
 
   const remaining = Math.max(0, Math.ceil(totalDuration - elapsed))
-  const canSkip = elapsed >= skipAfterSeconds
   const pct =
     totalDuration > 0 ? Math.min(100, Math.max(0, (elapsed / totalDuration) * 100)) : 0
 
@@ -115,7 +154,7 @@ export function VibeLoopVideoAdBumper({
       className="absolute inset-0 z-30 flex flex-col justify-between bg-black overflow-hidden select-none"
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Full-Length VibeLoop Commercial Video — Plays Completely to onEnded */}
+      {/* Full-Length VibeLoop Commercial Video — Plays Completely to onEnded with Sound On */}
       <video
         ref={videoRef}
         src={item.videoUrl}
@@ -123,7 +162,6 @@ export function VibeLoopVideoAdBumper({
         data-connectln-player-id={playerId}
         data-connectln-bumper="true"
         playsInline
-        muted={isMuted}
         preload="auto"
         onLoadedMetadata={(e) => {
           const d = e.currentTarget.duration
@@ -154,7 +192,7 @@ export function VibeLoopVideoAdBumper({
       <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/75 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
 
-      {/* Top Row: Subtle Sponsored Tag + Mute & Countdown / Skip Pill */}
+      {/* Top Row: Subtle Sponsored Tag + Live Countdown + Sound Toggle */}
       <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-2.5">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-black/70 border border-white/20 px-2.5 py-1 text-[10.5px] font-bold text-white backdrop-blur-xs">
           <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-amber-400 text-black text-[9px] font-black">
@@ -165,47 +203,37 @@ export function VibeLoopVideoAdBumper({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              const v = videoRef.current
-              const nextMuted = !isMuted
-              setIsMuted(nextMuted)
-              if (v) {
-                v.muted = nextMuted
-                v.volume = nextMuted ? 0 : 0.85
+        <button
+          type="button"
+          data-vibeloop-mute-btn="true"
+          onClick={() => {
+            const v = videoRef.current
+            const nextMuted = !isMuted
+            userManuallyMutedRef.current = nextMuted
+            setIsMuted(nextMuted)
+            if (v) {
+              v.muted = nextMuted
+              v.volume = nextMuted ? 0 : 1
+              if (!nextMuted && v.paused && !v.ended) {
+                v.play().catch(() => {})
               }
-            }}
-            aria-label={isMuted ? "Unmute VibeLoop ad" : "Mute VibeLoop ad"}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white cursor-pointer transition-colors"
-          >
-            {isMuted ? (
+            }
+          }}
+          aria-label={isMuted ? "Enable ad sound" : "Mute ad sound"}
+          className="inline-flex items-center gap-1 rounded-full bg-black/75 hover:bg-black/90 border border-white/25 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer transition-colors backdrop-blur-xs"
+        >
+          {isMuted ? (
+            <>
               <VolumeX className="h-3.5 w-3.5 text-amber-300" />
-            ) : (
+              <span>Tap for Sound</span>
+            </>
+          ) : (
+            <>
               <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            disabled={!canSkip}
-            onClick={finishOnce}
-            data-testid={`vibeloop-bumper-skip-${phase}`}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold border backdrop-blur-xs transition-colors ${
-              canSkip
-                ? "bg-white text-zinc-950 border-white hover:bg-zinc-100 cursor-pointer shadow-sm"
-                : "bg-black/65 text-zinc-300 border-white/20 cursor-default"
-            }`}
-          >
-            <span>
-              {canSkip
-                ? "Skip Ad"
-                : `Skip in ${Math.max(1, Math.ceil(skipAfterSeconds - elapsed))}s`}
-            </span>
-            {canSkip && <SkipForward className="h-3 w-3" />}
-          </button>
-        </div>
+              <span>Sound On</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Bottom Row: Compact Shoppable Product Pill + 1-Click Stripe Buy Now */}

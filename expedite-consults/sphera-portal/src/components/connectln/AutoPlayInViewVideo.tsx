@@ -384,6 +384,7 @@ export function AutoPlayInViewVideo({
       startAutoplay,
       stopAutoplay,
       isActive: () => {
+        if (adPhaseRef.current !== "none") return true
         const v = videoRef.current
         return Boolean(v && !v.paused && !v.ended)
       },
