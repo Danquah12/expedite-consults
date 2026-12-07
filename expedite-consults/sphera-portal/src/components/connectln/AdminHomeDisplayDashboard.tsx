@@ -58,6 +58,8 @@ interface AdminHomeDisplayDashboardProps {
   onChangeConfig: (next: HomeDisplayConfig) => void
   onSaveAndPublish: () => void
   onPreviewAsRegularUser: () => void
+  backendMode?: boolean
+  previewButtonLabel?: string
   // Admin operational preview & sync controls
   activeProfId: string
   activeProfTitle: string
@@ -96,6 +98,8 @@ export function AdminHomeDisplayDashboard({
   onChangeConfig,
   onSaveAndPublish,
   onPreviewAsRegularUser,
+  backendMode = false,
+  previewButtonLabel,
   activeProfId,
   activeProfTitle,
   onSwitchActiveProfession,
@@ -220,10 +224,12 @@ export function AdminHomeDisplayDashboard({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h2 className="text-[13px] font-extrabold tracking-tight text-white">
-                  Admin Home Page Control Dashboard
+                  {backendMode
+                    ? "Home Page Display & Feed Parameters (Backend)"
+                    : "Admin Home Page Control Dashboard"}
                 </h2>
                 <span className="rounded-full bg-amber-400/20 border border-amber-300/50 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                  Admin Only
+                  {backendMode ? "Backend Control" : "Admin Only"}
                 </span>
                 {hasUnsavedChanges && (
                   <span className="rounded-full bg-rose-500/90 px-2 py-0.5 text-[10px] font-bold text-white animate-pulse">
@@ -232,7 +238,9 @@ export function AdminHomeDisplayDashboard({
                 )}
               </div>
               <p className="text-[11px] text-sky-100/90 truncate">
-                Checklist what appears on the Home Tab for all users · Regular users never see this bar and keep their login profession locked.
+                {backendMode
+                  ? "Configure what appears on the Home Page for all users · Changes publish globally via MongoDB Atlas & keep Home clean."
+                  : "Checklist what appears on the Home Tab for all users · Regular users never see this bar and keep their login profession locked."}
               </p>
             </div>
           </div>
@@ -243,10 +251,14 @@ export function AdminHomeDisplayDashboard({
               data-testid="admin-preview-regular-user-btn"
               onClick={onPreviewAsRegularUser}
               className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 py-1 text-[11px] font-bold text-white transition-colors cursor-pointer"
-              title="Hide this Admin Dashboard temporarily to preview the exact Home Page regular users see"
+              title={
+                backendMode
+                  ? "Return to the live Home Page to view published changes"
+                  : "Hide this Admin Dashboard temporarily to preview the exact Home Page regular users see"
+              }
             >
               <Eye className="h-3.5 w-3.5" />
-              <span>Preview as User</span>
+              <span>{previewButtonLabel || (backendMode ? "View Home Page" : "Preview as User")}</span>
             </button>
             <button
               type="button"

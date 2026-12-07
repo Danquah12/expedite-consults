@@ -498,13 +498,13 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
         onChange={handleDocFileUpload}
       />
 
-      {/* Quick Creator Box — LinkedIn Typography & Proportions */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex items-center gap-3">
+      {/* Quick Creator Box — Edge-to-Edge LinkedIn Mobile & Rounded Desktop Proportions */}
+      <div className="rounded-none sm:rounded-xl border-y sm:border border-zinc-200/90 bg-white px-3 py-2.5 sm:p-4 shadow-none sm:shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <img
             src={user.avatar}
             alt={user.name}
-            className="h-12 w-12 rounded-full object-cover border border-zinc-200 dark:border-zinc-700 shrink-0"
+            className="h-10 w-10 sm:h-12 sm:w-12 rounded-full object-cover border border-zinc-200 dark:border-zinc-700 shrink-0"
           />
           <button
             type="button"
@@ -513,14 +513,14 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
               setShowMediaInput(false)
               setIsOpen(true)
             }}
-            className="flex-1 h-12 rounded-full border border-[#666666]/55 bg-white px-4 text-left text-[14px] font-semibold text-[#404040] hover:bg-zinc-100/80 transition-colors dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer"
+            className="flex-1 h-10 sm:h-12 rounded-full border border-[#666666]/45 bg-white px-4 text-left text-[13.5px] sm:text-[14px] font-semibold text-[#555555] hover:bg-zinc-100/80 transition-colors dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer"
           >
             {t("start_post_placeholder", "Start a post")}
           </button>
         </div>
 
-        {/* Primary Action Buttons — Clean LinkedIn 14px Semibold Neutral Text */}
-        <div className="mt-2.5 flex items-center justify-between pt-1 text-[13.5px] font-semibold text-[#5E5E5E] dark:text-zinc-300 flex-wrap gap-1">
+        {/* Primary Action Buttons — Clean Single-Row LinkedIn Action Bar (Zero 2-Row Wrap on Phones) */}
+        <div className="mt-2 sm:mt-2.5 flex items-center justify-around sm:justify-between pt-1 text-[13px] sm:text-[13.5px] font-semibold text-[#5E5E5E] dark:text-zinc-300 gap-1">
           {/* 1. Share Video */}
           <button
             type="button"
@@ -530,9 +530,9 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
               setShowMediaInput(true)
               setIsOpen(true)
             }}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 sm:gap-2 rounded-lg px-2.5 py-1.5 sm:py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
           >
-            <Video className="h-5 w-5 text-[#378FE9] shrink-0" />
+            <Video className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-[#378FE9] shrink-0" />
             <span>Video</span>
           </button>
 
@@ -545,13 +545,13 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
               setShowMediaInput(true)
               setIsOpen(true)
             }}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 sm:gap-2 rounded-lg px-2.5 py-1.5 sm:py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
           >
-            <ImageIcon className="h-5 w-5 text-[#5F9B41] shrink-0" />
+            <ImageIcon className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-[#5F9B41] shrink-0" />
             <span>{t("action_media", "Photo")}</span>
           </button>
 
-          {/* 3. Poll */}
+          {/* 3. Poll (sm+ inline; also available inside composer modal on mobile) */}
           <button
             type="button"
             onClick={() => {
@@ -568,13 +568,13 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
               }
               setIsOpen(true)
             }}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+            className="hidden sm:flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
           >
             <Vote className="h-5 w-5 text-[#C37D16] shrink-0" />
             <span>{t("action_poll", "Poll")}</span>
           </button>
 
-          {/* 4. Document / Write article */}
+          {/* 4. Document / Write article (sm+ inline; also available inside composer modal on mobile) */}
           <button
             type="button"
             onClick={() => {
@@ -582,7 +582,7 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
               setShowMediaInput(false)
               setIsOpen(true)
             }}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+            className="hidden sm:flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
           >
             <BookOpen className="h-5 w-5 text-[#E06847] shrink-0" />
             <span>{t("action_document", "Write article")}</span>
@@ -592,9 +592,9 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
           <button
             type="button"
             onClick={() => setIsAIOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 sm:py-2 hover:bg-zinc-100 transition-colors text-[#404040] dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
           >
-            <Sparkles className="h-4.5 w-4.5 text-[#0A66C2] shrink-0" />
+            <Sparkles className="h-[18px] w-[18px] sm:h-4.5 sm:w-4.5 text-[#0A66C2] shrink-0" />
             <span>{t("action_ai", "Write with AI")}</span>
           </button>
         </div>

@@ -666,9 +666,9 @@ export function ConnectLnNavbar({
         </div>
       )}
 
-      {/* Top Header: ConnectLn 360 App Launcher, Brand Logo, Spacious Search Pill & Clean Right Actions */}
-      <div className="mx-auto flex min-h-[56px] h-[56px] lg:h-[52px] max-w-[1600px] items-center justify-between px-2.5 sm:px-4 gap-2">
-        {/* Left Side: 9-Dot App Launcher (Desktop), Mobile Menu Drawer Button, Brand Logo & Search Input */}
+      {/* Top Header: Clean Single-Row LinkedIn Mobile Bar (< md) & Full ConnectLn 360 Desktop Header (lg+) */}
+      <div className="mx-auto flex min-h-[52px] h-[52px] max-w-[1600px] items-center justify-between px-3 sm:px-4 gap-2">
+        {/* Left Side: 9-Dot App Launcher (Desktop), LinkedIn-Style Avatar Drawer Trigger (Mobile), Brand Logo & Search Input */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 lg:flex-initial lg:shrink-0">
           {/* Far-Left ConnectLn 360 9-Dot App Launcher (lg+) */}
           <div ref={appLauncherRef} className="hidden lg:block relative shrink-0">
@@ -1000,7 +1000,7 @@ export function ConnectLnNavbar({
             )}
           </div>
 
-          {/* Prominent Mobile Menu Drawer Button (< lg) */}
+          {/* LinkedIn-Style Phone Avatar Trigger (< md) — Opens clean Profile & Navigation Drawer */}
           <button
             type="button"
             onClick={() => {
@@ -1008,7 +1008,26 @@ export function ConnectLnNavbar({
               setIsMeOpen(false)
               setIsMoreOpen(false)
             }}
-            className="lg:hidden flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="md:hidden relative flex h-8 w-8 items-center justify-center rounded-full overflow-hidden border border-zinc-300 dark:border-zinc-700 active:scale-95 transition-transform shrink-0 cursor-pointer"
+            title={`${user.name} — Open profile & menu`}
+            aria-label="Open profile and navigation menu"
+          >
+            <img
+              src={user.avatar}
+              alt={user.name}
+              className="h-full w-full object-cover"
+            />
+          </button>
+
+          {/* Tablet Menu Drawer Button (md to lg) */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsMobileDrawerOpen(true)
+              setIsMeOpen(false)
+              setIsMoreOpen(false)
+            }}
+            className="hidden md:flex lg:hidden h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 transition-all shrink-0 cursor-pointer"
             title="Open ConnectLn menus"
             aria-label="Open ConnectLn menus"
           >
@@ -1017,13 +1036,13 @@ export function ConnectLnNavbar({
 
           <button
             onClick={() => onSelectTab('home')}
-            className="flex items-center gap-1.5 focus:outline-none group shrink-0 cursor-pointer"
+            className="hidden md:flex items-center gap-1.5 focus:outline-none group shrink-0 cursor-pointer"
             title="ConnectLn 360 Home"
           >
             <ConnectInLogo size="sm" showSubtitle={false} compactOnMobile className="shrink-0" />
           </button>
 
-          {/* Mobile & Tablet Search Pill (< lg) */}
+          {/* Mobile & Tablet Search Pill (< lg) — Clean LinkedIn-Style Full-Width Search */}
           <button
             type="button"
             onClick={() => {
@@ -1033,15 +1052,15 @@ export function ConnectLnNavbar({
                 setIsMobileSearchOpen(true)
               }
             }}
-            className="lg:hidden flex h-10 flex-1 min-w-0 max-w-none sm:max-w-[360px] items-center gap-2 rounded-full bg-zinc-100/80 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 px-3.5 text-left transition-colors cursor-pointer"
-            title={t("search_placeholder", "I'm looking for...")}
+            className="lg:hidden flex h-9 flex-1 min-w-0 max-w-none md:max-w-[360px] items-center gap-2 rounded-full bg-[#EDF3F8] dark:bg-zinc-900 border border-transparent focus:border-[#0A66C2] dark:border-zinc-700 px-3.5 text-left transition-colors cursor-pointer"
+            title={t("search_placeholder", "Search")}
           >
-            <Search className="h-4 w-4 text-[#666666] dark:text-zinc-400 shrink-0" />
+            <Search className="h-4 w-4 text-[#5E5E5E] dark:text-zinc-400 shrink-0" />
             <span
               style={{ fontWeight: 400 }}
-              className="text-[13.5px] leading-5 text-[#666666] dark:text-zinc-400 truncate"
+              className="text-[13.5px] leading-5 text-[#5E5E5E] dark:text-zinc-400 truncate"
             >
-              {searchQuery || t("search_placeholder", "I'm looking for...")}
+              {searchQuery || t("search_placeholder", "Search")}
             </span>
           </button>
 
@@ -1482,24 +1501,46 @@ export function ConnectLnNavbar({
             })()}
           </nav>
 
-          {/* Mobile Ask Noctis Trigger (< lg) — Compact Monochrome Icon Matching Top Bar */}
+          {/* Mobile Ask Noctis Trigger (< lg) — Clean Icon */}
           <button
             type="button"
             onClick={() => {
               if (onOpenAIAssistant) onOpenAIAssistant()
             }}
-            className="lg:hidden flex h-[52px] min-w-[34px] flex-col items-center justify-center px-1 text-[#666666] hover:text-[#191919] dark:text-zinc-300 dark:hover:text-white shrink-0 cursor-pointer"
+            className="lg:hidden flex h-9 w-9 items-center justify-center rounded-full text-[#5E5E5E] hover:bg-zinc-100 hover:text-[#0A66C2] dark:text-zinc-300 dark:hover:bg-zinc-800 shrink-0 cursor-pointer"
             title="Ask Noctis AI"
             aria-label="Ask Noctis AI"
           >
-            <Sparkles strokeWidth={1.75} className="h-[20px] w-[20px]" />
-            <span style={{ fontWeight: 400 }} className="hidden sm:inline-block text-[11px] leading-none mt-1">
-              Noctis
-            </span>
+            <Sparkles strokeWidth={1.85} className="h-[20px] w-[20px]" />
           </button>
 
-          {/* "Me" Profile Menu Dropdown — LinkedIn 24px Avatar + "Me ▾" in 12px Regular */}
-          <div ref={meMenuRef} className="relative shrink-0">
+          {/* LinkedIn-Style Phone Top-Right Messaging Shortcut (< md) */}
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab("messaging")
+              setIsMeOpen(false)
+              setIsMoreOpen(false)
+              setIsMobileDrawerOpen(false)
+            }}
+            className={`md:hidden relative flex h-9 w-9 items-center justify-center rounded-full transition-colors shrink-0 cursor-pointer ${
+              activeTab === "messaging"
+                ? "text-[#0A66C2] bg-sky-50 dark:bg-sky-950/40"
+                : "text-[#5E5E5E] hover:bg-zinc-100 hover:text-[#191919] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            }`}
+            title={t("nav_messages", "Messaging")}
+            aria-label={t("nav_messages", "Messaging")}
+          >
+            <MessageSquare strokeWidth={activeTab === "messaging" ? 2.2 : 1.85} className="h-[20px] w-[20px]" />
+            {unreadMessagesCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#CB112D] px-1 text-[9.5px] font-bold text-white leading-none">
+                {unreadMessagesCount}
+              </span>
+            )}
+          </button>
+
+          {/* "Me" Profile Menu Dropdown — Tablet & Desktop (On phones, top-left avatar opens the clean drawer) */}
+          <div ref={meMenuRef} className="hidden md:block relative shrink-0">
             <button
               onClick={() => {
                 setIsMeOpen(!isMeOpen)
@@ -1939,8 +1980,8 @@ export function ConnectLnNavbar({
         </div>
       </div>
 
-      {/* Mobile & Tablet Row 2: High-contrast horizontally scrollable Hub & Business strip (< lg) */}
-      <nav aria-label="Mobile hub shortcuts" className="relative lg:hidden border-t border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+      {/* Tablet Row 2: Horizontally scrollable Hub & Business strip (hidden on phones < md for clean LinkedIn single-row header) */}
+      <nav aria-label="Mobile hub shortcuts" className="relative hidden md:block lg:hidden border-t border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950">
         <div
           ref={tabStripRef}
           className="flex items-center overflow-x-auto no-scrollbar px-2.5 py-2 gap-2 whitespace-nowrap scroll-smooth"
@@ -2494,6 +2535,64 @@ export function ConnectLnNavbar({
               className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4"
               style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}
             >
+              {/* LinkedIn-Style Mobile Drawer Profile Card (Opened by tapping top-left avatar) */}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectTab('profile')
+                  setIsMobileDrawerOpen(false)
+                }}
+                className="w-full flex items-center justify-between gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 p-3 text-left transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <img
+                    src={user.avatar}
+                    alt={user.name}
+                    className="h-12 w-12 rounded-full object-cover border border-zinc-300 dark:border-zinc-700 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <p className="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
+                        {user.name}
+                      </p>
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#0A66C2] shrink-0" />
+                    </div>
+                    <p className="text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-1">
+                      {user.headline}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#0A66C2] dark:text-sky-400 mt-0.5">
+                      View profile →
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
+              </button>
+
+              {/* Admin-Only Quick Backend & Home Controls Entry inside Drawer */}
+              {isAdminUser && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectTab('adminiam')
+                    setIsMobileDrawerOpen(false)
+                  }}
+                  className="w-full flex items-center justify-between gap-2 rounded-xl border border-[#0A66C2]/30 bg-sky-50/80 dark:bg-sky-950/30 hover:bg-sky-100/80 px-3 py-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <SlidersHorizontal className="h-4 w-4 text-[#0A66C2] dark:text-sky-300 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#0A66C2] dark:text-sky-300 truncate">
+                        Admin Backend · Home Page Controls
+                      </p>
+                      <p className="text-[10px] text-zinc-600 dark:text-zinc-400 truncate">
+                        Configure feed mix, sections &amp; global video sources
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-[#0A66C2] shrink-0" />
+                </button>
+              )}
+
               {/* Quick Mobile Actions: For Business & Account Switch */}
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -3242,14 +3341,14 @@ export function ConnectLnNavbar({
       )}
     </header>
 
-    {/* Thumb-Friendly Fixed Mobile Primary Bottom Navigation (< lg) */}
+    {/* Clean LinkedIn-Style 5-Tab Fixed Mobile Bottom Navigation (< lg) */}
     <nav
       ref={mobileMoreMenuRef}
       aria-label="Mobile primary navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.06)]"
-      style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 6px)" }}
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-200/90 dark:border-zinc-800 bg-white/98 dark:bg-zinc-950/98 backdrop-blur-md shadow-[0_-2px_12px_rgba(0,0,0,0.05)]"
+      style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 4px)" }}
     >
-      <div className="mx-auto grid grid-cols-6 max-w-2xl px-1 pt-1">
+      <div className="mx-auto grid grid-cols-5 max-w-2xl px-1">
         {/* 1. Home */}
         <button
           type="button"
@@ -3259,14 +3358,14 @@ export function ConnectLnNavbar({
             setIsMeOpen(false)
             setIsMobileDrawerOpen(false)
           }}
-          className={`min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors cursor-pointer ${
+          className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 border-t-2 transition-colors cursor-pointer ${
             activeTab === 'home'
-              ? "text-[#0A66C2] dark:text-blue-400 font-bold"
-              : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
+              ? "border-[#191919] dark:border-white text-[#191919] dark:text-white font-semibold"
+              : "border-transparent text-[#666666] dark:text-zinc-400 hover:text-[#191919] dark:hover:text-white"
           }`}
         >
-          <House strokeWidth={activeTab === 'home' ? 2.25 : 1.8} className="h-5 w-5" />
-          <span className="text-[11px] leading-none">{t("nav_home_short", "Home")}</span>
+          <House strokeWidth={activeTab === 'home' ? 2.3 : 1.75} className="h-[21px] w-[21px]" />
+          <span className="text-[10.5px] leading-none mt-0.5">{t("nav_home_short", "Home")}</span>
         </button>
 
         {/* 2. Network */}
@@ -3278,14 +3377,14 @@ export function ConnectLnNavbar({
             setIsMeOpen(false)
             setIsMobileDrawerOpen(false)
           }}
-          className={`min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors cursor-pointer ${
+          className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 border-t-2 transition-colors cursor-pointer ${
             activeTab === 'network'
-              ? "text-[#0A66C2] dark:text-blue-400 font-bold"
-              : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
+              ? "border-[#191919] dark:border-white text-[#191919] dark:text-white font-semibold"
+              : "border-transparent text-[#666666] dark:text-zinc-400 hover:text-[#191919] dark:hover:text-white"
           }`}
         >
-          <Users strokeWidth={activeTab === 'network' ? 2.25 : 1.8} className="h-5 w-5" />
-          <span className="text-[11px] leading-none">{t("nav_network_short", "Network")}</span>
+          <Users strokeWidth={activeTab === 'network' ? 2.3 : 1.75} className="h-[21px] w-[21px]" />
+          <span className="text-[10.5px] leading-none mt-0.5">{t("nav_network_short", "Network")}</span>
         </button>
 
         {/* 3. Jobs */}
@@ -3297,43 +3396,17 @@ export function ConnectLnNavbar({
             setIsMeOpen(false)
             setIsMobileDrawerOpen(false)
           }}
-          className={`min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors cursor-pointer ${
+          className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 border-t-2 transition-colors cursor-pointer ${
             activeTab === 'jobs'
-              ? "text-[#0A66C2] dark:text-blue-400 font-bold"
-              : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
+              ? "border-[#191919] dark:border-white text-[#191919] dark:text-white font-semibold"
+              : "border-transparent text-[#666666] dark:text-zinc-400 hover:text-[#191919] dark:hover:text-white"
           }`}
         >
-          <Briefcase strokeWidth={activeTab === 'jobs' ? 2.25 : 1.8} className="h-5 w-5" />
-          <span className="text-[11px] leading-none">{t("nav_jobs_short", "Jobs")}</span>
+          <Briefcase strokeWidth={activeTab === 'jobs' ? 2.3 : 1.75} className="h-[21px] w-[21px]" />
+          <span className="text-[10.5px] leading-none mt-0.5">{t("nav_jobs_short", "Jobs")}</span>
         </button>
 
-        {/* 4. Msgs */}
-        <button
-          type="button"
-          onClick={() => {
-            onSelectTab('messaging')
-            setIsMoreOpen(false)
-            setIsMeOpen(false)
-            setIsMobileDrawerOpen(false)
-          }}
-          className={`min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors cursor-pointer ${
-            activeTab === 'messaging'
-              ? "text-[#0A66C2] dark:text-blue-400 font-bold"
-              : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
-          }`}
-        >
-          <div className="relative">
-            <MessageSquare strokeWidth={activeTab === 'messaging' ? 2.25 : 1.8} className="h-5 w-5" />
-            {unreadMessagesCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#CB112D] px-1 text-[10px] font-bold text-white leading-none">
-                {unreadMessagesCount}
-              </span>
-            )}
-          </div>
-          <span className="text-[11px] leading-none">{t("nav_messages_short", "Msgs")}</span>
-        </button>
-
-        {/* 5. Alerts */}
+        {/* 4. Alerts */}
         <button
           type="button"
           onClick={() => {
@@ -3342,24 +3415,24 @@ export function ConnectLnNavbar({
             setIsMeOpen(false)
             setIsMobileDrawerOpen(false)
           }}
-          className={`min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors cursor-pointer ${
+          className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 border-t-2 transition-colors cursor-pointer ${
             activeTab === 'notifications'
-              ? "text-[#0A66C2] dark:text-blue-400 font-bold"
-              : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
+              ? "border-[#191919] dark:border-white text-[#191919] dark:text-white font-semibold"
+              : "border-transparent text-[#666666] dark:text-zinc-400 hover:text-[#191919] dark:hover:text-white"
           }`}
         >
           <div className="relative">
-            <Bell strokeWidth={activeTab === 'notifications' ? 2.25 : 1.8} className="h-5 w-5" />
+            <Bell strokeWidth={activeTab === 'notifications' ? 2.3 : 1.75} className="h-[21px] w-[21px]" />
             {unreadNotificationsCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#CB112D] px-1 text-[10px] font-bold text-white leading-none">
+              <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#CB112D] px-1 text-[9.5px] font-bold text-white leading-none">
                 {unreadNotificationsCount}
               </span>
             )}
           </div>
-          <span className="text-[11px] leading-none">{t("nav_alerts_short", "Alerts")}</span>
+          <span className="text-[10.5px] leading-none mt-0.5">{t("nav_alerts_short", "Alerts")}</span>
         </button>
 
-        {/* 6. Menu (Slide-over drawer with For Business & All Hubs) */}
+        {/* 5. Menu (Slide-over drawer with Profile, All Hubs, Business & Admin Backend) */}
         <button
           type="button"
           onClick={() => {
@@ -3367,21 +3440,21 @@ export function ConnectLnNavbar({
             setIsMoreOpen(false)
             setIsMeOpen(false)
           }}
-          className={`min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors cursor-pointer ${
+          className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 px-1 border-t-2 transition-colors cursor-pointer ${
             isMobileDrawerOpen
-              ? "text-[#0A66C2] dark:text-blue-400 font-bold"
-              : "text-zinc-700 dark:text-zinc-200 hover:text-[#0A66C2] dark:hover:text-white"
+              ? "border-[#191919] dark:border-white text-[#191919] dark:text-white font-semibold"
+              : "border-transparent text-[#666666] dark:text-zinc-400 hover:text-[#191919] dark:hover:text-white"
           }`}
           aria-label="Open all navigation menus"
         >
-          <Grid3X3 strokeWidth={isMobileDrawerOpen ? 2.25 : 1.8} className="h-5 w-5" />
-          <span className="text-[11px] font-semibold leading-none">{t("nav_menu_short", "Menu")}</span>
+          <Grid3X3 strokeWidth={isMobileDrawerOpen ? 2.3 : 1.75} className="h-[21px] w-[21px]" />
+          <span className="text-[10.5px] leading-none mt-0.5">{t("nav_menu_short", "Menu")}</span>
         </button>
       </div>
     </nav>
 
-    {/* Safe-area-aware spacer matching the fixed mobile header (safe-top + 108px) and desktop header (56px) */}
-    <div className="h-[calc(var(--safe-top,0px)+108px)] lg:h-14 w-full shrink-0" aria-hidden="true" />
+    {/* Safe-area-aware spacer matching single-row phone header (52px), tablet header (106px), and desktop header (56px) */}
+    <div className="h-[calc(var(--safe-top,0px)+52px)] md:h-[calc(var(--safe-top,0px)+106px)] lg:h-14 w-full shrink-0" aria-hidden="true" />
     </>
   )
 }

@@ -507,18 +507,18 @@ export function FeedPostCard({
     <article
       id={`connectln-post-${post.id}`}
       style={{ overflowAnchor: "none" }}
-      className="overflow-visible rounded-xl border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
+      className="overflow-visible rounded-none sm:rounded-xl border-y sm:border border-zinc-200/85 bg-white shadow-none sm:shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
     >
       {/* Celebration Banner Header if milestone */}
       {post.celebration && (
-        <div className="flex items-center gap-2 border-b border-amber-100 bg-gradient-to-r from-amber-50/80 to-sky-50/80 px-4 py-2 text-xs font-semibold text-amber-900 dark:border-amber-900/40 dark:from-amber-950/20 dark:to-sky-950/20 dark:text-amber-300">
+        <div className="flex items-center gap-2 border-b border-amber-100 bg-gradient-to-r from-amber-50/80 to-sky-50/80 px-3 sm:px-4 py-2 text-xs font-semibold text-amber-900 dark:border-amber-900/40 dark:from-amber-950/20 dark:to-sky-950/20 dark:text-amber-300">
           <span className="text-base">{post.celebration.badge}</span>
           <span>{post.celebration.headline}</span>
         </div>
       )}
 
       {/* Post Header — Clean WSJ / LinkedIn Editorial Header */}
-      <div className="flex items-start justify-between px-4 pt-3.5 pb-1.5">
+      <div className="flex items-start justify-between px-3 sm:px-4 pt-3 sm:pt-3.5 pb-1.5">
         <div className="flex items-start gap-2.5 min-w-0">
           <div
             onClick={() =>

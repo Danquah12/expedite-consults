@@ -97,10 +97,11 @@ import {
   loadStoredUserActivityLogs,
   UserActivityEvent
 } from "@/lib/connectin-storage"
-import { Film } from "lucide-react"
+import { Film, LayoutDashboard } from "lucide-react"
 import { AdminPulseSyncTab } from "./AdminPulseSyncTab"
 import { AdminMediaHarvesterTab } from "./AdminMediaHarvesterTab"
 import { AdminContentEngineTab } from "./AdminContentEngineTab"
+import { AdminHomeDisplayBackendTab } from "./AdminHomeDisplayBackendTab"
 
 interface AdminIAMConsoleViewProps {
   currentUser: UserProfile
@@ -113,6 +114,7 @@ export function AdminIAMConsoleView({
 }: AdminIAMConsoleViewProps) {
   // Navigation tabs
   const [activeAdminTab, setActiveAdminTab] = useState<
+    | 'home_display'
     | 'overview'
     | 'media_harvester'
     | 'content_engine'
@@ -131,7 +133,7 @@ export function AdminIAMConsoleView({
     | 'soc_alerts'
     | 'broadcasts'
     | 'four_eyes'
-  >('media_harvester')
+  >('home_display')
 
   // Live state
   const [users, setUsers] = useState<AdminUserRecord[]>(() => loadStoredAdminUsers())
@@ -515,6 +517,7 @@ export function AdminIAMConsoleView({
     {
       title: "Core Operations",
       items: [
+        { id: 'home_display', label: 'Home Page Display', icon: LayoutDashboard, badge: 'All Users', highlight: true },
         { id: 'media_harvester', label: '1-Min Video & Media Backend', icon: Film, badge: 'Every 60s', highlight: true },
         { id: 'content_engine', label: 'Automated Content Engine', icon: Database, badge: '59 Topics', highlight: true },
         { id: 'overview', label: 'Dashboard & Metrics', icon: BarChart3, badge: 'Live' },
@@ -610,6 +613,17 @@ export function AdminIAMConsoleView({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              onClick={() => setActiveAdminTab('home_display')}
+              className={`rounded-full px-4 py-2 text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer ${
+                activeAdminTab === 'home_display'
+                  ? "bg-emerald-600 text-white"
+                  : "bg-[#06182c] hover:bg-[#0A3A6B] text-white"
+              }`}
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              <span>Home Page Controls</span>
+            </button>
             <button
               onClick={() => setActiveAdminTab('jobs')}
               className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-4 py-2 text-xs font-bold text-white transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
@@ -733,6 +747,15 @@ export function AdminIAMConsoleView({
 
         {/* Right Main Content Area */}
         <div className="md:col-span-8 lg:col-span-9 min-w-0 space-y-5">
+          {/* MODULE 00: ADMIN HOME PAGE DISPLAY & FEED PARAMETERS */}
+          {activeAdminTab === 'home_display' && (
+            <AdminHomeDisplayBackendTab
+              currentUser={currentUser}
+              onShowNotice={showNotice}
+              onNavigateTab={(tab) => onNavigateTab(tab)}
+            />
+          )}
+
           {/* MODULE 0B: 1-MINUTE VIDEO & PICTURE HARVESTER BACKEND */}
           {activeAdminTab === 'media_harvester' && (
             <AdminMediaHarvesterTab
@@ -1026,6 +1049,13 @@ export function AdminIAMConsoleView({
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <button
+              onClick={() => setActiveAdminTab('home_display')}
+              className="rounded-full bg-[#06182c] hover:bg-[#0A3A6B] px-4 py-2 text-xs font-bold text-white transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              <span>Home Page Controls</span>
+            </button>
+            <button
               onClick={() => setActiveAdminTab('jobs')}
               className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-4 py-2 text-xs font-bold text-white transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
@@ -1205,6 +1235,13 @@ export function AdminIAMConsoleView({
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              onClick={() => setActiveAdminTab('home_display')}
+              className="rounded-full bg-[#06182c] hover:bg-[#0A3A6B] px-4 py-2 text-xs font-bold text-white transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              <span>Home Page Controls</span>
+            </button>
             <button
               onClick={() => setActiveAdminTab('jobs')}
               className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-4 py-2 text-xs font-bold text-white transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"

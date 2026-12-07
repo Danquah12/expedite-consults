@@ -45,7 +45,6 @@ const ConnectLnCommercialFactory = dynamic(() => import("@/components/connectln/
 const ConnectLnTopicsModal = dynamic(() => import("@/components/connectln/ConnectLnTopicsModal").then((m) => m.ConnectLnTopicsModal), { ssr: false })
 const NoctisFrontiersChannelModal = dynamic(() => import("@/components/connectln/NoctisFrontiersChannelModal").then((m) => m.NoctisFrontiersChannelModal), { ssr: false })
 const HomeVeteransActivityCard = dynamic(() => import("@/components/connectln/HomeVeteransActivityCard").then((m) => m.HomeVeteransActivityCard), { ssr: false })
-const AdminHomeDisplayDashboard = dynamic(() => import("@/components/connectln/AdminHomeDisplayDashboard").then((m) => m.AdminHomeDisplayDashboard), { ssr: false })
 import {
   applyProfessionRatioMix,
   DEFAULT_HOME_DISPLAY_CONFIG,
@@ -655,27 +654,10 @@ export default function ConnectLnPage() {
   const [homeDisplayConfig, setHomeDisplayConfig] = useState<HomeDisplayConfig>(
     DEFAULT_HOME_DISPLAY_CONFIG
   )
-  const serializeHomeConfigForDiff = (cfg: HomeDisplayConfig) =>
-    JSON.stringify({
-      sections: cfg.sections,
-      allowedVideoSources: cfg.allowedVideoSources,
-      languageMode: cfg.languageMode,
-      allowedLanguages: cfg.allowedLanguages,
-      autoPrioritizeLoginProfession: cfg.autoPrioritizeLoginProfession,
-      professionFeedRatio: cfg.professionFeedRatio,
-    })
-
-  const [publishedHomeConfigJson, setPublishedHomeConfigJson] = useState<string>(() =>
-    serializeHomeConfigForDiff(DEFAULT_HOME_DISPLAY_CONFIG)
-  )
-  const [isSavingHomeDisplayConfig, setIsSavingHomeDisplayConfig] = useState(false)
-  const [homeDisplaySaveNotice, setHomeDisplaySaveNotice] = useState<string | null>(null)
-  const [adminPreviewAsRegularUser, setAdminPreviewAsRegularUser] = useState(false)
 
   useEffect(() => {
     const cached = loadCachedHomeDisplayConfig()
     setHomeDisplayConfig(cached)
-    setPublishedHomeConfigJson(serializeHomeConfigForDiff(cached))
 
     let cancelled = false
     fetch("/api/connectin/home-config", { cache: "no-store" })
@@ -685,7 +667,6 @@ export default function ConnectLnPage() {
         const norm = normalizeHomeDisplayConfig(data.config)
         setHomeDisplayConfig(norm)
         saveCachedHomeDisplayConfig(norm)
-        setPublishedHomeConfigJson(serializeHomeConfigForDiff(norm))
       })
       .catch(() => {})
 
@@ -701,45 +682,6 @@ export default function ConnectLnPage() {
       window.removeEventListener(HOME_DISPLAY_CONFIG_EVENT, handleConfigEvent)
     }
   }, [])
-
-  const handleSaveAndPublishHomeDisplayConfig = async () => {
-    if (!isSuperAdminUser(userData)) return
-    setIsSavingHomeDisplayConfig(true)
-    setHomeDisplaySaveNotice(null)
-    try {
-      const res = await fetch("/api/connectin/home-config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actor: {
-            email: userData?.email,
-            name: userData?.name,
-            role: userData?.role,
-          },
-          config: homeDisplayConfig,
-        }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data?.ok) {
-        setHomeDisplaySaveNotice(data?.error || "Failed to publish settings")
-        return
-      }
-      const saved = normalizeHomeDisplayConfig(data.config)
-      setHomeDisplayConfig(saved)
-      saveCachedHomeDisplayConfig(saved)
-      setPublishedHomeConfigJson(serializeHomeConfigForDiff(saved))
-      setHomeDisplaySaveNotice(
-        data.mongoConnected
-          ? "Published globally to MongoDB Atlas for all users"
-          : "Published to active platform session"
-      )
-      setTimeout(() => setHomeDisplaySaveNotice(null), 5000)
-    } catch {
-      setHomeDisplaySaveNotice("Network error while publishing")
-    } finally {
-      setIsSavingHomeDisplayConfig(false)
-    }
-  }
 
   useEffect(() => {
     let cancelled = false
@@ -4337,7 +4279,9 @@ export default function ConnectLnPage() {
       <div className="lg:pl-[68px]">
       <main
         className={
-          activeTab === 'messaging' ||
+          activeTab === 'home'
+            ? "mx-auto max-w-[1460px] px-0 sm:px-4 pt-2 sm:pt-5 pb-20 lg:pb-12"
+            : activeTab === 'messaging' ||
           activeTab === 'powerapps' ||
           activeTab === 'noctissocial' ||
           activeTab === 'noctisclinic' ||
@@ -4391,134 +4335,30 @@ export default function ConnectLnPage() {
               />
             </div>
 
-            {/* Center Rail (Post Creator & Post Feed — 860px Studio Stage) */}
-            <div style={{ overflowAnchor: "none" }} className="md:col-span-8 lg:col-span-1 min-w-0 space-y-3">
-              {/* Mobile Quick Profile Header Card (< md) */}
-              <div className="md:hidden flex items-center justify-between rounded-2xl border border-zinc-200/90 bg-white p-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInspectedMember(null)
-                    setActiveTab('profile')
-                  }}
-                  className="flex items-center gap-2.5 min-w-0 text-left focus:outline-none flex-1 mr-2 cursor-pointer"
-                >
-                  <div className="relative h-10 w-10 shrink-0 rounded-full overflow-hidden border border-zinc-300 dark:border-zinc-700">
-                    <img src={userData.avatar} alt={userData.name} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <p className="font-bold text-xs text-zinc-900 dark:text-zinc-100 truncate">{userData.name}</p>
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#0A66C2] shrink-0" />
-                    </div>
-                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">{userData.headline}</p>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInspectedMember(null)
-                    setActiveTab('profile')
-                  }}
-                  className="rounded-full bg-blue-50 dark:bg-blue-900/30 text-[#0A66C2] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-3 py-1 text-xs font-semibold shrink-0 hover:bg-blue-100 transition-colors cursor-pointer"
-                >
-                  Profile →
-                </button>
-              </div>
-
-              {/* ADMIN-ONLY Home Page Display Control Dashboard — Completely hidden for regular logged-in users */}
-              {isSuperAdminUser(userData) && !adminPreviewAsRegularUser && (
-                <AdminHomeDisplayDashboard
-                  config={homeDisplayConfig}
-                  hasUnsavedChanges={
-                    serializeHomeConfigForDiff(homeDisplayConfig) !== publishedHomeConfigJson
-                  }
-                  isSaving={isSavingHomeDisplayConfig}
-                  saveNotice={homeDisplaySaveNotice}
-                  onChangeConfig={(next) => setHomeDisplayConfig(next)}
-                  onSaveAndPublish={handleSaveAndPublishHomeDisplayConfig}
-                  onPreviewAsRegularUser={() => setAdminPreviewAsRegularUser(true)}
-                  activeProfId={activeProfId || "carpenter"}
-                  activeProfTitle={resolvedUserProf?.title || userData.profession || "Master Carpenter"}
-                  onSwitchActiveProfession={handleSwitchActiveProfession}
-                  showHomeTradeFolders={showHomeTradeFolders}
-                  setShowHomeTradeFolders={setShowHomeTradeFolders}
-                  selectedHomeTradeFolder={selectedHomeTradeFolder}
-                  setSelectedHomeTradeFolder={setSelectedHomeTradeFolder}
-                  onOpenJobsTabWithFolder={(folderNumber) => {
-                    try {
-                      window.sessionStorage.setItem("connectln_jobs_trade_folder", String(folderNumber))
-                    } catch {}
-                    setActiveTab("jobs")
-                  }}
-                  onSyncFreshFeedVideos={handleSyncFreshFeedVideos}
-                  isSyncingFeedVideos={isSyncingFeedVideos}
-                  onPullGlobalVideos={handlePullGlobalVideos}
-                  isPullingGlobalVideos={isPullingGlobalVideos}
-                  onOpenNoctisFrontiers={() => setNoctisFrontiersModal({ open: true, tab: "all" })}
-                  syncStatusNote={globalPullNote || lastFeedVideoSyncNote}
-                  onJumpToTradeLessons={() => {
-                    const el = document.getElementById("home-skilled-trades-learn-by-doing")
-                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" })
-                  }}
-                  onOpenLearningTab={() => setActiveTab("learning")}
-                  globalVideoLangFilter={globalVideoLangFilter}
-                  setGlobalVideoLangFilter={setGlobalVideoLangFilter}
-                  globalVideoSourceFilter={globalVideoSourceFilter}
-                  setGlobalVideoSourceFilter={setGlobalVideoSourceFilter}
-                  globalVideoMeta={globalVideoMeta}
-                  hasGlobalVideosForLang={(lang) =>
-                    globalMultiSourceVideos.some((v) => v.sourceLanguage === lang)
-                  }
-                  hasGlobalVideosForSource={(src) =>
-                    globalMultiSourceVideos.some((v) => v.sourceProvider === src)
-                  }
-                />
-              )}
-
-              {/* Slim Admin Preview Mode Indicator (only shown when Admin explicitly toggles "Preview as User") */}
-              {isSuperAdminUser(userData) && adminPreviewAsRegularUser && (
-                <div
-                  data-testid="admin-regular-user-preview-banner"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs"
-                >
-                  <span className="font-bold text-amber-900 dark:text-amber-200">
-                    👁️ Previewing Home Tab as a Regular Logged-In User — Top Admin Dashboard is hidden &amp; login profession stays locked.
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="exit-admin-user-preview-btn"
-                    onClick={() => setAdminPreviewAsRegularUser(false)}
-                    className="rounded-lg bg-[#0A66C2] hover:bg-[#004182] text-white px-3 py-1 text-[11px] font-bold cursor-pointer shrink-0"
-                  >
-                    Exit Preview &amp; Reopen Admin Dashboard
-                  </button>
-                </div>
-              )}
-
-              {/* LinkedIn-Style Top "Start a post" Box */}
+            {/* Center Rail (Post Creator & Post Feed — 860px Studio Stage; Edge-to-Edge LinkedIn Mobile Flow) */}
+            <div style={{ overflowAnchor: "none" }} className="md:col-span-8 lg:col-span-1 min-w-0 space-y-2 sm:space-y-3">
+              {/* LinkedIn-Style Top "Start a post" Box (Admin Home Display Controls now live cleanly in Backend) */}
               {homeDisplayConfig.sections.showPostCreator && (
                 <PostCreator user={userData} onAddPost={handleAddPost} />
               )}
 
               {/* Top Videos Tiered Strictly to the Selected Logged-In Profession */}
               {homeDisplayConfig.sections.showTopProfessionVideos && communityFeedPosts.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#0A66C2]/10 via-sky-50 to-amber-50/70 dark:from-sky-950/50 dark:via-zinc-900 dark:to-amber-950/30 border border-[#0A66C2]/25">
-                    <span className="text-xs font-extrabold text-[#0A66C2] dark:text-sky-300 truncate">
-                      ✨ Mixed Stream (Real Videos · ConnectLn · 3D):{" "}
-                      <span className="text-zinc-900 dark:text-zinc-100">
-                        {resolvedUserProf?.title || userData.profession || "Master Carpenter"}
-                      </span>
+                <div className="space-y-2 sm:space-y-3">
+                  {/* Subtle LinkedIn-style Profession Feed Status Line (Zero bulky gradient chrome on mobile) */}
+                  <div className="flex items-center justify-between gap-2 px-3 sm:px-1 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300 truncate">
+                      {resolvedUserProf?.title || userData.profession || "Master Carpenter"}
                     </span>
-                    <span className="shrink-0 rounded-full bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    <div className="hidden sm:block h-[1px] flex-1 bg-zinc-200 dark:bg-zinc-800 mx-2" />
+                    <span className="shrink-0 font-semibold text-[#0A66C2] dark:text-sky-400">
                       {isLoadingExactProfVideos
-                        ? "Matching Videos..."
+                        ? "Matching..."
                         : homeDisplayConfig.autoPrioritizeLoginProfession
-                        ? `🎯 ${homeDisplayConfig.professionFeedRatio}% Own Field · ${100 - homeDisplayConfig.professionFeedRatio}% Other`
+                        ? `${homeDisplayConfig.professionFeedRatio}% Own Field · ${100 - homeDisplayConfig.professionFeedRatio}% Other`
                         : exactProfessionVideos.length > 0
-                        ? `🎯 ${exactProfessionVideos.length} Exact Match`
-                        : "Real · ConnectLn · 3D"}
+                        ? `${exactProfessionVideos.length} Exact Match`
+                        : "Live Stream"}
                     </span>
                   </div>
                   {communityFeedPosts.slice(0, 3).map((post) => (
@@ -4539,32 +4379,36 @@ export default function ConnectLnPage() {
                 </div>
               )}
 
-              {/* Live Veterans, DoD SkillBridge, MOS Translator & SDVOSB Activities Card on Home Tab */}
+              {/* Live Veterans, DoD SkillBridge, MOS Translator & SDVOSB Activities Card (Desktop/Tablet — accessible via Menu on mobile) */}
               {homeDisplayConfig.sections.showVeteransHubCard && (
-                <HomeVeteransActivityCard
-                  onOpenVeteransHub={() => setActiveTab('veterans')}
-                  onFilterToVeteransFeed={() => {
-                    if (isSuperAdminUser(userData) && !adminPreviewAsRegularUser) {
-                      handleSwitchActiveProfession('veteran_mos_civilian_operations_leader')
-                    } else {
-                      setActiveTab('veterans')
-                    }
-                  }}
-                />
+                <div className="hidden md:block">
+                  <HomeVeteransActivityCard
+                    onOpenVeteransHub={() => setActiveTab('veterans')}
+                    onFilterToVeteransFeed={() => {
+                      if (isSuperAdminUser(userData)) {
+                        handleSwitchActiveProfession('veteran_mos_civilian_operations_leader')
+                      } else {
+                        setActiveTab('veterans')
+                      }
+                    }}
+                  />
+                </div>
               )}
 
-              {/* ConnectLn Sovereign Operator Suite (TVR, #AFT/#SCO, PVR, WCD, PRT, FTT/TOR, ESH, BDP, EDW, BEX) */}
+              {/* ConnectLn Sovereign Operator Suite (Desktop/Tablet — accessible via Business Hub on mobile) */}
               {homeDisplayConfig.sections.showSovereignSuiteHub && (
-                <ConnectLnSovereignSuiteHub
-                  userName={userData?.name}
-                  userHeadline={userData?.headline}
-                  userPhone={userData?.phone}
-                />
+                <div className="hidden md:block">
+                  <ConnectLnSovereignSuiteHub
+                    userName={userData?.name}
+                    userHeadline={userData?.headline}
+                    userPhone={userData?.phone}
+                  />
+                </div>
               )}
 
               {/* Clean Full-Bleed WSJ-Format Feed Video & Editorial Posts (Zero Duplicate 3-Card Widget Above!) */}
               {myPublishedPosts.length > 0 && (
-                <div className="space-y-3">
+                <div className="space-y-2 sm:space-y-3">
                   {myPublishedPosts.slice(0, visibleMyPostsCount).map((post) => (
                     <FeedPostCard
                       key={post.id}
@@ -4597,8 +4441,9 @@ export default function ConnectLnPage() {
               {/* Scroll anchor for Trade Lessons quick jump */}
               <div id="home-skilled-trades-learn-by-doing" className="scroll-mt-20" />
 
-              {/* 4-Card Rounded LinkedIn Professional Stories, Framed Posters & Live Video Strip */}
+              {/* 4-Card Rounded LinkedIn Professional Stories, Framed Posters & Live Video Strip (Desktop/Tablet) */}
               {homeDisplayConfig.sections.showStoriesStrip && (
+              <div className="hidden md:block">
               <LinkedInStoriesStrip
                 currentUser={userData}
                 onShareStoryToFeed={(story, mode) => {
@@ -4670,11 +4515,12 @@ export default function ConnectLnPage() {
                   }
                 }}
               />
+              </div>
               )}
 
-              {/* Unified Single-Instance Educational Masterclass Wheel (Responsive across mobile & desktop; avoids duplicate DOM trees) */}
+              {/* Unified Single-Instance Educational Masterclass Wheel (Desktop/Tablet; mobile uses Learning/Media tabs) */}
               {homeDisplayConfig.sections.showMasterclassWheel && (
-              <div className="space-y-2">
+              <div className="hidden md:block space-y-2">
                 {!showFeedWheel ? (
                   <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200/80 dark:border-amber-900/40 shadow-2xs">
                     <div className="flex items-center gap-2 min-w-0">
@@ -4720,9 +4566,9 @@ export default function ConnectLnPage() {
               </div>
               )}
 
-              {/* Need-to-Know Enclave Segregation Banner */}
+              {/* Need-to-Know Enclave Segregation Banner (Desktop/Tablet — keeps Mobile Home pure & uncluttered) */}
               {homeDisplayConfig.sections.showCommunityBar && (() => {
-                const isAdmin = isSuperAdminUser(userData) && !adminPreviewAsRegularUser
+                const isAdmin = isSuperAdminUser(userData)
                 const isAllSelected = selectedEnclaves.length === 0 || selectedEnclaves.includes('all') || selectedEnclaves.length >= PROFESSION_ENCLAVES.length
                 const activeEncs = isAllSelected
                   ? PROFESSION_ENCLAVES
@@ -4781,8 +4627,8 @@ export default function ConnectLnPage() {
 
                 return (
                   <>
-                    {/* Unified Streamlined Community Bar (Collapsible across Desktop & Mobile — Zero Duplicate DOM) */}
-                    <div className="rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-2.5 shadow-xs">
+                    {/* Unified Streamlined Community Bar (Desktop/Tablet — keeps mobile feed clean like LinkedIn) */}
+                    <div className="hidden md:block rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-2.5 shadow-xs">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <span className="text-xl p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#0A66C2] dark:text-sky-300 border border-blue-100 dark:border-blue-900/50 shrink-0">
@@ -4897,7 +4743,7 @@ export default function ConnectLnPage() {
               })()}
 
               {/* 1. PRIMARY MULTI-STREAM FEED CATEGORY TABS */}
-              <div className="rounded-xl border border-zinc-200 bg-white p-2 sm:p-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="rounded-none sm:rounded-xl border-y sm:border border-zinc-200/90 bg-white px-3 py-2 sm:p-2.5 shadow-none sm:shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex items-center justify-between gap-1">
                   {/* Category stream tabs — locked height with hidden scrollbar so translations never shift height */}
                   <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden flex-1 h-[34px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -5054,7 +4900,7 @@ export default function ConnectLnPage() {
               )}
 
               {/* Feed Sort & Separator */}
-              <div className="flex items-center justify-between py-1 px-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="flex items-center justify-between py-0.5 px-3 sm:px-1 text-xs text-zinc-500 dark:text-zinc-400">
                 <div className="h-[1px] flex-1 bg-zinc-300 dark:bg-zinc-800 mr-3" />
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span>{t("sort_by", "Sort by:")}</span>
@@ -5068,8 +4914,8 @@ export default function ConnectLnPage() {
                 </div>
               </div>
 
-              {/* Unified ConnectLn Studio Showcase (replaces 3 stacked studio slabs with 1 clean tabbed card) */}
-              <div className="rounded-2xl border border-zinc-200/90 bg-white shadow-sm overflow-hidden dark:border-zinc-800 dark:bg-zinc-900">
+              {/* Unified ConnectLn Studio Showcase (Desktop/Tablet — keeps Mobile Home clean like LinkedIn) */}
+              <div className="hidden md:block rounded-2xl border border-zinc-200/90 bg-white shadow-sm overflow-hidden dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#8D4E28] text-white text-[11px] font-black shrink-0">
@@ -5192,7 +5038,7 @@ export default function ConnectLnPage() {
               </div>
 
               {/* Feed Posts (Windowed Progressive Stream) */}
-              <div className="space-y-3">
+              <div className="space-y-2 sm:space-y-3">
                 {homeDisplayConfig.sections.showTopProfessionVideos &&
                   remainingStreamPosts.slice(0, visibleStreamCount).map((post) => (
                     <FeedPostCard
@@ -5233,14 +5079,14 @@ export default function ConnectLnPage() {
                       data-testid={`infinite-category-batch-${batch.batchIndex}`}
                       className="space-y-3 pt-2"
                     >
-                      <div className="rounded-xl border border-[#0A66C2]/30 bg-gradient-to-r from-[#0A66C2]/10 via-sky-50 to-amber-50/80 dark:from-sky-950/50 dark:via-zinc-900 dark:to-amber-950/30 px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                      <div className="rounded-none sm:rounded-xl border-y sm:border border-[#0A66C2]/25 bg-white sm:bg-gradient-to-r sm:from-[#0A66C2]/10 sm:via-sky-50 sm:to-amber-50/80 dark:bg-zinc-900 dark:sm:from-sky-950/50 dark:sm:via-zinc-900 dark:sm:to-amber-950/30 px-3.5 py-2.5 shadow-none sm:shadow-2xs flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0A66C2] text-white text-sm shrink-0 shadow-2xs">
                             {batch.candidate.folderIcon}
                           </span>
                           <div className="min-w-0">
                             <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0A66C2] dark:text-sky-300 truncate">
-                              ♾️ Auto-Selected Next Category · {batch.candidate.folderLabel}
+                              Auto-Selected Next Category · {batch.candidate.folderLabel}
                             </p>
                             <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-100 truncate">
                               {batch.candidate.profTitle}{" "}
@@ -5251,7 +5097,7 @@ export default function ConnectLnPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {isSuperAdminUser(userData) && !adminPreviewAsRegularUser && (
+                          {isSuperAdminUser(userData) && (
                             <button
                               type="button"
                               onClick={() => {
