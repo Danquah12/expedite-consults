@@ -274,6 +274,24 @@ export interface CloudUserPayload {
   updatedAt: string
 }
 
+export async function removeStaleCloudUserKey(
+  email: string,
+  oldName: string,
+  newName: string,
+  id?: string
+): Promise<void> {
+  const prevKey = makeUserMapKey(email, oldName, id)
+  const nextKey = makeUserMapKey(email, newName, id)
+  if (!prevKey || prevKey === nextKey) return
+  invalidateCloudUsersCache()
+  try {
+    const { firebaseKvDeleteItem } = await import("./connectin-firebase-kv")
+    if (typeof firebaseKvDeleteItem === "function") {
+      await firebaseKvDeleteItem(SYNC_MAP_NAME, prevKey).catch(() => {})
+    }
+  } catch {}
+}
+
 /**
  * Upserts a logged-in or registered user to both ConnectLn's primary MongoDB Atlas KV (`connectin_users_map_v1`)
  * and Twilio Sync Map so that registrations/logins from ANY country or ANY device immediately appear in Search & Directory.

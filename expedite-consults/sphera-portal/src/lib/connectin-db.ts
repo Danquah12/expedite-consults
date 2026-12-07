@@ -1218,7 +1218,7 @@ class ConnectInDatabase {
           this.data.users.unshift(user)
         }
 
-        // Auto-hydrate profile if missing on this lambda
+        // Auto-hydrate or refresh profile on this lambda from the signed session cookie (ensures 2FA name/profession commits propagate across all serverless instances)
         let profile = this.findProfileByUserId(payload.userId)
         if (!profile) {
           profile = payload.profile || {
@@ -1240,6 +1240,18 @@ class ConnectInDatabase {
             postImpressions: 0
           }
           this.data.profiles.unshift(profile)
+        } else if (payload.profile) {
+          if (payload.profile.name && payload.profile.name.trim()) profile.name = payload.profile.name.trim()
+          if (payload.profile.headline) profile.headline = payload.profile.headline
+          if (payload.profile.location) profile.location = payload.profile.location
+          if (payload.profile.about) profile.about = payload.profile.about
+          if (payload.profile.profession) profile.profession = payload.profile.profession
+          if (payload.profile.professionId) profile.professionId = payload.profile.professionId
+          if (payload.profile.professionCategory) profile.professionCategory = payload.profile.professionCategory
+          if (payload.profile.professionEnclave) profile.professionEnclave = payload.profile.professionEnclave
+          if (Array.isArray(payload.profile.skills) && payload.profile.skills.length > 0) {
+            profile.skills = payload.profile.skills
+          }
         }
 
         const restoredSession: SessionRecord = {

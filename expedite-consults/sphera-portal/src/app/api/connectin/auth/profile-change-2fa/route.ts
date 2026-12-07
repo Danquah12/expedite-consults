@@ -3,6 +3,7 @@ import { connectinDb } from "@/lib/connectin-db"
 import {
   pullCloudUsersIntoDb,
   upsertCloudUser,
+  removeStaleCloudUserKey,
   recordGlobalUserActivity,
 } from "@/lib/connectin-cloud-sync"
 import { auth } from "@/auth"
@@ -49,11 +50,7 @@ function maskPhone(phone?: string): string {
 }
 
 async function resolveAuthenticatedUser(req: NextRequest) {
-  await Promise.race([
-    pullCloudUsersIntoDb().catch(() => {}),
-    new Promise((r) => setTimeout(r, 1800)),
-  ])
-
+  // Fast-path: check signed connectin_session cookie first (< 5ms, never overwrites newly signed profile edits)
   let token = req.cookies.get("connectin_session")?.value
   if (!token) {
     const authHeader = req.headers.get("authorization")
@@ -74,6 +71,11 @@ async function resolveAuthenticatedUser(req: NextRequest) {
       }
     }
   }
+
+  await Promise.race([
+    pullCloudUsersIntoDb().catch(() => {}),
+    new Promise((r) => setTimeout(r, 1500)),
+  ])
 
   try {
     const nextAuthSession = await auth()
@@ -301,6 +303,9 @@ export async function POST(req: NextRequest) {
       }
 
       const prevProfession = profile.profession || ""
+      const prevName = profile.name || ""
+      const prevHeadline = (profile.headline || "").trim()
+      const prevAbout = (profile.about || "").trim()
       const nextProfIdRaw = String(changes?.professionId || "").trim()
       const profDef = nextProfIdRaw ? findProfessionById(nextProfIdRaw) : undefined
       const enclaveDef = profDef
@@ -319,37 +324,49 @@ export async function POST(req: NextRequest) {
       }
 
       const professionChanged = Boolean(
-        profDef && profDef.id !== profile.professionId
+        profDef &&
+          (profDef.id !== profile.professionId ||
+            profDef.title.toLowerCase() !== prevProfession.toLowerCase())
       )
+
+      const userCustomizedHeadline = Boolean(nextHeadline && nextHeadline !== prevHeadline)
+      const userCustomizedAbout = Boolean(nextAbout && nextAbout !== prevAbout)
 
       if (profDef) {
         profile.profession = profDef.title
         profile.professionId = profDef.id
         profile.professionCategory = profDef.categoryName
         profile.professionEnclave = profDef.enclaveId
-        if (!nextHeadline) {
+        if (professionChanged && !userCustomizedHeadline) {
+          profile.headline =
+            profDef.defaultHeadline || `${profDef.title} · Verified ConnectLn Member`
+        } else if (userCustomizedHeadline) {
+          profile.headline = nextHeadline
+        } else if (!profile.headline) {
           profile.headline =
             profDef.defaultHeadline || `${profDef.title} · Verified ConnectLn Member`
         }
         if (professionChanged && profDef.typicalSkills && profDef.typicalSkills.length > 0) {
           profile.skills = profDef.typicalSkills
         }
-      } else if (changes?.profession && String(changes.profession).trim()) {
-        profile.profession = String(changes.profession).trim()
+      } else {
+        if (changes?.profession && String(changes.profession).trim()) {
+          profile.profession = String(changes.profession).trim()
+        }
+        if (nextHeadline) {
+          profile.headline = nextHeadline
+        }
       }
 
-      if (nextHeadline) {
-        profile.headline = nextHeadline
-      }
       if (nextLocation) {
         profile.location = nextLocation
       }
-      if (nextAbout) {
-        profile.about = nextAbout
-      } else if (professionChanged && profDef) {
+      if (professionChanged && profDef && !userCustomizedAbout) {
         profile.about = `Verified ${profDef.title} operating within the ${
           enclaveDef?.name || "ConnectLn"
         } Enclave.`
+      } else if (nextAbout) {
+        profile.about = nextAbout
       }
 
       const nowIso = new Date().toISOString()
@@ -360,6 +377,9 @@ export async function POST(req: NextRequest) {
 
       // Commit permanently across Cloud Users (MongoDB Atlas), Calling Directory, and Audit Log
       await Promise.allSettled([
+        prevName && prevName.trim().toLowerCase() !== profile.name.trim().toLowerCase()
+          ? removeStaleCloudUserKey(user.email, prevName, profile.name, user.id)
+          : Promise.resolve(),
         upsertCloudUser({
           id: user.id,
           email: user.email,

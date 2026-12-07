@@ -1,5 +1,7 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { connectinDb } from "@/lib/connectin-db"
+import { upsertCloudUser, removeStaleCloudUserKey } from "@/lib/connectin-cloud-sync"
+import { registerWhatsAppMemberNumber } from "@/lib/connectin-whatsapp-directory"
 import { auth } from "@/auth"
 import { isSuperAdminUser } from "@/lib/connectin-profile"
 
@@ -153,5 +155,129 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[/api/connectin/auth/me]", error)
     return NextResponse.json({ error: "Session verification failed" }, { status: 500 })
+  }
+}
+
+/**
+ * PATCH /api/connectin/auth/me
+ * Persists inline profile edits (name, headline, location, about, avatar, coverImage) from the Profile tab
+ * into the active server session cookie + Cloud User directory so changes survive page reloads & never revert.
+ * (Profession changes remain locked to the 2FA Profile Settings Portal at /connectin/profile-settings.)
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    let token = req.cookies.get("connectin_session")?.value
+    if (!token) {
+      const authHeader = req.headers.get("authorization")
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        token = authHeader.slice(7).trim()
+      }
+    }
+    if (!token) {
+      return NextResponse.json({ ok: false, error: "Not authenticated" }, { status: 401 })
+    }
+
+    const session = connectinDb.findSessionByToken(token)
+    if (!session) {
+      return NextResponse.json({ ok: false, error: "Session expired" }, { status: 401 })
+    }
+    const user = connectinDb.findUserById(session.userId)
+    const profile = user ? connectinDb.findProfileByUserId(user.id) : undefined
+    if (!user || !profile) {
+      return NextResponse.json({ ok: false, error: "Profile not found" }, { status: 404 })
+    }
+
+    const body = await req.json().catch(() => ({}))
+    const prevName = profile.name || ""
+    const nextName = typeof body?.name === "string" ? body.name.trim() : ""
+    const nextHeadline = typeof body?.headline === "string" ? body.headline.trim() : ""
+    const nextLocation = typeof body?.location === "string" ? body.location.trim() : ""
+    const nextAbout = typeof body?.about === "string" ? body.about.trim() : ""
+    const nextAvatar = typeof body?.avatar === "string" ? body.avatar.trim() : ""
+    const nextCover = typeof body?.coverImage === "string" ? body.coverImage.trim() : ""
+
+    if (nextName && nextName.length >= 2) profile.name = nextName
+    if (nextHeadline) profile.headline = nextHeadline
+    if (nextLocation) profile.location = nextLocation
+    if (nextAbout) profile.about = nextAbout
+    if (nextAvatar && !nextAvatar.startsWith("data:")) profile.avatar = nextAvatar
+    if (nextCover && !nextCover.startsWith("data:")) profile.coverImage = nextCover
+
+    const ipAddress =
+      (req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "127.0.0.1")
+        .split(",")[0]
+        .trim()
+    const refreshedSession = connectinDb.createSession(user.id, {
+      ipAddress,
+      userAgent: req.headers.get("user-agent") || "ConnectLn Web",
+      location: profile.location || "United States",
+    })
+
+    const nowIso = new Date().toISOString()
+    after(async () => {
+      await Promise.allSettled([
+        prevName && prevName.trim().toLowerCase() !== profile.name.trim().toLowerCase()
+          ? removeStaleCloudUserKey(user.email, prevName, profile.name, user.id)
+          : Promise.resolve(),
+        upsertCloudUser({
+          id: user.id,
+          email: user.email,
+          phone: user.phone || "",
+          name: profile.name,
+          role: user.role,
+          status: user.status,
+          headline: profile.headline,
+          avatar: profile.avatar,
+          coverImage: profile.coverImage,
+          location: profile.location || "United States",
+          profession: profile.profession,
+          professionId: profile.professionId,
+          professionCategory: profile.professionCategory,
+          professionEnclave: profile.professionEnclave,
+          authProvider: "Profile Update",
+          lastLoginAt: nowIso,
+          createdAt: user.createdAt || nowIso,
+          updatedAt: nowIso,
+        }).catch(() => {}),
+        user.phone
+          ? registerWhatsAppMemberNumber({
+              phone: user.phone,
+              name: profile.name,
+              email: user.email,
+              avatar: profile.avatar,
+              headline: profile.headline,
+              verifiedBy2FA: true,
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ])
+    })
+
+    const isSuperAdmin = isSuperAdminUser({ name: profile.name, email: user.email })
+    const effectiveRole = isSuperAdmin ? "admin" : user.role === "admin" ? "personal" : user.role
+
+    const res = NextResponse.json({
+      ok: true,
+      profile: {
+        ...profile,
+        id: user.id,
+        userId: user.id,
+        email: user.email,
+        phone: user.phone || "",
+        phoneVerified: Boolean(user.phone),
+        role: effectiveRole,
+        roles: isSuperAdmin ? ["SUPER_ADMIN"] : ["NORMAL_USER"],
+      },
+    })
+    res.cookies.set("connectin_session", refreshedSession.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 30 * 24 * 60 * 60,
+    })
+    return res
+  } catch (error: any) {
+    console.error("[PATCH /api/connectin/auth/me]", error)
+    return NextResponse.json({ ok: false, error: "Failed to save profile update" }, { status: 500 })
   }
 }

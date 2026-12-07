@@ -45,6 +45,7 @@ const ConnectLnCommercialFactory = dynamic(() => import("@/components/connectln/
 const ConnectLnTopicsModal = dynamic(() => import("@/components/connectln/ConnectLnTopicsModal").then((m) => m.ConnectLnTopicsModal), { ssr: false })
 const NoctisFrontiersChannelModal = dynamic(() => import("@/components/connectln/NoctisFrontiersChannelModal").then((m) => m.NoctisFrontiersChannelModal), { ssr: false })
 const HomeVeteransActivityCard = dynamic(() => import("@/components/connectln/HomeVeteransActivityCard").then((m) => m.HomeVeteransActivityCard), { ssr: false })
+const VibeLoopSponsoredCard = dynamic(() => import("@/components/connectln/VibeLoopSponsoredCard").then((m) => m.VibeLoopSponsoredCard), { ssr: false })
 import {
   applyProfessionRatioMix,
   DEFAULT_HOME_DISPLAY_CONFIG,
@@ -1528,10 +1529,13 @@ export default function ConnectLnPage() {
       }
 
       if (explicitUser) {
-        // Full profile in localStorage — hydrate immediately
+        // Full profile in localStorage — hydrate immediately and lock Home enclave to the user's registered profession
         if (isMounted) {
           setIsAuthenticated(true)
           setUserData(explicitUser)
+          if (explicitUser.professionEnclave) {
+            setSelectedEnclaves([explicitUser.professionEnclave])
+          }
           const savedPosts = loadStoredPosts(explicitUser)
           const savedConnections = loadStoredConnections()
           const savedRoute = loadStoredSessionRoute()
@@ -1547,28 +1551,34 @@ export default function ConnectLnPage() {
           if (savedRoute.workspace) setActiveWorkspace(savedRoute.workspace)
           setHasHydrated(true)
         }
-        // Silently refresh from server — only if server session email AND name match active user, and never overwrites user's locally saved name, avatar, role, or cover photo
+        // Silently refresh from server — match by email, userId, or name so 2FA name/profession commits from /connectin/profile-settings sync immediately!
         try {
-          const meRes = await fetch("/api/connectin/auth/me")
+          const bgCtrl = new AbortController()
+          const bgTid = window.setTimeout(() => bgCtrl.abort(), 3000)
+          const meRes = await fetch("/api/connectin/auth/me", { cache: "no-store", signal: bgCtrl.signal })
+          window.clearTimeout(bgTid)
           if (meRes.ok && isMounted) {
             const meData = await meRes.json()
             if (meData.authenticated && meData.profile) {
               const latestExplicit = getExplicitStoredUser() || explicitUser
               const explicitEmail = ((latestExplicit as any)?.email || "").toLowerCase().trim()
               const serverEmail = (meData.profile.email || meData.user?.email || "").toLowerCase().trim()
+              const explicitId = String((latestExplicit as any)?.id || (latestExplicit as any)?.userId || "").trim()
+              const serverId = String(meData.profile.userId || meData.user?.id || "").trim()
               const explicitName = (latestExplicit.name || "").toLowerCase().trim()
               const serverName = (meData.profile.name || "").toLowerCase().trim()
-              if (
-                explicitName &&
-                serverName &&
-                explicitName === serverName &&
-                (!explicitEmail || !serverEmail || explicitEmail === serverEmail)
-              ) {
-                const isAdmin = isSuperAdminUser({ name: latestExplicit.name || meData.profile.name, email: explicitEmail || serverEmail })
+              const isSameAccount = Boolean(
+                (explicitEmail && serverEmail && explicitEmail === serverEmail) ||
+                (explicitId && serverId && explicitId === serverId) ||
+                (explicitName && serverName && explicitName === serverName)
+              )
+              if (isSameAccount) {
+                const resolvedName = (meData.profile.name && meData.profile.name.trim()) || latestExplicit.name
+                const isAdmin = isSuperAdminUser({ name: resolvedName, email: serverEmail || explicitEmail })
                 const persistentCustomAvatar = loadPersistentAvatar({
-                  id: (latestExplicit as any)?.id || meData.profile.userId || meData.user?.id || explicitUser.id,
-                  email: explicitEmail || serverEmail,
-                  name: latestExplicit.name || meData.profile.name,
+                  id: serverId || explicitId || explicitUser.id,
+                  email: serverEmail || explicitEmail,
+                  name: resolvedName,
                 })
                 const preferredAvatar =
                   persistentCustomAvatar ||
@@ -1577,15 +1587,18 @@ export default function ConnectLnPage() {
                   latestExplicit.avatar ||
                   meData.profile.avatar
                 const refreshed: UserProfile = {
-                  ...meData.profile,
                   ...latestExplicit,
-                  name: latestExplicit.name || meData.profile.name,
-                  email: (latestExplicit as any)?.email || meData.profile.email || meData.user?.email,
-                  id: (latestExplicit as any)?.id || meData.profile.userId || meData.user?.id || explicitUser.id,
-                  professionId: latestExplicit.professionId || meData.profile.professionId,
-                  profession: latestExplicit.profession || meData.profile.profession,
-                  professionCategory: latestExplicit.professionCategory || meData.profile.professionCategory,
-                  professionEnclave: latestExplicit.professionEnclave || meData.profile.professionEnclave,
+                  ...meData.profile,
+                  name: resolvedName,
+                  email: serverEmail || explicitEmail,
+                  id: serverId || explicitId || explicitUser.id,
+                  headline: meData.profile.headline || latestExplicit.headline,
+                  location: meData.profile.location || latestExplicit.location,
+                  about: meData.profile.about || latestExplicit.about,
+                  professionId: meData.profile.professionId || latestExplicit.professionId,
+                  profession: meData.profile.profession || latestExplicit.profession,
+                  professionCategory: meData.profile.professionCategory || latestExplicit.professionCategory,
+                  professionEnclave: meData.profile.professionEnclave || latestExplicit.professionEnclave,
                   role: isAdmin ? "admin" : "personal",
                   roles: isAdmin ? ["SUPER_ADMIN"] : ["NORMAL_USER"],
                   avatar: preferredAvatar,
@@ -1594,8 +1607,22 @@ export default function ConnectLnPage() {
                       ? latestExplicit.coverImage
                       : meData.profile.coverImage || latestExplicit.coverImage,
                 }
+                const profSwitched = Boolean(
+                  (meData.profile.professionId && meData.profile.professionId !== latestExplicit.professionId) ||
+                  (meData.profile.professionEnclave && meData.profile.professionEnclave !== latestExplicit.professionEnclave)
+                )
                 saveStoredUser(refreshed)
-                setUserData(getExplicitStoredUser() || refreshed)
+                setUserData(refreshed)
+                if (profSwitched) {
+                  try {
+                    localStorage.removeItem("connectin_posts_v1")
+                    localStorage.removeItem("connectln_harvested_media_v1")
+                  } catch {}
+                  if (refreshed.professionEnclave) {
+                    setSelectedEnclaves([refreshed.professionEnclave])
+                  }
+                  setPosts(loadStoredPosts(refreshed))
+                }
               }
             }
           }
@@ -5165,20 +5192,28 @@ export default function ConnectLnPage() {
               {/* Feed Posts (Windowed Progressive Stream) */}
               <div className="space-y-2 sm:space-y-3">
                 {homeDisplayConfig.sections.showTopProfessionVideos &&
-                  remainingStreamPosts.slice(0, visibleStreamCount).map((post) => (
-                    <FeedPostCard
-                      key={post.id}
-                      post={post}
-                      currentUser={userData}
-                      onToggleReaction={handleToggleReaction}
-                      onAddComment={handleAddComment}
-                      onLikeComment={handleLikeComment}
-                      onToggleSave={handleToggleSave}
-                      onVotePoll={handleVotePoll}
-                      onSelectMember={handleInspectMember}
-                      onDeletePost={handleDeletePost}
-                      onRepost={handleRepostPost}
-                    />
+                  remainingStreamPosts.slice(0, visibleStreamCount).map((post, streamIdx) => (
+                    <React.Fragment key={post.id}>
+                      <FeedPostCard
+                        post={post}
+                        currentUser={userData}
+                        onToggleReaction={handleToggleReaction}
+                        onAddComment={handleAddComment}
+                        onLikeComment={handleLikeComment}
+                        onToggleSave={handleToggleSave}
+                        onVotePoll={handleVotePoll}
+                        onSelectMember={handleInspectMember}
+                        onDeletePost={handleDeletePost}
+                        onRepost={handleRepostPost}
+                      />
+                      {/* Clean, uncluttered LinkedIn-style Promoted VibeLoop Market card (1 every 6 posts, never at top) */}
+                      {(streamIdx + 1) % 6 === 0 && (
+                        <VibeLoopSponsoredCard
+                          variant="feed"
+                          adIndex={Math.floor(streamIdx / 6)}
+                        />
+                      )}
+                    </React.Fragment>
                   ))}
 
                 {homeDisplayConfig.sections.showTopProfessionVideos &&
@@ -5348,6 +5383,8 @@ export default function ConnectLnPage() {
                   })
                 }}
               />
+              {/* Subtle Desktop-Only VibeLoop Market Promoted Deal Pick */}
+              <VibeLoopSponsoredCard variant="sidebar" adIndex={0} />
             </div>
           </div>
         )}
@@ -5395,6 +5432,7 @@ export default function ConnectLnPage() {
                   return next
                 })
               } else {
+                saveStoredUser(updated)
                 setUserData(updated)
               }
             }}

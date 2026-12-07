@@ -255,9 +255,12 @@ export default function ConnectLnProfileSettingsPortalPage() {
           `2FA verified — your profession (${committed.profession}) and profile have been committed.`
       )
 
-      // Persist immediately into client vault so returning to /connectin reflects the new profession with 0 lag
+      // Persist immediately into client vault & clear stale feed/job/enclave caches so Home, Jobs, Learn & Sidebar immediately switch to the new profession & name
       try {
         const existingLocal = loadStoredUser()
+        const didProfessionChange = Boolean(
+          committed.professionId && committed.professionId !== existingLocal?.professionId
+        )
         saveStoredUser({
           ...(existingLocal || {}),
           id: committed.id || existingLocal?.id || "user_self",
@@ -272,11 +275,17 @@ export default function ConnectLnProfileSettingsPortalPage() {
           professionId: committed.professionId,
           professionCategory: committed.professionCategory,
           professionEnclave: committed.professionEnclave,
+          ...(didProfessionChange ? { experience: [], certifications: [] } : {}),
           skills: (committed.skills || []).map((s: any) =>
             typeof s === "string" ? { name: s, endorsements: 1 } : s
           ),
         } as any)
         window.localStorage.removeItem("connectin_posts_v1")
+        if (didProfessionChange) {
+          window.localStorage.removeItem("connectln_harvested_media_v1")
+          window.localStorage.removeItem("connectin_connections_v1")
+          window.localStorage.removeItem("connectin_active_tab_v1")
+        }
       } catch {}
 
       setStep("committed")
@@ -474,13 +483,13 @@ export default function ConnectLnProfileSettingsPortalPage() {
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-                    <Link
+                    <a
                       href="/connectin"
                       className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] px-6 py-2.5 text-sm font-bold text-white transition-colors"
                     >
                       <span>Return to ConnectLn (Home · Jobs · Learn)</span>
                       <ArrowRight className="h-4 w-4" />
-                    </Link>
+                    </a>
                     <button
                       type="button"
                       onClick={() => {

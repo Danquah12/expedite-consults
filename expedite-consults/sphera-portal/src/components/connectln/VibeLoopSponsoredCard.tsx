@@ -1,0 +1,317 @@
+"use client"
+
+import React, { useState, useRef, useEffect } from "react"
+import {
+  ShoppingBag,
+  ExternalLink,
+  Volume2,
+  VolumeX,
+  X,
+  ChevronRight,
+  Zap,
+  Play,
+} from "lucide-react"
+import {
+  VIBELOOP_SPONSORED_ITEMS,
+  type VibeLoopSponsoredItem,
+} from "@/lib/vibeloop-sponsored-ads"
+
+interface VibeLoopSponsoredCardProps {
+  variant?: "feed" | "sidebar"
+  adIndex?: number
+}
+
+/**
+ * Clean, understated LinkedIn-style Promoted card for VibeLoop Market & SPHERA-BAZAAR.
+ * Matches ConnectLn's card geometry, stays muted by default, and can be dismissed with one click.
+ */
+export function VibeLoopSponsoredCard({
+  variant = "feed",
+  adIndex = 0,
+}: VibeLoopSponsoredCardProps) {
+  const [dismissed, setDismissed] = useState(false)
+  const [currentIdx, setCurrentIdx] = useState(
+    () => Math.abs(adIndex) % VIBELOOP_SPONSORED_ITEMS.length
+  )
+  const [isMuted, setIsMuted] = useState(true)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const cardRef = useRef<HTMLDivElement | null>(null)
+
+  const item: VibeLoopSponsoredItem =
+    VIBELOOP_SPONSORED_ITEMS[currentIdx % VIBELOOP_SPONSORED_ITEMS.length]
+
+  // Auto-play silently only while the in-feed card is visibly centered in viewport
+  useEffect(() => {
+    if (variant !== "feed" || dismissed) return
+    const el = cardRef.current
+    const vid = videoRef.current
+    if (!el || !vid || typeof IntersectionObserver === "undefined") return
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+          vid.muted = isMuted
+          vid
+            .play()
+            .then(() => setIsPlaying(true))
+            .catch(() => {})
+        } else {
+          vid.pause()
+          setIsPlaying(false)
+        }
+      },
+      { threshold: [0.2, 0.45, 0.7] }
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [variant, dismissed, currentIdx, isMuted])
+
+  if (dismissed || !item) return null
+
+  // ─── COMPACT DESKTOP RIGHT-SIDEBAR PROMOTED PICK (LinkedIn-style subtle card) ───
+  if (variant === "sidebar") {
+    return (
+      <div
+        data-testid="vibeloop-sidebar-sponsored"
+        className="mt-3 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-xs space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-black shrink-0">
+              V
+            </span>
+            <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 truncate">
+              Promoted · VibeLoop Market
+            </span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentIdx((prev) => (prev + 1) % VIBELOOP_SPONSORED_ITEMS.length)
+              }
+              title="Next VibeLoop pick"
+              className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-0.5"
+            >
+              <span>Next</span>
+              <ChevronRight className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissed(true)}
+              aria-label="Hide promoted deal"
+              className="rounded-md p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <a
+          href={item.vibeloopUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex items-center gap-3 rounded-lg p-1 -m-1 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors"
+        >
+          <div className="relative h-16 w-16 rounded-lg overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0 border border-zinc-200/70 dark:border-zinc-700/70">
+            <img
+              src={item.thumbUrl}
+              alt={item.title}
+              className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+              loading="lazy"
+            />
+            <span className="absolute bottom-1 right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white">
+              <Play className="h-2.5 w-2.5 fill-current" />
+            </span>
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 line-clamp-2 leading-snug group-hover:text-[#0A66C2] dark:group-hover:text-sky-400">
+              {item.title}
+            </p>
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <span className="font-extrabold text-zinc-900 dark:text-zinc-100">
+                {item.price}
+              </span>
+              <span className="text-zinc-400">·</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-semibold truncate">
+                {item.badge}
+              </span>
+            </div>
+            <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+              Code <span className="font-mono font-bold text-zinc-700 dark:text-zinc-300">{item.promoCode}</span> · 10% off
+            </p>
+          </div>
+        </a>
+
+        <div className="flex items-center gap-2 pt-0.5">
+          <a
+            href={item.quickBuyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3 py-1.5 text-[11px] font-bold text-white transition-colors"
+          >
+            <Zap className="h-3 w-3" />
+            <span>Quick Buy</span>
+          </a>
+          <a
+            href={item.vibeloopUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1 rounded-full border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 px-3 py-1.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
+          >
+            <span>VibeLoop</span>
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+      </div>
+    )
+  }
+
+  // ─── NATIVE LINKEDIN-STYLE IN-FEED PROMOTED VIDEO CARD ───
+  return (
+    <article
+      ref={cardRef}
+      data-testid="vibeloop-feed-sponsored"
+      className="bg-white dark:bg-zinc-900 border-y sm:border border-zinc-200/90 dark:border-zinc-800 sm:rounded-xl overflow-hidden shadow-xs"
+    >
+      {/* Subtle Native Header */}
+      <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1a1917] text-white font-black text-sm shrink-0 border border-zinc-800">
+            VL
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate leading-tight">
+              {item.brand}
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+              <span>Promoted</span>
+              <span>·</span>
+              <span>SPHERA-BAZAAR Verified Checkout</span>
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          aria-label="Hide promoted post"
+          title="Hide this promoted item"
+          className="rounded-full p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Concise 2-Line Copy */}
+      <div className="px-4 pb-2.5">
+        <p className="text-[13.5px] text-zinc-800 dark:text-zinc-200 leading-relaxed">
+          {item.tagline}{" "}
+          <span className="text-zinc-500 dark:text-zinc-400">
+            Use code <strong className="font-mono text-zinc-800 dark:text-zinc-200">{item.promoCode}</strong> for 10% off.
+          </span>
+        </p>
+      </div>
+
+      {/* Clean Bounded Video Stage (Never Oversized, Muted by Default) */}
+      <div className="relative bg-zinc-950 w-full flex items-center justify-center max-h-[380px] overflow-hidden">
+        <video
+          ref={videoRef}
+          src={item.videoUrl}
+          poster={item.posterUrl}
+          muted={isMuted}
+          loop
+          playsInline
+          preload="metadata"
+          onClick={() => {
+            const vid = videoRef.current
+            if (!vid) return
+            if (vid.paused) {
+              vid.play().then(() => setIsPlaying(true)).catch(() => {})
+            } else {
+              vid.pause()
+              setIsPlaying(false)
+            }
+          }}
+          className="w-full max-h-[380px] object-contain cursor-pointer"
+        />
+
+        <span className="pointer-events-none absolute top-2.5 left-3 rounded-full bg-black/65 backdrop-blur-xs px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+          {item.badge}
+        </span>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            const nextMuted = !isMuted
+            setIsMuted(nextMuted)
+            if (videoRef.current) {
+              videoRef.current.muted = nextMuted
+              if (!nextMuted && videoRef.current.paused) {
+                videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {})
+              }
+            }
+          }}
+          aria-label={isMuted ? "Unmute video" : "Mute video"}
+          className="absolute bottom-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-black/70 hover:bg-black/85 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer"
+        >
+          {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+          <span>{isMuted ? "Sound off" : "Sound on"}</span>
+        </button>
+
+        {!isPlaying && (
+          <button
+            type="button"
+            onClick={() => {
+              const vid = videoRef.current
+              if (!vid) return
+              vid.play().then(() => setIsPlaying(true)).catch(() => {})
+            }}
+            aria-label="Play product video"
+            className="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/65 hover:bg-black/80 text-white transition-colors cursor-pointer"
+          >
+            <Play className="h-5 w-5 fill-current ml-0.5" />
+          </button>
+        )}
+      </div>
+
+      {/* LinkedIn-Style Clean Product CTA Footer Strip */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3 bg-zinc-50/90 dark:bg-zinc-800/40 border-t border-zinc-200/80 dark:border-zinc-800">
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+            {item.title}
+          </p>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
+            <span className="font-extrabold text-zinc-900 dark:text-zinc-100">{item.price}</span>
+            <span>·</span>
+            <span>Apple Pay &amp; Card · Free shipping $50+</span>
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href={item.vibeloopUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
+          >
+            <ShoppingBag className="h-3.5 w-3.5" />
+            <span>VibeLoop</span>
+          </a>
+          <a
+            href={item.quickBuyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0A66C2] hover:bg-[#004182] px-4 py-1.5 text-xs font-extrabold text-white transition-colors"
+          >
+            <Zap className="h-3.5 w-3.5" />
+            <span>Quick Buy</span>
+          </a>
+        </div>
+      </div>
+    </article>
+  )
+}

@@ -553,6 +553,15 @@ export function ProfileView({
   const [editHeadline, setEditHeadline] = useState(user.headline)
   const [editLocation, setEditLocation] = useState(user.location)
   const [editAbout, setEditAbout] = useState(user.about)
+
+  useEffect(() => {
+    if (isEditProfileOpen) {
+      setEditName(user.name || "")
+      setEditHeadline(user.headline || "")
+      setEditLocation(user.location || "")
+      setEditAbout(user.about || "")
+    }
+  }, [isEditProfileOpen, user.name, user.headline, user.location, user.about])
   const [editAvatar, setEditAvatar] = useState(user.avatar)
   const [editCover, setEditCover] = useState(user.coverImage || "")
   const [editSavedSuccess, setEditSavedSuccess] = useState(false)
@@ -1212,6 +1221,22 @@ export function ProfileView({
     persistWorkspaceUserProfile(updated)
     if (onUpdateUser) {
       onUpdateUser(updated)
+    }
+
+    // Persist updated name, headline, location & bio into the server session cookie & Cloud Directory so it NEVER reverts on refresh
+    if (isAccountOwner) {
+      fetch("/api/connectin/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: updated.name,
+          headline: updated.headline,
+          location: updated.location,
+          about: updated.about,
+          avatar: updated.avatar,
+          coverImage: updated.coverImage,
+        }),
+      }).catch(() => {})
     }
 
     setEditSavedSuccess(true)
