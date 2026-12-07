@@ -5,7 +5,7 @@ import { Volume2, VolumeX, Zap, SkipForward, ExternalLink } from "lucide-react"
 import { VIBELOOP_SPONSORED_ITEMS } from "@/lib/vibeloop-sponsored-ads"
 
 interface VibeLoopVideoAdBumperProps {
-  phase: "preroll" | "endroll"
+  phase: "midroll" | "endroll" | "preroll"
   seedKey: string
   playerId: string
   skipAfterSeconds?: number
@@ -103,9 +103,11 @@ export function VibeLoopVideoAdBumper({
     totalDuration > 0 ? Math.min(100, Math.max(0, (elapsed / totalDuration) * 100)) : 0
 
   const utmSuffix =
-    phase === "preroll"
-      ? "&utm_medium=video_preroll"
-      : "&utm_medium=video_endroll"
+    phase === "midroll"
+      ? "&utm_medium=video_midroll"
+      : phase === "preroll"
+        ? "&utm_medium=video_preroll"
+        : "&utm_medium=video_endroll"
 
   return (
     <div

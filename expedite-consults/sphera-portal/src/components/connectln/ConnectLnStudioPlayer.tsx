@@ -445,46 +445,34 @@ export function ConnectLnStudioPlayer({
     return 180
   })
 
-  // Short 5s VibeLoop Market Pre-Roll & Pre-End Video Ad Bumper state
-  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "endroll">(() =>
-    !isExternallyPaused && effectiveAutoPlay ? "preroll" : "none"
-  )
-  const adPhaseRef = useRef<"none" | "preroll" | "endroll">(adPhase)
-  const preRollDoneRef = useRef<boolean>(false)
+  // Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts
+  const [adPhase, setAdPhase] = useState<"none" | "midroll" | "endroll">("none")
+  const adPhaseRef = useRef<"none" | "midroll" | "endroll">("none")
+  const midRollDoneRef = useRef<boolean>(false)
   const endRollDoneRef = useRef<boolean>(false)
   adPhaseRef.current = adPhase
 
   const activeMediaSeedKey = `${activeDirectVideoUrl || activeYoutubeId || activeEmbedUrl || ""}::${activeTitle}`
   useEffect(() => {
-    preRollDoneRef.current = false
+    midRollDoneRef.current = false
     endRollDoneRef.current = false
-    setAdPhase(!effectiveStopped ? "preroll" : "none")
+    setAdPhase("none")
   }, [activeMediaSeedKey])
 
-  // Start pre-roll bumper cleanly whenever this Studio player becomes active for the first time; clear if stopped
+  // Clear advert overlay if another video takes focus or player is stopped
   useEffect(() => {
-    if (effectiveStopped) {
-      if (adPhaseRef.current !== "none") setAdPhase("none")
-      return
-    }
-    if (!preRollDoneRef.current && adPhaseRef.current === "none") {
-      setAdPhase("preroll")
+    if (effectiveStopped && adPhaseRef.current !== "none") {
+      setAdPhase("none")
     }
   }, [effectiveStopped])
 
-  // Trigger short 5s pre-end bumper right before the video ends (~last 2.5 seconds)
+  // Trigger full VibeLoop advert in the middle (50%) and right before the video ends (~last 2.5s)
   useEffect(() => {
-    if (
-      effectiveStopped ||
-      !isPlaying ||
-      adPhaseRef.current !== "none" ||
-      !preRollDoneRef.current ||
-      endRollDoneRef.current
-    ) {
+    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 8) {
       return
     }
-    if (duration >= 8 && currentTime >= duration - 2.5) {
-      endRollDoneRef.current = true
+
+    const pauseUnderlyingVideo = () => {
       if (html5VideoRef.current && !html5VideoRef.current.paused) {
         try {
           html5VideoRef.current.pause()
@@ -497,6 +485,18 @@ export function ConnectLnStudioPlayer({
           )
         } catch {}
       }
+    }
+
+    if (!midRollDoneRef.current && currentTime >= duration * 0.5 && currentTime < duration - 2.5) {
+      midRollDoneRef.current = true
+      pauseUnderlyingVideo()
+      setAdPhase("midroll")
+      return
+    }
+
+    if (!endRollDoneRef.current && currentTime >= duration - 2.5) {
+      endRollDoneRef.current = true
+      pauseUnderlyingVideo()
       setAdPhase("endroll")
     }
   }, [currentTime, duration, isPlaying, effectiveStopped])
@@ -1562,22 +1562,6 @@ export function ConnectLnStudioPlayer({
               </div>
             )}
           </div>
-        ) : adPhase === "preroll" ? (
-          <div className="relative h-full w-full bg-black">
-            <VibeLoopVideoAdBumper
-              phase="preroll"
-              seedKey={activeMediaSeedKey}
-              playerId={effectivePlayerId}
-              skipAfterSeconds={5}
-              preferMuted={isMutedState || shouldMuteForTranslation()}
-              onComplete={() => {
-                preRollDoneRef.current = true
-                setAdPhase("none")
-                setIsPlaying(true)
-                setPlaybackPhase("playing")
-              }}
-            />
-          </div>
         ) : isHtml5Direct && activeDirectVideoUrl ? (
           <video
             ref={html5VideoRef}
@@ -1761,10 +1745,10 @@ export function ConnectLnStudioPlayer({
           </div>
         )}
 
-        {/* Full-Length VibeLoop Market Pre-End Video Ad Bumper (triggers right before video ends) */}
-        {!effectiveStopped && adPhase === "endroll" && (
+        {/* Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts */}
+        {!effectiveStopped && (adPhase === "midroll" || adPhase === "endroll") && (
           <VibeLoopVideoAdBumper
-            phase="endroll"
+            phase={adPhase}
             seedKey={activeMediaSeedKey}
             playerId={effectivePlayerId}
             skipAfterSeconds={5}

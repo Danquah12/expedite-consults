@@ -136,14 +136,14 @@ export function AutoPlayInViewVideo({
   const [isTranslatingDuck, setIsTranslatingDuck] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(35)
-  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "endroll">("none")
-  const adPhaseRef = useRef<"none" | "preroll" | "endroll">("none")
-  const preRollDoneRef = useRef(false)
+  const [adPhase, setAdPhase] = useState<"none" | "midroll" | "endroll">("none")
+  const adPhaseRef = useRef<"none" | "midroll" | "endroll">("none")
+  const midRollDoneRef = useRef(false)
   const endRollDoneRef = useRef(false)
   adPhaseRef.current = adPhase
 
   useEffect(() => {
-    preRollDoneRef.current = false
+    midRollDoneRef.current = false
     endRollDoneRef.current = false
     setAdPhase("none")
   }, [activeSrc])
@@ -307,25 +307,6 @@ export function AutoPlayInViewVideo({
 
       isInFocusRef.current = true
       userManuallyMutedRef.current = false
-
-      // Insert short 5s VibeLoop pre-roll bumper before the main video begins
-      if (!preRollDoneRef.current) {
-        if (adPhaseRef.current !== "preroll") {
-          silenceOtherMedia(v, isTargetNonEnglish())
-          notifyExclusiveVideoPlay(resolvedSlotId)
-          if (!v.paused) {
-            programmaticPauseRef.current = true
-            try {
-              v.pause()
-            } catch {}
-            window.setTimeout(() => {
-              programmaticPauseRef.current = false
-            }, 80)
-          }
-          setAdPhase("preroll")
-        }
-        return
-      }
 
       if (adPhaseRef.current !== "none") return
 
@@ -618,9 +599,27 @@ export function AutoPlayInViewVideo({
               lastTimeEmitRef.current = now
               setCurrentTime(t)
             }
-            // Insert short 5s VibeLoop pre-end bumper right before the video finishes
+            // Mid-roll full VibeLoop advert at 50% of playback
             if (
-              preRollDoneRef.current &&
+              !midRollDoneRef.current &&
+              adPhaseRef.current === "none" &&
+              d >= 6 &&
+              t >= d * 0.5 &&
+              t < d - 2.5
+            ) {
+              midRollDoneRef.current = true
+              programmaticPauseRef.current = true
+              try {
+                vid.pause()
+              } catch {}
+              window.setTimeout(() => {
+                programmaticPauseRef.current = false
+              }, 80)
+              setAdPhase("midroll")
+              return
+            }
+            // Pre-end full VibeLoop advert right before the video finishes
+            if (
               !endRollDoneRef.current &&
               adPhaseRef.current === "none" &&
               d >= 6 &&
@@ -639,22 +638,6 @@ export function AutoPlayInViewVideo({
           }}
           onPlay={(e) => {
             const current = e.currentTarget
-            // If user manually clicks Play before pre-roll has played, run the short pre-roll bumper first
-            if (!preRollDoneRef.current && adPhaseRef.current === "none") {
-              isInFocusRef.current = true
-              userPausedInViewRef.current = false
-              programmaticPauseRef.current = true
-              try {
-                current.pause()
-              } catch {}
-              window.setTimeout(() => {
-                programmaticPauseRef.current = false
-              }, 80)
-              notifyExclusiveVideoPlay(resolvedSlotId)
-              notifyManualVideoOverride(resolvedSlotId, containerRef.current)
-              setAdPhase("preroll")
-              return
-            }
             const translating = isTargetNonEnglish()
             const callSilent = Boolean(
               (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
@@ -701,7 +684,7 @@ export function AutoPlayInViewVideo({
           className={className}
         />
 
-        {/* Full-Length VibeLoop Market Pre-Roll & Pre-End Video Ad Bumper */}
+        {/* Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts */}
         {adPhase !== "none" && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
@@ -710,9 +693,6 @@ export function AutoPlayInViewVideo({
             skipAfterSeconds={5}
             preferMuted={userManuallyMutedRef.current || isTargetNonEnglish()}
             onComplete={() => {
-              if (adPhaseRef.current === "preroll") {
-                preRollDoneRef.current = true
-              }
               setAdPhase("none")
               window.setTimeout(() => {
                 resumeMainVideoAfterBumper()
