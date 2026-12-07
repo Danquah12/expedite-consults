@@ -131,7 +131,7 @@ async function dispatchMinimizedWakeupPushForTargets(params: {
         }
       })
     ),
-    new Promise((resolve) => setTimeout(resolve, 1500)),
+    new Promise((resolve) => setTimeout(resolve, 4500)),
   ])
 }
 
@@ -3044,9 +3044,35 @@ export async function POST(req: NextRequest) {
       ACTIVE_CALLS_STORE.set(callId, record)
       savePersistedCalls()
 
-      if (action === "create" && !body.skip_push) {
+      const isInitialOutgoingRing =
+        (action === "create" ||
+          (action === "join" && Boolean(body.reopen) && !body.is_answering_recipient)) &&
+        !body.skip_push
+
+      if (isInitialOutgoingRing) {
         const pushTargets: Array<{ phone?: string; email?: string; name?: string }> = []
         if (record.target_recipient_phone || record.target_recipient_email || record.target_recipient_name) {
+          // Auto-enrich missing recipient phone from the ConnectLn directory so the callee's phone matches immediately
+          if (!record.target_recipient_phone && (record.target_recipient_email || record.target_recipient_name)) {
+            const enriched = await Promise.race([
+              lookupWhatsAppRecipient({
+                targetEmail: record.target_recipient_email,
+                targetName: record.target_recipient_name,
+              }).catch(() => null),
+              new Promise<null>((r) => setTimeout(() => r(null), 1200)),
+            ])
+            if (enriched?.dialablePhone) {
+              record.target_recipient_phone = enriched.dialablePhone
+              updatedParticipant.target_recipient_phone = enriched.dialablePhone
+              if (!record.target_recipient_email && enriched.member?.email) {
+                record.target_recipient_email = enriched.member.email
+                updatedParticipant.target_recipient_email = enriched.member.email
+              }
+              ACTIVE_CALLS_STORE.set(callId, record)
+              savePersistedCalls()
+              await pushCloudCallParticipant(callId, updatedParticipant, true).catch(() => {})
+            }
+          }
           pushTargets.push({
             phone: record.target_recipient_phone,
             email: record.target_recipient_email,

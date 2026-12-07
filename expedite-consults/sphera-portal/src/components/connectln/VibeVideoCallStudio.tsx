@@ -3974,13 +3974,31 @@ export function VibeVideoCallStudio({
           ? window.localStorage.getItem("connectln_my_whatsapp_phone_v1") || ""
           : ""
 
+      // When initiating a call from the Calls tab, dispatch WhatsApp-style Web Push + FCM + Email wakeup
+      // so the registered recipient's phone rings and pops up even when locked or backgrounded!
+      if (shouldReopen && !isInvitedGuestLink && conversationName) {
+        void fetch("/api/connectin/calls/whatsapp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "start_call",
+            callId,
+            callMode: callModeRef.current === "audio" ? "audio" : "video",
+            callerName: st.localDisplayName || "ConnectLn Caller",
+            callerEmail: currentUserEmail || undefined,
+            callerPhone: studioLinkedPhone || undefined,
+            callerAvatar: studioCallerAvatarRef.current || undefined,
+            targetName: conversationName,
+          }),
+        }).catch(() => {})
+      }
+
       fetch("/api/v1/calls", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
           action: shouldReopen ? (isInvitedGuestLink ? "join" : "create") : "heartbeat",
-          skip_push: shouldReopen && !isInvitedGuestLink ? true : undefined,
           reopen: shouldReopen,
           call_id: callId,
           user_id: localParticipantId,

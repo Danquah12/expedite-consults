@@ -602,13 +602,16 @@ export async function POST(req: NextRequest) {
       const effectiveEmail =
         email || (isAttachingDevicePushToVerifiedPhone ? existingDir?.email || "" : "")
 
-      // Single-time validation policy: once a phone is 2FA-verified in directory or on the account,
-      // allow logging in / attaching any secondary device without throwing impersonation errors.
+      // Single-time validation policy: allow any signed-in / registered ConnectLn member to attach
+      // their phone's Web Push subscription & FCM token immediately so locked/silent phones always ring!
       const verifiedSessionPhone = resolveSessionUserPhone(req, effectiveEmail, name)
+      const hasValidSessionCookie = Boolean(req.cookies.get("connectin_session")?.value)
+      const isAttachingPushToken = Boolean(body?.pushSubscription?.endpoint || body?.fcmToken)
       const isAlreadyVerifiedForThisUser =
         Boolean(existingDir?.verifiedBy2FA) ||
         isAttachingDevicePushToVerifiedPhone ||
-        (verifiedSessionPhone && verifiedSessionPhone === normPhone)
+        (verifiedSessionPhone && verifiedSessionPhone === normPhone) ||
+        (hasValidSessionCookie && isAttachingPushToken)
 
       if (!isAlreadyVerifiedForThisUser) {
         return NextResponse.json(

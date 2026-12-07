@@ -343,6 +343,12 @@ export function ConnectLnIncomingCallBanner({
     const mode: "audio" | "video" = call.call_type === "audio" ? "audio" : "video"
 
     startLoudPhoneRingtone()
+    // Vibrate phone immediately (works even when the phone is on silent mode!)
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        navigator.vibrate([800, 250, 800, 250, 1000])
+      }
+    } catch {}
     if (
       isIncomingRingtoneAudiblyPlaying() &&
       typeof navigator !== "undefined" &&
@@ -362,7 +368,7 @@ export function ConnectLnIncomingCallBanner({
 
     if (
       typeof document !== "undefined" &&
-      (document.hidden || !document.hasFocus() || isAlwaysOnTopReceiverOpen())
+      (document.hidden || !document.hasFocus() || isAlwaysOnTopReceiverOpen() || isMobileDevice)
     ) {
       void triggerSystemIncomingCallAlert({
         callId: call.id,
@@ -990,9 +996,9 @@ export function ConnectLnIncomingCallBanner({
     const initTimer = window.setTimeout(() => {
       void checkIncoming()
       postSwWatchState(true)
-    }, 1500)
+    }, 150)
     setForegroundCallPollCallback(checkIncoming)
-    const stopWorker = createUnthrottledCallPollWorker(6000, checkIncoming)
+    const stopWorker = createUnthrottledCallPollWorker(1800, checkIncoming)
     const onVisOrFocus = () => {
       setPipReceiverActive(isAlwaysOnTopReceiverOpen())
       if (typeof document !== "undefined" && document.hidden) {
@@ -1081,6 +1087,35 @@ export function ConnectLnIncomingCallBanner({
 
     triggerImmediateIncomingCallRinging(incomingCall)
   }, [incomingCall?.id, incomingCall?.initiator_avatar, incomingCall?.participants?.[0]?.avatar, hasOpenModal])
+
+  // Continuous WhatsApp-style mobile phone vibration while actively ringing (even when phone is silent)
+  useEffect(() => {
+    if (!incomingCall?.id || hasOpenModal || isAlreadyInCallStudio || isDndActive) {
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          navigator.vibrate(0)
+        }
+      } catch {}
+      return
+    }
+    const pulseVibrate = () => {
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          navigator.vibrate([800, 250, 800, 250, 900])
+        }
+      } catch {}
+    }
+    pulseVibrate()
+    const vibTimer = window.setInterval(pulseVibrate, 3200)
+    return () => {
+      window.clearInterval(vibTimer)
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          navigator.vibrate(0)
+        }
+      } catch {}
+    }
+  }, [incomingCall?.id, hasOpenModal, isAlreadyInCallStudio, isDndActive])
 
   // Fast 1.5s cancellation watchdog while actively ringing so if caller cancels the call,
   // recipient's ringtone silences immediately even if Pusher/WebPush is unavailable or delayed.
@@ -1182,12 +1217,12 @@ export function ConnectLnIncomingCallBanner({
         <div className="min-w-0">
           <p className="text-xs font-extrabold text-emerald-300 flex items-center gap-1.5">
             <Bell className="h-4 w-4 shrink-0" />
-            <span>Enable Background Call Ringing &amp; Alerts</span>
+            <span>Enable WhatsApp-Style Incoming Call Pop-Ups &amp; Ringing</span>
           </p>
           <p className="text-[11px] text-zinc-200 leading-snug mt-0.5">
             {isIosBrowserTab
-              ? "iPhone: Tap Activate to unlock minimized ringing (or Share ⬆️ → Add to Home Screen for lock-screen calls)."
-              : "Click Activate once so incoming calls ring out loud and alert you silently in the background even when minimized."}
+              ? "iPhone: Tap Activate for instant ringing — and use Share ⬆️ → Add to Home Screen so calls pop up even when locked or silent."
+              : "Tap Activate once so incoming Mail & Chat and Calls pop up & ring on your phone even when locked, silent, or minimized."}
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">

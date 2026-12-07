@@ -1,4 +1,4 @@
-/* ConnectLn Service Worker v2026-11-24-whatsapp-stopring-v2 — Background & Minimized Incoming Video & Voice Call Ringing + High-Visibility Banner */
+/* ConnectLn Service Worker v2026-12-06-whatsapp-lockscreen-v3 — Always-On Lock-Screen & Silent-Phone Incoming Video & Voice Call Pop-Up */
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
@@ -73,13 +73,8 @@ async function ringNotificationUntilAnsweredOrEnded(spec, payload) {
     return;
   }
 
-  const initialClients = await self.clients
-    .matchAll({ type: "window", includeUncontrolled: true })
-    .catch(() => []);
-  if (initialClients.some((c) => c.visibilityState === "visible" && c.focused)) {
-    return;
-  }
-
+  // Always show the high-priority lock-screen / heads-up incoming call banner immediately
+  // (on mobile phones, a locked screen can still report a visible tab — never suppress the alert!)
   await self.registration.showNotification(spec.title, spec.options).catch(() => {});
 
   for (let step = 0; step < 30; step++) {

@@ -3413,12 +3413,53 @@ export function MessagingView({
                         : '');
                 const isFreshOutgoingSession =
                     Date.now() - (callStartMsRef.current || Date.now()) < 15000;
+                const targetPhoneVal =
+                    (activeThread as any)?.recipientPhone ||
+                    (activeThread as any)?.phone ||
+                    undefined;
+
+                // On first outgoing call beat from Mail & Chat, ALSO fire ConnectLn's WhatsApp-style
+                // multi-channel wakeup (Web Push + Android FCM + Instant Email Alert) so the callee's
+                // phone rings and pops up even when silent, locked, or in the background!
+                if (isFirst && activeThread?.title) {
+                    void fetch('/api/connectin/calls/whatsapp', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'start_call',
+                            callId: activeThread.id,
+                            callMode: activeCallMode === 'audio' ? 'audio' : 'video',
+                            callerName: currentUser?.name || 'ConnectLn Caller',
+                            callerEmail: currentUser?.email || undefined,
+                            callerPhone: huddleLinkedPhone || undefined,
+                            callerAvatar: huddleCallerAvatarRef.current || undefined,
+                            targetName: activeThread.title,
+                            targetEmail: activeThread.recipientEmail || undefined,
+                            targetPhone: targetPhoneVal,
+                        }),
+                    })
+                        .then((r) => (r.ok ? r.json() : null))
+                        .then((wakeData) => {
+                            if (!mounted || !wakeData?.ok) return;
+                            if (wakeData.pushDeliveredCount > 0) {
+                                triggerToast(
+                                    `🔔 Ringing ${activeThread.title}'s phone (${wakeData.pushDeliveredCount} device${wakeData.pushDeliveredCount > 1 ? 's' : ''} alerted)`
+                                );
+                            } else if (wakeData.isRegisteredOnConnectLn) {
+                                triggerToast(
+                                    `🔔 Calling ${activeThread.title} on ConnectLn${wakeData.emailAlertSent ? ' (instant alert sent)' : ''}...`
+                                );
+                            }
+                        })
+                        .catch(() => {});
+                }
+
                 const res = await fetch('/api/v1/calls', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     signal: controller.signal,
                     body: JSON.stringify({
-                        action: isFirst ? 'join' : 'heartbeat',
+                        action: isFirst ? 'create' : 'heartbeat',
                         reopen: isFirst || isFreshOutgoingSession,
                         call_id: activeThread.id,
                         user_id: huddleLocalPeerId,
@@ -3427,6 +3468,7 @@ export function MessagingView({
                         call_type: isScreenSharing ? 'screenshare' : activeCallMode || 'video',
                         target_recipient_name: activeThread.title,
                         target_recipient_email: activeThread.recipientEmail,
+                        target_recipient_phone: targetPhoneVal,
                         display_name: currentUser?.name || 'You',
                         avatar: huddleCallerAvatarRef.current || undefined,
                         initiator_avatar: huddleCallerAvatarRef.current || undefined,
