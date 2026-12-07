@@ -332,24 +332,28 @@ export function ConnectLnStudioPlayer({
   const activeSourceLangLabel = inlineVideoOverride?.sourceLanguageLabel || sourceLanguageLabel
   const effectiveAutoPlay = isExternallyPaused ? false : (inlineVideoOverride ? true : autoPlay)
 
-  const effectiveProvider = inferProviderFromUrls(
-    inlineVideoOverride?.sourceProvider ?? sourceProvider,
-    activeDirectVideoUrl,
-    activeEmbedUrl,
-    activeYoutubeId
-  )
   const [html5FallbackToEmbed, setHtml5FallbackToEmbed] = useState<boolean>(false)
+  const [html5FallbackToYoutube, setHtml5FallbackToYoutube] = useState<boolean>(false)
+  const effectiveGeminiOriginal = html5FallbackToYoutube ? null : geminiOriginal
+  const resolvedYoutubeId = effectiveGeminiOriginal ? "" : rawYoutubeId
+  const resolvedDirectVideoUrl = effectiveGeminiOriginal ? effectiveGeminiOriginal.mp4Url : rawDirectVideoUrl
+  const effectiveProvider = effectiveGeminiOriginal
+    ? "connectln_native"
+    : inferProviderFromUrls(
+        inlineVideoOverride?.sourceProvider ?? sourceProvider,
+        resolvedDirectVideoUrl,
+        activeEmbedUrl,
+        resolvedYoutubeId
+      )
   const isHtml5Direct =
     !html5FallbackToEmbed &&
-    Boolean(activeDirectVideoUrl) &&
-    (effectiveProvider === "connectln_native" ||
-      effectiveProvider === "archive_org" ||
-      effectiveProvider === "nasa" ||
-      effectiveProvider === "wikimedia")
+    !html5FallbackToYoutube &&
+    Boolean(resolvedDirectVideoUrl)
 
   useEffect(() => {
     setHtml5FallbackToEmbed(false)
-  }, [activeDirectVideoUrl, activeEmbedUrl])
+    setHtml5FallbackToYoutube(false)
+  }, [activeDirectVideoUrl, activeEmbedUrl, rawYoutubeId])
 
   const [playerOrigin, setPlayerOrigin] = useState<string>(() =>
     typeof window !== "undefined" && window.location?.origin
@@ -786,6 +790,37 @@ export function ConnectLnStudioPlayer({
     if (isVoiceDuckingRef.current || isInterpretingNeededRef.current) return true
     return false
   }, [])
+
+  // Reliable HTML5 direct video autoplay with automatic muted fallback if browser blocks audio before first gesture
+  useEffect(() => {
+    if (!isHtml5Direct || effectiveStopped || adPhase !== "none") return
+    const v = html5VideoRef.current
+    if (!v) return
+    if (!v.paused && !v.ended) return
+
+    const wantMuted = initialMuted || shouldMuteForTranslation()
+    v.muted = wantMuted
+    v.volume = wantMuted ? 0 : 1
+    setIsMutedState(wantMuted)
+    v.play()
+      .then(() => {
+        setIsPlaying(true)
+        setPlaybackPhase("playing")
+      })
+      .catch(() => {
+        if (!html5VideoRef.current) return
+        html5VideoRef.current.muted = true
+        html5VideoRef.current.volume = 0
+        setIsMutedState(true)
+        html5VideoRef.current
+          .play()
+          .then(() => {
+            setIsPlaying(true)
+            setPlaybackPhase("playing")
+          })
+          .catch(() => {})
+      })
+  }, [isHtml5Direct, effectiveStopped, adPhase, resolvedDirectVideoUrl, initialMuted, shouldMuteForTranslation])
 
   // Duck or restore audio safely via official player APIs (YouTube IFrame API or HTML5 <video>.muted)
   const applyVoiceDuckingToPlayer = useCallback(
@@ -1312,7 +1347,7 @@ export function ConnectLnStudioPlayer({
   const providerMeta = getProviderMeta(effectiveProvider)
 
   const compliantYouTubeSrc = useMemo(() => {
-    if (!activeYoutubeId) return ""
+    if (!resolvedYoutubeId) return ""
     // Always pass mute=1 when effectiveAutoPlay is true so cross-origin YouTube iframes are NEVER blocked from autoplaying on scroll by browser autoplay policy; onLoad/infoDelivery unmutes automatically when session audio is unlocked!
     const muteFlag = effectiveAutoPlay || initialMuted || shouldMuteForTranslation() ? 1 : 0
     const params = new URLSearchParams({
@@ -1331,8 +1366,8 @@ export function ConnectLnStudioPlayer({
       cc_lang_pref: initialLangRef.current,
       hl: initialLangRef.current,
     })
-    return `https://www.youtube-nocookie.com/embed/${activeYoutubeId}?${params.toString()}`
-  }, [activeYoutubeId, effectiveAutoPlay, initialMuted, normalizedSourceLang, playerOrigin, shouldMuteForTranslation])
+    return `https://www.youtube-nocookie.com/embed/${resolvedYoutubeId}?${params.toString()}`
+  }, [resolvedYoutubeId, effectiveAutoPlay, initialMuted, normalizedSourceLang, playerOrigin, shouldMuteForTranslation])
 
   // Ensure HTML5 direct <video> always starts playing when mounted with effectiveAutoPlay (falling back to muted autoplay if browser blocks unmuted scroll-autoplay)
   useEffect(() => {
@@ -1638,17 +1673,17 @@ export function ConnectLnStudioPlayer({
               </div>
             )}
           </div>
-        ) : isHtml5Direct && activeDirectVideoUrl ? (
+        ) : isHtml5Direct && resolvedDirectVideoUrl ? (
           <video
             ref={html5VideoRef}
-            key={activeDirectVideoUrl}
-            src={activeDirectVideoUrl}
+            key={resolvedDirectVideoUrl}
+            src={resolvedDirectVideoUrl}
             poster={resolvedPoster}
             controls
             playsInline
-            loop={Boolean(geminiOriginal)}
-            preload="metadata"
-            autoPlay={effectiveAutoPlay}
+            loop={false}
+            preload="auto"
+            autoPlay={!effectiveStopped}
             muted={initialMuted || shouldMuteForTranslation()}
             data-connectln-player-id={effectivePlayerId}
             onPlay={(e) => {
@@ -1676,7 +1711,7 @@ export function ConnectLnStudioPlayer({
             }}
             onPause={(e) => {
               setIsPlaying(false)
-              if (!e.currentTarget.seeking && !e.currentTarget.ended) {
+              if (!e.currentTarget.seeking && !e.currentTarget.ended && adPhaseRef.current === "none") {
                 setPlaybackPhase("paused")
                 if (!dismissedPauseOverlayRef.current) {
                   setShowMoreVideosOverlay(true)
@@ -1699,11 +1734,15 @@ export function ConnectLnStudioPlayer({
             onError={() => {
               if (activeEmbedUrl) {
                 setHtml5FallbackToEmbed(true)
+              } else if (rawYoutubeId) {
+                setHtml5FallbackToYoutube(true)
+              } else if (nextUpVideo) {
+                playVideoInlineRef.current(nextUpVideo)
               }
             }}
             className="h-full w-full bg-black object-contain"
           />
-        ) : effectiveProvider === "youtube" && activeYoutubeId ? (
+        ) : effectiveProvider === "youtube" && resolvedYoutubeId ? (
           <div className="relative h-full w-full">
             {resolvedPoster && !ytIframeLoaded && (
               <img
