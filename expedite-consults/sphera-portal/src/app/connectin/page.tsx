@@ -46,6 +46,8 @@ const ConnectLnTopicsModal = dynamic(() => import("@/components/connectln/Connec
 const NoctisFrontiersChannelModal = dynamic(() => import("@/components/connectln/NoctisFrontiersChannelModal").then((m) => m.NoctisFrontiersChannelModal), { ssr: false })
 const HomeVeteransActivityCard = dynamic(() => import("@/components/connectln/HomeVeteransActivityCard").then((m) => m.HomeVeteransActivityCard), { ssr: false })
 const VibeLoopSponsoredCard = dynamic(() => import("@/components/connectln/VibeLoopSponsoredCard").then((m) => m.VibeLoopSponsoredCard), { ssr: false })
+const LiveHarvestedMediaShowcase = dynamic(() => import("@/components/connectln/LiveHarvestedMediaShowcase").then((m) => m.LiveHarvestedMediaShowcase), { ssr: false })
+const ConnectLnProfessionAnimatedVideo = dynamic(() => import("@/components/connectln/ConnectLnProfessionAnimatedVideo").then((m) => m.ConnectLnProfessionAnimatedVideo), { ssr: false })
 import {
   applyProfessionRatioMix,
   DEFAULT_HOME_DISPLAY_CONFIG,
@@ -5191,6 +5193,20 @@ export default function ConnectLnPage() {
 
               {/* Feed Posts (Windowed Progressive Stream) */}
               <div className="space-y-2 sm:space-y-3">
+                {/* Moved from Jobs Tab: All Live Employer Video Briefings & Jobsite Videos */}
+                <LiveHarvestedMediaShowcase
+                  destination="jobs"
+                  defaultCollapsedOnMobile={false}
+                />
+
+                {/* Featured Cross-Enclave & Verified Educator Video Briefings (Kubernetes, Substation, Timber, 400A NEC, 6G Weld, HVAC/R, Diesel/EV, Forestry, ICU) */}
+                <ConnectLnProfessionAnimatedVideo
+                  mode="home_compact"
+                  compact={true}
+                  professionTitle={userData.headline}
+                  userName={userData.name}
+                />
+
                 {homeDisplayConfig.sections.showTopProfessionVideos &&
                   remainingStreamPosts.slice(0, visibleStreamCount).map((post, streamIdx) => (
                     <React.Fragment key={post.id}>

@@ -63,7 +63,6 @@ import { CareerTwinModal } from "./CareerTwinModal"
 import { UserProfile } from "@/lib/connectln-data"
 import { trackUserActivity } from "@/lib/connectin-storage"
 import { recordLocalBilateralDirectMessage, resolveValidMessagingAvatarUrl } from "@/lib/direct-mailbox-sync"
-import { LiveHarvestedMediaShowcase } from "./LiveHarvestedMediaShowcase"
 import { computeJobTrustMetrics } from "@/lib/connectln-trust-engine"
 import { ResumePrepStudioEmbed } from "./ResumePrepStudioEmbed"
 
@@ -1890,13 +1889,6 @@ export function JobsView({
             </button>
           </div>
         </div>
-
-        {/* Live 1-Minute Auto-Pulled Employer Video Briefings & Workplace Visuals (Find Jobs view only so switched sub-tabs appear immediately at top) */}
-        {masterMode === 'find' && (
-          <div className="mt-3 sm:mt-4">
-            <LiveHarvestedMediaShowcase destination="jobs" defaultCollapsedOnMobile={true} />
-          </div>
-        )}
 
         {/* Organized Structured Job Explorer Filter Bar */}
         {masterMode === 'find' && (

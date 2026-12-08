@@ -1208,8 +1208,14 @@ export function ConnectLnProfessionAnimatedVideo({
   // COMPACT HOME TAB MODE
   // ==========================================================================
   if (compact || mode === "home_compact") {
-    const homeCourses = filteredCatalog.length > 0 ? filteredCatalog : CONNECTLN_COURSE_CATALOG
-    const pageSize = 3
+    const baseCourses = filteredCatalog.length > 0 ? filteredCatalog : CONNECTLN_COURSE_CATALOG
+    // When showing all enclaves on Home, lead with the diverse cross-enclave & trades/engineering video briefings
+    // (Kubernetes eBPF, Distributed Consensus, High-Voltage Substation, Heavy Timber, 400A NEC, 6G Welding, HVAC/R, Diesel/EV, Forestry, ICU)
+    const homeCourses =
+      selectedEnclaveFilter === "all" && baseCourses.length > 5
+        ? [...baseCourses.slice(5), ...baseCourses.slice(0, 5)]
+        : baseCourses
+    const pageSize = 6
     const totalPages = Math.max(1, Math.ceil(homeCourses.length / pageSize))
     const safePage = Math.min(compactPage, totalPages - 1)
     const startIdx = safePage * pageSize
@@ -1284,7 +1290,7 @@ export function ConnectLnProfessionAnimatedVideo({
                 onClick={() => setShowAllCompact((prev) => !prev)}
                 className="rounded-full bg-[#FAF7F2] hover:bg-[#EFE8DC] border border-[#D8CFC0] px-2.5 py-1 text-[11px] font-extrabold text-[#0B1F3A] cursor-pointer transition-colors"
               >
-                {showAllCompact ? "Show 3" : `View All (${homeCourses.length})`}
+                {showAllCompact ? "Show 6" : `View All (${homeCourses.length})`}
               </button>
             )}
 
