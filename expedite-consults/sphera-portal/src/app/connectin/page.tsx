@@ -5205,6 +5205,12 @@ export default function ConnectLnPage() {
                   defaultCollapsedOnMobile={false}
                 />
 
+                {/* Moved from Pulse Tab: All Breaking Video & Photo Dispatches */}
+                <LiveHarvestedMediaShowcase
+                  destination="pulse"
+                  defaultCollapsedOnMobile={false}
+                />
+
                 {/* Featured Cross-Enclave & Verified Educator Video Briefings (Kubernetes, Substation, Timber, 400A NEC, 6G Weld, HVAC/R, Diesel/EV, Forestry, ICU) */}
                 <ConnectLnProfessionAnimatedVideo
                   mode="home_compact"
