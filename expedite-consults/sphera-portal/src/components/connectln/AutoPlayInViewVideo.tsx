@@ -22,8 +22,10 @@ import {
 import { PROFESSION_KLING_VIDEO_FEED_SHOWCASE } from "@/lib/connectln-profession-photos"
 import { inferVideoSourceLanguage } from "@/lib/video-source-language"
 import {
+  acquireSharedMobileVideo,
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
+  releaseSharedMobileVideo,
   safeAutoPlayVideo,
   safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
@@ -75,6 +77,12 @@ export function AutoPlayInViewVideo({
   const resolvedSlotId = slotId || `ai-video-${reactId}`
   const containerRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const mobileHostRef = useRef<HTMLDivElement | null>(null)
+  const resumeTimeRef = useRef(0)
+  const [useSharedMobile, setUseSharedMobile] = useState(false)
+  useEffect(() => {
+    setUseSharedMobile(isMobileAutoplayRestricted())
+  }, [])
   const userPausedInViewRef = useRef(false)
   const userManuallyMutedRef = useRef(false)
   const isInFocusRef = useRef(false)
@@ -152,18 +160,143 @@ export function AutoPlayInViewVideo({
   useEffect(() => {
     midRollDoneRef.current = false
     endRollDoneRef.current = false
+    resumeTimeRef.current = 0
     setAdPhase("none")
     void loadUnifiedSponsoredCatalog()
   }, [activeSrc])
 
+  const acquireMobileSharedMain = (wantMuted: boolean, startTimeSec = 0) => {
+    const host = mobileHostRef.current
+    if (!host) return null
+    const ownerId = `autoplay::${resolvedSlotId}`
+    const sharedVid = acquireSharedMobileVideo({
+      ownerId,
+      host,
+      src: activeSrc,
+      poster: activePoster,
+      controls: true,
+      loop,
+      className,
+      wantMuted,
+      startTime: startTimeSec,
+      playerId: resolvedSlotId,
+      callbacks: {
+        onError: () => {
+          if (!failedSrc) setFailedSrc(true)
+        },
+        onLoadedMetadata: (vid) => {
+          const d = vid.duration
+          if (Number.isFinite(d) && d > 0) setDuration(d)
+        },
+        onTimeUpdate: (vid) => {
+          const t = vid.currentTime || 0
+          resumeTimeRef.current = t
+          const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
+          const now = performance.now()
+          if (now - lastTimeEmitRef.current >= 320) {
+            lastTimeEmitRef.current = now
+            setCurrentTime(t)
+          }
+          if (
+            !midRollDoneRef.current &&
+            adPhaseRef.current === "none" &&
+            d >= 6 &&
+            t >= d * 0.5 &&
+            t < d - 2.5
+          ) {
+            midRollDoneRef.current = true
+            programmaticPauseRef.current = true
+            try {
+              vid.pause()
+            } catch {}
+            window.setTimeout(() => {
+              programmaticPauseRef.current = false
+            }, 80)
+            setAdPhase("midroll")
+            return
+          }
+          if (
+            !endRollDoneRef.current &&
+            adPhaseRef.current === "none" &&
+            d >= 6 &&
+            t >= d - 2.5
+          ) {
+            endRollDoneRef.current = true
+            programmaticPauseRef.current = true
+            try {
+              vid.pause()
+            } catch {}
+            window.setTimeout(() => {
+              programmaticPauseRef.current = false
+            }, 80)
+            setAdPhase("endroll")
+          }
+        },
+        onPlay: (vid) => {
+          if (vid.dataset.connectlnPriming === "true") return
+          const translating = isTargetNonEnglish()
+          const callSilent = Boolean(
+            (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
+          )
+          silenceOtherMedia(vid, translating)
+          if (translating || callSilent) {
+            setVideoMuteProgrammatically(vid, true)
+          }
+          setIsPlaying(true)
+          setIsMuted(vid.muted || vid.volume === 0)
+        },
+        onPause: () => {
+          setIsPlaying(false)
+          if (!programmaticPauseRef.current && adPhaseRef.current === "none") {
+            userPausedInViewRef.current = true
+          }
+        },
+        onVolumeChange: (vid) => {
+          const nowMuted = vid.muted || vid.volume === 0
+          setIsMuted(nowMuted)
+          if (!programmaticMuteRef.current) {
+            if (nowMuted && !isTargetNonEnglish() && isInFocusRef.current) {
+              userManuallyMutedRef.current = true
+            } else if (!nowMuted) {
+              userManuallyMutedRef.current = false
+            }
+          }
+        },
+        onMuteChange: (muted) => {
+          programmaticMuteRef.current = true
+          setIsMuted(muted)
+          window.setTimeout(() => {
+            programmaticMuteRef.current = false
+          }, 60)
+        },
+        onRevoked: () => {
+          setIsPlaying(false)
+          videoRef.current = null
+          if (videoRefExternal) videoRefExternal.current = null
+        },
+      },
+    })
+    videoRef.current = sharedVid
+    if (videoRefExternal) videoRefExternal.current = sharedVid
+    return sharedVid
+  }
+
   const resumeMainVideoAfterBumper = () => {
-    const v = videoRef.current
-    if (!v) return
     const translating = isTargetNonEnglish()
     const callSilent = Boolean(
       (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
     )
     const wantMuted = translating || callSilent || userManuallyMutedRef.current
+    if (useSharedMobile) {
+      programmaticPlayRef.current = true
+      acquireMobileSharedMain(wantMuted, resumeTimeRef.current)
+      window.setTimeout(() => {
+        programmaticPlayRef.current = false
+      }, 150)
+      return
+    }
+    const v = videoRef.current
+    if (!v) return
     silenceOtherMedia(v, translating)
     programmaticPlayRef.current = true
     safeAutoPlayVideo(v, {
@@ -313,8 +446,7 @@ export function AutoPlayInViewVideo({
     userPausedInViewRef.current = false
 
     const startAutoplay = () => {
-      const v = videoRef.current
-      if (!v || userPausedInViewRef.current) return
+      if (userPausedInViewRef.current) return
 
       isInFocusRef.current = true
       userManuallyMutedRef.current = false
@@ -324,6 +456,18 @@ export function AutoPlayInViewVideo({
       const translating = isTargetNonEnglish()
       const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
       const wantMuted = translating || callSilent
+
+      if (useSharedMobile) {
+        programmaticPlayRef.current = true
+        acquireMobileSharedMain(wantMuted, resumeTimeRef.current)
+        window.setTimeout(() => {
+          programmaticPlayRef.current = false
+        }, 150)
+        return
+      }
+
+      const v = videoRef.current
+      if (!v) return
 
       // If already playing in focus, ensure speaker is enabled automatically when not translating/in-call
       if (!v.paused && !v.ended) {
@@ -345,8 +489,6 @@ export function AutoPlayInViewVideo({
       silenceOtherMedia(v, translating)
       programmaticPlayRef.current = true
 
-      // iPhone / mobile WebKit: immediately prepare muted inline attributes so scroll autoplay NEVER stalls.
-      // Desktop: attempts speaker-enabled playback first, falling back seamlessly to muted if needed.
       safeAutoPlayVideo(v, {
         wantMuted: translating || callSilent,
         shouldStillPlay: () => isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none",
@@ -376,6 +518,13 @@ export function AutoPlayInViewVideo({
       userManuallyMutedRef.current = false
       if (adPhaseRef.current !== "none") {
         setAdPhase("none")
+      }
+      if (useSharedMobile) {
+        releaseSharedMobileVideo(`autoplay::${resolvedSlotId}`)
+        videoRef.current = null
+        if (videoRefExternal) videoRefExternal.current = null
+        setIsPlaying(false)
+        return
       }
       const v = videoRef.current
       if (v) {
@@ -408,6 +557,10 @@ export function AutoPlayInViewVideo({
     return () => {
       unregister()
       isInFocusRef.current = false
+      if (useSharedMobile) {
+        releaseSharedMobileVideo(`autoplay::${resolvedSlotId}`)
+        return
+      }
       const v = videoRef.current
       if (v && !v.paused) {
         try {
@@ -415,7 +568,7 @@ export function AutoPlayInViewVideo({
         } catch {}
       }
     }
-  }, [resolvedSlotId, activeSrc])
+  }, [resolvedSlotId, activeSrc, useSharedMobile])
 
   // Immediately enable speaker for whichever AI video is currently in focus on the first user gesture
   // (or when audio is unlocked elsewhere on the page) so AI videos never stay stuck muted!
@@ -606,6 +759,21 @@ export function AutoPlayInViewVideo({
           </div>
         )}
 
+        {useSharedMobile ? (
+          <>
+            {activePoster && (
+              <img
+                src={activePoster}
+                alt={activeTitle}
+                className="absolute inset-0 h-full w-full object-cover bg-black"
+              />
+            )}
+            <div
+              ref={mobileHostRef}
+              className="relative z-[1] h-full w-full bg-black"
+            />
+          </>
+        ) : (
         <video
           ref={setRefs}
           key={activeSrc}
@@ -743,6 +911,7 @@ export function AutoPlayInViewVideo({
           }}
           className={className}
         />
+        )}
 
         {/* Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts */}
         {adPhase !== "none" && (

@@ -42,6 +42,7 @@ import { MY_LINKED_PHONE_STORAGE_KEY } from "@/components/connectln/ConnectLnWha
 
 import { signIn } from "next-auth/react"
 import { armCallNotificationsOnFirstGesture } from "@/lib/connectin-native-callkit-bridge"
+import { ensureGlobalMobileAudioUnlock } from "@/lib/mobile-autoplay"
 
 export default function ConnectInLoginPage() {
   const router = useRouter()
@@ -103,6 +104,10 @@ export default function ConnectInLoginPage() {
 
   const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false)
   const [isMicrosoftModalOpen, setIsMicrosoftModalOpen] = useState(false)
+
+  useEffect(() => {
+    ensureGlobalMobileAudioUnlock()
+  }, [])
 
   // Invitation Context (when an invited recipient clicks an invitation link)
   const [inviteContext, setInviteContext] = useState<{

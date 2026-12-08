@@ -29,11 +29,13 @@ import {
 import { resolveGeminiOriginalForYoutubeId } from "@/lib/connectln-gemini-originals"
 import { inferVideoSourceLanguage } from "@/lib/video-source-language"
 import {
+  acquireSharedMobileVideo,
   isIOSDevice,
   isMobileAutoplayRestricted,
   isMobileAudioUnlocked,
   markUserEnabledMobileSound,
   prepareVideoForMobileAutoplay,
+  releaseSharedMobileVideo,
   safeAutoPlayVideo,
   safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
@@ -427,6 +429,15 @@ export function ConnectLnStudioPlayer({
   const ytIframeRef = useRef<HTMLIFrameElement>(null)
   const externalIframeRef = useRef<HTMLIFrameElement>(null)
   const html5VideoRef = useRef<HTMLVideoElement>(null)
+  const mobileHtml5HostRef = useRef<HTMLDivElement>(null)
+  const resumeHtml5TimeRef = useRef<number>(0)
+  const [useSharedMobileHtml5, setUseSharedMobileHtml5] = useState<boolean>(false)
+  useEffect(() => {
+    setUseSharedMobileHtml5(isMobileAutoplayRestricted())
+  }, [])
+  useEffect(() => {
+    resumeHtml5TimeRef.current = 0
+  }, [resolvedDirectVideoUrl])
   const generatedIdRef = useRef<string>(`cln-studio-${Math.random().toString(36).slice(2, 10)}`)
   const effectivePlayerId = playerId || generatedIdRef.current
   const onExclusiveStopRef = useRef(onExclusiveStop)
@@ -814,14 +825,109 @@ export function ConnectLnStudioPlayer({
     return false
   }, [])
 
-  // Reliable HTML5 direct video autoplay with iOS / mobile WebKit muted-inline compliance & desktop unmuted fallback
+  // Reliable HTML5 direct video autoplay.
+  // On mobile/iPhone: acquires the single pre-unlocked shared `<video>` DOM node so every ConnectLn Original,
+  // direct MP4, and post-ad resume plays WITH SOUND ON automatically (no speaker tap required per video!).
   useEffect(() => {
-    if (!isHtml5Direct || effectiveStopped || adPhase !== "none") return
+    const ownerId = `studio::${effectivePlayerId}`
+    if (!isHtml5Direct || effectiveStopped || adPhase !== "none" || !resolvedDirectVideoUrl) {
+      if (useSharedMobileHtml5 && (effectiveStopped || !isHtml5Direct)) {
+        releaseSharedMobileVideo(ownerId)
+      }
+      return
+    }
+
+    const wantMuted = initialMuted || shouldMuteForTranslation()
+
+    if (useSharedMobileHtml5) {
+      const host = mobileHtml5HostRef.current
+      if (!host) return
+      const sharedVid = acquireSharedMobileVideo({
+        ownerId,
+        host,
+        src: resolvedDirectVideoUrl,
+        poster: activePosterImageUrl,
+        controls: true,
+        loop: false,
+        className: "h-full w-full bg-black object-contain",
+        wantMuted,
+        startTime: resumeHtml5TimeRef.current,
+        playerId: effectivePlayerId,
+        callbacks: {
+          onPlay: (v) => {
+            notifyExclusiveVideoPlay(effectivePlayerId)
+            if (shouldMuteForTranslation()) {
+              v.muted = true
+              v.volume = 0
+              setIsMutedState(true)
+            } else {
+              setIsMutedState(v.muted || v.volume === 0)
+            }
+            setIsPlaying(true)
+            setPlaybackPhase("playing")
+            setShowMoreVideosOverlay(false)
+            dismissedPauseOverlayRef.current = false
+          },
+          onVolumeChange: (v) => {
+            if (shouldMuteForTranslation() && (!v.muted || v.volume > 0)) {
+              v.muted = true
+              v.volume = 0
+              setIsMutedState(true)
+              return
+            }
+            setIsMutedState(v.muted || v.volume === 0)
+          },
+          onPause: (v) => {
+            setIsPlaying(false)
+            if (!v.seeking && !v.ended && adPhaseRef.current === "none") {
+              setPlaybackPhase("paused")
+              if (!dismissedPauseOverlayRef.current) {
+                setShowMoreVideosOverlay(true)
+              }
+            }
+          },
+          onEnded: () => {
+            resumeHtml5TimeRef.current = 0
+            setIsPlaying(false)
+            setPlaybackPhase("ended")
+            dismissedPauseOverlayRef.current = false
+            setShowMoreVideosOverlay(true)
+          },
+          onLoadedMetadata: (v) => {
+            const d = v.duration
+            if (Number.isFinite(d) && d > 0) setDuration(d)
+          },
+          onTimeUpdate: (v) => {
+            const t = v.currentTime || 0
+            resumeHtml5TimeRef.current = t
+            setCurrentTime(t)
+          },
+          onError: () => {
+            if (activeEmbedUrl) {
+              setHtml5FallbackToEmbed(true)
+            } else if (rawYoutubeId) {
+              setHtml5FallbackToYoutube(true)
+            }
+          },
+          onMuteChange: (muted) => setIsMutedState(muted),
+          onRevoked: () => {
+            setIsPlaying(false)
+            ;(html5VideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = null
+          },
+        },
+      })
+      ;(html5VideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = sharedVid
+      return () => {
+        if (adPhaseRef.current === "none") {
+          releaseSharedMobileVideo(ownerId)
+        }
+      }
+    }
+
     const v = html5VideoRef.current
     if (!v) return
     if (!v.paused && !v.ended) return
 
-    const wantMuted = initialMuted || shouldMuteForTranslation()
     safeAutoPlayVideo(v, {
       wantMuted,
       shouldStillPlay: () => !effectiveStopped && adPhaseRef.current === "none",
@@ -832,7 +938,7 @@ export function ConnectLnStudioPlayer({
         setPlaybackPhase("playing")
       },
     })
-  }, [isHtml5Direct, effectiveStopped, adPhase, resolvedDirectVideoUrl, initialMuted, shouldMuteForTranslation])
+  }, [activeEmbedUrl, activePosterImageUrl, adPhase, effectivePlayerId, effectiveStopped, initialMuted, isHtml5Direct, rawYoutubeId, resolvedDirectVideoUrl, shouldMuteForTranslation, useSharedMobileHtml5])
 
   // Duck or restore audio safely via official player APIs (YouTube IFrame API or HTML5 <video>.muted)
   const applyVoiceDuckingToPlayer = useCallback(
@@ -1494,8 +1600,9 @@ export function ConnectLnStudioPlayer({
     }
   }, [effectiveProvider, effectiveStopped, initialMuted, isMutedState, resolvedYoutubeId, sendYtCommand, shouldMuteForTranslation, ytIframeLoaded])
 
-  // Ensure HTML5 direct <video> always starts playing when mounted with effectiveAutoPlay (iOS-safe muted inline start + desktop unmuted fallback)
+  // Ensure HTML5 direct <video> always starts playing when mounted with effectiveAutoPlay (desktop path; mobile uses shared unlocked video above)
   useEffect(() => {
+    if (useSharedMobileHtml5) return
     if (!effectiveAutoPlay || !isHtml5Direct || !activeDirectVideoUrl || isStoppedByOther) return
     const vid = html5VideoRef.current
     if (!vid) return
@@ -1858,100 +1965,116 @@ export function ConnectLnStudioPlayer({
             )}
           </div>
         ) : isHtml5Direct && resolvedDirectVideoUrl ? (
-          <video
-            ref={(el) => {
-              ;(html5VideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el
-              if (el) {
-                prepareVideoForMobileAutoplay(
-                  el,
-                  initialMuted || shouldMuteForTranslation()
-                )
-              }
-            }}
-            key={resolvedDirectVideoUrl}
-            src={resolvedDirectVideoUrl}
-            poster={resolvedPoster}
-            controls
-            playsInline
-            loop={false}
-            preload="auto"
-            autoPlay={!effectiveStopped}
-            muted={initialMuted || shouldMuteForTranslation()}
-            data-connectln-player-id={effectivePlayerId}
-            onCanPlay={(e) => {
-              const v = e.currentTarget
-              if (effectiveAutoPlay && !effectiveStopped && adPhaseRef.current === "none" && v.paused) {
-                safeAutoPlayVideo(v, {
-                  wantMuted: initialMuted || shouldMuteForTranslation(),
-                  shouldStillPlay: () => !effectiveStopped && adPhaseRef.current === "none",
-                  onMuteChange: (muted) => setIsMutedState(muted),
-                  onPlaying: (muted) => {
-                    setIsMutedState(muted)
-                    setIsPlaying(true)
-                    setPlaybackPhase("playing")
-                  },
-                })
-              }
-            }}
-            onPlay={(e) => {
-              notifyExclusiveVideoPlay(effectivePlayerId)
-              if (shouldMuteForTranslation()) {
-                e.currentTarget.muted = true
-                e.currentTarget.volume = 0
-                setIsMutedState(true)
-              } else if (!initialMuted && !isMobileAutoplayRestricted() && !e.currentTarget.muted) {
-                e.currentTarget.volume = 1
-                setIsMutedState(false)
-              } else {
-                setIsMutedState(e.currentTarget.muted || e.currentTarget.volume === 0)
-              }
-              setIsPlaying(true)
-              setPlaybackPhase("playing")
-              setShowMoreVideosOverlay(false)
-              dismissedPauseOverlayRef.current = false
-            }}
-            onVolumeChange={(e) => {
-              if (shouldMuteForTranslation() && (!e.currentTarget.muted || e.currentTarget.volume > 0)) {
-                e.currentTarget.muted = true
-                e.currentTarget.volume = 0
-                setIsMutedState(true)
-                return
-              }
-              setIsMutedState(e.currentTarget.muted || e.currentTarget.volume === 0)
-            }}
-            onPause={(e) => {
-              setIsPlaying(false)
-              if (!e.currentTarget.seeking && !e.currentTarget.ended && adPhaseRef.current === "none") {
-                setPlaybackPhase("paused")
-                if (!dismissedPauseOverlayRef.current) {
-                  setShowMoreVideosOverlay(true)
+          useSharedMobileHtml5 ? (
+            <div className="relative h-full w-full bg-black">
+              {resolvedPoster && (
+                <img
+                  src={resolvedPoster}
+                  alt={activeTitle}
+                  className="absolute inset-0 h-full w-full object-contain bg-black"
+                />
+              )}
+              <div
+                ref={mobileHtml5HostRef}
+                className="relative z-[1] h-full w-full bg-black"
+              />
+            </div>
+          ) : (
+            <video
+              ref={(el) => {
+                ;(html5VideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el
+                if (el) {
+                  prepareVideoForMobileAutoplay(
+                    el,
+                    initialMuted || shouldMuteForTranslation()
+                  )
                 }
-              }
-            }}
-            onEnded={() => {
-              setIsPlaying(false)
-              setPlaybackPhase("ended")
-              dismissedPauseOverlayRef.current = false
-              setShowMoreVideosOverlay(true)
-            }}
-            onLoadedMetadata={(e) => {
-              const d = e.currentTarget.duration
-              if (Number.isFinite(d) && d > 0) setDuration(d)
-            }}
-            onTimeUpdate={(e) => {
-              setCurrentTime(e.currentTarget.currentTime || 0)
-            }}
-            onError={() => {
-              if (activeEmbedUrl) {
-                setHtml5FallbackToEmbed(true)
-              } else if (rawYoutubeId) {
-                setHtml5FallbackToYoutube(true)
-              } else if (nextUpVideo) {
-                playVideoInlineRef.current(nextUpVideo)
-              }
-            }}
-            className="h-full w-full bg-black object-contain"
-          />
+              }}
+              key={resolvedDirectVideoUrl}
+              src={resolvedDirectVideoUrl}
+              poster={resolvedPoster}
+              controls
+              playsInline
+              loop={false}
+              preload="auto"
+              autoPlay={!effectiveStopped}
+              muted={initialMuted || shouldMuteForTranslation()}
+              data-connectln-player-id={effectivePlayerId}
+              onCanPlay={(e) => {
+                const v = e.currentTarget
+                if (effectiveAutoPlay && !effectiveStopped && adPhaseRef.current === "none" && v.paused) {
+                  safeAutoPlayVideo(v, {
+                    wantMuted: initialMuted || shouldMuteForTranslation(),
+                    shouldStillPlay: () => !effectiveStopped && adPhaseRef.current === "none",
+                    onMuteChange: (muted) => setIsMutedState(muted),
+                    onPlaying: (muted) => {
+                      setIsMutedState(muted)
+                      setIsPlaying(true)
+                      setPlaybackPhase("playing")
+                    },
+                  })
+                }
+              }}
+              onPlay={(e) => {
+                notifyExclusiveVideoPlay(effectivePlayerId)
+                if (shouldMuteForTranslation()) {
+                  e.currentTarget.muted = true
+                  e.currentTarget.volume = 0
+                  setIsMutedState(true)
+                } else if (!initialMuted && !isMobileAutoplayRestricted() && !e.currentTarget.muted) {
+                  e.currentTarget.volume = 1
+                  setIsMutedState(false)
+                } else {
+                  setIsMutedState(e.currentTarget.muted || e.currentTarget.volume === 0)
+                }
+                setIsPlaying(true)
+                setPlaybackPhase("playing")
+                setShowMoreVideosOverlay(false)
+                dismissedPauseOverlayRef.current = false
+              }}
+              onVolumeChange={(e) => {
+                if (shouldMuteForTranslation() && (!e.currentTarget.muted || e.currentTarget.volume > 0)) {
+                  e.currentTarget.muted = true
+                  e.currentTarget.volume = 0
+                  setIsMutedState(true)
+                  return
+                }
+                setIsMutedState(e.currentTarget.muted || e.currentTarget.volume === 0)
+              }}
+              onPause={(e) => {
+                setIsPlaying(false)
+                if (!e.currentTarget.seeking && !e.currentTarget.ended && adPhaseRef.current === "none") {
+                  setPlaybackPhase("paused")
+                  if (!dismissedPauseOverlayRef.current) {
+                    setShowMoreVideosOverlay(true)
+                  }
+                }
+              }}
+              onEnded={() => {
+                setIsPlaying(false)
+                setPlaybackPhase("ended")
+                dismissedPauseOverlayRef.current = false
+                setShowMoreVideosOverlay(true)
+              }}
+              onLoadedMetadata={(e) => {
+                const d = e.currentTarget.duration
+                if (Number.isFinite(d) && d > 0) setDuration(d)
+              }}
+              onTimeUpdate={(e) => {
+                setCurrentTime(e.currentTarget.currentTime || 0)
+              }}
+              onError={() => {
+                if (activeEmbedUrl) {
+                  setHtml5FallbackToEmbed(true)
+                } else if (rawYoutubeId) {
+                  setHtml5FallbackToYoutube(true)
+                } else if (nextUpVideo) {
+                  playVideoInlineRef.current(nextUpVideo)
+                }
+              }}
+              className="h-full w-full bg-black object-contain"
+            />
+          )
         ) : effectiveProvider === "youtube" && resolvedYoutubeId ? (
           <div className="relative h-full w-full">
             {resolvedPoster && !ytIframeLoaded && (

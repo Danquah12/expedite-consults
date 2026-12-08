@@ -1,22 +1,24 @@
 "use client"
 
 /**
- * Shared iOS / iPhone / Android / Desktop Autoplay + Automatic Sound Engine
+ * Shared iOS / iPhone / Android / Desktop Autoplay + Persistent Auto-Sound Engine
  *
- * Strategy for maximum automatic sound WITHOUT ever stalling playback on iPhone:
- * 1. Always stamp every inline attribute WebKit/Android inspects (`playsinline`,
- *    `webkit-playsinline`, `x5-playsinline`) before calling `.play()`.
- * 2. Always attempt UNMUTED `.play()` FIRST (when the user/translator hasn't requested mute).
- *    - Works immediately with sound ON across Desktop, Android Chrome (MEI/post-gesture),
- *      PWAs, and iOS once audio is unlocked.
- * 3. If a mobile browser (e.g. cold-load iPhone Safari before the first tap) rejects unmuted
- *    `.play()`, immediately fall back to muted inline `.play()` so the video STILL plays
- *    automatically in view with zero freeze.
- * 4. Automatically unlock & enable sound (`safeUnmuteVideo`) on the very first user tap /
- *    touch-end (`click` / `touchend` / `keydown`) anywhere on the page — with an iOS
- *    anti-pause watchdog that detects if WebKit paused the video after an unmute attempt
- *    during a scroll gesture and immediately resumes playback cleanly until the next tap.
+ * How TikTok & Instagram Web achieve automatic sound across EVERY video & advert on iPhone Safari:
+ * - Apple WebKit stores media sound-unlock permission PER `HTMLVideoElement` instance.
+ * - Mounting a new `<video>` element for every scrolled-in post or mid-roll advert resets WebKit's
+ *   per-element audio lock, forcing the user to tap the speaker icon on every single video.
+ * - Instead, on mobile devices we maintain ONE persistent singleton `<video>` DOM element
+ *   (`getSharedMobileVideoElement()`). On the user's VERY FIRST tap anywhere in the app (even on
+ *   the Sign In button or first feed tap), we synchronously unlock that single `<video>` element.
+ * - Every HTML5 feed video (ConnectLn Originals, Profession Films, Sponsored Cards) AND every
+ *   Mid-Roll / Pre-End VibeLoop & Bazaar commercial reparents (`appendChild`) that EXACT SAME
+ *   already-unlocked `<video>` node into its stage container, swaps `.src`, sets `muted = false`,
+ *   and calls `.load()` + `.play()`. Because it is the SAME unlocked element, iOS Safari plays
+ *   EVERY subsequent video & advert with FULL SOUND ON automatically!
  */
+
+const SILENT_UNLOCK_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"
 
 let cachedIsIOS: boolean | null = null
 let cachedIsMobileRestricted: boolean | null = null
@@ -66,6 +68,314 @@ export function isMobileAudioUnlocked(): boolean {
   )
 }
 
+/* ──────────────────────────────────────────────────────────────────────────
+ * Persistent Shared Unlocked `<video>` Element for Mobile / iPhone Safari
+ * ────────────────────────────────────────────────────────────────────────── */
+
+export interface SharedMobileVideoCallbacks {
+  onPlay?: (video: HTMLVideoElement) => void
+  onPause?: (video: HTMLVideoElement) => void
+  onEnded?: (video: HTMLVideoElement) => void
+  onTimeUpdate?: (video: HTMLVideoElement) => void
+  onLoadedMetadata?: (video: HTMLVideoElement) => void
+  onVolumeChange?: (video: HTMLVideoElement) => void
+  onError?: (video: HTMLVideoElement) => void
+  onMuteChange?: (muted: boolean) => void
+  onRevoked?: () => void
+}
+
+export interface AcquireSharedVideoOptions {
+  ownerId: string
+  host: HTMLElement
+  src: string
+  poster?: string
+  controls?: boolean
+  loop?: boolean
+  className?: string
+  wantMuted?: boolean
+  startTime?: number
+  playerId?: string
+  isBumper?: boolean
+  callbacks?: SharedMobileVideoCallbacks
+}
+
+interface SharedMobileVideoState {
+  video: HTMLVideoElement
+  parkingDiv: HTMLDivElement
+  ownerId: string | null
+  callbacks: SharedMobileVideoCallbacks | null
+  unlocked: boolean
+  activeSrc: string
+  playToken: number
+  isSwitching: boolean
+}
+
+function getSharedState(): SharedMobileVideoState | null {
+  if (typeof window === "undefined" || typeof document === "undefined") return null
+  const w = window as unknown as { __clnSharedMobileVideoState?: SharedMobileVideoState }
+  if (w.__clnSharedMobileVideoState) return w.__clnSharedMobileVideoState
+
+  const parkingDiv = document.createElement("div")
+  parkingDiv.setAttribute("data-cln-shared-video-park", "true")
+  parkingDiv.style.cssText =
+    "position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;"
+  document.body.appendChild(parkingDiv)
+
+  const video = document.createElement("video")
+  video.playsInline = true
+  video.setAttribute("playsinline", "")
+  video.setAttribute("webkit-playsinline", "")
+  video.setAttribute("x5-playsinline", "true")
+  video.setAttribute("x-webkit-airplay", "allow")
+  video.preload = "auto"
+  parkingDiv.appendChild(video)
+
+  const state: SharedMobileVideoState = {
+    video,
+    parkingDiv,
+    ownerId: null,
+    callbacks: null,
+    unlocked: false,
+    activeSrc: "",
+    playToken: 0,
+    isSwitching: false,
+  }
+
+  video.addEventListener("play", () => {
+    if (video.dataset.connectlnPriming === "true") return
+    state.callbacks?.onPlay?.(video)
+  })
+  video.addEventListener("pause", () => {
+    if (video.dataset.connectlnPriming === "true" || state.isSwitching) return
+    state.callbacks?.onPause?.(video)
+  })
+  video.addEventListener("ended", () => {
+    if (video.dataset.connectlnPriming === "true" || state.isSwitching) return
+    state.callbacks?.onEnded?.(video)
+  })
+  video.addEventListener("timeupdate", () => {
+    if (video.dataset.connectlnPriming === "true" || state.isSwitching) return
+    state.callbacks?.onTimeUpdate?.(video)
+  })
+  video.addEventListener("loadedmetadata", () => {
+    if (video.dataset.connectlnPriming === "true") return
+    state.callbacks?.onLoadedMetadata?.(video)
+  })
+  video.addEventListener("volumechange", () => {
+    if (video.dataset.connectlnPriming === "true") return
+    state.callbacks?.onVolumeChange?.(video)
+  })
+  video.addEventListener("error", () => {
+    if (video.dataset.connectlnPriming === "true" || state.isSwitching) return
+    state.callbacks?.onError?.(video)
+  })
+
+  w.__clnSharedMobileVideoState = state
+  return state
+}
+
+/**
+ * Synchronously unlocks the persistent shared `<video>` element inside a trusted user `click`.
+ * Works even on the Login button before any real feed video has mounted (using a 44-byte silent WAV),
+ * OR unmutes the currently playing video directly if one is already active!
+ */
+export function unlockSharedMobileVideoInGesture(): void {
+  if (!isMobileAutoplayRestricted()) return
+  const state = getSharedState()
+  if (!state) return
+
+  const v = state.video
+  // Case 1: A real video is currently owned & mounted on screen
+  if (state.ownerId && state.activeSrc) {
+    state.unlocked = true
+    if (v.muted || v.volume === 0) {
+      safeUnmuteVideo(v, {
+        onMuteChange: (muted) => state.callbacks?.onMuteChange?.(muted),
+      })
+    } else if (v.paused && !v.ended) {
+      v.play().catch(() => {})
+    }
+    return
+  }
+
+  // Case 2: No video active yet (e.g. user clicked Sign In or a nav tab) — unlock with 44-byte silent WAV!
+  if (state.unlocked) return
+  try {
+    v.dataset.connectlnPriming = "true"
+    v.playsInline = true
+    v.setAttribute("playsinline", "")
+    v.setAttribute("webkit-playsinline", "")
+    v.defaultMuted = false
+    v.removeAttribute("muted")
+    v.muted = false
+    v.volume = 1
+    v.src = SILENT_UNLOCK_WAV_DATA_URI
+    const p = v.play()
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        state.unlocked = true
+        try {
+          v.pause()
+        } catch {}
+      })
+        .catch(() => {})
+        .finally(() => {
+          delete v.dataset.connectlnPriming
+        })
+    } else {
+      state.unlocked = true
+      delete v.dataset.connectlnPriming
+    }
+  } catch {
+    delete v.dataset.connectlnPriming
+  }
+}
+
+/**
+ * Acquires the singleton pre-unlocked `<video>` element on mobile, moves it into `host`,
+ * loads `src` (if different), and plays WITH SOUND ON automatically (falling back to muted
+ * only if the user hasn't tapped anywhere on the site yet).
+ */
+export function acquireSharedMobileVideo(opts: AcquireSharedVideoOptions): HTMLVideoElement | null {
+  const state = getSharedState()
+  if (!state) return null
+  ensureGlobalMobileAudioUnlock()
+
+  const {
+    ownerId,
+    host,
+    src,
+    poster,
+    controls = true,
+    loop = false,
+    className = "h-full w-full bg-black object-contain",
+    wantMuted = false,
+    startTime = 0,
+    playerId,
+    isBumper = false,
+    callbacks,
+  } = opts
+
+  const v = state.video
+  const token = ++state.playToken
+  const prevOwner = state.ownerId
+  const prevCallbacks = state.callbacks
+
+  state.isSwitching = true
+
+  // Notify previous owner cleanly before detaching
+  if (prevOwner && prevOwner !== ownerId) {
+    try {
+      v.pause()
+    } catch {}
+    prevCallbacks?.onRevoked?.()
+  }
+
+  state.ownerId = ownerId
+  state.callbacks = callbacks || null
+
+  // Move the singleton `<video>` cleanly into the new owner's React-empty host container
+  if (v.parentElement !== host) {
+    try {
+      host.appendChild(v)
+    } catch {}
+  }
+
+  v.className = className
+  v.controls = controls
+  v.loop = loop
+  v.playsInline = true
+  v.setAttribute("playsinline", "")
+  v.setAttribute("webkit-playsinline", "")
+  v.setAttribute("x5-playsinline", "true")
+  if (poster) {
+    v.poster = poster
+  } else {
+    v.removeAttribute("poster")
+  }
+  if (playerId) {
+    v.dataset.connectlnPlayerId = playerId
+  } else {
+    delete v.dataset.connectlnPlayerId
+  }
+  if (isBumper) {
+    v.dataset.connectlnBumper = "true"
+  } else {
+    delete v.dataset.connectlnBumper
+  }
+
+  const sameSrc = state.activeSrc === src && Boolean(src)
+  if (!sameSrc) {
+    state.activeSrc = src
+    v.src = src
+    try {
+      v.load()
+    } catch {}
+  }
+
+  const applyStartTimeIfNeeded = () => {
+    if (startTime > 0.25 && Number.isFinite(startTime)) {
+      try {
+        if (Math.abs((v.currentTime || 0) - startTime) > 0.6) {
+          v.currentTime = startTime
+        }
+      } catch {}
+    }
+  }
+
+  if (startTime > 0.25) {
+    if (v.readyState >= 1) {
+      applyStartTimeIfNeeded()
+    } else {
+      const seekOnce = () => {
+        if (state.playToken !== token) return
+        applyStartTimeIfNeeded()
+      }
+      v.addEventListener("loadedmetadata", seekOnce, { once: true })
+    }
+  }
+
+  state.isSwitching = false
+
+  // Always attempt UNMUTED playback first (will succeed IMMEDIATELY with sound on iPhone once `state.unlocked` is true!)
+  safeAutoPlayVideo(v, {
+    wantMuted,
+    shouldStillPlay: () => state.ownerId === ownerId && state.playToken === token,
+    onMuteChange: (muted) => callbacks?.onMuteChange?.(muted),
+    onPlaying: (muted) => {
+      if (state.playToken !== token) return
+      if (!muted) state.unlocked = true
+      callbacks?.onMuteChange?.(muted)
+      callbacks?.onPlay?.(v)
+    },
+  })
+
+  return v
+}
+
+export function getSharedMobileVideoForOwner(ownerId: string): HTMLVideoElement | null {
+  const state = getSharedState()
+  if (!state || state.ownerId !== ownerId) return null
+  return state.video
+}
+
+export function releaseSharedMobileVideo(ownerId: string): void {
+  const state = getSharedState()
+  if (!state || state.ownerId !== ownerId) return
+  state.isSwitching = true
+  try {
+    state.video.pause()
+  } catch {}
+  state.ownerId = null
+  state.callbacks = null
+  try {
+    if (state.video.parentElement !== state.parkingDiv) {
+      state.parkingDiv.appendChild(state.video)
+    }
+  } catch {}
+  state.isSwitching = false
+}
+
 export function markUserEnabledMobileSound(): void {
   if (typeof window === "undefined") return
   const w = window as unknown as {
@@ -76,72 +386,12 @@ export function markUserEnabledMobileSound(): void {
   w.__connectlnAudioUnlocked = true
   w.__connectlnMobileSoundUnlocked = true
   w.__connectlnUserEnabledSound = true
-  primeMountedVideosForMobileSound()
-}
-
-/**
- * Synchronously primes mounted off-screen HTML5 `<video>` elements inside a trusted user `click`
- * handler so iOS Safari whitelists them for programmatic unmuted `.play()` when scrolled into view!
- * Uses volume=0 during the brief prime cycle so off-screen videos never produce an audible blip.
- */
-export function primeMountedVideosForMobileSound(): void {
-  if (typeof document === "undefined" || !isMobileAutoplayRestricted()) return
-  const videos = document.querySelectorAll("video")
-  let primedCount = 0
-  videos.forEach((vid) => {
-    if (primedCount >= 10) return
-    if (vid.srcObject) return // never touch WebRTC camera/call streams
-    if ((vid as unknown as { __clnIosSoundPrimed?: boolean }).__clnIosSoundPrimed) return
-    if (!vid.paused && !vid.ended) {
-      ;(vid as unknown as { __clnIosSoundPrimed?: boolean }).__clnIosSoundPrimed = true
-      return
-    }
-    ;(vid as unknown as { __clnIosSoundPrimed?: boolean }).__clnIosSoundPrimed = true
-    primedCount += 1
-    try {
-      vid.dataset.connectlnPriming = "true"
-      vid.playsInline = true
-      vid.setAttribute("playsinline", "")
-      vid.setAttribute("webkit-playsinline", "")
-      const prevMuted = vid.muted
-      const prevVol = vid.volume
-      // Prime synchronously inside user click with muted=false & volume=0 so iOS grants audio token silently
-      vid.muted = false
-      vid.volume = 0
-      const p = vid.play()
-      if (p && typeof p.then === "function") {
-        p.then(() => {
-          try {
-            vid.pause()
-            vid.volume = prevVol || 1
-            vid.muted = prevMuted
-          } catch {}
-        })
-          .catch(() => {
-            try {
-              vid.volume = prevVol || 1
-              vid.muted = prevMuted
-            } catch {}
-          })
-          .finally(() => {
-            delete vid.dataset.connectlnPriming
-          })
-      } else {
-        delete vid.dataset.connectlnPriming
-      }
-    } catch {
-      delete vid.dataset.connectlnPriming
-      // ignore unready media elements
-    }
-  })
+  unlockSharedMobileVideoInGesture()
 }
 
 /**
  * Installs a lightweight global first-interaction audio unlock listener for iOS & Android.
- * IMPORTANT: Uses `click` and `keydown` ONLY (never `touchstart` or `touchend`), because
- * scrolling on iPhone fires `touchstart` + `touchend` without granting WebKit media-unmute
- * permission — firing audio unlock during a scroll drag causes iOS Safari to abort YouTube
- * & HTML5 autoplay and show the red play button!
+ * Uses `click` and `keydown` ONLY (never `touchstart` or `touchend` scroll drags).
  */
 export function ensureGlobalMobileAudioUnlock(): void {
   if (typeof window === "undefined" || globalUnlockInstalled) return
@@ -169,8 +419,8 @@ export function ensureGlobalMobileAudioUnlock(): void {
     } catch {
       // ignore AudioContext restriction
     }
-    // Synchronously prime mounted HTML5 videos inside this trusted click so iPhone lets them play with sound on scroll!
-    primeMountedVideosForMobileSound()
+    // Synchronously unlock our persistent shared mobile `<video>` element right inside this tap!
+    unlockSharedMobileVideoInGesture()
     try {
       window.dispatchEvent(new Event("connectln:audio-unlocked"))
     } catch {}
@@ -209,17 +459,14 @@ export function prepareVideoForMobileAutoplay(
 }
 
 export interface SafeUnmuteOptions {
-  /** Guard returning true if the video should stay muted (e.g., translation dub or user manually muted) */
   shouldStayMuted?: () => boolean
   onMuteChange?: (muted: boolean) => void
   onPlaying?: (muted: boolean) => void
 }
 
 /**
- * Safely enables sound on a playing HTML5 `<video>` across iPhone & Android.
- * Includes an iOS WebKit anti-pause watchdog: if WebKit pauses the video immediately
- * after unmuting (e.g., when triggered by a swipe/scroll release instead of a tap),
- * it automatically resumes muted playback within 160ms so the video NEVER freezes.
+ * Safely enables sound on a playing HTML5 `<video>` across iPhone & Android,
+ * with an iOS WebKit anti-pause watchdog.
  */
 export function safeUnmuteVideo(
   video: HTMLVideoElement | null,
@@ -245,7 +492,6 @@ export function safeUnmuteVideo(
     if (!video || video.ended) return
     if (shouldStayMuted && shouldStayMuted()) return
     if (video.paused && wasPlaying) {
-      // WebKit rejected the unmute gesture and paused playback — immediately recover muted so video keeps rolling!
       video.defaultMuted = true
       video.muted = true
       video.setAttribute("muted", "")
@@ -288,25 +534,15 @@ export function safeUnmuteVideo(
 }
 
 export interface SafeAutoPlayOptions {
-  /** Whether caller explicitly wants the video muted (e.g. translation dub, active call, user muted) */
   wantMuted?: boolean
-  /** Optional predicate checked before any deferred `canplay`/`loadeddata` retry executes */
   shouldStillPlay?: () => boolean
-  /** Called immediately when playback starts */
   onPlaying?: (muted: boolean) => void
-  /** Called whenever this helper updates `video.muted` */
   onMuteChange?: (muted: boolean) => void
 }
 
 /**
  * Reliably starts HTML5 `<video>` playback WITH SOUND ENABLED AUTOMATICALLY across
- * iPhone (iOS Safari/WebKit), Android, and Desktop:
- * - Always attempts unmuted inline playback FIRST when `wantMuted` is false.
- * - If a mobile browser temporarily blocks unmuted autoplay before the first tap,
- *   immediately falls back to muted inline autoplay (zero stall!) AND automatically
- *   enables sound via `safeUnmuteVideo` on the user's very first tap / touch-end!
- * - If the video hasn't buffered frames yet (`readyState < 2`), automatically retries
- *   on `loadeddata` / `canplay` while `shouldStillPlay()` is true.
+ * iPhone (iOS Safari/WebKit), Android, and Desktop.
  */
 export function safeAutoPlayVideo(
   video: HTMLVideoElement | null,
@@ -411,7 +647,6 @@ export function safeAutoPlayVideo(
       onPlaying?.(video.muted)
     }).catch(() => {
       if (shouldStillPlay && !shouldStillPlay()) return
-      // Mobile/browser blocked cold unmuted autoplay: immediately start muted inline so video plays NOW
       video.defaultMuted = true
       video.muted = true
       video.setAttribute("muted", "")

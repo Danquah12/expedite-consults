@@ -4,8 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Volume2, VolumeX, Zap, ExternalLink } from "lucide-react"
 import { useUnifiedSponsoredCatalog } from "@/lib/use-sponsored-catalog"
 import {
+  acquireSharedMobileVideo,
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
+  releaseSharedMobileVideo,
   safeAutoPlayVideo,
   safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
@@ -45,7 +47,14 @@ export function VibeLoopVideoAdBumper({
   const [isMuted, setIsMuted] = useState(false)
   const userManuallyMutedRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const mobileHostRef = useRef<HTMLDivElement | null>(null)
+  const [useSharedMobile, setUseSharedMobile] = useState(false)
+  const bumperOwnerId = `bumper::${playerId}::${phase}::${seedKey}`
   const completedRef = useRef(false)
+
+  useEffect(() => {
+    setUseSharedMobile(isMobileAutoplayRestricted())
+  }, [])
   const errorFallbackTimerRef = useRef<number | null>(null)
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
@@ -87,15 +96,15 @@ export function VibeLoopVideoAdBumper({
     onCompleteRef.current()
   }
 
-  // Always attempt full unmuted audio playback FIRST; only fall back to muted if browser autoplay policy blocks prior to gesture
+  // Always attempt full unmuted audio playback FIRST; on mobile/iPhone reuse the single pre-unlocked `<video>` element
+  // so every mid-roll & pre-end commercial plays WITH SOUND ON automatically without needing a speaker tap!
   useEffect(() => {
     completedRef.current = false
     userManuallyMutedRef.current = false
     setElapsed(0)
     setTotalDuration(15)
 
-    const v = videoRef.current
-    if (!v || !item) return
+    if (!item) return
 
     const callSilent = Boolean(
       typeof window !== "undefined" &&
@@ -103,18 +112,59 @@ export function VibeLoopVideoAdBumper({
           .__connectlnCallSilenceActive
     )
 
-    v.currentTime = 0
-    safeAutoPlayVideo(v, {
-      wantMuted: callSilent,
-      shouldStillPlay: () => !completedRef.current,
-      onMuteChange: (muted) => setIsMuted(muted),
-      onPlaying: (muted) => {
-        setIsMuted(muted)
-        if (!muted && typeof window !== "undefined") {
-          ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
-        }
-      },
-    })
+    if (useSharedMobile) {
+      const host = mobileHostRef.current
+      if (!host) return
+      const sharedVid = acquireSharedMobileVideo({
+        ownerId: bumperOwnerId,
+        host,
+        src: item.videoUrl,
+        poster: item.posterUrl,
+        controls: false,
+        loop: false,
+        className: "h-full w-full object-contain bg-black",
+        wantMuted: callSilent,
+        playerId,
+        isBumper: true,
+        callbacks: {
+          onLoadedMetadata: (vid) => {
+            const d = vid.duration
+            if (Number.isFinite(d) && d > 0) setTotalDuration(d)
+          },
+          onTimeUpdate: (vid) => {
+            setElapsed(vid.currentTime || 0)
+            if (Number.isFinite(vid.duration) && vid.duration > 0) {
+              setTotalDuration(vid.duration)
+            }
+          },
+          onEnded: finishOnce,
+          onError: () => {
+            if (!errorFallbackTimerRef.current) {
+              errorFallbackTimerRef.current = window.setTimeout(() => {
+                finishOnce()
+              }, 4000)
+            }
+          },
+          onMuteChange: (muted) => setIsMuted(muted),
+        },
+      })
+      videoRef.current = sharedVid
+    } else {
+      const v = videoRef.current
+      if (!v) return
+      v.currentTime = 0
+      safeAutoPlayVideo(v, {
+        wantMuted: callSilent,
+        shouldStillPlay: () => !completedRef.current,
+        onMuteChange: (muted) => setIsMuted(muted),
+        onPlaying: (muted) => {
+          setIsMuted(muted)
+          if (!muted && typeof window !== "undefined") {
+            ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+          }
+        },
+      })
+    }
 
     const unmuteOnGesture = (evt: Event) => {
       if (
@@ -148,12 +198,15 @@ export function VibeLoopVideoAdBumper({
       window.removeEventListener("click", unmuteOnGesture)
       window.removeEventListener("keydown", unmuteOnGesture)
       window.removeEventListener("connectln:audio-unlocked", unmuteOnGesture)
+      if (useSharedMobile) {
+        releaseSharedMobileVideo(bumperOwnerId)
+      }
       if (errorFallbackTimerRef.current) {
         window.clearTimeout(errorFallbackTimerRef.current)
         errorFallbackTimerRef.current = null
       }
     }
-  }, [item?.videoUrl, phase, seedKey])
+  }, [bumperOwnerId, item?.posterUrl, item?.videoUrl, phase, playerId, seedKey, useSharedMobile])
 
   if (!item) return null
 
@@ -175,42 +228,58 @@ export function VibeLoopVideoAdBumper({
       onClick={(e) => e.stopPropagation()}
     >
       {/* Full-Length VibeLoop / Bazaar Commercial Video — Plays Completely to onEnded with Sound On */}
-      <video
-        ref={(el) => {
-          videoRef.current = el
-          if (el) prepareVideoForMobileAutoplay(el, false)
-        }}
-        src={item.videoUrl}
-        poster={item.posterUrl}
-        data-connectln-player-id={playerId}
-        data-connectln-bumper="true"
-        autoPlay
-        muted={isMuted}
-        playsInline
-        preload="auto"
-        onLoadedMetadata={(e) => {
-          const d = e.currentTarget.duration
-          if (Number.isFinite(d) && d > 0) {
-            setTotalDuration(d)
-          }
-        }}
-        onTimeUpdate={(e) => {
-          const v = e.currentTarget
-          setElapsed(v.currentTime || 0)
-          if (Number.isFinite(v.duration) && v.duration > 0) {
-            setTotalDuration(v.duration)
-          }
-        }}
-        onEnded={finishOnce}
-        onError={() => {
-          if (!errorFallbackTimerRef.current) {
-            errorFallbackTimerRef.current = window.setTimeout(() => {
-              finishOnce()
-            }, 4000)
-          }
-        }}
-        className="absolute inset-0 h-full w-full object-contain bg-black"
-      />
+      {useSharedMobile ? (
+        <>
+          {item.posterUrl && (
+            <img
+              src={item.posterUrl}
+              alt={item.title}
+              className="absolute inset-0 h-full w-full object-contain bg-black"
+            />
+          )}
+          <div
+            ref={mobileHostRef}
+            className="absolute inset-0 h-full w-full bg-black"
+          />
+        </>
+      ) : (
+        <video
+          ref={(el) => {
+            videoRef.current = el
+            if (el) prepareVideoForMobileAutoplay(el, false)
+          }}
+          src={item.videoUrl}
+          poster={item.posterUrl}
+          data-connectln-player-id={playerId}
+          data-connectln-bumper="true"
+          autoPlay
+          muted={isMuted}
+          playsInline
+          preload="auto"
+          onLoadedMetadata={(e) => {
+            const d = e.currentTarget.duration
+            if (Number.isFinite(d) && d > 0) {
+              setTotalDuration(d)
+            }
+          }}
+          onTimeUpdate={(e) => {
+            const v = e.currentTarget
+            setElapsed(v.currentTime || 0)
+            if (Number.isFinite(v.duration) && v.duration > 0) {
+              setTotalDuration(v.duration)
+            }
+          }}
+          onEnded={finishOnce}
+          onError={() => {
+            if (!errorFallbackTimerRef.current) {
+              errorFallbackTimerRef.current = window.setTimeout(() => {
+                finishOnce()
+              }, 4000)
+            }
+          }}
+          className="absolute inset-0 h-full w-full object-contain bg-black"
+        />
+      )}
 
       {/* Subtle Dark Gradients Top & Bottom for Crisp Readability */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/75 to-transparent" />

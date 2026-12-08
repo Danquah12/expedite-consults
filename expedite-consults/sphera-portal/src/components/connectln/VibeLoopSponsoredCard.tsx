@@ -14,8 +14,10 @@ import {
 import { type VibeLoopSponsoredItem } from "@/lib/vibeloop-sponsored-ads"
 import { useUnifiedSponsoredCatalog } from "@/lib/use-sponsored-catalog"
 import {
+  acquireSharedMobileVideo,
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
+  releaseSharedMobileVideo,
   safeAutoPlayVideo,
   safeUnmuteVideo,
 } from "@/lib/mobile-autoplay"
@@ -41,7 +43,14 @@ export function VibeLoopSponsoredCard({
   const userManuallyMutedRef = useRef(false)
   const inViewRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const mobileHostRef = useRef<HTMLDivElement | null>(null)
+  const [useSharedMobile, setUseSharedMobile] = useState(false)
   const cardRef = useRef<HTMLDivElement | null>(null)
+  const ownerIdRef = useRef(`sponsored::${adIndex}::${Math.random().toString(36).slice(2, 8)}`)
+
+  useEffect(() => {
+    setUseSharedMobile(isMobileAutoplayRestricted())
+  }, [])
 
   const item: VibeLoopSponsoredItem =
     catalog[currentIdx % Math.max(1, catalog.length)]
@@ -50,15 +59,65 @@ export function VibeLoopSponsoredCard({
   const platformLabel = item?.sourceLabel || (isBazaar ? "Bazaar Marketplace" : "VibeLoop Market")
   const secondaryCtaLabel = isBazaar ? "Bazaar Store" : "VibeLoop"
 
-  // Auto-play with sound enabled automatically while the in-feed sponsored card is visibly in viewport (iOS/mobile-safe!)
+  // Auto-play with sound enabled automatically while the in-feed sponsored card is visibly in viewport.
+  // On mobile/iPhone, reuses the single pre-unlocked `<video>` element so every sponsored product card plays WITH SOUND!
   useEffect(() => {
-    if (variant !== "feed" || dismissed) return
+    if (variant !== "feed" || dismissed || !item) return
     const el = cardRef.current
-    const vid = videoRef.current
-    if (!el || !vid || typeof IntersectionObserver === "undefined") return
+    if (!el || typeof IntersectionObserver === "undefined") return
 
-    prepareVideoForMobileAutoplay(vid, userManuallyMutedRef.current)
+    const ownerId = ownerIdRef.current
     const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.35
+
+    const startCardVideo = () => {
+      if (useSharedMobile) {
+        const host = mobileHostRef.current
+        if (!host) return
+        const sharedVid = acquireSharedMobileVideo({
+          ownerId,
+          host,
+          src: item.videoUrl,
+          poster: item.posterUrl,
+          controls: false,
+          loop: true,
+          className: "w-full h-full max-h-[380px] object-contain cursor-pointer bg-black",
+          wantMuted: userManuallyMutedRef.current,
+          callbacks: {
+            onPlay: () => setIsPlaying(true),
+            onPause: () => setIsPlaying(false),
+            onMuteChange: (muted) => setIsMuted(muted),
+            onRevoked: () => {
+              setIsPlaying(false)
+              videoRef.current = null
+            },
+          },
+        })
+        videoRef.current = sharedVid
+      } else {
+        const vid = videoRef.current
+        if (!vid) return
+        prepareVideoForMobileAutoplay(vid, userManuallyMutedRef.current)
+        safeAutoPlayVideo(vid, {
+          wantMuted: userManuallyMutedRef.current,
+          shouldStillPlay: () => inViewRef.current,
+          onMuteChange: (muted) => setIsMuted(muted),
+          onPlaying: (muted) => {
+            setIsMuted(muted)
+            setIsPlaying(true)
+          },
+        })
+      }
+    }
+
+    const stopCardVideo = () => {
+      if (useSharedMobile) {
+        releaseSharedMobileVideo(ownerId)
+        videoRef.current = null
+      } else if (videoRef.current) {
+        videoRef.current.pause()
+      }
+      setIsPlaying(false)
+    }
 
     const obs = new IntersectionObserver(
       (entries) => {
@@ -66,19 +125,10 @@ export function VibeLoopSponsoredCard({
         if (!entry) return
         if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
           inViewRef.current = true
-          safeAutoPlayVideo(vid, {
-            wantMuted: userManuallyMutedRef.current,
-            shouldStillPlay: () => inViewRef.current,
-            onMuteChange: (muted) => setIsMuted(muted),
-            onPlaying: (muted) => {
-              setIsMuted(muted)
-              setIsPlaying(true)
-            },
-          })
+          startCardVideo()
         } else {
           inViewRef.current = false
-          vid.pause()
-          setIsPlaying(false)
+          stopCardVideo()
         }
       },
       { threshold: [0, 0.2, 0.35, 0.6] }
@@ -117,10 +167,13 @@ export function VibeLoopSponsoredCard({
     return () => {
       inViewRef.current = false
       obs.disconnect()
+      if (useSharedMobile) {
+        releaseSharedMobileVideo(ownerId)
+      }
       window.removeEventListener("click", unmuteIfInView)
       window.removeEventListener("connectln:audio-unlocked", unmuteIfInView)
     }
-  }, [variant, dismissed, currentIdx, item?.videoUrl])
+  }, [variant, dismissed, currentIdx, item?.posterUrl, item?.videoUrl, useSharedMobile])
 
   if (dismissed || !item) return null
 
@@ -297,33 +350,67 @@ export function VibeLoopSponsoredCard({
         </p>
       </div>
 
-      {/* Clean Bounded Video Stage (Never Oversized, Muted by Default in Feed) */}
-      <div className="relative bg-zinc-950 w-full flex items-center justify-center max-h-[380px] overflow-hidden">
-        <video
-          ref={(el) => {
-            videoRef.current = el
-            if (el) prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
-          }}
-          key={item.videoUrl}
-          src={item.videoUrl}
-          poster={item.posterUrl}
-          autoPlay
-          muted={isMuted}
-          loop
-          playsInline
-          preload="auto"
-          onClick={() => {
-            const vid = videoRef.current
-            if (!vid) return
-            if (vid.paused) {
-              vid.play().then(() => setIsPlaying(true)).catch(() => {})
-            } else {
-              vid.pause()
-              setIsPlaying(false)
-            }
-          }}
-          className="w-full max-h-[380px] object-contain cursor-pointer"
-        />
+      {/* Clean Bounded Video Stage (Sound ON Automatically After First Tap via Shared Mobile Video!) */}
+      <div className="relative bg-zinc-950 w-full flex items-center justify-center min-h-[220px] max-h-[380px] aspect-video overflow-hidden">
+        {useSharedMobile ? (
+          <>
+            {item.posterUrl && (
+              <img
+                src={item.posterUrl}
+                alt={item.title}
+                className="absolute inset-0 h-full w-full object-contain bg-black"
+              />
+            )}
+            <div
+              ref={mobileHostRef}
+              onClick={() => {
+                const vid = videoRef.current
+                if (!vid) return
+                if (vid.muted) {
+                  userManuallyMutedRef.current = false
+                  vid.muted = false
+                  vid.volume = 1
+                  setIsMuted(false)
+                  if (vid.paused) vid.play().then(() => setIsPlaying(true)).catch(() => {})
+                  return
+                }
+                if (vid.paused) {
+                  vid.play().then(() => setIsPlaying(true)).catch(() => {})
+                } else {
+                  vid.pause()
+                  setIsPlaying(false)
+                }
+              }}
+              className="relative z-[1] h-full w-full"
+            />
+          </>
+        ) : (
+          <video
+            ref={(el) => {
+              videoRef.current = el
+              if (el) prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
+            }}
+            key={item.videoUrl}
+            src={item.videoUrl}
+            poster={item.posterUrl}
+            autoPlay
+            muted={isMuted}
+            loop
+            playsInline
+            preload="auto"
+            onClick={() => {
+              const vid = videoRef.current
+              if (!vid) return
+              if (vid.paused) {
+                vid.play().then(() => setIsPlaying(true)).catch(() => {})
+              } else {
+                vid.pause()
+                setIsPlaying(false)
+              }
+            }}
+            className="w-full max-h-[380px] object-contain cursor-pointer"
+          />
+        )}
 
         <span className="pointer-events-none absolute top-2.5 left-3 rounded-full bg-black/65 backdrop-blur-xs px-2.5 py-0.5 text-[10.5px] font-bold text-white">
           {item.badge}
