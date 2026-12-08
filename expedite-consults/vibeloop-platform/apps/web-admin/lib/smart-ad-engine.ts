@@ -99,15 +99,15 @@ export interface SubscriptionPlanSpec {
 export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
   {
     id: 'recommended_default',
-    name: 'Recommended Default (10-Min Smart Interval)',
+    name: 'Recommended Default (10-Min · 3-Product Pod)',
     badge: 'DEFAULT',
     priceLabel: '$0 / Free Stream',
     intervalMinutes: 10,
     breakSeconds: 60,
-    preRollSeconds: 30,
-    maxAdsPerBreak: 2,
+    preRollSeconds: 45,
+    maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Pre-roll before video + every 10 min mid-roll (adaptive halfway break on 1.5–10m videos, zero post-roll)',
+    description: '3 platform products per ad instance · Pre-roll + every 10 min mid-roll + closing showcase',
   },
   {
     id: 'free',
@@ -116,10 +116,10 @@ export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
     priceLabel: '$0 / mo',
     intervalMinutes: 10,
     breakSeconds: 60,
-    preRollSeconds: 30,
-    maxAdsPerBreak: 2,
+    preRollSeconds: 45,
+    maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Every 10 minutes · 60s ad break · Moderate interruptions',
+    description: 'Every 10 minutes · 3 platform products per break',
   },
   {
     id: 'basic',
@@ -128,10 +128,10 @@ export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
     priceLabel: '$3.99 / mo',
     intervalMinutes: 15,
     breakSeconds: 60,
-    preRollSeconds: 15,
-    maxAdsPerBreak: 2,
+    preRollSeconds: 45,
+    maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Every 15 minutes · 60s ad break · Balanced viewing experience',
+    description: 'Every 15 minutes · 3 platform products per break · Balanced viewing',
   },
   {
     id: 'standard',
@@ -140,10 +140,10 @@ export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
     priceLabel: '$6.99 / mo',
     intervalMinutes: 20,
     breakSeconds: 60,
-    preRollSeconds: 15,
-    maxAdsPerBreak: 2,
+    preRollSeconds: 45,
+    maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Every 20 minutes · 60s ad break · Very good viewing experience',
+    description: 'Every 20 minutes · 3 platform products per break · Very good experience',
   },
   {
     id: 'plus',
@@ -151,11 +151,11 @@ export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
     badge: 'PLUS',
     priceLabel: '$9.99 / mo',
     intervalMinutes: 25,
-    breakSeconds: 30,
+    breakSeconds: 45,
     preRollSeconds: 0,
-    maxAdsPerBreak: 1,
+    maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Every 25 minutes · 30s light sponsor spot · Excellent experience',
+    description: 'Every 25 minutes · 3 quick product spots · Zero pre-roll',
   },
   {
     id: 'premium',
@@ -234,10 +234,10 @@ export const RECOMMENDED_INTERVAL_TABLE: RecommendedIntervalRow[] = [
 export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
   subscriptionPlan: 'recommended_default',
   preRollEnabled: true,
-  preRollMaxSeconds: 30,
+  preRollMaxSeconds: 45,
   intervalMinutes: 10,
   maxBreakSeconds: 60,
-  maxAdsPerBreak: 2,
+  maxAdsPerBreak: 3,
   sceneDetectionEnabled: true,
   maxAdLoadMinPerHour: 10,
   pauseAdsEnabled: true,
@@ -267,7 +267,7 @@ export interface SmartAdAnalytics {
   updatedAt: string;
 }
 
-const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v3';
+const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v4';
 const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
 const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
 const DIAGNOSTICS_STORAGE_KEY = 'vl_smart_ad_diagnostics_v1';
@@ -896,12 +896,11 @@ export function selectDynamicAdPod(params: {
   const recent = getRecentAdHistory().slice(0, Math.max(1, cfg.frequencyCapCooldown || 6));
   const recentSet = new Set(recent);
 
+  const maxCount = Math.max(1, Math.min(5, cfg.maxAdsPerBreak || 3));
   const maxPodSeconds =
     kind === 'preroll'
-      ? Math.max(15, Math.min(30, cfg.preRollMaxSeconds || 30))
-      : Math.max(15, cfg.maxBreakSeconds || 90);
-  const maxCount =
-    kind === 'preroll' ? 1 : Math.max(1, Math.min(5, cfg.maxAdsPerBreak || 3));
+      ? Math.max(maxCount * 22, cfg.preRollMaxSeconds || 45)
+      : Math.max(maxCount * 22, cfg.maxBreakSeconds || 60);
 
   const candidates = pool.filter((v) => v?.videoUrl && v?.id !== curId && v?.linkedProduct?.title);
   if (candidates.length === 0) return [];

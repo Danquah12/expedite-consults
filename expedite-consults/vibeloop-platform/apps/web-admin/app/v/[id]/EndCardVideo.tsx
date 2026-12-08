@@ -9,6 +9,7 @@ import {
 } from '@/lib/video-effects';
 import VideoEffectsLayer from '@/app/components/VideoEffectsLayer';
 import { VibeLoopSideAdRail } from '@/app/components/VibeLoopSideAdRail';
+import { VibeLoopThreeProductOutroGrid } from '@/app/components/VibeLoopThreeProductOutroGrid';
 import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
@@ -1012,61 +1013,15 @@ export default function EndCardVideo({
                   }}
                 />
               ) : (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background:
-                      'radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.28), rgba(8, 12, 24, 0.98) 68%)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 10,
-                    padding: 18,
-                    textAlign: 'center',
-                  }}
-                >
-                  {activeAdProduct.imageUrl && (
-                    <img
-                      src={activeAdProduct.imageUrl}
-                      alt={activeAdProduct.title}
-                      style={{
-                        width: 84,
-                        height: 84,
-                        borderRadius: 16,
-                        objectFit: 'contain',
-                        background: '#FFFFFF',
-                        padding: 5,
-                        border: '2px solid #34D399',
-                      }}
-                    />
-                  )}
-                  <div style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.08em' }}>
-                    🛍️ VIBELOOP &amp; SPHERA BAZAAR OFFICIAL SHOWCASE
-                  </div>
-                  <div style={{ fontSize: 19, fontWeight: 900, color: '#FFFFFF', maxWidth: 520 }}>
-                    {activeAdProduct.title}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
+                <div style={{ position: 'absolute', inset: 0 }}>
+                  <VibeLoopThreeProductOutroGrid
+                    podItems={adPodQueueRef.current}
+                    fallbackProduct={activeAdProduct}
+                    onSelectProduct={(prod) => {
                       recordSmartAdEvent('click', { cfg: smartAdCfg });
-                      openBazaarOrMarketCheckout(activeAdProduct);
+                      openBazaarOrMarketCheckout(prod);
                     }}
-                    style={{
-                      padding: '9px 20px',
-                      borderRadius: 999,
-                      border: 'none',
-                      background: 'linear-gradient(135deg, #34D399, #10B981)',
-                      color: '#022C22',
-                      fontSize: 13,
-                      fontWeight: 900,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ⚡ Shop on VibeLoop &amp; Sphera Bazaar · ${Number(activeAdProduct.priceUsd || 29.99).toFixed(2)} →
-                  </button>
+                  />
                 </div>
               )}
 

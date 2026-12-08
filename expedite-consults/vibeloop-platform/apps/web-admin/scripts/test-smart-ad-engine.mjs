@@ -40,12 +40,12 @@ const {
 assert.equal(SUBSCRIPTION_AD_PLANS.length, 6, 'Should define all 6 subscription plans');
 
 const planExpectations = {
-  free: { intervalMinutes: 10, maxBreakSeconds: 60, adFree: false },
-  basic: { intervalMinutes: 15, maxBreakSeconds: 60, adFree: false },
-  recommended_default: { intervalMinutes: 20, maxBreakSeconds: 90, adFree: false },
-  standard: { intervalMinutes: 20, maxBreakSeconds: 60, adFree: false },
-  plus: { intervalMinutes: 25, maxBreakSeconds: 30, adFree: false },
-  premium: { intervalMinutes: 0, maxBreakSeconds: 0, adFree: true },
+  free: { intervalMinutes: 10, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
+  basic: { intervalMinutes: 15, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
+  recommended_default: { intervalMinutes: 10, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
+  standard: { intervalMinutes: 20, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
+  plus: { intervalMinutes: 25, maxBreakSeconds: 45, maxAdsPerBreak: 3, adFree: false },
+  premium: { intervalMinutes: 0, maxBreakSeconds: 0, maxAdsPerBreak: 0, adFree: true },
 };
 
 for (const [planId, exp] of Object.entries(planExpectations)) {
@@ -135,7 +135,7 @@ assert.equal(afterRewind.action, 'none', 'Rewinding past completed cue must not 
 assert.equal(afterRewind.cueSec, 2400);
 
 // Balanced forward seek: jump from 21m (1260s) -> 65m (3900s) passing 2400 and 3600
-// When >= 180s elapsed since last break: skips 2400, catches up once on 3600 via preload
+// When >= cooldown elapsed since last break: skips 2400, catches up once on 3600 via immediate trigger
 const seekCatchUp = evaluateMidRollCue({
   currentTimeSec: 3900,
   durationSec: 7200,
@@ -146,10 +146,32 @@ const seekCatchUp = evaluateMidRollCue({
   msSinceLastBreak: 240_000,
   seekCatchUpCooldownSec: 180,
 });
-assert.equal(seekCatchUp.action, 'preload');
+assert.equal(seekCatchUp.action, 'trigger');
 assert.equal(seekCatchUp.cueSec, 3600);
 assert.deepEqual(seekCatchUp.skippedCues, [2400]);
 assert.equal(seekCatchUp.isCatchUp, true);
+
+// 3b. 3-Product Pod Selection (preroll & midroll both advertise 3 distinct platform products)
+const mockPool = [1, 2, 3, 4, 5].map((n) => ({
+  id: `vid-omni-w3-0${n}`,
+  videoUrl: `https://example.com/ad${n}.mp4`,
+  duration: 12,
+  linkedProduct: { id: `prod-${n}`, title: `VibeLoop Product ${n}`, priceUsd: 29.99 + n },
+}));
+const prePod = engine.selectDynamicAdPod({
+  pool: mockPool,
+  currentMovie: { id: 'vid-movie-01', caption: 'Sci-Fi Tech', hashtags: ['tech'] },
+  kind: 'preroll',
+  cfg: DEFAULT_SMART_AD_CONFIG,
+});
+const midPod = engine.selectDynamicAdPod({
+  pool: mockPool,
+  currentMovie: { id: 'vid-movie-01', caption: 'Sci-Fi Tech', hashtags: ['tech'] },
+  kind: 'midroll',
+  cfg: DEFAULT_SMART_AD_CONFIG,
+});
+assert.equal(prePod.length, 3, 'Pre-roll pod must advertise 3 distinct platform products');
+assert.equal(midPod.length, 3, 'Mid-roll pod must advertise 3 distinct platform products');
 
 // Balanced forward seek within 180s cooldown: skips BOTH passed cues without firing
 const seekWithinCooldown = evaluateMidRollCue({

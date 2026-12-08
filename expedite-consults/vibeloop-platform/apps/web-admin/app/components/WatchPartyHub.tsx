@@ -20,6 +20,7 @@ import {
 } from '@/lib/smart-ad-engine';
 import { SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
+import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -1535,62 +1536,15 @@ export function WatchPartyHub({
                     }}
                   />
                 ) : (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      background:
-                        'radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.28), rgba(8, 12, 24, 0.98) 68%)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 12,
-                      padding: 20,
-                      textAlign: 'center',
-                    }}
-                  >
-                    {activePartyAdProduct.imageUrl && (
-                      <img
-                        src={activePartyAdProduct.imageUrl}
-                        alt={activePartyAdProduct.title}
-                        style={{
-                          width: 96,
-                          height: 96,
-                          borderRadius: 18,
-                          objectFit: 'contain',
-                          background: '#FFFFFF',
-                          padding: 6,
-                          border: '2.5px solid #34D399',
-                          boxShadow: '0 14px 36px rgba(0,0,0,0.75)',
-                        }}
-                      />
-                    )}
-                    <div style={{ fontSize: 12, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.08em' }}>
-                      🛍️ VIBELOOP &amp; SPHERA BAZAAR OFFICIAL SHOWCASE
-                    </div>
-                    <div style={{ fontSize: 22, fontWeight: 900, color: '#FFFFFF', maxWidth: 580 }}>
-                      {activePartyAdProduct.title}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
+                  <div style={{ position: 'absolute', inset: 0 }}>
+                    <VibeLoopThreeProductOutroGrid
+                      podItems={partyAdPodQueueRef.current}
+                      fallbackProduct={activePartyAdProduct}
+                      onSelectProduct={(prod) => {
                         recordSmartAdEvent('click', { cfg: smartAdCfg });
-                        openPartyProduct(activePartyAdProduct);
+                        openPartyProduct(prod);
                       }}
-                      style={{
-                        padding: '10px 22px',
-                        borderRadius: 999,
-                        border: 'none',
-                        background: 'linear-gradient(135deg, #34D399, #10B981)',
-                        color: '#022C22',
-                        fontSize: 14,
-                        fontWeight: 900,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      ⚡ Shop on VibeLoop &amp; Sphera Bazaar · ${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)} →
-                    </button>
+                    />
                   </div>
                 )}
 

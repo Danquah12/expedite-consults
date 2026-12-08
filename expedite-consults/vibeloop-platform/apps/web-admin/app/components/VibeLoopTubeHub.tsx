@@ -27,6 +27,7 @@ import {
 } from '@/lib/smart-ad-engine';
 import { SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
+import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -2658,64 +2659,11 @@ export function VibeLoopTubeHub({
                         />
 
                         {isOverlayVisible && tubeAdPhase === 'outro_tag' && activeTvAdProduct && (
-                          <div
-                            style={{
-                              width: '100%',
-                              height: '100%',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 14,
-                              padding: '24px 20px',
-                              boxSizing: 'border-box',
-                              background: 'radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.24), rgba(7, 10, 22, 0.98) 70%)',
-                              textAlign: 'center',
-                            }}
-                          >
-                            {activeTvAdProduct.imageUrl && (
-                              <img
-                                src={activeTvAdProduct.imageUrl}
-                                alt={activeTvAdProduct.title}
-                                style={{
-                                  width: 112,
-                                  height: 112,
-                                  borderRadius: 18,
-                                  objectFit: 'contain',
-                                  background: '#FFFFFF',
-                                  padding: 8,
-                                  border: '2px solid rgba(52, 211, 153, 0.65)',
-                                  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.6)',
-                                }}
-                              />
-                            )}
-                            <div style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.07em' }}>
-                              AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR
-                            </div>
-                            <div style={{ fontSize: 20, fontWeight: 900, color: '#FFFFFF', maxWidth: 540, lineHeight: 1.3 }}>
-                              {activeTvAdProduct.title}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleProductCta(activeTvAdProduct);
-                              }}
-                              style={{
-                                padding: '11px 22px',
-                                borderRadius: 999,
-                                border: 'none',
-                                background: 'linear-gradient(135deg, #10B981, #059669)',
-                                color: '#042F2E',
-                                fontSize: 13.5,
-                                fontWeight: 900,
-                                cursor: 'pointer',
-                                boxShadow: '0 8px 22px rgba(16, 185, 129, 0.4)',
-                              }}
-                            >
-                              ⚡ Shop Now · ${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)} →
-                            </button>
-                          </div>
+                          <VibeLoopThreeProductOutroGrid
+                            podItems={tubeAdPodQueueRef.current}
+                            fallbackProduct={activeTvAdProduct}
+                            onSelectProduct={(prod) => handleProductCta(prod)}
+                          />
                         )}
 
                         {isOverlayVisible && activeTvAdProduct && (
@@ -2756,7 +2704,10 @@ export function VibeLoopTubeHub({
                                     fontWeight: 900,
                                   }}
                                 >
-                                  SPONSORED AD
+                                  SPONSORED ·{' '}
+                                  {tubeAdPhase === 'outro_tag'
+                                    ? `${Math.max(1, tubeAdPodQueueRef.current.length)} DEALS`
+                                    : `AD ${Math.min(Math.max(1, tubeAdPodQueueRef.current.length), tubeAdPodIndexRef.current + 1)} OF ${Math.max(1, tubeAdPodQueueRef.current.length)}`}
                                 </span>
                                 <span style={{ fontSize: 12, fontWeight: 800, color: '#FEF3C7' }}>
                                   Get it on VibeLoop &amp; Sphera Bazaar · {tubePendingNextVideoId ? 'Next video' : 'Movie'} continues in {secsLeft}s

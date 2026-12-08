@@ -67,6 +67,7 @@ import {
 } from '@/lib/smart-ad-engine';
 import { SmartAdEngineConsole } from './components/SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './components/VibeLoopSideAdRail';
+import { VibeLoopThreeProductOutroGrid } from './components/VibeLoopThreeProductOutroGrid';
 import {
   CURATED_MARKET_STUDIO_PRODUCTS,
   VibeLoopBottomPlayerBar,
@@ -1159,12 +1160,17 @@ export default function VibeLoopWebFeedPage() {
       setTvAdBreakKind(kind);
       setTvAdCurrentCommercial(firstAd);
       setTvAdSlotLabel(
-        customLabel ||
-          (kind === 'preroll'
-            ? 'Pre-Roll Sponsor'
+        customLabel
+          ? pod.length > 1
+            ? `${customLabel} · Ad 1 of ${pod.length}`
+            : customLabel
+          : kind === 'preroll'
+            ? pod.length > 1
+              ? `Pre-Roll · Ad 1 of ${pod.length}`
+              : 'Pre-Roll Sponsor'
             : pod.length > 1
               ? `Ad 1 of ${pod.length}`
-              : 'Mid-Roll Sponsor')
+              : 'Mid-Roll Sponsor'
       );
       setTvAdPhase('video');
       setTvAdTotalMs(firstMs + 4800);
@@ -8115,74 +8121,11 @@ export default function VibeLoopWebFeedPage() {
                             onEnded={() => finishTvMidRollAdBreak()}
                             onError={() => finishTvMidRollAdBreak()}
                           />
-                          <div
-                            style={{
-                              width: '100%',
-                              height: '100%',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 14,
-                              padding: '28px 24px 86px',
-                              boxSizing: 'border-box',
-                              background:
-                                'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.28), rgba(5, 8, 20, 0.98) 72%)',
-                              textAlign: 'center',
-                            }}
-                          >
-                            {activeTvAdProduct.imageUrl && (
-                              <img
-                                src={activeTvAdProduct.imageUrl}
-                                alt={activeTvAdProduct.title}
-                                style={{
-                                  width: 136,
-                                  height: 136,
-                                  borderRadius: 20,
-                                  objectFit: 'contain',
-                                  background: '#0B1120',
-                                  padding: 8,
-                                  border: '2px solid rgba(52, 211, 153, 0.65)',
-                                  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.55)',
-                                }}
-                              />
-                            )}
-                            <div
-                              style={{
-                                padding: '5px 14px',
-                                borderRadius: 999,
-                                background: 'rgba(16, 185, 129, 0.18)',
-                                border: '1px solid rgba(52, 211, 153, 0.7)',
-                                color: '#6EE7B7',
-                                fontSize: 11.5,
-                                fontWeight: 900,
-                                letterSpacing: '0.06em',
-                              }}
-                            >
-                              AVAILABLE NOW ON VIBELOOP &amp; SPHERA BAZAAR
-                            </div>
-                            <div
-                              style={{
-                                fontSize: 20,
-                                fontWeight: 900,
-                                color: '#FFFFFF',
-                                maxWidth: 580,
-                                lineHeight: 1.25,
-                              }}
-                            >
-                              {activeTvAdProduct.title} — ${Number(activeTvAdProduct.priceUsd).toFixed(2)}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: 13.5,
-                                fontWeight: 800,
-                                color: '#FDE68A',
-                                maxWidth: 540,
-                              }}
-                            >
-                              Get yours today on VibeLoop Market &amp; Sphera Bazaar!
-                            </div>
-                          </div>
+                          <VibeLoopThreeProductOutroGrid
+                            podItems={tvAdPodQueueRef.current}
+                            fallbackProduct={activeTvAdProduct}
+                            onSelectProduct={(prod) => openProductInMarket(prod)}
+                          />
                         </>
                       )}
 

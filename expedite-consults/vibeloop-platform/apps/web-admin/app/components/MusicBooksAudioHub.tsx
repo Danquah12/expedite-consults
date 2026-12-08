@@ -220,12 +220,24 @@ export function MusicBooksAudioHub({
     return [...cozyGear, ...hubCommercialPool.filter((c) => !cozyGear.includes(c))];
   }, [hubCommercialPool]);
 
-  const activeCompanionCommercial = useMemo(() => {
+  const activeCompanionTrio = useMemo(() => {
     const pool = tab === 'books' || tab === 'audiobooks' ? booksContextualPool : musicContextualPool;
-    if (pool.length === 0) return null;
-    return pool[dealStep % pool.length] || pool[0];
+    if (pool.length === 0) return [];
+    const trio: any[] = [];
+    const seen = new Set<string>();
+    const startIdx = (dealStep * 3) % pool.length;
+    for (let i = 0; i < pool.length && trio.length < 3; i++) {
+      const cand = pool[(startIdx + i) % pool.length];
+      const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
+      if (cand?.linkedProduct?.title && pKey && !seen.has(pKey)) {
+        seen.add(pKey);
+        trio.push(cand);
+      }
+    }
+    return trio.length > 0 ? trio : [pool[0]];
   }, [tab, booksContextualPool, musicContextualPool, dealStep]);
 
+  const activeCompanionCommercial = activeCompanionTrio[0] || null;
   const activeCompanionProduct = activeCompanionCommercial?.linkedProduct || null;
   const activeAdProduct = (adCurrentCommercial || activeCompanionCommercial)?.linkedProduct || null;
 
@@ -1134,6 +1146,10 @@ export function MusicBooksAudioHub({
                       : adBreakReason === 'preroll'
                         ? 'PRE-ROLL SPONSOR'
                         : '10M AUDIO AD BREAK'}{' '}
+                    ·{' '}
+                    {adPhase === 'outro_tag'
+                      ? `${Math.max(1, adPodQueueRef.current.length)} DEALS`
+                      : `AD ${Math.min(Math.max(1, adPodQueueRef.current.length), adPodIndexRef.current + 1)} OF ${Math.max(1, adPodQueueRef.current.length)}`}{' '}
                     · RESUMING IN {Math.max(1, Math.ceil(adRemainingMs / 1000))}S
                   </span>
                   <button
@@ -1191,6 +1207,56 @@ export function MusicBooksAudioHub({
                     </span>
                   )}
                 </div>
+
+                {/* All 3 Advertised Platform Products in This Pod — Tap Any to Shop */}
+                {adPodQueueRef.current.length > 1 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                    {adPodQueueRef.current.slice(0, 3).map((spot, sIdx) => {
+                      const sp = spot?.linkedProduct;
+                      if (!sp?.title) return null;
+                      const isCurrentSpot = sIdx === adPodIndexRef.current && adPhase === 'video';
+                      return (
+                        <button
+                          key={`mb-pod-chip-${spot.id}-${sIdx}`}
+                          type="button"
+                          onClick={() => openDealProduct(sp)}
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: 999,
+                            border: isCurrentSpot
+                              ? '1.5px solid #FACC15'
+                              : '1px solid rgba(52, 211, 153, 0.45)',
+                            background: isCurrentSpot
+                              ? 'rgba(250, 204, 21, 0.16)'
+                              : 'rgba(15, 23, 42, 0.85)',
+                            color: '#F8FAFC',
+                            fontSize: 10.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            maxWidth: 230,
+                          }}
+                        >
+                          <span style={{ color: '#6EE7B7', fontWeight: 900 }}>#{sIdx + 1}</span>
+                          <span
+                            style={{
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {sp.title}
+                          </span>
+                          <span style={{ color: '#FDE047', fontWeight: 900, flexShrink: 0 }}>
+                            ${Number(sp.priceUsd || 29.99).toFixed(2)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -1229,54 +1295,71 @@ export function MusicBooksAudioHub({
                   <div style={{ fontSize: 11.5, color: '#94A3B8' }}>{nowPlaying.artist}</div>
                 </div>
 
-                {/* Placement 4: Sticky Now-Playing Companion Deal Pill */}
-                {activeCompanionProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
-                  <button
-                    type="button"
+                {/* Placement 4: Sticky Now-Playing 3-Product Companion Deals */}
+                {activeCompanionTrio.length > 0 && smartAdCfg.subscriptionPlan !== 'premium' && (
+                  <div
                     data-vl-nowplaying-companion-ad="true"
-                    onClick={() => openDealProduct(activeCompanionProduct)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 999,
-                      border: '1.5px solid rgba(52, 211, 153, 0.72)',
-                      background: 'linear-gradient(90deg, rgba(6, 78, 59, 0.8), rgba(15, 23, 42, 0.95))',
-                      color: '#FFFFFF',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      cursor: 'pointer',
-                      maxWidth: 310,
-                    }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
                   >
-                    {activeCompanionProduct.imageUrl && (
-                      <img
-                        src={activeCompanionProduct.imageUrl}
-                        alt=""
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 6,
-                          objectFit: 'contain',
-                          background: '#FFF',
-                          flexShrink: 0,
-                        }}
-                      />
-                    )}
-                    <span
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 800,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      🛍️ {activeCompanionProduct.title}
-                    </span>
-                    <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FDE047', flexShrink: 0 }}>
-                      ${Number(activeCompanionProduct.priceUsd || 29.99).toFixed(2)} →
-                    </span>
-                  </button>
+                    {activeCompanionTrio.map((cItem, cIdx) => {
+                      const cp = cItem?.linkedProduct;
+                      if (!cp?.title) return null;
+                      return (
+                        <button
+                          key={`mb-comp-${cItem.id}-${cIdx}`}
+                          type="button"
+                          onClick={() => openDealProduct(cp)}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: 999,
+                            border:
+                              cIdx === 0
+                                ? '1.5px solid rgba(52, 211, 153, 0.72)'
+                                : '1px solid rgba(148, 163, 184, 0.28)',
+                            background:
+                              cIdx === 0
+                                ? 'linear-gradient(90deg, rgba(6, 78, 59, 0.8), rgba(15, 23, 42, 0.95))'
+                                : 'rgba(15, 23, 42, 0.92)',
+                            color: '#FFFFFF',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            cursor: 'pointer',
+                            maxWidth: 225,
+                          }}
+                        >
+                          {cp.imageUrl && (
+                            <img
+                              src={cp.imageUrl}
+                              alt=""
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: 5,
+                                objectFit: 'contain',
+                                background: '#FFF',
+                                flexShrink: 0,
+                              }}
+                            />
+                          )}
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 800,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {cp.title}
+                          </span>
+                          <span style={{ fontSize: 11, fontWeight: 900, color: '#FDE047', flexShrink: 0 }}>
+                            ${Number(cp.priceUsd || 29.99).toFixed(2)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
 
                 {!nowPlaying.isVideo && activeQueue.length > 1 && (
@@ -2038,9 +2121,8 @@ export function MusicBooksAudioHub({
                 )}
               </div>
 
-              {/* Eye-Level Reading Room Companion Product Advert */}
-              {activeCompanionCommercial &&
-                activeCompanionProduct &&
+              {/* Eye-Level Reading Room 3-Product Companion Advert Rail */}
+              {activeCompanionTrio.length > 0 &&
                 smartAdCfg.subscriptionPlan !== 'premium' && (
                   <aside
                     data-vl-reading-room-ad="true"
@@ -2048,10 +2130,10 @@ export function MusicBooksAudioHub({
                       padding: 11,
                       borderRadius: 15,
                       background: '#090F1E',
-                      border: '2px solid rgba(52, 211, 153, 0.78)',
+                      border: '1.5px solid rgba(52, 211, 153, 0.45)',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: 8,
+                      gap: 9,
                     }}
                   >
                     <div
@@ -2063,7 +2145,7 @@ export function MusicBooksAudioHub({
                       }}
                     >
                       <span style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7' }}>
-                        🛍️ READING ROOM SPONSOR
+                        🛍️ READING ROOM DEALS (3)
                       </span>
                       <button
                         type="button"
@@ -2079,75 +2161,126 @@ export function MusicBooksAudioHub({
                           cursor: 'pointer',
                         }}
                       >
-                        🔄 Next
+                        🔄 Next 3
                       </button>
                     </div>
 
-                    <div
-                      onClick={() => openDealProduct(activeCompanionProduct)}
-                      style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8 }}
-                    >
-                      <div
-                        style={{
-                          position: 'relative',
-                          width: '100%',
-                          height: 124,
-                          borderRadius: 10,
-                          overflow: 'hidden',
-                          background: '#050814',
-                        }}
-                      >
-                        <video
-                          key={activeCompanionCommercial.id}
-                          src={activeCompanionCommercial.videoUrl}
-                          poster={
-                            activeCompanionCommercial.coverUrl ||
-                            activeCompanionProduct.imageUrl ||
-                            undefined
-                          }
-                          autoPlay
-                          muted
-                          loop
-                          playsInline
-                          preload="metadata"
-                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                        />
-                        {activeCompanionProduct.imageUrl && (
-                          <img
-                            src={activeCompanionProduct.imageUrl}
-                            alt={activeCompanionProduct.title}
+                    {activeCompanionTrio.map((cItem, rIdx) => {
+                      const rp = cItem?.linkedProduct;
+                      if (!rp?.title) return null;
+                      return (
+                        <div
+                          key={`rr-deal-${cItem.id}-${rIdx}`}
+                          onClick={() => openDealProduct(rp)}
+                          style={{
+                            cursor: 'pointer',
+                            padding: 8,
+                            borderRadius: 11,
+                            background: 'rgba(15, 23, 42, 0.85)',
+                            border:
+                              rIdx === 0
+                                ? '1px solid rgba(52, 211, 153, 0.5)'
+                                : '1px solid rgba(148, 163, 184, 0.18)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                          }}
+                        >
+                          {rIdx === 0 ? (
+                            <div
+                              style={{
+                                position: 'relative',
+                                width: '100%',
+                                height: 112,
+                                borderRadius: 8,
+                                overflow: 'hidden',
+                                background: '#050814',
+                              }}
+                            >
+                              <video
+                                key={cItem.id}
+                                src={cItem.videoUrl}
+                                poster={cItem.coverUrl || rp.imageUrl || undefined}
+                                autoPlay
+                                muted
+                                loop
+                                playsInline
+                                preload="metadata"
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                              />
+                              {rp.imageUrl && (
+                                <img
+                                  src={rp.imageUrl}
+                                  alt={rp.title}
+                                  style={{
+                                    position: 'absolute',
+                                    left: 6,
+                                    bottom: 6,
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: 8,
+                                    objectFit: 'contain',
+                                    background: '#FFFFFF',
+                                    padding: 2,
+                                    border: '1.5px solid #34D399',
+                                  }}
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              {rp.imageUrl && (
+                                <img
+                                  src={rp.imageUrl}
+                                  alt={rp.title}
+                                  style={{
+                                    width: 42,
+                                    height: 42,
+                                    borderRadius: 8,
+                                    objectFit: 'contain',
+                                    background: '#FFFFFF',
+                                    padding: 2,
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              )}
+                              <div
+                                style={{
+                                  fontSize: 11.5,
+                                  fontWeight: 800,
+                                  color: '#F8FAFC',
+                                  lineHeight: 1.25,
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden',
+                                }}
+                              >
+                                {rp.title}
+                              </div>
+                            </div>
+                          )}
+                          {rIdx === 0 && (
+                            <div style={{ fontSize: 12, fontWeight: 800, color: '#FFFFFF', lineHeight: 1.25 }}>
+                              {rp.title}
+                            </div>
+                          )}
+                          <div
                             style={{
-                              position: 'absolute',
-                              left: 7,
-                              bottom: 7,
-                              width: 46,
-                              height: 46,
-                              borderRadius: 9,
-                              objectFit: 'contain',
-                              background: '#FFFFFF',
-                              padding: 2,
-                              border: '2px solid #34D399',
+                              padding: '5px 8px',
+                              borderRadius: 7,
+                              background: 'linear-gradient(135deg, #34D399, #10B981)',
+                              color: '#022C22',
+                              fontSize: 11,
+                              fontWeight: 900,
+                              textAlign: 'center',
                             }}
-                          />
-                        )}
-                      </div>
-                      <div style={{ fontSize: 13, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
-                        {activeCompanionProduct.title}
-                      </div>
-                      <div
-                        style={{
-                          padding: '7px 10px',
-                          borderRadius: 8,
-                          background: 'linear-gradient(135deg, #34D399, #10B981)',
-                          color: '#022C22',
-                          fontSize: 11.5,
-                          fontWeight: 900,
-                          textAlign: 'center',
-                        }}
-                      >
-                        ⚡ Shop Deal · ${Number(activeCompanionProduct.priceUsd || 29.99).toFixed(2)} →
-                      </div>
-                    </div>
+                          >
+                            ⚡ Shop · ${Number(rp.priceUsd || 29.99).toFixed(2)} →
+                          </div>
+                        </div>
+                      );
+                    })}
                   </aside>
                 )}
             </div>
