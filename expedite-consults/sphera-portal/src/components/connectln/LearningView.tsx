@@ -2460,14 +2460,19 @@ export function LearningView({
                 {selectedCourse.summary}
               </p>
 
-              {/* Live Course Video Player with 46-Language Noctis Simultaneous Interpretation */}
-              <div className="rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-black aspect-video w-full">
+              {/* Live Course Video Player with 46-Language Noctis Simultaneous Interpretation (unclipped so Audio & Subtitles bar is always visible!) */}
+              <div className="rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-black w-full">
                 <ConnectLnStudioPlayer
                   youtubeId={(() => {
                     const extracted = selectedCourse.sourceVideoUrl?.match(
                       /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})/
                     )?.[1]
-                    if (extracted && !HOME_TAB_EXCLUSIVE_YOUTUBE_IDS.has(extracted)) {
+                    if (
+                      extracted &&
+                      (selectedCourse.isLearnByDoingCatalogue ||
+                        Boolean(selectedCourse.sourceLanguage && selectedCourse.sourceLanguage !== "en") ||
+                        !HOME_TAB_EXCLUSIVE_YOUTUBE_IDS.has(extracted))
+                    ) {
                       return extracted
                     }
                     return selectedCourse.category === "Cybersecurity"
@@ -2491,7 +2496,7 @@ export function LearningView({
                   autoPlay={true}
                   initialMuted={false}
                   playerId={`course-modal-${selectedCourse.id}`}
-                  className="h-full w-full"
+                  className="w-full"
                 />
               </div>
 

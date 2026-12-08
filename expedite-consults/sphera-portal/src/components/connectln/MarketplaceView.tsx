@@ -77,7 +77,6 @@ import {
   SpheraMicroApp
 } from "@/lib/nextgen-data"
 import { UserProfile } from "@/lib/connectln-data"
-import { LiveHarvestedMediaShowcase } from "./LiveHarvestedMediaShowcase"
 import { AdminMilestoneConsole } from "./AdminMilestoneConsole"
 import {
   Dialog,
@@ -936,12 +935,6 @@ export function MarketplaceView({
             onOpenPdfStudio={() => onNavigateTab && onNavigateTab("pdfstudio")}
           />
         )}
-
-        {/* Live 1-Minute Auto-Pulled Product Demo Videos & Solution Visuals */}
-        <LiveHarvestedMediaShowcase
-          destination="market"
-          onOpenAdminBackend={() => onNavigateTab && onNavigateTab('adminiam')}
-        />
 
         {/* NOCTIS AI MARKETING & SALES CONCIERGE HUB (In-App API Connection via /api/connectin/noctis) */}
         {showNoctisSalesHub && (

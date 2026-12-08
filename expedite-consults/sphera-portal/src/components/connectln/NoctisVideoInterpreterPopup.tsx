@@ -5,7 +5,10 @@ import { Sparkles, Volume2, VolumeX, Globe, X, Subtitles, Send, CheckCircle2, Ra
 import { useLanguage } from "@/context/LanguageContext"
 import { LanguageCode, SUPPORTED_LANGUAGES } from "@/lib/translations"
 import { translateLinesLive, translateTextLive } from "@/lib/live-page-translator"
-import { getVerbatimSpokenSegmentsForVideo } from "@/lib/video-verbatim-transcripts"
+import {
+  getVerbatimSpokenSegmentsForVideo,
+  VERBATIM_VIDEO_TRANSCRIPTS_BY_ID,
+} from "@/lib/video-verbatim-transcripts"
 import {
   inferVideoSourceLanguage,
   detectNonEnglishLanguageFromText,
@@ -2265,6 +2268,105 @@ export function NoctisVideoInterpreterPopup({
         description && description.trim().length > 5
           ? cleanSourceTextForTranslation(description)
           : cleanTitle
+
+      // PRIORITY 0 (Instant Curated Verbatim Spoken Transcript):
+      // All 15 Global Non-English Skilled Trades videos (PL, ZH, VI, HI, ES, FR, JA, PT, SW, AR, IT) and curated lessons
+      // already have complete verbatim English spoken scripts in memory — NEVER block 20s on YouTube caption scraping!
+      const curatedVerbatim = youtubeId ? VERBATIM_VIDEO_TRANSCRIPTS_BY_ID[youtubeId] : undefined
+      if (curatedVerbatim && curatedVerbatim.length > 0) {
+        if (targetLang === "en") {
+          const enSteps = curatedVerbatim.map((seg) => `[${seg.timestamp}] ${seg.text}`)
+          const enTitle = cleanTitle
+          const enOverview = cleanDesc
+          TRANSLATED_VIDEO_SCRIPT_CACHE.set(cacheKey, {
+            title: enTitle,
+            overview: enOverview,
+            steps: enSteps,
+            isFullyTranslated: true,
+            isRealVerbatim: true,
+            transcriptSource: "curated_verbatim",
+          })
+          setIsRealVerbatimTranscript(true)
+          setTranslatedTitle(enTitle)
+          setTranslatedOverview(enOverview)
+          setTranslatedSteps(enSteps)
+          sentencesRef.current = buildContinuousInterpreterSentences(enTitle, enOverview, enSteps)
+          readyScriptKeyRef.current = cacheKey
+          setIsLoadingTranslation(false)
+          if (
+            audioLangRef.current === targetLang &&
+            (targetLang !== sourceLangRef.current || forceSpeakRef.current) &&
+            (isPlayingRef.current || isPopupOpenRef.current) &&
+            !userManuallyPausedDubRef.current
+          ) {
+            broadcastNoctisVoiceDuck(true)
+            onMuteOriginalVideoRef.current?.(true)
+            setPageVideoElementsDucking(true)
+            if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
+              needsRestartOnTranscriptReadyRef.current = false
+              onRestartVideoFromBeginningRef.current(true)
+            }
+            spokenLangAndTitleRef.current = cacheKey
+            startContinuousInterpretation(0)
+          }
+          return
+        }
+
+        // Non-English target language: translate our curated verbatim English lines directly (~0.6s, zero YouTube timeout!)
+        setIsLoadingTranslation(true)
+        try {
+          const pureSpokenLines = curatedVerbatim.map((seg) => seg.text)
+          const toTranslate = [cleanTitle, cleanDesc, ...pureSpokenLines]
+          const translatedList = await translateLinesLive(toTranslate, targetLang, true)
+          if (!cancelled) {
+            const dict = NATIVE_VIDEO_PHRASES[targetLang] || {}
+            const finalTitle = dict[cleanTitle] || translatedList[0] || cleanTitle
+            const finalOverview = dict[cleanDesc] || translatedList[1] || cleanDesc
+            const finalSteps = curatedVerbatim.map((seg, idx) => {
+              const translatedLine = stripTimestampTagForSpeech(translatedList[idx + 2] || seg.text)
+              return `[${seg.timestamp}] ${translatedLine}`
+            })
+            TRANSLATED_VIDEO_SCRIPT_CACHE.set(cacheKey, {
+              title: finalTitle,
+              overview: finalOverview,
+              steps: finalSteps,
+              isFullyTranslated: true,
+              isRealVerbatim: true,
+              transcriptSource: "curated_verbatim",
+            })
+            setIsRealVerbatimTranscript(true)
+            setTranslatedTitle(finalTitle)
+            setTranslatedOverview(finalOverview)
+            setTranslatedSteps(finalSteps)
+            sentencesRef.current = buildContinuousInterpreterSentences(
+              finalTitle,
+              finalOverview,
+              finalSteps
+            )
+            readyScriptKeyRef.current = cacheKey
+            setIsLoadingTranslation(false)
+            if (
+              audioLangRef.current === targetLang &&
+              (targetLang !== sourceLangRef.current || forceSpeakRef.current) &&
+              (isPlayingRef.current || isPopupOpenRef.current) &&
+              !userManuallyPausedDubRef.current
+            ) {
+              broadcastNoctisVoiceDuck(true)
+              onMuteOriginalVideoRef.current?.(true)
+              setPageVideoElementsDucking(true)
+              if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
+                needsRestartOnTranscriptReadyRef.current = false
+                onRestartVideoFromBeginningRef.current(true)
+              }
+              spokenLangAndTitleRef.current = cacheKey
+              startContinuousInterpretation(0)
+            }
+            return
+          }
+        } catch {
+          if (!cancelled) setIsLoadingTranslation(false)
+        }
+      }
 
       // PRIORITY 1: Fetch REAL verbatim spoken words directly from the YouTube video captions / Gemini verbatim transcription
       if (hasYoutubeToFetch && youtubeId) {

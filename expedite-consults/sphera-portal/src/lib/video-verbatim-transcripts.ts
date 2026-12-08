@@ -281,8 +281,8 @@ export const VERBATIM_VIDEO_TRANSCRIPTS_BY_ID: Record<string, VerbatimTranscript
   // Lesson 27 (Polish): Jak Podłączyć Rozdzielnię Elektryczną (1AMM9co45r4)
   "1AMM9co45r4": [
     { timestamp: "00:00", startSec: 0, text: "Today we are assembling and wiring a complete three-phase residential distribution board on the DIN rails, step by step, according to European IEC installation standards." },
-    { timestamp: "00:12", startSec: 12, text: "On the top DIN rail, I'm mounting the four-pole main isolating switch on the left, followed by the three-phase surgearrester—SPD—and our thirty-milliamp residual current devices—RCDs." },
-    { timestamp: "00:25", startSec: 25, text: "Look underneath the row of breakers: instead of looping jumper wires from breaker to breaker, we insert athree-phase copper comb busbar—L1, L2, L3—and torque every terminal screw tightly." },
+    { timestamp: "00:12", startSec: 12, text: "On the top DIN rail, I'm mounting the four-pole main isolating switch on the left, followed by the three-phase surge arrester—SPD—and our thirty-milliamp residual current devices—RCDs." },
+    { timestamp: "00:25", startSec: 25, text: "Look underneath the row of breakers: instead of looping jumper wires from breaker to breaker, we insert a three-phase copper comb busbar—L1, L2, L3—and torque every terminal screw tightly." },
     { timestamp: "00:38", startSec: 38, text: "Every flexible stranded wire inside the panel must have an insulated ferrule crimped onto the stripped copper end before it goes into a breaker cage clamp." },
     { timestamp: "00:50", startSec: 50, text: "Pay close attention to the neutral bars: each RCD must have its own dedicated, isolated neutral terminal block! Never bridge neutrals from two different RCD groups or both RCDs will trip immediately." },
     { timestamp: "01:03", startSec: 63, text: "Finally, land all yellow-green protective earth conductors cleanly onto the main PE ground bar, dress the wires in neat right-angle bundles, and label every circuit." },
@@ -291,7 +291,7 @@ export const VERBATIM_VIDEO_TRANSCRIPTS_BY_ID: Record<string, VerbatimTranscript
   // Lesson 28 (Chinese): 中国传统木工榫卯结构与精准开榫 (kaMGOVfuzlY)
   kaMGOVfuzlY: [
     { timestamp: "00:00", startSec: 0, text: "Welcome to our traditional Chinese Sunmao joinery bench. Today we are cutting a classic blind mitered mortise and tenon joint by hand without a single nail or screw." },
-    { timestamp: "00:12", startSec: 12, text: "Look at how we select the hardwood stock first: orient the heartwood and growth rings of the stile and rail so any seasonal humidity movementTightens the joint instead of opening the seam." },
+    { timestamp: "00:12", startSec: 12, text: "Look at how we select the hardwood stock first: orient the heartwood and growth rings of the stile and rail so any seasonal humidity movement tightens the joint instead of opening the seam." },
     { timestamp: "00:25", startSec: 25, text: "Using a dual-pin marking gauge and bamboo ink marker, scribe the mortise walls on the vertical post and transfer the exact shoulder line around all four faces of the rail." },
     { timestamp: "00:38", startSec: 38, text: "Remember the master carpenter's rule when sawing: split the inner half of the ink line on the tenon, and leave the outer half of the ink line on the mortise walls." },
     { timestamp: "00:50", startSec: 50, text: "Chop the mortise vertically first to sever the end grain fibers, then lever out the core waste and pare the forty-five-degree internal miter shoulder until it reflects light flat." },

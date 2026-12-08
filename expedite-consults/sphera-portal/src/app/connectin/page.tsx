@@ -5199,6 +5199,12 @@ export default function ConnectLnPage() {
                   defaultCollapsedOnMobile={false}
                 />
 
+                {/* Moved from Market Tab: All Live Product Demo Videos & Solution Architecture Visuals */}
+                <LiveHarvestedMediaShowcase
+                  destination="market"
+                  defaultCollapsedOnMobile={false}
+                />
+
                 {/* Featured Cross-Enclave & Verified Educator Video Briefings (Kubernetes, Substation, Timber, 400A NEC, 6G Weld, HVAC/R, Diesel/EV, Forestry, ICU) */}
                 <ConnectLnProfessionAnimatedVideo
                   mode="home_compact"
