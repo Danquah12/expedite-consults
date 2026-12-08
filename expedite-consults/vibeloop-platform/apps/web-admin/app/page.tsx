@@ -61,6 +61,7 @@ import {
   loadSmartAdConfig,
   recordSmartAdEvent,
   resolveEffectiveEmbedDurationSec,
+  resolveProgressiveAdCount,
   selectDynamicAdPod,
   sendYouTubePlayerCommand,
   type SmartAdConfig,
@@ -1119,7 +1120,7 @@ export default function VibeLoopWebFeedPage() {
   }, [tvAdBreakKind, smartAdCfg]);
 
   const triggerSmartAdBreak = useCallback(
-    (kind: 'preroll' | 'midroll', customLabel?: string) => {
+    (kind: 'preroll' | 'midroll', customLabel?: string, spotCountOverride?: number) => {
       if (!current || pipCommercialPool.length === 0 || vlView !== 'for_you') return;
       if (smartAdCfg.subscriptionPlan === 'premium') return;
       const step = tvAdGlobalStepRef.current++;
@@ -1129,6 +1130,7 @@ export default function VibeLoopWebFeedPage() {
         kind,
         cfg: smartAdCfg,
         seedOffset: activeIndex * 3 + step,
+        spotCountOverride,
       });
       if (pod.length === 0) return;
 
@@ -1193,7 +1195,7 @@ export default function VibeLoopWebFeedPage() {
       if (videos.length > 1) {
         tvPendingNextIndexRef.current = nextIdx;
       }
-      triggerSmartAdBreak('midroll', 'Closing Sponsor');
+      triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
       return;
     }
     if (videos.length > 1) {
@@ -1355,7 +1357,7 @@ export default function VibeLoopWebFeedPage() {
           isEnteringClosingAdWindow(currentPosSec, ytLiveRealDurRef.current)
         ) {
           tvClosingAdPlayedIdRef.current = current.id;
-          triggerSmartAdBreak('midroll', 'Closing Sponsor');
+          triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
           return;
         }
         if (ytLiveRealDurRef.current > 10 && currentPosSec >= ytLiveRealDurRef.current - 0.25) {
@@ -1384,7 +1386,7 @@ export default function VibeLoopWebFeedPage() {
           isEnteringClosingAdWindow(currentPosSec, realNativeDur)
         ) {
           tvClosingAdPlayedIdRef.current = current.id;
-          triggerSmartAdBreak('midroll', 'Closing Sponsor');
+          triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
           return;
         }
         totalDur = Math.max(
@@ -1441,7 +1443,12 @@ export default function VibeLoopWebFeedPage() {
             : false;
         if (isYt || naturalCut || currentPosSec >= decision.cueSec + (smartAdCfg.sceneDetectionEnabled ? 4 : 0)) {
           tvAdFiredSlotsRef.current.add(decision.cueSec);
-          triggerSmartAdBreak('midroll');
+          const count = resolveProgressiveAdCount('midroll', decision.cueSec);
+          triggerSmartAdBreak(
+            'midroll',
+            decision.cueSec <= 305 ? '5-Min Sponsor' : 'Mid-Video Sponsor',
+            count
+          );
         }
       }
     }, 500);
@@ -7366,47 +7373,43 @@ export default function VibeLoopWebFeedPage() {
                         </div>
                       </div>
                     )}
-                    {willRunPreRollForCurrent || (tvAdBreakActive && tvAdBreakKind === 'preroll') ? (
-                      <div style={{ position: 'absolute', inset: 0, background: '#050814' }} />
-                    ) : (
-                      <iframe
-                        key={`yt-${current.id}`}
-                        ref={ytIframeRef}
-                        src={buildYouTubeEmbedUrl(extractYouTubeId(current.videoUrl) || '', {
-                          autoplay: true,
-                          loop: false,
-                          controls: true,
-                        })}
-                        title={current.caption || 'VibeLoop YouTube Broadcast'}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        style={
-                          useTvStage
-                            ? {
-                                position: 'absolute',
-                                top: 102,
-                                left: 16,
-                                width: 'calc(100% - 32px)',
-                                height: 460,
-                                border: '1px solid #2C3144',
-                                borderRadius: '0 0 14px 14px',
-                                background: '#000000',
-                                visibility: tvAdBreakActive ? 'hidden' : 'visible',
-                                zIndex: 12,
-                              }
-                            : {
-                                position: 'absolute',
-                                inset: 0,
-                                width: '100%',
-                                height: '100%',
-                                border: 'none',
-                                background: '#000000',
-                                visibility: tvAdBreakActive ? 'hidden' : 'visible',
-                                zIndex: 12,
-                              }
-                        }
-                      />
-                    )}
+                    <iframe
+                      key={`yt-${current.id}`}
+                      ref={ytIframeRef}
+                      src={buildYouTubeEmbedUrl(extractYouTubeId(current.videoUrl) || '', {
+                        autoplay: true,
+                        loop: false,
+                        controls: true,
+                      })}
+                      title={current.caption || 'VibeLoop YouTube Broadcast'}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      style={
+                        useTvStage
+                          ? {
+                              position: 'absolute',
+                              top: 102,
+                              left: 16,
+                              width: 'calc(100% - 32px)',
+                              height: 460,
+                              border: '1px solid #2C3144',
+                              borderRadius: '0 0 14px 14px',
+                              background: '#000000',
+                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                              zIndex: 12,
+                            }
+                          : {
+                              position: 'absolute',
+                              inset: 0,
+                              width: '100%',
+                              height: '100%',
+                              border: 'none',
+                              background: '#000000',
+                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                              zIndex: 12,
+                            }
+                      }
+                    />
                   </>
                 ) : (
                 <video
@@ -7417,7 +7420,7 @@ export default function VibeLoopWebFeedPage() {
                   preload="auto"
                   playsInline
                   loop={!autoAdvanceNext}
-                  autoPlay={!tvAdBreakActive && !willRunPreRollForCurrent}
+                  autoPlay={!tvAdBreakActive}
                   muted={isMuted}
                   onClick={togglePlayPause}
                   onWaiting={scheduleVideoBuffering}

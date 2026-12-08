@@ -40,9 +40,9 @@ const {
 assert.equal(SUBSCRIPTION_AD_PLANS.length, 6, 'Should define all 6 subscription plans');
 
 const planExpectations = {
-  free: { intervalMinutes: 10, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
+  free: { intervalMinutes: 5, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
   basic: { intervalMinutes: 15, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
-  recommended_default: { intervalMinutes: 10, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
+  recommended_default: { intervalMinutes: 5, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
   standard: { intervalMinutes: 20, maxBreakSeconds: 60, maxAdsPerBreak: 3, adFree: false },
   plus: { intervalMinutes: 25, maxBreakSeconds: 45, maxAdsPerBreak: 3, adFree: false },
   premium: { intervalMinutes: 0, maxBreakSeconds: 0, maxAdsPerBreak: 0, adFree: true },

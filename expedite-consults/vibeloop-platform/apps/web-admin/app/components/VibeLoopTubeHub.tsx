@@ -19,6 +19,7 @@ import {
   recordSmartAdBreakDiagnostic,
   recordSmartAdEvent,
   resolveEffectiveEmbedDurationSec,
+  resolveProgressiveAdCount,
   selectDynamicAdPod,
   sendYouTubePlayerCommand,
   type AdBreakDiagnosticRecord,
@@ -737,6 +738,7 @@ export function VibeLoopTubeHub({
     tubeAdPodQueueRef.current = [];
     tubeAdPodIndexRef.current = 0;
     tubeImpressionRecordedForSpotRef.current = '';
+    tubeAdBreakActiveRef.current = false;
     setTubeAdPhase('video');
     setTubeAdBreakActive(false);
     setTubeCountdownSec(null);
@@ -753,6 +755,7 @@ export function VibeLoopTubeHub({
       tubePendingNextVideoIdRef.current = null;
       setTubePendingNextVideoId(null);
       tubePreRollPlayedIdRef.current = pendingNext;
+      tubeAdStateRef.current = 'IDLE';
       finalizeActiveDiagnostic('RESUME', 0);
       setSelectedVideoId(pendingNext);
       return;
@@ -875,10 +878,20 @@ export function VibeLoopTubeHub({
   }, [tubeAdMuted]);
 
   const preloadTubeAdPod = useCallback(
-    async (kind: 'preroll' | 'midroll', cueSec: number) => {
+    async (kind: 'preroll' | 'midroll', cueSec: number, spotCountOverride?: number) => {
       if (smartAdCfg.subscriptionPlan === 'premium' || tubeCommercialPool.length === 0) return null;
+      const targetSpots =
+        typeof spotCountOverride === 'number' && spotCountOverride >= 1
+          ? spotCountOverride
+          : resolveProgressiveAdCount(kind, cueSec);
       const existing = tubePreloadedPodRef.current;
-      if (existing && existing.kind === kind && existing.cueSec === cueSec && tubeAdStateRef.current === 'READY') {
+      if (
+        existing &&
+        existing.kind === kind &&
+        existing.cueSec === cueSec &&
+        existing.pod.length === targetSpots &&
+        tubeAdStateRef.current === 'READY'
+      ) {
         return existing;
       }
       if (tubeAdStateRef.current !== 'IDLE' && tubeAdStateRef.current !== 'SCHEDULED') {
@@ -902,6 +915,7 @@ export function VibeLoopTubeHub({
         cfg: smartAdCfg,
         seedOffset: step,
         recordHistory: false,
+        spotCountOverride: targetSpots,
       });
 
       if (pod.length === 0) {
@@ -987,21 +1001,28 @@ export function VibeLoopTubeHub({
       kind: 'preroll' | 'midroll',
       cueSec: number,
       nextVideoIdAfterAd: string | null = null,
-      sceneDelayMs = 0
+      sceneDelayMs = 0,
+      spotCountOverride?: number
     ) => {
       if (tubeCommercialPool.length === 0 || hubMode !== 'watch') return;
       if (smartAdCfg.subscriptionPlan === 'premium') return;
       if (tubeAdBreakActiveRef.current) return;
 
+      const targetSpots =
+        typeof spotCountOverride === 'number' && spotCountOverride >= 1
+          ? spotCountOverride
+          : resolveProgressiveAdCount(kind, cueSec);
+
       let prepared =
         tubePreloadedPodRef.current &&
         tubePreloadedPodRef.current.kind === kind &&
+        tubePreloadedPodRef.current.pod.length === targetSpots &&
         (kind === 'preroll' || tubePreloadedPodRef.current.cueSec === cueSec)
           ? tubePreloadedPodRef.current
           : null;
 
       if (!prepared) {
-        prepared = await preloadTubeAdPod(kind, cueSec);
+        prepared = await preloadTubeAdPod(kind, cueSec, targetSpots);
       }
       if (!prepared || prepared.pod.length === 0) return;
 
@@ -1134,7 +1155,8 @@ export function VibeLoopTubeHub({
         'midroll',
         Math.max(1, Math.round(Number(activeVideo.duration || 30))),
         autoplayNext ? nextId : null,
-        0
+        0,
+        resolveProgressiveAdCount('closing')
       );
       return;
     }
@@ -1160,6 +1182,7 @@ export function VibeLoopTubeHub({
   // Reset watch-time counters & preload state cleanly when switching to a new video
   useEffect(() => {
     tubePreloadSessionRef.current += 1;
+    tubeAdBreakActiveRef.current = false;
     tubeAdStateRef.current = 'IDLE';
     tubePreloadedPodRef.current = null;
     tubeActiveBreakDiagRef.current = null;
@@ -1189,12 +1212,40 @@ export function VibeLoopTubeHub({
     setTubeAdPhase('video');
   }, [activeVideo?.id]);
 
-  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 15m -> 7m, every 10m, about-to-end ad, and auto-advance work cleanly!
+  // Guarantee native MP4 video auto-starts immediately on mount & next-video auto-advance (never sits paused on a black 0:00 frame!)
+  useEffect(() => {
+    if (!activeVideo?.id || activeYtId || activeVimeoId || tubeAdBreakActive || hubMode !== 'watch' || Boolean(activePodcast)) {
+      return;
+    }
+    const kick = () => {
+      const vEl = tubeMainVideoRef.current;
+      if (!vEl || tubeAdBreakActiveRef.current || !vEl.paused) return;
+      vEl.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          tubeAutoMutedRef.current = true;
+          vEl.muted = true;
+          setTubeAdMuted(true);
+          vEl.play().catch(() => {});
+        }
+      });
+    };
+    kick();
+    const t = window.setTimeout(kick, 180);
+    return () => window.clearTimeout(t);
+  }, [activeVideo?.id, activeYtId, activeVimeoId, tubeAdBreakActive, hubMode, activePodcast]);
+
+  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 5m (1 ad), middle (2 ads), closing (3 ads), and auto-advance work cleanly!
   useEffect(() => {
     if (!activeVideo?.id || !activeYtId || hubMode !== 'watch') return;
     return attachYouTubeTelemetryListener(
       () => tubeYtIframeRef.current,
       (info) => {
+        if (typeof info.errorCode === 'number' && !tubeAdBreakActiveRef.current) {
+          if (upNextQueue[0]?.id) {
+            setSelectedVideoId(upNextQueue[0].id);
+          }
+          return;
+        }
         if (typeof info.duration === 'number' && info.duration > 1) {
           tubeEmbedRealDurRef.current = info.duration;
         }
@@ -1213,7 +1264,7 @@ export function VibeLoopTubeHub({
         }
       }
     );
-  }, [activeVideo?.id, activeYtId, hubMode, tubeAdBreakActive]);
+  }, [activeVideo?.id, activeYtId, hubMode, tubeAdBreakActive, upNextQueue]);
 
   // Keep YouTube iframe strictly paused while a VL Tube advert break is active (prevents background audio during Pre-Roll/Mid-Roll!)
   useEffect(() => {
@@ -1364,7 +1415,13 @@ export function VibeLoopTubeHub({
             isEnteringClosingAdWindow(tubeEmbedWatchSecRef.current, tubeEmbedRealDurRef.current)
           ) {
             tubeClosingAdPlayedIdRef.current = activeVideo.id;
-            void executeTubeAdBreak('midroll', Math.max(1, Math.round(tubeEmbedWatchSecRef.current)), null, 0);
+            void executeTubeAdBreak(
+              'midroll',
+              Math.max(1, Math.round(tubeEmbedWatchSecRef.current)),
+              null,
+              0,
+              resolveProgressiveAdCount('closing')
+            );
             return;
           }
           if (
@@ -1392,7 +1449,13 @@ export function VibeLoopTubeHub({
           isEnteringClosingAdWindow(vEl.currentTime, vEl.duration)
         ) {
           tubeClosingAdPlayedIdRef.current = activeVideo.id;
-          void executeTubeAdBreak('midroll', Math.max(1, Math.round(vEl.currentTime)), null, 0);
+          void executeTubeAdBreak(
+            'midroll',
+            Math.max(1, Math.round(vEl.currentTime)),
+            null,
+            0,
+            resolveProgressiveAdCount('closing')
+          );
           return;
         }
         evaluatePlaybackAdSchedule(vEl.currentTime, vEl.duration, false);
@@ -2111,7 +2174,7 @@ export function VibeLoopTubeHub({
                                 0
                               );
                             }}
-                            title="Every 10m VibeLoop product ad schedule active (7m on 15m videos) — click to play ad break now"
+                            title="5m: 1 advert · Middle: 2 adverts · End: 3 adverts — click to preview ad break now"
                             style={{
                               padding: '2px 8px',
                               borderRadius: 999,
@@ -2123,7 +2186,7 @@ export function VibeLoopTubeHub({
                               cursor: 'pointer',
                             }}
                           >
-                            ⚡ Ads · {smartAdCfg.intervalMinutes}m
+                            ⚡ Ads · 1·2·3
                           </button>
                         )}
                         <div
@@ -2169,25 +2232,21 @@ export function VibeLoopTubeHub({
                     }}
                   >
                   {activeYtId ? (
-                    willRunTubePreRoll || (tubeAdBreakActive && tubeAdBreakKind === 'preroll') ? (
-                      <div style={{ width: '100%', height: '100%', background: '#050814' }} />
-                    ) : (
-                      <iframe
-                        key={`yt-${activeYtId}`}
-                        ref={tubeYtIframeRef}
-                        src={buildYouTubeEmbedUrl(activeYtId, { autoplay: true })}
-                        title={activeVideo.caption || 'VL Tube Video'}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          border: 'none',
-                          display: 'block',
-                          visibility: tubeAdBreakActive ? 'hidden' : 'visible',
-                        }}
-                      />
-                    )
+                    <iframe
+                      key={`yt-${activeYtId}`}
+                      ref={tubeYtIframeRef}
+                      src={buildYouTubeEmbedUrl(activeYtId, { autoplay: true })}
+                      title={activeVideo.caption || 'VL Tube Video'}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        border: 'none',
+                        display: 'block',
+                        visibility: tubeAdBreakActive ? 'hidden' : 'visible',
+                      }}
+                    />
                   ) : activeVimeoId ? (
                     <iframe
                       key={`vm-${activeVimeoId}`}
@@ -2211,8 +2270,27 @@ export function VibeLoopTubeHub({
                         src={activeVideo.videoUrl}
                         poster={getCardThumb(activeVideo) || undefined}
                         controls={!tubeAdBreakActive}
-                        autoPlay={!tubeAdBreakActive && !willRunTubePreRoll}
+                        autoPlay={!tubeAdBreakActive}
+                        muted={tubeAdMuted}
                         playsInline
+                        onLoadedData={(e) => {
+                          const el = e.currentTarget;
+                          if (!tubeAdBreakActiveRef.current && el.paused) {
+                            el.play().catch((err: any) => {
+                              if (err?.name === 'NotAllowedError') {
+                                tubeAutoMutedRef.current = true;
+                                el.muted = true;
+                                setTubeAdMuted(true);
+                                el.play().catch(() => {});
+                              }
+                            });
+                          }
+                        }}
+                        onError={() => {
+                          if (upNextQueue[0]?.id) {
+                            setSelectedVideoId(upNextQueue[0].id);
+                          }
+                        }}
                         onPause={() => {
                           if (!tubeAdBreakActiveRef.current) setTubeMainPaused(true);
                         }}
@@ -2241,7 +2319,13 @@ export function VibeLoopTubeHub({
                             isEnteringClosingAdWindow(el.currentTime, el.duration)
                           ) {
                             tubeClosingAdPlayedIdRef.current = activeVideo.id;
-                            void executeTubeAdBreak('midroll', Math.max(1, Math.round(el.currentTime)), null, 0);
+                            void executeTubeAdBreak(
+                              'midroll',
+                              Math.max(1, Math.round(el.currentTime)),
+                              null,
+                              0,
+                              resolveProgressiveAdCount('closing')
+                            );
                             return;
                           }
                           evaluatePlaybackAdSchedule(el.currentTime, el.duration, false);

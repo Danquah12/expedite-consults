@@ -99,27 +99,27 @@ export interface SubscriptionPlanSpec {
 export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
   {
     id: 'recommended_default',
-    name: 'Recommended Default (10-Min · 3-Product Pod)',
+    name: 'Recommended Default (5m: 1 Ad · Middle: 2 Ads · End: 3 Ads)',
     badge: 'DEFAULT',
     priceLabel: '$0 / Free Stream',
-    intervalMinutes: 10,
+    intervalMinutes: 5,
     breakSeconds: 60,
-    preRollSeconds: 45,
+    preRollSeconds: 0,
     maxAdsPerBreak: 3,
     adFree: false,
-    description: '3 platform products per ad instance · Pre-roll + every 10 min mid-roll + closing showcase',
+    description: 'Plays immediately · At 5 min: 1 advert · In the middle: 2 adverts · Near end: 3 adverts',
   },
   {
     id: 'free',
     name: 'Free Tier',
     badge: 'FREE',
     priceLabel: '$0 / mo',
-    intervalMinutes: 10,
+    intervalMinutes: 5,
     breakSeconds: 60,
-    preRollSeconds: 45,
+    preRollSeconds: 0,
     maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Every 10 minutes · 3 platform products per break',
+    description: '5 min: 1 advert · Middle: 2 adverts · Near end: 3 adverts',
   },
   {
     id: 'basic',
@@ -233,9 +233,9 @@ export const RECOMMENDED_INTERVAL_TABLE: RecommendedIntervalRow[] = [
 
 export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
   subscriptionPlan: 'recommended_default',
-  preRollEnabled: true,
-  preRollMaxSeconds: 45,
-  intervalMinutes: 10,
+  preRollEnabled: false,
+  preRollMaxSeconds: 30,
+  intervalMinutes: 5,
   maxBreakSeconds: 60,
   maxAdsPerBreak: 3,
   sceneDetectionEnabled: true,
@@ -267,7 +267,7 @@ export interface SmartAdAnalytics {
   updatedAt: string;
 }
 
-const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v4';
+const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v5';
 const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
 const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
 const DIAGNOSTICS_STORAGE_KEY = 'vl_smart_ad_diagnostics_v1';
@@ -377,9 +377,13 @@ export function calculateAdScheduleSummary(
 }
 
 /**
- * Computes exact mid-roll cue points (in seconds) for any real movie duration, enforcing:
- * - Mid-roll only (never after the movie ends; stops at least 20s before end credits)
- * - Max total ad load cap (default 5 min per hour of content)
+ * Computes mid-roll cue points (in seconds) for any real video duration:
+ * - Default Progressive 1-2-3 Mode (`recommended_default` / `free` / `intervalMinutes === 5`):
+ *   1) At 5 minutes (`300s`): 1 advert comes in (for videos >= 5m 25s)
+ *   2) In the middle (`50%` of duration, or midpoint between 5m and end on 8m–14m videos): 2 adverts come in
+ *   (Note: The final 3-advert break fires automatically in the closing window when the video is about to end!)
+ * - Paid Custom Interval Plans (`basic` 15m, `standard` 20m, `plus` 25m):
+ *   Fires every `intervalMinutes` until 25s before end credits.
  */
 export function computeSmartMidRollScheduleSec(
   movieDurationSec: number,
@@ -387,19 +391,34 @@ export function computeSmartMidRollScheduleSec(
 ): number[] {
   if (cfg.subscriptionPlan === 'premium' || cfg.maxBreakSeconds <= 0) return [];
   const durSec = Math.max(0, Number(movieDurationSec || 0));
-  if (durSec < 90) return [];
 
-  const intervalSec = Math.max(60, Number(cfg.intervalMinutes || 10) * 60);
+  const isProgressive123 =
+    cfg.subscriptionPlan === 'recommended_default' ||
+    cfg.subscriptionPlan === 'free' ||
+    Number(cfg.intervalMinutes || 5) === 5;
 
-  // Videos under ~20 minutes (90s <= durSec < 1170s when interval is 10m):
-  // Single smart mid-roll at 7/15 (~46.67%) — e.g. 15:00 video triggers at exact 7:00 (420s), 1:43 triggers at 0:48!
-  if (durSec < Math.max(intervalSec + 25, 1170)) {
-    const mid = Math.round(durSec * (7 / 15));
-    return mid >= 25 && durSec - mid >= 25 ? [mid] : [];
+  if (isProgressive123) {
+    // Videos under 5m 25s play uninterrupted until the closing 3-advert showcase near the end
+    if (durSec < 325) return [];
+    // Videos 5m 25s to <8m: 5:00 break (1 advert), plus closing break near end (3 adverts)
+    if (durSec < 480) return [300];
+    // Videos 8m+: 5:00 break (1 advert) + Middle break (2 adverts), plus closing break near end (3 adverts)
+    const midSec =
+      durSec >= 840
+        ? Math.round(durSec * 0.5)
+        : Math.round((300 + (durSec - 10)) / 2);
+    if (midSec > 345 && durSec - midSec >= 35) {
+      return [300, midSec];
+    }
+    return [300];
   }
 
-  // Videos 20 minutes and up (20m -> 10m, 1h -> every 10m, 2h -> every 10m, 3h -> every 10m, 20h -> every 10m):
-  // Fires cleanly every intervalSec (default 10 minutes = 600s) until 25s before end credits (zero post-roll).
+  if (durSec < 90) return [];
+  const intervalSec = Math.max(60, Number(cfg.intervalMinutes || 15) * 60);
+  if (durSec < intervalSec + 25) {
+    const mid = Math.round(durSec * 0.5);
+    return mid >= 25 && durSec - mid >= 25 ? [mid] : [];
+  }
   const cues: number[] = [];
   for (let s = intervalSec; s < durSec - 25; s += intervalSec) {
     cues.push(Math.round(s));
@@ -407,10 +426,27 @@ export function computeSmartMidRollScheduleSec(
   return cues;
 }
 
+/**
+ * Resolves the exact progressive number of platform product adverts to show at a given break:
+ * - At 5 minutes (`cueSec <= 305`): 1 advert
+ * - In the middle (`cueSec > 305`): 2 adverts
+ * - At the last / about to end (`stage === 'closing'`): 3 adverts
+ */
+export function resolveProgressiveAdCount(
+  stage: 'preroll' | 'midroll' | 'closing',
+  cueSec?: number | null
+): number {
+  if (stage === 'closing') return 3;
+  if (stage === 'preroll') return 1;
+  if (typeof cueSec === 'number' && cueSec > 0 && cueSec <= 305) return 1;
+  return 2;
+}
+
 export interface YouTubeLiveTelemetry {
   currentTime?: number;
   duration?: number;
   playerState?: number; // -1 = unstarted, 0 = ended, 1 = playing, 2 = paused, 3 = buffering, 5 = cued
+  errorCode?: number;
 }
 
 const ytPlayerMap = new WeakMap<HTMLIFrameElement, any>();
@@ -572,12 +608,24 @@ export function attachYouTubeTelemetryListener(
               const d = Number(ev?.target?.getDuration?.() || 0);
               const t = Number(ev?.target?.getCurrentTime?.() || 0);
               const st = ev?.target?.getPlayerState?.();
+              // Ensure auto-advanced YouTube videos start playing immediately when visible
+              if (iframe.style?.visibility !== 'hidden' && st !== 1 && st !== 3) {
+                try {
+                  ev?.target?.playVideo?.();
+                } catch {}
+              }
               const out: YouTubeLiveTelemetry = {};
               if (Number.isFinite(d) && d > 1) out.duration = d;
               if (Number.isFinite(t) && t >= 0) out.currentTime = t;
               if (typeof st === 'number') out.playerState = st;
               if (Object.keys(out).length > 0) onInfo(out);
             } catch {}
+          },
+          onError: (ev: any) => {
+            if (disposed) return;
+            if (typeof ev?.data === 'number') {
+              onInfo({ errorCode: ev.data });
+            }
           },
           onStateChange: (ev: any) => {
             if (disposed) return;
@@ -887,8 +935,17 @@ export function selectDynamicAdPod(params: {
   cfg: SmartAdConfig;
   seedOffset?: number;
   recordHistory?: boolean;
+  spotCountOverride?: number;
 }): any[] {
-  const { pool, currentMovie, kind, cfg, seedOffset = 0, recordHistory = true } = params;
+  const {
+    pool,
+    currentMovie,
+    kind,
+    cfg,
+    seedOffset = 0,
+    recordHistory = true,
+    spotCountOverride,
+  } = params;
   if (!Array.isArray(pool) || pool.length === 0 || cfg.subscriptionPlan === 'premium') return [];
 
   const curId = String(currentMovie?.id || '');
@@ -896,11 +953,14 @@ export function selectDynamicAdPod(params: {
   const recent = getRecentAdHistory().slice(0, Math.max(1, cfg.frequencyCapCooldown || 6));
   const recentSet = new Set(recent);
 
-  const maxCount = Math.max(1, Math.min(5, cfg.maxAdsPerBreak || 3));
+  const maxCount =
+    typeof spotCountOverride === 'number' && spotCountOverride >= 1
+      ? Math.min(5, Math.round(spotCountOverride))
+      : Math.max(1, Math.min(5, cfg.maxAdsPerBreak || 3));
   const maxPodSeconds =
     kind === 'preroll'
-      ? Math.max(maxCount * 22, cfg.preRollMaxSeconds || 45)
-      : Math.max(maxCount * 22, cfg.maxBreakSeconds || 60);
+      ? Math.max(maxCount * 24, cfg.preRollMaxSeconds || 45)
+      : Math.max(maxCount * 24, cfg.maxBreakSeconds || 60);
 
   const candidates = pool.filter((v) => v?.videoUrl && v?.id !== curId && v?.linkedProduct?.title);
   if (candidates.length === 0) return [];

@@ -64,13 +64,13 @@ export function VibeLoopThreeProductOutroGrid({
           letterSpacing: '0.07em',
         }}
       >
-        🛍️ FEATURED 3 DEALS · AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR
+        🛍️ {products.length === 1 ? 'FEATURED DEAL' : `FEATURED ${products.length} DEALS`} · AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR
       </div>
 
       <div
         style={{
           width: '100%',
-          maxWidth: 760,
+          maxWidth: products.length === 1 ? 320 : products.length === 2 ? 540 : 760,
           display: 'grid',
           gridTemplateColumns: `repeat(${Math.max(1, products.length)}, minmax(0, 1fr))`,
           gap: 10,

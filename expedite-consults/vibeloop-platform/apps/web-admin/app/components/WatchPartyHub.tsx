@@ -14,6 +14,7 @@ import {
   loadSmartAdConfig,
   recordSmartAdEvent,
   resolveEffectiveEmbedDurationSec,
+  resolveProgressiveAdCount,
   selectDynamicAdPod,
   sendYouTubePlayerCommand,
   type SmartAdConfig,
@@ -534,6 +535,7 @@ export function WatchPartyHub({
     partyAdPodQueueRef.current = [];
     partyAdPodIndexRef.current = 0;
     partyLastBreakEndedAtMsRef.current = Date.now();
+    partyAdBreakActiveRef.current = false;
     setPartyAdPhase('video');
     setPartyAdBreakActive(false);
     setPartyAdRemainingMs(15000);
@@ -596,7 +598,7 @@ export function WatchPartyHub({
   }, [partyAdBreakKind, smartAdCfg]);
 
   const triggerPartyAdBreak = useCallback(
-    (kind: 'preroll' | 'midroll') => {
+    (kind: 'preroll' | 'midroll', spotCountOverride?: number) => {
       if (!activeVideo || partyCommercialPool.length === 0) return;
       if (smartAdCfg.subscriptionPlan === 'premium') return;
       const pod = selectDynamicAdPod({
@@ -605,6 +607,10 @@ export function WatchPartyHub({
         kind,
         cfg: smartAdCfg,
         seedOffset: partyGlobalAdStepRef.current++,
+        spotCountOverride:
+          typeof spotCountOverride === 'number'
+            ? spotCountOverride
+            : resolveProgressiveAdCount(kind),
       });
       if (pod.length === 0) return;
 
@@ -649,7 +655,7 @@ export function WatchPartyHub({
     ) {
       partyClosingAdPlayedIdRef.current = activeVideo.id;
       partyPendingNextVideoIdRef.current = next.id;
-      triggerPartyAdBreak('midroll');
+      triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
       return;
     }
     broadcastVideoChange(roomCode, next.id);
@@ -707,6 +713,26 @@ export function WatchPartyHub({
     triggerPartyAdBreak,
   ]);
 
+  // Guarantee native MP4 video auto-starts immediately on mount / room switch / next-video advance (never sits paused on black 0:00 frame!)
+  useEffect(() => {
+    if (!activeVideo?.id || ytId || partyAdBreakActive) return;
+    const kick = () => {
+      const el = videoRef.current;
+      if (!el || partyAdBreakActiveRef.current || !el.paused) return;
+      el.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          partyAutoMutedRef.current = true;
+          el.muted = true;
+          setPartyAdMuted(true);
+          el.play().catch(() => {});
+        }
+      });
+    };
+    kick();
+    const t = window.setTimeout(kick, 180);
+    return () => window.clearTimeout(t);
+  }, [activeVideo?.id, ytId, partyAdBreakActive]);
+
   // Keep YouTube iframe paused continuously while a Watch Party ad break is active
   useEffect(() => {
     if (!partyAdBreakActive || !ytId) return;
@@ -760,7 +786,7 @@ export function WatchPartyHub({
         isEnteringClosingAdWindow(curSec, partyEmbedRealDurRef.current)
       ) {
         partyClosingAdPlayedIdRef.current = activeVideo.id;
-        triggerPartyAdBreak('midroll');
+        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
         return;
       }
       if (
@@ -795,7 +821,7 @@ export function WatchPartyHub({
       }
       if (decision.action === 'trigger' && decision.cueSec !== null) {
         partyCompletedCuesRef.current.add(decision.cueSec);
-        triggerPartyAdBreak('midroll');
+        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
       }
     }, 500);
     return () => window.clearInterval(embedTick);
@@ -1187,34 +1213,46 @@ export function WatchPartyHub({
           >
             {activeVideo &&
               (ytId ? (
-                partyAdBreakActive && partyAdBreakKind === 'preroll' ? (
-                  <div style={{ width: '100%', height: '100%', background: '#050814' }} />
-                ) : (
-                  <iframe
-                    key={`wp-yt-${ytId}`}
-                    ref={partyYtIframeRef}
-                    src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
-                    title="Watch Party Stream"
-                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                    allowFullScreen
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      border: 'none',
-                      display: 'block',
-                      visibility: partyAdBreakActive ? 'hidden' : 'visible',
-                    }}
-                  />
-                )
+                <iframe
+                  key={`wp-yt-${ytId}`}
+                  ref={partyYtIframeRef}
+                  src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
+                  title="Watch Party Stream"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    border: 'none',
+                    display: 'block',
+                    visibility: partyAdBreakActive ? 'hidden' : 'visible',
+                  }}
+                />
               ) : (
                 <>
                   <video
                     key={activeVideo.id}
                     ref={videoRef}
                     src={activeVideo.videoUrl}
+                    poster={activeVideo.coverUrl || FALLBACK_CINEMA_POSTER}
                     controls
-                    autoPlay={!willRunPartyPreRoll && !partyAdBreakActive}
+                    autoPlay={!partyAdBreakActive}
+                    muted={partyAdMuted}
                     playsInline
+                    onLoadedData={(e) => {
+                      const el = e.currentTarget;
+                      if (!partyAdBreakActiveRef.current && el.paused) {
+                        el.play().catch((err: any) => {
+                          if (err?.name === 'NotAllowedError') {
+                            partyAutoMutedRef.current = true;
+                            el.muted = true;
+                            setPartyAdMuted(true);
+                            el.play().catch(() => {});
+                          }
+                        });
+                      }
+                    }}
+                    onError={handleEndedAutoAdvance}
                     onPlay={() => setPartyMainPaused(false)}
                     onPause={(e) => {
                       if (!partyAdBreakActive && !e.currentTarget.ended && e.currentTarget.currentTime > 1.5) {
@@ -1238,7 +1276,7 @@ export function WatchPartyHub({
                         isEnteringClosingAdWindow(curSec, el.duration)
                       ) {
                         partyClosingAdPlayedIdRef.current = activeVideo.id;
-                        triggerPartyAdBreak('midroll');
+                        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
                         return;
                       }
                       const durSec =
@@ -1264,7 +1302,7 @@ export function WatchPartyHub({
                       }
                       if (decision.action === 'trigger' && decision.cueSec !== null) {
                         partyCompletedCuesRef.current.add(decision.cueSec);
-                        triggerPartyAdBreak('midroll');
+                        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
                       }
                     }}
                     onEnded={handleEndedAutoAdvance}

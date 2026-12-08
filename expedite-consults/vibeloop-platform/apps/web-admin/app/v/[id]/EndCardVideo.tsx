@@ -18,9 +18,11 @@ import {
   computeSmartMidRollScheduleSec,
   DEFAULT_SMART_AD_CONFIG,
   evaluateMidRollCue,
+  isEnteringClosingAdWindow,
   loadSmartAdConfig,
   recordSmartAdEvent,
   resolveEffectiveEmbedDurationSec,
+  resolveProgressiveAdCount,
   selectDynamicAdPod,
   sendYouTubePlayerCommand,
   type SmartAdConfig,
@@ -133,6 +135,7 @@ export default function EndCardVideo({
   const ytWatchSecRef = useRef(0);
   const ytRealDurRef = useRef(0);
   const ytPausedRef = useRef(false);
+  const closingAdPlayedIdRef = useRef('');
   const globalAdStepRef = useRef(0);
   const autoMutedRef = useRef(false);
 
@@ -322,7 +325,7 @@ export default function EndCardVideo({
   }, [adBreakKind, smartAdCfg]);
 
   const triggerAdBreak = useCallback(
-    (kind: 'preroll' | 'midroll') => {
+    (kind: 'preroll' | 'midroll', spotCountOverride?: number) => {
       if (commercialPool.length === 0 || smartAdCfg.subscriptionPlan === 'premium') return;
       const pod = selectDynamicAdPod({
         pool: commercialPool,
@@ -330,6 +333,10 @@ export default function EndCardVideo({
         kind,
         cfg: smartAdCfg,
         seedOffset: globalAdStepRef.current++,
+        spotCountOverride:
+          typeof spotCountOverride === 'number'
+            ? spotCountOverride
+            : resolveProgressiveAdCount(kind),
       });
       if (pod.length === 0) return;
 
@@ -361,9 +368,10 @@ export default function EndCardVideo({
     [commercialPool, currentMovieMeta, smartAdCfg, sendYtCommand]
   );
 
-  // Trigger Pre-Roll (0:00) on movies & shows
+  // Trigger Pre-Roll (0:00) on movies & shows when enabled
   useEffect(() => {
     completedCuesRef.current = new Set();
+    closingAdPlayedIdRef.current = '';
     lastPlaybackSecRef.current = 0;
     lastBreakEndedAtMsRef.current = 0;
     resumeTimeRef.current = 0;
@@ -427,6 +435,15 @@ export default function EndCardVideo({
       ytWatchSecRef.current += 0.5;
       const curSec = ytWatchSecRef.current;
       lastPlaybackSecRef.current = curSec;
+      if (
+        ytRealDurRef.current > 10 &&
+        closingAdPlayedIdRef.current !== videoId &&
+        isEnteringClosingAdWindow(curSec, ytRealDurRef.current)
+      ) {
+        closingAdPlayedIdRef.current = videoId;
+        triggerAdBreak('midroll', resolveProgressiveAdCount('closing'));
+        return;
+      }
       const dur = resolveEffectiveEmbedDurationSec(
         ytRealDurRef.current,
         Number(durationSec || 0),
@@ -451,7 +468,7 @@ export default function EndCardVideo({
       }
       if (decision.action === 'trigger' && decision.cueSec !== null) {
         completedCuesRef.current.add(decision.cueSec);
-        triggerAdBreak('midroll');
+        triggerAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
       }
     }, 500);
     return () => window.clearInterval(tick);
@@ -674,32 +691,28 @@ export default function EndCardVideo({
           }}
         >
           {ytId ? (
-            adBreakActive && adBreakKind === 'preroll' ? (
-              <div style={{ width: '100%', height: '100%', background: '#050814' }} />
-            ) : (
-              <iframe
-                key={`vlvid-yt-${ytId}`}
-                ref={ytIframeRef}
-                src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
-                title="VibeLoop VL Video Stream"
-                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                allowFullScreen
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  border: 'none',
-                  display: 'block',
-                  visibility: adBreakActive ? 'hidden' : 'visible',
-                }}
-              />
-            )
+            <iframe
+              key={`vlvid-yt-${ytId}`}
+              ref={ytIframeRef}
+              src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
+              title="VibeLoop VL Video Stream"
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+              allowFullScreen
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                display: 'block',
+                visibility: adBreakActive ? 'hidden' : 'visible',
+              }}
+            />
           ) : (
             <video
               ref={ref}
               src={src}
               poster={poster || undefined}
               controls
-              autoPlay={!willRunPreRoll && !adBreakActive}
+              autoPlay={!adBreakActive}
               playsInline
               onTimeUpdate={(e) => {
                 const el = e.currentTarget;
@@ -710,9 +723,18 @@ export default function EndCardVideo({
                 const prevSec = lastPlaybackSecRef.current;
                 lastPlaybackSecRef.current = cur;
                 const dur =
-                  Number.isFinite(el.duration) && el.duration > 30
+                  Number.isFinite(el.duration) && el.duration > 10
                     ? el.duration
                     : Math.max(15, Number(durationSec || 60));
+                if (
+                  dur > 10 &&
+                  closingAdPlayedIdRef.current !== videoId &&
+                  isEnteringClosingAdWindow(cur, dur)
+                ) {
+                  closingAdPlayedIdRef.current = videoId;
+                  triggerAdBreak('midroll', resolveProgressiveAdCount('closing'));
+                  return;
+                }
                 const schedule = computeSmartMidRollScheduleSec(dur, smartAdCfg);
                 const decision = evaluateMidRollCue({
                   currentTimeSec: cur,
@@ -725,14 +747,14 @@ export default function EndCardVideo({
                     lastBreakEndedAtMsRef.current > 0
                       ? Date.now() - lastBreakEndedAtMsRef.current
                       : Number.MAX_SAFE_INTEGER,
-                  seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 180,
+                  seekCatchUpCooldownSec: smartAdCfg.seekCatchUpCooldownSec ?? 15,
                 });
                 for (const sk of decision.skippedCues) {
                   completedCuesRef.current.add(sk);
                 }
                 if (decision.action === 'trigger' && decision.cueSec !== null) {
                   completedCuesRef.current.add(decision.cueSec);
-                  triggerAdBreak('midroll');
+                  triggerAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
                 }
               }}
               onEnded={() => {
