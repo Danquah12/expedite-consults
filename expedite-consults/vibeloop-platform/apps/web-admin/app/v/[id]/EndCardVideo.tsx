@@ -1048,19 +1048,21 @@ export default function EndCardVideo({
               )}
 
               <div
+                className="vl-ad-break-top"
                 style={{
                   position: 'relative',
                   zIndex: 4,
-                  padding: '9px 12px',
-                  background: 'linear-gradient(180deg, rgba(5, 8, 17, 0.88), transparent)',
+                  padding: '8px 12px',
+                  background: 'linear-gradient(180deg, rgba(5, 8, 17, 0.86), transparent)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 8,
-                  flexWrap: 'wrap',
+                  flexWrap: 'nowrap',
                 }}
               >
                 <span
+                  className="vl-ad-break-pill"
                   style={{
                     padding: '4px 10px',
                     borderRadius: 999,
@@ -1069,13 +1071,20 @@ export default function EndCardVideo({
                     color: '#ECFDF5',
                     fontSize: 10.5,
                     fontWeight: 900,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
                   }}
                 >
-                  📺 {adBreakKind === 'preroll' ? 'PRE-ROLL SPONSOR' : 'SMART MID-ROLL BREAK'} ·{' '}
-                  RESUMING IN {Math.max(1, Math.ceil(adRemainingMs / 1000))}S
+                  <span className="vl-ad-break-verbose">
+                    📺 {adBreakKind === 'preroll' ? 'PRE-ROLL SPONSOR' : 'SMART AD BREAK'} ·{' '}
+                  </span>
+                  Ad {Math.min(Math.max(1, adPodQueueRef.current.length), adPodIndexRef.current + 1)}/{Math.max(1, adPodQueueRef.current.length)} ·{' '}
+                  {Math.max(1, Math.ceil(adRemainingMs / 1000))}s
                 </span>
                 <button
                   type="button"
+                  className="vl-ad-sound-btn"
                   data-vl-shared-mute-toggle="true"
                   onClick={() => {
                     const nextMuted = !adMuted;
@@ -1092,47 +1101,83 @@ export default function EndCardVideo({
                     fontSize: 11,
                     fontWeight: 800,
                     cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
-                  {adMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
+                  {adMuted ? '🔇' : '🔊'}
+                  <span className="vl-ad-sound-label">{adMuted ? ' Tap for Sound' : ' Sound On'}</span>
                 </button>
               </div>
 
               {adPhase === 'video' && (
               <div
+                className="vl-ad-break-bottom"
                 style={{
                   position: 'relative',
                   zIndex: 4,
-                  padding: '9px 12px',
-                  background: 'linear-gradient(0deg, rgba(5, 8, 17, 0.95), rgba(5, 8, 17, 0.55), transparent)',
+                  padding: '8px 12px',
+                  background: 'linear-gradient(0deg, rgba(5, 8, 17, 0.92), rgba(5, 8, 17, 0.45), transparent)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
+                  gap: 8,
+                  flexWrap: 'nowrap',
                 }}
               >
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#FFFFFF', minWidth: 0 }}>
-                  {activeAdProduct.title}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                  {activeAdProduct.imageUrl && (
+                    <img
+                      className="vl-ad-break-thumb"
+                      src={activeAdProduct.imageUrl}
+                      alt={activeAdProduct.title}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 8,
+                        objectFit: 'contain',
+                        background: '#FFFFFF',
+                        padding: 2,
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
+                  <div
+                    className="vl-ad-break-title"
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      color: '#FFFFFF',
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {activeAdProduct.title}
+                  </div>
                 </div>
                 <button
                   type="button"
+                  className="vl-ad-break-cta"
                   onClick={() => {
                     recordSmartAdEvent('click', { cfg: smartAdCfg });
                     openBazaarOrMarketCheckout(activeAdProduct);
                   }}
                   style={{
-                    padding: '8px 14px',
+                    padding: '7px 13px',
                     borderRadius: 999,
                     border: 'none',
                     background: 'linear-gradient(135deg, #34D399, #10B981)',
                     color: '#022C22',
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: 900,
                     cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
-                  ⚡ Shop · ${Number(activeAdProduct.priceUsd || 29.99).toFixed(2)} →
+                  ⚡ <span className="vl-ad-break-verbose">Shop · </span>${Number(activeAdProduct.priceUsd || 29.99).toFixed(2)} →
                 </button>
               </div>
               )}

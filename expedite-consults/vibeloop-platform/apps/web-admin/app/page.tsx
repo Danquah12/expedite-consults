@@ -7865,6 +7865,7 @@ export default function VibeLoopWebFeedPage() {
                   const priceLabel = `$${Number(activePipProduct.priceUsd || 29.99).toFixed(2)}`;
                   return (
                     <div
+                      className="vl-inplayer-corner-ad"
                       data-vl-corner-product-ad="true"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -7904,6 +7905,7 @@ export default function VibeLoopWebFeedPage() {
                     >
                       {/* Dedicated Top Header Strip (Never overlaps product image or video!) */}
                       <div
+                        className="vl-corner-ad-header"
                         style={{
                           padding: '5px 10px',
                           background: 'linear-gradient(90deg, #065F46, #047857)',
@@ -7915,6 +7917,7 @@ export default function VibeLoopWebFeedPage() {
                         }}
                       >
                         <span
+                          className="vl-corner-ad-brand"
                           style={{
                             color: '#ECFDF5',
                             fontSize: wideCard ? 10.5 : 9.5,
@@ -7926,6 +7929,7 @@ export default function VibeLoopWebFeedPage() {
                           🛍️ VIBELOOP &amp; BAZAAR
                         </span>
                         <span
+                          className="vl-corner-ad-price"
                           style={{
                             padding: '2px 8px',
                             borderRadius: 999,
@@ -7943,6 +7947,7 @@ export default function VibeLoopWebFeedPage() {
 
                       {/* Full-Bleed Close-Up Motion Video + Razor-Sharp Studio Product Photo Badge */}
                       <div
+                        className="vl-corner-ad-media"
                         style={{
                           position: 'relative',
                           width: '100%',
@@ -7970,6 +7975,7 @@ export default function VibeLoopWebFeedPage() {
                         />
                         {activePipProduct.imageUrl && (
                           <img
+                            className="vl-corner-ad-cutout"
                             src={activePipProduct.imageUrl}
                             alt={activePipProduct.title}
                             style={{
@@ -7991,6 +7997,7 @@ export default function VibeLoopWebFeedPage() {
 
                       {/* Crystal-Clear Uncut 2-Line Product Name + Bold Buy CTA */}
                       <div
+                        className="vl-corner-ad-copy"
                         style={{
                           padding: wideCard ? '9px 11px 10px' : '7px 9px 8px',
                           background: '#080D1A',
@@ -8134,28 +8141,32 @@ export default function VibeLoopWebFeedPage() {
 
                       {/* Broadcast Network Top Status Strip */}
                       <div
+                        className="vl-ad-break-top vl-ad-break-top-abs"
                         style={{
                           position: 'absolute',
-                          top: 12,
-                          left: 14,
-                          right: 14,
+                          top: 10,
+                          left: 12,
+                          right: 12,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: 8,
-                          flexWrap: 'wrap',
+                          flexWrap: 'nowrap',
                         }}
                       >
                         <div
+                          className="vl-ad-break-pill"
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 8,
-                            padding: '6px 12px',
+                            gap: 7,
+                            padding: '5px 11px',
                             borderRadius: 999,
-                            background: 'rgba(10, 14, 26, 0.88)',
+                            background: 'rgba(10, 14, 26, 0.86)',
                             border: '1px solid rgba(251, 191, 36, 0.72)',
                             backdropFilter: 'blur(8px)',
+                            minWidth: 0,
+                            overflow: 'hidden',
                           }}
                         >
                           <span
@@ -8166,17 +8177,21 @@ export default function VibeLoopWebFeedPage() {
                               color: '#090D16',
                               fontSize: 10,
                               fontWeight: 900,
-                              letterSpacing: '0.05em',
+                              letterSpacing: '0.04em',
+                              whiteSpace: 'nowrap',
                             }}
                           >
-                            SPONSORED AD
+                            {tvAdPhase === 'outro_tag'
+                              ? `${Math.max(1, tvAdPodQueueRef.current.length)} DEALS`
+                              : `AD ${Math.min(Math.max(1, tvAdPodQueueRef.current.length), tvAdPodIndexRef.current + 1)}/${Math.max(1, tvAdPodQueueRef.current.length)}`}
                           </span>
-                          <span style={{ fontSize: 12, fontWeight: 800, color: '#FEF3C7' }}>
-                            Get it on VibeLoop &amp; Sphera Bazaar · Movie continues in {secsLeft}s
+                          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#FEF3C7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span className="vl-ad-break-verbose">Get it on VibeLoop &amp; Sphera Bazaar · Continues in </span>
+                            {secsLeft}s
                           </span>
                         </div>
 
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                           {smartAdCfg.allowSkipSelectedAds && (
                             <button
                               type="button"
@@ -8186,21 +8201,23 @@ export default function VibeLoopWebFeedPage() {
                                 finishTvMidRollAdBreak();
                               }}
                               style={{
-                                padding: '6px 10px',
+                                padding: '5px 10px',
                                 borderRadius: 999,
                                 border: '1px solid rgba(255,255,255,0.32)',
                                 background: 'rgba(15, 23, 42, 0.86)',
                                 color: '#E2E8F0',
-                                fontSize: 11.5,
+                                fontSize: 11,
                                 fontWeight: 800,
                                 cursor: 'pointer',
+                                whiteSpace: 'nowrap',
                               }}
                             >
-                              Skip Ad ›
+                              Skip ›
                             </button>
                           )}
                           <button
                             type="button"
+                            className="vl-ad-sound-btn"
                             data-vl-mute-toggle="true"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -8221,7 +8238,7 @@ export default function VibeLoopWebFeedPage() {
                               }
                             }}
                             style={{
-                              padding: '6px 12px',
+                              padding: '5px 11px',
                               borderRadius: 999,
                               border: isMuted ? '1.5px solid #FBBF24' : '1px solid rgba(255,255,255,0.28)',
                               background: isMuted ? '#F59E0B' : 'rgba(10, 14, 26, 0.82)',
@@ -8229,93 +8246,103 @@ export default function VibeLoopWebFeedPage() {
                               fontSize: 11.5,
                               fontWeight: 900,
                               cursor: 'pointer',
+                              whiteSpace: 'nowrap',
                             }}
                           >
-                            {isMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
+                            {isMuted ? '🔇' : '🔊'}
+                            <span className="vl-ad-sound-label">{isMuted ? ' Tap for Sound' : ' Sound On'}</span>
                           </button>
                         </div>
                       </div>
 
-                      {/* Shoppable Broadcast Lower-Third Banner */}
-                      <div
-                        style={{
-                          position: 'absolute',
-                          left: 14,
-                          right: 14,
-                          bottom: 16,
-                          padding: '10px 14px',
-                          borderRadius: 14,
-                          background: 'rgba(8, 12, 24, 0.92)',
-                          border: '1px solid rgba(52, 211, 153, 0.62)',
-                          backdropFilter: 'blur(10px)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 12,
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-                          {activeTvAdProduct.imageUrl && (
-                            <img
-                              src={activeTvAdProduct.imageUrl}
-                              alt={activeTvAdProduct.title}
-                              style={{
-                                width: 46,
-                                height: 46,
-                                borderRadius: 9,
-                                objectFit: 'contain',
-                                background: '#0B1120',
-                                border: '1px solid rgba(255,255,255,0.22)',
-                                flexShrink: 0,
-                              }}
-                            />
-                          )}
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                              AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR · {activeTvAdProduct.brand}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: 13.5,
-                                fontWeight: 900,
-                                color: '#FFFFFF',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {activeTvAdProduct.title}
-                            </div>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#FDE68A' }}>
-                              Get this product today on VibeLoop &amp; Sphera Bazaar
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            recordSmartAdEvent('click', { kind: tvAdBreakKind, cfg: smartAdCfg });
-                            openProductInMarket(activeTvAdProduct);
-                          }}
+                      {/* Shoppable Broadcast Lower-Third Banner (Video phase ONLY so outro grid is 100% unobstructed!) */}
+                      {tvAdPhase === 'video' && (
+                        <div
+                          className="vl-ad-break-bottom vl-ad-break-bottom-abs"
                           style={{
-                            padding: '9px 16px',
-                            borderRadius: 999,
-                            border: 'none',
-                            background: 'linear-gradient(135deg, #10B981, #059669)',
-                            color: '#042F2E',
-                            fontSize: 12.5,
-                            fontWeight: 900,
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                            boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
+                            position: 'absolute',
+                            left: 12,
+                            right: 12,
+                            bottom: 12,
+                            padding: '9px 13px',
+                            borderRadius: 14,
+                            background: 'rgba(8, 12, 24, 0.90)',
+                            border: '1px solid rgba(52, 211, 153, 0.62)',
+                            backdropFilter: 'blur(10px)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            flexWrap: 'nowrap',
                           }}
                         >
-                          ⚡ Get on VibeLoop &amp; Sphera Bazaar (${Number(activeTvAdProduct.priceUsd).toFixed(2)}) →
-                        </button>
-                      </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
+                            {activeTvAdProduct.imageUrl && (
+                              <img
+                                className="vl-ad-break-thumb"
+                                src={activeTvAdProduct.imageUrl}
+                                alt={activeTvAdProduct.title}
+                                style={{
+                                  width: 40,
+                                  height: 40,
+                                  borderRadius: 9,
+                                  objectFit: 'contain',
+                                  background: '#FFFFFF',
+                                  padding: 2,
+                                  border: '1px solid rgba(255,255,255,0.22)',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <div className="vl-ad-break-subtext" style={{ fontSize: 10, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
+                                AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR · {activeTvAdProduct.brand}
+                              </div>
+                              <div
+                                className="vl-ad-break-title"
+                                style={{
+                                  fontSize: 13,
+                                  fontWeight: 900,
+                                  color: '#FFFFFF',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {activeTvAdProduct.title}
+                              </div>
+                              <div className="vl-ad-break-subtext" style={{ fontSize: 10.5, fontWeight: 700, color: '#FDE68A' }}>
+                                Get this product today on VibeLoop &amp; Sphera Bazaar
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            className="vl-ad-break-cta"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              recordSmartAdEvent('click', { kind: tvAdBreakKind, cfg: smartAdCfg });
+                              openProductInMarket(activeTvAdProduct);
+                            }}
+                            style={{
+                              padding: '8px 15px',
+                              borderRadius: 999,
+                              border: 'none',
+                              background: 'linear-gradient(135deg, #10B981, #059669)',
+                              color: '#042F2E',
+                              fontSize: 12,
+                              fontWeight: 900,
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
+                              boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
+                            }}
+                          >
+                            ⚡ <span className="vl-ad-break-verbose">Shop · </span>${Number(activeTvAdProduct.priceUsd).toFixed(2)} →
+                          </button>
+                        </div>
+                      )}
 
                       {/* Live 5-Second Broadcast Ad Progress Bar */}
                       <div
@@ -10278,6 +10305,8 @@ export default function VibeLoopWebFeedPage() {
 
                 {/* Bottom Caption + Click-to-Seek Broadcast Scrubber Bar */}
                 <div
+                  className={`vl-feed-caption-overlay${useTvStage ? ' vl-feed-caption-tv' : ''}`}
+                  data-vl-is-product-clip={activeStageLinkedProduct ? 'true' : undefined}
                   style={{
                     position: useTvStage ? 'relative' : 'absolute',
                     left: useTvStage ? undefined : 0,
@@ -10285,6 +10314,7 @@ export default function VibeLoopWebFeedPage() {
                     bottom: useTvStage ? undefined : 0,
                     marginTop: useTvStage ? 6 : undefined,
                     zIndex: 20,
+                    display: !useTvStage && tvAdBreakActive ? 'none' : undefined,
                     padding: useTvStage ? '12px 20px 22px' : '28px 76px 22px 16px',
                     background: useTvStage
                       ? 'rgba(9,9,11,0.96)'
@@ -10293,7 +10323,7 @@ export default function VibeLoopWebFeedPage() {
                 >
                   {/* Phase 3 Pills: Duet Parent Attribution, Video Reply & Interactive Takeaway Trigger */}
                   {(current.duetParent || current.replyToComment || current.takeawayCard) && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                    <div className="vl-feed-phase3-pills" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
                       {current.duetParent && (
                         <button
                           type="button"
@@ -10410,7 +10440,7 @@ export default function VibeLoopWebFeedPage() {
                       </span>
                     )}
                   </div>
-                  <p style={{ fontSize: 13, color: '#F4F4F5', margin: '4px 0 6px', lineHeight: 1.4 }}>
+                  <p className="vl-feed-caption-text" style={{ fontSize: 13, color: '#F4F4F5', margin: '4px 0 6px', lineHeight: 1.4 }}>
                     {renderRichCaption(current.caption)}
                   </p>
                   <div style={{ fontSize: 12, color: '#A8AEC2', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

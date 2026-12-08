@@ -1087,7 +1087,7 @@ export function MusicBooksAudioHub({
                     playsInline
                     onEnded={beginAdOutroTag}
                     onError={beginAdOutroTag}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#050814' }}
                   />
                 ) : (
                   <div
@@ -1097,24 +1097,39 @@ export function MusicBooksAudioHub({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
+                      gap: 8,
+                      padding: 6,
+                      boxSizing: 'border-box',
                       background:
                         'radial-gradient(circle, rgba(16, 185, 129, 0.35), rgba(8, 12, 24, 0.98))',
                     }}
                   >
-                    {activeAdProduct.imageUrl && (
-                      <img
-                        src={activeAdProduct.imageUrl}
-                        alt={activeAdProduct.title}
-                        style={{
-                          width: 82,
-                          height: 82,
-                          borderRadius: 14,
-                          objectFit: 'contain',
-                          background: '#FFF',
-                          padding: 4,
-                        }}
-                      />
-                    )}
+                    {(adPodQueueRef.current.length > 0
+                      ? adPodQueueRef.current.slice(0, 3)
+                      : [{ linkedProduct: activeAdProduct }]
+                    ).map((spot: any, idx: number) => {
+                      const sp = spot?.linkedProduct || spot;
+                      const img = sp?.imageUrl || spot?.coverUrl;
+                      if (!img) return null;
+                      return (
+                        <img
+                          key={`mb-outro-img-${idx}`}
+                          src={img}
+                          alt={sp?.title || 'Product'}
+                          onClick={() => sp?.title && openDealProduct(sp)}
+                          style={{
+                            width: adPodQueueRef.current.length > 1 ? 64 : 84,
+                            height: adPodQueueRef.current.length > 1 ? 64 : 84,
+                            borderRadius: 12,
+                            objectFit: 'contain',
+                            background: '#FFF',
+                            padding: 4,
+                            cursor: 'pointer',
+                            border: '1.5px solid rgba(52, 211, 153, 0.65)',
+                          }}
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </div>

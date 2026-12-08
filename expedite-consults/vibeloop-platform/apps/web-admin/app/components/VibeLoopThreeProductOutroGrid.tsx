@@ -34,6 +34,7 @@ export function VibeLoopThreeProductOutroGrid({
 
   return (
     <div
+      className="vl-outro-root"
       data-vl-three-product-outro="true"
       onClick={(e) => e.stopPropagation()}
       style={{
@@ -43,8 +44,8 @@ export function VibeLoopThreeProductOutroGrid({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 12,
-        padding: '44px 16px 64px',
+        gap: 10,
+        padding: '38px 14px 24px',
         boxSizing: 'border-box',
         background:
           'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.24), rgba(5, 8, 20, 0.98) 72%)',
@@ -53,21 +54,29 @@ export function VibeLoopThreeProductOutroGrid({
       }}
     >
       <div
+        className="vl-outro-badge"
         style={{
-          padding: '4px 13px',
+          padding: '4px 12px',
           borderRadius: 999,
           background: 'rgba(16, 185, 129, 0.16)',
           border: '1px solid rgba(52, 211, 153, 0.6)',
           color: '#6EE7B7',
           fontSize: 10.5,
           fontWeight: 900,
-          letterSpacing: '0.07em',
+          letterSpacing: '0.06em',
+          whiteSpace: 'nowrap',
+          maxWidth: '100%',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
         }}
       >
-        🛍️ {products.length === 1 ? 'FEATURED DEAL' : `FEATURED ${products.length} DEALS`} · AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR
+        🛍️ {products.length === 1 ? 'FEATURED DEAL' : `FEATURED ${products.length} DEALS`}
+        <span className="vl-ad-break-verbose"> · AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR</span>
       </div>
 
       <div
+        className="vl-outro-cards"
+        data-vl-outro-count={String(products.length)}
         style={{
           width: '100%',
           maxWidth: products.length === 1 ? 320 : products.length === 2 ? 540 : 760,
@@ -79,6 +88,7 @@ export function VibeLoopThreeProductOutroGrid({
         {products.map((prod, idx) => (
           <div
             key={`${prod.id || prod.title}-${idx}`}
+            className="vl-outro-card"
             onClick={(e) => {
               e.stopPropagation();
               onSelectProduct(prod);
@@ -95,28 +105,33 @@ export function VibeLoopThreeProductOutroGrid({
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 8,
+              gap: 7,
               cursor: 'pointer',
               boxShadow: '0 10px 26px rgba(0, 0, 0, 0.5)',
+              minWidth: 0,
             }}
           >
             {prod.imageUrl && (
               <img
+                className="vl-outro-img"
                 src={prod.imageUrl}
                 alt={prod.title}
                 style={{
-                  width: 72,
-                  height: 72,
+                  width: 78,
+                  height: 78,
                   borderRadius: 12,
                   objectFit: 'contain',
                   background: '#FFFFFF',
-                  padding: 5,
+                  padding: 4,
                   border: '1px solid rgba(52, 211, 153, 0.4)',
+                  flexShrink: 0,
                 }}
               />
             )}
             <div
+              className="vl-outro-title"
               style={{
+                width: '100%',
                 fontSize: 12,
                 fontWeight: 800,
                 color: '#F8FAFC',
@@ -125,12 +140,12 @@ export function VibeLoopThreeProductOutroGrid({
                 WebkitLineClamp: 2,
                 WebkitBoxOrient: 'vertical',
                 overflow: 'hidden',
-                minHeight: 30,
               }}
             >
               {prod.title}
             </div>
             <div
+              className="vl-outro-cta"
               style={{
                 width: '100%',
                 padding: '6px 8px',
@@ -139,9 +154,13 @@ export function VibeLoopThreeProductOutroGrid({
                 color: '#03251E',
                 fontSize: 11,
                 fontWeight: 900,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                boxSizing: 'border-box',
               }}
             >
-              ⚡ Shop · ${Number(prod.priceUsd || 29.99).toFixed(2)} →
+              ⚡ <span className="vl-ad-break-verbose">Shop · </span>${Number(prod.priceUsd || 29.99).toFixed(2)} →
             </div>
           </div>
         ))}

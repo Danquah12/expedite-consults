@@ -744,4 +744,186 @@ html[data-vl-bg-active="1"] header[style*="rgb(16, 19, 29)"] {
     font-size: 14px !important;
     margin: 12px 0 18px !important;
   }
+
+  /* ── Mobile Advert Chrome: Product Video & Photos Always Front-and-Center (85%+ Clear Screen!) ── */
+  .vl-ad-break-verbose,
+  .vl-ad-sound-label,
+  .vl-ad-break-subtext {
+    display: none !important;
+  }
+  .vl-ad-break-top {
+    padding: 5px 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    background: transparent !important;
+  }
+  .vl-ad-break-top-abs {
+    top: 6px !important;
+    left: 8px !important;
+    right: 8px !important;
+    padding: 0 !important;
+  }
+  .vl-ad-break-pill {
+    padding: 3px 8px !important;
+    font-size: 9.5px !important;
+    gap: 5px !important;
+    background: rgba(10, 14, 26, 0.78) !important;
+  }
+  .vl-ad-sound-btn {
+    padding: 3px 8px !important;
+    font-size: 11px !important;
+    min-height: 0 !important;
+  }
+  .vl-ad-break-bottom {
+    padding: 4px 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    border-radius: 10px !important;
+  }
+  .vl-ad-break-bottom-abs {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 6px !important;
+    background: rgba(8, 12, 24, 0.78) !important;
+  }
+  .vl-ad-break-thumb {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 6px !important;
+    padding: 1.5px !important;
+  }
+  .vl-ad-break-title {
+    font-size: 11px !important;
+  }
+  .vl-ad-break-cta {
+    padding: 4px 10px !important;
+    font-size: 10.5px !important;
+    min-height: 0 !important;
+  }
+
+  /* Multi-product outro showcase inside ~205px-tall mobile 16:9 stages: large product photos, 1-line label */
+  .vl-outro-root {
+    padding: 28px 8px 8px !important;
+    gap: 5px !important;
+    overflow: hidden !important;
+  }
+  .vl-outro-badge {
+    padding: 2px 9px !important;
+    font-size: 9px !important;
+  }
+  .vl-outro-cards {
+    gap: 6px !important;
+  }
+  .vl-outro-card {
+    padding: 5px 5px 6px !important;
+    border-radius: 10px !important;
+    gap: 4px !important;
+  }
+  .vl-outro-img {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 8px !important;
+    padding: 2.5px !important;
+  }
+  .vl-outro-cards[data-vl-outro-count="1"] .vl-outro-img {
+    width: 72px !important;
+    height: 72px !important;
+  }
+  .vl-outro-title {
+    font-size: 9.5px !important;
+    line-height: 1.15 !important;
+    -webkit-line-clamp: 1 !important;
+    min-height: 0 !important;
+  }
+  .vl-outro-cta {
+    padding: 3px 5px !important;
+    font-size: 9.5px !important;
+    border-radius: 6px !important;
+  }
+
+  /* In-player corner product showcase shrinks to a sleek compact product window + price tag on phones (zero text covering video!) */
+  .vl-inplayer-corner-ad {
+    top: 36px !important;
+    right: 8px !important;
+    width: 92px !important;
+    border-radius: 9px !important;
+    border-width: 1.5px !important;
+  }
+  .vl-stage.vl-stage-tv .vl-inplayer-corner-ad {
+    top: 98px !important;
+    right: 16px !important;
+  }
+  .vl-inplayer-corner-ad .vl-corner-ad-copy,
+  .vl-inplayer-corner-ad .vl-corner-ad-brand {
+    display: none !important;
+  }
+  .vl-inplayer-corner-ad .vl-corner-ad-header {
+    padding: 2px 5px !important;
+    justify-content: center !important;
+  }
+  .vl-inplayer-corner-ad .vl-corner-ad-price {
+    font-size: 9.5px !important;
+    padding: 1px 6px !important;
+  }
+  .vl-inplayer-corner-ad .vl-corner-ad-media {
+    height: 58px !important;
+  }
+  .vl-inplayer-corner-ad .vl-corner-ad-media video {
+    object-fit: contain !important;
+  }
+  .vl-side-ad-media {
+    height: 184px !important;
+    min-height: 184px !important;
+    flex: none !important;
+  }
+  .vl-side-ad-media video {
+    object-fit: contain !important;
+  }
+  .vl-side-ad-cutout {
+    width: 54px !important;
+    height: 54px !important;
+  }
+  .vl-inplayer-corner-ad .vl-corner-ad-cutout {
+    width: 28px !important;
+    height: 28px !important;
+    left: 4px !important;
+    bottom: 4px !important;
+    border-radius: 6px !important;
+    padding: 1.5px !important;
+    border-width: 1.5px !important;
+  }
+
+  /* Compact pause ad banners on mobile so paused video stays visible */
+  [data-vl-pause-ad-card="true"],
+  [data-vl-tube-pause-ad="true"] {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 42px !important;
+    padding: 6px 9px !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  /* Feed product commercial clips in For You (9:16 mobile stage): compact 1-2 line caption so the product fills 85%+ of the screen */
+  .vl-feed-caption-overlay:not(.vl-feed-caption-tv) {
+    padding: 14px 66px 12px 12px !important;
+  }
+  .vl-feed-caption-overlay:not(.vl-feed-caption-tv) .vl-feed-caption-text {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important;
+    overflow: hidden !important;
+    font-size: 12px !important;
+    margin: 2px 0 4px !important;
+  }
+  .vl-feed-caption-overlay[data-vl-is-product-clip="true"]:not(.vl-feed-caption-tv) {
+    padding: 10px 64px 10px 12px !important;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.25), transparent) !important;
+  }
+  .vl-feed-caption-overlay[data-vl-is-product-clip="true"]:not(.vl-feed-caption-tv) .vl-feed-caption-text {
+    -webkit-line-clamp: 1 !important;
+  }
+  .vl-feed-caption-overlay[data-vl-is-product-clip="true"]:not(.vl-feed-caption-tv) .vl-feed-phase3-pills {
+    display: none !important;
+  }
 }

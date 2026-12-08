@@ -163,15 +163,16 @@ export function VibeLoopSideAdRail({
                 transition: 'border-color 150ms ease, transform 150ms ease',
               }}
             >
-              {/* Crisp 16:9 Live-Motion Preview + Subtle Corner Cutout */}
+              {/* Crisp Uncropped Live-Motion Product Preview + Studio Product Cutout */}
               <div
+                className="vl-side-ad-media"
                 style={{
                   position: 'relative',
                   width: '100%',
                   flex: minHeight ? '1 1 0' : undefined,
-                  height: minHeight ? undefined : 126,
-                  minHeight: minHeight ? 128 : undefined,
-                  background: '#060913',
+                  height: minHeight ? undefined : 156,
+                  minHeight: minHeight ? 156 : undefined,
+                  background: 'radial-gradient(circle at 50% 45%, #11192E 0%, #060913 78%)',
                   overflow: 'hidden',
                 }}
               >
@@ -186,26 +187,27 @@ export function VibeLoopSideAdRail({
                   style={{
                     width: '100%',
                     height: '100%',
-                    objectFit: 'cover',
+                    objectFit: 'contain',
                     display: 'block',
                   }}
                 />
                 {lp.imageUrl && (
                   <img
+                    className="vl-side-ad-cutout"
                     src={lp.imageUrl}
                     alt={lp.title}
                     style={{
                       position: 'absolute',
-                      left: 8,
+                      right: 8,
                       bottom: 8,
-                      width: 42,
-                      height: 42,
-                      borderRadius: 9,
+                      width: 48,
+                      height: 48,
+                      borderRadius: 10,
                       objectFit: 'contain',
                       background: '#FFFFFF',
-                      padding: 2,
-                      border: '1.5px solid rgba(255,255,255,0.85)',
-                      boxShadow: '0 6px 16px rgba(0, 0, 0, 0.65)',
+                      padding: 3,
+                      border: '1.5px solid rgba(52, 211, 153, 0.85)',
+                      boxShadow: '0 6px 16px rgba(0, 0, 0, 0.7)',
                     }}
                   />
                 )}

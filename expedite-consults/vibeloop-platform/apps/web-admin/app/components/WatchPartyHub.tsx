@@ -1428,6 +1428,8 @@ export function WatchPartyHub({
               activeCornerCommercial &&
               activeCornerProduct && (
                 <div
+                  className="vl-inplayer-corner-ad"
+                  data-vl-watchparty-corner-ad="true"
                   onClick={() => {
                     recordSmartAdEvent('click', { cfg: smartAdCfg });
                     openPartyProduct(activeCornerProduct);
@@ -1447,6 +1449,7 @@ export function WatchPartyHub({
                   }}
                 >
                   <div
+                    className="vl-corner-ad-header"
                     style={{
                       padding: '5px 9px',
                       background: 'linear-gradient(90deg, #065F46, #047857)',
@@ -1456,10 +1459,11 @@ export function WatchPartyHub({
                       gap: 6,
                     }}
                   >
-                    <span style={{ color: '#ECFDF5', fontSize: 9.5, fontWeight: 900, letterSpacing: '0.04em' }}>
+                    <span className="vl-corner-ad-brand" style={{ color: '#ECFDF5', fontSize: 9.5, fontWeight: 900, letterSpacing: '0.04em' }}>
                       {activeCornerProduct.brand === 'BAZAAR EAT' ? '🍽️ BAZAAR EAT' : '🛍️ VIBELOOP & BAZAAR'}
                     </span>
                     <span
+                      className="vl-corner-ad-price"
                       style={{
                         padding: '1px 7px',
                         borderRadius: 999,
@@ -1473,7 +1477,7 @@ export function WatchPartyHub({
                       ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}
                     </span>
                   </div>
-                  <div style={{ position: 'relative', width: '100%', height: 112, background: '#050814' }}>
+                  <div className="vl-corner-ad-media" style={{ position: 'relative', width: '100%', height: 112, background: '#050814' }}>
                     <video
                       key={activeCornerCommercial.id}
                       src={activeCornerCommercial.videoUrl}
@@ -1487,6 +1491,7 @@ export function WatchPartyHub({
                     />
                     {activeCornerProduct.imageUrl && (
                       <img
+                        className="vl-corner-ad-cutout"
                         src={activeCornerProduct.imageUrl}
                         alt={activeCornerProduct.title}
                         style={{
@@ -1505,7 +1510,7 @@ export function WatchPartyHub({
                       />
                     )}
                   </div>
-                  <div style={{ padding: '7px 10px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div className="vl-corner-ad-copy" style={{ padding: '7px 10px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <div
                       style={{
                         fontSize: 12.5,
@@ -1588,19 +1593,21 @@ export function WatchPartyHub({
 
                 {/* Top Sponsor Countdown & Sound Toggle Bar */}
                 <div
+                  className="vl-ad-break-top"
                   style={{
                     position: 'relative',
                     zIndex: 4,
                     padding: '10px 14px',
-                    background: 'linear-gradient(180deg, rgba(5, 8, 17, 0.88), transparent)',
+                    background: 'linear-gradient(180deg, rgba(5, 8, 17, 0.82), transparent)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 10,
-                    flexWrap: 'wrap',
+                    gap: 8,
+                    flexWrap: 'nowrap',
                   }}
                 >
                   <span
+                    className="vl-ad-break-pill"
                     style={{
                       padding: '4px 11px',
                       borderRadius: 999,
@@ -1609,18 +1616,24 @@ export function WatchPartyHub({
                       color: '#ECFDF5',
                       fontSize: 11,
                       fontWeight: 900,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
                     }}
                   >
-                    📺 {partyAdBreakKind === 'preroll' ? 'PRE-ROLL SPONSOR' : '10M MID-ROLL BREAK'} ·{' '}
-                    {partyAdPodQueueRef.current.length > 1
-                      ? `AD ${partyAdPodIndexRef.current + 1} OF ${partyAdPodQueueRef.current.length} · `
-                      : ''}
-                    RESUMING STREAM IN {Math.max(1, Math.ceil(partyAdRemainingMs / 1000))}S
+                    <span className="vl-ad-break-verbose">
+                      📺 {partyAdBreakKind === 'preroll' ? 'PRE-ROLL SPONSOR' : 'AD BREAK'} ·{' '}
+                    </span>
+                    {partyAdPhase === 'outro_tag'
+                      ? `${Math.max(1, partyAdPodQueueRef.current.length)} Deals`
+                      : `Ad ${Math.min(Math.max(1, partyAdPodQueueRef.current.length), partyAdPodIndexRef.current + 1)}/${Math.max(1, partyAdPodQueueRef.current.length)}`}{' '}
+                    · <span className="vl-ad-break-verbose">RESUMING IN </span>{Math.max(1, Math.ceil(partyAdRemainingMs / 1000))}s
                   </span>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                     <button
                       type="button"
+                      className="vl-ad-sound-btn"
                       data-vl-party-mute-toggle="true"
                       onClick={() => {
                         const nextMuted = !partyAdMuted;
@@ -1637,9 +1650,11 @@ export function WatchPartyHub({
                         fontSize: 11.5,
                         fontWeight: 800,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      {partyAdMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
+                      {partyAdMuted ? '🔇' : '🔊'}
+                      <span className="vl-ad-sound-label">{partyAdMuted ? ' Tap for Sound' : ' Sound On'}</span>
                     </button>
                     {smartAdCfg.allowSkipSelectedAds && (
                       <button
@@ -1649,17 +1664,18 @@ export function WatchPartyHub({
                           finishPartyAdBreak();
                         }}
                         style={{
-                          padding: '5px 11px',
+                          padding: '5px 10px',
                           borderRadius: 999,
                           border: '1px solid #38BDF8',
                           background: 'rgba(15, 23, 42, 0.9)',
                           color: '#7DD3FC',
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: 900,
                           cursor: 'pointer',
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        Skip Ad ⏭
+                        Skip ⏭
                       </button>
                     )}
                   </div>
@@ -1668,27 +1684,29 @@ export function WatchPartyHub({
                 {/* Bottom Shoppable CTA Bar during Commercial (video phase only) */}
                 {partyAdPhase === 'video' && (
                 <div
+                  className="vl-ad-break-bottom"
                   style={{
                     position: 'relative',
                     zIndex: 4,
                     padding: '10px 14px',
-                    background: 'linear-gradient(0deg, rgba(5, 8, 17, 0.95), rgba(5, 8, 17, 0.55), transparent)',
+                    background: 'linear-gradient(0deg, rgba(5, 8, 17, 0.92), rgba(5, 8, 17, 0.45), transparent)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 12,
-                    flexWrap: 'wrap',
+                    gap: 10,
+                    flexWrap: 'nowrap',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
                     {activePartyAdProduct.imageUrl && (
                       <img
+                        className="vl-ad-break-thumb"
                         src={activePartyAdProduct.imageUrl}
                         alt={activePartyAdProduct.title}
                         style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 10,
+                          width: 40,
+                          height: 40,
+                          borderRadius: 9,
                           objectFit: 'contain',
                           background: '#FFFFFF',
                           padding: 2,
@@ -1697,12 +1715,13 @@ export function WatchPartyHub({
                       />
                     )}
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#6EE7B7' }}>
+                      <div className="vl-ad-break-subtext" style={{ fontSize: 10, fontWeight: 800, color: '#6EE7B7' }}>
                         VIBELOOP &amp; SPHERA BAZAAR
                       </div>
                       <div
+                        className="vl-ad-break-title"
                         style={{
-                          fontSize: 13.5,
+                          fontSize: 13,
                           fontWeight: 800,
                           color: '#FFFFFF',
                           overflow: 'hidden',
@@ -1716,22 +1735,25 @@ export function WatchPartyHub({
                   </div>
                   <button
                     type="button"
+                    className="vl-ad-break-cta"
                     onClick={() => {
                       recordSmartAdEvent('click', { cfg: smartAdCfg });
                       openPartyProduct(activePartyAdProduct);
                     }}
                     style={{
-                      padding: '8px 16px',
+                      padding: '8px 14px',
                       borderRadius: 999,
                       border: 'none',
                       background: 'linear-gradient(135deg, #34D399, #10B981)',
                       color: '#022C22',
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: 900,
                       cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                     }}
                   >
-                    ⚡ Shop · ${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)} →
+                    ⚡ <span className="vl-ad-break-verbose">Shop · </span>${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)} →
                   </button>
                 </div>
                 )}
