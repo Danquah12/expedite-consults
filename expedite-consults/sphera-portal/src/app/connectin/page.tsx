@@ -59,6 +59,8 @@ import {
   type HomeDisplayConfig,
 } from "@/lib/connectln-home-display-config"
 import { VETERANS_HOME_FEED_POSTS } from "@/lib/connectln-veterans-home-feed"
+import { CONNECTLN_EDITORIAL_HOME_POSTS } from "@/lib/connectln-editorial-feed"
+import { buildMultiProfessionPhotoFeedPosts } from "@/lib/connectln-profession-photos"
 import {
   CATEGORY_BY_ID,
   CURATED_ECOSYSTEM_CATEGORY_POSTS,
@@ -628,6 +630,7 @@ export default function ConnectLnPage() {
   const [suggestedPeople, setSuggestedPeople] = useState<SuggestedConnection[]>(suggestedConnections)
   const [feedSort, setFeedSort] = useState<'top' | 'recent'>('top')
   const [homeStudioTab, setHomeStudioTab] = useState<'films' | 'commercials' | 'studio3d'>('films')
+  const [homeBriefingsTab, setHomeBriefingsTab] = useState<'jobs' | 'market' | 'pulse'>('jobs')
   const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | 'saved' | 'polls' | 'documents'>('all')
   const [activeFeedCategory, setActiveFeedCategory] = useState<'for_you' | 'products' | 'research' | 'following'>('for_you')
   const [activeFeedSubCategory, setActiveFeedSubCategory] = useState<string>('All')
@@ -3367,7 +3370,26 @@ export default function ConnectLnPage() {
     )
     const allProfessionsRealVideoPosts = buildAllProfessionsRealVideoFeedPosts()
     const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
-    for (const p of [...userCreatedPosts, ...exactProfessionPosts, ...contentEnginePosts, ...VETERANS_HOME_FEED_POSTS, ...globalMultiSourcePosts, ...liveHarvestedPosts, ...allProfessionsRealVideoPosts, ...posts, ...followedMemberSyntheticPosts, ...geminiOriginalPosts, ...CURATED_ECOSYSTEM_CATEGORY_POSTS]) {
+    const multiProfessionPhotoPosts = buildMultiProfessionPhotoFeedPosts(
+      activeProfId,
+      resolvedUserProf?.enclaveId || userData?.professionEnclave
+    )
+    for (const p of [
+      ...userCreatedPosts,
+      ...CONNECTLN_EDITORIAL_HOME_POSTS,
+      ...multiProfessionPhotoPosts,
+      ...exactProfessionPosts,
+      ...contentEnginePosts,
+      ...VETERANS_HOME_FEED_POSTS,
+      ...geminiOriginalPosts,
+      ...globalMultiSourcePosts,
+      ...liveHarvestedPosts,
+      ...allProfessionsRealVideoPosts,
+      ...posts,
+      ...initialPosts,
+      ...followedMemberSyntheticPosts,
+      ...CURATED_ECOSYSTEM_CATEGORY_POSTS,
+    ]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
       if (seenMediaSigs.has(mediaSig)) continue
@@ -3476,7 +3498,22 @@ export default function ConnectLnPage() {
       )
       const isInteractive3DShowcase = Boolean(post.media?.type === 'model3d')
       const isEngineOrTopicPost = Boolean(
-        post.id?.startsWith('ce_feed_') || post.id?.startsWith('cln_cat_') || post.id?.startsWith('vet_home_post_')
+        post.id?.startsWith('ce_feed_') ||
+          post.id?.startsWith('cln_cat_') ||
+          post.id?.startsWith('cln_editorial_') ||
+          post.id?.startsWith('vet_home_post_')
+      )
+      const isLinkedInEditorialPost = Boolean(
+        isEngineOrTopicPost ||
+          isProfessionEditorialPhoto ||
+          isInteractive3DShowcase ||
+          post.postType === 'poll' ||
+          post.postType === 'document' ||
+          post.postType === 'celebration' ||
+          post.postType === 'product_announcement' ||
+          post.media?.type === 'image' ||
+          post.media?.type === 'article' ||
+          (!post.media && Boolean(post.content?.trim()))
       )
       if (!isAllSelected && activeFeedCategory === 'for_you' && !searchQuery && !selectedTagFilter && !selectedTopicId) {
         if (
@@ -3485,10 +3522,7 @@ export default function ConnectLnPage() {
           !isActiveProfTiered &&
           !isProfessionCatalogVideo &&
           !isLiveSyncedEligible &&
-          !isProfessionEditorialPhoto &&
-          !isInteractive3DShowcase &&
-          !post.id?.startsWith('ce_feed_') &&
-          !post.id?.startsWith('vet_home_post_')
+          !isLinkedInEditorialPost
         ) {
           return false
         }
@@ -3500,16 +3534,16 @@ export default function ConnectLnPage() {
         !isActiveProfTiered &&
         !isProfessionCatalogVideo &&
         !isLiveSyncedEligible &&
-        !isProfessionEditorialPhoto &&
-        !isInteractive3DShowcase &&
-        !isEngineOrTopicPost
+        !isLinkedInEditorialPost
       ) {
         if (!matchesSelectedEnclave) {
           return false
         }
       }
 
-      // On the default Home screen stream, keep playable videos + curated multi-profession editorial photography spotlights + interactive 3D (.3DS) models + guide card (plus any admin-pushed content engine items)
+      // On the default Home screen stream, keep a rich LinkedIn-style professional mix:
+      // editorial photos, member insights/articles, interactive polls, multi-slide playbooks,
+      // celebrations, 3D models, and balanced ConnectLn + multi-source videos.
       if (
         activeFeedCategory === 'for_you' &&
         feedTypeFilter === 'all' &&
@@ -3518,11 +3552,8 @@ export default function ConnectLnPage() {
         !selectedTopicId &&
         !isUserOwnPost &&
         !isPlayableVideoPost &&
-        !isProfessionEditorialPhoto &&
-        !isInteractive3DShowcase &&
-        !post.id?.startsWith('post_prof_photo_guide_') &&
-        !post.id?.startsWith('ce_feed_') &&
-        !post.id?.startsWith('vet_home_post_')
+        !isLinkedInEditorialPost &&
+        !post.id?.startsWith('post_prof_photo_guide_')
       ) {
         return false
       }
@@ -3816,127 +3847,181 @@ export default function ConnectLnPage() {
   const communityFeedPosts = React.useMemo(() => {
     const rawCommunity = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
 
-    const blendRealVideoFirst = (bucket: Post[]): Post[] => {
-      const editorialPhotos = bucket
-        .filter(p => p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_'))
-        .sort((a, b) => {
-          const idxA = Number((a.id || '').split('_').pop() || '999')
-          const idxB = Number((b.id || '').split('_').pop() || '999')
-          return idxA - idxB
-        })
-      const interactive3DPosts = bucket.filter(p => p.media?.type === 'model3d')
-      const isAiGeneratedVideoPost = (p: Post) =>
-        Boolean(
-          p.media?.type === 'video' &&
-            (p.id?.startsWith('gemini_original_post_') ||
-              p.id?.startsWith('kling_prof_video_') ||
-              p.media?.url?.includes('/videos/connectln-gemini/') ||
-              p.media?.url?.includes('/videos/connectln-commercials/') ||
-              p.media?.url?.includes('/videos/connectln-professions/') ||
+    const domainCtx = {
+      professionId: activeProfId,
+      professionTitle: activeProfTitle,
+      enclaveId: resolvedUserProf?.enclaveId || userData?.professionEnclave || selectedEnclaves[0],
+      mappedVideoKey: mapHandyman250IdToProfessionVideoKey(activeProfId) || undefined,
+    }
+
+    const prioritizeByProfession = (items: Post[]): Post[] => {
+      if (!homeDisplayConfig.autoPrioritizeLoginProfession || items.length <= 1) return items
+      const ownArea: Post[] = []
+      const otherArea: Post[] = []
+      for (const p of items) {
+        if (isPostInUserProfessionArea(p, domainCtx)) ownArea.push(p)
+        else otherArea.push(p)
+      }
+      if (ownArea.length === 0 || otherArea.length === 0) return items
+      return applyProfessionRatioMix(ownArea, otherArea, homeDisplayConfig.professionFeedRatio)
+    }
+
+    const isConnectLnNativeVideo = (p: Post): boolean =>
+      Boolean(
+        p.media?.type === 'video' &&
+          (p.id?.startsWith('gemini_original_post_') ||
+            p.id?.startsWith('kling_prof_video_') ||
+            p.media?.sourceProvider === 'connectln_native' ||
+            p.media?.url?.includes('/videos/connectln-gemini/') ||
+            p.media?.url?.includes('/videos/connectln-commercials/') ||
+            p.media?.url?.includes('/videos/connectln-professions/') ||
+            p.media?.url?.includes('/videos/connectln-anthem/') ||
+            p.media?.url?.includes('/status-videos/') ||
+            Boolean(
               resolveGeminiOriginalForMedia({
                 youtubeId: p.media?.youtubeId,
                 url: p.media?.url,
                 title: p.media?.title,
-              }))
-        )
-      const rawAiVideos = bucket.filter(isAiGeneratedVideoPost)
-      const geminiAi30s = rawAiVideos.filter(
-        p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
-          (p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
+              })
+            ) ||
+            (!p.media?.youtubeId && !p.media?.embedUrl && Boolean(p.media?.url?.endsWith('.mp4'))))
       )
-      const geminiAiOther = rawAiVideos.filter(
-        p => (p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')) &&
-          !(p.media?.url?.includes('?v=30s') || p.media?.duration === '0:30')
+
+    const isNonYoutubeExternalVideo = (p: Post): boolean => {
+      if (p.media?.type !== 'video' || isConnectLnNativeVideo(p)) return false
+      const prov = String(p.media?.sourceProvider || '').toLowerCase()
+      if (prov && prov !== 'youtube') return true
+      if (p.media?.directVideoUrl) return true
+      const emb = String(p.media?.embedUrl || '').toLowerCase()
+      if (emb && !emb.includes('youtube.com') && !emb.includes('youtu.be')) return true
+      return false
+    }
+
+    // 1. Classify videos into Native ConnectLn MP4s, Non-YouTube Open-Web Videos, and Curated YouTube Videos
+    const rawNativeVideos = rawCommunity.filter(isConnectLnNativeVideo)
+    const geminiNative = rawNativeVideos.filter(
+      p => p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')
+    )
+    const geminiNativeIds = new Set(geminiNative.map(p => p.id))
+    const otherNative = rawNativeVideos.filter(p => !geminiNativeIds.has(p.id))
+    const nativeInterleaved: Post[] = []
+    let gIdx = 0
+    let oIdx = 0
+    while (gIdx < geminiNative.length || oIdx < otherNative.length) {
+      if (gIdx < geminiNative.length) nativeInterleaved.push(geminiNative[gIdx++])
+      if (oIdx < otherNative.length) nativeInterleaved.push(otherNative[oIdx++])
+    }
+    const nativeVideos = prioritizeByProfession(nativeInterleaved)
+    const nativeVideoIds = new Set(nativeVideos.map(p => p.id))
+
+    const openWebNonYtVideos = prioritizeByProfession(
+      rawCommunity.filter(p => !nativeVideoIds.has(p.id) && isNonYoutubeExternalVideo(p))
+    )
+    const openWebIds = new Set(openWebNonYtVideos.map(p => p.id))
+
+    const youtubeVideos = prioritizeByProfession(
+      rawCommunity.filter(
+        p => p.media?.type === 'video' && !nativeVideoIds.has(p.id) && !openWebIds.has(p.id)
       )
-      const geminiAiAll = [...geminiAi30s, ...geminiAiOther]
-      const geminiAiIds = new Set(geminiAiAll.map(p => p.id))
-      const klingAiVideos = rawAiVideos.filter(p => !geminiAiIds.has(p.id))
-      const aiVideoPosts: Post[] = []
-      let gIdx = 0
-      let kIdx = 0
-      while (gIdx < geminiAiAll.length || kIdx < klingAiVideos.length) {
-        if (gIdx < geminiAiAll.length) aiVideoPosts.push(geminiAiAll[gIdx++])
-        if (kIdx < klingAiVideos.length) aiVideoPosts.push(klingAiVideos[kIdx++])
-      }
-      const aiIds = new Set(aiVideoPosts.map(p => p.id))
-      const realVideoPosts = bucket.filter(
-        p => p.media?.type === 'video' && !aiIds.has(p.id)
-      )
-      const realVideoIds = new Set(realVideoPosts.map(p => p.id))
-      const standardPosts = bucket.filter(
+    )
+
+    // Interleave ConnectLn Native MP4s + Non-YouTube Open-Web Videos (PeerTube, NASA, Wikimedia, Archive.org, Vimeo)
+    const nonYoutubeVideos: Post[] = []
+    let nIdx = 0
+    let wIdx = 0
+    while (nIdx < nativeVideos.length || wIdx < openWebNonYtVideos.length) {
+      if (nIdx < nativeVideos.length) nonYoutubeVideos.push(nativeVideos[nIdx++])
+      if (nIdx < nativeVideos.length) nonYoutubeVideos.push(nativeVideos[nIdx++])
+      if (wIdx < openWebNonYtVideos.length) nonYoutubeVideos.push(openWebNonYtVideos[wIdx++])
+    }
+
+    // Strictly cap YouTube at ~20–25% of Home Tab videos unless user explicitly filters to YouTube or searches
+    const allowUncappedYoutube =
+      globalVideoSourceFilter === 'youtube' || Boolean(searchQuery.trim())
+    const maxYoutubeVideos = allowUncappedYoutube
+      ? youtubeVideos.length
+      : nonYoutubeVideos.length > 0
+      ? Math.max(1, Math.floor(nonYoutubeVideos.length * 0.28)) // ~21.9% YouTube share of videos
+      : Math.min(youtubeVideos.length, 6)
+    const cappedYoutubeVideos = youtubeVideos.slice(0, maxYoutubeVideos)
+
+    // Build unified ordered video stream: 3 Non-YouTube (Native/Open-Web) : 1 Curated YouTube
+    const orderedVideos: Post[] = []
+    let nyIdx = 0
+    let ytIdx = 0
+    while (nyIdx < nonYoutubeVideos.length || ytIdx < cappedYoutubeVideos.length) {
+      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
+      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
+      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
+      if (ytIdx < cappedYoutubeVideos.length) orderedVideos.push(cappedYoutubeVideos[ytIdx++])
+    }
+
+    // 2. Classify Non-Video LinkedIn-Style Posts into diverse sub-buckets
+    const allNonVideo = rawCommunity.filter(p => p.media?.type !== 'video')
+    const interactivePosts = prioritizeByProfession(
+      allNonVideo.filter(
         p =>
-          !(p.media?.type === 'image' && p.id?.startsWith('post_editorial_photo_')) &&
-          p.media?.type !== 'model3d' &&
-          !aiIds.has(p.id) &&
-          !realVideoIds.has(p.id)
+          p.postType === 'poll' ||
+          p.postType === 'document' ||
+          p.postType === 'celebration' ||
+          p.media?.type === 'model3d'
       )
-      const photosAndStandard = [...editorialPhotos, ...standardPosts]
+    )
+    const interactiveIds = new Set(interactivePosts.map(p => p.id))
 
-      const blended: Post[] = []
-      let rIdx = 0
-      let aIdx = 0
-      let mIdx = 0
-      let pIdx = 0
-      let round = 0
+    const photoPosts = prioritizeByProfession(
+      allNonVideo.filter(p => !interactiveIds.has(p.id) && p.media?.type === 'image')
+    )
+    const photoIds = new Set(photoPosts.map(p => p.id))
 
-      while (
-        rIdx < realVideoPosts.length ||
-        aIdx < aiVideoPosts.length ||
-        mIdx < interactive3DPosts.length ||
-        pIdx < photosAndStandard.length
-      ) {
-        if (round === 0) {
-          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-          if (
-            rIdx < realVideoPosts.length &&
-            realVideoPosts[rIdx]?.id?.startsWith("exact_prof_vid_")
-          ) {
-            blended.push(realVideoPosts[rIdx++])
-          } else if (aIdx < aiVideoPosts.length) {
-            blended.push(aiVideoPosts[aIdx++])
-          }
-          if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
-        } else {
-          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-          if (pIdx < photosAndStandard.length) blended.push(photosAndStandard[pIdx++])
-          if (rIdx < realVideoPosts.length) blended.push(realVideoPosts[rIdx++])
-          if (aIdx < aiVideoPosts.length) blended.push(aiVideoPosts[aIdx++])
-          if (mIdx < interactive3DPosts.length) blended.push(interactive3DPosts[mIdx++])
-        }
-        round++
-      }
-      return blended.length > 0 ? blended : bucket
+    const insightPosts = prioritizeByProfession(
+      allNonVideo.filter(p => !interactiveIds.has(p.id) && !photoIds.has(p.id))
+    )
+
+    // Interleave Editorial Photos, Interactive Polls/Playbooks/3D/Celebrations, and Insights/Articles
+    const orderedNonVideo: Post[] = []
+    let phIdx = 0
+    let inIdx = 0
+    let arIdx = 0
+    while (phIdx < photoPosts.length || inIdx < interactivePosts.length || arIdx < insightPosts.length) {
+      if (phIdx < photoPosts.length) orderedNonVideo.push(photoPosts[phIdx++])
+      if (inIdx < interactivePosts.length) orderedNonVideo.push(interactivePosts[inIdx++])
+      if (arIdx < insightPosts.length) orderedNonVideo.push(insightPosts[arIdx++])
+      if (phIdx < photoPosts.length) orderedNonVideo.push(photoPosts[phIdx++])
     }
 
-    // Auto-selected from Admin Home Page Control Dashboard (default: 75% User's Login Profession Area / 25% Other Areas)
-    if (homeDisplayConfig.autoPrioritizeLoginProfession) {
-      const domainCtx = {
-        professionId: activeProfId,
-        professionTitle: activeProfTitle,
-        enclaveId: resolvedUserProf?.enclaveId || userData?.professionEnclave || selectedEnclaves[0],
-        mappedVideoKey: mapHandyman250IdToProfessionVideoKey(activeProfId),
-      }
-      const myAreaRaw: Post[] = []
-      const otherAreaRaw: Post[] = []
-      for (const p of rawCommunity) {
-        if (isPostInUserProfessionArea(p, domainCtx)) {
-          myAreaRaw.push(p)
-        } else {
-          otherAreaRaw.push(p)
-        }
-      }
-      const myAreaBlended = blendRealVideoFirst(myAreaRaw)
-      const otherAreaBlended = blendRealVideoFirst(otherAreaRaw)
-      return applyProfessionRatioMix(
-        myAreaBlended,
-        otherAreaBlended,
-        homeDisplayConfig.professionFeedRatio
-      )
+    // If user explicitly picked a specific video source filter or language filter, return the filtered videos directly
+    if (globalVideoSourceFilter !== 'all' || globalVideoLangFilter !== 'all') {
+      return orderedVideos.length > 0 ? orderedVideos : rawCommunity
     }
 
-    return blendRealVideoFirst(rawCommunity)
+    // 3. Enforce LinkedIn-Style ~60% Non-Video / ~40% Video Feed Rhythm
+    //    Cap total videos relative to available non-video posts so the tail never turns into a wall of videos
+    const maxBalancedVideos =
+      orderedNonVideo.length > 0
+        ? Math.min(orderedVideos.length, Math.max(4, Math.round(orderedNonVideo.length * 0.67)))
+        : orderedVideos.length
+    const balancedVideos = orderedVideos.slice(0, maxBalancedVideos)
+
+    const blended: Post[] = []
+    let nvIdx = 0
+    let vIdx = 0
+
+    // Top 3 spotlight slots: [1 ConnectLn Native/Non-YT Video, 1 Editorial Photo/Insight, 1 Interactive Poll/Playbook/3D]
+    if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
+    if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
+    if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
+
+    // Repeating 5-post LinkedIn cycle: 3 Non-Video : 2 Video (60% Non-Video / 40% Video)
+    while (nvIdx < orderedNonVideo.length || vIdx < balancedVideos.length) {
+      if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
+      if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
+      if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
+      if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
+      if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
+    }
+
+    return blended.length > 0 ? blended : rawCommunity
   }, [
     filteredPosts,
     homeDisplayConfig.autoPrioritizeLoginProfession,
@@ -3946,6 +4031,9 @@ export default function ConnectLnPage() {
     resolvedUserProf?.enclaveId,
     userData?.professionEnclave,
     selectedEnclaves,
+    globalVideoSourceFilter,
+    globalVideoLangFilter,
+    searchQuery,
   ])
   const remainingStreamPosts = communityFeedPosts.slice(3)
 
@@ -5191,33 +5279,63 @@ export default function ConnectLnPage() {
                 </div>
               </div>
 
-              {/* Feed Posts (Windowed Progressive Stream) */}
+              {/* Feed Posts (Windowed Progressive Stream — Balanced 60% Editorial/Social & 40% Curated Video) */}
               <div className="space-y-2 sm:space-y-3">
-                {/* Moved from Jobs Tab: All Live Employer Video Briefings & Jobsite Videos */}
-                <LiveHarvestedMediaShowcase
-                  destination="jobs"
-                  defaultCollapsedOnMobile={false}
-                />
-
-                {/* Moved from Market Tab: All Live Product Demo Videos & Solution Architecture Visuals */}
-                <LiveHarvestedMediaShowcase
-                  destination="market"
-                  defaultCollapsedOnMobile={false}
-                />
-
-                {/* Moved from Pulse Tab: All Breaking Video & Photo Dispatches */}
-                <LiveHarvestedMediaShowcase
-                  destination="pulse"
-                  defaultCollapsedOnMobile={false}
-                />
-
-                {/* Featured Cross-Enclave & Verified Educator Video Briefings (Kubernetes, Substation, Timber, 400A NEC, 6G Weld, HVAC/R, Diesel/EV, Forestry, ICU) */}
-                <ConnectLnProfessionAnimatedVideo
-                  mode="home_compact"
-                  compact={true}
-                  professionTitle={userData.headline}
-                  userName={userData.name}
-                />
+                {/* Consolidated Tabbed Briefings Card (All Moved Jobs, Market & Pulse Videos in One Clean Slot) */}
+                <div className="rounded-none sm:rounded-xl border-y sm:border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-none sm:shadow-2xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
+                    <div className="min-w-0">
+                      <h3 className="text-[12px] sm:text-[13px] font-bold text-zinc-900 dark:text-zinc-100 leading-tight">
+                        Featured Briefings &amp; Dispatches
+                      </h3>
+                      <p className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Employer briefings, product demos &amp; Pulse dispatches — organized in one compact switcher.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setHomeBriefingsTab('jobs')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                          homeBriefingsTab === 'jobs'
+                            ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                            : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        Jobs
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHomeBriefingsTab('market')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                          homeBriefingsTab === 'market'
+                            ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                            : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        Market
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHomeBriefingsTab('pulse')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                          homeBriefingsTab === 'pulse'
+                            ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                            : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        Pulse
+                      </button>
+                    </div>
+                  </div>
+                  <div className="p-2 sm:p-2.5">
+                    <LiveHarvestedMediaShowcase
+                      key={`home-briefings-${homeBriefingsTab}`}
+                      destination={homeBriefingsTab}
+                      defaultCollapsedOnMobile={false}
+                    />
+                  </div>
+                </div>
 
                 {homeDisplayConfig.sections.showTopProfessionVideos &&
                   remainingStreamPosts.slice(0, visibleStreamCount).map((post, streamIdx) => (
@@ -5234,7 +5352,16 @@ export default function ConnectLnPage() {
                         onDeletePost={handleDeletePost}
                         onRepost={handleRepostPost}
                       />
-                      {/* Clean, uncluttered LinkedIn-style Promoted VibeLoop Market card (1 every 6 posts, never at top) */}
+                      {/* Cross-Enclave Verified Educator Briefings woven cleanly mid-feed instead of stacked at top */}
+                      {streamIdx === 3 && (
+                        <ConnectLnProfessionAnimatedVideo
+                          mode="home_compact"
+                          compact={true}
+                          professionTitle={userData.headline}
+                          userName={userData.name}
+                        />
+                      )}
+                      {/* Clean, uncluttered LinkedIn-style Promoted VibeLoop & Bazaar card (1 every 6 posts, never at top) */}
                       {(streamIdx + 1) % 6 === 0 && (
                         <VibeLoopSponsoredCard
                           variant="feed"

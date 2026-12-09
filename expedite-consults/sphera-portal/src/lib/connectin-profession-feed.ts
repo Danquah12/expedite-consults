@@ -12,6 +12,7 @@ import {
   pickVerifiedPhotoShowcaseForCategory,
   toEditorialPhotoPost
 } from './connectln-profession-photos'
+import { resolveGeminiOriginalForMedia } from './connectln-gemini-originals'
 
 interface ProfessionVisualPack {
   actionPhotos: string[]
@@ -923,13 +924,19 @@ export function buildInfiniteProfessionVideoBatch(params: {
     })
   }
 
-  const unseen = allPool.filter(v => !seenYoutubeIds.has(v.youtubeId))
+  // Keep the endless Home rotation balanced like LinkedIn (~67% non-video editorial + ~33% video, prioritizing native ConnectLn Gemini MP4s over YouTube)
+  const effectiveMaxVideos = Math.min(maxVideos, 1)
+  const nativeFirstPool = [
+    ...allPool.filter(v => Boolean(resolveGeminiOriginalForMedia({ youtubeId: v.youtubeId, title: v.title }))),
+    ...allPool.filter(v => !resolveGeminiOriginalForMedia({ youtubeId: v.youtubeId, title: v.title })),
+  ]
+  const unseen = nativeFirstPool.filter(v => !seenYoutubeIds.has(v.youtubeId))
   const chosen =
-    unseen.length >= maxVideos
-      ? unseen.slice(0, maxVideos)
+    unseen.length >= effectiveMaxVideos
+      ? unseen.slice(0, effectiveMaxVideos)
       : [
           ...unseen,
-          ...allPool.filter(v => seenYoutubeIds.has(v.youtubeId)).slice(0, Math.max(0, maxVideos - unseen.length))
+          ...nativeFirstPool.filter(v => seenYoutubeIds.has(v.youtubeId)).slice(0, Math.max(0, effectiveMaxVideos - unseen.length))
         ]
 
   const posts: Post[] = chosen.map((vid, idx) => {
@@ -993,7 +1000,7 @@ export function buildInfiniteProfessionVideoBatch(params: {
     }
   })
 
-  // Also interleave 1 high-resolution verified profession field photo per infinite scroll batch
+  // Interleave 1 verified profession field photo + 1 LinkedIn-style profession field brief per batch (~67% non-video, ~33% video)
   const matchedPhotoShowcase = pickVerifiedPhotoShowcaseForCategory(
     candidate.profId,
     candidate.profTitle,
@@ -1010,10 +1017,60 @@ export function buildInfiniteProfessionVideoBatch(params: {
     `post_infinite_photo_${batchIndex}_${candidate.profId}`
   )
 
+  const primaryBrief = chosen[0]
+  const infiniteInsightPost: Post = {
+    id: `post_infinite_insight_${batchIndex}_${candidate.profId}`,
+    professionId: candidate.profId,
+    professionEnclave: enclave.id,
+    targetProfessions: [candidate.profId],
+    isProfessionTiered: true,
+    author: {
+      id: `inf_insight_author_${candidate.profId}_${batchIndex}`,
+      name: peer2.name,
+      headline: `${cleanShortTitle} · ${peer2.rolePrefix}`,
+      avatar: peer2.avatar,
+      connectionDegree: '2nd',
+      isFollowing: false,
+      followersText: peer2.followersText,
+    },
+    timestamp: `${Math.max(1, (batchIndex * 3 + 2) % 23)}h · ${candidate.folderLabel}`,
+    visibility: 'Public',
+    feedCategory: 'for_you',
+    feedSubCategory: enclave.shortName,
+    contentProvenance: 'original_creator',
+    sourceLabel: `${enclave.shortName} Field Brief`,
+    postType: 'standard',
+    content: `📋 ${cleanShortTitle} Field Standards & Peer Checklist:\n\n${
+      primaryBrief?.summary ||
+      `Sharing field-verified best practices, safety tolerances, and QA workflows from our ${cleanShortTitle} team this week.`
+    }${
+      primaryBrief?.takeaways?.length
+        ? `\n\nKey Takeaways:\n• ${primaryBrief.takeaways.slice(0, 3).join('\n• ')}`
+        : `\n\n• Document pre-work safety and compliance sign-offs.\n• Capture before/after Proof-of-Work metrics for peer review.\n• Share field lessons to help apprentices ramp faster.`
+    }\n\nWhat standard or tool has saved your ${cleanShortTitle} crew the most time this quarter?`,
+    hashtags: baseHashtags.slice(0, 4),
+    stats: {
+      likesCount: 142 + ((batchIndex * 23) % 210),
+      commentsCount: 19 + ((batchIndex * 5) % 34),
+      repostsCount: 16 + ((batchIndex * 7) % 28),
+      reactionsBreakdown: {
+        like: 88 + ((batchIndex * 11) % 90),
+        celebrate: 18,
+        support: 14,
+        love: 12,
+        insightful: 36,
+        funny: 0,
+      },
+    },
+    userReaction: null,
+    isSaved: false,
+    comments: [],
+  }
+
   const blendedPosts =
-    posts.length >= 2
-      ? [posts[0], infinitePhotoPost, ...posts.slice(1)]
-      : [...posts, infinitePhotoPost]
+    posts.length > 0
+      ? [infinitePhotoPost, posts[0], infiniteInsightPost]
+      : [infinitePhotoPost, infiniteInsightPost]
 
   return { posts: blendedPosts, unseenCount: unseen.length }
 }
