@@ -631,6 +631,8 @@ export default function ConnectLnPage() {
   const [feedSort, setFeedSort] = useState<'top' | 'recent'>('top')
   const [homeStudioTab, setHomeStudioTab] = useState<'films' | 'commercials' | 'studio3d'>('films')
   const [homeBriefingsTab, setHomeBriefingsTab] = useState<'jobs' | 'market' | 'pulse'>('jobs')
+  const [homeDiscoverTab, setHomeDiscoverTab] = useState<'stories' | 'wheel'>('stories')
+  const [showDiscoverHub, setShowDiscoverHub] = useState<boolean>(true)
   const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | 'saved' | 'polls' | 'documents'>('all')
   const [activeFeedCategory, setActiveFeedCategory] = useState<'for_you' | 'products' | 'research' | 'following'>('for_you')
   const [activeFeedSubCategory, setActiveFeedSubCategory] = useState<string>('All')
@@ -4683,126 +4685,149 @@ export default function ConnectLnPage() {
               {/* Scroll anchor for Trade Lessons quick jump */}
               <div id="home-skilled-trades-learn-by-doing" className="scroll-mt-20" />
 
-              {/* 4-Card Rounded LinkedIn Professional Stories, Framed Posters & Live Video Strip (Desktop/Tablet) */}
-              {homeDisplayConfig.sections.showStoriesStrip && (
-              <div className="hidden md:block">
-              <LinkedInStoriesStrip
-                currentUser={userData}
-                onShareStoryToFeed={(story, mode) => {
-                  const newPostId = 'post_story_share_' + Date.now()
-                  const newPost: Post = {
-                    id: newPostId,
-                    isUserCreated: true,
-                    professionEnclave: selectedEnclaves[0] || userData?.professionEnclave || 'all',
-                    author: {
-                      id: userData.id,
-                      name: userData.name,
-                      headline: userData.headline,
-                      avatar: userData.avatar,
-                      connectionDegree: 'You',
-                      isFollowing: false
-                    },
-                    timestamp: 'Just now · 🌐',
-                    visibility: 'Public',
-                    postType: 'standard',
-                    feedCategory: 'for_you',
-                    feedSubCategory: 'All',
-                    content: `${story.title} — ${story.subtitle}`,
-                    hashtags: ['#ConnectLn', '#ProfessionalStories', '#Leadership'],
-                    media:
-                      mode === 'video'
-                        ? {
-                            type: 'video',
-                            url: `https://www.youtube.com/watch?v=${story.youtubeId}`,
-                            youtubeId: story.youtubeId,
-                            thumbnailUrl: story.imageUrl,
-                            title: story.title,
-                            description: story.subtitle,
-                            duration: story.duration
-                          }
-                        : {
-                            type: 'image',
-                            url: story.imageUrl,
-                            visualStyle:
-                              story.cardStyle === 'poster_frame'
-                                ? 'poster_frame'
-                                : story.cardStyle === 'news_portrait'
-                                ? 'news_portrait'
-                                : 'editorial_podium',
-                            youtubeId: story.youtubeId,
-                            duration: story.duration,
-                            overlayTitle: story.title,
-                            overlaySubtitle: story.subtitle,
-                            title: story.title,
-                            submitsText: story.submitsText || 'Shared via ConnectLn Stories'
-                          },
-                    stats: {
-                      likesCount: 1,
-                      commentsCount: 0,
-                      repostsCount: 0,
-                      reactionsBreakdown: { like: 1, celebrate: 0, support: 0, love: 0, insightful: 0, funny: 0 }
-                    },
-                    userReaction: null,
-                    isSaved: false,
-                    comments: []
-                  }
-                  const updated = [newPost, ...posts]
-                  setPosts(updated)
-                  saveStoredPosts(updated)
-                  if (typeof window !== 'undefined') {
-                    setTimeout(() => {
-                      const el = document.getElementById(`connectln-post-${newPostId}`)
-                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    }, 120)
-                  }
-                }}
-              />
-              </div>
-              )}
-
-              {/* Unified Single-Instance Educational Masterclass Wheel (Desktop/Tablet; mobile uses Learning/Media tabs) */}
-              {homeDisplayConfig.sections.showMasterclassWheel && (
-              <div className="hidden md:block space-y-2">
-                {!showFeedWheel ? (
-                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200/80 dark:border-amber-900/40 shadow-2xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-base shrink-0">🎡</span>
-                      <div className="min-w-0">
-                        <p className="font-bold text-amber-950 dark:text-amber-200 text-xs truncate">The Wheel — Multi-Profession Masterclasses</p>
-                        <p className="text-[10px] text-amber-800/80 dark:text-amber-400/80 truncate">Masterclasses across {ALL_PROFESSIONS.length} Professions</p>
+              {/* Unified ConnectLn Discover Hub — Merges Stories & Reels + The Wheel into ONE Clean Tabbed Card */}
+              {(homeDisplayConfig.sections.showStoriesStrip || homeDisplayConfig.sections.showMasterclassWheel) && (
+              <div className="hidden md:block rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900 shadow-2xs overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
+                  <div className="min-w-0">
+                    <h3 className="text-[13px] font-bold text-zinc-900 dark:text-zinc-100 leading-tight">
+                      ConnectLn Discover
+                    </h3>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                      {homeDiscoverTab === 'stories'
+                        ? 'Professional stories, keynotes & verified field reels'
+                        : `Multi-profession masterclasses & 3D blueprints across ${ALL_PROFESSIONS.length} professions`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {homeDisplayConfig.sections.showStoriesStrip && homeDisplayConfig.sections.showMasterclassWheel && (
+                      <div className="flex items-center gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHomeDiscoverTab('stories')
+                            setShowDiscoverHub(true)
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                            homeDiscoverTab === 'stories'
+                              ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                              : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                          }`}
+                        >
+                          Stories &amp; Reels
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHomeDiscoverTab('wheel')
+                            setShowDiscoverHub(true)
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                            homeDiscoverTab === 'wheel'
+                              ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                              : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                          }`}
+                        >
+                          The Wheel
+                        </button>
                       </div>
-                    </div>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setShowFeedWheel(true)}
-                      className="shrink-0 ml-2 px-3 py-1 text-[11px] font-bold rounded-full bg-amber-600 hover:bg-amber-700 text-white shadow-2xs transition-colors cursor-pointer"
+                      onClick={() => setShowDiscoverHub((prev) => !prev)}
+                      className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 px-2 py-1 text-[10.5px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer"
                     >
-                      Show &ldquo;The Wheel&rdquo; ▾
+                      {showDiscoverHub ? 'Collapse' : 'Expand'}
                     </button>
                   </div>
-                ) : (
-                  <div className="space-y-1">
-                    <ConnectInVideoWheel
-                      activeEnclaveId={selectedEnclaves[0] || userData?.professionEnclave || 'trades_construction'}
-                      user={userData}
-                      title="The Wheel — Multi-Profession Masterclasses & Briefings"
-                      subtitle="Curated trade apprenticeship standards, software architecture, clinical medicine, and verified field briefings."
-                      onOpenVideoGuide={() => setIsVideoGuideOpen(true)}
-                      onShareVideoToFeed={handleShareWheelVideoToFeed}
-                    />
-                    <div className="flex items-center justify-between px-2 pt-0.5 text-[10px] text-zinc-500">
-                      <span className="flex items-center gap-1">
-                        <span>💡</span>
-                        <span>Tap any plate to watch 5-minute video briefing inline</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowFeedWheel(false)}
-                        className="hover:underline text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 cursor-pointer"
-                      >
-                        Hide The Wheel
-                      </button>
-                    </div>
+                </div>
+
+                {showDiscoverHub && (
+                  <div className="p-3">
+                    {homeDiscoverTab === 'stories' && homeDisplayConfig.sections.showStoriesStrip ? (
+                      <LinkedInStoriesStrip
+                        embedded={true}
+                        currentUser={userData}
+                        onShareStoryToFeed={(story, mode) => {
+                          const newPostId = 'post_story_share_' + Date.now()
+                          const newPost: Post = {
+                            id: newPostId,
+                            isUserCreated: true,
+                            professionEnclave: selectedEnclaves[0] || userData?.professionEnclave || 'all',
+                            author: {
+                              id: userData.id,
+                              name: userData.name,
+                              headline: userData.headline,
+                              avatar: userData.avatar,
+                              connectionDegree: 'You',
+                              isFollowing: false
+                            },
+                            timestamp: 'Just now · 🌐',
+                            visibility: 'Public',
+                            postType: 'standard',
+                            feedCategory: 'for_you',
+                            feedSubCategory: 'All',
+                            content: `${story.title} — ${story.subtitle}`,
+                            hashtags: ['#ConnectLn', '#ProfessionalStories', '#Leadership'],
+                            media:
+                              mode === 'video'
+                                ? {
+                                    type: 'video',
+                                    url: `https://www.youtube.com/watch?v=${story.youtubeId}`,
+                                    youtubeId: story.youtubeId,
+                                    thumbnailUrl: story.imageUrl,
+                                    title: story.title,
+                                    description: story.subtitle,
+                                    duration: story.duration
+                                  }
+                                : {
+                                    type: 'image',
+                                    url: story.imageUrl,
+                                    visualStyle:
+                                      story.cardStyle === 'poster_frame'
+                                        ? 'poster_frame'
+                                        : story.cardStyle === 'news_portrait'
+                                        ? 'news_portrait'
+                                        : 'editorial_podium',
+                                    youtubeId: story.youtubeId,
+                                    duration: story.duration,
+                                    overlayTitle: story.title,
+                                    overlaySubtitle: story.subtitle,
+                                    title: story.title,
+                                    submitsText: story.submitsText || 'Shared via ConnectLn Stories'
+                                  },
+                            stats: {
+                              likesCount: 1,
+                              commentsCount: 0,
+                              repostsCount: 0,
+                              reactionsBreakdown: { like: 1, celebrate: 0, support: 0, love: 0, insightful: 0, funny: 0 }
+                            },
+                            userReaction: null,
+                            isSaved: false,
+                            comments: []
+                          }
+                          const updated = [newPost, ...posts]
+                          setPosts(updated)
+                          saveStoredPosts(updated)
+                          if (typeof window !== 'undefined') {
+                            setTimeout(() => {
+                              const el = document.getElementById(`connectln-post-${newPostId}`)
+                              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                            }, 120)
+                          }
+                        }}
+                      />
+                    ) : homeDisplayConfig.sections.showMasterclassWheel ? (
+                      <ConnectInVideoWheel
+                        embedded={true}
+                        activeEnclaveId={selectedEnclaves[0] || userData?.professionEnclave || 'trades_construction'}
+                        user={userData}
+                        title="The Wheel — Multi-Profession Masterclasses & Briefings"
+                        subtitle="Curated trade apprenticeship standards, software architecture, clinical medicine, and verified field briefings."
+                        onOpenVideoGuide={() => setIsVideoGuideOpen(true)}
+                        onShareVideoToFeed={handleShareWheelVideoToFeed}
+                      />
+                    ) : null}
                   </div>
                 )}
               </div>
@@ -5328,10 +5353,12 @@ export default function ConnectLnPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="p-2 sm:p-2.5">
+                  <div className="p-2.5 sm:p-3">
                     <LiveHarvestedMediaShowcase
                       key={`home-briefings-${homeBriefingsTab}`}
                       destination={homeBriefingsTab}
+                      embedded={true}
+                      featuredStageLayout={true}
                       defaultCollapsedOnMobile={false}
                     />
                   </div>

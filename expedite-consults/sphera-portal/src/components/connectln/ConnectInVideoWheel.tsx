@@ -74,6 +74,7 @@ interface ConnectInVideoWheelProps {
   subtitle?: string
   onOpenVideoGuide?: () => void
   onShareVideoToFeed?: (video: WheelVideoTalk) => void
+  embedded?: boolean
 }
 
 export function ConnectInVideoWheel({
@@ -84,7 +85,8 @@ export function ConnectInVideoWheel({
   title = "The Wheel — Multi-Profession Masterclasses & Briefings",
   subtitle = "Expedite Consults educational talks, trade apprenticeship standards, and verified professional briefings across every profession.",
   onOpenVideoGuide,
-  onShareVideoToFeed
+  onShareVideoToFeed,
+  embedded = false,
 }: ConnectInVideoWheelProps) {
   const [allTalks, setAllTalks] = useState<WheelVideoTalk[]>(EDUCATIONAL_WHEEL_TALKS)
   const userProfilePic = resolveUserProfilePicture(user)
@@ -360,15 +362,16 @@ export function ConnectInVideoWheel({
     if (wheelMediaMix === "ai_film") return aiItems
     if (wheelMediaMix === "model3d") return d3Items
 
-    // Round-robin mix: Real Video -> AI Film -> Interactive 3D -> Real Video -> AI Film -> Interactive 3D ...
+    // ConnectLn-first round-robin mix: ConnectLn Original -> ConnectLn Original -> Interactive 3D -> Real Video (keeps YouTube ~25% max)
     const out: MixedWheelTalk[] = []
     let r = 0
     let a = 0
     let d = 0
     while (r < realItems.length || a < aiItems.length || d < d3Items.length) {
-      if (r < realItems.length) out.push(realItems[r++])
       if (a < aiItems.length) out.push(aiItems[a++])
       if (d < d3Items.length) out.push(d3Items[d++])
+      if (a < aiItems.length) out.push(aiItems[a++])
+      if (r < realItems.length) out.push(realItems[r++])
     }
     return out
   }, [filteredTalks, professionSearchQuery, effectiveEnclaveId, wheelMediaMix])
@@ -674,31 +677,45 @@ export function ConnectInVideoWheel({
     <section
       data-testid="connectln-clean-video-wheel"
       style={{ overflowAnchor: "none", contain: "layout style" }}
-      className={`overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 p-4 shadow-xs relative ${className}`}
+      className={
+        embedded
+          ? `overflow-hidden text-zinc-900 dark:text-zinc-100 relative ${className}`
+          : `overflow-hidden rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 p-4 shadow-xs relative ${className}`
+      }
     >
-      {/* Clean Single-Row Editorial Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-zinc-100 dark:border-zinc-800">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 truncate">
-              {title}
-            </h2>
-            <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-600 dark:text-zinc-300">
-              {allTalks.length} videos · {ALL_PROFESSIONS.length} professions
-            </span>
+      {/* Clean Single-Row Editorial Header & Minimal Toolbar */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 ${
+          embedded ? "pb-2.5" : "pb-3 border-b border-zinc-100 dark:border-zinc-800"
+        }`}
+      >
+        {!embedded ? (
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 truncate">
+                {title}
+              </h2>
+              <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-600 dark:text-zinc-300">
+                {allTalks.length} videos · {ALL_PROFESSIONS.length} professions
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
+              {subtitle}
+            </p>
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
-            {subtitle}
-          </p>
-        </div>
+        ) : (
+          <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-[10.5px] font-semibold text-zinc-600 dark:text-zinc-300">
+            {allTalks.length} briefings · {ALL_PROFESSIONS.length} professions
+          </span>
+        )}
 
-        {/* Clean Minimal Controls */}
+        {/* Streamlined Single-Row Controls */}
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
           <div className="inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 p-0.5 border border-zinc-200 dark:border-zinc-700">
             {([
-              { id: "all", label: "All Mixed" },
-              { id: "real", label: "Real" },
+              { id: "all", label: "All" },
               { id: "ai_film", label: "ConnectLn" },
+              { id: "real", label: "Real" },
               { id: "model3d", label: "3D" },
             ] as const).map((tab) => (
               <button
@@ -724,54 +741,40 @@ export function ConnectInVideoWheel({
             type="button"
             data-testid="wheel-toggle-filters-btn"
             onClick={() => setShowWheelFilters((prev) => !prev)}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer ${
               showWheelFilters
                 ? "border-[#0A66C2] bg-blue-50 text-[#0A66C2] dark:bg-blue-950/40 dark:text-sky-300"
                 : "border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-[#0A66C2]"
             }`}
           >
-            <span>{showWheelFilters ? "Hide Filters" : "Filter & Search"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowAnimatedProfessionStudio(prev => !prev)}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
-              showAnimatedProfessionStudio
-                ? "border-[#0A66C2] bg-[#0A66C2] text-white"
-                : "border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-[#0A66C2]"
-            }`}
-            title="Toggle ConnectLn Deep Subject Briefings"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{showAnimatedProfessionStudio ? "Briefings On" : "Deep Briefings"}</span>
+            <span>{showWheelFilters ? "Hide Filter" : "Filter"}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsSubmitModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-full bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white px-3 py-1.5 text-xs font-semibold text-white dark:text-zinc-900 transition cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-full bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white px-2.5 py-1 text-[11px] font-semibold text-white dark:text-zinc-900 transition cursor-pointer"
             title="Submit a masterclass video for any profession"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3 w-3" />
             <span className="hidden sm:inline">Add Video</span>
           </button>
 
           <button
             type="button"
             onClick={() => scrollWheel('left')}
-            className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center transition cursor-pointer"
+            className="h-7 w-7 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center transition cursor-pointer"
             aria-label="Previous plate"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={() => scrollWheel('right')}
-            className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center transition cursor-pointer"
+            className="h-7 w-7 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center transition cursor-pointer"
             aria-label="Next plate"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

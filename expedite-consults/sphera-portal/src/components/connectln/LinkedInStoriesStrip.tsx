@@ -14,11 +14,15 @@ import {
   Video,
   Image as ImageIcon,
   Sparkles,
-  Check
+  Check,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import { UserProfile } from "@/lib/connectln-data"
 import { resolveUserProfilePicture } from "@/lib/connectin-storage"
 import { getProfessionScopedVideoTalks, resolveProfessionForUser } from "@/lib/connectin-videos"
+import { resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
+import { pickVerifiedPhotoShowcaseForCategory } from "@/lib/connectln-profession-photos"
 import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
 
 export interface LinkedInStoryItem {
@@ -248,6 +252,7 @@ const INITIAL_LINKEDIN_STORIES: LinkedInStoryItem[] = [
 interface LinkedInStoriesStripProps {
   currentUser: UserProfile
   onShareStoryToFeed?: (story: LinkedInStoryItem, mode: 'photo' | 'video') => void
+  embedded?: boolean
 }
 
 function buildProfessionStoriesForUser(user?: UserProfile | null): {
@@ -260,31 +265,51 @@ function buildProfessionStoriesForUser(user?: UserProfile | null): {
     resolvedProf?.title?.split("(")[0]?.split("-")[0]?.trim() ||
     user?.profession?.split("(")[0]?.trim() ||
     "Your Profession"
+  const shortBadge =
+    profLabel.split("&")[0].trim().toUpperCase().slice(0, 14) || "SPOTLIGHT"
   const userAvatar = resolveUserProfilePicture(user as any)
-  const items: LinkedInStoryItem[] = talks.map((talk, idx) => ({
-    id: `story_prof_${resolvedProf?.id || "user"}_${talk.id}`,
-    authorName: talk.speaker || `${profLabel} Guild`,
-    authorHeadline: talk.speakerTitle || `${profLabel} Briefing`,
-    authorAvatar: userAvatar,
-    badgeText: idx === 0 ? `${profLabel.toUpperCase().slice(0, 14)}` : `PRO #${idx + 1}`,
-    cardStyle: idx % 2 === 0 ? "field_action" : "podium",
-    title: talk.title,
-    subtitle: talk.summary || `Verified ${profLabel} Video Briefing`,
-    imageUrl:
-      talk.thumbnailUrl || `https://i.ytimg.com/vi/${talk.youtubeId}/hqdefault.jpg`,
-    youtubeId: talk.youtubeId,
-    duration: talk.duration || "4:30",
-    likes: 420 + idx * 55,
-    comments: 36 + idx * 9,
-    sealText: (talk.serialPlate || "PRO").slice(0, 4),
-    reelCategory: "my_profession",
-  }))
+  const items: LinkedInStoryItem[] = talks.map((talk, idx) => {
+    const gem = resolveGeminiOriginalForMedia({
+      youtubeId: talk.youtubeId,
+      title: talk.title,
+    })
+    const verifiedPhoto = pickVerifiedPhotoShowcaseForCategory(
+      resolvedProf?.id || "architect",
+      profLabel,
+      resolvedProf?.enclaveId || user?.professionEnclave || "trades_construction",
+      idx
+    )
+    // Prefer matched ConnectLn HD Gemini poster or verified profession photo (avoids mismatched YouTube text thumbnails)
+    const matchedImage =
+      gem?.posterUrl ||
+      verifiedPhoto?.imageUrl ||
+      talk.thumbnailUrl ||
+      `https://i.ytimg.com/vi/${talk.youtubeId}/hqdefault.jpg`
+    return {
+      id: `story_prof_${resolvedProf?.id || "user"}_${talk.id}`,
+      authorName: gem?.speaker || talk.speaker || `${profLabel} Guild`,
+      authorHeadline: gem?.speakerHeadline || talk.speakerTitle || `${profLabel} Briefing`,
+      authorAvatar: gem?.speakerAvatar || userAvatar,
+      badgeText: idx === 0 ? shortBadge : `BRIEFING #${idx + 1}`,
+      cardStyle: idx % 2 === 0 ? "field_action" : "podium",
+      title: gem?.title || talk.title,
+      subtitle: talk.summary || `Verified ${profLabel} Video Briefing`,
+      imageUrl: matchedImage,
+      youtubeId: talk.youtubeId,
+      duration: gem?.durationLabel || talk.duration || "4:30",
+      likes: 420 + idx * 55,
+      comments: 36 + idx * 9,
+      sealText: (talk.serialPlate || "PRO").slice(0, 4),
+      reelCategory: "my_profession",
+    }
+  })
   return { profLabel, items }
 }
 
 export function LinkedInStoriesStrip({
   currentUser,
-  onShareStoryToFeed
+  onShareStoryToFeed,
+  embedded = false,
 }: LinkedInStoriesStripProps) {
   const initialProfBundle = buildProfessionStoriesForUser(currentUser)
   const [profLabel, setProfLabel] = useState<string>(initialProfBundle.profLabel)
@@ -373,93 +398,122 @@ export function LinkedInStoriesStrip({
     setViewMode('photo')
   }
 
+  const stepBackward = useCallback(() => {
+    setClockwiseSlot((prevSlot) => (prevSlot + 3) % 4)
+    setStories((prevStories) => {
+      if (prevStories.length <= 1) return prevStories
+      return [...prevStories.slice(1), prevStories[0]]
+    })
+  }, [])
+
   return (
     <div
       onMouseEnter={() => setIsHoverPaused(true)}
       onMouseLeave={() => setIsHoverPaused(false)}
       style={{ overflowAnchor: "none", contain: "layout style" }}
-      className="rounded-xl border border-emerald-500/40 bg-white p-3.5 shadow-2xs dark:border-emerald-500/30 dark:bg-zinc-900 space-y-2.5 overflow-hidden"
+      className={
+        embedded
+          ? "space-y-2.5 overflow-hidden"
+          : "rounded-xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 space-y-2.5 overflow-hidden"
+      }
     >
-      {/* Header Bar — Locked single-row height so language changes or clockwise ticks never shift videos below */}
-      <div className="flex items-center justify-between gap-2 flex-nowrap h-[38px] overflow-hidden">
-        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#0A66C2]/10 text-[#0A66C2] dark:bg-sky-500/20 dark:text-sky-400">
-            <RotateCw
-              className={`h-3.5 w-3.5 ${isRotatingClockwise && !isHoverPaused ? "animate-spin" : ""}`}
-              style={{ animationDuration: "4s" }}
-            />
-          </span>
+      {/* Header Bar (shown standalone; embedded mode uses compact filter + controls row below) */}
+      {!embedded && (
+        <div className="flex items-center justify-between gap-2 flex-nowrap">
           <div className="min-w-0 flex-1 overflow-hidden">
-            <div className="flex items-center gap-2 flex-nowrap overflow-hidden">
-              <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 leading-tight truncate">
-                Professional Stories, Keynotes &amp; Live Action Reels
-              </h3>
-              <span className="hidden md:inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300/70 dark:border-emerald-800 px-2 py-0.2 text-[9px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {isHoverPaused ? "Paused on Hover" : isRotatingClockwise ? "Moving Clockwise ↻" : "Manual Mode"}
-              </span>
-            </div>
-            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
-              Click any card to view full-resolution photo or watch live video briefing
+            <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 leading-tight truncate">
+              Professional Stories &amp; Reels
+            </h3>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+              Click any card to view full photo or watch briefing
             </p>
           </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={stepBackward}
+              aria-label="Previous stories"
+              className="h-7 w-7 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={stepClockwise}
+              aria-label="Next stories"
+              className="h-7 w-7 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3 py-1 text-[11px] font-semibold text-white flex items-center gap-1 shadow-2xs transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Post Story</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Clean Single-Row Category Filter Pills + Compact Controls when Embedded */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {[
+            { id: 'my_profession', label: `${profLabel.split('&')[0].trim()} Reels` },
+            { id: 'all', label: 'All Reels' },
+            { id: 'cyber', label: 'Cyber & Red Team' },
+            { id: 'ignored', label: 'Skilled Trades' },
+            { id: 'veterans', label: 'Veterans' },
+            { id: 'clinical_trades', label: 'Clinical & Legal' },
+          ].map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => {
+                setReelFilter(pill.id as any)
+                setClockwiseSlot(0)
+              }}
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-all cursor-pointer ${
+                reelFilter === pill.id
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs"
+                  : "border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100"
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={stepClockwise}
-            title="Step clockwise now"
-            className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 px-2.5 py-1 text-[10px] font-bold text-zinc-700 dark:text-zinc-200 flex items-center gap-1 cursor-pointer transition-colors"
-          >
-            <RotateCw className="h-3 w-3 text-emerald-600" />
-            <span>Step ↻</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsRotatingClockwise((prev) => !prev)}
-            title={isRotatingClockwise ? "Pause clockwise motion" : "Resume clockwise motion"}
-            className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 p-1.5 text-zinc-700 dark:text-zinc-200 cursor-pointer transition-colors"
-          >
-            {isRotatingClockwise ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3 py-1 text-[11px] font-bold text-white flex items-center gap-1 shadow-2xs transition-colors cursor-pointer shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>+ Post Story / Poster</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Category Filter Pills for Reels */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-        {[
-          { id: 'my_profession', label: `🎯 ${profLabel} Reels` },
-          { id: 'all', label: '🌐 All Live Reels' },
-          { id: 'cyber', label: '🛡️ Cybersecurity & Red Team' },
-          { id: 'ignored', label: '🛠️ Essential & Skilled Trades' },
-          { id: 'veterans', label: '🎖️ Veterans & SkillBridge' },
-          { id: 'clinical_trades', label: '🏥 Clinical, Legal & Trades' },
-        ].map((pill) => (
-          <button
-            key={pill.id}
-            type="button"
-            onClick={() => {
-              setReelFilter(pill.id as any)
-              setClockwiseSlot(0)
-            }}
-            className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition-all cursor-pointer ${
-              reelFilter === pill.id
-                ? "bg-[#0A66C2] text-white shadow-2xs"
-                : "border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100"
-            }`}
-          >
-            {pill.label}
-          </button>
-        ))}
+        {embedded && (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={stepBackward}
+              aria-label="Previous stories"
+              className="h-7 w-7 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={stepClockwise}
+              aria-label="Next stories"
+              className="h-7 w-7 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-2.5 py-1 text-[11px] font-semibold text-white flex items-center gap-1 shadow-2xs transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="h-3 w-3" />
+              <span>Post Story</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 4-Card Rounded LinkedIn Story Strip (Moving Clockwise — Locked Height 0px shift) */}

@@ -311,6 +311,8 @@ interface LiveHarvestedMediaShowcaseProps {
   onShareItemToFeed?: (item: HarvestedMediaItem) => void
   compact?: boolean
   defaultCollapsedOnMobile?: boolean
+  embedded?: boolean
+  featuredStageLayout?: boolean
 }
 
 const HEADER_CONFIG: Record<
@@ -361,6 +363,8 @@ export function LiveHarvestedMediaShowcase({
   onShareItemToFeed,
   compact = false,
   defaultCollapsedOnMobile = false,
+  embedded = false,
+  featuredStageLayout = false,
 }: LiveHarvestedMediaShowcaseProps) {
   const [items, setItems] = useState<HarvestedMediaItem[]>(() =>
     getStoredHarvestedItemsForDestination(destination)
@@ -372,6 +376,7 @@ export function LiveHarvestedMediaShowcase({
     computeHarvesterTelemetry(loadStoredHarvestedItems()).pulledTodayCount
   )
   const [playingId, setPlayingId] = useState<string | null>(null)
+  const [selectedStageId, setSelectedStageId] = useState<string | null>(null)
   const [startedByScroll, setStartedByScroll] = useState<boolean>(true)
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const [isSyncingNow, setIsSyncingNow] = useState<boolean>(false)
@@ -553,9 +558,25 @@ export function LiveHarvestedMediaShowcase({
 
   if (visibleItems.length === 0) return null
 
+  const activeStageItem = featuredStageLayout
+    ? visibleItems.find((i) => i.id === (playingId || selectedStageId)) || visibleItems[0]
+    : null
+  const renderedCards = featuredStageLayout
+    ? activeStageItem
+      ? [activeStageItem]
+      : []
+    : visibleItems
+
   return (
-    <div className="rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 sm:p-4 shadow-xs space-y-3">
-      {/* Clean Editorial Section Header — Zero Cluttered Telemetry Pills */}
+    <div
+      className={
+        embedded
+          ? "space-y-3"
+          : "rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 sm:p-4 shadow-xs space-y-3"
+      }
+    >
+      {/* Clean Editorial Section Header — omitted when embedded inside parent tabbed card */}
+      {!embedded && (
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
@@ -602,15 +623,21 @@ export function LiveHarvestedMediaShowcase({
           </button>
         </div>
       </div>
+      )}
 
-      {/* Clean WSJ-Format Editorial Cards Grid */}
+      {/* Clean WSJ-Format Featured Stage OR Symmetrical 2-Col Grid (Zero Blank Stretch Gaps!) */}
       {isExpanded && (
+        <div className="space-y-2.5">
         <div
-          className={`grid grid-cols-1 ${
-            compact ? "md:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"
-          } gap-3.5`}
+          className={
+            featuredStageLayout
+              ? "grid grid-cols-1 gap-3"
+              : `grid grid-cols-1 items-start ${
+                  compact ? "md:grid-cols-2" : "sm:grid-cols-2"
+                } gap-3.5`
+          }
         >
-          {visibleItems.map((item) => {
+          {renderedCards.map((item) => {
             const isPlaying = playingId === item.id
             const isApplied = appliedIds.includes(item.id)
             const slotPlayerId = `harvest-${destination}-${item.id}`
@@ -1103,6 +1130,100 @@ export function LiveHarvestedMediaShowcase({
               </div>
             )
           })}
+        </div>
+
+        {/* Symmetrical Clickable Selector Strip for Featured Stage Layout (Zero Orphan Cards, Zero Blank Space!) */}
+        {featuredStageLayout && visibleItems.length > 1 && (
+          <div
+            className={`grid gap-2 ${
+              visibleItems.length === 3
+                ? "grid-cols-1 sm:grid-cols-3"
+                : "grid-cols-2 sm:grid-cols-4"
+            }`}
+          >
+            {visibleItems.map((thumbItem) => {
+              const isSelected = activeStageItem?.id === thumbItem.id
+              const isThumbPlaying = playingId === thumbItem.id
+              const thumbHeadline =
+                destination === "jobs" && thumbItem.jobMeta
+                  ? thumbItem.jobMeta.roleTitle
+                  : destination === "market" && thumbItem.marketMeta
+                  ? thumbItem.marketMeta.productName
+                  : thumbItem.title
+              const thumbSub =
+                destination === "jobs" && thumbItem.jobMeta
+                  ? `${thumbItem.jobMeta.company} · ${thumbItem.jobMeta.salary}`
+                  : destination === "market" && thumbItem.marketMeta
+                  ? `${thumbItem.marketMeta.vendor} · ${thumbItem.marketMeta.price}`
+                  : thumbItem.organization || thumbItem.authorName
+              return (
+                <button
+                  key={`thumb-${thumbItem.id}`}
+                  type="button"
+                  onClick={() => {
+                    setSelectedStageId(thumbItem.id)
+                    if (thumbItem.kind === "video") {
+                      const slotId = `harvest-${destination}-${thumbItem.id}`
+                      setStartedByScroll(false)
+                      notifyManualVideoOverride(slotId, cardRefs.current[thumbItem.id])
+                      notifyExclusiveVideoPlay(slotId)
+                      setPlayingId(thumbItem.id)
+                    }
+                    if (onSelectForMediaStage) {
+                      onSelectForMediaStage(thumbItem)
+                    }
+                  }}
+                  className={`group text-left rounded-xl overflow-hidden border transition-all cursor-pointer bg-white dark:bg-zinc-950 ${
+                    isSelected
+                      ? "border-[#0A66C2] ring-2 ring-[#0A66C2]/25 shadow-xs"
+                      : "border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+                  }`}
+                >
+                  <div className="relative aspect-video bg-zinc-900 overflow-hidden">
+                    <img
+                      src={
+                        thumbItem.imageUrl ||
+                        (thumbItem.youtubeId
+                          ? `https://i.ytimg.com/vi/${thumbItem.youtubeId}/hqdefault.jpg`
+                          : "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=600&auto=format&fit=crop&q=80")
+                      }
+                      alt={thumbHeadline}
+                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                    <span
+                      className={`absolute top-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold ${
+                        isThumbPlaying
+                          ? "bg-emerald-600 text-white"
+                          : isSelected
+                          ? "bg-[#0A66C2] text-white"
+                          : "bg-black/65 text-white/90"
+                      }`}
+                    >
+                      {isThumbPlaying ? "Playing" : isSelected ? "Featured" : "Watch"}
+                    </span>
+                    {!isThumbPlaying && (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="h-7 w-7 rounded-full bg-black/60 border border-white/30 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
+                          <Play className="h-3 w-3 fill-current ml-0.5" />
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-2 space-y-0.5">
+                    <p className="text-[11px] font-bold text-zinc-900 dark:text-zinc-100 line-clamp-2 leading-snug">
+                      {thumbHeadline}
+                    </p>
+                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
+                      {thumbSub}
+                    </p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
         </div>
       )}
 
