@@ -4520,11 +4520,11 @@ export default function ConnectLnPage() {
       />
 
       {/* Main Content Area (Shifted beside 68px Desktop Rail on lg+; Mobile Phone Responsive Container) */}
-      <div className="lg:pl-[68px] min-w-0 max-w-full overflow-x-clip">
+      <div className="lg:pl-[68px] w-full min-w-0 max-w-full overflow-x-clip">
       <main
         className={
           activeTab === 'home'
-            ? "mx-auto max-w-[1460px] px-0 sm:px-4 pt-2 sm:pt-5 pb-20 lg:pb-12 min-w-0"
+            ? "mx-auto w-full max-w-[1460px] px-0 sm:px-4 pt-2 sm:pt-5 pb-24 lg:pb-12 min-w-0 overflow-x-clip"
             : activeTab === 'messaging' ||
           activeTab === 'powerapps' ||
           activeTab === 'noctissocial' ||
@@ -4537,8 +4537,8 @@ export default function ConnectLnPage() {
           activeTab === 'boards' ||
           activeTab === 'forms' ||
           activeTab === 'servicedesk'
-            ? "mx-auto max-w-[1480px] px-2 sm:px-4 pt-2 sm:pt-3 pb-20 lg:pb-4 min-w-0"
-            : "mx-auto max-w-[1460px] px-2.5 sm:px-4 pt-2.5 sm:pt-5 pb-20 lg:pb-12 min-w-0"
+            ? "mx-auto w-full max-w-[1480px] px-2 sm:px-4 pt-2 sm:pt-3 pb-24 lg:pb-4 min-w-0 overflow-x-clip"
+            : "mx-auto w-full max-w-[1460px] px-2.5 sm:px-4 pt-2.5 sm:pt-5 pb-24 lg:pb-12 min-w-0 overflow-x-clip"
         }
       >
         {/* VIEW 1: HOME FEED */}

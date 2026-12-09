@@ -328,11 +328,13 @@ export function registerViewportVideoSlot(slot: ViewportVideoSlot): () => void {
   }
 
   requestViewportAutoplayEvaluation()
-  // Also schedule a short post-layout check once images/cards settle
+  // Also schedule post-layout & post-hydration checks so initial in-view video starts automatically without scrolling or clicking
   const settleTimer = window.setTimeout(requestViewportAutoplayEvaluation, 180)
+  const settleTimer2 = window.setTimeout(requestViewportAutoplayEvaluation, 650)
 
   return () => {
     window.clearTimeout(settleTimer)
+    window.clearTimeout(settleTimer2)
     const existing = registeredSlots.get(slot.id)
     if (existing === slot) {
       registeredSlots.delete(slot.id)

@@ -60,7 +60,7 @@ export function ConnectLn360LeftRail({
   return (
     <aside
       aria-label="ConnectLn 360 App Rail"
-      className="hidden lg:flex fixed left-0 top-[52px] bottom-0 z-40 w-[68px] flex-col justify-between border-r border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2]/95 dark:bg-zinc-950/95 backdrop-blur-md py-2 select-none"
+      className="hidden lg:flex fixed left-0 top-[52px] bottom-0 z-[135] w-[68px] flex-col justify-between border-r border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2]/95 dark:bg-zinc-950/95 backdrop-blur-md py-2 select-none"
     >
       <nav className="flex flex-col items-center gap-0.5 overflow-y-auto no-scrollbar px-1">
         {RAIL_ITEMS.map((item) => {

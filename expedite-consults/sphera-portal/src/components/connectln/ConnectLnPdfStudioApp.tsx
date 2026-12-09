@@ -2653,11 +2653,11 @@ export function ConnectLnPdfStudioApp({
         </div>
       </div>
 
-      {/* 3. MAIN 3-COLUMN WORKSPACE: Left Contextual Tool Drawer | Center PDF Canvas + Floating Tool Rail | Right Noctis Assistance (Noctis Assistance + Summary + Simplified Response) */}
-      <div className="flex-1 flex min-h-0 bg-[#E8E9EC] relative">
+      {/* 3. MAIN 3-COLUMN WORKSPACE: Left Contextual Tool Drawer | Center PDF Canvas + Floating Tool Rail | Right Noctis Assistance (Stacks cleanly on Mobile/Tablet) */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 bg-[#E8E9EC] relative">
         {/* LEFT CONTEXTUAL TOOL DRAWER */}
         {showLeftPanel && (
-          <aside className="w-64 shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between overflow-y-auto p-3.5 select-none">
+          <aside className="w-full lg:w-64 shrink-0 max-h-[260px] lg:max-h-none bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between overflow-y-auto p-3.5 select-none">
             {activeMainTab === "all_tools" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -4399,7 +4399,7 @@ export function ConnectLnPdfStudioApp({
         {showAiPanel && (
           <aside
             data-testid="pdf-ai-assistant-dock"
-            className="w-80 sm:w-96 shrink-0 bg-white border-l border-slate-200 flex flex-col justify-between overflow-hidden"
+            className="w-full lg:w-80 xl:w-96 shrink-0 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col justify-between overflow-hidden"
           >
             {/* Top Noctis Assistance Header */}
             <div className="p-3 border-b border-slate-200 space-y-2.5">

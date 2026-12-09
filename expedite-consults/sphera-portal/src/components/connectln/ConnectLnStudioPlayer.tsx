@@ -1479,12 +1479,8 @@ export function ConnectLnStudioPlayer({
     if (effectiveProvider === "vimeo") {
       try {
         const u = new URL(raw)
-        const muteFlag =
-          initialMuted || shouldMuteForTranslation() || isMobileAutoplayRestricted()
-            ? "1"
-            : hasSessionAudioActivation()
-              ? "0"
-              : "1"
+        // Cross-origin iframes must start muted=1 for guaranteed autoplay without click-to-play blocks
+        const muteFlag = "1"
         if (!u.hostname.includes("player.vimeo.com")) {
           const m = u.pathname.match(/\/(\d{6,12})/)
           if (m?.[1]) {
@@ -1502,16 +1498,22 @@ export function ConnectLnStudioPlayer({
     if (effectiveProvider === "peertube" || raw.includes("/videos/embed/")) {
       try {
         const u = new URL(raw)
-        const muteFlag =
-          initialMuted || shouldMuteForTranslation() || isMobileAutoplayRestricted()
-            ? "1"
-            : hasSessionAudioActivation()
-              ? "0"
-              : "1"
+        // PeerTube cross-origin embeds require muted=1 + autoplay=1 to auto-start in view without requiring click
         u.searchParams.set("autoplay", effectiveAutoPlay ? "1" : "0")
-        u.searchParams.set("muted", muteFlag)
+        u.searchParams.set("muted", "1")
         u.searchParams.set("warningTitle", "0")
         u.searchParams.set("peertubeLink", "0")
+        return u.toString()
+      } catch {
+        return raw
+      }
+    }
+    if (effectiveProvider === "archive_org" || raw.includes("archive.org/embed/")) {
+      try {
+        const u = new URL(raw)
+        if (effectiveAutoPlay) {
+          u.searchParams.set("autoplay", "1")
+        }
         return u.toString()
       } catch {
         return raw
@@ -2127,19 +2129,36 @@ export function ConnectLnStudioPlayer({
                     })
                   }
                 } else if (!initialMuted) {
-                  sendYtCommand("unMute")
-                  sendYtCommand("setVolume", [100])
+                  // Always kick off muted playVideo FIRST so browsers never block cross-origin autoplay,
+                  // then unmute cleanly if the session has audio activation!
+                  sendYtCommand("mute")
                   if (effectiveAutoPlay && !effectiveStopped) {
                     sendYtCommand("playVideo")
                   }
-                  setIsMutedState(false)
-                  setTimeout(() => {
-                    if (!shouldMuteForTranslation() && !initialMuted) {
-                      sendYtCommand("unMute")
-                      sendYtCommand("setVolume", [100])
-                      setIsMutedState(false)
-                    }
-                  }, 350)
+                  if (hasSessionAudioActivation()) {
+                    setTimeout(() => {
+                      if (!effectiveStopped && !shouldMuteForTranslation() && !initialMuted) {
+                        sendYtCommand("unMute")
+                        sendYtCommand("setVolume", [100])
+                        setIsMutedState(false)
+                        if (ytActualStateRef.current !== 1 && effectiveAutoPlay) {
+                          sendYtCommand("mute")
+                          sendYtCommand("playVideo")
+                          setIsMutedState(true)
+                        }
+                      }
+                    }, 350)
+                  } else {
+                    setIsMutedState(true)
+                    ;[300, 900].forEach((delay) => {
+                      setTimeout(() => {
+                        if (!effectiveStopped && effectiveAutoPlay && ytActualStateRef.current !== 1) {
+                          sendYtCommand("mute")
+                          sendYtCommand("playVideo")
+                        }
+                      }, delay)
+                    })
+                  }
                 }
               }}
               className={`relative z-10 h-full w-full border-0 pointer-events-none select-none transition-opacity duration-300 ${

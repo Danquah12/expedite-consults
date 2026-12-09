@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import {
   Search,
@@ -155,11 +156,17 @@ export function ConnectLnNavbar({
   const [connectedIds, setConnectedIds] = useState<Set<string>>(new Set())
   const { t } = useLanguage()
 
+  const [isPortalReady, setIsPortalReady] = useState(false)
+  useEffect(() => {
+    setIsPortalReady(true)
+  }, [])
+
   const desktopMoreBtnRef = useRef<HTMLDivElement>(null)
   const mobileMoreMenuRef = useRef<HTMLDivElement>(null)
   const moreDropdownRef = useRef<HTMLDivElement>(null)
   const meMenuRef = useRef<HTMLDivElement>(null)
   const appLauncherRef = useRef<HTMLDivElement>(null)
+  const appLauncherPanelRef = useRef<HTMLDivElement>(null)
 
   // Document-level click-outside and Escape key listener to close menus reliably
   useEffect(() => {
@@ -176,7 +183,12 @@ export function ConnectLnNavbar({
       if (isMeOpen && meMenuRef.current && !meMenuRef.current.contains(target)) {
         setIsMeOpen(false)
       }
-      if (isAppLauncherOpen && appLauncherRef.current && !appLauncherRef.current.contains(target)) {
+      if (
+        isAppLauncherOpen &&
+        appLauncherRef.current &&
+        !appLauncherRef.current.contains(target) &&
+        !appLauncherPanelRef.current?.contains(target)
+      ) {
         setIsAppLauncherOpen(false)
       }
     }
@@ -613,7 +625,7 @@ export function ConnectLnNavbar({
   return (
     <>
     <header
-      className="fixed top-0 left-0 right-0 z-50 w-full max-w-full border-b border-[#E7E2DA] bg-white/95 dark:border-zinc-800 dark:bg-zinc-950/95 backdrop-blur-md shadow-xs"
+      className="fixed top-0 left-0 right-0 z-[140] w-full max-w-full border-b border-[#E7E2DA] bg-white/95 dark:border-zinc-800 dark:bg-zinc-950/95 backdrop-blur-md shadow-xs"
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       {/* Mobile Expandable Search Bar Overlay (when search icon tapped on mobile) */}
@@ -690,8 +702,17 @@ export function ConnectLnNavbar({
               <Grid3X3 strokeWidth={1.9} className="h-5 w-5" />
             </button>
 
-            {isAppLauncherOpen && (
-              <div className="absolute left-0 top-11 z-[60] w-[356px] max-h-[calc(100vh-76px)] overflow-y-auto rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-[0_24px_60px_rgba(11,31,58,0.16)] animate-in fade-in zoom-in-95 space-y-3">
+            {isAppLauncherOpen && isPortalReady && createPortal(
+              <>
+                <div
+                  className="fixed inset-0 z-[9989] bg-black/15 backdrop-blur-[1px]"
+                  onClick={() => setIsAppLauncherOpen(false)}
+                />
+                <div
+                  ref={appLauncherPanelRef}
+                  data-testid="connectln-app-launcher-popover"
+                  className="fixed left-2 sm:left-4 top-[calc(var(--safe-top,0px)+58px)] z-[9990] w-[min(356px,calc(100vw-16px))] max-h-[calc(100dvh-76px)] overflow-y-auto rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-[0_24px_60px_rgba(11,31,58,0.22)] animate-in fade-in zoom-in-95 space-y-3"
+                >
                 <div className="flex items-center justify-between border-b border-[#EFECE6] dark:border-zinc-800 pb-2.5">
                   <span className="text-xs font-extrabold tracking-tight text-[#0B1F3A] dark:text-zinc-100">
                     ConnectLn 360 Apps
@@ -996,7 +1017,9 @@ export function ConnectLnNavbar({
                   </span>
                   <ChevronRight className="h-3.5 w-3.5 text-zinc-400" />
                 </Link>
-              </div>
+                </div>
+              </>,
+              document.body
             )}
           </div>
 
@@ -2113,17 +2136,17 @@ export function ConnectLnNavbar({
       </nav>
 
 
-      {/* ── Global "ConnectLn 360 — Sovereign Business Suite" Clean Two-Column Popover ── */}
-      {isMoreOpen && (
+      {/* ── Global "ConnectLn 360 — Sovereign Business Suite" Clean Two-Column Popover (Portaled above all open apps) ── */}
+      {isMoreOpen && isPortalReady && createPortal(
         <>
           <div
-            className="fixed inset-0 z-50 bg-[#0B1F3A]/20 backdrop-blur-[1px] transition-opacity"
+            className="fixed inset-0 z-[9989] bg-[#0B1F3A]/25 backdrop-blur-[1px] transition-opacity"
             onClick={() => setIsMoreOpen(false)}
           />
           <div
             ref={moreDropdownRef}
             data-testid="connectln-for-business-popover"
-            className="fixed z-[60] inset-x-2 sm:inset-x-auto sm:right-4 lg:right-8 top-[calc(var(--safe-top,0px)+3.65rem)] max-h-[86vh] sm:w-[660px] max-w-[680px] rounded-2xl border border-[#E5DFD5] bg-white shadow-[0_24px_64px_rgba(11,31,58,0.18)] dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in zoom-in-95 flex flex-col overflow-hidden"
+            className="fixed z-[9990] inset-x-2 sm:inset-x-auto sm:right-4 lg:right-8 top-[calc(var(--safe-top,0px)+3.65rem)] max-h-[84dvh] sm:w-[660px] max-w-[calc(100vw-16px)] rounded-2xl border border-[#E5DFD5] bg-white shadow-[0_24px_64px_rgba(11,31,58,0.22)] dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in zoom-in-95 flex flex-col overflow-hidden"
           >
             {/* Subtle Sovereign Navy & Gold Top Kicker Bar */}
             <div className="flex items-center justify-between border-b border-[#EFECE6] dark:border-zinc-800 bg-[#FAF7F2] dark:bg-zinc-950 px-6 py-2.5 shrink-0">
@@ -2486,18 +2509,19 @@ export function ConnectLnNavbar({
               </div>
             </div>
           </div>
-        </>
+        </>,
+        document.body
       )}
 
-      {/* ── Mobile All-in-One Slide-Over Navigation Drawer (lg:hidden) ── */}
-      {isMobileDrawerOpen && (
+      {/* ── Mobile All-in-One Slide-Over Navigation Drawer (lg:hidden, Portaled above all open apps & iOS backdrop-blur) ── */}
+      {isMobileDrawerOpen && isPortalReady && createPortal(
         <>
           <div
-            className="lg:hidden fixed inset-0 z-[65] bg-black/50 backdrop-blur-xs transition-opacity"
+            className="lg:hidden fixed inset-0 z-[9989] bg-black/55 backdrop-blur-xs transition-opacity"
             onClick={() => setIsMobileDrawerOpen(false)}
           />
           <div
-            className="lg:hidden fixed z-[70] inset-y-0 left-0 w-[min(380px,88vw)] bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-left duration-200"
+            className="lg:hidden fixed z-[9990] inset-y-0 left-0 h-[100dvh] w-[min(380px,88vw)] bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-left duration-200"
           >
             {/* Drawer Header: User Profile Summary */}
             <div
@@ -3372,7 +3396,8 @@ export function ConnectLnNavbar({
               </div>
             </div>
           </div>
-        </>
+        </>,
+        document.body
       )}
     </header>
 
@@ -3380,7 +3405,7 @@ export function ConnectLnNavbar({
     <nav
       ref={mobileMoreMenuRef}
       aria-label="Mobile primary navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-200/90 dark:border-zinc-800 bg-white/98 dark:bg-zinc-950/98 backdrop-blur-md shadow-[0_-2px_12px_rgba(0,0,0,0.05)]"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-[140] border-t border-zinc-200/90 dark:border-zinc-800 bg-white/98 dark:bg-zinc-950/98 backdrop-blur-md shadow-[0_-2px_12px_rgba(0,0,0,0.05)]"
       style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 4px)" }}
     >
       <div className="mx-auto grid grid-cols-5 max-w-2xl px-1">

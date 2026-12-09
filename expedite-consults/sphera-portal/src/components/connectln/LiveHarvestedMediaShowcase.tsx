@@ -527,18 +527,35 @@ export function LiveHarvestedMediaShowcase({
     return () => window.removeEventListener(CONNECTLN_VIDEO_PLAY_EVENT, handleExclusivePlay)
   }, [destination])
 
+  const playingIdRef = useRef<string | null>(playingId)
+  playingIdRef.current = playingId
+
+  const activeStageItem = featuredStageLayout
+    ? visibleItems.find((i) => i.id === (playingId || selectedStageId)) || visibleItems[0]
+    : null
+  const renderedCards = featuredStageLayout
+    ? activeStageItem
+      ? [activeStageItem]
+      : []
+    : visibleItems
+  const renderedVideoKey = renderedCards
+    .filter((i) => i.kind === "video" && (i.videoUrl || i.youtubeId))
+    .map((i) => i.id)
+    .join("|")
+
   // Auto-play AND unmute videos across ALL tabs (Home, Jobs, Market, Media, Pulse) when scrolled into view!
   useEffect(() => {
     if (!isExpanded) return
     const cleanups: Array<() => void> = []
 
-    visibleItems.forEach((item) => {
+    renderedCards.forEach((item) => {
       if (item.kind !== "video" || (!item.videoUrl && !item.youtubeId)) return
       const slotPlayerId = `harvest-${destination}-${item.id}`
       cleanups.push(
         registerViewportVideoSlot({
           id: slotPlayerId,
           getElement: () => cardRefs.current[item.id] || null,
+          isActive: () => playingIdRef.current === item.id,
           startAutoplay: () => {
             setStartedByScroll(true)
             setPlayingId(item.id)
@@ -554,18 +571,9 @@ export function LiveHarvestedMediaShowcase({
     return () => {
       cleanups.forEach((fn) => fn())
     }
-  }, [destination, isExpanded, visibleVideoKey])
+  }, [destination, isExpanded, renderedVideoKey])
 
   if (visibleItems.length === 0) return null
-
-  const activeStageItem = featuredStageLayout
-    ? visibleItems.find((i) => i.id === (playingId || selectedStageId)) || visibleItems[0]
-    : null
-  const renderedCards = featuredStageLayout
-    ? activeStageItem
-      ? [activeStageItem]
-      : []
-    : visibleItems
 
   return (
     <div

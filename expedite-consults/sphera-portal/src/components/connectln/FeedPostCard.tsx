@@ -1250,26 +1250,46 @@ export function FeedPostCard({
               </div>
             </div>
           ) : post.media.visualStyle === 'editorial_podium' ? (
-            /* 2. WALL STREET JOURNAL PODIUM KEYNOTE FORMAT (Matches Screenshot 2: "ELECTION 2026 / Podium Serif") */
-            <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[560px] overflow-hidden bg-zinc-950">
-              <img
-                src={post.media.url}
-                alt={post.media.title || "Keynote speaker"}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-transparent" />
-
-              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4">
-                <div className="space-y-1.5 max-w-[88%]">
-                  <span className="inline-block text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-sky-300">
-                    {post.media.overlaySubtitle || "KEYNOTE BRIEFING 2026"}
-                  </span>
-                  <h3 className="font-serif text-xl sm:text-3xl font-bold text-white leading-tight drop-shadow-sm">
+            /* 2. FORBES / LINKEDIN SIGNATURE EDITORIAL PHOTO CARD (Full-bleed portrait + bold white serif headline + solid black category/brand footer) */
+            <div data-testid="feed-forbes-editorial-card" className="w-full overflow-hidden bg-black">
+              <div className="relative w-full aspect-[4/4.2] sm:aspect-[16/11] max-h-[560px] overflow-hidden bg-zinc-950">
+                <img
+                  src={post.media.url}
+                  alt={post.media.overlayTitle || post.media.title || "Editorial briefing"}
+                  onError={(e) => {
+                    const img = e.currentTarget
+                    if (!img.dataset.fallbackApplied) {
+                      img.dataset.fallbackApplied = "1"
+                      img.src = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&auto=format&fit=crop&q=85"
+                    }
+                  }}
+                  className="w-full h-full object-cover object-center block"
+                />
+                <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-black via-black/70 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-3.5 pt-10">
+                  <h3
+                    style={{
+                      fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                      color: "#FFFFFF",
+                    }}
+                    className="text-[22px] sm:text-[28px] font-bold leading-[1.15] tracking-[-0.01em] line-clamp-3 drop-shadow-sm"
+                  >
                     {post.media.overlayTitle || post.media.title}
                   </h3>
                 </div>
-                <span className="font-serif text-lg sm:text-2xl font-black tracking-tighter text-white/90 shrink-0">
-                  {post.media.mastheadText || "CLN"}
+              </div>
+              <div className="bg-black px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 border-t border-white/10">
+                <span className="text-[12px] sm:text-[13px] font-medium text-zinc-300 truncate">
+                  {post.feedSubCategory || post.media.overlaySubtitle || "Editorial"}
+                </span>
+                <span
+                  style={{
+                    fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                    color: "#FFFFFF",
+                  }}
+                  className="text-[16px] sm:text-[19px] font-bold tracking-tight shrink-0 leading-none"
+                >
+                  {post.media.brandName || "ConnectLn"}
                 </span>
               </div>
             </div>
@@ -1571,53 +1591,99 @@ export function FeedPostCard({
                   </div>
                 </div>
               </div>
-            ) : (
-            <div className="relative w-full overflow-hidden bg-zinc-900">
-              <img
-                src={post.media.url}
-                alt={post.media.title || "Profession field photography"}
-                data-testid="feed-profession-photo-img"
-                loading={String(post.media.url || "").startsWith("data:") ? "eager" : "lazy"}
-                decoding="async"
-                onError={(e) => {
-                  const img = e.currentTarget
-                  if (!img.dataset.fallbackApplied) {
-                    img.dataset.fallbackApplied = "1"
-                    img.src = "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85"
-                  }
-                }}
-                className={
-                  post.media.aspectRatio === "4/5"
-                    ? "w-full aspect-[4/5] max-h-[600px] object-cover object-center block"
-                    : "w-full aspect-[16/10] sm:aspect-[16/9] max-h-[520px] object-cover object-center block"
-                }
-              />
+            ) : (() => {
+              const isKeepsakePhoto = Boolean(
+                post.hashtags?.some((h) => /keepsake/i.test(String(h))) ||
+                  post.media?.url?.includes("connectln-cards") ||
+                  post.media?.url?.includes("/cards/") ||
+                  post.author?.headline?.toLowerCase().includes("keepsake") ||
+                  post.content?.includes("#ConnectLnKeepsake")
+              )
+              const headlineText = post.media?.overlayTitle || post.media?.title
+              const showForbesEditorial = !isKeepsakePhoto && Boolean(headlineText)
+              const categoryLabel =
+                post.feedSubCategory ||
+                post.media?.overlaySubtitle ||
+                (post.hashtags?.[0] ? post.hashtags[0].replace(/^#/, "") : "ConnectLn")
 
-              {post.media.overlayTitle && (
-                <div className="absolute left-0 bottom-5 max-w-[88%] sm:max-w-[78%] bg-gradient-to-r from-[#8B2E16]/95 via-[#9E381E]/90 to-[#8B2E16]/80 backdrop-blur-xs px-4 py-3 text-white shadow-lg border-r-4 border-amber-400">
-                  <p className="text-sm sm:text-lg font-extrabold leading-tight drop-shadow-xs">
-                    {post.media.overlayTitle}
-                  </p>
-                  {post.media.overlaySubtitle && (
-                    <p className="mt-0.5 text-[11px] sm:text-xs font-medium text-amber-100">
-                      {post.media.overlaySubtitle}
-                    </p>
-                  )}
+              if (showForbesEditorial) {
+                return (
+                  <div data-testid="feed-forbes-editorial-card" className="w-full overflow-hidden bg-black">
+                    <div className="relative w-full aspect-[4/4.2] sm:aspect-[16/11] max-h-[560px] overflow-hidden bg-zinc-950">
+                      <img
+                        src={post.media.url}
+                        alt={headlineText || "Editorial photography"}
+                        data-testid="feed-profession-photo-img"
+                        loading={String(post.media.url || "").startsWith("data:") ? "eager" : "lazy"}
+                        decoding="async"
+                        onError={(e) => {
+                          const img = e.currentTarget
+                          if (!img.dataset.fallbackApplied) {
+                            img.dataset.fallbackApplied = "1"
+                            img.src = "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85"
+                          }
+                        }}
+                        className="w-full h-full object-cover object-center block"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-black via-black/70 to-transparent pointer-events-none" />
+                      <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-3.5 pt-10">
+                        <h3
+                          style={{
+                            fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                            color: "#FFFFFF",
+                          }}
+                          className="text-[22px] sm:text-[28px] font-bold leading-[1.15] tracking-[-0.01em] line-clamp-3 drop-shadow-sm"
+                        >
+                          {headlineText}
+                        </h3>
+                      </div>
+                    </div>
+                    <div className="bg-black px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 border-t border-white/10">
+                      <span className="text-[12px] sm:text-[13px] font-medium text-zinc-300 truncate">
+                        {categoryLabel}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                          color: "#FFFFFF",
+                        }}
+                        className="text-[16px] sm:text-[19px] font-bold tracking-tight shrink-0 leading-none"
+                      >
+                        {post.media.brandName || "ConnectLn"}
+                      </span>
+                    </div>
+                  </div>
+                )
+              }
+
+              return (
+                <div className="relative w-full overflow-hidden bg-zinc-900">
+                  <img
+                    src={post.media.url}
+                    alt={post.media.title || "Profession field photography"}
+                    data-testid="feed-profession-photo-img"
+                    loading={String(post.media.url || "").startsWith("data:") ? "eager" : "lazy"}
+                    decoding="async"
+                    onError={(e) => {
+                      const img = e.currentTarget
+                      if (!img.dataset.fallbackApplied) {
+                        img.dataset.fallbackApplied = "1"
+                        img.src = "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85"
+                      }
+                    }}
+                    className={
+                      post.media.aspectRatio === "4/5"
+                        ? "w-full aspect-[4/5] max-h-[600px] object-cover object-center block"
+                        : "w-full aspect-[16/10] sm:aspect-[16/9] max-h-[520px] object-cover object-center block"
+                    }
+                  />
                 </div>
-              )}
-            </div>
-            )
+              )
+            })()
           )}
 
-          {/* LinkedIn-Style Guide / Article Caption + Full-Width Download Button (Matches Fisher Investments Screenshot) */}
-          {(post.media.title || post.media.downloadGuide) &&
-            !(
-              post.hashtags?.some((h) => /keepsake/i.test(String(h))) ||
-              post.media.url?.includes("connectln-cards") ||
-              post.media.url?.includes("/cards/") ||
-              post.author?.headline?.toLowerCase().includes("keepsake") ||
-              post.content?.includes("#ConnectLnKeepsake")
-            ) && (
+          {/* Download Guide CTA Footer (shown only when a downloadable guide is attached, keeping Forbes editorial cards clean) */}
+          {post.media.downloadGuide && (
             <div className="bg-white dark:bg-zinc-900">
               <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800">
                 <h4 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 leading-snug">

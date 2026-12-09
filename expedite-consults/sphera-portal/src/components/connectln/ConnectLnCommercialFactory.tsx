@@ -1070,7 +1070,7 @@ export function ConnectLnCommercialFactory({
                     project.aspectRatio === "9:16"
                       ? "h-[380px] w-auto"
                       : project.aspectRatio === "1:1"
-                      ? "h-[340px] w-[340px]"
+                      ? "aspect-square w-full max-w-[340px]"
                       : "w-full h-auto aspect-video"
                   }`}
                 />
