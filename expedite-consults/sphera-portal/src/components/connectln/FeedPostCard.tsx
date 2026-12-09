@@ -1251,8 +1251,8 @@ export function FeedPostCard({
             </div>
           ) : post.media.visualStyle === 'editorial_podium' ? (
             /* 2. FORBES / LINKEDIN SIGNATURE EDITORIAL PHOTO CARD (Full-bleed portrait + bold white serif headline + solid black category/brand footer) */
-            <div data-testid="feed-forbes-editorial-card" className="w-full overflow-hidden bg-black">
-              <div className="relative w-full aspect-[4/4.2] sm:aspect-[16/11] max-h-[560px] overflow-hidden bg-zinc-950">
+            <div data-testid="feed-forbes-editorial-card" className="group/editorial w-full overflow-hidden bg-[#090B10]">
+              <div className="relative w-full aspect-[4/4.1] sm:aspect-[16/10.5] max-h-[560px] overflow-hidden bg-zinc-950">
                 <img
                   src={post.media.url}
                   alt={post.media.overlayTitle || post.media.title || "Editorial briefing"}
@@ -1263,33 +1263,41 @@ export function FeedPostCard({
                       img.src = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&auto=format&fit=crop&q=85"
                     }
                   }}
-                  className="w-full h-full object-cover object-center block"
+                  className="w-full h-full object-cover object-center block transition-transform duration-700 ease-out group-hover/editorial:scale-[1.02]"
                 />
-                <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-black via-black/70 to-transparent pointer-events-none" />
-                <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-3.5 pt-10">
+                <div className="absolute inset-x-0 bottom-0 h-[56%] bg-gradient-to-t from-[#090B10] via-black/55 via-45% to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-0 px-4 sm:px-6 pb-4 pt-12 space-y-2">
+                  <div className="h-[2.5px] w-10 rounded-full bg-amber-400/95 shadow-xs" />
                   <h3
                     style={{
                       fontFamily: "Georgia, 'Times New Roman', Times, serif",
                       color: "#FFFFFF",
                     }}
-                    className="text-[22px] sm:text-[28px] font-bold leading-[1.15] tracking-[-0.01em] line-clamp-3 drop-shadow-sm"
+                    className="text-[22px] sm:text-[29px] font-bold leading-[1.14] tracking-[-0.015em] line-clamp-3 drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
                   >
                     {post.media.overlayTitle || post.media.title}
                   </h3>
                 </div>
               </div>
-              <div className="bg-black px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 border-t border-white/10">
-                <span className="text-[12px] sm:text-[13px] font-medium text-zinc-300 truncate">
+              <div className="bg-[#090B10] px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 border-t border-white/10">
+                <span className="text-[12px] sm:text-[13px] font-medium text-zinc-300 tracking-wide truncate">
                   {post.feedSubCategory || post.media.overlaySubtitle || "Editorial"}
                 </span>
-                <span
-                  style={{
-                    fontFamily: "Georgia, 'Times New Roman', Times, serif",
-                    color: "#FFFFFF",
-                  }}
-                  className="text-[16px] sm:text-[19px] font-bold tracking-tight shrink-0 leading-none"
-                >
-                  {post.media.brandName || "ConnectLn"}
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <img
+                    src="/brand/connectln-icon-256.png"
+                    alt="ConnectLn"
+                    className="h-4.5 w-4.5 rounded-xs object-cover shrink-0"
+                  />
+                  <span
+                    style={{
+                      fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                      color: "#FFFFFF",
+                    }}
+                    className="text-[16px] sm:text-[19px] font-bold tracking-tight leading-none"
+                  >
+                    {post.media.brandName || "ConnectLn"}
+                  </span>
                 </span>
               </div>
             </div>
@@ -1608,8 +1616,8 @@ export function FeedPostCard({
 
               if (showForbesEditorial) {
                 return (
-                  <div data-testid="feed-forbes-editorial-card" className="w-full overflow-hidden bg-black">
-                    <div className="relative w-full aspect-[4/4.2] sm:aspect-[16/11] max-h-[560px] overflow-hidden bg-zinc-950">
+                  <div data-testid="feed-forbes-editorial-card" className="group/editorial w-full overflow-hidden bg-[#090B10]">
+                    <div className="relative w-full aspect-[4/4.1] sm:aspect-[16/10.5] max-h-[560px] overflow-hidden bg-zinc-950">
                       <img
                         src={post.media.url}
                         alt={headlineText || "Editorial photography"}
@@ -1623,33 +1631,41 @@ export function FeedPostCard({
                             img.src = "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85"
                           }
                         }}
-                        className="w-full h-full object-cover object-center block"
+                        className="w-full h-full object-cover object-center block transition-transform duration-700 ease-out group-hover/editorial:scale-[1.02]"
                       />
-                      <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-black via-black/70 to-transparent pointer-events-none" />
-                      <div className="absolute inset-x-0 bottom-0 px-4 sm:px-5 pb-3.5 pt-10">
+                      <div className="absolute inset-x-0 bottom-0 h-[56%] bg-gradient-to-t from-[#090B10] via-black/55 via-45% to-transparent pointer-events-none" />
+                      <div className="absolute inset-x-0 bottom-0 px-4 sm:px-6 pb-4 pt-12 space-y-2">
+                        <div className="h-[2.5px] w-10 rounded-full bg-amber-400/95 shadow-xs" />
                         <h3
                           style={{
                             fontFamily: "Georgia, 'Times New Roman', Times, serif",
                             color: "#FFFFFF",
                           }}
-                          className="text-[22px] sm:text-[28px] font-bold leading-[1.15] tracking-[-0.01em] line-clamp-3 drop-shadow-sm"
+                          className="text-[22px] sm:text-[29px] font-bold leading-[1.14] tracking-[-0.015em] line-clamp-3 drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
                         >
                           {headlineText}
                         </h3>
                       </div>
                     </div>
-                    <div className="bg-black px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 border-t border-white/10">
-                      <span className="text-[12px] sm:text-[13px] font-medium text-zinc-300 truncate">
+                    <div className="bg-[#090B10] px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 border-t border-white/10">
+                      <span className="text-[12px] sm:text-[13px] font-medium text-zinc-300 tracking-wide truncate">
                         {categoryLabel}
                       </span>
-                      <span
-                        style={{
-                          fontFamily: "Georgia, 'Times New Roman', Times, serif",
-                          color: "#FFFFFF",
-                        }}
-                        className="text-[16px] sm:text-[19px] font-bold tracking-tight shrink-0 leading-none"
-                      >
-                        {post.media.brandName || "ConnectLn"}
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        <img
+                          src="/brand/connectln-icon-256.png"
+                          alt="ConnectLn"
+                          className="h-4.5 w-4.5 rounded-xs object-cover shrink-0"
+                        />
+                        <span
+                          style={{
+                            fontFamily: "Georgia, 'Times New Roman', Times, serif",
+                            color: "#FFFFFF",
+                          }}
+                          className="text-[16px] sm:text-[19px] font-bold tracking-tight leading-none"
+                        >
+                          {post.media.brandName || "ConnectLn"}
+                        </span>
                       </span>
                     </div>
                   </div>
