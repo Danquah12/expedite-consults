@@ -1449,7 +1449,27 @@ export default function ConnectLnPage() {
         })
       }
 
-      if (resolvedUrlTab) {
+      const isBrowserReload = (() => {
+        try {
+          const navEntries = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[]
+          if (navEntries && navEntries[0]?.type === "reload") return true
+          if ((performance as any)?.navigation?.type === 1) return true
+        } catch {}
+        return false
+      })()
+
+      if (isBrowserReload && !joinCallParam && !waCallParam && !hasSharedContentLink) {
+        try {
+          const cleanUrl = new URL(window.location.href)
+          if (cleanUrl.searchParams.has("tab")) {
+            cleanUrl.searchParams.delete("tab")
+            window.history.replaceState(null, "", `${cleanUrl.pathname}${cleanUrl.search}`)
+          }
+          localStorage.removeItem("connectin_active_tab_v1")
+        } catch {}
+      }
+
+      if (resolvedUrlTab && !isBrowserReload) {
         setActiveTab(resolvedUrlTab as any)
         if (tabParam === "calendar" && isMounted) {
           setMessagingInitialMode("calendar")
@@ -1550,10 +1570,8 @@ export default function ConnectLnPage() {
           const savedRoute = loadStoredSessionRoute()
           if (savedPosts && savedPosts.length > 0) setPosts(savedPosts)
           if (savedConnections && savedConnections.length > 0) setSuggestedPeople(savedConnections)
-          if (resolvedUrlTab && (resolvedUrlTab !== 'adminiam' || isSuperAdminUser(explicitUser))) {
+          if (!isBrowserReload && resolvedUrlTab && (resolvedUrlTab !== 'adminiam' || isSuperAdminUser(explicitUser))) {
             setActiveTab(resolvedUrlTab as any)
-          } else if (savedRoute.tab && (savedRoute.tab !== 'adminiam' || isSuperAdminUser(explicitUser))) {
-            setActiveTab(savedRoute.tab as any)
           } else {
             setActiveTab('home')
           }
@@ -1698,8 +1716,10 @@ export default function ConnectLnPage() {
               saveStoredUser(profile)
               setUserData(getExplicitStoredUser() || profile)
               setIsAuthenticated(true)
-              if (resolvedUrlTab) {
+              if (!isBrowserReload && resolvedUrlTab) {
                 setActiveTab(resolvedUrlTab as any)
+              } else {
+                setActiveTab('home')
               }
               setHasHydrated(true)
               return
@@ -1793,8 +1813,10 @@ export default function ConnectLnPage() {
             }
             setIsAuthenticated(true)
             setHasHydrated(true)
-            if (resolvedUrlTab && (resolvedUrlTab !== 'adminiam' || isSuperAdminUser(storedAfterSave))) {
+            if (!isBrowserReload && resolvedUrlTab && (resolvedUrlTab !== 'adminiam' || isSuperAdminUser(storedAfterSave))) {
               setActiveTab(resolvedUrlTab as any)
+            } else {
+              setActiveTab('home')
             }
             const savedPosts = loadStoredPosts(storedAfterSave)
             const savedConnections = loadStoredConnections()

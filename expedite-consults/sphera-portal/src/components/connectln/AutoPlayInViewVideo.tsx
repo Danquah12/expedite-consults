@@ -910,7 +910,7 @@ export function AutoPlayInViewVideo({
             data-connectln-mute-toggle="true"
             onClick={handleToggleMute}
             data-testid={testId ? `${testId}-unmute` : undefined}
-            className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 hover:bg-black/95 border border-white/25 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg backdrop-blur-xs transition cursor-pointer"
+            className="absolute bottom-14 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 hover:bg-black/95 border border-white/25 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg backdrop-blur-xs transition cursor-pointer"
           >
             <VolumeX className="h-3.5 w-3.5 text-amber-400" />
             <span>Tap for Sound</span>
@@ -922,7 +922,7 @@ export function AutoPlayInViewVideo({
             data-connectln-mute-toggle="true"
             onClick={handleToggleMute}
             aria-label="Mute video"
-            className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 px-2 py-1 text-[10px] font-semibold text-white/90 transition cursor-pointer"
+            className="absolute bottom-14 right-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 px-2 py-1 text-[10px] font-semibold text-white/90 transition cursor-pointer"
           >
             <Volume2 className="h-3 w-3 text-emerald-400" />
             <span className="hidden sm:inline">Sound On</span>
