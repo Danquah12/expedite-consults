@@ -4648,12 +4648,17 @@ export function ConnectLnWhatsAppCallModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text: cap.text,
+          texts: [cap.text],
           targetLang: captionTranslateLang,
         }),
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          const out = d?.translatedText || d?.translation || ""
+          const out =
+            d?.translatedText ||
+            d?.translation ||
+            (Array.isArray(d?.translations) ? d.translations[0] : "") ||
+            ""
           if (out) {
             setTranslatedCaptionsById((prev) => ({
               ...prev,

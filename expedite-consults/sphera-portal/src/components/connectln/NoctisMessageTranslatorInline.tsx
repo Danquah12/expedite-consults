@@ -37,12 +37,21 @@ export async function translateChatText(
     const res = await fetch("/api/connectin/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: cleaned, targetLang }),
+      body: JSON.stringify({ text: cleaned, texts: [cleaned], targetLang }),
     })
+    if (!res.ok) return cleaned
     const data = await res.json().catch(() => ({}))
-    const translated = String(data?.translatedText || data?.translation || cleaned).trim()
-    if (translated) MESSAGE_TRANSLATION_CACHE.set(cacheKey, translated)
-    return translated || cleaned
+    const rawOut =
+      data?.translatedText ||
+      data?.translation ||
+      (Array.isArray(data?.translations) ? data.translations[0] : "") ||
+      ""
+    const translated = String(rawOut).trim()
+    if (translated) {
+      MESSAGE_TRANSLATION_CACHE.set(cacheKey, translated)
+      return translated
+    }
+    return cleaned
   } catch {
     return cleaned
   }
@@ -72,12 +81,16 @@ export function NoctisMessageTranslatorInline({
 
   const cleanText = String(rawText || "")
     .replace(/^\[\[REPLY\|[^|\]]*\|[^|\]]*\]\]\s*\n?/, "")
-    .replace(/\|data:audio\/[^\]]*(\]\])?$/s, "")
+    .replace(/\|data:audio\/[^\]]*(\]\])?$/, "")
     .trim()
 
   useEffect(() => {
-    if (!autoTargetLang) return
-    if (selectedLang === autoTargetLang && translatedText) return
+    if (!autoTargetLang) {
+      setSelectedLang("")
+      setTranslatedText("")
+      setIsTranslating(false)
+      return
+    }
     let cancelled = false
     setSelectedLang(autoTargetLang)
     setIsTranslating(true)

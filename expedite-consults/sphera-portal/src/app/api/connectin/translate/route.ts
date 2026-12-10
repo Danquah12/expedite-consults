@@ -73,28 +73,40 @@ async function translateSingleText(text: string, targetLang: string): Promise<st
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const texts: string[] = Array.isArray(body?.texts) ? body.texts.slice(0, 50) : []
-    const targetLang = String(body?.targetLang || "en").trim()
+    const rawSingleText = typeof body?.text === "string" ? body.text : ""
+    const texts: string[] = Array.isArray(body?.texts)
+      ? body.texts.slice(0, 50)
+      : rawSingleText.trim()
+      ? [rawSingleText]
+      : []
+    const targetLang = String(body?.targetLang || body?.targetLanguage || "en").trim()
 
     if (!texts.length) {
-      return NextResponse.json({ translations: texts })
+      return NextResponse.json({ translations: [], translatedText: "", translation: "" })
     }
 
     // Batch with separator only when total URL payload is safely under GET limits; otherwise parallelize cleanly
     const joined = texts.join("\n ||| \n")
-    if (joined.length <= 2200 && texts.every((t) => (t || "").length <= 600)) {
+    if (texts.length > 1 && joined.length <= 2200 && texts.every((t) => (t || "").length <= 600)) {
       const batchResult = await translateSingleText(joined, targetLang)
       const splitParts = batchResult.split(/\s*\|\|\|\s*/)
       if (splitParts.length === texts.length) {
+        const translations = splitParts.map((p, idx) => p.trim() || texts[idx])
         return NextResponse.json({
-          translations: splitParts.map((p, idx) => p.trim() || texts[idx]),
+          translations,
+          translatedText: translations[0] || "",
+          translation: translations[0] || "",
         })
       }
     }
 
     const individual = await Promise.all(texts.map((t) => translateSingleText(t, targetLang)))
-    return NextResponse.json({ translations: individual })
+    return NextResponse.json({
+      translations: individual,
+      translatedText: individual[0] || "",
+      translation: individual[0] || "",
+    })
   } catch {
-    return NextResponse.json({ translations: [] }, { status: 500 })
+    return NextResponse.json({ translations: [], translatedText: "", translation: "" }, { status: 500 })
   }
 }
