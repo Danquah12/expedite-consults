@@ -508,14 +508,14 @@ export function WatchPartyHub({
     [onSelectView, onOpenProductInMarket]
   );
 
-  // Rotate corner/side product showcase every 12s while watching
+  // Rotate single in-player corner product showcase every 14s on native MP4 streams (on YouTube streams, VibeLoopSideAdRail sequentially plays all 3 spots & advances +3)
   useEffect(() => {
-    if (partyAdBreakActive || partyCommercialPool.length < 2) return;
+    if (Boolean(ytId) || partyAdBreakActive || partyCommercialPool.length < 2) return;
     const t = window.setInterval(() => {
       setPartyCornerStep((s) => s + 1);
-    }, 12000);
+    }, 14000);
     return () => window.clearInterval(t);
-  }, [partyAdBreakActive, partyCommercialPool.length, activeVideo?.id]);
+  }, [ytId, partyAdBreakActive, partyCommercialPool.length, activeVideo?.id]);
 
   const finishPartyAdBreak = useCallback(() => {
     if (partyAdVideoRef.current) {

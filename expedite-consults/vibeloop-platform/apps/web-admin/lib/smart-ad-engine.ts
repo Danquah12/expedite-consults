@@ -588,6 +588,9 @@ export function attachYouTubeTelemetryListener(
   let disposed = false;
   let boundIframe: HTMLIFrameElement | null = null;
   let boundPlayer: any = null;
+  let handshakeAcked = false;
+  let handshakeAttempts = 0;
+  let ytPlayerReady = false;
 
   const emitToIframeListeners = (iframe: HTMLIFrameElement, telemetry: YouTubeLiveTelemetry) => {
     const set = ytListenerMap.get(iframe);
@@ -603,6 +606,13 @@ export function attachYouTubeTelemetryListener(
     if (disposed) return;
     const iframe = getIframe();
     if (!iframe) return;
+    if (boundIframe && boundIframe !== iframe) {
+      ytListenerMap.get(boundIframe)?.delete(onInfo);
+      handshakeAcked = false;
+      handshakeAttempts = 0;
+      ytPlayerReady = false;
+      boundPlayer = null;
+    }
     if (!iframe.id) {
       iframe.id = `vl-yt-embed-${++ytIframeAutoIdSeq}`;
     }
@@ -620,12 +630,15 @@ export function attachYouTubeTelemetryListener(
     const existing = ytPlayerMap.get(iframe);
     if (existing) {
       boundPlayer = existing;
+      ytPlayerReady = true;
       return;
     }
     try {
       const p = new YTGlobal.Player(iframe, {
         events: {
           onReady: (ev: any) => {
+            ytPlayerReady = true;
+            handshakeAcked = true;
             try {
               const target = ev?.target;
               const d = Number(target?.getDuration?.() || 0);
@@ -663,6 +676,7 @@ export function attachYouTubeTelemetryListener(
             }
           },
           onStateChange: (ev: any) => {
+            handshakeAcked = true;
             if (typeof ev?.data === 'number') {
               const out: YouTubeLiveTelemetry = { playerState: ev.data };
               try {
@@ -684,22 +698,26 @@ export function attachYouTubeTelemetryListener(
     } catch {}
   };
 
-  const sendListeningHandshake = () => {
+  const pollAndHandshake = () => {
     tryBindYtPlayer();
     const iframe = getIframe();
     const win = iframe?.contentWindow;
-    if (iframe && win) {
+    // Only send raw postMessage handshake until acknowledged (max 4 attempts) — NEVER spam addEventListener infinitely!
+    if (iframe && win && !handshakeAcked && !ytPlayerReady && handshakeAttempts < 4) {
+      handshakeAttempts += 1;
       try {
         const listenId = iframe.id || 'vl-yt-telemetry';
         win.postMessage(JSON.stringify({ event: 'listening', id: listenId }), '*');
-        win.postMessage(
-          JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
-          '*'
-        );
+        if (handshakeAttempts === 1) {
+          win.postMessage(
+            JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
+            '*'
+          );
+        }
       } catch {}
     }
-    // Also poll bound YT.Player directly every 500ms for guaranteed duration/currentTime/state sync!
-    if (boundPlayer) {
+    // Lightweight 1s poll on bound YT.Player for reliable duration/currentTime/state sync without postMessage flooding
+    if (boundPlayer && ytPlayerReady) {
       try {
         const d = Number(boundPlayer.getDuration?.() || 0);
         const t = Number(boundPlayer.getCurrentTime?.() || 0);
@@ -722,6 +740,7 @@ export function attachYouTubeTelemetryListener(
     if (typeof ev.data !== 'string' || !ev.data.startsWith('{')) return;
     try {
       const payload = JSON.parse(ev.data);
+      handshakeAcked = true;
       const out: YouTubeLiveTelemetry = {};
 
       // Numeric onStateChange: { event: "onStateChange", info: 1 }
@@ -758,17 +777,30 @@ export function attachYouTubeTelemetryListener(
   };
 
   window.addEventListener('message', handleMessage);
-  sendListeningHandshake();
-  const handshakeTimer = window.setInterval(sendListeningHandshake, 500);
+  pollAndHandshake();
+  const handshakeTimer = window.setInterval(pollAndHandshake, 1000);
 
   return () => {
     disposed = true;
-    if (boundIframe) {
-      ytListenerMap.get(boundIframe)?.delete(onInfo);
-    }
-    const curIframe = getIframe();
-    if (curIframe) {
-      ytListenerMap.get(curIframe)?.delete(onInfo);
+    const targetIframe = boundIframe || getIframe();
+    if (targetIframe) {
+      const set = ytListenerMap.get(targetIframe);
+      set?.delete(onInfo);
+      // Release YT.Player widget memory once its iframe disconnects from the DOM (e.g. on next-video transition)
+      const playerToClean = boundPlayer || ytPlayerMap.get(targetIframe);
+      if (playerToClean) {
+        window.setTimeout(() => {
+          try {
+            if (!targetIframe.isConnected) {
+              ytPlayerMap.delete(targetIframe);
+              ytListenerMap.delete(targetIframe);
+              if (typeof playerToClean.destroy === 'function') {
+                playerToClean.destroy();
+              }
+            }
+          } catch {}
+        }, 120);
+      }
     }
     window.removeEventListener('message', handleMessage);
     window.clearInterval(handshakeTimer);

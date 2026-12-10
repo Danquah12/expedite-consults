@@ -621,14 +621,15 @@ export function VibeLoopTubeHub({
   const activeCornerProduct = activeCornerCommercial?.linkedProduct || null;
   const activeTvAdProduct = (tubeAdCurrentCommercial || activeCornerCommercial)?.linkedProduct || null;
 
-  // Rotate corner & side-rail product adverts continuously every 12s while watching
+  // VibeLoopSideAdRail sequentially plays all 3 visible product commercials and automatically rotates +3 via onNextBatch;
+  // keep a calm 36s fallback rotation only if activeVideo is null.
   useEffect(() => {
-    if (tubeAdBreakActive || hubMode !== 'watch' || tubeCommercialPool.length < 2) return;
+    if (Boolean(activeVideo) || tubeAdBreakActive || hubMode !== 'watch' || tubeCommercialPool.length < 2) return;
     const t = window.setInterval(() => {
       setTubeCornerStep((s) => s + 1);
-    }, 12000);
+    }, 36000);
     return () => window.clearInterval(t);
-  }, [tubeAdBreakActive, hubMode, tubeCommercialPool.length]);
+  }, [activeVideo, tubeAdBreakActive, hubMode, tubeCommercialPool.length]);
 
   const warmLoadVideoElement = useCallback(
     (
@@ -1551,7 +1552,7 @@ export function VibeLoopTubeHub({
           return;
         }
         setTubeAdRemainingMs((prev) => {
-          const next = prev - 100;
+          const next = prev - 250;
           if (next <= 0) {
             window.clearInterval(tagTimer);
             finishTubeAdBreak();
@@ -1559,7 +1560,7 @@ export function VibeLoopTubeHub({
           }
           return next;
         });
-      }, 100);
+      }, 250);
       return () => window.clearInterval(tagTimer);
     }
 
@@ -1577,7 +1578,7 @@ export function VibeLoopTubeHub({
         return;
       }
       setTubeAdRemainingMs((prev) => {
-        const next = prev - 100;
+        const next = prev - 250;
         if (next <= 4800) {
           window.clearInterval(vidTimer);
           beginTubeAdOutroTag();
@@ -1585,7 +1586,7 @@ export function VibeLoopTubeHub({
         }
         return next;
       });
-    }, 100);
+    }, 250);
     return () => window.clearInterval(vidTimer);
   }, [tubeAdBreakActive, tubeAdPhase, tubeAdMuted, beginTubeAdOutroTag, finishTubeAdBreak]);
 

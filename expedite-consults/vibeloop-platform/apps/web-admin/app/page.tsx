@@ -1224,15 +1224,6 @@ export default function VibeLoopWebFeedPage() {
     tvAdBreakActiveRef.current = tvAdBreakActive;
   }, [tvAdBreakActive]);
 
-  // Continuously rotate right-rail & corner product adverts every 14s so products keep playing across all videos
-  useEffect(() => {
-    if (vlView !== 'for_you' || pipCommercialPool.length < 2) return;
-    const rot = window.setInterval(() => {
-      setPipRotationStep((s) => s + 1);
-    }, 14000);
-    return () => window.clearInterval(rot);
-  }, [vlView, pipCommercialPool.length]);
-
   // Reset mid-roll state cleanly whenever the user switches to a different movie/clip + trigger Pre-Roll before movie starts!
   useEffect(() => {
     if (tvAdBreakActive) {
@@ -1302,8 +1293,11 @@ export default function VibeLoopWebFeedPage() {
           return;
         }
         if (typeof info.duration === 'number' && info.duration > 1) {
+          const prevDur = ytLiveRealDurRef.current;
           ytLiveRealDurRef.current = info.duration;
-          setClipRealDurationSec(info.duration);
+          if (Math.abs(info.duration - prevDur) > 0.5) {
+            setClipRealDurationSec(info.duration);
+          }
         }
         if (typeof info.playerState === 'number') {
           if (tvAdBreakActiveRef.current) {
@@ -1323,7 +1317,7 @@ export default function VibeLoopWebFeedPage() {
         }
         if (typeof info.currentTime === 'number' && !tvAdBreakActiveRef.current) {
           ytLiveWatchSecRef.current = info.currentTime;
-          setClipElapsedSec(info.currentTime);
+          setClipElapsedSec((prev) => (Math.abs(info.currentTime! - prev) >= 0.9 ? info.currentTime! : prev));
         }
       }
     );
@@ -1585,7 +1579,7 @@ export default function VibeLoopWebFeedPage() {
           return;
         }
         setTvAdRemainingMs((prev) => {
-          const next = prev - 100;
+          const next = prev - 250;
           if (next <= 0) {
             window.clearInterval(tagTimer);
             finishTvMidRollAdBreak();
@@ -1593,7 +1587,7 @@ export default function VibeLoopWebFeedPage() {
           }
           return next;
         });
-      }, 100);
+      }, 250);
       return () => window.clearInterval(tagTimer);
     }
 
@@ -1631,7 +1625,7 @@ export default function VibeLoopWebFeedPage() {
       }
       // Generous fallback countdown only if video metadata hasn't arrived yet
       setTvAdRemainingMs((prev) => {
-        const next = prev - 100;
+        const next = prev - 250;
         if (next <= 4800) {
           window.clearInterval(timer);
           beginTvAdOutroTag();
@@ -1639,7 +1633,7 @@ export default function VibeLoopWebFeedPage() {
         }
         return next;
       });
-    }, 100);
+    }, 250);
     return () => window.clearInterval(timer);
   }, [tvAdBreakActive, tvAdPhase, isPlaying, isMuted, quickBuyProduct, vlView, beginTvAdOutroTag, finishTvMidRollAdBreak]);
 
