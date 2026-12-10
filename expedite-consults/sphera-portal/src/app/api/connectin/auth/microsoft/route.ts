@@ -260,10 +260,16 @@ export async function POST(req: NextRequest) {
       },
       session: {
         sessionId: session.sessionId,
+        feedSeed: session.feedSeed || session.sessionId,
         token: session.token,
         deviceName: session.deviceName,
         createdAt: session.createdAt
       }
+    }, {
+      headers: {
+        "Cache-Control": "private, no-store, no-cache, must-revalidate",
+        Vary: "Cookie, Authorization",
+      },
     })
 
     // Set secure HTTP-only session cookie (30 days)

@@ -1,5 +1,6 @@
 import crypto from "crypto"
 import { UserRecord, UserProfileRecord, SessionRecord } from "./connectin-db"
+import { generateUniqueFeedSeed, generateUniqueSessionId } from "./connectln-session-feed"
 
 const PRIMARY_AUTH_SECRET = process.env.AUTH_SECRET || "connectin_enterprise_zero_trust_auth_secret_2026_prod"
 
@@ -139,6 +140,7 @@ export function verifyDynamicOTPChallenge(target: string, code: string, challeng
 
 export interface SignedSessionPayload {
   sessionId: string
+  feedSeed: string
   userId: string
   email: string
   phone?: string
@@ -156,8 +158,9 @@ export function createSignedSessionToken(
   user: UserRecord,
   profile: UserProfileRecord,
   metadata: { ipAddress?: string; userAgent?: string; location?: string; deviceName?: string }
-): { token: string; sessionId: string; sessionRecord: SessionRecord; payload: SignedSessionPayload } {
-  const sessionId = `sess_live_${crypto.randomBytes(16).toString("hex")}`
+): { token: string; sessionId: string; feedSeed: string; sessionRecord: SessionRecord; payload: SignedSessionPayload } {
+  const sessionId = generateUniqueSessionId()
+  const feedSeed = generateUniqueFeedSeed()
   const now = new Date().toISOString()
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000
 
@@ -190,6 +193,7 @@ export function createSignedSessionToken(
 
   const payload: SignedSessionPayload = {
     sessionId,
+    feedSeed,
     userId: user.id,
     email: user.email,
     phone: user.phone || "",
@@ -207,6 +211,7 @@ export function createSignedSessionToken(
 
   const sessionRecord: SessionRecord = {
     sessionId,
+    feedSeed,
     userId: user.id,
     token,
     ipAddress: payload.ipAddress,
@@ -218,7 +223,7 @@ export function createSignedSessionToken(
     isActive: true
   }
 
-  return { token, sessionId, sessionRecord, payload }
+  return { token, sessionId, feedSeed, sessionRecord, payload }
 }
 
 export function verifySignedSessionToken(token: string): SignedSessionPayload | null {

@@ -427,17 +427,32 @@ export async function POST(req: NextRequest) {
       })
 
       const prettyPhone = formatInternationalPhonePretty(dispatchPhone)
-      const directRes = NextResponse.json({
-        success: true,
-        requires2FA: false,
-        alreadyVerified: true,
-        phone: dispatchPhone,
-        prettyPhone,
-        email: user.email,
-        user: { ...user, phone: dispatchPhone, phoneVerified: true },
-        profile: { ...activeProfile, phone: dispatchPhone, phoneVerified: true },
-        message: `✓ Phone ${prettyPhone} already verified — signed in directly!`,
-      })
+      const directRes = NextResponse.json(
+        {
+          success: true,
+          requires2FA: false,
+          alreadyVerified: true,
+          phone: dispatchPhone,
+          prettyPhone,
+          email: user.email,
+          user: { ...user, phone: dispatchPhone, phoneVerified: true },
+          profile: { ...activeProfile, phone: dispatchPhone, phoneVerified: true },
+          session: {
+            sessionId: session.sessionId,
+            feedSeed: session.feedSeed || session.sessionId,
+            deviceName: session.deviceName,
+            location: geo.locationLabel,
+            createdAt: session.createdAt,
+          },
+          message: `✓ Phone ${prettyPhone} already verified — signed in directly!`,
+        },
+        {
+          headers: {
+            "Cache-Control": "private, no-store, no-cache, must-revalidate",
+            Vary: "Cookie, Authorization",
+          },
+        }
+      )
       directRes.cookies.set("connectin_session", session.token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",

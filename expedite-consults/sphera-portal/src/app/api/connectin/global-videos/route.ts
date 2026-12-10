@@ -6,6 +6,12 @@ import {
   GLOBAL_VIDEO_SOURCE_META,
   type GlobalVideoSourceProvider,
 } from "@/lib/connectln-global-video-engine"
+import { verifySignedSessionToken } from "@/lib/connectin-crypto"
+import {
+  generateUniqueFeedSeed,
+  generateUniqueSessionId,
+  personalizeVideoListForSession,
+} from "@/lib/connectln-session-feed"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -36,6 +42,26 @@ function parseCsvList(val: string | null): string[] | undefined {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
+
+    // Resolve unique per-user session identity (from signed cookie, explicit query params, or fresh per-request session)
+    const cookieToken = req.cookies.get("connectin_session")?.value
+    const verifiedSession = cookieToken ? verifySignedSessionToken(cookieToken) : null
+    const effectiveSessionId =
+      (searchParams.get("sessionId") || "").trim() ||
+      verifiedSession?.sessionId ||
+      generateUniqueSessionId()
+    const effectiveFeedSeed =
+      (searchParams.get("feedSeed") || "").trim() ||
+      verifiedSession?.feedSeed ||
+      generateUniqueFeedSeed()
+    const effectiveUserId = verifiedSession?.userId || (searchParams.get("userId") || "").trim() || "anon"
+
+    const privateNoStoreHeaders = {
+      "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0",
+      Vary: "Cookie, Authorization",
+      "X-ConnectLn-Session-Id": effectiveSessionId,
+    }
+
     const professionQuery = (searchParams.get("professionQuery") || "").trim()
     if (professionQuery) {
       const professionId = (searchParams.get("professionId") || "").trim() || undefined
@@ -47,14 +73,23 @@ export async function GET(req: NextRequest) {
         enclaveId,
         language: lang,
       })
+      const personalizedMatched = personalizeVideoListForSession(matchedVideos, {
+        sessionId: effectiveSessionId,
+        feedSeed: effectiveFeedSeed,
+        userId: effectiveUserId,
+        bucketKey: `exact_prof:${professionId || professionQuery}`,
+        getItemId: (v) => String(v.id || v.directVideoUrl || v.embedUrl || v.title),
+      })
       return NextResponse.json(
         {
           ok: true,
+          sessionId: effectiveSessionId,
+          feedSeed: effectiveFeedSeed,
           professionQuery,
-          videos: matchedVideos,
-          filteredCount: matchedVideos.length,
+          videos: personalizedMatched,
+          filteredCount: personalizedMatched.length,
         },
-        { headers: { "Cache-Control": "no-store, max-age=0" } }
+        { headers: privateNoStoreHeaders }
       )
     }
 
@@ -88,12 +123,22 @@ export async function GET(req: NextRequest) {
       filtered = filtered.filter((v) => set.has(v.sourceProvider))
     }
 
+    const personalizedFiltered = personalizeVideoListForSession(filtered, {
+      sessionId: effectiveSessionId,
+      feedSeed: effectiveFeedSeed,
+      userId: effectiveUserId,
+      bucketKey: "global_catalog",
+      getItemId: (v) => String(v.id || v.directVideoUrl || v.embedUrl || v.title),
+    })
+
     return NextResponse.json(
       {
         ok: true,
-        videos: filtered,
+        sessionId: effectiveSessionId,
+        feedSeed: effectiveFeedSeed,
+        videos: personalizedFiltered,
         totalCatalogCount: result.videos.length,
-        filteredCount: filtered.length,
+        filteredCount: personalizedFiltered.length,
         addedCount: result.addedVideos.length,
         meta: result.meta,
         mongoConnected: result.mongoConnected,
@@ -107,7 +152,7 @@ export async function GET(req: NextRequest) {
         })),
         supportedSources: GLOBAL_VIDEO_SOURCE_META,
       },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      { headers: privateNoStoreHeaders }
     )
   } catch (err: any) {
     console.error("[GET /api/connectin/global-videos] error:", err)

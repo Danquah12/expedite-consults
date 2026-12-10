@@ -1,4 +1,5 @@
 import { createSignedSessionToken, verifySignedSessionToken } from "./connectin-crypto"
+import { generateUniqueFeedSeed, generateUniqueSessionId } from "./connectln-session-feed"
 import fs from "fs"
 import path from "path"
 import os from "os"
@@ -42,6 +43,7 @@ export interface UserProfileRecord {
 
 export interface SessionRecord {
   sessionId: string
+  feedSeed?: string
   userId: string
   token: string
   ipAddress: string
@@ -818,7 +820,7 @@ class ConnectInDatabase {
 
   public createUser(user: Omit<UserRecord, "id" | "createdAt" | "updatedAt">, profile: Omit<UserProfileRecord, "userId">): { user: UserRecord; profile: UserProfileRecord } {
     this.refreshFromDisk()
-    const userId = `USR-${Math.floor(10000 + Math.random() * 90000)}`
+    const userId = `USR-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`
     const now = new Date().toISOString()
 
     const newUser: UserRecord = {
@@ -881,7 +883,7 @@ class ConnectInDatabase {
       if (!existingUser) {
         const newId = item.id && !this.findUserById(item.id)
           ? item.id
-          : `USR-${Math.floor(10000 + Math.random() * 90000)}`
+          : `USR-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`
         const newUser: any = {
           id: newId,
           email: cleanEmail,
@@ -1066,7 +1068,7 @@ class ConnectInDatabase {
       const resolvedId =
         identifier.userId && !this.findUserById(identifier.userId)
           ? identifier.userId
-          : `USR-${Math.floor(10000 + Math.random() * 90000)}`
+          : `USR-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`
       const now = new Date().toISOString()
       const resolvedEmail = cleanEmail || `${cleanName.toLowerCase().replace(/\s+/g, ".")}@connectin.app`
       const resolvedName = cleanName || resolvedEmail.split("@")[0]
@@ -1157,7 +1159,8 @@ class ConnectInDatabase {
       const signed = createSignedSessionToken(user, profile, metadata)
       session = signed.sessionRecord
     } else {
-      const sessionId = `sess_live_${crypto.randomBytes(16).toString("hex")}`
+      const sessionId = generateUniqueSessionId()
+      const feedSeed = generateUniqueFeedSeed()
       const token = crypto.randomBytes(32).toString("hex")
       const now = new Date().toISOString()
       const deviceName = metadata.userAgent.includes("Mac")
@@ -1170,6 +1173,7 @@ class ConnectInDatabase {
 
       session = {
         sessionId,
+        feedSeed,
         userId,
         token,
         ipAddress: metadata.ipAddress || "127.0.0.1",
@@ -1182,12 +1186,12 @@ class ConnectInDatabase {
       }
     }
 
-    // Deactivate previous active markers for this user
-    this.data.sessions.forEach(s => {
-      if (s.userId === userId) s.isActive = false
-    })
-
+    // Keep concurrent multi-device logins independently active with their own unique sessionId.
+    // Cap in-memory session cache to 5,000 recent records (stateless HMAC cookies scale to 2M+ concurrent users).
     this.data.sessions.unshift(session)
+    if (this.data.sessions.length > 5000) {
+      this.data.sessions.length = 5000
+    }
     this.saveData()
     return session
   }
@@ -1256,6 +1260,7 @@ class ConnectInDatabase {
 
         const restoredSession: SessionRecord = {
           sessionId: payload.sessionId,
+          feedSeed: payload.feedSeed || generateUniqueFeedSeed(),
           userId: payload.userId,
           token,
           ipAddress: payload.ipAddress,
@@ -1268,6 +1273,9 @@ class ConnectInDatabase {
         }
 
         this.data.sessions.unshift(restoredSession)
+        if (this.data.sessions.length > 5000) {
+          this.data.sessions.length = 5000
+        }
         this.saveData()
         return restoredSession
       }

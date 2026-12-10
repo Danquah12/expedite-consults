@@ -188,6 +188,7 @@ import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPla
 import { buildGeminiOriginalFeedPosts, resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
 import {
   getOrCreateConnectLnSession,
+  mintFreshConnectLnSession,
   clearConnectLnSession,
   shuffleArrayForSession,
   getRecentSessionOpeners,
@@ -196,6 +197,7 @@ import {
 } from "@/lib/connectln-session"
 import {
   ensureActiveClientSession,
+  issueFreshClientSession,
   clearActiveClientSession,
   loadRecentLeadVideoIds,
   type ConnectLnClientSession,
@@ -3395,7 +3397,7 @@ export default function ConnectLnPage() {
     return () => {
       cancelled = true
     }
-  }, [activeProfTitle, activeProfId, resolvedUserProf?.enclaveId, userData?.professionEnclave, language])
+  }, [activeProfTitle, activeProfId, resolvedUserProf?.enclaveId, userData?.professionEnclave, language, activeSession?.sessionId, activeSession?.feedSeed])
 
   // Live Follow Graph state so followed members' eligible public posts immediately appear in the user's feed
   const [userFollowBundle, setUserFollowBundle] = useState<UserFollowBundle>(() =>
@@ -4180,6 +4182,8 @@ export default function ConnectLnPage() {
   }, [
     filteredPosts,
     activeSessionId,
+    activeSession?.sessionId,
+    activeSession?.feedSeed,
     recentSessionOpeners,
     homeDisplayConfig.autoPrioritizeLoginProfession,
     homeDisplayConfig.professionFeedRatio,
@@ -4768,6 +4772,15 @@ export default function ConnectLnPage() {
                     </span>
                     <div className="hidden sm:block h-[1px] flex-1 bg-zinc-200 dark:bg-zinc-800 mx-2" />
                     <div className="flex items-center gap-2 shrink-0">
+                      {activeSessionId ? (
+                        <span
+                          title={`Unique ConnectLn Session ID: ${activeSessionId}`}
+                          data-connectln-session-id={activeSessionId}
+                          className="hidden sm:inline-flex items-center rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-500 dark:text-zinc-400"
+                        >
+                          SID: {activeSessionId.replace(/^cln_sess_/i, "").slice(-8).toUpperCase()}
+                        </span>
+                      ) : null}
                       <span className="font-semibold text-[#0A66C2] dark:text-sky-400">
                         {!showFeedVideos
                           ? "Articles, Photos & Polls"
@@ -5775,8 +5788,15 @@ export default function ConnectLnPage() {
                   })
                 }}
               />
-              {/* Subtle Desktop-Only VibeLoop Market Promoted Deal Pick */}
-              <VibeLoopSponsoredCard variant="sidebar" adIndex={0} />
+              {/* Subtle Desktop-Only VibeLoop Market Promoted Deal Pick — permuted uniquely per session */}
+              <VibeLoopSponsoredCard
+                variant="sidebar"
+                adIndex={
+                  activeSessionId
+                    ? Array.from(activeSessionId).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7) % 12
+                    : 0
+                }
+              />
             </div>
           </div>
         )}
@@ -6524,6 +6544,18 @@ export default function ConnectLnPage() {
           isOpen={isAuthModalOpen}
           onClose={() => setIsAuthModalOpen(false)}
           onLoginSuccess={(authenticatedUser, targetTab, targetWorkspace) => {
+            clearConnectLnSession()
+            clearActiveClientSession()
+            const loginKey =
+              authenticatedUser.email || authenticatedUser.id || authenticatedUser.name || "member"
+            const freshTabSess = mintFreshConnectLnSession(loginKey)
+            const freshClientSess = issueFreshClientSession({
+              sessionId: freshTabSess.sessionId,
+              userId: authenticatedUser.id,
+              email: authenticatedUser.email,
+            })
+            setActiveSession(freshClientSess)
+            setActiveSessionId(freshTabSess.sessionId)
             setUserData(authenticatedUser)
             if (authenticatedUser.professionEnclave) {
               setSelectedEnclaves([authenticatedUser.professionEnclave])

@@ -28,32 +28,41 @@ export async function GET(req: NextRequest) {
           const isSuperAdmin = isSuperAdminUser({ name: profile?.name, email: user.email })
           const effectiveRole = isSuperAdmin ? "admin" : (user.role === "admin" ? "personal" : user.role)
 
-          return NextResponse.json({
-            authenticated: true,
-            user: {
-              id: user.id,
-              email: user.email,
-              phone: user.phone || "",
-              phoneVerified: Boolean(user.phone),
-              role: effectiveRole,
-              status: user.status
+          return NextResponse.json(
+            {
+              authenticated: true,
+              user: {
+                id: user.id,
+                email: user.email,
+                phone: user.phone || "",
+                phoneVerified: Boolean(user.phone),
+                role: effectiveRole,
+                status: user.status
+              },
+              profile: profile ? {
+                ...profile,
+                phone: user.phone || (profile as any).phone || "",
+                phoneVerified: Boolean(user.phone),
+                role: effectiveRole,
+                roles: isSuperAdmin ? ["SUPER_ADMIN", "Platform IAM Architect", "Root Authority"] : ["NORMAL_USER"]
+              } : profile,
+              session: {
+                sessionId: session.sessionId,
+                feedSeed: session.feedSeed || session.sessionId,
+                deviceName: session.deviceName,
+                ipAddress: session.ipAddress,
+                location: session.location,
+                createdAt: session.createdAt
+              },
+              activeSessions
             },
-            profile: profile ? {
-              ...profile,
-              phone: user.phone || (profile as any).phone || "",
-              phoneVerified: Boolean(user.phone),
-              role: effectiveRole,
-              roles: isSuperAdmin ? ["SUPER_ADMIN", "Platform IAM Architect", "Root Authority"] : ["NORMAL_USER"]
-            } : profile,
-            session: {
-              sessionId: session.sessionId,
-              deviceName: session.deviceName,
-              ipAddress: session.ipAddress,
-              location: session.location,
-              createdAt: session.createdAt
-            },
-            activeSessions
-          })
+            {
+              headers: {
+                "Cache-Control": "private, no-store, no-cache, must-revalidate",
+                Vary: "Cookie, Authorization",
+              },
+            }
+          )
         }
       }
     }
@@ -116,25 +125,34 @@ export async function GET(req: NextRequest) {
           location: "United States · Cryptographic Enclave"
         })
 
-        const res = NextResponse.json({
-          authenticated: true,
-          user: {
-            id: user.id,
-            email: user.email,
-            phone: user.phone,
-            role: user.role,
-            status: user.status
+        const res = NextResponse.json(
+          {
+            authenticated: true,
+            user: {
+              id: user.id,
+              email: user.email,
+              phone: user.phone,
+              role: user.role,
+              status: user.status
+            },
+            profile,
+            session: {
+              sessionId: session.sessionId,
+              feedSeed: session.feedSeed || session.sessionId,
+              deviceName: session.deviceName,
+              ipAddress: session.ipAddress,
+              location: session.location,
+              createdAt: session.createdAt
+            },
+            activeSessions: connectinDb.getUserSessions(user.id)
           },
-          profile,
-          session: {
-            sessionId: session.sessionId,
-            deviceName: session.deviceName,
-            ipAddress: session.ipAddress,
-            location: session.location,
-            createdAt: session.createdAt
-          },
-          activeSessions: connectinDb.getUserSessions(user.id)
-        })
+          {
+            headers: {
+              "Cache-Control": "private, no-store, no-cache, must-revalidate",
+              Vary: "Cookie, Authorization",
+            },
+          }
+        )
 
         res.cookies.set("connectin_session", session.token, {
           httpOnly: true,

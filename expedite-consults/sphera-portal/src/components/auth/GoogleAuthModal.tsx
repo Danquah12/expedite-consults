@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog"
 import { Loader2, ArrowRight, UserPlus, CheckCircle2, AlertCircle, X } from "lucide-react"
 import { saveStoredUser, saveStoredSessionRoute, getDefaultPortraitForUser, trackUserActivity } from "@/lib/connectin-storage"
+import { issueFreshClientSession } from "@/lib/connectln-session-feed"
 import { isSuperAdminUser, isDedicatedAdminAccount, isExactKwesiUser, isForeignPersonaAvatar, generatePersonalSignatureAvatar, resolveDisplayName } from "@/lib/connectin-profile"
 
 interface GoogleAuthModalProps {
@@ -214,6 +215,16 @@ export function GoogleAuthModal({
 
       saveStoredUser(profileToSave)
       saveStoredSessionRoute(targetTab, "personal")
+      issueFreshClientSession({
+        sessionId: data?.session?.sessionId,
+        feedSeed: data?.session?.feedSeed,
+        userId: profileToSave.id,
+        email: accountEmail,
+        createdAt: data?.session?.createdAt,
+      })
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("connectin_posts_v1")
+      }
       setSessionAccounts(
         saveGoogleSessionAccount({
           email: accountEmail,
