@@ -23,6 +23,8 @@ import {
 import { ConnectInLogo } from "@/components/brand/ConnectInLogo"
 import { DEMO_AUTH_PERSONAS, AuthPersona } from "@/components/connectln/ConnectInAuthModal"
 import { saveStoredUser, saveStoredSessionRoute, getVaultProfileForUser, getDefaultPortraitForUser } from "@/lib/connectin-storage"
+import { issueFreshClientSession, clearActiveClientSession } from "@/lib/connectln-session-feed"
+import { mintFreshConnectLnSession } from "@/lib/connectln-session"
 import { createUniqueUserProfile, createFreshInvitedUserProfile, generatePersonalSignatureAvatar, resolveDisplayName, isSuperAdminUser, isDedicatedAdminAccount, isExactKwesiUser, isForeignPersonaAvatar } from "@/lib/connectin-profile"
 import { PROFESSION_ENCLAVES, findProfessionById, findEnclaveById, getProfessionsByEnclave } from "@/lib/connectin-professions"
 import { resolveProfessionForUser } from "@/lib/connectin-videos"
@@ -266,6 +268,7 @@ export default function ConnectInLoginPage() {
       localStorage.removeItem("connectin_user_profile")
       localStorage.removeItem("connectin_user_v1")
       localStorage.removeItem("connectin_verified")
+      clearActiveClientSession()
       localStorage.removeItem("connectin_persistent_avatar_v1")
       localStorage.setItem("connectin_is_signed_out", "true")
       sessionStorage.removeItem("connectin_authenticated")
@@ -542,11 +545,19 @@ export default function ConnectInLoginPage() {
         const targetUrl = shouldOpenAdminPortal ? "/connectin-admin" : "/connectin"
         saveStoredUser(profileToSave)
         saveStoredSessionRoute(targetTab, "personal")
+        issueFreshClientSession({
+          sessionId: data.session?.sessionId,
+          feedSeed: data.session?.feedSeed,
+          userId: profileToSave.id,
+          email: profileToSave.email,
+          createdAt: data.session?.createdAt,
+        })
         if (typeof window !== "undefined") {
           localStorage.removeItem("connectin_posts_v1")
           localStorage.removeItem("connectin_is_signed_out")
           localStorage.setItem("connectin_verified", "true")
           sessionStorage.setItem("connectin_authenticated", "true")
+          mintFreshConnectLnSession(profileToSave.email || profileToSave.id, data?.session?.sessionId)
           if (verifiedSignInPhone) {
             localStorage.setItem(MY_LINKED_PHONE_STORAGE_KEY, verifiedSignInPhone)
             window.dispatchEvent(new Event("connectln_phone_linked"))
@@ -743,11 +754,19 @@ export default function ConnectInLoginPage() {
 
       saveStoredUser(profileToSave)
       saveStoredSessionRoute(targetTab, 'personal')
+      issueFreshClientSession({
+        sessionId: data.session?.sessionId,
+        feedSeed: data.session?.feedSeed,
+        userId: profileToSave.id,
+        email: profileToSave.email,
+        createdAt: data.session?.createdAt,
+      })
       if (typeof window !== "undefined") {
         localStorage.removeItem("connectin_posts_v1")
         localStorage.removeItem("connectin_is_signed_out")
         localStorage.setItem("connectin_verified", "true")
         sessionStorage.setItem("connectin_authenticated", "true")
+        mintFreshConnectLnSession(profileToSave.email || profileToSave.id, data?.session?.sessionId)
         if (verifiedSignInPhone) {
           localStorage.setItem(MY_LINKED_PHONE_STORAGE_KEY, verifiedSignInPhone)
         }
@@ -938,11 +957,19 @@ export default function ConnectInLoginPage() {
 
       saveStoredUser(profileToSave)
       saveStoredSessionRoute(targetTab, targetWorkspace)
+      issueFreshClientSession({
+        sessionId: data.session?.sessionId,
+        feedSeed: data.session?.feedSeed,
+        userId: profileToSave.id,
+        email: profileToSave.email,
+        createdAt: data.session?.createdAt,
+      })
       if (typeof window !== "undefined") {
         localStorage.removeItem("connectin_posts_v1")
         localStorage.removeItem("connectin_is_signed_out")
         localStorage.setItem("connectin_verified", "true")
         sessionStorage.setItem("connectin_authenticated", "true")
+        mintFreshConnectLnSession(profileToSave.email || profileToSave.id, data?.session?.sessionId)
         if (verifiedJoinPhone) {
           localStorage.setItem(MY_LINKED_PHONE_STORAGE_KEY, verifiedJoinPhone)
         }
@@ -979,9 +1006,14 @@ export default function ConnectInLoginPage() {
 
       saveStoredUser(richProfile)
       saveStoredSessionRoute(persona.defaultTab, persona.defaultWorkspace)
+      issueFreshClientSession({
+        userId: richProfile.id,
+        email: richProfile.email,
+      })
       if (typeof window !== "undefined") {
         localStorage.removeItem("connectin_posts_v1")
         localStorage.removeItem("connectin_is_signed_out")
+        mintFreshConnectLnSession(richProfile.email || richProfile.id)
       }
 
       // Sync with server in background

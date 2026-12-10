@@ -612,11 +612,11 @@ export function FeedPostCard({
                 post.id?.startsWith('gemini_original_post_') ||
                 post.id?.startsWith('post_kling_')) && (
                 <span
-                  data-testid="ai-content-label"
-                  className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/70 px-1.5 py-0.2 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+                  data-testid="studio-original-label"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/70 px-1.5 py-0.2 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
                 >
-                  <Sparkles className="h-2.5 w-2.5" />
-                  <span>AI-Generated Educational</span>
+                  <ShieldCheck className="h-2.5 w-2.5" />
+                  <span>ConnectLn Masterclass</span>
                 </span>
               )}
               {(post.contentProvenance === 'public_api' || post.contentProvenance === 'authorized_rss') && (

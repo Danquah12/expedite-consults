@@ -3,6 +3,8 @@ import {
   SKILLED_TRADES_LEARN_BY_DOING_LESSONS,
   type LearnVideoSourceProvider,
 } from "./skilled-trades-learn-by-doing-data"
+import { CONNECTLN_GEMINI_ORIGINALS } from "./connectln-gemini-originals"
+import { getOrCreateConnectLnSession, shuffleArrayForSession } from "./connectln-session"
 
 export const CONNECTLN_STAGE_VIDEO_EVENT = "connectln:stage-video-player"
 
@@ -186,6 +188,32 @@ export function getConnectLnMoreVideosCatalog(
     pushCandidate(item)
   }
 
+  // 1b. Native ConnectLn Studio Masterclasses (including Wave 1 across all 22 enclaves)
+  const activeSid =
+    typeof window !== "undefined" ? getOrCreateConnectLnSession().sessionId : "cln_ssr"
+  const shuffledOriginals = shuffleArrayForSession(
+    CONNECTLN_GEMINI_ORIGINALS,
+    activeSid,
+    `more_originals_${currentTitle || currentYoutubeId || "all"}`
+  )
+  for (const orig of shuffledOriginals) {
+    pushCandidate({
+      youtubeId: orig.youtubeId,
+      directVideoUrl: orig.mp4Url,
+      sourceProvider: "connectln_native",
+      title: orig.title,
+      speaker: orig.speaker,
+      speakerRole: orig.speakerHeadline,
+      serialPlate: "CLN-STUDIO",
+      durationLabel: orig.durationLabel,
+      description: orig.narratorScript,
+      takeaways: orig.takeaways,
+      thumbnailUrl: orig.posterUrl,
+      categoryLabel: "ConnectLn Masterclass",
+      enclaveId: orig.enclaveId,
+    })
+  }
+
   // 2. Playable video posts from the Home feed
   for (const post of feedPosts) {
     const media = post?.media
@@ -284,11 +312,17 @@ export function getConnectLnMoreVideosCatalog(
     pushWheelTalk(talk)
   }
 
+  const sessionShuffled = shuffleArrayForSession(
+    baseResults,
+    activeSid,
+    `more_videos_${enclaveId || "all"}_${currentYoutubeId || currentDirectUrl || "root"}`
+  )
+
   if (topicTokens.length === 0) {
-    return baseResults.slice(0, limit)
+    return sessionShuffled.slice(0, limit)
   }
 
-  const prioritized = baseResults
+  const prioritized = sessionShuffled
     .map((item, idx) => ({ item, idx, score: scoreTopicMatch(item, topicTokens) }))
     .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx))
     .map((entry) => entry.item)

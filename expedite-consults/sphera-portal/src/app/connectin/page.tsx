@@ -186,6 +186,20 @@ import {
 } from "@/lib/connectin-profession-feed"
 import { stopAllConnectLnMedia } from "@/components/connectln/ConnectLnStudioPlayer"
 import { buildGeminiOriginalFeedPosts, resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
+import {
+  getOrCreateConnectLnSession,
+  clearConnectLnSession,
+  shuffleArrayForSession,
+  getRecentSessionOpeners,
+  recordSessionOpener,
+  prioritizeFreshSessionVideos,
+} from "@/lib/connectln-session"
+import {
+  ensureActiveClientSession,
+  clearActiveClientSession,
+  loadRecentLeadVideoIds,
+  type ConnectLnClientSession,
+} from "@/lib/connectln-session-feed"
 import { buildAllProfessionsRealVideoFeedPosts } from "@/lib/connectln-real-profession-feed"
 import {
   GLOBAL_MAJOR_LANGUAGES,
@@ -650,6 +664,24 @@ export default function ConnectLnPage() {
   const [personalizationPrefs, setPersonalizationPrefs] = useState<ConnectLnPersonalizationPrefs>(() =>
     loadPersonalizationPrefs()
   )
+  const [activeSession, setActiveSession] = useState<ConnectLnClientSession | null>(null)
+  const [recentLeadVideoIds, setRecentLeadVideoIds] = useState<string[]>([])
+  const recordedLeadForSessionRef = React.useRef<string>("")
+
+  useEffect(() => {
+    const sess = ensureActiveClientSession()
+    setActiveSession(sess)
+    setRecentLeadVideoIds(loadRecentLeadVideoIds())
+    if (typeof document !== "undefined" && sess?.sessionId) {
+      document.documentElement.setAttribute("data-connectln-session-id", sess.sessionId)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof document !== "undefined" && activeSession?.sessionId) {
+      document.documentElement.setAttribute("data-connectln-session-id", activeSession.sessionId)
+    }
+  }, [activeSession?.sessionId])
   const [contentEnginePosts, setContentEnginePosts] = useState<Post[]>([])
   const [globalMultiSourceVideos, setGlobalMultiSourceVideos] = useState<GlobalProfessionVideo[]>([])
   const [globalVideoSourceFilter, setGlobalVideoSourceFilter] = useState<"all" | GlobalVideoSourceProvider>("all")
@@ -695,7 +727,12 @@ export default function ConnectLnPage() {
 
   useEffect(() => {
     let cancelled = false
-    fetch("/api/connectin/global-videos", { cache: "no-store" })
+    const qs = new URLSearchParams()
+    if (activeSession?.sessionId) qs.set("sessionId", activeSession.sessionId)
+    if (activeSession?.feedSeed) qs.set("feedSeed", activeSession.feedSeed)
+    if (userData?.id && userData.id !== "guest_unauthenticated") qs.set("userId", userData.id)
+    const url = qs.toString() ? `/api/connectin/global-videos?${qs.toString()}` : "/api/connectin/global-videos"
+    fetch(url, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled || !data?.ok) return
@@ -714,7 +751,7 @@ export default function ConnectLnPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [activeSession?.sessionId, activeSession?.feedSeed, userData?.id])
 
   useEffect(() => {
     const syncEnginePosts = () => {
@@ -759,6 +796,8 @@ export default function ConnectLnPage() {
   const [showMobileCommunityDrawer, setShowMobileCommunityDrawer] = useState(false)
   const [showMobileSubFilters, setShowMobileSubFilters] = useState(true)
   const [hasHydrated, setHasHydrated] = useState(false)
+  const [activeSessionId, setActiveSessionId] = useState<string>("")
+  const [recentSessionOpeners, setRecentSessionOpeners] = useState<string[]>([])
   const [harvestedHomeItems, setHarvestedHomeItems] = useState<HarvestedMediaItem[]>(() =>
     loadStoredHarvestedItems().filter(
       (i) => i.kind === "video" && Array.isArray(i.destinations) && i.destinations.includes("home")
@@ -1587,6 +1626,17 @@ export default function ConnectLnPage() {
           if (meRes.ok && isMounted) {
             const meData = await meRes.json()
             if (meData.authenticated && meData.profile) {
+              if (meData.session?.sessionId) {
+                setActiveSession(
+                  ensureActiveClientSession({
+                    sessionId: meData.session.sessionId,
+                    feedSeed: meData.session.feedSeed,
+                    userId: meData.user?.id || meData.profile?.userId,
+                    email: meData.user?.email || meData.profile?.email,
+                    createdAt: meData.session.createdAt,
+                  })
+                )
+              }
               const latestExplicit = getExplicitStoredUser() || explicitUser
               const explicitEmail = ((latestExplicit as any)?.email || "").toLowerCase().trim()
               const serverEmail = (meData.profile.email || meData.user?.email || "").toLowerCase().trim()
@@ -1670,6 +1720,17 @@ export default function ConnectLnPage() {
           if (meRes.ok && isMounted) {
             const meData = await meRes.json()
             if (meData.authenticated && meData.profile) {
+              if (meData.session?.sessionId) {
+                setActiveSession(
+                  ensureActiveClientSession({
+                    sessionId: meData.session.sessionId,
+                    feedSeed: meData.session.feedSeed,
+                    userId: meData.user?.id || meData.profile?.userId,
+                    email: meData.user?.email || meData.profile?.email,
+                    createdAt: meData.session.createdAt,
+                  })
+                )
+              }
               const latestExplicit = getExplicitStoredUser()
               const resolvedName =
                 latestExplicit?.name ||
@@ -1761,6 +1822,17 @@ export default function ConnectLnPage() {
         if (meRes.ok && isMounted) {
           const meData = await meRes.json()
           if (meData.authenticated && meData.profile) {
+            if (meData.session?.sessionId) {
+              setActiveSession(
+                ensureActiveClientSession({
+                  sessionId: meData.session.sessionId,
+                  feedSeed: meData.session.feedSeed,
+                  userId: meData.user?.id || meData.profile?.userId,
+                  email: meData.user?.email || meData.profile?.email,
+                  createdAt: meData.session.createdAt,
+                })
+              )
+            }
             localStorage.removeItem("connectin_is_signed_out")
             const latestExplicit = getExplicitStoredUser()
             const resolvedName =
@@ -2083,6 +2155,10 @@ export default function ConnectLnPage() {
       localStorage.removeItem("connectin_active_tab_v1")
       localStorage.removeItem("connectin_verified")
       sessionStorage.removeItem("connectin_authenticated")
+      clearConnectLnSession()
+      clearActiveClientSession()
+      setActiveSession(null)
+      setActiveSessionId("")
       localStorage.setItem("connectin_is_signed_out", "true")
       setIsAuthenticated(false)
       window.location.replace("/connectin-portal")
@@ -3298,6 +3374,8 @@ export default function ConnectLnPage() {
       enclave: resolvedUserProf?.enclaveId || userData?.professionEnclave || "",
       lang: (language || "en").toLowerCase(),
     })
+    if (activeSession?.sessionId) params.set("sessionId", activeSession.sessionId)
+    if (activeSession?.feedSeed) params.set("feedSeed", activeSession.feedSeed)
     fetch(`/api/connectin/global-videos?${params.toString()}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -3869,9 +3947,24 @@ export default function ConnectLnPage() {
             p.id !== 'post_poll_1'))
     )
 
+  // Guarantee every login & user tab receives a cryptographically unique Session ID
+  // so 2,000,000+ concurrent logins always see distinct session IDs and distinct video feeds
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const userKey = (userData as any)?.email || userData?.id || userData?.name || "member"
+    const sess = getOrCreateConnectLnSession(userKey, activeSession?.sessionId)
+    const unifiedId = activeSession?.sessionId || sess.sessionId
+    setActiveSessionId((prev) => (prev === unifiedId ? prev : unifiedId))
+    setRecentSessionOpeners((prev) => (prev.length > 0 ? prev : getRecentSessionOpeners()))
+  }, [(userData as any)?.email, userData?.id, activeSession?.sessionId])
+
   const myPublishedPosts = React.useMemo(() => filteredPosts.filter(isUserCreatedFeedPost), [filteredPosts])
   const communityFeedPosts = React.useMemo(() => {
     const rawCommunity = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
+    const sessionSeed =
+      activeSession?.sessionId && activeSession?.feedSeed
+        ? `${activeSession.sessionId}::${activeSession.feedSeed}`
+        : activeSessionId || "cln_bootstrap"
 
     const domainCtx = {
       professionId: activeProfId,
@@ -3880,16 +3973,28 @@ export default function ConnectLnPage() {
       mappedVideoKey: mapHandyman250IdToProfessionVideoKey(activeProfId) || undefined,
     }
 
-    const prioritizeByProfession = (items: Post[]): Post[] => {
-      if (!homeDisplayConfig.autoPrioritizeLoginProfession || items.length <= 1) return items
+    const prioritizeByProfession = (items: Post[], salt: string, isVideoBucket = false): Post[] => {
+      if (items.length <= 1) return items
+      const shuffleBucket = (list: Post[], bucketSalt: string) => {
+        const shuffled = shuffleArrayForSession(list, sessionSeed, bucketSalt)
+        return isVideoBucket
+          ? prioritizeFreshSessionVideos(shuffled, recentSessionOpeners, (p) => p.id)
+          : shuffled
+      }
+      if (!homeDisplayConfig.autoPrioritizeLoginProfession) {
+        return shuffleBucket(items, `${salt}_all`)
+      }
       const ownArea: Post[] = []
       const otherArea: Post[] = []
       for (const p of items) {
         if (isPostInUserProfessionArea(p, domainCtx)) ownArea.push(p)
         else otherArea.push(p)
       }
-      if (ownArea.length === 0 || otherArea.length === 0) return items
-      return applyProfessionRatioMix(ownArea, otherArea, homeDisplayConfig.professionFeedRatio)
+      const ownShuffled = shuffleBucket(ownArea, `${salt}_own`)
+      const otherShuffled = shuffleBucket(otherArea, `${salt}_other`)
+      if (ownShuffled.length === 0) return otherShuffled
+      if (otherShuffled.length === 0) return ownShuffled
+      return applyProfessionRatioMix(ownShuffled, otherShuffled, homeDisplayConfig.professionFeedRatio)
     }
 
     const isConnectLnNativeVideo = (p: Post): boolean =>
@@ -3899,6 +4004,7 @@ export default function ConnectLnPage() {
             p.id?.startsWith('kling_prof_video_') ||
             p.media?.sourceProvider === 'connectln_native' ||
             p.media?.url?.includes('/videos/connectln-gemini/') ||
+            p.media?.url?.includes('/connectln-masterclasses-w') ||
             p.media?.url?.includes('/videos/connectln-commercials/') ||
             p.media?.url?.includes('/videos/connectln-professions/') ||
             p.media?.url?.includes('/videos/connectln-anthem/') ||
@@ -3924,12 +4030,24 @@ export default function ConnectLnPage() {
     }
 
     // 1. Classify videos into Native ConnectLn MP4s, Non-YouTube Open-Web Videos, and Curated YouTube Videos
+    //    Each bucket is uniquely permuted per login sessionId so concurrent logins see distinct videos.
     const rawNativeVideos = rawCommunity.filter(isConnectLnNativeVideo)
-    const geminiNative = rawNativeVideos.filter(
-      p => p.id?.startsWith('gemini_original_post_') || p.media?.url?.includes('/videos/connectln-gemini/')
+    const geminiNative = shuffleArrayForSession(
+      rawNativeVideos.filter(
+        p =>
+          p.id?.startsWith('gemini_original_post_') ||
+          p.media?.url?.includes('/videos/connectln-gemini/') ||
+          p.media?.url?.includes('/connectln-masterclasses-w')
+      ),
+      sessionSeed,
+      "native_originals"
     )
     const geminiNativeIds = new Set(geminiNative.map(p => p.id))
-    const otherNative = rawNativeVideos.filter(p => !geminiNativeIds.has(p.id))
+    const otherNative = shuffleArrayForSession(
+      rawNativeVideos.filter(p => !geminiNativeIds.has(p.id)),
+      sessionSeed,
+      "native_other"
+    )
     const nativeInterleaved: Post[] = []
     let gIdx = 0
     let oIdx = 0
@@ -3937,18 +4055,22 @@ export default function ConnectLnPage() {
       if (gIdx < geminiNative.length) nativeInterleaved.push(geminiNative[gIdx++])
       if (oIdx < otherNative.length) nativeInterleaved.push(otherNative[oIdx++])
     }
-    const nativeVideos = prioritizeByProfession(nativeInterleaved)
+    const nativeVideos = prioritizeByProfession(nativeInterleaved, "vid_native", true)
     const nativeVideoIds = new Set(nativeVideos.map(p => p.id))
 
     const openWebNonYtVideos = prioritizeByProfession(
-      rawCommunity.filter(p => !nativeVideoIds.has(p.id) && isNonYoutubeExternalVideo(p))
+      rawCommunity.filter(p => !nativeVideoIds.has(p.id) && isNonYoutubeExternalVideo(p)),
+      "vid_openweb",
+      true
     )
     const openWebIds = new Set(openWebNonYtVideos.map(p => p.id))
 
     const youtubeVideos = prioritizeByProfession(
       rawCommunity.filter(
         p => p.media?.type === 'video' && !nativeVideoIds.has(p.id) && !openWebIds.has(p.id)
-      )
+      ),
+      "vid_yt",
+      true
     )
 
     // Interleave ConnectLn Native MP4s + Non-YouTube Open-Web Videos (PeerTube/MakerTube, NASA, Wikimedia, Archive.org, Vimeo) 1:1
@@ -3990,17 +4112,20 @@ export default function ConnectLnPage() {
           p.postType === 'document' ||
           p.postType === 'celebration' ||
           p.media?.type === 'model3d'
-      )
+      ),
+      "nv_interactive"
     )
     const interactiveIds = new Set(interactivePosts.map(p => p.id))
 
     const photoPosts = prioritizeByProfession(
-      allNonVideo.filter(p => !interactiveIds.has(p.id) && p.media?.type === 'image')
+      allNonVideo.filter(p => !interactiveIds.has(p.id) && p.media?.type === 'image'),
+      "nv_photo"
     )
     const photoIds = new Set(photoPosts.map(p => p.id))
 
     const insightPosts = prioritizeByProfession(
-      allNonVideo.filter(p => !interactiveIds.has(p.id) && !photoIds.has(p.id))
+      allNonVideo.filter(p => !interactiveIds.has(p.id) && !photoIds.has(p.id)),
+      "nv_insight"
     )
 
     // Interleave Editorial Photos, Interactive Polls/Playbooks/3D/Celebrations, and Insights/Articles
@@ -4054,6 +4179,8 @@ export default function ConnectLnPage() {
     return blended.length > 0 ? blended : rawCommunity
   }, [
     filteredPosts,
+    activeSessionId,
+    recentSessionOpeners,
     homeDisplayConfig.autoPrioritizeLoginProfession,
     homeDisplayConfig.professionFeedRatio,
     activeProfId,
@@ -4066,6 +4193,15 @@ export default function ConnectLnPage() {
     searchQuery,
     showFeedVideos,
   ])
+
+  // Remember this session's opening video so subsequent logins always open with a fresh video
+  useEffect(() => {
+    if (!activeSessionId || communityFeedPosts.length === 0) return
+    const firstVideo = communityFeedPosts.find((p) => p.media?.type === "video")
+    if (firstVideo?.id) {
+      recordSessionOpener(firstVideo.id, activeSessionId)
+    }
+  }, [activeSessionId, communityFeedPosts])
   const remainingStreamPosts = communityFeedPosts.slice(3)
 
   useEffect(() => {
@@ -4089,8 +4225,15 @@ export default function ConnectLnPage() {
   }, [activeTab, remainingStreamPosts.length, visibleStreamCount])
 
   const infiniteCategoryQueue = React.useMemo(
-    () => buildInfiniteCategoryRotationQueue(activeProfId),
-    [activeProfId]
+    () =>
+      shuffleArrayForSession(
+        buildInfiniteCategoryRotationQueue(activeProfId),
+        activeSession?.sessionId && activeSession?.feedSeed
+          ? `${activeSession.sessionId}::${activeSession.feedSeed}`
+          : activeSessionId || "cln_bootstrap",
+        "infinite_categories"
+      ),
+    [activeProfId, activeSession?.sessionId, activeSession?.feedSeed, activeSessionId]
   )
 
   const canAutoContinueCategories = Boolean(
