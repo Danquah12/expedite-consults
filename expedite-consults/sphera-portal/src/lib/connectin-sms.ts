@@ -10,6 +10,7 @@ interface SendSMSParams {
   code: string
   fullName?: string
   channel?: "sms" | "call"
+  preferVerifyCall?: boolean
 }
 
 export function formatE164Phone(phone: string): string {
@@ -20,7 +21,8 @@ export async function sendConnectInSMS({
   toPhone,
   code,
   fullName = "Member",
-  channel = "sms"
+  channel = "sms",
+  preferVerifyCall = false,
 }: SendSMSParams): Promise<{ success: boolean; error?: string; sid?: string }> {
   try {
     const rawCleanPhone = formatE164Phone(toPhone)
@@ -47,7 +49,38 @@ export async function sendConnectInSMS({
       const authHeader = Buffer.from(`${accountSid}:${authToken}`).toString("base64")
 
       if (channel === "call") {
-        // Direct Twilio Voice Call with Polly Joanna Speech Synthesis and 2s pause + repetition
+        // When invoked as a dedicated voice-call channel (not paired in parallel with Verify SMS),
+        // prefer Twilio Verify Voice first so calls originate from STIR/SHAKEN A-attested carrier-whitelisted numbers
+        // that T-Mobile/Verizon/AT&T Scam Shield and iOS Silence Unknown Callers do not suppress.
+        if (preferVerifyCall && verifyServiceSid) {
+          try {
+            const verifyCallUrl = `https://verify.twilio.com/v2/Services/${verifyServiceSid}/Verifications`
+            const vParams = new URLSearchParams()
+            vParams.append("To", cleanPhone)
+            vParams.append("Channel", "call")
+
+            const vRes = await fetch(verifyCallUrl, {
+              method: "POST",
+              headers: {
+                Authorization: `Basic ${authHeader}`,
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              body: vParams.toString()
+            })
+            const vData = await vRes.json()
+            if (vRes.ok && vData.sid) {
+              console.log(`[Twilio Verify Call Dispatched (Primary)] To: ${cleanPhone} SID: ${vData.sid}`)
+              return { success: true, sid: vData.sid }
+            }
+            lastError = vData.message || lastError || `Twilio Verify Call error ${vData.code || vRes.status}`
+            console.warn("[Twilio Verify Call Primary Notice - falling back to Direct Voice]", lastError)
+          } catch (vErr: any) {
+            lastError = vErr?.message || lastError
+            console.warn("[Twilio Verify Call primary fetch error]", lastError)
+          }
+        }
+
+        // Direct Twilio Voice Call with Polly Joanna Speech Synthesis, 55s ring timeout, and 2s pause + repetition
         if (fromPhone) {
           const spokenCode = code.split("").join(", ")
           const twiml = `<Response><Pause length="2"/><Say voice="Polly.Joanna">Hello, this is ConnectLn Security by Expedite Consults. Your one-time verification code is: ${spokenCode}. I repeat, your security code is: ${spokenCode}. Thank you for using ConnectLn.</Say><Pause length="2"/><Say voice="Polly.Joanna">Your code once more is: ${spokenCode}. Goodbye.</Say></Response>`
@@ -56,6 +89,7 @@ export async function sendConnectInSMS({
           const params = new URLSearchParams()
           params.append("To", cleanPhone)
           params.append("From", fromPhone)
+          params.append("Timeout", "55")
           params.append("Twiml", twiml)
 
           try {
@@ -82,7 +116,7 @@ export async function sendConnectInSMS({
         }
 
         // Voice Call Fallback via Twilio Verify Service
-        if (verifyServiceSid) {
+        if (!preferVerifyCall && verifyServiceSid) {
           try {
             const verifyCallUrl = `https://verify.twilio.com/v2/Services/${verifyServiceSid}/Verifications`
             const vParams = new URLSearchParams()
@@ -146,8 +180,9 @@ export async function sendConnectInSMS({
         }
       }
 
-      // Direct Twilio SMS fallback
-      if (fromPhone) {
+      // Direct Twilio SMS fallback (skip for US/Canada +1 numbers when Verify is configured because unregistered 10DLC fails silently with 30034)
+      const isNorthAmerica = cleanPhone.startsWith("+1") && cleanPhone.length === 12
+      if (fromPhone && !(isNorthAmerica && verifyServiceSid)) {
         const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`
         const params = new URLSearchParams()
         params.append("To", cleanPhone)

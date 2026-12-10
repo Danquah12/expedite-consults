@@ -387,6 +387,7 @@ export async function POST(req: NextRequest) {
             code: otpCode,
             fullName: name,
             channel: "call",
+            preferVerifyCall: true,
           }),
           realEmail
             ? sendConnectInOTPEmail({

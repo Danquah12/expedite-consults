@@ -131,7 +131,11 @@ export function ConnectLnPhoneVerificationGate({
       setPendingPhone(data.phone || e164)
       setChallenge(data.otpChallengeToken || "")
       setStep("code")
-      setInfo(data.message || "Enter the 6-digit code we sent you.")
+      const helperHint =
+        data.callDispatched && !data.smsDispatched
+          ? " Tip: If your phone silences unknown calls, tap 💬 Resend SMS or enter the 6-digit code from your email."
+          : ""
+      setInfo((data.message || "Enter the 6-digit code we sent you.") + helperHint)
     } catch (err: any) {
       setError(err?.message || "Could not send verification code.")
     } finally {
@@ -315,39 +319,6 @@ export function ConnectLnPhoneVerificationGate({
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  setChannel("call")
-                  setBusy(true)
-                  setError("")
-                  try {
-                    const res = await fetch("/api/connectin/calls/whatsapp", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        action: "send_phone_2fa",
-                        phone: pendingPhone,
-                        name: viewerName,
-                        email: viewerEmail,
-                        channel: "call",
-                      }),
-                    })
-                    const data = await res.json()
-                    if (!res.ok || !data?.ok) throw new Error(data?.error || "Could not place call.")
-                    if (data.otpChallengeToken) setChallenge(data.otpChallengeToken)
-                    setInfo(data.message || "Automated phone call placed.")
-                  } catch (err: any) {
-                    setError(err?.message || "Could not place call.")
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-                className="rounded-md bg-[#EFE8DA] px-2.5 py-1 text-[#5E3119] cursor-pointer disabled:opacity-50"
-              >
-                📞 Resend via Call
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
                   setChannel("sms")
                   setBusy(true)
                   setError("")
@@ -373,9 +344,45 @@ export function ConnectLnPhoneVerificationGate({
                     setBusy(false)
                   }
                 }}
-                className="rounded-md bg-[#EFE8DA] px-2.5 py-1 text-[#5E3119] cursor-pointer disabled:opacity-50"
+                className="rounded-md bg-[#7C4225] text-white px-2.5 py-1 cursor-pointer disabled:opacity-50"
               >
                 💬 Resend SMS
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setChannel("call")
+                  setBusy(true)
+                  setError("")
+                  try {
+                    const res = await fetch("/api/connectin/calls/whatsapp", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "send_phone_2fa",
+                        phone: pendingPhone,
+                        name: viewerName,
+                        email: viewerEmail,
+                        channel: "call",
+                      }),
+                    })
+                    const data = await res.json()
+                    if (!res.ok || !data?.ok) throw new Error(data?.error || "Could not place call.")
+                    if (data.otpChallengeToken) setChallenge(data.otpChallengeToken)
+                    setInfo(
+                      (data.message || "Automated phone call placed.") +
+                        " If your phone silences unknown calls, tap 💬 Resend SMS or check your email."
+                    )
+                  } catch (err: any) {
+                    setError(err?.message || "Could not place call.")
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+                className="rounded-md bg-[#EFE8DA] px-2.5 py-1 text-[#5E3119] cursor-pointer disabled:opacity-50"
+              >
+                📞 Resend via Call
               </button>
               {isRealEmail && (
                 <button
