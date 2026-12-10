@@ -82,6 +82,9 @@ export function NoctisFrontiersChannelModal({
   const [selectedVideo, setSelectedVideo] = useState<NoctisFrontierVideoItem | null>(
     () => NOCTIS_FRONTIERS_VIDEOS[0] || null
   )
+  const [videoCategory, setVideoCategory] = useState<
+    "all" | "engines" | "engineering" | "clinical" | "specialist"
+  >("all")
   const [dynamicVideoBriefing, setDynamicVideoBriefing] = useState<{
     engineId: string
     engineName: string
@@ -595,37 +598,96 @@ export function NoctisFrontiersChannelModal({
                     takeaways={selectedVideo.takeaways}
                     posterImageUrl={selectedVideo.posterUrl}
                     autoPlay={true}
-                    relatedVideos={NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.slug !== selectedVideo.slug).map((v) => ({
-                      youtubeId: v.youtubeId,
-                      directVideoUrl: v.mp4Url,
-                      sourceProvider: "connectln_native",
-                      title: v.title,
-                      speaker: v.speaker,
-                      speakerRole: v.speakerHeadline,
-                      serialPlate: v.engineId,
-                      durationLabel: v.durationLabel,
-                      description: v.narratorScript,
-                      takeaways: v.takeaways,
-                      thumbnailUrl: v.posterUrl,
-                      categoryLabel: v.kind === "studio" ? "Frontier Studio" : "Sovereign Engine",
-                      enclaveId: v.enclaveId,
-                    }))}
+                    relatedVideos={NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.slug !== selectedVideo.slug)
+                      .slice(0, 24)
+                      .map((v) => ({
+                        youtubeId: v.youtubeId,
+                        directVideoUrl: v.mp4Url,
+                        sourceProvider: "connectln_native",
+                        title: v.title,
+                        speaker: v.speaker,
+                        speakerRole: v.speakerHeadline,
+                        serialPlate: v.engineId,
+                        durationLabel: v.durationLabel,
+                        description: v.narratorScript,
+                        takeaways: v.takeaways,
+                        thumbnailUrl: v.posterUrl,
+                        categoryLabel: v.kind === "studio" ? "Frontier Studio" : "Sovereign Engine",
+                        enclaveId: v.enclaveId,
+                      }))}
                   />
                 </div>
               )}
 
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-                  <Film className="h-4 w-4 text-emerald-400" />
-                  <span>All Noctis Frontiers HD Documentaries ({NOCTIS_FRONTIERS_VIDEOS.length})</span>
-                </h3>
-                <span className="text-[11px] text-emerald-300/80">
-                  18 Sovereign Capability Engines · 5 Frontier Studio Tracks (68 Solvers)
-                </span>
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                    <Film className="h-4 w-4 text-emerald-400" />
+                    <span>All Noctis Frontiers HD Documentaries ({NOCTIS_FRONTIERS_VIDEOS.length})</span>
+                  </h3>
+                  <span className="text-[11px] text-emerald-300/80">
+                    18 Sovereign Engines · 5 Track Overviews · 68 Individual Frontier Studios
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: `All (${NOCTIS_FRONTIERS_VIDEOS.length})` },
+                      {
+                        id: "engines",
+                        label: `Sovereign Engines (${NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.kind === "engine").length})`,
+                      },
+                      {
+                        id: "engineering",
+                        label: `20 Engineering Solvers (${NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.engineId.startsWith("NEC-")).length})`,
+                      },
+                      {
+                        id: "clinical",
+                        label: `Clinical, ICU & Bio (${NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.enclaveId === "healthcare_medicine" || v.enclaveId === "science_laboratory_research").length})`,
+                      },
+                      {
+                        id: "specialist",
+                        label: "Quant, SCADA & Tracks",
+                      },
+                    ] as const
+                  ).map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setVideoCategory(pill.id)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer border ${
+                        videoCategory === pill.id
+                          ? "bg-amber-400 text-zinc-950 border-amber-300"
+                          : "bg-white/[0.04] text-emerald-100/85 border-emerald-500/25 hover:bg-emerald-500/15"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {NOCTIS_FRONTIERS_VIDEOS.filter((v) => {
+                  if (videoCategory === "engines" && v.kind !== "engine") return false
+                  if (videoCategory === "engineering" && !v.engineId.startsWith("NEC-")) return false
+                  if (
+                    videoCategory === "clinical" &&
+                    v.enclaveId !== "healthcare_medicine" &&
+                    v.enclaveId !== "science_laboratory_research"
+                  ) {
+                    return false
+                  }
+                  if (
+                    videoCategory === "specialist" &&
+                    (v.kind === "engine" ||
+                      v.engineId.startsWith("NEC-") ||
+                      v.enclaveId === "healthcare_medicine" ||
+                      v.enclaveId === "science_laboratory_research")
+                  ) {
+                    return false
+                  }
                   const q = searchQuery.trim().toLowerCase()
                   if (!q) return true
                   return (

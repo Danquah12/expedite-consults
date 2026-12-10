@@ -40,6 +40,7 @@ import {
   NOCTIS_FRONTIER_WEB_URL,
   type NoctisLiveTelemetryItem,
 } from "@/lib/noctis-frontiers-bridge"
+import { NOCTIS_FRONTIERS_VIDEOS } from "@/lib/noctis-frontiers-videos"
 import type { HomeDisplayConfig } from "@/lib/connectln-home-display-config"
 
 interface RightSidebarNewsProps {
@@ -322,7 +323,7 @@ export function RightSidebarNews({
             className="w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 py-1.5 px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer text-center flex items-center justify-center gap-1.5 shadow-xs"
           >
             <span>🎬</span>
-            <span>Watch Frontiers Videos (23 HD)</span>
+            <span>Watch Frontiers Videos ({NOCTIS_FRONTIERS_VIDEOS.length} HD)</span>
           </button>
           <div className="flex items-center gap-1.5">
             <button

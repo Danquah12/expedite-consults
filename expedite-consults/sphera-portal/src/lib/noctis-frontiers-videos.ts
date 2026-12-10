@@ -1,11 +1,12 @@
 import type { ConnectLnGeminiOriginal } from "./connectln-gemini-originals"
+import { NOCTIS_FRONTIERS_STUDIOS_68_VIDEOS } from "./noctis-frontiers-studios-68"
 
 export interface NoctisFrontierVideoItem extends ConnectLnGeminiOriginal {
   engineId: string
   kind: "engine" | "studio"
 }
 
-export const NOCTIS_FRONTIERS_VIDEOS: NoctisFrontierVideoItem[] = [
+const NOCTIS_FRONTIERS_CORE_23_VIDEOS: NoctisFrontierVideoItem[] = [
   {
     "youtubeId": "nfr1f15ac2a",
     "slug": "noctis-studio-clinical-frontiers-v1",
@@ -1271,6 +1272,11 @@ export const NOCTIS_FRONTIERS_VIDEOS: NoctisFrontierVideoItem[] = [
       }
     ]
   }
+]
+
+export const NOCTIS_FRONTIERS_VIDEOS: NoctisFrontierVideoItem[] = [
+  ...NOCTIS_FRONTIERS_CORE_23_VIDEOS,
+  ...NOCTIS_FRONTIERS_STUDIOS_68_VIDEOS,
 ]
 
 export const NOCTIS_FRONTIER_VIDEO_BY_ENGINE_ID: Record<string, NoctisFrontierVideoItem> =
