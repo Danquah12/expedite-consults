@@ -18,12 +18,15 @@ import {
 import { ConnectLnGroupCallConfigModal } from './ConnectLnGroupCallConfigModal';
 import {
     SavedConnectLnGroup,
+    SavedGroupCategory,
     SAVED_GROUPS_CHANGED_EVENT,
     fetchCloudSavedGroups,
     loadLocalSavedGroups,
     upsertSavedGroupPermanently,
     deleteSavedGroupPermanently,
     normalizeGroupUserKey,
+    inferSavedGroupCategory,
+    getSavedGroupCategoryLabel,
 } from '@/lib/connectln-saved-groups';
 import {
     CONNECTLN_RINGTONE_PRESETS,
@@ -2612,6 +2615,7 @@ export function WhatsAppModeWorkspace({
 
     const persistFormedGroup = async (payload: {
         groupId?: string;
+        category?: SavedGroupCategory;
         mode: 'audio' | 'video';
         roomTitle: string;
         invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>;
@@ -2639,6 +2643,7 @@ export function WhatsAppModeWorkspace({
             id: existing?.id || payload.groupId || `grp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
             name: displayLabel,
             avatar: existing?.avatar || avatar,
+            category: payload.category || existing?.category || inferSavedGroupCategory({ name: displayLabel }),
             members: payload.invitees,
             defaultMode: payload.mode,
             config: {
@@ -2719,6 +2724,7 @@ export function WhatsAppModeWorkspace({
 
     const saveGroupFromModalOnly = async (payload: {
         groupId?: string;
+        category?: SavedGroupCategory;
         mode: 'audio' | 'video';
         roomTitle: string;
         invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>;
@@ -2730,12 +2736,13 @@ export function WhatsAppModeWorkspace({
         if (saved) {
             setCallsSidebarTab('groups');
             setSelectedSavedGroupId(saved.id);
-            triggerToast(`✓ "${saved.name}" saved permanently to your Groups folder.`);
+            triggerToast(`✓ "${saved.name}" saved permanently to Groups (${getSavedGroupCategoryLabel(saved.category)}).`);
         }
     };
 
     const launchConfiguredGroupCall = (payload: {
         groupId?: string;
+        category?: SavedGroupCategory;
         mode: 'audio' | 'video';
         roomTitle: string;
         invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>;

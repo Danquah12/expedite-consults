@@ -37,6 +37,8 @@ import {
     fetchCloudSavedGroups,
     loadLocalSavedGroups,
     normalizeGroupUserKey,
+    inferSavedGroupCategory,
+    getSavedGroupCategoryLabel,
 } from '@/lib/connectln-saved-groups';
 import {
     buildViewerCalendarKeys,
@@ -560,15 +562,17 @@ export function MessagingView({
         }
         const memberNames = group.members.map((m) => m.name).join(', ');
         const lastMsg = persistedMessages[persistedMessages.length - 1];
+        const resolvedCat = inferSavedGroupCategory(group);
+        const catLabel = getSavedGroupCategoryLabel(resolvedCat);
         return {
             id: threadId,
-            channelType: 'Communities',
+            channelType: resolvedCat,
             subType: 'Community Chat',
             title: group.name,
             subtitle:
                 group.members.length > 0
-                    ? `Group (${group.members.length}) · ${memberNames}`
-                    : 'Permanent ConnectLn Group',
+                    ? `${catLabel} Group (${group.members.length}) · ${memberNames}`
+                    : `${catLabel} Group · ConnectLn`,
             avatar: group.avatar,
             onlineStatus: 'online',
             unreadCount: 0,
@@ -2337,7 +2341,14 @@ export function MessagingView({
     };
 
     const matchesMailboxFolder = (t: B2BConversationThread, folder: ConnectLnMailboxFolder): boolean => {
-        if (folder === 'groups') return t.id.startsWith(SAVED_GROUP_THREAD_PREFIX);
+        if (folder === 'groups') {
+            return (
+                t.id.startsWith(SAVED_GROUP_THREAD_PREFIX) ||
+                t.channelType === 'Communities' ||
+                t.subType === 'Community Chat' ||
+                Boolean((t as any).membersCount && (t as any).membersCount > 2)
+            );
+        }
         if (t.id.startsWith(SAVED_GROUP_THREAD_PREFIX)) return folder === 'all_mail';
         if (folder === 'saved_messages') return t.id === 'thread_saved_messages_self';
         if (t.id === 'thread_saved_messages_self') return folder === 'all_mail';
@@ -2471,10 +2482,12 @@ export function MessagingView({
     }, [selectedThreadId]);
 
     // Filter threads based on activeMailboxFolder, activeCustomLabel, activeChannel & searchQuery
-    // When a custom label or explicit channel tab is selected, filter across all threads so the thread list count matches the badge count
+    // Inside the Groups folder, always keep results scoped to Groups while letting Direct / Recruiters / Vendors / Guilds filter categories cleanly.
     const filteredThreads = threads.filter((t) => {
         const matchesFolder =
-            activeCustomLabel || activeChannel !== 'All'
+            activeMailboxFolder === 'groups'
+                ? matchesMailboxFolder(t, 'groups')
+                : activeCustomLabel || activeChannel !== 'All'
                 ? true
                 : matchesMailboxFolder(t, activeMailboxFolder);
         const matchesLabel = matchesCustomLabel(t, activeCustomLabel);
@@ -2715,6 +2728,19 @@ export function MessagingView({
         setMobileShowChat(false);
         if (folder === 'ai_inbox') {
             fetchNoctisInboxBriefing();
+        }
+        if (folder === 'groups') {
+            void fetchCloudSavedGroups(savedGroupOwnerKey).then((list) => {
+                setSavedGroups(list);
+                setThreads((prev) => {
+                    const existingById = new Map(prev.map((t) => [t.id, t]));
+                    const withoutOld = prev.filter((t) => !t.id.startsWith(SAVED_GROUP_THREAD_PREFIX));
+                    const groupThreads = list.map((grp) =>
+                        buildThreadForSavedGroup(grp, existingById.get(buildSavedGroupThreadId(grp.id))?.messages)
+                    );
+                    return [...groupThreads, ...withoutOld];
+                });
+            });
         }
         const matching = threads.filter((t) => matchesMailboxFolder(t, folder));
         if (matching.length > 0) {
@@ -5002,9 +5028,14 @@ export function MessagingView({
 
     const currentEnclaveObj = PROFESSION_ENCLAVES.find((e) => e.id === selectedEnclave);
 
-    // Channel pill counts
-    const countByChannel = (ch: ChannelFilterType) =>
-        ch === 'All' ? threads.length : threads.filter((t) => t.channelType === ch).length;
+    // Channel pill counts (scoped to Groups when viewing the Groups folder so Direct/Recruiters/Vendors/Guilds show exact group counts)
+    const countByChannel = (ch: ChannelFilterType) => {
+        const base =
+            activeMailboxFolder === 'groups'
+                ? threads.filter((t) => matchesMailboxFolder(t, 'groups'))
+                : threads.filter((t) => !t.id.startsWith(SAVED_GROUP_THREAD_PREFIX));
+        return ch === 'All' ? base.length : base.filter((t) => t.channelType === ch).length;
+    };
 
     const totalUnreadCount = threads.reduce((acc, t) => acc + (t.unreadCount || 0), 0);
 
@@ -6111,9 +6142,12 @@ export function MessagingView({
                                             ) {
                                                 setActiveMailboxFolder('inbox');
                                             }
-                                            const matching = threads.filter((t) =>
-                                                tab.id === 'All' ? true : t.channelType === tab.id
-                                            );
+                                            const matching = threads.filter((t) => {
+                                                if (activeMailboxFolder === 'groups' && !matchesMailboxFolder(t, 'groups')) {
+                                                    return false;
+                                                }
+                                                return tab.id === 'All' ? true : t.channelType === tab.id;
+                                            });
                                             if (matching.length > 0 && !matching.some((t) => t.id === selectedThreadId)) {
                                                 setSelectedThreadId(matching[0].id);
                                             }
@@ -6126,8 +6160,12 @@ export function MessagingView({
                                         style={isActive ? { color: '#FFFFFF' } : undefined}
                                     >
                                         <span>{tab.label}</span>
-                                        {isActive && (
-                                            <span className="text-[10px] font-semibold text-white/90">
+                                        {(isActive || (activeMailboxFolder === 'groups' && count > 0)) && (
+                                            <span
+                                                className={`text-[10px] font-semibold ${
+                                                    isActive ? 'text-white/90' : 'text-slate-500'
+                                                }`}
+                                            >
                                                 {count}
                                             </span>
                                         )}

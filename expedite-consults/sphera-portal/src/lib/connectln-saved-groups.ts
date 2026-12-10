@@ -3,10 +3,46 @@ import type {
   GroupCallInviteeOption,
 } from "@/components/connectln/ConnectLnWhatsAppCallModal"
 
+export type SavedGroupCategory = "People" | "Companies" | "Products" | "Communities"
+
+export const SAVED_GROUP_CATEGORY_OPTIONS: Array<{
+  id: SavedGroupCategory
+  label: string
+}> = [
+  { id: "People", label: "Direct" },
+  { id: "Companies", label: "Recruiters" },
+  { id: "Products", label: "Vendors" },
+  { id: "Communities", label: "Guilds" },
+]
+
+export function inferSavedGroupCategory(group: {
+  category?: SavedGroupCategory
+  name?: string
+}): SavedGroupCategory {
+  if (
+    group.category === "People" ||
+    group.category === "Companies" ||
+    group.category === "Products" ||
+    group.category === "Communities"
+  ) {
+    return group.category
+  }
+  const n = String(group.name || "").toLowerCase()
+  if (/\b(recruit|hiring|talent|hr|interview|career)\b/.test(n)) return "Companies"
+  if (/\b(vendor|supplier|procure|bazaar|store|market|product|buyer)\b/.test(n)) return "Products"
+  if (/\b(guild|community|chapter|association|council|fellow|cohort|network)\b/.test(n)) return "Communities"
+  return "People"
+}
+
+export function getSavedGroupCategoryLabel(cat?: SavedGroupCategory): string {
+  return SAVED_GROUP_CATEGORY_OPTIONS.find((o) => o.id === cat)?.label || "Direct"
+}
+
 export interface SavedConnectLnGroup {
   id: string
   name: string
   avatar: string
+  category?: SavedGroupCategory
   members: Array<GroupCallInviteeOption & { prettyPhone?: string }>
   defaultMode: "audio" | "video"
   config: GroupCallInitialConfig

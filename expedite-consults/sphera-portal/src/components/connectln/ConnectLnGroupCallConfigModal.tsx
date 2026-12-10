@@ -27,7 +27,12 @@ import type {
   GroupCallInitialConfig,
   GroupCallInviteeOption,
 } from "./ConnectLnWhatsAppCallModal"
-import type { SavedConnectLnGroup } from "@/lib/connectln-saved-groups"
+import {
+  SAVED_GROUP_CATEGORY_OPTIONS,
+  inferSavedGroupCategory,
+  type SavedConnectLnGroup,
+  type SavedGroupCategory,
+} from "@/lib/connectln-saved-groups"
 
 export interface GroupCallMemberOption {
   id: string
@@ -47,6 +52,7 @@ interface ConnectLnGroupCallConfigModalProps {
   editingGroup?: SavedConnectLnGroup | null
   onSaveGroupOnly?: (payload: {
     groupId?: string
+    category: SavedGroupCategory
     mode: "audio" | "video"
     roomTitle: string
     invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>
@@ -54,6 +60,7 @@ interface ConnectLnGroupCallConfigModalProps {
   }) => void
   onLaunchGroupCall: (payload: {
     groupId?: string
+    category: SavedGroupCategory
     mode: "audio" | "video"
     roomTitle: string
     invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>
@@ -110,6 +117,7 @@ export function ConnectLnGroupCallConfigModal({
     () => `wa_grp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
   )
   const [roomTitle, setRoomTitle] = useState<string>("")
+  const [groupCategory, setGroupCategory] = useState<SavedGroupCategory>("People")
   const [mode, setMode] = useState<"audio" | "video">(() => loadSavedGroupPrefs().mode)
   const [lobbyEnabled, setLobbyEnabled] = useState<boolean>(
     () => loadSavedGroupPrefs().lobbyEnabled
@@ -147,6 +155,7 @@ export function ConnectLnGroupCallConfigModal({
     setMemberSearch("")
     if (editingGroup) {
       setRoomTitle(editingGroup.name || "")
+      setGroupCategory(inferSavedGroupCategory(editingGroup))
       setMode(editingGroup.defaultMode === "audio" ? "audio" : "video")
       setLobbyEnabled(Boolean(editingGroup.config?.lobbyEnabled))
       setMuteOnEntry(Boolean(editingGroup.config?.muteOnEntry))
@@ -167,6 +176,7 @@ export function ConnectLnGroupCallConfigModal({
       )
     } else {
       setRoomTitle("")
+      setGroupCategory("People")
       setSelectedInvitees([])
     }
 
@@ -333,6 +343,7 @@ export function ConnectLnGroupCallConfigModal({
   const handleLaunch = () => {
     onLaunchGroupCall({
       groupId: editingGroup?.id,
+      category: groupCategory,
       mode,
       roomTitle: roomTitle.trim(),
       invitees: selectedInvitees.map(({ name, phone, prettyPhone, email, avatar }) => ({
@@ -357,6 +368,7 @@ export function ConnectLnGroupCallConfigModal({
     if (!roomTitle.trim() && selectedInvitees.length === 0) return
     onSaveGroupOnly({
       groupId: editingGroup?.id,
+      category: groupCategory,
       mode,
       roomTitle: roomTitle.trim(),
       invitees: selectedInvitees.map(({ name, phone, prettyPhone, email, avatar }) => ({
@@ -493,6 +505,32 @@ export function ConnectLnGroupCallConfigModal({
                   <span>Voice</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* 2b. Group Folder Category (Direct, Recruiters, Vendors, Guilds) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5E3119]">
+              Group Category
+            </span>
+            <div className="inline-flex items-center gap-1 rounded-xl border border-[#D0C4AE] bg-[#EFE8DA] p-0.5">
+              {SAVED_GROUP_CATEGORY_OPTIONS.map((opt) => {
+                const active = groupCategory === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setGroupCategory(opt.id)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                      active
+                        ? "bg-[#7C4225] text-[#FBF8F3] shadow-2xs"
+                        : "text-[#5E3119] hover:bg-[#E2D9C8]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
             </div>
           </div>
 

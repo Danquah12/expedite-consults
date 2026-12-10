@@ -33,6 +33,7 @@ interface StoredCommState {
     id: string
     name: string
     avatar: string
+    category?: "People" | "Companies" | "Products" | "Communities"
     members: Array<{
       name: string
       email?: string
