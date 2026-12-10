@@ -1240,6 +1240,8 @@ export function FeedPostCard({
                 serialPlate={post.media.serialPlate || "CLN-FEED"}
                 speaker={resolvedAuthorName}
                 durationLabel={post.media.duration || "3:45"}
+                sourceLanguage={post.media.sourceLanguage}
+                sourceLanguageLabel={post.media.sourceLanguageLabel}
                 onExclusiveStop={() => setWatchCompanionVideo(false)}
                 className="w-full"
               />

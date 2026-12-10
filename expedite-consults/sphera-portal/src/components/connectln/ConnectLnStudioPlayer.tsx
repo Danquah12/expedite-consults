@@ -404,8 +404,10 @@ export function ConnectLnStudioPlayer({
     [activeYoutubeId, activeSourceLangRaw, activeSourceLangLabel, activeTitle, activeDescription, activeSpeakerRole]
   )
   const [detectedSourceLangOverride, setDetectedSourceLangOverride] = useState<string | null>(null)
+  const [translatedDisplayTitle, setTranslatedDisplayTitle] = useState<string | null>(null)
   useEffect(() => {
     setDetectedSourceLangOverride(null)
+    setTranslatedDisplayTitle(null)
   }, [activeYoutubeId, activeTitle, activeSourceLangRaw])
 
   const normalizedSourceLang = (
@@ -1842,8 +1844,13 @@ export function ConnectLnStudioPlayer({
             <span className="inline-flex items-center gap-1 rounded-full bg-[#0A66C2]/90 text-white px-1.5 sm:px-2 py-0.5 text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider shrink-0">
               Studio
             </span>
+            {normalizedSourceLang !== "en" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/90 text-white px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase tracking-wider shrink-0">
+                {normalizedSourceLang.toUpperCase()} → {(preferredNoctisLang || "en").toUpperCase()}
+              </span>
+            )}
             <span className="text-[10.5px] sm:text-[11px] font-semibold text-zinc-100 line-clamp-1 min-w-0">
-              {activeTitle}
+              {translatedDisplayTitle || activeTitle}
             </span>
           </div>
 
@@ -2619,6 +2626,13 @@ export function ConnectLnStudioPlayer({
         takeaways={activeTakeaways}
         sourceLanguage={normalizedSourceLang}
         sourceLanguageLabel={resolvedSourceLangLabel}
+        onTranslatedMeta={({ title: nextTranslatedTitle, targetLang }) => {
+          if (targetLang === normalizedSourceLang) {
+            setTranslatedDisplayTitle(null)
+          } else if (nextTranslatedTitle && nextTranslatedTitle.trim().length > 0) {
+            setTranslatedDisplayTitle(nextTranslatedTitle.trim())
+          }
+        }}
         onDetectedSourceLanguage={(detectedLang) => {
           const clean = String(detectedLang || "").trim().toLowerCase().split("-")[0]
           if (!clean) return

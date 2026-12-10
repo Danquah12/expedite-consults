@@ -95,33 +95,72 @@ export function detectNonEnglishLanguageFromText(sample: string): string | null 
     return "sw"
   }
 
-  // Strong Spanish natural-language text scoring (catches raw Spanish captions/titles/transcripts!)
+  // Strong Spanish natural-language text scoring (catches short & long Spanish titles/captions/transcripts)
   const lower = raw.toLowerCase()
   let esHits = 0
   if (/[¿¡ñ]/.test(lower)) esHits += 2
   const esMatches = lower.match(
-    /\b(cómo|como|para|con|los|las|una|uno|del|que|por|pero|esta|este|esto|aquí|aqui|vamos|hacer|usar|escuadra|carpintería|electricidad|refrigeración|instalación|medida|corte|paso|siguiente|herramienta|circuito|voltaje|compresor|tubería|madera|taller|curso|aprende|tutorial|hola|amigos|bienvenidos)\b/g
+    /\b(cómo|como|para|con|los|las|una|uno|del|que|por|pero|esta|este|esto|aquí|aqui|vamos|hacer|usar|escuadra|carpintería|electricidad|eléctrico|electrico|refrigeración|instalación|medida|corte|paso|siguiente|herramienta|circuito|voltaje|compresor|tubería|madera|taller|curso|aprende|tutorial|hola|amigos|bienvenidos|mecánica|soldadura|salud|derecho|cocina|ingeniería|arquitectura)\b/g
   )
   if (esMatches) esHits += esMatches.length
-  if (esHits >= 4) return "es"
+  if (esHits >= 2 && (/[áéíóúñ¿¡]/.test(lower) || esHits >= 3)) return "es"
 
-  // Strong French text scoring
+  // Strong French text scoring (catches short medical/tech/craft French titles like "Implant d'ostéosynthèse pour le traitement des fractures")
+  let frHits = 0
+  if (/\b(d'|l'|qu'|c'|n')[a-zàâçéèêëîïôûùüÿœ]/i.test(lower)) frHits += 2
   const frMatches = lower.match(
-    /\b(bonjour|avec|pour|dans|les|des|une|comment|faire|bois|menuiserie|plomberie|cuivre|assemblage|vous|nous|cette|sont|très|bien|étape|outil)\b/g
+    /\b(bonjour|avec|pour|dans|les|des|une|comment|faire|bois|menuiserie|plomberie|cuivre|assemblage|vous|nous|cette|sont|très|bien|étape|outil|traitement|fractures|appliquer|ouvrir|télécharger|installer|fonctionnent|ressources|électricité|cours|formation|chantier|soudure|usinage|ingénierie|médecine|anatomie|cuisine|droit|architecture|moyen|humérus|ostéosynthèse|le|la|du)\b/g
   )
-  if (frMatches && frMatches.length >= 4) return "fr"
+  if (frMatches) frHits += frMatches.length
+  if (frHits >= 3 && (/[àâçéèêëîïôûùüœ]|(d'|l')/.test(lower) || frHits >= 4)) return "fr"
+
+  // Strong German text scoring (catches short German titles like "Austausch Lenkstockschalter für die Hupe", "Was ich mit KI mache")
+  let deHits = 0
+  if (/ß/.test(lower)) deHits += 2
+  const deMatches = lower.match(
+    /\b(und|der|die|das|mit|für|wie|man|hier|wir|einen|einem|nicht|wird|werden|werkzeug|holz|winkel|schritt|willkommen|austausch|mache|ich|was|anleitung|elektrotechnik|tischlerei|handwerk|maschinenbau|schweißen|schweisstechnik|medizin|pflege|physik|chemie|hupe|lenkstockschalter|photovoltaik|energietechnik|informatik|programmieren)\b/g
+  )
+  if (deMatches) deHits += deMatches.length
+  if (deHits >= 2 && (/[äöüß]/.test(lower) || deHits >= 3)) return "de"
 
   // Strong Portuguese text scoring
+  let ptHits = 0
+  if (/[ãõç]/.test(lower)) ptHits += 2
   const ptMatches = lower.match(
-    /\b(você|voce|para|como|fazer|com|uma|marcenaria|madeira|ferramentas|olá|ola|aqui|vamos|isso|também|tambem|muito|passo|corte)\b/g
+    /\b(você|voce|para|como|fazer|com|uma|marcenaria|madeira|ferramentas|olá|ola|aqui|vamos|isso|também|tambem|muito|passo|corte|elétrica|eletrica|soldagem|usinagem|mecânica|engenharia|aula|obra|hidráulica|enfermagem|saúde|gastronomia)\b/g
   )
-  if (ptMatches && ptMatches.length >= 4) return "pt"
+  if (ptMatches) ptHits += ptMatches.length
+  if (ptHits >= 2 && (/[ãõçáéíóú]/.test(lower) || ptHits >= 3)) return "pt"
 
-  // Strong German text scoring
-  const deMatches = lower.match(
-    /\b(und|der|die|das|mit|für|wie|man|hier|wir|einen|einem|nicht|wird|werden|werkzeug|holz|winkel|schritt|willkommen)\b/g
+  // Strong Polish text scoring
+  let plHits = 0
+  if (/[ąćęłńóśźż]/.test(lower)) plHits += 2
+  const plMatches = lower.match(
+    /\b(jak|podłączyć|rozdzielnię|elektryczną|elektryka|stolarstwo|hydraulika|spawanie|obróbka|poradnik|budowa|programowanie|mechanika|samochodowa|inżynieria|kurs|krok)\b/g
   )
-  if (deMatches && deMatches.length >= 5) return "de"
+  if (plMatches) plHits += plMatches.length
+  if (plHits >= 2) return "pl"
+
+  // Strong Italian text scoring
+  const itMatches = lower.match(
+    /\b(falegnameria|ingegneria|elettricista|idraulica|meccanica|infermieristica|cucina|italiana|architettura|restauro|agricoltura|corso|lezione|come|fare|degli|della|delle|nella|nel|sono|per|con)\b/g
+  )
+  if (itMatches && itMatches.length >= 3) return "it"
+
+  // Strong Dutch text scoring
+  const nlMatches = lower.match(
+    /\b(timmerwerk|houtbewerking|elektrotechniek|zonnepanelen|energietransitie|geneeskunde|verpleegkunde|programmeren|techniek|bouw|hoe|voor|van|een|met|het|maken|uitleg)\b/g
+  )
+  if (nlMatches && nlMatches.length >= 3) return "nl"
+
+  // Strong Turkish text scoring
+  let trHits = 0
+  if (/[ğşışçöü]/.test(lower) && /[ğşı]/.test(lower)) trHits += 2
+  const trMatches = lower.match(
+    /\b(marangozluk|ahşap|elektrik|tesisat|inşaat|mühendislik|eğitim|yazılım|programlama|kaynak|tamir|nasıl|yapılır|hemşirelik|sağlık)\b/g
+  )
+  if (trMatches) trHits += trMatches.length
+  if (trHits >= 2) return "tr"
 
   return null
 }

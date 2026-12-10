@@ -118,6 +118,8 @@ export interface NoctisVideoInterpreterProps {
   sourceLanguageLabel?: string
   /** Callback fired when true spoken language is detected from captions/transcript (e.g. "es" for a Spanish video) */
   onDetectedSourceLanguage?: (langCode: string) => void
+  /** Callback fired once translated title/overview are ready (e.g. auto-translating non-English videos into English) */
+  onTranslatedMeta?: (meta: { title: string; overview: string; targetLang: LanguageCode }) => void
   currentTime?: number
   duration?: number
   isPlaying?: boolean
@@ -1383,6 +1385,7 @@ export function NoctisVideoInterpreterPopup({
   sourceLanguage = "en",
   sourceLanguageLabel,
   onDetectedSourceLanguage,
+  onTranslatedMeta,
   currentTime = 0,
   duration = 120,
   isPlaying = false,
@@ -1415,6 +1418,8 @@ export function NoctisVideoInterpreterPopup({
   ).toLowerCase() as LanguageCode
   const onDetectedSourceLanguageRef = useRef(onDetectedSourceLanguage)
   onDetectedSourceLanguageRef.current = onDetectedSourceLanguage
+  const onTranslatedMetaRef = useRef(onTranslatedMeta)
+  onTranslatedMetaRef.current = onTranslatedMeta
   const instanceIdRef = useRef<string>(`noctis-int-${Math.random().toString(36).slice(2, 10)}`)
   const playerIdRef = useRef<string>(playerId || "")
   playerIdRef.current = playerId || ""
@@ -2338,6 +2343,7 @@ export function NoctisVideoInterpreterPopup({
             setTranslatedTitle(finalTitle)
             setTranslatedOverview(finalOverview)
             setTranslatedSteps(finalSteps)
+            onTranslatedMetaRef.current?.({ title: finalTitle, overview: finalOverview, targetLang })
             sentencesRef.current = buildContinuousInterpreterSentences(
               finalTitle,
               finalOverview,
@@ -2393,8 +2399,15 @@ export function NoctisVideoInterpreterPopup({
               seg.timestamp ? `[${seg.timestamp}] ${seg.text}` : seg.text
             )
             const dict = targetLang !== "en" ? NATIVE_VIDEO_PHRASES[targetLang] || {} : {}
-            const finalTitle = dict[cleanTitle] || cleanTitle
-            const finalOverview = dict[cleanDesc] || cleanDesc
+            let finalTitle = dict[cleanTitle] || cleanTitle
+            let finalOverview = dict[cleanDesc] || cleanDesc
+            if (sourceLangRef.current !== targetLang && !dict[cleanTitle]) {
+              try {
+                const translatedHeader = await translateLinesLive([cleanTitle, cleanDesc], targetLang, true)
+                if (translatedHeader[0]) finalTitle = translatedHeader[0]
+                if (translatedHeader[1]) finalOverview = translatedHeader[1]
+              } catch {}
+            }
 
             TRANSLATED_VIDEO_SCRIPT_CACHE.set(cacheKey, {
               title: finalTitle,
@@ -2408,6 +2421,7 @@ export function NoctisVideoInterpreterPopup({
             setTranslatedTitle(finalTitle)
             setTranslatedOverview(finalOverview)
             setTranslatedSteps(finalSteps)
+            onTranslatedMetaRef.current?.({ title: finalTitle, overview: finalOverview, targetLang })
             sentencesRef.current = buildContinuousInterpreterSentences(
               finalTitle,
               finalOverview,
@@ -2486,6 +2500,7 @@ export function NoctisVideoInterpreterPopup({
               setTranslatedTitle(enTitle)
               setTranslatedOverview(enDesc)
               setTranslatedSteps(enSteps)
+              onTranslatedMetaRef.current?.({ title: enTitle, overview: enDesc, targetLang: "en" })
               sentencesRef.current = buildContinuousInterpreterSentences(
                 enTitle,
                 enDesc,
@@ -2575,6 +2590,7 @@ export function NoctisVideoInterpreterPopup({
           setTranslatedTitle(finalTitle)
           setTranslatedOverview(finalOverview)
           setTranslatedSteps(finalSteps)
+          onTranslatedMetaRef.current?.({ title: finalTitle, overview: finalOverview, targetLang })
           sentencesRef.current = buildContinuousInterpreterSentences(
             finalTitle,
             finalOverview,
@@ -2625,7 +2641,7 @@ export function NoctisVideoInterpreterPopup({
       if (typeof window !== "undefined" && (window as any).__noctisPopupOpenGlobal) {
         setIsPopupOpen(true)
       }
-      if (readyScriptKeyRef.current === sessionKey || !hasYoutubeToFetch) {
+      if (readyScriptKeyRef.current === sessionKey || (!hasYoutubeToFetch && audioLang === normalizedSourceLang)) {
         if (!isSpeakingRef.current || spokenLangAndTitleRef.current !== sessionKey) {
           spokenLangAndTitleRef.current = sessionKey
           startContinuousInterpretation(0)
