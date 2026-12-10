@@ -89,6 +89,12 @@ export function VibeLoopVideoAdBumper({
   const finishOnce = () => {
     if (completedRef.current) return
     completedRef.current = true
+    if (typeof window !== "undefined") {
+      const w = window as unknown as { __connectlnActiveBumperPlayerId?: string }
+      if (w.__connectlnActiveBumperPlayerId === playerId) {
+        w.__connectlnActiveBumperPlayerId = ""
+      }
+    }
     if (errorFallbackTimerRef.current) {
       window.clearTimeout(errorFallbackTimerRef.current)
       errorFallbackTimerRef.current = null
@@ -97,7 +103,7 @@ export function VibeLoopVideoAdBumper({
   }
 
   // Always attempt full unmuted audio playback FIRST; on mobile/iPhone reuse the single pre-unlocked `<video>` element
-  // so every mid-roll & pre-end commercial plays WITH SOUND ON automatically without needing a speaker tap!
+  // so every commercial plays 100% completely to natural `onEnded` WITH SOUND ON without ever being cut off!
   useEffect(() => {
     completedRef.current = false
     userManuallyMutedRef.current = false
@@ -105,6 +111,20 @@ export function VibeLoopVideoAdBumper({
     setTotalDuration(15)
 
     if (!item) return
+
+    if (typeof window !== "undefined") {
+      const w = window as unknown as {
+        __connectlnActiveBumperPlayerId?: string
+        __noctisSharedAudioEl?: HTMLAudioElement
+      }
+      w.__connectlnActiveBumperPlayerId = playerId
+      // Pause any lingering Noctis interpreter voice while the commercial plays so nothing talks over or mutes the advert
+      if (w.__noctisSharedAudioEl instanceof HTMLAudioElement && !w.__noctisSharedAudioEl.paused) {
+        try {
+          w.__noctisSharedAudioEl.pause()
+        } catch {}
+      }
+    }
 
     const callSilent = Boolean(
       typeof window !== "undefined" &&
@@ -194,6 +214,12 @@ export function VibeLoopVideoAdBumper({
     window.addEventListener("connectln:audio-unlocked", unmuteOnGesture)
 
     return () => {
+      if (typeof window !== "undefined") {
+        const w = window as unknown as { __connectlnActiveBumperPlayerId?: string }
+        if (w.__connectlnActiveBumperPlayerId === playerId) {
+          w.__connectlnActiveBumperPlayerId = ""
+        }
+      }
       window.removeEventListener("pointerdown", unmuteOnGesture)
       window.removeEventListener("click", unmuteOnGesture)
       window.removeEventListener("keydown", unmuteOnGesture)
@@ -296,7 +322,7 @@ export function VibeLoopVideoAdBumper({
             Ad
           </span>
           <span>
-            {platformLabel} · {phase === "preroll" ? "Video starts in" : "Resuming in"} {remaining}s
+            {platformLabel} · {phase === "preroll" ? "Video starts in" : phase === "endroll" ? "Finishes in" : "Resuming in"} {remaining}s
           </span>
         </div>
 

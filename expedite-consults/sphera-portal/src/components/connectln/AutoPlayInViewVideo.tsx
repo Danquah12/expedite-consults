@@ -175,7 +175,7 @@ export function AutoPlayInViewVideo({
       src: activeSrc,
       poster: activePoster,
       controls: true,
-      loop,
+      loop: false,
       className,
       wantMuted,
       startTime: startTimeSec,
@@ -191,45 +191,24 @@ export function AutoPlayInViewVideo({
         onTimeUpdate: (vid) => {
           const t = vid.currentTime || 0
           resumeTimeRef.current = t
-          const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
           const now = performance.now()
           if (now - lastTimeEmitRef.current >= 320) {
             lastTimeEmitRef.current = now
             setCurrentTime(t)
           }
-          if (
-            !midRollDoneRef.current &&
-            adPhaseRef.current === "none" &&
-            d >= 6 &&
-            t >= d * 0.5 &&
-            t < d - 2.5
-          ) {
-            midRollDoneRef.current = true
-            programmaticPauseRef.current = true
-            try {
-              vid.pause()
-            } catch {}
-            window.setTimeout(() => {
-              programmaticPauseRef.current = false
-            }, 80)
-            setAdPhase("midroll")
+        },
+        onEnded: () => {
+          // Video finished 100% of everything being said — NOW play the full advert without cutting off a single word!
+          resumeTimeRef.current = 0
+          setIsPlaying(false)
+          if (!endRollDoneRef.current && adPhaseRef.current === "none" && isInFocusRef.current) {
+            endRollDoneRef.current = true
+            setAdPhase("endroll")
             return
           }
-          if (
-            !endRollDoneRef.current &&
-            adPhaseRef.current === "none" &&
-            d >= 6 &&
-            t >= d - 2.5
-          ) {
-            endRollDoneRef.current = true
-            programmaticPauseRef.current = true
-            try {
-              vid.pause()
-            } catch {}
-            window.setTimeout(() => {
-              programmaticPauseRef.current = false
-            }, 80)
-            setAdPhase("endroll")
+          if (loop && isInFocusRef.current) {
+            endRollDoneRef.current = false
+            resumeMainVideoAfterBumper()
           }
         },
         onPlay: (vid) => {
@@ -784,7 +763,7 @@ export function AutoPlayInViewVideo({
           controls
           playsInline
           muted={isMuted}
-          loop={loop}
+          loop={false}
           preload="auto"
           onCanPlay={(e) => {
             const v = e.currentTarget
@@ -820,47 +799,24 @@ export function AutoPlayInViewVideo({
           onTimeUpdate={(e) => {
             const vid = e.currentTarget
             const t = vid.currentTime || 0
-            const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
             const now = performance.now()
             if (now - lastTimeEmitRef.current >= 320) {
               lastTimeEmitRef.current = now
               setCurrentTime(t)
             }
-            // Mid-roll full VibeLoop advert at 50% of playback
-            if (
-              !midRollDoneRef.current &&
-              adPhaseRef.current === "none" &&
-              d >= 6 &&
-              t >= d * 0.5 &&
-              t < d - 2.5
-            ) {
-              midRollDoneRef.current = true
-              programmaticPauseRef.current = true
-              try {
-                vid.pause()
-              } catch {}
-              window.setTimeout(() => {
-                programmaticPauseRef.current = false
-              }, 80)
-              setAdPhase("midroll")
+          }}
+          onEnded={() => {
+            // Never cut off a video mid-sentence! Only trigger the full advert AFTER the video finishes completely.
+            resumeTimeRef.current = 0
+            setIsPlaying(false)
+            if (!endRollDoneRef.current && adPhaseRef.current === "none" && isInFocusRef.current) {
+              endRollDoneRef.current = true
+              setAdPhase("endroll")
               return
             }
-            // Pre-end full VibeLoop advert right before the video finishes
-            if (
-              !endRollDoneRef.current &&
-              adPhaseRef.current === "none" &&
-              d >= 6 &&
-              t >= d - 2.5
-            ) {
-              endRollDoneRef.current = true
-              programmaticPauseRef.current = true
-              try {
-                vid.pause()
-              } catch {}
-              window.setTimeout(() => {
-                programmaticPauseRef.current = false
-              }, 80)
-              setAdPhase("endroll")
+            if (loop && isInFocusRef.current) {
+              endRollDoneRef.current = false
+              resumeMainVideoAfterBumper()
             }
           }}
           onPlay={(e) => {
@@ -913,16 +869,33 @@ export function AutoPlayInViewVideo({
         />
         )}
 
-        {/* Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts */}
+        {/* Full-Length VibeLoop / Bazaar End-Roll Video Advert (Plays 100% to completion AFTER video ends!) */}
         {adPhase !== "none" && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
             seedKey={`${activeSrc}::${activeTitle}`}
             playerId={resolvedSlotId}
             skipAfterSeconds={5}
-            preferMuted={userManuallyMutedRef.current || isTargetNonEnglish()}
+            preferMuted={false}
             onComplete={() => {
+              const finishedPhase = adPhaseRef.current
               setAdPhase("none")
+              if (finishedPhase === "endroll") {
+                if (loop && isInFocusRef.current) {
+                  // Only restart from 0:00 AFTER the entire advert finished speaking!
+                  endRollDoneRef.current = false
+                  resumeTimeRef.current = 0
+                  if (videoRef.current) {
+                    try {
+                      videoRef.current.currentTime = 0
+                    } catch {}
+                  }
+                  window.setTimeout(() => {
+                    resumeMainVideoAfterBumper()
+                  }, 50)
+                }
+                return
+              }
               window.setTimeout(() => {
                 resumeMainVideoAfterBumper()
               }, 30)
@@ -1069,7 +1042,7 @@ export function AutoPlayInViewVideo({
             sourceLanguageLabel={resolvedSourceLangLabel}
             currentTime={currentTime}
             duration={duration}
-            isPlaying={isPlaying}
+            isPlaying={isPlaying && adPhase === "none"}
             onMuteOriginalVideo={(duckAudio) => {
               const v = videoRef.current
               setIsTranslatingDuck(duckAudio)

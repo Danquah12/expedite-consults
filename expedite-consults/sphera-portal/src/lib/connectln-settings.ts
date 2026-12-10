@@ -153,6 +153,16 @@ function evaluateViewportAutoplayNow() {
     return
   }
 
+  // Protect any actively playing VibeLoop/Bazaar advert in view so viewport jitter never cuts off an advert mid-sentence!
+  const activeBumperPlayerId = (window as any).__connectlnActiveBumperPlayerId
+  if (activeBumperPlayerId && currentAutoActiveId && activeBumperPlayerId === currentAutoActiveId) {
+    const bumperSlot = registeredSlots.get(currentAutoActiveId)
+    const bumperEl = bumperSlot?.getElement()
+    if (bumperEl && document.body.contains(bumperEl) && computeVisibleRatio(bumperEl, vh) >= 0.2) {
+      return
+    }
+  }
+
   const focalY = STICKY_HEADER_HEIGHT + (vh - STICKY_HEADER_HEIGHT) * 0.38
   let bestId: string | null = null
   let bestScore = -Infinity

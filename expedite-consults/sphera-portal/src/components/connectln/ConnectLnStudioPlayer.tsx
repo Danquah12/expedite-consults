@@ -2254,7 +2254,7 @@ export function ConnectLnStudioPlayer({
             seedKey={activeMediaSeedKey}
             playerId={effectivePlayerId}
             skipAfterSeconds={5}
-            preferMuted={isMutedState || shouldMuteForTranslation()}
+            preferMuted={false}
             onComplete={() => {
               const completedPhase = adPhaseRef.current
               setAdPhase("none")
@@ -2655,7 +2655,7 @@ export function ConnectLnStudioPlayer({
         }}
         currentTime={currentTime}
         duration={duration}
-        isPlaying={isPlaying && !effectiveStopped}
+        isPlaying={isPlaying && !effectiveStopped && adPhase === "none"}
           onRestartVideoFromBeginning={(shouldMuteOriginal) => {
             if (isExternallyPaused) onRequestExternalPlay?.()
             restartReinforceTimersRef.current.forEach((t) => clearTimeout(t))

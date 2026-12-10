@@ -1539,6 +1539,7 @@ export function NoctisVideoInterpreterPopup({
     try {
       const videos = document.querySelectorAll("video")
       videos.forEach((v) => {
+        if (v.dataset.connectlnBumper === "true") return
         if (!v.srcObject) {
           if (duck) {
             v.volume = 0
