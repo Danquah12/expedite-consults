@@ -16,6 +16,7 @@ const VALID_SOURCES = new Set<GlobalVideoSourceProvider>([
   "nasa",
   "archive_org",
   "wikimedia",
+  "vibeloop",
   "vimeo",
   "youtube",
   "ted",

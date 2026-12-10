@@ -212,7 +212,7 @@ export interface Post {
     domain?: string
     description?: string
     youtubeId?: string
-    sourceProvider?: 'youtube' | 'vimeo' | 'archive_org' | 'ted' | 'peertube' | 'dailymotion' | 'nasa' | 'wikimedia' | 'connectln_native'
+    sourceProvider?: 'youtube' | 'vimeo' | 'archive_org' | 'ted' | 'peertube' | 'dailymotion' | 'nasa' | 'wikimedia' | 'vibeloop' | 'connectln_native'
     embedUrl?: string
     directVideoUrl?: string
     sourceVideoUrl?: string

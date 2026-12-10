@@ -451,6 +451,8 @@ export function ConnectLnStudioPlayer({
   const [isPlaying, setIsPlaying] = useState<boolean>(effectiveAutoPlay)
   const [isStoppedByOther, setIsStoppedByOther] = useState<boolean>(false)
   const effectiveStopped = isStoppedByOther || isExternallyPaused
+  const effectiveStoppedRef = useRef<boolean>(effectiveStopped)
+  effectiveStoppedRef.current = effectiveStopped
   const [playbackPhase, setPlaybackPhase] = useState<"playing" | "paused" | "ended">(
     effectiveAutoPlay ? "playing" : "paused"
   )
@@ -504,37 +506,23 @@ export function ConnectLnStudioPlayer({
     }
   }, [effectiveStopped])
 
-  // Trigger full VibeLoop advert in the middle (50%) and right before the video ends (~last 2.5s)
+  // Never interrupt what is being said in ANY video!
+  // Adverts ONLY play AFTER the video completely finishes:
+  // - HTML5 <video> triggers endroll strictly inside `onEnded` (100% of speech completed).
+  // - YouTube triggers endroll strictly inside `pState === 0` (ENDED).
+  // - Non-HTML5 iframe embeds (PeerTube/Vimeo without native onEnded) trigger endroll only once `currentTime >= duration`.
   useEffect(() => {
-    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 8) {
+    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 6) {
       return
     }
-
-    const pauseUnderlyingVideo = () => {
-      if (html5VideoRef.current && !html5VideoRef.current.paused) {
-        try {
-          html5VideoRef.current.pause()
-        } catch {}
-      } else if (ytIframeRef.current?.contentWindow) {
-        try {
-          ytIframeRef.current.contentWindow.postMessage(
-            JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
-            "*"
-          )
-        } catch {}
-      }
-    }
-
-    if (!midRollDoneRef.current && currentTime >= duration * 0.5 && currentTime < duration - 2.5) {
-      midRollDoneRef.current = true
-      pauseUnderlyingVideo()
-      setAdPhase("midroll")
+    // HTML5 <video> and YouTube fire exact onEnded / pState===0 events — never cut off early!
+    if (html5VideoRef.current || ytIframeRef.current) {
       return
     }
-
-    if (!endRollDoneRef.current && currentTime >= duration - 2.5) {
+    if (!endRollDoneRef.current && currentTime >= duration) {
       endRollDoneRef.current = true
-      pauseUnderlyingVideo()
+      setIsPlaying(false)
+      setPlaybackPhase("ended")
       setAdPhase("endroll")
     }
   }, [currentTime, duration, isPlaying, effectiveStopped])
@@ -890,6 +878,11 @@ export function ConnectLnStudioPlayer({
             resumeHtml5TimeRef.current = 0
             setIsPlaying(false)
             setPlaybackPhase("ended")
+            if (!endRollDoneRef.current && !effectiveStoppedRef.current) {
+              endRollDoneRef.current = true
+              setAdPhase("endroll")
+              return
+            }
             dismissedPauseOverlayRef.current = false
             setShowMoreVideosOverlay(true)
           },
@@ -1392,6 +1385,11 @@ export function ConnectLnStudioPlayer({
               setIsPlaying(false)
               setPlaybackPhase("ended")
               setControlsVisible(true)
+              if (!endRollDoneRef.current && !effectiveStoppedRef.current) {
+                endRollDoneRef.current = true
+                setAdPhase("endroll")
+                return
+              }
               dismissedPauseOverlayRef.current = false
               setShowMoreVideosOverlay(true)
             }
@@ -2055,6 +2053,11 @@ export function ConnectLnStudioPlayer({
               onEnded={() => {
                 setIsPlaying(false)
                 setPlaybackPhase("ended")
+                if (!endRollDoneRef.current && !effectiveStoppedRef.current) {
+                  endRollDoneRef.current = true
+                  setAdPhase("endroll")
+                  return
+                }
                 dismissedPauseOverlayRef.current = false
                 setShowMoreVideosOverlay(true)
               }}
@@ -2246,9 +2249,22 @@ export function ConnectLnStudioPlayer({
             skipAfterSeconds={5}
             preferMuted={isMutedState || shouldMuteForTranslation()}
             onComplete={() => {
+              const completedPhase = adPhaseRef.current
               setAdPhase("none")
-              if (html5VideoRef.current) {
-                html5VideoRef.current.play().catch(() => {})
+              const v = html5VideoRef.current
+              const atEnd =
+                completedPhase === "endroll" &&
+                (playbackPhase === "ended" ||
+                  (v ? v.ended || (Number.isFinite(v.duration) && v.duration > 0 && v.currentTime >= v.duration - 1.2) : currentTime >= duration - 1.2))
+              if (atEnd) {
+                setIsPlaying(false)
+                setPlaybackPhase("ended")
+                dismissedPauseOverlayRef.current = false
+                setShowMoreVideosOverlay(true)
+                return
+              }
+              if (v) {
+                v.play().catch(() => {})
               } else if (ytIframeRef.current?.contentWindow) {
                 try {
                   ytIframeRef.current.contentWindow.postMessage(

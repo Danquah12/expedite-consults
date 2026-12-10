@@ -227,21 +227,21 @@ export function VibeLoopVideoAdBumper({
       className="absolute inset-0 z-30 flex flex-col justify-between bg-black overflow-hidden select-none"
       onClick={(e) => e.stopPropagation()}
     >
+      {/* Instant Poster Backdrop (eliminates black flash while commercial MP4 buffers) */}
+      {item.posterUrl && (
+        <img
+          src={item.posterUrl}
+          alt={item.title}
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain bg-black"
+        />
+      )}
+
       {/* Full-Length VibeLoop / Bazaar Commercial Video — Plays Completely to onEnded with Sound On */}
       {useSharedMobile ? (
-        <>
-          {item.posterUrl && (
-            <img
-              src={item.posterUrl}
-              alt={item.title}
-              className="absolute inset-0 h-full w-full object-contain bg-black"
-            />
-          )}
-          <div
-            ref={mobileHostRef}
-            className="absolute inset-0 h-full w-full bg-black"
-          />
-        </>
+        <div
+          ref={mobileHostRef}
+          className="absolute inset-0 h-full w-full"
+        />
       ) : (
         <video
           ref={(el) => {
@@ -277,7 +277,7 @@ export function VibeLoopVideoAdBumper({
               }, 4000)
             }
           }}
-          className="absolute inset-0 h-full w-full object-contain bg-black"
+          className="absolute inset-0 h-full w-full object-contain"
         />
       )}
 

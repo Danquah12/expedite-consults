@@ -9,6 +9,7 @@ export type LearnVideoSourceProvider =
   | 'dailymotion'
   | 'nasa'
   | 'wikimedia'
+  | 'vibeloop'
   | 'connectln_native'
 
 export type SkilledTradesCategory =
