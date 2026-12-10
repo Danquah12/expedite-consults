@@ -5001,17 +5001,32 @@ export function MessagingView({
                         )}
                     </div>
 
-                    {/* Split "New Mail | ▾" Primary CTA Button + ConnectLn PDF Studio Button */}
-                    <div className="relative flex items-center gap-2 shrink-0">
+                    {/* Dedicated "+ Schedule Meeting", PDF Studio & Split "New Mail | ▾" Primary CTA Buttons */}
+                    <div className="relative flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
                         <a
                             href="/connectin?tab=pdfstudio"
                             data-testid="messaging-open-pdf-studio-btn"
-                            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-extrabold text-white flex items-center gap-1.5 shadow-2xs transition-colors"
+                            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-extrabold text-white flex items-center gap-1.5 shadow-2xs transition-colors"
                             title="Open ConnectLn PDF Studio & Document Cloud E-Sign"
                         >
                             <span>📄</span>
-                            <span>PDF Studio &amp; E-Sign</span>
+                            <span className="hidden sm:inline">PDF Studio &amp; E-Sign</span>
+                            <span className="sm:hidden">PDF</span>
                         </a>
+                        <button
+                            type="button"
+                            data-testid="connectln-schedule-meeting-top-btn"
+                            onClick={() => {
+                                setShowNewMailSplitMenu(false);
+                                setShowScheduler(true);
+                            }}
+                            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#0B1F3A] hover:bg-[#16345C] text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                            style={{ color: '#FFFFFF' }}
+                            title="Schedule a ConnectLn meeting with invitees & calendar link"
+                        >
+                            <Calendar className="h-3.5 w-3.5 shrink-0" />
+                            <span>+ Schedule Meeting</span>
+                        </button>
                         <div className="inline-flex items-stretch rounded-lg bg-[#0A66C2] shadow-2xs overflow-hidden">
                             <button
                                 type="button"
@@ -5084,13 +5099,12 @@ export function MessagingView({
                                     type="button"
                                     onClick={() => {
                                         setShowNewMailSplitMenu(false);
-                                        setWorkspaceMode('chats');
                                         setShowScheduler(true);
                                     }}
                                     className="w-full px-3 py-2 text-left font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer border-t border-slate-100"
                                 >
                                     <span>📅</span>
-                                    <span>Invite to Calendar Stream</span>
+                                    <span>Schedule Meeting</span>
                                 </button>
                             </div>
                         )}
