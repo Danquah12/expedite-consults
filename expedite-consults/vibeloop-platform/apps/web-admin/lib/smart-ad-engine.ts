@@ -447,10 +447,13 @@ export interface YouTubeLiveTelemetry {
   duration?: number;
   playerState?: number; // -1 = unstarted, 0 = ended, 1 = playing, 2 = paused, 3 = buffering, 5 = cued
   errorCode?: number;
+  isLive?: boolean;
 }
 
 const ytPlayerMap = new WeakMap<HTMLIFrameElement, any>();
+const ytListenerMap = new WeakMap<HTMLIFrameElement, Set<(t: YouTubeLiveTelemetry) => void>>();
 let ytApiScriptInjected = false;
+let ytIframeAutoIdSeq = 0;
 
 function ensureYouTubeIframeApiScript(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -586,10 +589,30 @@ export function attachYouTubeTelemetryListener(
   let boundIframe: HTMLIFrameElement | null = null;
   let boundPlayer: any = null;
 
+  const emitToIframeListeners = (iframe: HTMLIFrameElement, telemetry: YouTubeLiveTelemetry) => {
+    const set = ytListenerMap.get(iframe);
+    if (!set || set.size === 0) return;
+    set.forEach((cb) => {
+      try {
+        cb(telemetry);
+      } catch {}
+    });
+  };
+
   const tryBindYtPlayer = () => {
     if (disposed) return;
     const iframe = getIframe();
     if (!iframe) return;
+    if (!iframe.id) {
+      iframe.id = `vl-yt-embed-${++ytIframeAutoIdSeq}`;
+    }
+    let listeners = ytListenerMap.get(iframe);
+    if (!listeners) {
+      listeners = new Set();
+      ytListenerMap.set(iframe, listeners);
+    }
+    listeners.add(onInfo);
+
     const YTGlobal = (window as any).YT;
     if (!YTGlobal?.Player) return;
     if (boundIframe === iframe && boundPlayer) return;
@@ -603,41 +626,55 @@ export function attachYouTubeTelemetryListener(
       const p = new YTGlobal.Player(iframe, {
         events: {
           onReady: (ev: any) => {
-            if (disposed) return;
             try {
-              const d = Number(ev?.target?.getDuration?.() || 0);
-              const t = Number(ev?.target?.getCurrentTime?.() || 0);
-              const st = ev?.target?.getPlayerState?.();
+              const target = ev?.target;
+              const d = Number(target?.getDuration?.() || 0);
+              const t = Number(target?.getCurrentTime?.() || 0);
+              const st = target?.getPlayerState?.();
+              const vd = target?.getVideoData?.();
               // Ensure auto-advanced YouTube videos start playing immediately when visible
               if (iframe.style?.visibility !== 'hidden' && st !== 1 && st !== 3) {
                 try {
-                  ev?.target?.playVideo?.();
+                  target?.playVideo?.();
                 } catch {}
+                // Cross-origin autoplay fallback: if browser blocks unmuted autoplay on next-video transition, mute & start!
+                window.setTimeout(() => {
+                  try {
+                    if (!iframe.isConnected || iframe.style?.visibility === 'hidden') return;
+                    const stAfter = target?.getPlayerState?.();
+                    if (stAfter === -1 || stAfter === 5 || stAfter === 2) {
+                      target?.mute?.();
+                      target?.playVideo?.();
+                    }
+                  } catch {}
+                }, 900);
               }
               const out: YouTubeLiveTelemetry = {};
               if (Number.isFinite(d) && d > 1) out.duration = d;
               if (Number.isFinite(t) && t >= 0) out.currentTime = t;
               if (typeof st === 'number') out.playerState = st;
-              if (Object.keys(out).length > 0) onInfo(out);
+              if (typeof vd?.isLive === 'boolean') out.isLive = vd.isLive;
+              if (Object.keys(out).length > 0) emitToIframeListeners(iframe, out);
             } catch {}
           },
           onError: (ev: any) => {
-            if (disposed) return;
             if (typeof ev?.data === 'number') {
-              onInfo({ errorCode: ev.data });
+              emitToIframeListeners(iframe, { errorCode: ev.data });
             }
           },
           onStateChange: (ev: any) => {
-            if (disposed) return;
             if (typeof ev?.data === 'number') {
               const out: YouTubeLiveTelemetry = { playerState: ev.data };
               try {
-                const d = Number(ev?.target?.getDuration?.() || 0);
-                const t = Number(ev?.target?.getCurrentTime?.() || 0);
+                const target = ev?.target;
+                const d = Number(target?.getDuration?.() || 0);
+                const t = Number(target?.getCurrentTime?.() || 0);
+                const vd = target?.getVideoData?.();
                 if (Number.isFinite(d) && d > 1) out.duration = d;
                 if (Number.isFinite(t) && t >= 0) out.currentTime = t;
+                if (typeof vd?.isLive === 'boolean') out.isLive = vd.isLive;
               } catch {}
-              onInfo(out);
+              emitToIframeListeners(iframe, out);
             }
           },
         },
@@ -651,9 +688,10 @@ export function attachYouTubeTelemetryListener(
     tryBindYtPlayer();
     const iframe = getIframe();
     const win = iframe?.contentWindow;
-    if (win) {
+    if (iframe && win) {
       try {
-        win.postMessage(JSON.stringify({ event: 'listening', id: 'vl-yt-telemetry' }), '*');
+        const listenId = iframe.id || 'vl-yt-telemetry';
+        win.postMessage(JSON.stringify({ event: 'listening', id: listenId }), '*');
         win.postMessage(
           JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
           '*'
@@ -666,10 +704,12 @@ export function attachYouTubeTelemetryListener(
         const d = Number(boundPlayer.getDuration?.() || 0);
         const t = Number(boundPlayer.getCurrentTime?.() || 0);
         const st = boundPlayer.getPlayerState?.();
+        const vd = boundPlayer.getVideoData?.();
         const out: YouTubeLiveTelemetry = {};
         if (Number.isFinite(d) && d > 1) out.duration = d;
         if (Number.isFinite(t) && t >= 0) out.currentTime = t;
         if (typeof st === 'number') out.playerState = st;
+        if (typeof vd?.isLive === 'boolean') out.isLive = vd.isLive;
         if (Object.keys(out).length > 0) onInfo(out);
       } catch {}
     }
@@ -689,7 +729,7 @@ export function attachYouTubeTelemetryListener(
         out.playerState = payload.info;
       }
 
-      // Object infoDelivery / initialDelivery: { event: "infoDelivery", info: { currentTime, duration, playerState } }
+      // Object infoDelivery / initialDelivery: { event: "infoDelivery", info: { currentTime, duration, playerState, videoData } }
       const info = payload?.info;
       if (info && typeof info === 'object') {
         if (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime) && info.currentTime >= 0) {
@@ -701,9 +741,17 @@ export function attachYouTubeTelemetryListener(
         if (typeof info.playerState === 'number') {
           out.playerState = info.playerState;
         }
+        if (typeof info.videoData?.isLive === 'boolean') {
+          out.isLive = info.videoData.isLive;
+        }
       }
 
-      if (out.currentTime !== undefined || out.duration !== undefined || out.playerState !== undefined) {
+      if (
+        out.currentTime !== undefined ||
+        out.duration !== undefined ||
+        out.playerState !== undefined ||
+        out.isLive !== undefined
+      ) {
         onInfo(out);
       }
     } catch {}
@@ -715,6 +763,13 @@ export function attachYouTubeTelemetryListener(
 
   return () => {
     disposed = true;
+    if (boundIframe) {
+      ytListenerMap.get(boundIframe)?.delete(onInfo);
+    }
+    const curIframe = getIframe();
+    if (curIframe) {
+      ytListenerMap.get(curIframe)?.delete(onInfo);
+    }
     window.removeEventListener('message', handleMessage);
     window.clearInterval(handshakeTimer);
   };

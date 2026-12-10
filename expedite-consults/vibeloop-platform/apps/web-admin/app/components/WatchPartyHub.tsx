@@ -183,6 +183,8 @@ export function WatchPartyHub({
   const partyEmbedPausedRef = useRef<boolean>(false);
   const partyClosingAdPlayedIdRef = useRef<string>('');
   const partyPendingNextVideoIdRef = useRef<string | null>(null);
+  const partyEmbedIsLiveRef = useRef<boolean>(false);
+  const partyEmbedElapsedSecRef = useRef<number>(0);
   const partyGlobalAdStepRef = useRef<number>(0);
   const partyAutoMutedRef = useRef<boolean>(false);
   const seenBurstIdsRef = useRef<Set<string>>(new Set());
@@ -641,12 +643,22 @@ export function WatchPartyHub({
     [activeVideo, partyCommercialPool, smartAdCfg, sendPartyYtCommand]
   );
 
-  const handleEndedAutoAdvance = useCallback(() => {
+  const resolveNextPartyVideoId = useCallback(() => {
     const pool = roomThemedVideos.length >= 2 ? roomThemedVideos : playableVideos;
-    if (!activeVideo || pool.length < 2) return;
+    if (!activeVideo || pool.length < 2) return null;
     const idx = pool.findIndex((v) => v.id === activeVideo.id);
     const next = pool[(idx + 1) % pool.length];
-    if (!next) return;
+    return next?.id || null;
+  }, [activeVideo, roomThemedVideos, playableVideos]);
+
+  const resolveNextPartyVideoIdRef = useRef(resolveNextPartyVideoId);
+  useEffect(() => {
+    resolveNextPartyVideoIdRef.current = resolveNextPartyVideoId;
+  }, [resolveNextPartyVideoId]);
+
+  const handleEndedAutoAdvance = useCallback(() => {
+    const nextId = resolveNextPartyVideoId();
+    if (!activeVideo || !nextId) return;
     if (
       isActiveMovieOrShow &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
@@ -654,15 +666,14 @@ export function WatchPartyHub({
       partyClosingAdPlayedIdRef.current !== activeVideo.id
     ) {
       partyClosingAdPlayedIdRef.current = activeVideo.id;
-      partyPendingNextVideoIdRef.current = next.id;
+      partyPendingNextVideoIdRef.current = nextId;
       triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
       return;
     }
-    broadcastVideoChange(roomCode, next.id);
+    broadcastVideoChange(roomCode, nextId);
   }, [
     activeVideo,
-    roomThemedVideos,
-    playableVideos,
+    resolveNextPartyVideoId,
     isActiveMovieOrShow,
     smartAdCfg.subscriptionPlan,
     partyCommercialPool.length,
@@ -690,7 +701,9 @@ export function WatchPartyHub({
     partyLastBreakEndedAtMsRef.current = 0;
     partyResumeTimeRef.current = 0;
     partyEmbedWatchSecRef.current = 0;
+    partyEmbedElapsedSecRef.current = 0;
     partyEmbedRealDurRef.current = 0;
+    partyEmbedIsLiveRef.current = false;
     partyEmbedPausedRef.current = false;
 
     if (!activeVideo?.id) return;
@@ -743,16 +756,30 @@ export function WatchPartyHub({
     return () => window.clearInterval(holdTimer);
   }, [partyAdBreakActive, ytId, sendPartyYtCommand]);
 
-  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) in Watch Party so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) in Watch Party
   useEffect(() => {
     if (!activeVideo?.id || !ytId) return;
     return attachYouTubeTelemetryListener(
       () => partyYtIframeRef.current,
       (info) => {
+        if (typeof info.isLive === 'boolean') {
+          partyEmbedIsLiveRef.current = info.isLive;
+        }
+        if (typeof info.errorCode === 'number' && !partyAdBreakActiveRef.current) {
+          handleEndedAutoAdvanceRef.current();
+          return;
+        }
         if (typeof info.duration === 'number' && info.duration > 1) {
           partyEmbedRealDurRef.current = info.duration;
         }
-        if (typeof info.playerState === 'number' && !partyAdBreakActiveRef.current) {
+        if (typeof info.playerState === 'number') {
+          if (partyAdBreakActiveRef.current) {
+            if (info.playerState === 0) {
+              const nid = resolveNextPartyVideoIdRef.current();
+              if (nid) partyPendingNextVideoIdRef.current = nid;
+            }
+            return;
+          }
           if (info.playerState === 1 || info.playerState === 3) {
             partyEmbedPausedRef.current = false;
           } else if (info.playerState === 2 || info.playerState === 0) {
@@ -767,9 +794,9 @@ export function WatchPartyHub({
         }
       }
     );
-  }, [activeVideo?.id, ytId, partyAdBreakActive]);
+  }, [activeVideo?.id, ytId]);
 
-  // 10-Minute Interval + Smart-Adaptive Mid-Roll Scheduler for YouTube Streams in Watch Party
+  // Progressive 5m (1 ad) -> Middle (2 ads) -> Closing (3 ads) Scheduler for YouTube Streams in Watch Party
   useEffect(() => {
     if (!activeVideo || !ytId || !isActiveMovieOrShow) return;
     if (smartAdCfg.subscriptionPlan === 'premium' || smartAdCfg.maxBreakSeconds <= 0) return;
@@ -778,38 +805,54 @@ export function WatchPartyHub({
       if (partyAdBreakActiveRef.current || partyEmbedPausedRef.current) return;
       const prevSec = partyEmbedWatchSecRef.current;
       partyEmbedWatchSecRef.current += 0.5;
+      partyEmbedElapsedSecRef.current += 0.5;
       const curSec = partyEmbedWatchSecRef.current;
       partyLastPlaybackSecRef.current = curSec;
       if (
-        partyEmbedRealDurRef.current > 10 &&
-        partyClosingAdPlayedIdRef.current !== activeVideo.id &&
-        isEnteringClosingAdWindow(curSec, partyEmbedRealDurRef.current)
+        !partyEmbedIsLiveRef.current &&
+        partyEmbedElapsedSecRef.current < 15 &&
+        partyEmbedRealDurRef.current > 3600 &&
+        partyEmbedRealDurRef.current - curSec < 15
       ) {
-        partyClosingAdPlayedIdRef.current = activeVideo.id;
-        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
-        return;
+        partyEmbedIsLiveRef.current = true;
       }
-      if (
-        partyEmbedRealDurRef.current > 10 &&
-        curSec >= partyEmbedRealDurRef.current - 0.25
-      ) {
-        partyEmbedPausedRef.current = true;
-        handleEndedAutoAdvanceRef.current();
-        return;
+      if (!partyEmbedIsLiveRef.current) {
+        if (
+          partyEmbedRealDurRef.current > 10 &&
+          partyClosingAdPlayedIdRef.current !== activeVideo.id &&
+          isEnteringClosingAdWindow(curSec, partyEmbedRealDurRef.current)
+        ) {
+          partyClosingAdPlayedIdRef.current = activeVideo.id;
+          const nextId = resolveNextPartyVideoIdRef.current();
+          if (nextId) partyPendingNextVideoIdRef.current = nextId;
+          triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
+          return;
+        }
+        if (
+          partyEmbedRealDurRef.current > 10 &&
+          curSec >= partyEmbedRealDurRef.current - 0.25
+        ) {
+          partyEmbedPausedRef.current = true;
+          handleEndedAutoAdvanceRef.current();
+          return;
+        }
       }
-      const durSec = resolveEffectiveEmbedDurationSec(
-        partyEmbedRealDurRef.current,
-        Number(activeVideo?.duration || 0),
-        curSec
-      );
+      const effectiveCurSec = partyEmbedIsLiveRef.current ? partyEmbedElapsedSecRef.current : curSec;
+      const durSec = partyEmbedIsLiveRef.current
+        ? resolveEffectiveEmbedDurationSec(0, 3600, effectiveCurSec)
+        : resolveEffectiveEmbedDurationSec(
+            partyEmbedRealDurRef.current,
+            Number(activeVideo?.duration || 0),
+            curSec
+          );
       const schedule = computeSmartMidRollScheduleSec(durSec, smartAdCfg);
       const decision = evaluateMidRollCue({
-        currentTimeSec: curSec,
+        currentTimeSec: effectiveCurSec,
         durationSec: durSec,
         scheduleSec: schedule,
         completedCues: partyCompletedCuesRef.current,
         preloadLeadSec: smartAdCfg.preloadLeadSeconds || 30,
-        lastPlaybackSec: prevSec,
+        lastPlaybackSec: partyEmbedIsLiveRef.current ? Math.max(0, effectiveCurSec - 0.5) : prevSec,
         msSinceLastBreak:
           partyLastBreakEndedAtMsRef.current > 0
             ? Date.now() - partyLastBreakEndedAtMsRef.current
@@ -1214,7 +1257,8 @@ export function WatchPartyHub({
             {activeVideo &&
               (ytId ? (
                 <iframe
-                  key={`wp-yt-${ytId}`}
+                  id={`vl-party-yt-${activeVideo.id}`}
+                  key={`wp-yt-${activeVideo.id}`}
                   ref={partyYtIframeRef}
                   src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
                   title="Watch Party Stream"
@@ -1276,6 +1320,8 @@ export function WatchPartyHub({
                         isEnteringClosingAdWindow(curSec, el.duration)
                       ) {
                         partyClosingAdPlayedIdRef.current = activeVideo.id;
+                        const nextId = resolveNextPartyVideoId();
+                        if (nextId) partyPendingNextVideoIdRef.current = nextId;
                         triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
                         return;
                       }
@@ -2002,6 +2048,7 @@ export function WatchPartyHub({
           return (
             <VibeLoopSideAdRail
               ads={sideAds}
+              isPlaying={true}
               width={320}
               stickyTop={76}
               dataAttrName="data-vl-watchparty-yt-side-rail"

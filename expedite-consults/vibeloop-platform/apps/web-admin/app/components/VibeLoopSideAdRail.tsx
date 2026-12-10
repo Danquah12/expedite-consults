@@ -34,6 +34,88 @@ interface VibeLoopSideAdRailProps {
   onSelectAd: (adItem: SideAdRailCommercial) => void;
 }
 
+function SideRailAdVideo({
+  videoUrl,
+  poster,
+  isPlaying,
+  onPlaybackFailed,
+}: {
+  videoUrl: string;
+  poster?: string;
+  isPlaying: boolean;
+  onPlaybackFailed?: () => void;
+}) {
+  const vidRef = React.useRef<HTMLVideoElement | null>(null);
+
+  const ensurePlaying = React.useCallback(() => {
+    const el = vidRef.current;
+    if (!el) return;
+    el.muted = true;
+    el.defaultMuted = true;
+    if (!isPlaying) {
+      if (!el.paused) {
+        try {
+          el.pause();
+        } catch {}
+      }
+      return;
+    }
+    if (el.paused) {
+      el.play().catch(() => {});
+    }
+  }, [isPlaying]);
+
+  React.useEffect(() => {
+    ensurePlaying();
+    if (!isPlaying) return;
+    const kickTimer = window.setTimeout(ensurePlaying, 220);
+    const watchdog = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const el = vidRef.current;
+      if (el && el.paused && el.readyState >= 2) {
+        el.muted = true;
+        el.play().catch(() => {});
+      }
+    }, 2200);
+    return () => {
+      window.clearTimeout(kickTimer);
+      window.clearInterval(watchdog);
+    };
+  }, [videoUrl, isPlaying, ensurePlaying]);
+
+  return (
+    <video
+      ref={vidRef}
+      src={videoUrl}
+      poster={poster}
+      autoPlay={isPlaying}
+      muted
+      loop
+      playsInline
+      preload="auto"
+      onLoadedData={ensurePlaying}
+      onCanPlay={ensurePlaying}
+      onEnded={(e) => {
+        const el = e.currentTarget;
+        try {
+          el.currentTime = 0;
+          el.muted = true;
+          el.play().catch(() => {});
+        } catch {}
+      }}
+      onError={() => {
+        onPlaybackFailed?.();
+      }}
+      style={{
+        width: '100%',
+        height: '100%',
+        objectFit: 'contain',
+        display: 'block',
+      }}
+    />
+  );
+}
+
 export function VibeLoopSideAdRail({
   ads,
   isPlaying = true,
@@ -176,20 +258,11 @@ export function VibeLoopSideAdRail({
                   overflow: 'hidden',
                 }}
               >
-                <video
-                  src={adItem.videoUrl}
+                <SideRailAdVideo
+                  videoUrl={adItem.videoUrl}
                   poster={adItem.coverUrl || lp.imageUrl || undefined}
-                  autoPlay={isPlaying}
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'contain',
-                    display: 'block',
-                  }}
+                  isPlaying={isPlaying}
+                  onPlaybackFailed={onNextBatch}
                 />
                 {lp.imageUrl && (
                   <img

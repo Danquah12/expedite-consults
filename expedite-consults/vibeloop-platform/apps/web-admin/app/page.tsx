@@ -296,7 +296,10 @@ export default function VibeLoopWebFeedPage() {
   const feedVideoRef = useRef<HTMLVideoElement | null>(null);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const ytLiveWatchSecRef = useRef<number>(0);
+  const ytLiveElapsedSecRef = useRef<number>(0);
   const ytLiveRealDurRef = useRef<number>(0);
+  const ytLiveIsLiveRef = useRef<boolean>(false);
+  const tvAdBreakActiveRef = useRef<boolean>(false);
   const tvClosingAdPlayedIdRef = useRef<string>('');
   const tvPendingNextIndexRef = useRef<number | null>(null);
   const sendYtCommand = useCallback(
@@ -1217,6 +1220,19 @@ export default function VibeLoopWebFeedPage() {
     handleHomeVideoEndedRef.current = handleHomeVideoEnded;
   }, [handleHomeVideoEnded]);
 
+  useEffect(() => {
+    tvAdBreakActiveRef.current = tvAdBreakActive;
+  }, [tvAdBreakActive]);
+
+  // Continuously rotate right-rail & corner product adverts every 14s so products keep playing across all videos
+  useEffect(() => {
+    if (vlView !== 'for_you' || pipCommercialPool.length < 2) return;
+    const rot = window.setInterval(() => {
+      setPipRotationStep((s) => s + 1);
+    }, 14000);
+    return () => window.clearInterval(rot);
+  }, [vlView, pipCommercialPool.length]);
+
   // Reset mid-roll state cleanly whenever the user switches to a different movie/clip + trigger Pre-Roll before movie starts!
   useEffect(() => {
     if (tvAdBreakActive) {
@@ -1240,22 +1256,62 @@ export default function VibeLoopWebFeedPage() {
     tvLastBreakEndedAtMsRef.current = 0;
     ytLivePausedRef.current = false;
     ytLiveWatchSecRef.current = 0;
+    ytLiveElapsedSecRef.current = 0;
     ytLiveRealDurRef.current = 0;
+    ytLiveIsLiveRef.current = false;
     tvAdBreakCountForMovieRef.current = 0;
     tvAdResumeTimeRef.current = 0;
   }, [current?.id]);
 
-  // Live YouTube IFrame API telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 15m -> 7m and 20m/1h/2h/3h/20h -> every 10m use exact real YouTube duration & currentTime!
+  // Guarantee native MP4 video auto-starts immediately when advancing to the next video in For You
+  useEffect(() => {
+    if (!current?.id || !current?.videoUrl || extractYouTubeId(current.videoUrl) || tvAdBreakActive || vlView !== 'for_you' || !isPlaying) {
+      return;
+    }
+    const kick = () => {
+      const el = feedVideoRef.current;
+      if (!el || tvAdBreakActiveRef.current || !el.paused) return;
+      el.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          autoMutedByBrowserRef.current = true;
+          el.muted = true;
+          setIsMuted(true);
+          el.play().catch(() => {});
+        }
+      });
+    };
+    kick();
+    const t = window.setTimeout(kick, 180);
+    return () => window.clearTimeout(t);
+  }, [current?.id, current?.videoUrl, tvAdBreakActive, vlView, isPlaying]);
+
+  // Live YouTube IFrame API telemetry (`YT.Player` + `infoDelivery` + `onStateChange`)
   useEffect(() => {
     if (!current?.videoUrl || !extractYouTubeId(current.videoUrl) || vlView !== 'for_you') return;
     return attachYouTubeTelemetryListener(
       () => ytIframeRef.current,
       (info) => {
+        if (typeof info.isLive === 'boolean') {
+          ytLiveIsLiveRef.current = info.isLive;
+        }
+        if (typeof info.errorCode === 'number' && !tvAdBreakActiveRef.current) {
+          if (videos.length > 1) {
+            setActiveIndex((prev) => (prev + 1) % videos.length);
+            setIsPlaying(true);
+          }
+          return;
+        }
         if (typeof info.duration === 'number' && info.duration > 1) {
           ytLiveRealDurRef.current = info.duration;
           setClipRealDurationSec(info.duration);
         }
-        if (typeof info.playerState === 'number' && !tvAdBreakActive) {
+        if (typeof info.playerState === 'number') {
+          if (tvAdBreakActiveRef.current) {
+            if (info.playerState === 0 && autoAdvanceNext && videos.length > 1) {
+              tvPendingNextIndexRef.current = (activeIndex + 1) % videos.length;
+            }
+            return;
+          }
           if (info.playerState === 1 || info.playerState === 3) {
             ytLivePausedRef.current = false;
           } else if (info.playerState === 2 || info.playerState === 0) {
@@ -1265,13 +1321,13 @@ export default function VibeLoopWebFeedPage() {
             handleHomeVideoEndedRef.current();
           }
         }
-        if (typeof info.currentTime === 'number' && !tvAdBreakActive) {
+        if (typeof info.currentTime === 'number' && !tvAdBreakActiveRef.current) {
           ytLiveWatchSecRef.current = info.currentTime;
           setClipElapsedSec(info.currentTime);
         }
       }
     );
-  }, [current?.id, current?.videoUrl, vlView, tvAdBreakActive]);
+  }, [current?.id, current?.videoUrl, vlView, autoAdvanceNext, videos.length, activeIndex]);
 
   const willRunPreRollForCurrent = Boolean(
     current?.id &&
@@ -1348,28 +1404,47 @@ export default function VibeLoopWebFeedPage() {
       if (isYt) {
         if (ytLivePausedRef.current) return;
         ytLiveWatchSecRef.current += 0.5;
+        ytLiveElapsedSecRef.current += 0.5;
         currentPosSec = ytLiveWatchSecRef.current;
         if (
-          isCurrentMovieOrShow &&
-          smartAdCfg.subscriptionPlan !== 'premium' &&
-          ytLiveRealDurRef.current > 10 &&
-          tvClosingAdPlayedIdRef.current !== current.id &&
-          isEnteringClosingAdWindow(currentPosSec, ytLiveRealDurRef.current)
+          !ytLiveIsLiveRef.current &&
+          ytLiveElapsedSecRef.current < 15 &&
+          ytLiveRealDurRef.current > 3600 &&
+          ytLiveRealDurRef.current - currentPosSec < 15
         ) {
-          tvClosingAdPlayedIdRef.current = current.id;
-          triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
-          return;
+          ytLiveIsLiveRef.current = true;
         }
-        if (ytLiveRealDurRef.current > 10 && currentPosSec >= ytLiveRealDurRef.current - 0.25) {
-          ytLivePausedRef.current = true;
-          handleHomeVideoEndedRef.current();
-          return;
+        if (!ytLiveIsLiveRef.current) {
+          if (
+            isCurrentMovieOrShow &&
+            smartAdCfg.subscriptionPlan !== 'premium' &&
+            ytLiveRealDurRef.current > 10 &&
+            tvClosingAdPlayedIdRef.current !== current.id &&
+            isEnteringClosingAdWindow(currentPosSec, ytLiveRealDurRef.current)
+          ) {
+            tvClosingAdPlayedIdRef.current = current.id;
+            if (autoAdvanceNext && videos.length > 1) {
+              tvPendingNextIndexRef.current = (activeIndex + 1) % videos.length;
+            }
+            triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
+            return;
+          }
+          if (ytLiveRealDurRef.current > 10 && currentPosSec >= ytLiveRealDurRef.current - 0.25) {
+            ytLivePausedRef.current = true;
+            handleHomeVideoEndedRef.current();
+            return;
+          }
         }
-        totalDur = resolveEffectiveEmbedDurationSec(
-          ytLiveRealDurRef.current,
-          Number(current.duration || 0),
-          currentPosSec
-        );
+        if (ytLiveIsLiveRef.current) {
+          currentPosSec = ytLiveElapsedSecRef.current;
+          totalDur = resolveEffectiveEmbedDurationSec(0, 3600, currentPosSec);
+        } else {
+          totalDur = resolveEffectiveEmbedDurationSec(
+            ytLiveRealDurRef.current,
+            Number(current.duration || 0),
+            currentPosSec
+          );
+        }
         setClipElapsedSec(currentPosSec);
         setProgressPct(Math.min(100, (currentPosSec / Math.max(15, totalDur)) * 100));
       } else {
@@ -1386,6 +1461,9 @@ export default function VibeLoopWebFeedPage() {
           isEnteringClosingAdWindow(currentPosSec, realNativeDur)
         ) {
           tvClosingAdPlayedIdRef.current = current.id;
+          if (autoAdvanceNext && videos.length > 1) {
+            tvPendingNextIndexRef.current = (activeIndex + 1) % videos.length;
+          }
           triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
           return;
         }
@@ -7374,6 +7452,7 @@ export default function VibeLoopWebFeedPage() {
                       </div>
                     )}
                     <iframe
+                      id={`vl-home-yt-${current.id}`}
                       key={`yt-${current.id}`}
                       ref={ytIframeRef}
                       src={buildYouTubeEmbedUrl(extractYouTubeId(current.videoUrl) || '', {
@@ -10632,7 +10711,7 @@ export default function VibeLoopWebFeedPage() {
             return (
               <VibeLoopSideAdRail
                 ads={sideAds}
-                isPlaying={isPlaying}
+                isPlaying={true}
                 width={340}
                 minHeight={useTvStage ? 840 : 700}
                 stickyTop={76}
