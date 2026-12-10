@@ -660,7 +660,7 @@ export default function ConnectLnPage() {
   const [showTopicsModal, setShowTopicsModal] = useState(false)
   const [noctisFrontiersModal, setNoctisFrontiersModal] = useState<{
     open: boolean
-    tab: "all" | "cyber" | "crypto" | "epistemic" | "governance" | "frontiers" | "telemetry"
+    tab: "all" | "cyber" | "crypto" | "epistemic" | "governance" | "frontiers" | "telemetry" | "videos"
     engineId?: string
   }>({ open: false, tab: "all" })
   const [personalizationPrefs, setPersonalizationPrefs] = useState<ConnectLnPersonalizationPrefs>(() =>

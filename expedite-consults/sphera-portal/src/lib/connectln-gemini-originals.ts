@@ -11,6 +11,7 @@ import type { Post } from "./connectln-data"
 import { CONNECTLN_MASTERCLASSES_WAVE1 } from "./connectln-masterclasses-wave1"
 import { CONNECTLN_MASTERCLASSES_WAVE2 } from "./connectln-masterclasses-wave2"
 import { CONNECTLN_MASTERCLASSES_WAVE3 } from "./connectln-masterclasses-wave3"
+import { NOCTIS_FRONTIERS_VIDEOS } from "./noctis-frontiers-videos"
 
 export interface ConnectLnGeminiOriginal {
   youtubeId: string
@@ -1609,6 +1610,8 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   ...CONNECTLN_MASTERCLASSES_WAVE2,
   // ─── WAVE 3: +149 REMAINING PROFESSIONS (263 TOTAL STUDIO MASTERCLASSES · 100% OF ALL 240 PROFESSIONS) ───
   ...CONNECTLN_MASTERCLASSES_WAVE3,
+  // ─── NOCTIS FRONTIERS CHANNEL: 23 HD DOCUMENTARIES (18 SOVEREIGN ENGINES + 5 STUDIO TRACKS) ───
+  ...NOCTIS_FRONTIERS_VIDEOS,
 ]
 
 export function buildGeminiOriginalFeedPosts(): Post[] {

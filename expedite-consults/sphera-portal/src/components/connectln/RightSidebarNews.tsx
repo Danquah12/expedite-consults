@@ -15,7 +15,9 @@ import {
   ShoppingBag,
   Calendar,
   Briefcase,
-  ShieldCheck
+  ShieldCheck,
+  Newspaper,
+  Share2
 } from "lucide-react"
 import { NewsItem, SuggestedConnection, UserProfile } from "@/lib/connectln-data"
 import {
@@ -51,7 +53,7 @@ interface RightSidebarNewsProps {
   onOpenNetworkSubTab?: (subTab: 'followers' | 'following' | 'connections') => void
   onOpenAIAssistant?: (initialQuery?: string) => void
   onOpenNoctisFrontiers?: (opts?: {
-    tab?: 'all' | 'cyber' | 'crypto' | 'epistemic' | 'governance' | 'frontiers' | 'telemetry'
+    tab?: 'all' | 'cyber' | 'crypto' | 'epistemic' | 'governance' | 'frontiers' | 'telemetry' | 'videos'
     engineId?: string
   }) => void
   onSelectMember?: (member: any) => void
@@ -312,28 +314,93 @@ export function RightSidebarNews({
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5 pt-0.5">
+        <div className="space-y-1.5 pt-0.5">
           <button
             type="button"
-            data-testid="open-noctis-frontiers-btn"
-            onClick={() => onOpenNoctisFrontiers?.({ tab: "all" })}
-            className="flex-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 py-1.5 px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer text-center"
+            data-testid="open-noctis-frontiers-videos-btn"
+            onClick={() => onOpenNoctisFrontiers?.({ tab: "videos" })}
+            className="w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 py-1.5 px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer text-center flex items-center justify-center gap-1.5 shadow-xs"
           >
-            Open Matrix (18)
+            <span>🎬</span>
+            <span>Watch Frontiers Videos (23 HD)</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onOpenNoctisFrontiers?.({ tab: "frontiers" })}
-            className="rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 py-1.5 px-2.5 text-[11px] font-bold transition-colors cursor-pointer"
-          >
-            🚀 68 Studios
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="open-noctis-frontiers-btn"
+              onClick={() => onOpenNoctisFrontiers?.({ tab: "all" })}
+              className="flex-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 py-1.5 px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer text-center"
+            >
+              Open Matrix (18)
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenNoctisFrontiers?.({ tab: "frontiers" })}
+              className="rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 py-1.5 px-2.5 text-[11px] font-bold transition-colors cursor-pointer"
+            >
+              🚀 68 Studios
+            </button>
+          </div>
         </div>
       </div>
       )}
 
       {/* LIVE NVD / EXPLOIT-DB / METASPLOIT / SEARCHSPLOIT CVE STREAM */}
       {showZeroDayCve && <CveIntelStreamBanner compact />}
+
+      {/* DESK NOTE — NATIVE SUBSCRIBE & INVITE CARD */}
+      <div
+        data-testid="desknote-subscribe-card"
+        className="rounded-xl border border-amber-500/35 bg-gradient-to-br from-amber-50/90 via-white to-stone-50 dark:from-amber-950/30 dark:via-zinc-900 dark:to-zinc-900 p-3.5 shadow-xs space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+            <Newspaper className="h-3 w-3" />
+            Desk Note Brief
+          </span>
+          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+            Free Daily
+          </span>
+        </div>
+        <div>
+          <h3 className="text-[15px] font-bold leading-snug text-zinc-900 dark:text-zinc-100">
+            Subscribe to Desk Note
+          </h3>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+            Live fact-scored headlines, Markets &amp; Economy pulse, and breaking news alerts — free for ConnectLn members.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <a
+            href="https://desk-note.app/?subscribe=1&utm_source=connectln&utm_medium=connectin_sidebar&utm_campaign=desknote_subscribe"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0A66C2] hover:bg-[#004182] text-white py-1.5 px-3 text-[12px] font-bold transition-colors"
+          >
+            Subscribe Free
+            <ExternalLink className="h-3 w-3" />
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(
+                  new CustomEvent("connectln-open-composer-draft", {
+                    detail: {
+                      text: "I'm inviting my ConnectLn network to subscribe free to Desk Note — live fact-scored headlines, Markets & Economy pulse, and breaking alerts without clickbait:\n\nhttps://desk-note.app/?subscribe=1&utm_source=connectln&utm_medium=invite&utm_campaign=desknote_subscribe",
+                      tags: ["#DeskNote", "#ConnectLn", "#Markets"],
+                    },
+                  })
+                )
+              }
+            }}
+            className="inline-flex items-center justify-center gap-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-[#0A66C2] hover:text-[#0A66C2] text-zinc-800 dark:text-zinc-200 py-1.5 px-2.5 text-[12px] font-semibold transition-colors cursor-pointer"
+          >
+            <Share2 className="h-3 w-3" />
+            Invite
+          </button>
+        </div>
+      </div>
 
       {/* 2. CONNECTLN NEWS — Matching LinkedIn News Typography (20px Semibold Title, 14px Semibold Headlines, 12px Regular Readers) */}
       {showConnectLnNews && (

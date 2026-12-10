@@ -10,8 +10,10 @@ import {
   Copy,
   Cpu,
   ExternalLink,
+  Film,
   Globe,
   Loader2,
+  Play,
   Radio,
   Rocket,
   Search,
@@ -30,9 +32,16 @@ import {
   type NoctisSovereignEngineItem,
   type NoctisFrontierStudioTrack,
 } from "@/lib/noctis-frontiers-bridge"
+import {
+  NOCTIS_FRONTIERS_VIDEOS,
+  NOCTIS_FRONTIER_VIDEO_BY_ENGINE_ID,
+  type NoctisFrontierVideoItem,
+} from "@/lib/noctis-frontiers-videos"
+import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
+import { NoctisDynamicVideoBriefingPlayer } from "./NoctisDynamicVideoBriefingPlayer"
 import type { Post, UserProfile } from "@/lib/connectln-data"
 
-type MatrixTab = "all" | NoctisSovereignCategory | "frontiers" | "telemetry"
+type MatrixTab = "videos" | "all" | NoctisSovereignCategory | "frontiers" | "telemetry"
 
 interface NoctisFrontiersChannelModalProps {
   open: boolean
@@ -70,6 +79,30 @@ export function NoctisFrontiersChannelModal({
   const [telemetryLoading, setTelemetryLoading] = useState(false)
   const [activeRun, setActiveRun] = useState<ActiveRunState | null>(null)
   const [copied, setCopied] = useState(false)
+  const [selectedVideo, setSelectedVideo] = useState<NoctisFrontierVideoItem | null>(
+    () => NOCTIS_FRONTIERS_VIDEOS[0] || null
+  )
+  const [dynamicVideoBriefing, setDynamicVideoBriefing] = useState<{
+    engineId: string
+    engineName: string
+    categoryLabel: string
+    title: string
+    briefingText: string
+    backgroundVideoUrl?: string
+  } | null>(null)
+
+  const openEngineVideo = (engineId: string) => {
+    const matched =
+      NOCTIS_FRONTIER_VIDEO_BY_ENGINE_ID[engineId] ||
+      NOCTIS_FRONTIERS_VIDEOS.find((v) => v.engineId.toLowerCase() === engineId.toLowerCase()) ||
+      NOCTIS_FRONTIERS_VIDEOS[0] ||
+      null
+    if (matched) {
+      setSelectedVideo(matched)
+      setDynamicVideoBriefing(null)
+      setActiveTab("videos")
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -336,6 +369,7 @@ export function NoctisFrontiersChannelModal({
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
+                { id: "videos", label: `Video Channel (${NOCTIS_FRONTIERS_VIDEOS.length})`, icon: "🎬" },
                 { id: "all", label: "All Engines (18)", icon: "⚡" },
                 { id: "cyber", label: "Cyber & Attack", icon: "🛡️" },
                 { id: "crypto", label: "Quantum & Enclaves", icon: "🔐" },
@@ -456,6 +490,27 @@ export function NoctisFrontiersChannelModal({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="watch-noctis-briefing-video-btn"
+                      onClick={() => {
+                        const matchedBg =
+                          NOCTIS_FRONTIER_VIDEO_BY_ENGINE_ID[activeRun.engineId]?.mp4Url ||
+                          NOCTIS_FRONTIERS_VIDEOS[0]?.mp4Url
+                        setDynamicVideoBriefing({
+                          engineId: activeRun.engineId,
+                          engineName: activeRun.engineName,
+                          categoryLabel: activeRun.categoryLabel,
+                          title: activeRun.prompt || activeRun.engineName,
+                          briefingText: activeRun.briefing,
+                          backgroundVideoUrl: matchedBg,
+                        })
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-zinc-950 px-3.5 py-1.5 text-xs font-extrabold cursor-pointer"
+                    >
+                      <Film className="h-3.5 w-3.5" />
+                      <span>Watch as Video Briefing</span>
+                    </button>
                     {onPublishBriefingPost && (
                       <button
                         type="button"
@@ -507,7 +562,131 @@ export function NoctisFrontiersChannelModal({
 
         {/* Main Scrollable Content Area */}
         <div className="flex-1 overflow-y-auto p-5">
-          {activeTab === "frontiers" ? (
+          {dynamicVideoBriefing && (
+            <div className="mb-5">
+              <NoctisDynamicVideoBriefingPlayer
+                engineId={dynamicVideoBriefing.engineId}
+                engineName={dynamicVideoBriefing.engineName}
+                categoryLabel={dynamicVideoBriefing.categoryLabel}
+                title={dynamicVideoBriefing.title}
+                briefingText={dynamicVideoBriefing.briefingText}
+                backgroundVideoUrl={dynamicVideoBriefing.backgroundVideoUrl}
+                onClose={() => setDynamicVideoBriefing(null)}
+              />
+            </div>
+          )}
+
+          {activeTab === "videos" ? (
+            <div className="space-y-5">
+              {selectedVideo && (
+                <div className="rounded-2xl overflow-hidden border border-emerald-500/30 bg-[#04100d] shadow-xl">
+                  <ConnectLnStudioPlayer
+                    key={selectedVideo.slug}
+                    youtubeId={selectedVideo.youtubeId}
+                    directVideoUrl={selectedVideo.mp4Url}
+                    sourceProvider="connectln_native"
+                    title={selectedVideo.title}
+                    speaker={selectedVideo.speaker}
+                    speakerRole={selectedVideo.speakerHeadline}
+                    speakerAvatarUrl={selectedVideo.speakerAvatar}
+                    durationLabel={selectedVideo.durationLabel}
+                    serialPlate={selectedVideo.engineId}
+                    description={selectedVideo.narratorScript}
+                    takeaways={selectedVideo.takeaways}
+                    posterImageUrl={selectedVideo.posterUrl}
+                    autoPlay={true}
+                    relatedVideos={NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.slug !== selectedVideo.slug).map((v) => ({
+                      youtubeId: v.youtubeId,
+                      directVideoUrl: v.mp4Url,
+                      sourceProvider: "connectln_native",
+                      title: v.title,
+                      speaker: v.speaker,
+                      speakerRole: v.speakerHeadline,
+                      serialPlate: v.engineId,
+                      durationLabel: v.durationLabel,
+                      description: v.narratorScript,
+                      takeaways: v.takeaways,
+                      thumbnailUrl: v.posterUrl,
+                      categoryLabel: v.kind === "studio" ? "Frontier Studio" : "Sovereign Engine",
+                      enclaveId: v.enclaveId,
+                    }))}
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                  <Film className="h-4 w-4 text-emerald-400" />
+                  <span>All Noctis Frontiers HD Documentaries ({NOCTIS_FRONTIERS_VIDEOS.length})</span>
+                </h3>
+                <span className="text-[11px] text-emerald-300/80">
+                  18 Sovereign Capability Engines · 5 Frontier Studio Tracks (68 Solvers)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {NOCTIS_FRONTIERS_VIDEOS.filter((v) => {
+                  const q = searchQuery.trim().toLowerCase()
+                  if (!q) return true
+                  return (
+                    v.title.toLowerCase().includes(q) ||
+                    v.engineId.toLowerCase().includes(q) ||
+                    v.speaker.toLowerCase().includes(q)
+                  )
+                }).map((vid) => {
+                  const isCurrent = selectedVideo?.slug === vid.slug
+                  return (
+                    <button
+                      key={vid.slug}
+                      type="button"
+                      onClick={() => {
+                        setSelectedVideo(vid)
+                        setDynamicVideoBriefing(null)
+                      }}
+                      className={`text-left rounded-xl overflow-hidden border transition-all cursor-pointer flex flex-col ${
+                        isCurrent
+                          ? "border-amber-400 bg-[#0d2a22] ring-1 ring-amber-400/50"
+                          : "border-emerald-500/25 bg-[#091e18] hover:border-amber-400/55"
+                      }`}
+                    >
+                      <div className="relative aspect-video bg-black overflow-hidden">
+                        <img
+                          src={vid.posterUrl}
+                          alt={vid.title}
+                          className="w-full h-full object-cover opacity-90"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                        <span className="absolute top-2 left-2 rounded-full bg-black/75 border border-emerald-400/40 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-300">
+                          {vid.engineId}
+                        </span>
+                        <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                          {vid.durationLabel}
+                        </span>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="h-10 w-10 rounded-full bg-amber-400/90 text-zinc-950 flex items-center justify-center shadow-lg">
+                            <Play className="h-4 w-4 fill-current ml-0.5" />
+                          </span>
+                        </div>
+                      </div>
+                      <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                            {vid.kind === "studio" ? "Frontier Studio Track" : "Sovereign Engine"}
+                          </span>
+                          <h4 className="text-xs font-extrabold text-white leading-snug line-clamp-2 mt-0.5">
+                            {vid.title}
+                          </h4>
+                        </div>
+                        <p className="text-[11px] text-emerald-200/75 truncate">
+                          {vid.speaker}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : activeTab === "frontiers" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredTracks.map((track: NoctisFrontierStudioTrack) => (
                 <div
@@ -539,7 +718,15 @@ export function NoctisFrontiersChannelModal({
                     <span className="text-[11px] font-semibold text-emerald-300/80">
                       {track.moduleCount} Frontier Modules
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => openEngineVideo(track.id)}
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-400 hover:bg-amber-300 text-zinc-950 px-2.5 py-1 text-[11px] font-extrabold cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                        <span>Watch Video</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() =>
@@ -622,18 +809,37 @@ export function NoctisFrontiersChannelModal({
                         </p>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-emerald-500/15">
-                        {onPublishBriefingPost ? (
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <button
                             type="button"
-                            onClick={() => handlePublishTelemetryCard(item)}
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 px-2.5 py-1 text-[11px] font-bold text-emerald-100 cursor-pointer"
+                            onClick={() =>
+                              setDynamicVideoBriefing({
+                                engineId: item.cveId || item.dateLabel,
+                                engineName: `${item.source} Live Alert`,
+                                categoryLabel: item.severity,
+                                title: item.title,
+                                briefingText: `${item.summary}\n\nRecommended Action: ${item.actionHint}`,
+                                backgroundVideoUrl:
+                                  NOCTIS_FRONTIER_VIDEO_BY_ENGINE_ID["NOCTIS-FEEDS-001"]?.mp4Url ||
+                                  NOCTIS_FRONTIERS_VIDEOS[0]?.mp4Url,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-400 hover:bg-amber-300 text-zinc-950 px-2.5 py-1 text-[11px] font-extrabold cursor-pointer"
                           >
-                            <Send className="h-3 w-3" />
-                            <span>Share to Feed</span>
+                            <Play className="h-3 w-3 fill-current" />
+                            <span>Play Video</span>
                           </button>
-                        ) : (
-                          <span />
-                        )}
+                          {onPublishBriefingPost && (
+                            <button
+                              type="button"
+                              onClick={() => handlePublishTelemetryCard(item)}
+                              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 px-2.5 py-1 text-[11px] font-bold text-emerald-100 cursor-pointer"
+                            >
+                              <Send className="h-3 w-3" />
+                              <span>Share to Feed</span>
+                            </button>
+                          )}
+                        </div>
                         {item.referenceUrl && (
                           <a
                             href={item.referenceUrl}
@@ -691,24 +897,34 @@ export function NoctisFrontiersChannelModal({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-emerald-500/15">
-                    <span className="text-[11px] font-semibold text-emerald-300/75">
+                    <span className="text-[11px] font-semibold text-emerald-300/75 truncate">
                       {eng.categoryLabel}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        executeFrontierRun({
-                          engineId: eng.id,
-                          engineName: eng.name,
-                          categoryLabel: eng.categoryLabel,
-                          prompt: eng.samplePrompt,
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-amber-400 hover:text-zinc-950 border border-white/15 px-3 py-1 text-[11.5px] font-bold text-white transition-colors cursor-pointer"
-                    >
-                      <span>Run Brief</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEngineVideo(eng.id)}
+                        className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 hover:bg-emerald-400 hover:text-zinc-950 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-extrabold text-emerald-200 transition-colors cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                        <span>Watch</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          executeFrontierRun({
+                            engineId: eng.id,
+                            engineName: eng.name,
+                            categoryLabel: eng.categoryLabel,
+                            prompt: eng.samplePrompt,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-amber-400 hover:text-zinc-950 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-white transition-colors cursor-pointer"
+                      >
+                        <span>Run</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
