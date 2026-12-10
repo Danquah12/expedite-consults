@@ -10,6 +10,8 @@ export type LearnVideoSourceProvider =
   | 'nasa'
   | 'wikimedia'
   | 'vibeloop'
+  | 'cern'
+  | 'ccc_media'
   | 'connectln_native'
 
 export type SkilledTradesCategory =

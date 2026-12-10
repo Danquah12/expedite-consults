@@ -10,7 +10,7 @@ export interface HarvestedMediaItem {
   summary: string
   videoUrl?: string
   youtubeId?: string
-  sourceProvider?: "youtube" | "vimeo" | "archive_org" | "ted" | "peertube" | "dailymotion" | "nasa" | "wikimedia" | "vibeloop" | "connectln_native"
+  sourceProvider?: "youtube" | "vimeo" | "archive_org" | "ted" | "peertube" | "dailymotion" | "nasa" | "wikimedia" | "vibeloop" | "cern" | "ccc_media" | "connectln_native"
   embedUrl?: string
   directVideoUrl?: string
   sourceVideoUrl?: string
@@ -105,7 +105,7 @@ interface SeedMediaTemplate {
   summary: string
   videoUrl?: string
   youtubeId?: string
-  sourceProvider?: "youtube" | "vimeo" | "archive_org" | "ted" | "peertube" | "dailymotion" | "nasa" | "wikimedia" | "vibeloop" | "connectln_native"
+  sourceProvider?: "youtube" | "vimeo" | "archive_org" | "ted" | "peertube" | "dailymotion" | "nasa" | "wikimedia" | "vibeloop" | "cern" | "ccc_media" | "connectln_native"
   embedUrl?: string
   directVideoUrl?: string
   sourceVideoUrl?: string

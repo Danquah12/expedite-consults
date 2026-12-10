@@ -263,6 +263,21 @@ function getProviderMeta(provider: LearnVideoSourceProvider): {
         badge: "Wikimedia Open",
         pillClass: "bg-teal-500/20 text-teal-200 border-teal-400/40",
       }
+    case "cern":
+      return {
+        badge: "CERN Open",
+        pillClass: "bg-cyan-500/20 text-cyan-200 border-cyan-400/40",
+      }
+    case "ccc_media":
+      return {
+        badge: "CCC Engineering",
+        pillClass: "bg-violet-500/20 text-violet-200 border-violet-400/40",
+      }
+    case "vibeloop":
+      return {
+        badge: "VibeLoop 360",
+        pillClass: "bg-amber-500/20 text-amber-200 border-amber-400/40",
+      }
     case "connectln_native":
       return {
         badge: "Original",
