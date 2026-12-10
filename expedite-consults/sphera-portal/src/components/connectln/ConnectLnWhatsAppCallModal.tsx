@@ -1386,6 +1386,8 @@ export function ConnectLnWhatsAppCallModal({
   const [showRecapDrawer, setShowRecapDrawer] = useState<boolean>(false)
   const [showTransferDrawer, setShowTransferDrawer] = useState<boolean>(false)
   const [showVoicemailModal, setShowVoicemailModal] = useState<boolean>(false)
+  const [switchedToVoicemail, setSwitchedToVoicemail] = useState<boolean>(false)
+  const switchedToVoicemailRef = useRef<boolean>(false)
   const [voicemailTargetScope, setVoicemailTargetScope] = useState<
     "group_unjoined" | "group_all" | "individual"
   >("group_unjoined")
@@ -2980,6 +2982,8 @@ export function ConnectLnWhatsAppCallModal({
       setShowRecapDrawer(false)
       setShowTransferDrawer(false)
       setShowVoicemailModal(false)
+      setSwitchedToVoicemail(false)
+      switchedToVoicemailRef.current = false
       setMessagedParticipantIds([])
       setIsCaptionsOn(false)
       setIsRecordingMeeting(false)
@@ -3726,6 +3730,9 @@ export function ConnectLnWhatsAppCallModal({
           ).catch(() => undefined)
           if (awaitedAvatar) signalCallerAvatarRef.current = awaitedAvatar
         }
+        if (hasHungUpRef.current || switchedToVoicemailRef.current || !isCallOpenRef.current) {
+          return
+        }
         const myLinkedPhone = getMyLinkedConnectLnPhone()
         const shouldClearHostMute = clearHostMuteFlagRef.current
         clearHostMuteFlagRef.current = false
@@ -4407,11 +4414,13 @@ export function ConnectLnWhatsAppCallModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isIncomingAnswer, callId])
 
-  // Play standard telephone ringback tone ONLY on the caller's side while dialing until answered or 45s standby limit
+  // Play standard telephone ringback tone ONLY on the caller's side while dialing until answered, switched to voicemail, or standby limit
   const isWaitingForAnswer =
     open &&
     !hasHungUpRef.current &&
     !isIncomingAnswer &&
+    !showVoicemailModal &&
+    !switchedToVoicemail &&
     callStatus !== "connected" &&
     callStatus !== "ended" &&
     remoteWebRtcPeers.length === 0 &&
@@ -4427,6 +4436,70 @@ export function ConnectLnWhatsAppCallModal({
       stopOutgoingCallerRingbackTone()
     }
   }, [isWaitingForAnswer])
+
+  // Immediately stop ringing on caller & all remote recipients when transitioning an unanswered call to voicemail
+  const cancelRingingCallForVoicemail = () => {
+    hasHungUpRef.current = true
+    switchedToVoicemailRef.current = true
+    setSwitchedToVoicemail(true)
+    isWaitingForAnswerRef.current = false
+    setCallStatus("ended")
+    stopAllConnectLnCallTones(true, callId)
+    markConnectLnCallHandled(callId)
+    if (typeof window !== "undefined") {
+      ;(window as any).__connectlnCallSilenceActive = false
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getAudioTracks().forEach((t) => t.stop())
+    }
+    const myPhone = getMyLinkedConnectLnPhone()
+    const allInvitedPhones = Array.from(
+      new Set(
+        [
+          ...cellLegs.map((l) => l.phone),
+          ...cellLegsRef.current.map((l) => l.phone),
+          ...(initialGroupInvitees || []).map((i) => i.phone),
+        ].filter(Boolean)
+      )
+    )
+    const allInvitedEmails = Array.from(
+      new Set(
+        [
+          ...cellLegs.map((l) => l.email),
+          ...cellLegsRef.current.map((l) => l.email),
+          ...(initialGroupInvitees || []).map((i) => i.email),
+        ].filter(Boolean)
+      )
+    )
+    const allInvitedNames = Array.from(
+      new Set(
+        [
+          ...cellLegs.map((l) => l.name),
+          ...cellLegsRef.current.map((l) => l.name),
+          ...(initialGroupInvitees || []).map((i) => i.name),
+        ].filter(Boolean)
+      )
+    )
+    fetch("/api/v1/calls", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        action: "end",
+        call_id: callId,
+        user_id: localPeerUid,
+        display_name: callerName,
+        participant_phone: myPhone || undefined,
+        end_for_all: true,
+        target_recipient_phone: recipientPhoneRef.current || recipientPhone || undefined,
+        target_recipient_email: targetEmailRef.current || targetEmail || undefined,
+        target_recipient_name: recipientNameRef.current || recipientName || undefined,
+        invited_phones: allInvitedPhones,
+        invited_emails: allInvitedEmails,
+        invited_names: allInvitedNames,
+      }),
+    }).catch(() => {})
+  }
 
   const handleHangup = (forceEndForAll = false) => {
     hasHungUpRef.current = true
@@ -6755,13 +6828,8 @@ export function ConnectLnWhatsAppCallModal({
                   <button
                     type="button"
                     onClick={() => {
-                      stopOutgoingCallerRingbackTone()
-                      if (typeof window !== "undefined") {
-                        ;(window as any).__connectlnCallSilenceActive = false
-                      }
-                      if (localStreamRef.current) {
-                        localStreamRef.current.getAudioTracks().forEach((t) => t.stop())
-                      }
+                      cancelRingingCallForVoicemail()
+                      setVoicemailInitialMode("voice")
                       setShowVoicemailModal(true)
                     }}
                     className="rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer shadow-md flex items-center gap-1.5"
@@ -7965,7 +8033,16 @@ export function ConnectLnWhatsAppCallModal({
 
       <TeamsVoicemailRecorderModal
         open={showVoicemailModal}
-        onClose={() => setShowVoicemailModal(false)}
+        onClose={() => {
+          setShowVoicemailModal(false)
+          if (
+            switchedToVoicemailRef.current &&
+            remoteWebRtcPeersRef.current.length === 0 &&
+            !hasAnyWebRtcStreamRef.current
+          ) {
+            handleHangup(true)
+          }
+        }}
         callerName={callerName}
         callerPhone={getMyLinkedConnectLnPhone()}
         callerEmail={callerEmail}
@@ -8006,6 +8083,15 @@ export function ConnectLnWhatsAppCallModal({
                   .join(", ")}${delivered.length > 3 ? ` +${delivered.length - 3}` : ""}).`
               : `✓ ${modeLabel} sent to ${delivered[0]?.name || primaryName}.`
           )
+          // Once a voicemail/missed-call message is left on an unanswered call, end & hang up immediately
+          // so neither the caller's phone nor any recipient's phone continues ringing!
+          if (
+            switchedToVoicemailRef.current ||
+            (remoteWebRtcPeersRef.current.length === 0 && !hasAnyWebRtcStreamRef.current)
+          ) {
+            setShowVoicemailModal(false)
+            handleHangup(true)
+          }
         }}
       />
 
