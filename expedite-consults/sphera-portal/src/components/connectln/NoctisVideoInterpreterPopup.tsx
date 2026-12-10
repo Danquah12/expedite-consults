@@ -1517,6 +1517,13 @@ export function NoctisVideoInterpreterPopup({
     initialScript.isFullyTranslated ? `${audioLang}::${scriptIdKey}` : ""
   )
   const userManuallyPausedDubRef = useRef(false)
+  // Reset manual dub pause whenever a new video loads so every non-English video automatically translates into English by default!
+  useEffect(() => {
+    userManuallyPausedDubRef.current = false
+    if (typeof window !== "undefined") {
+      ;(window as any).__noctisDubPausedByUser = false
+    }
+  }, [scriptIdKey])
   const nextSentenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const activeSentenceIdxRef = useRef(0)
   activeSentenceIdxRef.current = activeSentenceIdx
@@ -2246,6 +2253,7 @@ export function NoctisVideoInterpreterPopup({
         setTranslatedTitle(cached.title)
         setTranslatedOverview(cached.overview)
         setTranslatedSteps(cached.steps)
+        onTranslatedMetaRef.current?.({ title: cached.title, overview: cached.overview, targetLang })
         sentencesRef.current = buildContinuousInterpreterSentences(
           cached.title,
           cached.overview,
@@ -2259,6 +2267,9 @@ export function NoctisVideoInterpreterPopup({
           !userManuallyPausedDubRef.current &&
           (!isSpeakingRef.current || spokenLangAndTitleRef.current !== cacheKey)
         ) {
+          broadcastNoctisVoiceDuck(true)
+          onMuteOriginalVideoRef.current?.(true)
+          setPageVideoElementsDucking(true)
           if (needsRestartOnTranscriptReadyRef.current && onRestartVideoFromBeginningRef.current) {
             needsRestartOnTranscriptReadyRef.current = false
             onRestartVideoFromBeginningRef.current(true)
@@ -2638,6 +2649,13 @@ export function NoctisVideoInterpreterPopup({
     const sessionKey = `${audioLang}::${scriptIdKey}`
     const hasYoutubeToFetch = Boolean(youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId))
     if (isPlaying && !userManuallyPausedDubRef.current) {
+      // Immediately duck/mute original foreign audio whenever a non-English video starts so English translation takes over cleanly
+      if (audioLang !== normalizedSourceLang) {
+        setShowSubtitlesStrip(true)
+        broadcastNoctisVoiceDuck(true)
+        onMuteOriginalVideoRef.current?.(true)
+        setPageVideoElementsDucking(true)
+      }
       if (typeof window !== "undefined" && (window as any).__noctisPopupOpenGlobal) {
         setIsPopupOpen(true)
       }

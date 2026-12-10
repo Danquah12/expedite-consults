@@ -8,6 +8,7 @@ import { notifyExclusiveVideoPlay } from "@/components/connectln/ConnectLnStudio
  * Default is ON (muted with "Tap for Sound" to satisfy browser autoplay policy).
  */
 const AUTOPLAY_KEY = "connectln_autoplay_videos_v2"
+const SHOW_FEED_VIDEOS_KEY = "connectln_show_feed_videos_v1"
 const SETTINGS_EVENT = "connectln-settings-updated"
 
 export function getAutoplayVideosPref(): boolean {
@@ -28,6 +29,28 @@ export function setAutoplayVideosPref(on: boolean) {
   requestViewportAutoplayEvaluation()
 }
 
+export function getShowFeedVideosPref(): boolean {
+  if (typeof window === "undefined") return true
+  try {
+    return window.localStorage.getItem(SHOW_FEED_VIDEOS_KEY) !== "off"
+  } catch {
+    return true
+  }
+}
+
+export function setShowFeedVideosPref(show: boolean) {
+  if (typeof window === "undefined") return
+  try {
+    window.localStorage.setItem(SHOW_FEED_VIDEOS_KEY, show ? "on" : "off")
+  } catch {}
+  if (!show) {
+    // Immediately stop any active video playback when the user turns off videos in their feed
+    notifyExclusiveVideoPlay("__connectln_feed_videos_hidden__")
+  }
+  window.dispatchEvent(new Event(SETTINGS_EVENT))
+  requestViewportAutoplayEvaluation()
+}
+
 function subscribe(callback: () => void) {
   window.addEventListener(SETTINGS_EVENT, callback)
   window.addEventListener("storage", callback)
@@ -41,6 +64,12 @@ function subscribe(callback: () => void) {
 export function useAutoplayVideosPref(): [boolean, (on: boolean) => void] {
   const value = useSyncExternalStore(subscribe, getAutoplayVideosPref, () => true)
   return [value, setAutoplayVideosPref]
+}
+
+/** React hook: [showFeedVideos, setShowFeedVideos]. Defaults to true; turning OFF hides all videos from the Home feed. */
+export function useShowFeedVideosPref(): [boolean, (show: boolean) => void] {
+  const value = useSyncExternalStore(subscribe, getShowFeedVideosPref, () => true)
+  return [value, setShowFeedVideosPref]
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -114,8 +143,8 @@ function evaluateViewportAutoplayNow() {
     prevManualSlot?.stopAutoplay()
   }
 
-  // Pause all viewport autoplay while an incoming or active ConnectLn call is in progress
-  if (!getAutoplayVideosPref() || (window as any).__connectlnCallSilenceActive) {
+  // Pause all viewport autoplay while feed videos are turned off, autoplay is disabled, or an incoming/active call is in progress
+  if (!getShowFeedVideosPref() || !getAutoplayVideosPref() || (window as any).__connectlnCallSilenceActive) {
     if (currentAutoActiveId) {
       const prev = registeredSlots.get(currentAutoActiveId)
       currentAutoActiveId = null

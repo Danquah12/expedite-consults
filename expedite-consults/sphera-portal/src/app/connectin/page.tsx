@@ -61,6 +61,7 @@ import {
 import { VETERANS_HOME_FEED_POSTS } from "@/lib/connectln-veterans-home-feed"
 import { CONNECTLN_EDITORIAL_HOME_POSTS } from "@/lib/connectln-editorial-feed"
 import { buildMultiProfessionPhotoFeedPosts } from "@/lib/connectln-profession-photos"
+import { useShowFeedVideosPref } from "@/lib/connectln-settings"
 import {
   CATEGORY_BY_ID,
   CURATED_ECOSYSTEM_CATEGORY_POSTS,
@@ -633,6 +634,7 @@ export default function ConnectLnPage() {
   const [homeBriefingsTab, setHomeBriefingsTab] = useState<'jobs' | 'market' | 'pulse'>('jobs')
   const [homeDiscoverTab, setHomeDiscoverTab] = useState<'stories' | 'wheel'>('stories')
   const [showDiscoverHub, setShowDiscoverHub] = useState<boolean>(true)
+  const [showFeedVideos, setShowFeedVideos] = useShowFeedVideosPref()
   const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | 'saved' | 'polls' | 'documents'>('all')
   const [activeFeedCategory, setActiveFeedCategory] = useState<'for_you' | 'products' | 'research' | 'following'>('for_you')
   const [activeFeedSubCategory, setActiveFeedSubCategory] = useState<string>('All')
@@ -4002,6 +4004,11 @@ export default function ConnectLnPage() {
       orderedNonVideo.length > 0
         ? Math.min(orderedVideos.length, Math.max(4, Math.round(orderedNonVideo.length * 0.67)))
         : orderedVideos.length
+    // If the user turned OFF videos in their feed, show a 100% calm reading feed (articles, photos, polls, playbooks, celebrations)
+    if (!showFeedVideos) {
+      return orderedNonVideo
+    }
+
     const balancedVideos = orderedVideos.slice(0, maxBalancedVideos)
 
     const blended: Post[] = []
@@ -4035,6 +4042,7 @@ export default function ConnectLnPage() {
     globalVideoSourceFilter,
     globalVideoLangFilter,
     searchQuery,
+    showFeedVideos,
   ])
   const remainingStreamPosts = communityFeedPosts.slice(3)
 
@@ -4588,22 +4596,56 @@ export default function ConnectLnPage() {
               {/* Top Videos Tiered Strictly to the Selected Logged-In Profession */}
               {homeDisplayConfig.sections.showTopProfessionVideos && communityFeedPosts.length > 0 && (
                 <div className="space-y-2 sm:space-y-3">
-                  {/* Subtle LinkedIn-style Profession Feed Status Line (Zero bulky gradient chrome on mobile) */}
-                  <div className="flex items-center justify-between gap-2 px-3 sm:px-1 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {/* Subtle LinkedIn-style Profession Feed Status Line + 1-Click Feed Videos On/Off Toggle */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-1 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span className="font-semibold text-zinc-700 dark:text-zinc-300 truncate">
                       {resolvedUserProf?.title || userData.profession || "Master Carpenter"}
                     </span>
                     <div className="hidden sm:block h-[1px] flex-1 bg-zinc-200 dark:bg-zinc-800 mx-2" />
-                    <span className="shrink-0 font-semibold text-[#0A66C2] dark:text-sky-400">
-                      {isLoadingExactProfVideos
-                        ? "Matching..."
-                        : homeDisplayConfig.autoPrioritizeLoginProfession
-                        ? `${homeDisplayConfig.professionFeedRatio}% Own Field · ${100 - homeDisplayConfig.professionFeedRatio}% Other`
-                        : exactProfessionVideos.length > 0
-                        ? `${exactProfessionVideos.length} Exact Match`
-                        : "Live Stream"}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-semibold text-[#0A66C2] dark:text-sky-400">
+                        {!showFeedVideos
+                          ? "Articles, Photos & Polls"
+                          : isLoadingExactProfVideos
+                          ? "Matching..."
+                          : homeDisplayConfig.autoPrioritizeLoginProfession
+                          ? `${homeDisplayConfig.professionFeedRatio}% Own Field · ${100 - homeDisplayConfig.professionFeedRatio}% Other`
+                          : exactProfessionVideos.length > 0
+                          ? `${exactProfessionVideos.length} Exact Match`
+                          : "Live Stream"}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="toggle-feed-videos-btn"
+                        onClick={() => setShowFeedVideos(!showFeedVideos)}
+                        title={showFeedVideos ? "Hide videos from your Home feed" : "Show videos in your Home feed"}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition-colors cursor-pointer ${
+                          showFeedVideos
+                            ? "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-1.5 w-1.5 rounded-full ${
+                            showFeedVideos ? "bg-emerald-500" : "bg-amber-500"
+                          }`}
+                        />
+                        <span>{showFeedVideos ? "Videos: On" : "Videos: Off"}</span>
+                      </button>
+                    </div>
                   </div>
+                  {!showFeedVideos && (
+                    <div className="mx-3 sm:mx-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/80 px-3.5 py-2 text-[11.5px] text-zinc-600 dark:text-zinc-300">
+                      <span>Videos are turned off in your feed — showing articles, editorial photos, polls &amp; playbooks.</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowFeedVideos(true)}
+                        className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-3 py-1 text-[11px] font-bold text-white transition-colors cursor-pointer shrink-0"
+                      >
+                        Turn Videos On
+                      </button>
+                    </div>
+                  )}
                   {communityFeedPosts.slice(0, 3).map((post) => (
                     <FeedPostCard
                       key={post.id}
@@ -4685,7 +4727,7 @@ export default function ConnectLnPage() {
               <div id="home-skilled-trades-learn-by-doing" className="scroll-mt-20" />
 
               {/* Unified ConnectLn Discover Hub — Merges Stories & Reels + The Wheel into ONE Clean Tabbed Card */}
-              {(homeDisplayConfig.sections.showStoriesStrip || homeDisplayConfig.sections.showMasterclassWheel) && (
+              {showFeedVideos && (homeDisplayConfig.sections.showStoriesStrip || homeDisplayConfig.sections.showMasterclassWheel) && (
               <div className="hidden md:block rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900 shadow-2xs overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
                   <div className="min-w-0">
@@ -5306,6 +5348,7 @@ export default function ConnectLnPage() {
               {/* Feed Posts (Windowed Progressive Stream — Balanced 60% Editorial/Social & 40% Curated Video) */}
               <div className="space-y-2 sm:space-y-3">
                 {/* Consolidated Tabbed Briefings Card (All Moved Jobs, Market & Pulse Videos in One Clean Slot) */}
+                {showFeedVideos && (
                 <div className="rounded-none sm:rounded-xl border-y sm:border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-none sm:shadow-2xs">
                   <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
                     <div className="min-w-0">
@@ -5362,6 +5405,7 @@ export default function ConnectLnPage() {
                     />
                   </div>
                 </div>
+                )}
 
                 {homeDisplayConfig.sections.showTopProfessionVideos &&
                   remainingStreamPosts.slice(0, visibleStreamCount).map((post, streamIdx) => (
@@ -5379,7 +5423,7 @@ export default function ConnectLnPage() {
                         onRepost={handleRepostPost}
                       />
                       {/* Cross-Enclave Verified Educator Briefings woven cleanly mid-feed instead of stacked at top */}
-                      {streamIdx === 3 && (
+                      {showFeedVideos && streamIdx === 3 && (
                         <ConnectLnProfessionAnimatedVideo
                           mode="home_compact"
                           compact={true}
@@ -5388,7 +5432,7 @@ export default function ConnectLnPage() {
                         />
                       )}
                       {/* Clean, uncluttered LinkedIn-style Promoted VibeLoop & Bazaar card (1 every 6 posts, never at top) */}
-                      {(streamIdx + 1) % 6 === 0 && (
+                      {showFeedVideos && (streamIdx + 1) % 6 === 0 && (
                         <VibeLoopSponsoredCard
                           variant="feed"
                           adIndex={Math.floor(streamIdx / 6)}
@@ -5462,7 +5506,9 @@ export default function ConnectLnPage() {
                         </div>
                       </div>
 
-                      {batch.posts.map((post) => (
+                      {batch.posts
+                        .filter((p) => showFeedVideos || (p.media?.type !== "video" && !p.media?.youtubeId && !p.media?.directVideoUrl && !p.media?.embedUrl))
+                        .map((post) => (
                         <FeedPostCard
                           key={post.id}
                           post={post}

@@ -77,6 +77,7 @@ import { recordLiveDirectoryDiscovery } from "@/lib/connectin-analytics"
 import { ThemeColorSwitcher } from "@/components/theme/ThemeColorSwitcher"
 import { LanguageSwitcher } from "@/components/language/LanguageSwitcher"
 import { useLanguage } from "@/context/LanguageContext"
+import { useShowFeedVideosPref } from "@/lib/connectln-settings"
 
 interface ConnectLnNavbarProps {
   user: UserProfile
@@ -122,6 +123,7 @@ export function ConnectLnNavbar({
   onOpenVideoGuide
 }: ConnectLnNavbarProps) {
   const [isMeOpen, setIsMeOpen] = useState(false)
+  const [showFeedVideos, setShowFeedVideos] = useShowFeedVideosPref()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false)
   const [pinnedPowerAppIds, setPinnedPowerAppIds] = useState<string[]>(["sign", "invoice", "fetch", "services"])
@@ -1735,6 +1737,27 @@ export function ConnectLnNavbar({
                         </div>
                         <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                           FIDO2
+                        </span>
+                      </button>
+
+                      {/* Feed Videos On / Off Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setShowFeedVideos(!showFeedVideos)}
+                        className="w-full rounded-lg px-2.5 py-2.5 flex items-center justify-between gap-3 text-left text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <PlayCircle className="h-5 w-5 text-zinc-700 dark:text-zinc-300 shrink-0" />
+                          <span>Videos in Feed</span>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            showFeedVideos
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300"
+                          }`}
+                        >
+                          {showFeedVideos ? "ON" : "OFF"}
                         </span>
                       </button>
 
