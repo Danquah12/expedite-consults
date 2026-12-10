@@ -94,6 +94,7 @@ export function LeftSidebarProfile({
 }: LeftSidebarProfileProps) {
   const [isRecentExpanded, setIsRecentExpanded] = useState(true)
   const [isAllToolsExpanded, setIsAllToolsExpanded] = useState(false)
+  const [isMobileProfileToolsOpen, setIsMobileProfileToolsOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isCustomizingCenter, setIsCustomizingCenter] = useState(false)
   const [customProfessionId, setCustomProfessionId] = useState<string>("")
@@ -808,28 +809,37 @@ export function LeftSidebarProfile({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                cycleAvailabilityStatus()
-              }}
-              title={`${availabilityStatus} — Click to switch (#READY, #TEAMING, #MENTOR, #FOCUSED)`}
-              style={{
-                backgroundColor: availabilityStatus.startsWith('#FOCUSED')
-                  ? '#3F3F46'
-                  : availabilityStatus.startsWith('#TEAMING')
-                  ? '#D97706'
-                  : availabilityStatus.startsWith('#MENTOR')
-                  ? '#4F46E5'
-                  : '#057642',
-                color: '#FFFFFF',
-                fontWeight: 700,
-              }}
-              className="rounded-full px-2.5 py-0.5 text-[10.5px] leading-4 shadow-2xs transition-opacity hover:opacity-95 cursor-pointer"
-            >
-              {availabilityStatus.split(' · ')[0]}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onViewProfile}
+                className="md:hidden rounded-full border border-[#0A66C2]/30 bg-sky-50/90 dark:bg-sky-950/50 px-2.5 py-0.5 text-[10.5px] font-bold text-[#0A66C2] dark:text-sky-300 leading-4 cursor-pointer"
+              >
+                View Profile
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  cycleAvailabilityStatus()
+                }}
+                title={`${availabilityStatus} — Click to switch (#READY, #TEAMING, #MENTOR, #FOCUSED)`}
+                style={{
+                  backgroundColor: availabilityStatus.startsWith('#FOCUSED')
+                    ? '#3F3F46'
+                    : availabilityStatus.startsWith('#TEAMING')
+                    ? '#D97706'
+                    : availabilityStatus.startsWith('#MENTOR')
+                    ? '#4F46E5'
+                    : '#057642',
+                  color: '#FFFFFF',
+                  fontWeight: 700,
+                }}
+                className="rounded-full px-2.5 py-0.5 text-[10.5px] leading-4 shadow-2xs transition-opacity hover:opacity-95 cursor-pointer"
+              >
+                {availabilityStatus.split(' · ')[0]}
+              </button>
+            </div>
           </div>
 
           <div className="block w-full text-left">
@@ -991,8 +1001,30 @@ export function LeftSidebarProfile({
           )
         })()}
 
+        {/* Mobile-Only Compact Toggle for Command Center & Recent/Followed so Profile Card fits cleanly above the feed */}
+        <button
+          type="button"
+          onClick={() => setIsMobileProfileToolsOpen((prev) => !prev)}
+          className="md:hidden flex w-full items-center justify-between border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/60 px-4 py-2 text-[11.5px] font-bold text-[#0A66C2] dark:text-sky-400 cursor-pointer"
+        >
+          <span>
+            {isMobileProfileToolsOpen
+              ? "Hide Command Tools & Recent"
+              : `Command Tools (${extraShortcuts.length + primaryShortcuts.length}) & Recent`}
+          </span>
+          {isMobileProfileToolsOpen ? (
+            <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+          )}
+        </button>
+
         {/* Streamlined Workspace Shortcuts (Top 3 + Expandable Drawer) */}
-        <div className="border-t border-zinc-100 p-2.5 text-xs dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-zinc-900/40 space-y-1.5">
+        <div
+          className={`${
+            isMobileProfileToolsOpen ? "block" : "hidden md:block"
+          } border-t border-zinc-100 p-2.5 text-xs dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-zinc-900/40 space-y-1.5`}
+        >
           <div className="flex items-center justify-between gap-1 px-1.5">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
               {t("personal_command_center", "Command Center")}
@@ -1146,7 +1178,11 @@ export function LeftSidebarProfile({
       </div>
 
       {/* Discover & Recent Groups */}
-      <div className="hidden md:block sticky top-18 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+      <div
+        className={`${
+          isMobileProfileToolsOpen ? "block" : "hidden md:block"
+        } md:sticky md:top-18 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900`}
+      >
         <div className="flex items-center justify-between pb-1.5">
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             {t("recent_followed", "Recent & Followed")}

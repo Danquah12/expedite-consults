@@ -167,6 +167,7 @@ export function ConnectLnNavbar({
   const mobileMoreMenuRef = useRef<HTMLDivElement>(null)
   const moreDropdownRef = useRef<HTMLDivElement>(null)
   const meMenuRef = useRef<HTMLDivElement>(null)
+  const meMenuPanelRef = useRef<HTMLDivElement>(null)
   const appLauncherRef = useRef<HTMLDivElement>(null)
   const appLauncherPanelRef = useRef<HTMLDivElement>(null)
 
@@ -182,7 +183,12 @@ export function ConnectLnNavbar({
           setIsMoreOpen(false)
         }
       }
-      if (isMeOpen && meMenuRef.current && !meMenuRef.current.contains(target)) {
+      if (
+        isMeOpen &&
+        meMenuRef.current &&
+        !meMenuRef.current.contains(target) &&
+        !meMenuPanelRef.current?.contains(target)
+      ) {
         setIsMeOpen(false)
       }
       if (
@@ -1025,7 +1031,7 @@ export function ConnectLnNavbar({
             )}
           </div>
 
-          {/* LinkedIn-Style Phone Avatar Trigger (< md) — Opens clean Profile & Navigation Drawer */}
+          {/* Mobile & Tablet Navigation Drawer Button (< lg) */}
           <button
             type="button"
             onClick={() => {
@@ -1033,30 +1039,11 @@ export function ConnectLnNavbar({
               setIsMeOpen(false)
               setIsMoreOpen(false)
             }}
-            className="md:hidden relative flex h-8 w-8 items-center justify-center rounded-full overflow-hidden border border-zinc-300 dark:border-zinc-700 active:scale-95 transition-transform shrink-0 cursor-pointer"
-            title={`${user.name} — Open profile & menu`}
-            aria-label="Open profile and navigation menu"
-          >
-            <img
-              src={user.avatar}
-              alt={user.name}
-              className="h-full w-full object-cover"
-            />
-          </button>
-
-          {/* Tablet Menu Drawer Button (md to lg) */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsMobileDrawerOpen(true)
-              setIsMeOpen(false)
-              setIsMoreOpen(false)
-            }}
-            className="hidden md:flex lg:hidden h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="flex lg:hidden h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 transition-all shrink-0 cursor-pointer"
             title="Open ConnectLn menus"
             aria-label="Open ConnectLn menus"
           >
-            <Menu strokeWidth={2} className="h-5 w-5" />
+            <Menu strokeWidth={2} className="h-[18px] w-[18px] md:h-5 md:w-5" />
           </button>
 
           <button
@@ -1564,19 +1551,23 @@ export function ConnectLnNavbar({
             )}
           </button>
 
-          {/* "Me" Profile Menu Dropdown — Tablet & Desktop (On phones, top-left avatar opens the clean drawer) */}
-          <div ref={meMenuRef} className="hidden md:block relative shrink-0">
+          {/* "Me" Profile Menu Dropdown — Mobile, Tablet & Desktop */}
+          <div ref={meMenuRef} className="block relative shrink-0">
             <button
+              type="button"
               onClick={() => {
                 setIsMeOpen(!isMeOpen)
                 setIsMoreOpen(false)
+                setIsAppLauncherOpen(false)
+                setIsMobileDrawerOpen(false)
               }}
-              className={`flex h-[52px] min-w-[40px] sm:min-w-[48px] flex-col items-center justify-center px-1 border-b-2 transition-colors cursor-pointer shrink-0 ${
+              className={`flex h-11 md:h-[52px] min-w-[40px] sm:min-w-[48px] flex-col items-center justify-center px-1 border-b-2 transition-colors cursor-pointer shrink-0 ${
                 activeTab === 'profile' || isMeOpen
                   ? "text-[#191919] dark:text-white border-[#191919] dark:border-white"
                   : "text-[#666666] hover:text-[#191919] dark:text-zinc-400 dark:hover:text-white border-transparent"
               }`}
               title={`${user.name} (${t("nav_me", "Me")})`}
+              aria-label={`${user.name} (${t("nav_me", "Me")})`}
             >
               <div className="relative h-6 w-6 rounded-full overflow-hidden border border-zinc-300 dark:border-zinc-700 shrink-0">
                 <img
@@ -1587,20 +1578,23 @@ export function ConnectLnNavbar({
               </div>
               <span
                 style={{ fontWeight: 400 }}
-                className="flex items-center gap-0.5 text-[12px] leading-[1.33333] mt-0.5 whitespace-nowrap"
+                className="flex items-center gap-0.5 text-[10.5px] md:text-[12px] leading-[1.2] md:leading-[1.33333] mt-0.5 whitespace-nowrap"
               >
-                {t("nav_me", "Me")} <ChevronDown className="h-3 w-3" />
+                {t("nav_me", "Me")} <ChevronDown className="h-2.5 w-2.5 md:h-3 md:w-3" />
               </span>
             </button>
 
-            {/* Dropdown Menu Modal/Popover — Clean LinkedIn-Style "Me" Menu */}
-            {isMeOpen && (
+            {/* Dropdown Menu Modal/Popover — Portaled to document.body at z-[9996] so mobile/iOS backdrop-blur never clips it */}
+            {isMeOpen && typeof document !== "undefined" && createPortal(
               <>
                 <div
-                  className="fixed inset-0 z-[55] bg-black/40 backdrop-blur-2xs lg:bg-black/20"
+                  className="fixed inset-0 z-[9995] bg-black/40 backdrop-blur-2xs lg:bg-black/20"
                   onClick={() => setIsMeOpen(false)}
                 />
-                <div className="fixed lg:absolute inset-x-2 lg:inset-x-auto lg:right-0 top-[calc(var(--safe-top,0px)+4.25rem)] bottom-[calc(var(--safe-bottom,0px)+4.75rem)] lg:top-12 lg:bottom-auto lg:max-h-[85vh] lg:w-[340px] max-w-[360px] sm:left-auto sm:right-2 sm:w-[340px] rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in zoom-in-95 flex flex-col overflow-hidden z-[60]">
+                <div
+                  ref={meMenuPanelRef}
+                  className="fixed inset-x-2 sm:inset-x-auto sm:right-4 lg:right-8 top-[calc(var(--safe-top,0px)+3.75rem)] bottom-[calc(var(--safe-bottom,0px)+4.75rem)] lg:bottom-auto lg:max-h-[85vh] sm:w-[340px] max-w-[360px] mx-auto sm:mx-0 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in zoom-in-95 flex flex-col overflow-hidden z-[9996]"
+                >
                   <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
                     {/* 1. Clickable Profile Card (Name + Shield + Headline + >) */}
                     <button
@@ -1957,7 +1951,8 @@ export function ConnectLnNavbar({
                     </button>
                   </div>
                 </div>
-              </>
+              </>,
+              document.body
             )}
           </div>
 

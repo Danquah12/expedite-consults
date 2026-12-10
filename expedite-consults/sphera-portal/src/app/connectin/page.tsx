@@ -4551,8 +4551,8 @@ export default function ConnectLnPage() {
         {/* VIEW 1: HOME FEED */}
         {activeTab === 'home' && (
           <div className="grid grid-cols-1 md:grid-cols-12 lg:grid-cols-[216px_minmax(0,862px)] xl:grid-cols-[210px_minmax(0,862px)_minmax(200px,1fr)] min-[1420px]:grid-cols-[224px_862px_minmax(210px,1fr)] gap-4">
-            {/* Left Rail (Profile summary & communities on desktop/tablet) */}
-            <div className="hidden md:block md:col-span-4 lg:col-span-1 min-w-0">
+            {/* Left Rail (Profile summary & communities — visible on mobile, tablet & desktop) */}
+            <div className="block md:col-span-4 lg:col-span-1 min-w-0">
               <LeftSidebarProfile
                 user={userData}
                 onViewProfile={() => {
