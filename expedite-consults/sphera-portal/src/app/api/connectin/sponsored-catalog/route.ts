@@ -3,6 +3,7 @@ import {
   VIBELOOP_SPONSORED_ITEMS,
   type VibeLoopSponsoredItem,
 } from "@/lib/vibeloop-sponsored-ads"
+import { BAZAAR_CINEMATIC_COMMERCIALS } from "@/lib/bazaar-cinematic-commercials"
 
 export const dynamic = "force-dynamic"
 
@@ -53,6 +54,20 @@ async function buildUnifiedCatalog(): Promise<VibeLoopSponsoredItem[]> {
   )
 
   const bazaarItems: VibeLoopSponsoredItem[] = []
+
+  // 1. Load all 78 verified 1080p full-bleed cinematic Omni/Eats/Organic commercials first
+  for (const cin of BAZAAR_CINEMATIC_COMMERCIALS) {
+    const pid = String(cin.productId || cin.id || "").trim().toLowerCase()
+    if (!pid || seenProductIds.has(pid)) continue
+    seenProductIds.add(pid)
+    if (cin.source === "vibeloop") {
+      vibeLoopItems.push(cin)
+    } else {
+      bazaarItems.push(cin)
+    }
+  }
+
+  // 2. Append any newly published live cinematic commercials from Bazaar (strictly skipping dark bullet-list bazaar-catalog-music slides!)
   try {
     const res = await fetch(BAZAAR_CATALOG_VIDEOS_URL, {
       cache: "no-store",
@@ -68,6 +83,8 @@ async function buildUnifiedCatalog(): Promise<VibeLoopSponsoredItem[]> {
           const coverUrl = String(entry.coverUrl || "").trim()
           const title = String(entry.title || "").trim()
           if (!productId || !videoUrl || !title) continue
+          // Strictly exclude static dark bullet-list slideshow MP4s — ONLY full-bleed cinematic commercials!
+          if (/bazaar-catalog-music/i.test(videoUrl)) continue
           if (seenProductIds.has(productId.toLowerCase())) continue
           seenProductIds.add(productId.toLowerCase())
 
@@ -110,7 +127,7 @@ async function buildUnifiedCatalog(): Promise<VibeLoopSponsoredItem[]> {
     if (i < bazaarItems.length) merged.push(bazaarItems[i])
   }
 
-  if (merged.length > vibeLoopItems.length) {
+  if (merged.length > VIBELOOP_SPONSORED_ITEMS.length) {
     globalForCatalog.__connectlnSponsoredCatalog = merged
     globalForCatalog.__connectlnSponsoredCatalogAt = now
   }

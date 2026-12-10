@@ -510,12 +510,29 @@ export function FeedPostCard({
       className="overflow-visible rounded-none sm:rounded-xl border-y sm:border border-zinc-200/85 bg-white shadow-none sm:shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
     >
       {/* Celebration Banner Header if milestone */}
-      {post.celebration && (
-        <div className="flex items-center gap-2 border-b border-amber-100 bg-gradient-to-r from-amber-50/80 to-sky-50/80 px-3 sm:px-4 py-2 text-xs font-semibold text-amber-900 dark:border-amber-900/40 dark:from-amber-950/20 dark:to-sky-950/20 dark:text-amber-300">
-          <span className="text-base">{post.celebration.badge}</span>
-          <span>{post.celebration.headline}</span>
-        </div>
-      )}
+      {post.celebration && (() => {
+        const rawBadge = String(post.celebration.badge || "").trim()
+        const isShortEmojiBadge = rawBadge.length > 0 && rawBadge.length <= 4 && !/[a-zA-Z0-9]{2,}/.test(rawBadge)
+        const fallbackIcon =
+          post.celebration.type === "certificate"
+            ? "🏅"
+            : post.celebration.type === "new_job"
+            ? "🎖️"
+            : post.celebration.type === "anniversary"
+            ? "✨"
+            : "🎉"
+        return (
+          <div className="flex flex-wrap items-center gap-2 border-b border-amber-100 bg-gradient-to-r from-amber-50/85 to-emerald-50/75 px-3 sm:px-4 py-2 text-xs font-semibold text-amber-950 dark:border-amber-900/40 dark:from-amber-950/25 dark:to-emerald-950/20 dark:text-amber-200">
+            <span className="text-sm leading-none shrink-0">{isShortEmojiBadge ? rawBadge : fallbackIcon}</span>
+            {!isShortEmojiBadge && rawBadge && (
+              <span className="inline-flex items-center rounded-full bg-amber-900/10 dark:bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold tracking-tight text-amber-950 dark:text-amber-200 shrink-0">
+                {rawBadge}
+              </span>
+            )}
+            <span className="min-w-0 truncate">{post.celebration.headline}</span>
+          </div>
+        )
+      })()}
 
       {/* Post Header — Clean WSJ / LinkedIn Editorial Header */}
       <div className="flex items-start justify-between px-3 sm:px-4 pt-3 sm:pt-3.5 pb-1.5">
@@ -791,24 +808,44 @@ export function FeedPostCard({
       )}
 
       {/* 0. CELEBRATION MILESTONE HERO BANNER (When post is a Celebration without separate media) */}
-      {post.celebration && !post.media && (
-        <div className="mx-4 my-2 overflow-hidden rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-gradient-to-br from-emerald-50 via-teal-50/70 to-amber-50/60 dark:from-emerald-950/40 dark:via-zinc-900 dark:to-amber-950/20 p-5 text-center space-y-2.5 shadow-2xs">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white dark:bg-zinc-800 border border-emerald-200 dark:border-emerald-700 text-3xl shadow-xs">
-            {post.celebration.badge || "🎉"}
+      {post.celebration && !post.media && (() => {
+        const rawBadge = String(post.celebration.badge || "").trim()
+        const isShortEmojiBadge = rawBadge.length > 0 && rawBadge.length <= 4 && !/[a-zA-Z0-9]{2,}/.test(rawBadge)
+        const emblemIcon = isShortEmojiBadge
+          ? rawBadge
+          : post.celebration.type === "certificate"
+          ? "🏅"
+          : post.celebration.type === "new_job"
+          ? "🎖️"
+          : post.celebration.type === "anniversary"
+          ? "✨"
+          : "🎉"
+        return (
+          <div className="mx-4 my-2 overflow-hidden rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-gradient-to-br from-emerald-50 via-teal-50/60 to-amber-50/60 dark:from-emerald-950/40 dark:via-zinc-900 dark:to-amber-950/20 px-5 py-6 text-center shadow-2xs">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white dark:bg-zinc-800 border border-emerald-200 dark:border-emerald-700 text-2xl leading-none shadow-xs">
+              {emblemIcon}
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <span className="inline-block rounded-full bg-emerald-600/10 dark:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                  Verified Milestone Celebration
+                </span>
+                {!isShortEmojiBadge && rawBadge && (
+                  <span className="inline-block rounded-full bg-white/95 dark:bg-zinc-800/90 border border-emerald-300/70 dark:border-emerald-700/60 px-2.5 py-0.5 text-[10px] font-bold text-zinc-800 dark:text-zinc-200 shadow-2xs">
+                    {rawBadge}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-sm sm:text-base font-extrabold text-zinc-900 dark:text-zinc-100 leading-snug max-w-lg mx-auto">
+                {post.celebration.headline}
+              </h3>
+              <p className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 max-w-lg mx-auto">
+                {resolvedAuthorName} · {resolvedAuthorHeadline}
+              </p>
+            </div>
           </div>
-          <div className="space-y-1">
-            <span className="inline-block rounded-full bg-emerald-600/10 dark:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-              Verified Milestone Celebration
-            </span>
-            <h3 className="text-sm sm:text-base font-extrabold text-zinc-900 dark:text-zinc-100 leading-snug max-w-md mx-auto">
-              {post.celebration.headline}
-            </h3>
-            <p className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-              {resolvedAuthorName} · {resolvedAuthorHeadline}
-            </p>
-          </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* 1. INTERACTIVE POLL BLOCK (If post has poll) */}
       {localPoll && (

@@ -3927,23 +3927,22 @@ export default function ConnectLnPage() {
       )
     )
 
-    // Interleave ConnectLn Native MP4s + Non-YouTube Open-Web Videos (PeerTube, NASA, Wikimedia, Archive.org, Vimeo)
+    // Interleave ConnectLn Native MP4s + Non-YouTube Open-Web Videos (PeerTube/MakerTube, NASA, Wikimedia, Archive.org, Vimeo) 1:1
     const nonYoutubeVideos: Post[] = []
     let nIdx = 0
     let wIdx = 0
     while (nIdx < nativeVideos.length || wIdx < openWebNonYtVideos.length) {
       if (nIdx < nativeVideos.length) nonYoutubeVideos.push(nativeVideos[nIdx++])
-      if (nIdx < nativeVideos.length) nonYoutubeVideos.push(nativeVideos[nIdx++])
       if (wIdx < openWebNonYtVideos.length) nonYoutubeVideos.push(openWebNonYtVideos[wIdx++])
     }
 
-    // Strictly cap YouTube at ~20–25% of Home Tab videos unless user explicitly filters to YouTube or searches
+    // Strictly cap YouTube at ~18–20% of Home Tab videos unless user explicitly filters to YouTube or searches
     const allowUncappedYoutube =
       globalVideoSourceFilter === 'youtube' || Boolean(searchQuery.trim())
     const maxYoutubeVideos = allowUncappedYoutube
       ? youtubeVideos.length
       : nonYoutubeVideos.length > 0
-      ? Math.max(1, Math.floor(nonYoutubeVideos.length * 0.28)) // ~21.9% YouTube share of videos
+      ? Math.max(1, Math.floor(nonYoutubeVideos.length * 0.24)) // ~19.4% YouTube share of videos
       : Math.min(youtubeVideos.length, 6)
     const cappedYoutubeVideos = youtubeVideos.slice(0, maxYoutubeVideos)
 

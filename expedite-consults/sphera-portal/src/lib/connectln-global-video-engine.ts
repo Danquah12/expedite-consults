@@ -563,6 +563,9 @@ const gGlobal = globalThis as unknown as {
 const BLOCKED_CONTENT_RE =
   /\b(prank|fortnite|minecraft|roblox|gaming|gameplay|vlog|unboxing|mukbang|asmr|tiktok compilation|reaction video|celebrity gossip|horoscope|astrology|casino|betting|crypto scam|nsfw|onlyfans|adult|xxx|music video|official audio|lyric video|trailer|open house)\b/i
 
+const PEERTUBE_META_NOISE_RE =
+  /\b(peertube|fediverse|mastodon|pixelfed|lemmy|bye youtube|hello peertube|what is diode|about peertube|privacy:|big tech|surveillance capitalism|tschüss|europäische alternative|usa:|jolla|sailfish|smartphone review|phone review|aaron swartz|connard|politics|election|donald trump|biden|gaza|ukraine|putin|nato|war crime|protest|manifesto|capitalism|activism|podcast|livestream|radio show|stream test|test video|star wars|starwars|minecraft|doom|vtuber|anime|open movie|short film|animated short|trailer|teaser|fan film|moodle|nintendo|snes|gameboy|handheld|retro gaming|bazzite|chromeos|ctrl-alt-rees|model railway|synthesizer|punk console|twitter|render farm|gemini capsule|this week in linux|karaoke|topless|torture garden)\b/i
+
 /**
  * Strictly allowlisted PeerTube instances that match ConnectLn's Content-Security-Policy `frame-src`
  * and permit clean HTTPS iframe embedding without X-Frame-Options blocks.
@@ -628,6 +631,9 @@ function isAllowedGlobalVideoEmbed(v: Partial<GlobalProfessionVideo> | null | un
     if (extId && BLOCKED_401_VIMEO_IDS.has(extId)) return false
   }
   if (v.sourceProvider === "peertube") {
+    if (PEERTUBE_META_NOISE_RE.test(`${v.title || ""} ${v.creatorName || ""} ${v.description || ""}`)) {
+      return false
+    }
     const rawHost = String(v.creatorDomain || "").trim().toLowerCase()
     let embedHost = rawHost
     if (v.embedUrl) {
@@ -679,58 +685,61 @@ function decodeXmlEntities(raw: string): string {
 
 function classifyEnclaveFromText(text: string, fallback = "trades_construction"): string {
   const s = String(text || "").toLowerCase()
-  if (/(carpent|woodwork|joinery|plumb|electric|hvac|roof|mason|tile|drywall|paint|framing|construction|carpinter|menuiser|marcenar|tischler|falegnam|timmer|stolar|столяр|marangoz|النجار|木工|大工|목공|nghề mộc|งานไม้|pertukangan|seremala)/.test(s)) {
+  if (/\b(carpent\w*|woodwork\w*|woodturn\w*|joinery|cabinet\w*|plumb\w*|pipefit\w*|electric\w*|wiring|switchgear|hvac|refrigerat\w*|appliance\w*|repairman|repairing|repair\b|roofing|roofer|masonry|bricklay\w*|tiling|drywall|framing|construction|locksmith|handyman|timber|lumber|sawmill|hand plane|workbench|router table|mortise|tenon|saw rack|woodshop|doveta\w*|carpinter\w*|menuiser\w*|marcenar\w*|tischler\w*|falegnam\w*|timmer\w*|stolar\w*|столяр\w*|marangoz\w*|النجار|木工|大工|목공|nghề mộc|งานไม้|pertukangan|seremala)/.test(s)) {
     return "trades_construction"
   }
-  if (/(medic|nurs|surg|clinic|anatom|hospital|pharma|dental|doctor|patient|salud|medec|enferm|medizin|الطب|医学|看護|의학|간호|kedokteran|afya)/.test(s)) {
+  if (/\b(medicine|medical|nurse|nursing|surgery|surgical|surgeon|clinical|anatomy|physiology|hospital|pharma\w*|dental|dentist|doctor|physician|patient care|cardiology|neurology|radiology|biomed\w*|salud|medec\w*|enferm\w*|medizin|الطب|医学|看護|의학|간호|kedokteran|afya)/.test(s)) {
     return "healthcare_medicine"
   }
-  if (/(cyber|security|infosec|pentest|zero.?trust|firewall|soc\b|cryptograph|cibersegur|cybersecur|الامن السيبراني)/.test(s)) {
+  if (/\b(cybersecur\w*|infosec|pentest\w*|penetration test\w*|zero.?trust|firewall|soc\b|cryptograph\w*|ransomware|malware|vulnerabilit\w*|appsec|devsecops|encryption|ssh\b|wireguard|cibersegur\w*|cybersecur\w*|الامن السيبراني)/.test(s)) {
     return "tech_cybersecurity"
   }
-  if (/(software|program|coding|python|javascript|typescript|react|devops|cloud|algorithm|machine learning|artificial intelligence|desarrollo|programm|informatik|البرمج|编程|プログラミング|프로그래밍|lập trình|pemrograman)/.test(s)) {
+  if (/\b(software engineer\w*|program(ming|mer)|coding|python|javascript|typescript|rust\b|golang|c\+\+|react\b|devops|docker|kubernetes|linux kernel|sysadmin|database|postgresql|sql\b|cloud architect\w*|algorithm\w*|machine learning|neural network|artificial intelligence|git\b|compiler|firmware|web development|desarrollo|programm\w*|informatik|البرمج|编程|プログラミング|프로그래밍|lập trình|pemrograman)/.test(s)) {
     return "tech_software"
   }
-  if (/(nasa|aerospace|aviation|aircraft|rocket|orbit|spaceflight|maritime|ship|propulsion|jet engine|pilot|satellite)/.test(s)) {
+  if (/\b(nasa|aerospace|aviation|aircraft|avionics|rocket|orbital|spaceflight|spacecraft|maritime|shipbuild\w*|propulsion|jet engine|pilot|satellite|telemetry)/.test(s)) {
     return "aviation_aerospace_maritime"
   }
-  if (/(auto|mechanic|engine|diesel|brake|transmission|vehicle|powertrain|ev battery|mecanica|automot|kfz|자동차|自動車整備|автомехан)/.test(s)) {
+  if (/\b(automotive|car mechanic|auto mechanic|auto repair|engine repair|engine rebuild|diesel|brake\w*|transmission|powertrain|ev battery|alternator|carburetor|suspension|obd2|motorcycle repair|mecanica|automot\w*|kfz|자동차|自動車整備|автомехан)/.test(s)) {
     return "automotive_mechanics"
   }
-  if (/(cnc|machin|weld|lathe|mill|metallurg|robotic|factory|manufactur|industrial|soldad|usinag|schweiss|сварк|数控|溶接|용접)/.test(s)) {
+  if (/\b(cnc\b|machin(ing|ist|e shop)|weld(ing|er|s)?|lathe|milling|metalwork\w*|metallurg\w*|blacksmith\w*|forging|foundry|sheet metal|3d print\w*|additive manufact\w*|robotic\w*|factory|manufactur\w*|industrial|soldad\w*|usinag\w*|schweiss\w*|сварк\w*|数控|溶接|용접)/.test(s)) {
     return "manufacturing_industrial"
   }
-  if (/(solar|wind|nuclear|grid|battery|photovolta|renewable|climate|environment|energ|الطاقة الشمسية|光伏)/.test(s)) {
+  if (/\b(solar\b|photovolta\w*|wind turbine|nuclear power|power grid|substation|battery storage|renewable energy|geothermal|hydroelectric|microgrid|inverter|energietransitie|الطاقة الشمسية|光伏)/.test(s)) {
     return "energy_utilities_environment"
   }
-  if (/(farm|agricult|soil|crop|agronom|livestock|hydropon|forest|fish|kilimo|pertanian|nông nghiệp|الزراع)/.test(s)) {
+  if (/\b(farm(ing|er)?|agricult\w*|soil\b|crop\w*|agronom\w*|livestock|hydropon\w*|aquapon\w*|permacult\w*|beekeep\w*|forestry|silvicult\w*|irrigation|orchard|greenhouse|kilimo|pertanian|nông nghiệp|الزراع)/.test(s)) {
     return "agriculture_natural_resources"
   }
-  if (/(physics|chemistry|biology|laboratory|microscop|quantum|molecule|materials science|genome|labor|fisica|quimica|physik|物理|化学)/.test(s)) {
+  if (/\b(physics|chemistry|biology|microbiolog\w*|laboratory|microscop\w*|quantum|molecule|materials science|genome|spectrom\w*|telescope|astronomy|geology|fisica|quimica|physik|物理|化学)/.test(s)) {
     return "science_laboratory_research"
   }
-  if (/(finance|account|econom|market|invest|audit|tax|banking|finanz|contabil|المحاسب|경제)/.test(s)) {
+  if (/\b(finance|financial|account(ing|ant)|bookkeep\w*|econom(ics|y)|audit(ing)?|taxation|banking|cpa\b|valuation|balance sheet|finanz\w*|contabil\w*|المحاسب|경제)/.test(s)) {
     return "finance_accounting"
   }
-  if (/(law|legal|court|constitut|policy|govern|attorney|derecho|droit|jurid)/.test(s)) {
+  if (/\b(constitutional law|contract law|legal|courtroom|attorney|lawyer|litigation|regulatory|patent law|derecho|droit|jurid\w*)/.test(s)) {
     return "law_gov_defense"
   }
-  if (/(chef|culinar|cook|bak|pastr|hospitalit|kitchen|cocina|cuisine|gastronom|cucina|料理|요리|烹饪)/.test(s)) {
+  if (/\b(chef|culinar\w*|baking|baker|pastry|butcher\w*|sourdough|knife skills|hospitality|restaurant kitchen|cocina|cuisine|gastronom\w*|cucina|料理|요리|烹饪)/.test(s)) {
     return "culinary_hospitality_events"
   }
-  if (/(architect|design|film|cinema|photo|graphic|studio|craft|restor|diseno)/.test(s)) {
+  if (/\b(architect(ure|ural)?|cad\b|freecad|kicad|blender\b|industrial design|interior design|cinematograph\w*|color grading|sound design|audio engineer\w*|typography|ux design|ui design|3d model\w*|hardsurface|diseno)/.test(s)) {
     return "creative_media_arts"
   }
-  if (/(telecom|fiber|5g|antenna|circuit|pcb|oscilloscope|network|radio|deep space network)/.test(s)) {
+  if (/\b(telecom\w*|fiber optic|5g\b|antenna|circuit|pcb\b|solder(ing)?|oscilloscope|multimeter|microcontroller|arduino|esp32|raspberry pi|transistor|capacitor|power supply|electronics\b|teardown|radio frequency|ham radio|amateur radio|deep space network|transformer)/.test(s)) {
     return "telecom_digital_infrastructure"
   }
-  if (/(firefight|emergency|paramedic|osha|safety|rescue|civic|first aid)/.test(s)) {
+  if (/\b(firefight\w*|emergency response|paramedic|emt\b|osha\b|workplace safety|search and rescue|first aid|cpr\b|hazmat)/.test(s)) {
     return "community_civic_security"
   }
-  if (/(barber|tailor|sewing|fitness|salon|wellness|groom)/.test(s)) {
+  if (/\b(barber\w*|tailor\w*|sewing|patternmaking|leathercraft|leatherwork|upholster\w*|physical therapy|physiotherap\w*|ergonomic\w*|weaving|loom|knit(ting)?|pottery|ceramics|bookbinding)/.test(s)) {
     return "personal_services_wellness"
   }
-  if (/(teach|pedagog|university|mit ocw|opencourseware|lecture|course|classroom|education|vocational)/.test(s)) {
+  if (/\b(supply chain|logistics|warehouse|inventory management|small business|procurement|freight)/.test(s)) {
+    return "commerce_small_business"
+  }
+  if (/\b(pedagog\w*|mit ocw|opencourseware|vocational|apprenticeship|trade school|stem education|curriculum design|instructional design|university lecture)/.test(s)) {
     return "education_workforce"
   }
   return fallback
@@ -896,6 +905,8 @@ async function pullPeerTubeFederatedGlobal(params: {
         if (/gaming|entertainment|music|kids|comedy|films/.test(catLabel)) continue
         if (!uuid || !title || !embedUrl.startsWith("https://") || !thumbUrl || dur < 60) continue
         if (!isCleanGlobalVideoTitle(title, creator)) continue
+        const descClean = decodeXmlEntities(String(v?.description || "")).slice(0, 260)
+        if (PEERTUBE_META_NOISE_RE.test(`${title} ${creator} ${descClean}`)) continue
         // Enforce strict CSP-allowlisted PeerTube embed hosts so browsers never show a blocked iframe box
         let embedHost = host
         try {
@@ -906,10 +917,11 @@ async function pullPeerTubeFederatedGlobal(params: {
         if (!VERIFIED_PEERTUBE_EMBED_HOSTS.has(embedHost) && !embedHost.endsWith(".peertube.tv")) continue
 
         const actualLang = resolveLangMeta(String(v?.language?.id || lang.code), title)
-        const resolvedEnclave = classifyEnclaveFromText(`${title} ${v?.description || ""}`, enclaveId)
+        // Strict positive ConnectLn profession relevance check — skip any video that doesn't match a ConnectLn profession!
+        const resolvedEnclave = classifyEnclaveFromText(`${title} ${descClean} ${creator}`, "")
+        if (!resolvedEnclave) continue
         const encMeta = ENCLAVE_META[resolvedEnclave] || ENCLAVE_META.trades_construction
         const lic = String(v?.licence?.label || GLOBAL_VIDEO_SOURCE_META.peertube.licenseDefault)
-        const descClean = decodeXmlEntities(String(v?.description || "")).slice(0, 260)
 
         out.push({
           id: `gvid_pt_${uuid}`,
@@ -948,15 +960,162 @@ async function pullPeerTubeFederatedGlobal(params: {
 }
 
 // =====================================================================
+// ADAPTER 2B: PRECISION CONNECTLN PROFESSION PEERTUBE HARVESTER
+// (SepiaSearch Relevance-Matched Across All ConnectLn Professions —
+// MakerTube, Diode.zone, Blender, TCHNCs, FramaTube, Tedomum, Share.tube
+// Strictly Title-Validated to ConnectLn Professions, Zero YouTube!)
+// =====================================================================
+const PEERTUBE_CONNECTLN_PROFESSION_QUERIES: string[] = [
+  "repairing",
+  "appliance repair",
+  "woodworking",
+  "carpentry",
+  "welding",
+  "lathe",
+  "cnc machining",
+  "soldering",
+  "pcb design",
+  "electronics repair",
+  "solar pv",
+  "freecad",
+  "kicad",
+  "blender tutorial",
+  "blacksmithing",
+  "chemistry",
+  "physics",
+  "anatomy",
+  "rust programming",
+  "python tutorial",
+  "docker",
+  "cybersecurity",
+  "permaculture",
+  "sourdough",
+  "sewing",
+  "accounting",
+]
+
+async function pullDirectPeerTubeNodesGlobal(params: {
+  enclaves?: string[]
+  maxTotal: number
+}): Promise<GlobalProfessionVideo[]> {
+  const settled = await Promise.allSettled(
+    PEERTUBE_CONNECTLN_PROFESSION_QUERIES.map(async (q) => {
+      const url = `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(q)}&nsfw=false&sort=-match&count=15`
+      const res = await fetch(url, {
+        headers: { "User-Agent": "ConnectLnGlobalVideoSync/1.0 (https://conectln.com)" },
+        signal: AbortSignal.timeout(5500),
+        cache: "no-store",
+      })
+      if (!res.ok) return [] as GlobalProfessionVideo[]
+      const json: any = await res.json().catch(() => null)
+      const list: any[] = Array.isArray(json?.data) ? json.data : []
+      const out: GlobalProfessionVideo[] = []
+
+      for (const v of list) {
+        const uuid = String(v?.shortUUID || v?.uuid || "").trim()
+        const title = decodeXmlEntities(String(v?.name || "")).slice(0, 130)
+        const dur = Number(v?.duration || 0)
+        const host = String(v?.account?.host || v?.channel?.host || "").trim().toLowerCase()
+        const embedUrl = String(v?.embedUrl || (host && uuid ? `https://${host}/videos/embed/${uuid}` : "")).trim()
+        const watchUrl = String(v?.url || (host && uuid ? `https://${host}/w/${uuid}` : "")).trim()
+        const thumbUrl = String(v?.thumbnailUrl || v?.previewUrl || "").trim()
+        const creator = String(v?.channel?.displayName || v?.account?.displayName || "PeerTube Practitioner").trim()
+        const catLabel = String(v?.category?.label || "").toLowerCase()
+        if (/gaming|entertainment|music|kids|comedy|films|news|activism/.test(catLabel)) continue
+        if (!uuid || !title || !embedUrl.startsWith("https://") || !thumbUrl || dur < 60 || dur > 5400) continue
+        if (!isCleanGlobalVideoTitle(title, creator)) continue
+
+        let embedHost = host
+        try {
+          embedHost = new URL(embedUrl).hostname.toLowerCase()
+        } catch {
+          continue
+        }
+        if (!VERIFIED_PEERTUBE_EMBED_HOSTS.has(embedHost) && !embedHost.endsWith(".peertube.tv")) continue
+
+        const descClean = decodeXmlEntities(String(v?.description || v?.truncatedDescription || "")).slice(0, 260)
+        if (PEERTUBE_META_NOISE_RE.test(`${title} ${creator} ${descClean}`)) continue
+
+        // Strict positive TITLE-LEVEL ConnectLn profession relevance gate — zero off-topic noise!
+        const resolvedEnclave = classifyEnclaveFromText(title, "")
+        if (!resolvedEnclave) continue
+        if (params.enclaves && params.enclaves.length > 0 && !params.enclaves.includes(resolvedEnclave)) {
+          continue
+        }
+
+        const actualLang = resolveLangMeta(String(v?.language?.id || "en"), `${title} ${descClean}`)
+        const encMeta = ENCLAVE_META[resolvedEnclave] || ENCLAVE_META.trades_construction
+        const lic = String(v?.licence?.label || GLOBAL_VIDEO_SOURCE_META.peertube.licenseDefault)
+
+        out.push({
+          id: `gvid_pt_${uuid}`,
+          sourceProvider: "peertube",
+          sourceLabel: `PeerTube (${embedHost}) · ${actualLang.label}`,
+          externalId: `${embedHost}:${uuid}`,
+          title,
+          description:
+            descClean ||
+            `Hands-on ${encMeta.categoryLabel} video published on ${embedHost} by ${creator}.`,
+          creatorName: creator,
+          creatorHeadline: `${encMeta.categoryLabel} · ${embedHost}`,
+          creatorDomain: embedHost,
+          enclaveId: resolvedEnclave,
+          professionId: encMeta.defaultProfessionId,
+          categoryLabel: encMeta.categoryLabel,
+          sourceLanguage: actualLang.code,
+          sourceLanguageLabel: actualLang.label,
+          countryOrRegion: actualLang.region,
+          embedUrl,
+          sourceVideoUrl: watchUrl || embedUrl,
+          thumbnailUrl: thumbUrl.replace(/^http:\/\//i, "https://"),
+          duration: formatSecondsDuration(dur),
+          licenseLabel: lic,
+          publishedAtIso: String(v?.publishedAt || v?.createdAt || new Date().toISOString()),
+          syncedAtMs: Date.now(),
+          viewsCount: Math.max(150, Number(v?.views || 420)),
+          hashtags: buildHashtags(resolvedEnclave, "peertube", actualLang.code),
+        })
+      }
+      return out
+    })
+  )
+
+  // Deduplicate and cap max 5 videos per creator so one channel never dominates the feed
+  const deduped = dedupeGlobalVideos(
+    settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+  )
+  const creatorCounts = new Map<string, number>()
+  const balanced: GlobalProfessionVideo[] = []
+  for (const item of deduped) {
+    const key = `${item.creatorDomain}::${item.creatorName.toLowerCase()}`
+    const n = creatorCounts.get(key) || 0
+    if (n >= 5) continue
+    creatorCounts.set(key, n + 1)
+    balanced.push(item)
+    if (balanced.length >= params.maxTotal) break
+  }
+  return balanced
+}
+
+// =====================================================================
 // ADAPTER 3: NASA IMAGES & VIDEO LIBRARY PUBLIC DOMAIN API
+// (100% Direct HTML5 MP4s — Engineering, Heavy Fab, Welding, Medical,
+//  Power Grids, Cleanroom Labs, Telecom, Agriculture & Construction!)
 // =====================================================================
 const NASA_PROFESSION_QUERIES: Array<{ q: string; enclaveId: string }> = [
   { q: "aerospace propulsion engineering", enclaveId: "aviation_aerospace_maritime" },
-  { q: "robotics manufacturing testing", enclaveId: "manufacturing_industrial" },
+  { q: "rocket assembly crane vertical building", enclaveId: "trades_construction" },
+  { q: "welding fabrication manufacturing assembly", enclaveId: "manufacturing_industrial" },
+  { q: "robotics machining testing engineer", enclaveId: "manufacturing_industrial" },
+  { q: "cleanroom technician optics instrumentation", enclaveId: "science_laboratory_research" },
   { q: "human health space medicine research", enclaveId: "healthcare_medicine" },
+  { q: "biomedical physiology flight surgeon medical", enclaveId: "healthcare_medicine" },
+  { q: "solar array electrical power testing", enclaveId: "energy_utilities_environment" },
   { q: "earth climate solar energy science", enclaveId: "energy_utilities_environment" },
   { q: "deep space network communications antenna", enclaveId: "telecom_digital_infrastructure" },
+  { q: "flight software simulation mission control", enclaveId: "tech_software" },
   { q: "laboratory materials chemistry experiment", enclaveId: "science_laboratory_research" },
+  { q: "wind tunnel structural test engineering", enclaveId: "aviation_aerospace_maritime" },
   { q: "agriculture earth observation farming", enclaveId: "agriculture_natural_resources" },
 ]
 
@@ -968,15 +1127,15 @@ async function pullNasaPublicVideos(params: {
     params.enclaves && params.enclaves.length > 0
       ? NASA_PROFESSION_QUERIES.filter((x) => params.enclaves!.includes(x.enclaveId))
       : NASA_PROFESSION_QUERIES
-  const picks = (pool.length > 0 ? pool : NASA_PROFESSION_QUERIES).slice(0, 4)
+  const picks = (pool.length > 0 ? pool : NASA_PROFESSION_QUERIES).slice(0, 14)
 
   const settled = await Promise.allSettled(
     picks.map(async ({ q, enclaveId }) => {
       const res = await fetch(
-        `https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=video&page_size=4`,
+        `https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=video&page_size=8`,
         {
           headers: { "User-Agent": "ConnectLnGlobalVideoSync/1.0 (https://conectln.com)" },
-          signal: AbortSignal.timeout(4500),
+          signal: AbortSignal.timeout(5500),
           cache: "no-store",
         }
       )
@@ -985,12 +1144,13 @@ async function pullNasaPublicVideos(params: {
       const items: any[] = Array.isArray(json?.collection?.items) ? json.collection.items : []
       const out: GlobalProfessionVideo[] = []
 
-      for (const item of items.slice(0, 2)) {
+      for (const item of items.slice(0, 5)) {
         const meta = item?.data?.[0]
         const nasaId = String(meta?.nasa_id || "").trim()
         const title = decodeXmlEntities(String(meta?.title || "")).slice(0, 130)
         const thumbLink = (item?.links || []).find((l: any) => l?.rel === "preview")?.href
         if (!nasaId || !title || !item?.href || !thumbLink) continue
+        if (!isCleanGlobalVideoTitle(title, "NASA")) continue
 
         const assetRes = await fetch(String(item.href).replace(/^http:\/\//i, "https://"), {
           signal: AbortSignal.timeout(3500),
@@ -1042,7 +1202,9 @@ async function pullNasaPublicVideos(params: {
     })
   )
 
-  return settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).slice(0, params.maxTotal)
+  return dedupeGlobalVideos(
+    settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+  ).slice(0, params.maxTotal)
 }
 
 // =====================================================================
@@ -1051,10 +1213,14 @@ async function pullNasaPublicVideos(params: {
 const WIKIMEDIA_QUERIES: Array<{ q: string; enclaveId: string; langCode?: string }> = [
   { q: "filetype:video surgery medical anatomy", enclaveId: "healthcare_medicine" },
   { q: "filetype:video carpentry woodworking craft", enclaveId: "trades_construction" },
+  { q: "filetype:video electrical electronics circuit", enclaveId: "telecom_digital_infrastructure" },
   { q: "filetype:video mechanical engineering physics", enclaveId: "science_laboratory_research" },
   { q: "filetype:video agriculture farming harvest", enclaveId: "agriculture_natural_resources" },
   { q: "filetype:video welding machining metallurgy", enclaveId: "manufacturing_industrial" },
   { q: "filetype:video solar turbine renewable energy", enclaveId: "energy_utilities_environment" },
+  { q: "filetype:video architecture bridge construction", enclaveId: "trades_construction" },
+  { q: "filetype:video engine automotive turbine", enclaveId: "automotive_mechanics" },
+  { q: "filetype:video chemistry laboratory microscope", enclaveId: "science_laboratory_research" },
 ]
 
 async function pullWikimediaCommonsVideos(params: {
@@ -1065,14 +1231,14 @@ async function pullWikimediaCommonsVideos(params: {
     params.enclaves && params.enclaves.length > 0
       ? WIKIMEDIA_QUERIES.filter((x) => params.enclaves!.includes(x.enclaveId))
       : WIKIMEDIA_QUERIES
-  const picks = (pool.length > 0 ? pool : WIKIMEDIA_QUERIES).slice(0, 3)
+  const picks = (pool.length > 0 ? pool : WIKIMEDIA_QUERIES).slice(0, 8)
 
   const settled = await Promise.allSettled(
     picks.map(async ({ q, enclaveId }) => {
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=5&prop=videoinfo&viprop=url|size|mime|extmetadata&viurlwidth=640&format=json`
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=8&prop=videoinfo&viprop=url|size|mime|extmetadata&viurlwidth=640&format=json`
       const res = await fetch(url, {
         headers: { "User-Agent": "ConnectLnGlobalVideoSync/1.0 (https://conectln.com)" },
-        signal: AbortSignal.timeout(4800),
+        signal: AbortSignal.timeout(5000),
         cache: "no-store",
       })
       if (!res.ok) return [] as GlobalProfessionVideo[]
@@ -1081,7 +1247,7 @@ async function pullWikimediaCommonsVideos(params: {
       const out: GlobalProfessionVideo[] = []
 
       for (const page of pages as any[]) {
-        if (out.length >= 2) break
+        if (out.length >= 4) break
         const vi = page?.videoinfo?.[0]
         const rawUrl = String(vi?.url || "").trim()
         const thumbUrl = String(vi?.thumburl || "").trim()
@@ -1101,8 +1267,10 @@ async function pullWikimediaCommonsVideos(params: {
         const artist = decodeXmlEntities(String(ext?.Artist?.value || "Wikimedia Commons Contributor")).slice(0, 64)
         const license = decodeXmlEntities(String(ext?.LicenseShortName?.value || "CC-BY / Open License")).slice(0, 60)
         const desc = decodeXmlEntities(String(ext?.ImageDescription?.value || "")).slice(0, 260)
+        if (PEERTUBE_META_NOISE_RE.test(`${fileTitle} ${desc}`)) continue
         const langMeta = resolveLangMeta(detectNonEnglishLanguageFromText(`${fileTitle} ${desc}`) || "en")
-        const resolvedEnclave = classifyEnclaveFromText(`${fileTitle} ${desc}`, enclaveId)
+        const resolvedEnclave = classifyEnclaveFromText(`${fileTitle} ${desc}`, "")
+        if (!resolvedEnclave) continue
         const encMeta = ENCLAVE_META[resolvedEnclave] || ENCLAVE_META.science_laboratory_research
         const pageId = String(page?.pageid || fileTitle.slice(0, 24).replace(/[^a-zA-Z0-9]/g, "_"))
 
@@ -1137,7 +1305,9 @@ async function pullWikimediaCommonsVideos(params: {
     })
   )
 
-  return settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).slice(0, params.maxTotal)
+  return dedupeGlobalVideos(
+    settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+  ).slice(0, params.maxTotal)
 }
 
 // =====================================================================
@@ -1147,6 +1317,9 @@ const ARCHIVE_QUERIES: Array<{ q: string; enclaveId: string; langCode: string }>
   { q: 'collection:mit_ocw AND mediatype:movies AND format:"MPEG4"', enclaveId: "campus_students", langCode: "en" },
   { q: 'mediatype:movies AND format:"MPEG4" AND (subject:carpentry OR subject:woodworking OR subject:electricity OR subject:plumbing)', enclaveId: "trades_construction", langCode: "en" },
   { q: 'mediatype:movies AND format:"MPEG4" AND (subject:medicine OR subject:nursing OR subject:surgery)', enclaveId: "healthcare_medicine", langCode: "en" },
+  { q: 'mediatype:movies AND format:"MPEG4" AND (subject:automotive OR subject:welding OR subject:machining OR subject:electronics)', enclaveId: "manufacturing_industrial", langCode: "en" },
+  { q: 'mediatype:movies AND format:"MPEG4" AND (subject:"computer science" OR subject:programming OR subject:cybersecurity)', enclaveId: "tech_software", langCode: "en" },
+  { q: 'mediatype:movies AND format:"MPEG4" AND (subject:architecture OR subject:"civil engineering" OR subject:construction)', enclaveId: "trades_construction", langCode: "en" },
   { q: 'mediatype:movies AND format:"MPEG4" AND language:Spanish AND (subject:education OR subject:engineering OR subject:science)', enclaveId: "education_workforce", langCode: "es" },
   { q: 'mediatype:movies AND format:"MPEG4" AND language:French AND (subject:education OR subject:science OR subject:technology)', enclaveId: "science_laboratory_research", langCode: "fr" },
   { q: 'mediatype:movies AND format:"MPEG4" AND (subject:law OR subject:finance OR subject:economics)', enclaveId: "finance_accounting", langCode: "en" },
@@ -1162,15 +1335,15 @@ async function pullInternetArchiveGlobal(params: {
     const langMatched = ARCHIVE_QUERIES.filter((x) => params.languages!.includes(x.langCode))
     if (langMatched.length > 0) picks = langMatched
   }
-  const chosen = picks.slice(0, 3)
+  const chosen = picks.slice(0, 7)
 
   const settled = await Promise.allSettled(
     chosen.map(async ({ q, enclaveId, langCode }) => {
       const res = await fetch(
-        `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=description&fl[]=language&sort[]=downloads+desc&rows=5&page=1&output=json`,
+        `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=description&fl[]=language&sort[]=downloads+desc&rows=8&page=1&output=json`,
         {
           headers: { "User-Agent": "ConnectLnGlobalVideoSync/1.0 (https://conectln.com)" },
-          signal: AbortSignal.timeout(4800),
+          signal: AbortSignal.timeout(5000),
           cache: "no-store",
         }
       )
@@ -1179,7 +1352,7 @@ async function pullInternetArchiveGlobal(params: {
       const docs: any[] = Array.isArray(json?.response?.docs) ? json.response.docs : []
       const out: GlobalProfessionVideo[] = []
 
-      for (const d of docs.slice(0, 2)) {
+      for (const d of docs.slice(0, 4)) {
         const ident = String(d?.identifier || "").trim()
         const title = decodeXmlEntities(String(d?.title || ident)).slice(0, 125)
         if (!ident || !isCleanGlobalVideoTitle(title)) continue
@@ -1196,7 +1369,9 @@ async function pullInternetArchiveGlobal(params: {
 
         const rawDesc = Array.isArray(d?.description) ? String(d.description[0] || "") : String(d?.description || "")
         const cleanDesc = decodeXmlEntities(rawDesc).slice(0, 260)
-        const resolvedEnclave = classifyEnclaveFromText(`${title} ${cleanDesc}`, enclaveId)
+        if (PEERTUBE_META_NOISE_RE.test(`${title} ${cleanDesc}`)) continue
+        const resolvedEnclave = classifyEnclaveFromText(`${title} ${cleanDesc}`, "")
+        if (!resolvedEnclave) continue
         const encMeta = ENCLAVE_META[resolvedEnclave] || ENCLAVE_META.education_workforce
         const langMeta = resolveLangMeta(langCode, `${title} ${cleanDesc}`)
         const creator = decodeXmlEntities(String(d?.creator || "Internet Archive Open Education")).slice(0, 80)
@@ -1233,7 +1408,9 @@ async function pullInternetArchiveGlobal(params: {
     })
   )
 
-  return settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).slice(0, params.maxTotal)
+  return dedupeGlobalVideos(
+    settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+  ).slice(0, params.maxTotal)
 }
 
 // =====================================================================
@@ -1572,6 +1749,35 @@ async function saveGlobalArchiveToMongo(
  * Orchestrates a fast, parallel global video pull across 7 legitimate non-YouTube + YouTube sources,
  * covering requested languages & profession enclaves (or rotating globally across all 21 major languages & 22 enclaves).
  */
+function interleaveNonYouTubeFirst(list: GlobalProfessionVideo[]): GlobalProfessionVideo[] {
+  const buckets: GlobalProfessionVideo[][] = [
+    list.filter((v) => v.sourceProvider === "nasa"),
+    list.filter((v) => v.sourceProvider === "peertube"),
+    list.filter((v) => v.sourceProvider === "archive_org"),
+    list.filter((v) => v.sourceProvider === "wikimedia"),
+    list.filter((v) => v.sourceProvider === "vimeo"),
+    list.filter(
+      (v) =>
+        v.sourceProvider !== "nasa" &&
+        v.sourceProvider !== "peertube" &&
+        v.sourceProvider !== "archive_org" &&
+        v.sourceProvider !== "wikimedia" &&
+        v.sourceProvider !== "vimeo" &&
+        v.sourceProvider !== "youtube"
+    ),
+  ].filter((b) => b.length > 0)
+
+  const nonYt: GlobalProfessionVideo[] = []
+  const maxLen = Math.max(0, ...buckets.map((b) => b.length))
+  for (let i = 0; i < maxLen; i++) {
+    for (const b of buckets) {
+      if (i < b.length) nonYt.push(b[i])
+    }
+  }
+  const yt = list.filter((v) => v.sourceProvider === "youtube")
+  return [...nonYt, ...yt]
+}
+
 export async function getOrPullGlobalProfessionVideos(options?: {
   forceSync?: boolean
   languages?: string[]
@@ -1613,7 +1819,9 @@ export async function getOrPullGlobalProfessionVideos(options?: {
   const shouldPullNow = forceSync || existingVideos.length < 15 || (isStale && existingVideos.length === 0)
 
   if (!shouldPullNow) {
-    const cleanExisting = existingVideos.filter((v) => isAllowedGlobalVideoEmbed(v))
+    const cleanExisting = interleaveNonYouTubeFirst(
+      existingVideos.filter((v) => isAllowedGlobalVideoEmbed(v))
+    )
     const breakdowns = computeBreakdowns(cleanExisting)
     const safeMeta: GlobalVideoSyncMeta = existingMeta
       ? {
@@ -1677,24 +1885,30 @@ export async function getOrPullGlobalProfessionVideos(options?: {
 
   const pulledBatches = await Promise.allSettled([
     allowedSources.has("peertube")
+      ? pullDirectPeerTubeNodesGlobal({
+          enclaves: options?.enclaves,
+          maxTotal: 110,
+        })
+      : Promise.resolve([]),
+    allowedSources.has("peertube")
       ? pullPeerTubeFederatedGlobal({
           languages: targetLanguages.slice(0, 8),
-          enclaves: targetEnclaves.slice(0, 3),
-          maxPerQuery: 3,
+          enclaves: targetEnclaves.slice(0, 4),
+          maxPerQuery: 4,
         })
       : Promise.resolve([]),
     allowedSources.has("nasa")
-      ? pullNasaPublicVideos({ enclaves: options?.enclaves, maxTotal: 10 })
+      ? pullNasaPublicVideos({ enclaves: options?.enclaves, maxTotal: 65 })
       : Promise.resolve([]),
     allowedSources.has("archive_org")
-      ? pullInternetArchiveGlobal({ languages: options?.languages, enclaves: options?.enclaves, maxTotal: 10 })
+      ? pullInternetArchiveGlobal({ languages: options?.languages, enclaves: options?.enclaves, maxTotal: 24 })
       : Promise.resolve([]),
     allowedSources.has("wikimedia")
-      ? pullWikimediaCommonsVideos({ enclaves: options?.enclaves, maxTotal: 10 })
+      ? pullWikimediaCommonsVideos({ enclaves: options?.enclaves, maxTotal: 28 })
       : Promise.resolve([]),
-    allowedSources.has("vimeo") ? pullVimeoGlobal(4) : Promise.resolve([]),
+    allowedSources.has("vimeo") ? pullVimeoGlobal(6) : Promise.resolve([]),
     allowedSources.has("youtube")
-      ? pullGlobalMultilingualYouTubeRss({ languages: options?.languages, maxPerChannel: 3 })
+      ? pullGlobalMultilingualYouTubeRss({ languages: options?.languages, maxPerChannel: 1 })
       : Promise.resolve([]),
   ])
 
@@ -1704,7 +1918,11 @@ export async function getOrPullGlobalProfessionVideos(options?: {
 
   const existingIds = new Set(existingVideos.map((v) => v.id))
   const addedVideos = fetched.filter((v) => !existingIds.has(v.id))
-  const allVideos = dedupeGlobalVideos([...addedVideos, ...existingVideos])
+  const mergedRaw = dedupeGlobalVideos([...addedVideos, ...existingVideos]).filter((v) =>
+    isAllowedGlobalVideoEmbed(v)
+  )
+  // Always surface verified Non-YouTube open-web videos interleaved (NASA direct MP4, PeerTube craft/tech, Archive.org, Wikimedia, Vimeo) first!
+  const allVideos = interleaveNonYouTubeFirst(mergedRaw)
 
   const breakdowns = computeBreakdowns(allVideos)
   const updatedMeta: GlobalVideoSyncMeta = {
