@@ -10,6 +10,7 @@
 import type { Post } from "./connectln-data"
 import { CONNECTLN_MASTERCLASSES_WAVE1 } from "./connectln-masterclasses-wave1"
 import { CONNECTLN_MASTERCLASSES_WAVE2 } from "./connectln-masterclasses-wave2"
+import { CONNECTLN_MASTERCLASSES_WAVE3 } from "./connectln-masterclasses-wave3"
 
 export interface ConnectLnGeminiOriginal {
   youtubeId: string
@@ -1606,6 +1607,8 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   ...CONNECTLN_MASTERCLASSES_WAVE1,
   // ─── WAVE 2: +60 CORE PROFESSIONS ACROSS ALL ENCLAVES (114 TOTAL STUDIO MASTERCLASSES) ───
   ...CONNECTLN_MASTERCLASSES_WAVE2,
+  // ─── WAVE 3: +149 REMAINING PROFESSIONS (263 TOTAL STUDIO MASTERCLASSES · 100% OF ALL 240 PROFESSIONS) ───
+  ...CONNECTLN_MASTERCLASSES_WAVE3,
 ]
 
 export function buildGeminiOriginalFeedPosts(): Post[] {
