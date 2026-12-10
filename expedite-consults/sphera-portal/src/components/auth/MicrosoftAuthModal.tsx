@@ -8,6 +8,7 @@ import {
 import { Loader2, ArrowRight, UserPlus, CheckCircle2, AlertCircle, X } from "lucide-react"
 import { saveStoredUser, saveStoredSessionRoute, getDefaultPortraitForUser, trackUserActivity } from "@/lib/connectin-storage"
 import { issueFreshClientSession } from "@/lib/connectln-session-feed"
+import { mintFreshConnectLnSession } from "@/lib/connectln-session"
 import { isSuperAdminUser, isDedicatedAdminAccount, isExactKwesiUser, isForeignPersonaAvatar, generatePersonalSignatureAvatar, resolveDisplayName } from "@/lib/connectin-profile"
 
 interface MicrosoftAuthModalProps {
@@ -164,15 +165,23 @@ export function MicrosoftAuthModal({
 
     try {
       const cleanName = (accountName || "").replace(/\s*\([^)]*\)/g, "").trim()
-      const res = await fetch("/api/connectin/auth/microsoft", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: accountEmail,
-          name: cleanName,
-          professionId: professionId !== "auto_detect" ? professionId : undefined
+      const authCtrl = new AbortController()
+      const authTimer = window.setTimeout(() => authCtrl.abort(), 12000)
+      let res: Response
+      try {
+        res = await fetch("/api/connectin/auth/microsoft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: authCtrl.signal,
+          body: JSON.stringify({
+            email: accountEmail,
+            name: cleanName,
+            professionId: professionId !== "auto_detect" ? professionId : undefined
+          })
         })
-      })
+      } finally {
+        window.clearTimeout(authTimer)
+      }
 
       const data = await res.json()
       if (!res.ok) {
@@ -220,6 +229,7 @@ export function MicrosoftAuthModal({
         email: accountEmail,
         createdAt: data?.session?.createdAt,
       })
+      mintFreshConnectLnSession(accountEmail || profileToSave.id, data?.session?.sessionId)
       if (typeof window !== "undefined") {
         localStorage.removeItem("connectin_posts_v1")
       }
@@ -244,12 +254,15 @@ export function MicrosoftAuthModal({
       })
       if (typeof window !== "undefined") {
         localStorage.removeItem("connectin_is_signed_out")
+        localStorage.setItem("connectin_verified", "true")
         sessionStorage.setItem("connectin_authenticated", "true")
       }
 
-      await fetch("/api/connectin/users", {
+      // Sync user profile in background without blocking sign-in redirect
+      void fetch("/api/connectin/users", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
+        keepalive: true,
         body: JSON.stringify(profileToSave)
       }).catch(() => {})
 
@@ -259,9 +272,7 @@ export function MicrosoftAuthModal({
         onSuccess(profileToSave)
       }
 
-      setTimeout(() => {
-        window.location.href = targetUrl
-      }, 250)
+      window.location.replace(targetUrl)
     } catch (err: any) {
       setIsLoading(false)
       setSelectedEmail(null)

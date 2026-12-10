@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { connectinDb } from "@/lib/connectin-db"
 import {
   isSuperAdminUser,
@@ -15,6 +15,15 @@ import {
   clearLoginLockout,
   recordFailedLoginAttempt,
 } from "@/lib/connectin-auth-lockout"
+
+export const dynamic = "force-dynamic"
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ])
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,7 +42,25 @@ export async function POST(req: NextRequest) {
     const geo = resolveRequestGeoLocation(req, clientTimezone, body.location)
     const cleanEmail = email.toLowerCase().trim()
 
-    const lockCheck = await checkLoginLockout({ email: cleanEmail })
+    // Run lockout check (1.0s cap) and registered-user lookup in parallel so Microsoft sign-in responds immediately
+    const [lockCheck, lookup] = await Promise.all([
+      withTimeout(checkLoginLockout({ email: cleanEmail }), 1000, {
+        locked: false,
+        attempts: 0,
+        maxAttempts: 3,
+        remainingAttempts: 3,
+        lockedUntilMs: null,
+        lockedUntilIso: null,
+        retryAfterSeconds: 0,
+        message: "",
+      }),
+      findRegisteredConnectLnUser({
+        email: cleanEmail,
+        incomingName: typeof incomingName === "string" ? incomingName : "",
+        requireName: true,
+      }),
+    ])
+
     if (lockCheck.locked) {
       return NextResponse.json(
         {
@@ -49,12 +76,6 @@ export async function POST(req: NextRequest) {
         { status: 423 }
       )
     }
-
-    const lookup = await findRegisteredConnectLnUser({
-      email: cleanEmail,
-      incomingName: typeof incomingName === "string" ? incomingName : "",
-      requireName: true,
-    })
 
     if (!lookup.ok) {
       if (lookup.code === "NOT_REGISTERED" || lookup.code === "NAME_MISMATCH") {
@@ -97,7 +118,6 @@ export async function POST(req: NextRequest) {
     }
 
     const { user, profile } = lookup
-    await clearLoginLockout({ email: cleanEmail, phone: user.phone })
     const displayName = profile.name
     const isSuperAdmin = isSuperAdminUser({ name: displayName, email: cleanEmail })
     const userRole = isSuperAdmin ? "admin" : user.role
@@ -155,8 +175,11 @@ export async function POST(req: NextRequest) {
       ? findProfessionById(incomingProfessionId)
       : null
 
-    await Promise.all([
-      upsertCloudUser({
+    // Run non-blocking cloud sync, lockout cleanup, and audit telemetry after returning the response immediately
+    after(async () => {
+      await Promise.allSettled([
+        clearLoginLockout({ email: cleanEmail, phone: user.phone }),
+        upsertCloudUser({
         id: user.id,
         email: user.email,
         phone: user.phone || "",
@@ -227,7 +250,8 @@ export async function POST(req: NextRequest) {
           status: "Approved"
         }
       })
-    ])
+      ])
+    })
 
     const response = NextResponse.json({
       success: true,

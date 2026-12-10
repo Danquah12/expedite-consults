@@ -62,29 +62,36 @@ export async function findRegisteredConnectLnUser(params: {
     }
   }
 
-  const [, dirCache] = await Promise.all([
-    withTimeout(pullCloudUsersIntoDb(), 4000, []),
-    withTimeout(refreshWhatsAppDirectoryCache(true), 3500, new Map<string, WhatsAppDirectoryMember>()),
-  ])
-
   const normDigits = normPhone.replace(/[^\d]/g, "")
   const last10 = normDigits.slice(-10)
   const syntheticFullPhoneEmail = normDigits ? `${normDigits}@connectin.phone` : ""
   const syntheticLast10Email = last10 ? `${last10}@connectin.phone` : ""
 
-  const allUsers = connectinDb.getUsers()
-  const candidateUsers = allUsers.filter((u) => {
-    const uEmail = String(u.email || "").toLowerCase().trim()
-    const uPhone =
-      u.phone && looksLikeInternationalPhone(u.phone) ? formatE164Phone(u.phone) : ""
-    const emailMatch = Boolean(cleanEmail && uEmail === cleanEmail)
-    const phoneMatch = Boolean(
-      (normPhone && uPhone && uPhone === normPhone) ||
-        (syntheticFullPhoneEmail && uEmail === syntheticFullPhoneEmail) ||
-        (syntheticLast10Email && uEmail === syntheticLast10Email)
-    )
-    return emailMatch || phoneMatch
-  })
+  const findLocalCandidates = () =>
+    connectinDb.getUsers().filter((u) => {
+      const uEmail = String(u.email || "").toLowerCase().trim()
+      const uPhone =
+        u.phone && looksLikeInternationalPhone(u.phone) ? formatE164Phone(u.phone) : ""
+      const emailMatch = Boolean(cleanEmail && uEmail === cleanEmail)
+      const phoneMatch = Boolean(
+        (normPhone && uPhone && uPhone === normPhone) ||
+          (syntheticFullPhoneEmail && uEmail === syntheticFullPhoneEmail) ||
+          (syntheticLast10Email && uEmail === syntheticLast10Email)
+      )
+      return emailMatch || phoneMatch
+    })
+
+  // Fast-path: check already-hydrated local/cached users first (<1ms); only hit cloud sync if not found locally
+  let candidateUsers = findLocalCandidates()
+  let dirCache = new Map<string, WhatsAppDirectoryMember>()
+  if (candidateUsers.length === 0) {
+    const [, refreshedDir] = await Promise.all([
+      withTimeout(pullCloudUsersIntoDb(), 1600, []),
+      withTimeout(refreshWhatsAppDirectoryCache(false), 1400, new Map<string, WhatsAppDirectoryMember>()),
+    ])
+    dirCache = refreshedDir
+    candidateUsers = findLocalCandidates()
+  }
 
   // Also check verified directory entries as a fallback lookup source if email+verified entry exists
   if (candidateUsers.length === 0) {
