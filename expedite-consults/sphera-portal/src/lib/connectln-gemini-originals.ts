@@ -32,7 +32,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "s84MJ7b1GNo",
     slug: "carpenter-joinery-gemini",
-    mp4Url: "/videos/connectln-gemini/carpenter-joinery-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/carpenter-joinery-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/carpenter-joinery-gemini-poster.jpg",
     title: "Master Carpenter Joinery & Heavy Timber Framing",
     speaker: "Hank Sterling",
@@ -81,7 +81,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "Tsok2MiPtHY",
     slug: "lineman-highvoltage-gemini",
-    mp4Url: "/videos/connectln-gemini/lineman-highvoltage-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/lineman-highvoltage-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/lineman-highvoltage-gemini-poster.jpg",
     title: "Lineman Apprenticeship & High-Voltage Linework",
     speaker: "Travis Callahan, IBEW",
@@ -130,7 +130,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "gDozp7t7A0Y",
     slug: "electrician-panel-upgrade-gemini",
-    mp4Url: "/videos/connectln-gemini/electrician-panel-upgrade-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/electrician-panel-upgrade-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/electrician-panel-upgrade-gemini-poster.jpg",
     title: "200A & 400A Electrical Service Panel Upgrades",
     speaker: "Dustin Stelzer, Master Electrician",
@@ -179,7 +179,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "8lg5_PEVMso",
     slug: "welder-6g-pipe-gemini",
-    mp4Url: "/videos/connectln-gemini/welder-6g-pipe-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/welder-6g-pipe-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/welder-6g-pipe-gemini-poster.jpg",
     title: "Certified 6G Pipe Welding & Non-Destructive Testing",
     speaker: "Elena Morales, CWI",
@@ -228,7 +228,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "DQrtax63_gI",
     slug: "hvac-chiller-diagnostics-gemini",
-    mp4Url: "/videos/connectln-gemini/hvac-chiller-diagnostics-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/hvac-chiller-diagnostics-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/hvac-chiller-diagnostics-gemini-poster.jpg",
     title: "Commercial HVAC Blueprint & Chiller Diagnostics",
     speaker: "Bryan Orr, HVAC/R Master",
@@ -277,7 +277,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "gZT9y0Ougao",
     slug: "solar-pv-grid-gemini",
-    mp4Url: "/videos/connectln-gemini/solar-pv-grid-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/solar-pv-grid-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/solar-pv-grid-gemini-poster.jpg",
     title: "Utility-Scale Solar PV Inverter & Grid Interconnection",
     speaker: "Nadia Benali, PE",
@@ -326,7 +326,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "6Ixvw0PpE6s",
     slug: "physician-pocus-gemini",
-    mp4Url: "/videos/connectln-gemini/physician-pocus-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/physician-pocus-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/physician-pocus-gemini-poster.jpg",
     title: "Attending Physician Briefing: Bedside POCUS Ultrasound & Sepsis Bundle",
     speaker: "Dr. Marcus Holloway, MD, FACP",
@@ -375,7 +375,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "tRCvagjqx3c",
     slug: "cyber-ad-defense-gemini",
-    mp4Url: "/videos/connectln-gemini/cyber-ad-defense-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/cyber-ad-defense-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/cyber-ad-defense-gemini-poster.jpg",
     title: "Active Directory Lateral Movement & Kerberos Defense",
     speaker: "Marcus Vance, CISO",
@@ -425,7 +425,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "aJKt5o5szVU",
     slug: "nurse-icu-gemini",
-    mp4Url: "/videos/connectln-gemini/nurse-icu-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/nurse-icu-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/nurse-icu-gemini-poster.jpg",
     title: "Registered Nurse & ICU Critical Care: Hemodynamic Telemetry & Vasopressors",
     speaker: "Maya Lin-Vasquez, BSN, RN, CCRN",
@@ -474,7 +474,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "xjSg0OIigI0",
     slug: "surgeon-or-gemini",
-    mp4Url: "/videos/connectln-gemini/surgeon-or-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/surgeon-or-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/surgeon-or-gemini-poster.jpg",
     title: "Operating Room Sterile Field, Robotic Surgery & Perioperative Standards",
     speaker: "Dr. Claire Sterling, MD, FACS",
@@ -523,7 +523,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "D-nOuNU9LcQ",
     slug: "aviation-cockpit-gemini",
-    mp4Url: "/videos/connectln-gemini/aviation-cockpit-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/aviation-cockpit-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/aviation-cockpit-gemini-poster.jpg",
     title: "Commercial Aviation & Flight Deck Operations: IFR Glass Cockpit & Turbine Pre-Flight",
     speaker: "Capt. Nathan Brooks, ATP",
@@ -572,7 +572,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "Nj0D_HVBlrk",
     slug: "ironworker-highsteel-gemini",
-    mp4Url: "/videos/connectln-gemini/ironworker-highsteel-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/ironworker-highsteel-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/ironworker-highsteel-gemini-poster.jpg",
     title: "Structural Union Ironworker & High-Steel Crane Erection: Bolt-Up & Alignment",
     speaker: "Marcus Kowalski, Local 40",
@@ -621,7 +621,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "t_jDdsC5UBc",
     slug: "ev-battery-800v-gemini",
-    mp4Url: "/videos/connectln-gemini/ev-battery-800v-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/ev-battery-800v-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/ev-battery-800v-gemini-poster.jpg",
     title: "800V EV Battery Pack De-Energization & NFPA 790 Safety",
     speaker: "Callum Reid, ASE L3",
@@ -670,7 +670,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "slJP_CS5XcE",
     slug: "cloud-k8s-ebpf-gemini",
-    mp4Url: "/videos/connectln-gemini/cloud-k8s-ebpf-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/cloud-k8s-ebpf-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/cloud-k8s-ebpf-gemini-poster.jpg",
     title: "Production Kubernetes Hardening & eBPF Observability",
     speaker: "Priya Natarajan",
@@ -719,7 +719,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "fqKYSxqJoN8",
     slug: "civil-megaproject-gemini",
-    mp4Url: "/videos/connectln-gemini/civil-megaproject-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/civil-megaproject-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/civil-megaproject-gemini-poster.jpg",
     title: "On-Site Megaproject Walkthrough: $1.8B Commercial High-Rise Construction",
     speaker: "Suzzan Coldwell, PE",
@@ -768,7 +768,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "zX6pHICiG4Q",
     slug: "finance-datacenter-gemini",
-    mp4Url: "/videos/connectln-gemini/finance-datacenter-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/finance-datacenter-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/finance-datacenter-gemini-poster.jpg",
     title: "Executive Capital Allocation: Steering Multi-Billion-Dollar AI Data Center & Grid Investments",
     speaker: "Claire Vance, CFA",
@@ -818,7 +818,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "x4Y_2fpET0U",
     slug: "pharmacist-iv-compounding-gemini",
-    mp4Url: "/videos/connectln-gemini/pharmacist-iv-compounding-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/pharmacist-iv-compounding-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/pharmacist-iv-compounding-gemini-poster.jpg",
     title: "Clinical Pharmacist Masterclass: USP <797> IV Compounding & Antimicrobial Stewardship",
     speaker: "Dr. Naomi Osei, PharmD, BCPS",
@@ -867,7 +867,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "0A1s-UXMabI",
     slug: "diesel-j1939-diagnostics-gemini",
-    mp4Url: "/videos/connectln-gemini/diesel-j1939-diagnostics-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/diesel-j1939-diagnostics-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/diesel-j1939-diagnostics-gemini-poster.jpg",
     title: "Heavy-Duty Commercial Diesel Diagnostics & J1939 CAN Bus",
     speaker: "Ray Kowalski, ASE Master Diesel",
@@ -916,7 +916,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "9mwE1Aih9uU",
     slug: "osha30-fall-protection-gemini",
-    mp4Url: "/videos/connectln-gemini/osha30-fall-protection-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/osha30-fall-protection-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/osha30-fall-protection-gemini-poster.jpg",
     title: "OSHA 30 Jobsite Fall Protection & Subpart M Compliance",
     speaker: "Marcus Bell, CSP",
@@ -965,7 +965,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "IYVqarjWO2g",
     slug: "semiconductor-cleanroom-gemini",
-    mp4Url: "/videos/connectln-gemini/semiconductor-cleanroom-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/semiconductor-cleanroom-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/semiconductor-cleanroom-gemini-poster.jpg",
     title: "Inside Semiconductor Wafer Architecture: AI Accelerators & Cleanroom Fab",
     speaker: "Dr. Kenji Takahashi, PhD",
@@ -1014,7 +1014,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "lcv-M6qBsdA",
     slug: "aerospace-orbital-launch-gemini",
-    mp4Url: "/videos/connectln-gemini/aerospace-orbital-launch-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/aerospace-orbital-launch-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/aerospace-orbital-launch-gemini-poster.jpg",
     title: "Heavy Orbital Launch Complexes, Cryogenic Fuel Infrastructure & Flight Telemetry",
     speaker: "Capt. Priya Patel, PE",
@@ -1063,7 +1063,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "nUwrjuozT5E",
     slug: "heavyrail-viaduct-gemini",
-    mp4Url: "/videos/connectln-gemini/heavyrail-viaduct-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/heavyrail-viaduct-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/heavyrail-viaduct-gemini-poster.jpg",
     title: "Inside the $13B Heavy Rail Corridor: Geotechnical Engineering & Viaduct Construction",
     speaker: "Fred Mills, PE",
@@ -1112,7 +1112,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "THdNxgJo45A",
     slug: "glazier-curtainwall-gemini",
-    mp4Url: "/videos/connectln-gemini/glazier-curtainwall-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/glazier-curtainwall-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/glazier-curtainwall-gemini-poster.jpg",
     title: "High-Rise Architectural Glazier & Curtain Wall Installation: Vacuum Lifter Rigging",
     speaker: "Devon Vance",
@@ -1161,7 +1161,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "Mw_EdvKBEc0",
     slug: "elevator-hoist-commissioning-gemini",
-    mp4Url: "/videos/connectln-gemini/elevator-hoist-commissioning-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/elevator-hoist-commissioning-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/elevator-hoist-commissioning-gemini-poster.jpg",
     title: "High-Rise Elevator & Escalator Constructor (NEIEP / QEI): Traction Hoist Commissioning",
     speaker: "Dante Rossi, QEI",
@@ -1211,7 +1211,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "y_AyWpdXW5o",
     slug: "medical-assistant-ecg-gemini",
-    mp4Url: "/videos/connectln-gemini/medical-assistant-ecg-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/medical-assistant-ecg-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/medical-assistant-ecg-gemini-poster.jpg",
     title: "Medical Assistants & Nursing Aides (CCMA / CNA): 12-Lead ECG & Vitals Triage",
     speaker: "Elena Ruiz, CCMA, CPT",
@@ -1260,7 +1260,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "eUr-Mj2qCgI",
     slug: "hospital-admin-command-gemini",
-    mp4Url: "/videos/connectln-gemini/hospital-admin-command-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/hospital-admin-command-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/hospital-admin-command-gemini-poster.jpg",
     title: "Medical & Hospital Administration (MHA / FACHE): Command Center Ops & Patient Flow",
     speaker: "Dr. Samuel Mensah, MHA, FACHE",
@@ -1309,7 +1309,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "zs7jjD7vAaQ",
     slug: "scada-ics-security-gemini",
-    mp4Url: "/videos/connectln-gemini/scada-ics-security-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/scada-ics-security-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/scada-ics-security-gemini-poster.jpg",
     title: "Critical Infrastructure SCADA/ICS Air-Gap Security",
     speaker: "Hannah Boateng, CISSP",
@@ -1358,7 +1358,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "ZyqAbQkpeUo",
     slug: "distributed-systems-raft-gemini",
-    mp4Url: "/videos/connectln-gemini/distributed-systems-raft-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/distributed-systems-raft-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/distributed-systems-raft-gemini-poster.jpg",
     title: "Distributed Consensus, Raft & Event-Driven Microservices",
     speaker: "Dr. Aris Thorne",
@@ -1407,7 +1407,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "CJehmOQ5GL4",
     slug: "sheetmetal-cnc-duct-gemini",
-    mp4Url: "/videos/connectln-gemini/sheetmetal-cnc-duct-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/sheetmetal-cnc-duct-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/sheetmetal-cnc-duct-gemini-poster.jpg",
     title: "Commercial HVAC Sheet Metal Fabrication: CNC Plasma Duct Layout & Lock Seams",
     speaker: "Liam O'Connor, Local 28",
@@ -1456,7 +1456,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "y2uEMYQQviE",
     slug: "concrete-bridge-deck-gemini",
-    mp4Url: "/videos/connectln-gemini/concrete-bridge-deck-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/concrete-bridge-deck-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/concrete-bridge-deck-gemini-poster.jpg",
     title: "Heavy Civil Concrete Finisher & Highway Bridge Decking: Laser Screed Leveling",
     speaker: "Joe Castellano, OPCMIA",
@@ -1505,7 +1505,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "4LINhsEZEDI",
     slug: "enterprise-ai-agents-gemini",
-    mp4Url: "/videos/connectln-gemini/enterprise-ai-agents-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/enterprise-ai-agents-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/enterprise-ai-agents-gemini-poster.jpg",
     title: "Enterprise AI Agent Loops: From Human-in-the-Loop to Autonomous Execution",
     speaker: "Dr. Mei-Ling Zhou",
@@ -1554,7 +1554,7 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
   {
     youtubeId: "6bS_TDq7lA8",
     slug: "nec-conduit-nema-gemini",
-    mp4Url: "/videos/connectln-gemini/nec-conduit-nema-gemini.mp4?v=2m",
+    mp4Url: "/videos/connectln-gemini/nec-conduit-nema-gemini.mp4?v=3h",
     posterUrl: "/videos/connectln-gemini/nec-conduit-nema-gemini-poster.jpg",
     title: "NEC Conduit & Enclosure Standards: Field Inspection Guide to IP and NEMA Ratings",
     speaker: "Dustin Stelzer, Master Electrician",
