@@ -47,12 +47,13 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/brand/connectln-icon.png?v=5", sizes: "114x114", type: "image/png" },
-      { url: "/brand/connectln-icon-256.png?v=5", sizes: "256x256", type: "image/png" },
-      { url: "/favicon.ico?v=5" }
+      { url: "/brand/connectln-icon.svg?v=6", type: "image/svg+xml" },
+      { url: "/brand/connectln-icon-256.png?v=6", sizes: "256x256", type: "image/png" },
+      { url: "/brand/connectln-icon.png?v=6", sizes: "114x114", type: "image/png" },
+      { url: "/favicon.ico?v=6" }
     ],
-    shortcut: "/brand/connectln-icon.png?v=5",
-    apple: "/brand/connectln-icon.png?v=5",
+    shortcut: "/brand/connectln-icon.svg?v=6",
+    apple: "/brand/connectln-icon-256.png?v=6",
   },
   openGraph: {
     type: "website",
@@ -87,10 +88,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="icon" type="image/png" sizes="256x256" href="/brand/connectln-icon-256.png?v=5" />
-        <link rel="icon" type="image/png" sizes="114x114" href="/brand/connectln-icon.png?v=5" />
-        <link rel="shortcut icon" href="/brand/connectln-icon.png?v=5" />
-        <link rel="apple-touch-icon" href="/brand/connectln-icon.png?v=5" />
+        <link rel="icon" type="image/svg+xml" href="/brand/connectln-icon.svg?v=6" />
+        <link rel="icon" type="image/png" sizes="256x256" href="/brand/connectln-icon-256.png?v=6" />
+        <link rel="icon" type="image/png" sizes="114x114" href="/brand/connectln-icon.png?v=6" />
+        <link rel="shortcut icon" href="/brand/connectln-icon.svg?v=6" />
+        <link rel="apple-touch-icon" href="/brand/connectln-icon-256.png?v=6" />
       </head>
       <body className="antialiased min-h-screen" suppressHydrationWarning>
         <PlatformVisitTracker />
