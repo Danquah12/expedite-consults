@@ -482,6 +482,10 @@ export function ConnectLnStudioPlayer({
   const lastMobileYtUnmuteAtRef = useRef<number>(0)
   const ytActualStateRef = useRef<number>(-1)
   const mountedYtVideoIdRef = useRef<string>("")
+  const vimeoReadyRef = useRef<boolean>(false)
+  const vimeoPlayingRef = useRef<boolean>(false)
+  const vimeoLastUnmuteAtRef = useRef<number>(0)
+  const vimeoAutoUnmutedRef = useRef<boolean>(false)
   const isPlayingStateRef = useRef<boolean>(effectiveAutoPlay)
   isPlayingStateRef.current = isPlaying
   const isVoiceDuckingRef = useRef<boolean>(false)
@@ -532,8 +536,8 @@ export function ConnectLnStudioPlayer({
     if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 6) {
       return
     }
-    // HTML5 <video> and YouTube fire exact onEnded / pState===0 events — never cut off early!
-    if (html5VideoRef.current || ytIframeRef.current) {
+    // HTML5 <video>, YouTube, and ready Vimeo embeds fire exact ended events — never cut off early!
+    if (html5VideoRef.current || ytIframeRef.current || (effectiveProvider === "vimeo" && vimeoReadyRef.current)) {
       return
     }
     if (!endRollDoneRef.current && currentTime >= duration) {
@@ -654,6 +658,16 @@ export function ConnectLnStudioPlayer({
       }),
       "*"
     )
+  }, [])
+
+  const sendVimeoCommand = useCallback((method: string, value?: any) => {
+    const extWin = externalIframeRef.current?.contentWindow
+    if (!extWin) return
+    try {
+      const payload: Record<string, any> = { method }
+      if (value !== undefined) payload.value = value
+      extWin.postMessage(JSON.stringify(payload), "*")
+    } catch {}
   }, [])
 
   const onSelectMoreVideoRef = useRef(onSelectMoreVideo)
@@ -1101,13 +1115,11 @@ export function ConnectLnStudioPlayer({
         sendYtCommand("playVideo")
         setIsMutedState(false)
       } else if (effectiveProvider === "vimeo") {
-        const extWin = externalIframeRef.current?.contentWindow
-        if (extWin) {
-          try {
-            extWin.postMessage(JSON.stringify({ method: "setMuted", value: false }), "*")
-            extWin.postMessage(JSON.stringify({ method: "setVolume", value: 1 }), "*")
-          } catch {}
-        }
+        vimeoLastUnmuteAtRef.current = Date.now()
+        vimeoAutoUnmutedRef.current = true
+        sendVimeoCommand("setMuted", false)
+        sendVimeoCommand("setVolume", 1)
+        sendVimeoCommand("play")
         setIsMutedState(false)
       }
     }
@@ -1184,18 +1196,26 @@ export function ConnectLnStudioPlayer({
             setIsMutedState(false)
           }
           sendYtCommand("playVideo")
+        } else if (effectiveProvider === "vimeo") {
+        if (!initialMuted && !muteForTrans) {
+          vimeoLastUnmuteAtRef.current = Date.now()
+          sendVimeoCommand("setMuted", false)
+          sendVimeoCommand("setVolume", 1)
+          setIsMutedState(false)
         }
-        setIsPlaying(true)
+        sendVimeoCommand("play")
       }
+      setIsPlaying(true)
     }
+  }
 
-    window.addEventListener(CONNECTLN_VIDEO_PLAY_EVENT, handleExclusivePlay)
-    window.addEventListener("connectln:call-silence-change", handleCallSilenceChange)
-    return () => {
-      window.removeEventListener(CONNECTLN_VIDEO_PLAY_EVENT, handleExclusivePlay)
-      window.removeEventListener("connectln:call-silence-change", handleCallSilenceChange)
-    }
-  }, [effectivePlayerId, effectiveProvider, initialMuted, isHtml5Direct, sendYtCommand, shouldMuteForTranslation])
+  window.addEventListener(CONNECTLN_VIDEO_PLAY_EVENT, handleExclusivePlay)
+  window.addEventListener("connectln:call-silence-change", handleCallSilenceChange)
+  return () => {
+    window.removeEventListener(CONNECTLN_VIDEO_PLAY_EVENT, handleExclusivePlay)
+    window.removeEventListener("connectln:call-silence-change", handleCallSilenceChange)
+  }
+}, [effectivePlayerId, effectiveProvider, initialMuted, isHtml5Direct, sendVimeoCommand, sendYtCommand, shouldMuteForTranslation])
 
   // Auto-pause and unmount inline player when scrolled out of viewport so top videos never play over bottom ones
   useEffect(() => {
@@ -1431,6 +1451,161 @@ export function ConnectLnStudioPlayer({
     }
   }, [activeYoutubeId, activeDirectVideoUrl, effectiveProvider, effectiveAutoPlay, effectivePlayerId, initialMuted, sendYtCommand, shouldMuteForTranslation])
 
+  // Official Vimeo Player postMessage bridge: auto-unmute in view, track real playback/duration, and fire zero-cutoff onEnded
+  useEffect(() => {
+    if (effectiveProvider !== "vimeo" || effectiveStopped || isHtml5Direct) {
+      vimeoReadyRef.current = false
+      vimeoPlayingRef.current = false
+      vimeoAutoUnmutedRef.current = false
+      return
+    }
+
+    vimeoReadyRef.current = false
+    vimeoPlayingRef.current = false
+    vimeoAutoUnmutedRef.current = false
+
+    const subscribeVimeoEvents = () => {
+      ;["play", "playing", "pause", "ended", "timeupdate", "volumechange"].forEach((evtName) => {
+        sendVimeoCommand("addEventListener", evtName)
+      })
+    }
+
+    const attemptVimeoAutoUnmute = () => {
+      if (effectiveStoppedRef.current || adPhaseRef.current !== "none") return
+      if (shouldMuteForTranslation() || initialMuted) {
+        sendVimeoCommand("setMuted", true)
+        sendVimeoCommand("setVolume", 0)
+        setIsMutedState(true)
+        return
+      }
+      const canUnmute =
+        !isMobileAutoplayRestricted() ||
+        isMobileAudioUnlocked() ||
+        hasSessionAudioActivation()
+      if (!canUnmute) return
+      vimeoLastUnmuteAtRef.current = Date.now()
+      vimeoAutoUnmutedRef.current = true
+      sendVimeoCommand("setMuted", false)
+      sendVimeoCommand("setVolume", 1)
+      setIsMutedState(false)
+    }
+
+    const handleVimeoMessage = (event: MessageEvent) => {
+      const extWin = externalIframeRef.current?.contentWindow
+      if (!extWin) return
+      const isSameWin = event.source === extWin
+      const isVimeoOrigin = typeof event.origin === "string" && event.origin.includes("vimeo.com")
+      if (!isSameWin && !isVimeoOrigin) return
+      if (typeof event.data !== "string" && typeof event.data !== "object") return
+      try {
+        const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data
+        if (!data || typeof data !== "object") return
+        const evt = data.event
+        if (evt === "ready") {
+          vimeoReadyRef.current = true
+          subscribeVimeoEvents()
+          if (effectiveAutoPlay && !effectiveStoppedRef.current && adPhaseRef.current === "none") {
+            attemptVimeoAutoUnmute()
+            sendVimeoCommand("play")
+          }
+          return
+        }
+        if (evt === "play" || evt === "playing") {
+          vimeoPlayingRef.current = true
+          setIsPlaying(true)
+          setPlaybackPhase("playing")
+          setShowMoreVideosOverlay(false)
+          dismissedPauseOverlayRef.current = false
+          if ((window as any).__connectlnActiveVideoPlayerId !== effectivePlayerId) {
+            notifyExclusiveVideoPlay(effectivePlayerId)
+          }
+          if ((window as any).__connectlnCallSilenceActive) {
+            sendVimeoCommand("setMuted", true)
+            sendVimeoCommand("setVolume", 0)
+            sendVimeoCommand("pause")
+            setIsPlaying(false)
+            setPlaybackPhase("paused")
+            return
+          }
+          if (shouldMuteForTranslation() || initialMuted) {
+            sendVimeoCommand("setMuted", true)
+            sendVimeoCommand("setVolume", 0)
+            setIsMutedState(true)
+          } else if (!vimeoAutoUnmutedRef.current) {
+            attemptVimeoAutoUnmute()
+          }
+          return
+        }
+        if (evt === "timeupdate" && data.data) {
+          lastYtTelemetryAtRef.current = Date.now()
+          if (typeof data.data.seconds === "number") {
+            setCurrentTime(data.data.seconds)
+          }
+          if (typeof data.data.duration === "number" && data.data.duration > 0) {
+            setDuration(data.data.duration)
+          }
+          // If Vimeo started rolling muted before ready/play completed unmuting, unmute once cleanly
+          if (!vimeoAutoUnmutedRef.current && !shouldMuteForTranslation() && !initialMuted) {
+            attemptVimeoAutoUnmute()
+          }
+          return
+        }
+        if (evt === "volumechange" && data.data) {
+          const vol = typeof data.data.volume === "number" ? data.data.volume : undefined
+          const muted = typeof data.data.muted === "boolean" ? data.data.muted : vol === 0
+          if (shouldMuteForTranslation() && !muted) {
+            sendVimeoCommand("setMuted", true)
+            sendVimeoCommand("setVolume", 0)
+            setIsMutedState(true)
+          } else {
+            setIsMutedState(Boolean(muted))
+          }
+          return
+        }
+        if (evt === "pause") {
+          // Anti-pause recovery: if the browser autoplay policy immediately paused Vimeo after unmuting,
+          // smoothly resume muted so the video never stalls in view.
+          if (
+            Date.now() - vimeoLastUnmuteAtRef.current < 1800 &&
+            effectiveAutoPlay &&
+            !effectiveStoppedRef.current &&
+            adPhaseRef.current === "none"
+          ) {
+            vimeoLastUnmuteAtRef.current = 0
+            sendVimeoCommand("setMuted", true)
+            sendVimeoCommand("setVolume", 0)
+            sendVimeoCommand("play")
+            setIsMutedState(true)
+            return
+          }
+          vimeoPlayingRef.current = false
+          setIsPlaying(false)
+          setPlaybackPhase("paused")
+          return
+        }
+        if (evt === "ended") {
+          vimeoPlayingRef.current = false
+          setIsPlaying(false)
+          setPlaybackPhase("ended")
+          if (!endRollDoneRef.current && !effectiveStoppedRef.current) {
+            endRollDoneRef.current = true
+            setAdPhase("endroll")
+            return
+          }
+          dismissedPauseOverlayRef.current = false
+          setShowMoreVideosOverlay(true)
+        }
+      } catch {
+        // ignore non-JSON messages
+      }
+    }
+
+    window.addEventListener("message", handleVimeoMessage)
+    return () => {
+      window.removeEventListener("message", handleVimeoMessage)
+    }
+  }, [effectiveProvider, effectiveStopped, isHtml5Direct, effectiveAutoPlay, effectivePlayerId, initialMuted, sendVimeoCommand, shouldMuteForTranslation])
+
   // Smooth fallback timer tick so playback clock & Noctis Interpreter always track progress (including when YouTube postMessage telemetry lags)
   useEffect(() => {
     if (!isPlaying || effectiveStopped || isHtml5Direct) return
@@ -1477,10 +1652,20 @@ export function ConnectLnStudioPlayer({
       }
       sendYtCommand("seekTo", [targetSec, true])
       sendYtCommand("playVideo")
+    } else if (effectiveProvider === "vimeo") {
+      if (!initialMuted && !muteForTrans) {
+        vimeoLastUnmuteAtRef.current = Date.now()
+        vimeoAutoUnmutedRef.current = true
+        sendVimeoCommand("setMuted", false)
+        sendVimeoCommand("setVolume", 1)
+        setIsMutedState(false)
+      }
+      sendVimeoCommand("setCurrentTime", targetSec)
+      sendVimeoCommand("play")
     }
     setCurrentTime(targetSec)
     setIsPlaying(true)
-  }, [seekRequest?.nonce, seekRequest?.seconds, effectivePlayerId, effectiveProvider, initialMuted, isHtml5Direct, sendYtCommand, shouldMuteForTranslation])
+  }, [seekRequest?.nonce, seekRequest?.seconds, effectivePlayerId, effectiveProvider, initialMuted, isHtml5Direct, sendVimeoCommand, sendYtCommand, shouldMuteForTranslation])
 
   // Computed official embed URL for iframe-based non-YouTube providers
   const resolvedExternalEmbedSrc = useMemo(() => {
@@ -1494,17 +1679,24 @@ export function ConnectLnStudioPlayer({
     if (effectiveProvider === "vimeo") {
       try {
         const u = new URL(raw)
-        // Cross-origin iframes must start muted=1 for guaranteed autoplay without click-to-play blocks
-        const muteFlag = "1"
+        // Start unmuted directly when sound is allowed and session/mobile audio is already unlocked;
+        // otherwise start muted=1 for guaranteed autoplay and auto-unmute immediately on ready/play.
+        const startUnmuted =
+          !initialMuted &&
+          !shouldMuteForTranslation() &&
+          ((!isMobileAutoplayRestricted() && hasSessionAudioActivation()) ||
+            (!isIOSDevice() && isMobileAudioUnlocked()))
+        const muteFlag = startUnmuted ? "0" : "1"
         if (!u.hostname.includes("player.vimeo.com")) {
           const m = u.pathname.match(/\/(\d{6,12})/)
           if (m?.[1]) {
-            return `https://player.vimeo.com/video/${m[1]}?autoplay=${effectiveAutoPlay ? 1 : 0}&muted=${muteFlag}&playsinline=1&dnt=1`
+            return `https://player.vimeo.com/video/${m[1]}?autoplay=${effectiveAutoPlay ? 1 : 0}&muted=${muteFlag}&playsinline=1&api=1&dnt=1`
           }
         }
         u.searchParams.set("autoplay", effectiveAutoPlay ? "1" : "0")
         u.searchParams.set("muted", muteFlag)
         u.searchParams.set("playsinline", "1")
+        u.searchParams.set("api", "1")
         return u.toString()
       } catch {
         return raw
@@ -1676,9 +1868,26 @@ export function ConnectLnStudioPlayer({
         setIsMutedState(false)
         sendYtCommand("playVideo")
       }
+    } else if (effectiveProvider === "vimeo") {
+      if (playbackPhase === "ended") {
+        sendVimeoCommand("setCurrentTime", 0)
+      }
+      if (initialMuted || muteForTrans) {
+        sendVimeoCommand("setMuted", true)
+        sendVimeoCommand("setVolume", 0)
+        setIsMutedState(true)
+        sendVimeoCommand("play")
+      } else {
+        vimeoLastUnmuteAtRef.current = Date.now()
+        vimeoAutoUnmutedRef.current = true
+        sendVimeoCommand("setMuted", false)
+        sendVimeoCommand("setVolume", 1)
+        setIsMutedState(false)
+        sendVimeoCommand("play")
+      }
     }
     revealControlsTemporarily()
-  }, [effectivePlayerId, effectiveProvider, initialMuted, isHtml5Direct, playbackPhase, revealControlsTemporarily, sendYtCommand, shouldMuteForTranslation])
+  }, [effectivePlayerId, effectiveProvider, initialMuted, isHtml5Direct, playbackPhase, revealControlsTemporarily, sendVimeoCommand, sendYtCommand, shouldMuteForTranslation])
 
   const handleCanvasClick = useCallback(() => {
     // If YouTube hasn't actually entered playing state yet (e.g. unstarted -1 / buffering / paused),
@@ -2217,7 +2426,56 @@ export function ConnectLnStudioPlayer({
               allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
-              onLoad={() => setExternalIframeLoaded(true)}
+              onLoad={() => {
+                setExternalIframeLoaded(true)
+                if (effectiveProvider === "vimeo") {
+                  ;["play", "playing", "pause", "ended", "timeupdate", "volumechange"].forEach((evtName) => {
+                    sendVimeoCommand("addEventListener", evtName)
+                  })
+                  const kickVimeoAudioAndPlay = () => {
+                    if (effectiveStoppedRef.current || adPhaseRef.current !== "none") return
+                    if (shouldMuteForTranslation() || initialMuted) {
+                      sendVimeoCommand("setMuted", true)
+                      sendVimeoCommand("setVolume", 0)
+                      setIsMutedState(true)
+                    } else if (
+                      !isMobileAutoplayRestricted() ||
+                      isMobileAudioUnlocked() ||
+                      hasSessionAudioActivation()
+                    ) {
+                      vimeoLastUnmuteAtRef.current = Date.now()
+                      vimeoAutoUnmutedRef.current = true
+                      sendVimeoCommand("setMuted", false)
+                      sendVimeoCommand("setVolume", 1)
+                      setIsMutedState(false)
+                    }
+                    if (effectiveAutoPlay) {
+                      sendVimeoCommand("play")
+                    }
+                  }
+                  kickVimeoAudioAndPlay()
+                  setTimeout(() => {
+                    if (!effectiveStoppedRef.current && adPhaseRef.current === "none" && !vimeoAutoUnmutedRef.current) {
+                      kickVimeoAudioAndPlay()
+                    }
+                  }, 350)
+                  // Cold-session autoplay safety net: if unmuted play was blocked by the browser before any user click,
+                  // immediately start muted so playback never freezes, then auto-unmute on first gesture.
+                  setTimeout(() => {
+                    if (
+                      !effectiveStoppedRef.current &&
+                      effectiveAutoPlay &&
+                      adPhaseRef.current === "none" &&
+                      !vimeoPlayingRef.current
+                    ) {
+                      sendVimeoCommand("setMuted", true)
+                      sendVimeoCommand("setVolume", 0)
+                      sendVimeoCommand("play")
+                      setIsMutedState(true)
+                    }
+                  }, 950)
+                }
+              }}
               className={`relative z-10 h-full w-full border-0 transition-opacity duration-300 ${
                 externalIframeLoaded ? "opacity-100" : "opacity-0"
               }`}
@@ -2294,6 +2552,13 @@ export function ConnectLnStudioPlayer({
                     "*"
                   )
                 } catch {}
+              } else if (effectiveProvider === "vimeo") {
+                if (!initialMuted && !shouldMuteForTranslation()) {
+                  sendVimeoCommand("setMuted", false)
+                  sendVimeoCommand("setVolume", 1)
+                  setIsMutedState(false)
+                }
+                sendVimeoCommand("play")
               }
             }}
           />
@@ -2748,6 +3013,18 @@ export function ConnectLnStudioPlayer({
                 sendYtCommand("mute")
               }
               sendYtCommand("playVideo")
+            } else if (effectiveProvider === "vimeo") {
+              if (shouldMuteForTranslation() || initialMuted) {
+                sendVimeoCommand("setMuted", true)
+                sendVimeoCommand("setVolume", 0)
+              } else {
+                vimeoLastUnmuteAtRef.current = Date.now()
+                vimeoAutoUnmutedRef.current = true
+                sendVimeoCommand("setMuted", false)
+                sendVimeoCommand("setVolume", 1)
+                setIsMutedState(false)
+              }
+              sendVimeoCommand("play")
             }
             setIsPlaying(true)
           }}
