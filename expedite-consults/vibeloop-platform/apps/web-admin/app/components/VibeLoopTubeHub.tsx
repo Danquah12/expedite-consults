@@ -394,12 +394,31 @@ export function VibeLoopTubeHub({
     }
   }, [initialVideoId]);
 
+  useEffect(() => {
+    try {
+      const sessRaw = localStorage.getItem('vl_cached_session_v1');
+      const sid =
+        (sessRaw ? JSON.parse(sessRaw)?.sessionId : null) ||
+        localStorage.getItem('vl_guest_client_id') ||
+        '';
+      if (sid) {
+        let h = 2166136261;
+        for (let i = 0; i < sid.length; i++) {
+          h ^= sid.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        setTubeCornerStep((h >>> 0) % 97);
+      }
+    } catch {}
+  }, []);
+
   const playableVideos = useMemo(() => {
     const base = Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : [];
     if (importedVideos.length === 0) return base;
     const seen = new Set<string>();
     const merged: any[] = [];
-    for (const v of [...importedVideos, ...base]) {
+    // Keep per-session uniquely permuted `base` videos FIRST so every logged-in user sees different videos on VL Tube!
+    for (const v of [...base, ...importedVideos]) {
       if (!v?.id || seen.has(v.id)) continue;
       seen.add(v.id);
       merged.push(v);

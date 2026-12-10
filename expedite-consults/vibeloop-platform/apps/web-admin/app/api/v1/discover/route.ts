@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AUDIENCE_PILLARS } from '@vibeloop/shared';
 import { readDbAsync, SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/server-db';
+import {
+  applyUniqueSessionHeadersAndCookie,
+  permuteItemsForSession,
+  resolveRequestViewerSession,
+} from '@/lib/session-feed-permutation';
+
+export const dynamic = 'force-dynamic';
 
 /**
  * Discover & search (DISC-01): ranked, paginated results across videos, creators and hashtags.
@@ -30,6 +37,7 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(48, Math.max(1, parseInt(sp.get('limit') || '12', 10) || 12));
 
   const session = verifySessionToken(req.cookies.get(SESSION_COOKIE_NAME)?.value);
+  const viewerSession = resolveRequestViewerSession(req, session);
   const db = await readDbAsync();
   const viewerId = session?.sub || null;
 
@@ -140,6 +148,13 @@ export async function GET(req: NextRequest) {
   });
 
   // ---- Page the active list ----
+  if (!q && videoRows.length > 1) {
+    videoRows = permuteItemsForSession(
+      videoRows,
+      viewerSession.viewerKey,
+      `vl-discover-${pillarFilter}-v1`
+    );
+  }
   let pagedVideos: any[] = [];
   let pagedCreators = creators;
   let nextCursor: number | null = null;
@@ -189,17 +204,21 @@ export async function GET(req: NextRequest) {
       }
     : null;
 
-  return NextResponse.json({
-    q,
-    type,
-    pillars: AUDIENCE_PILLARS,
-    trending: trendingTags,
-    hashtags: pagedTags,
-    creators: pagedCreators,
-    videos: pagedVideos,
-    spotlight,
-    totals,
-    nextCursor,
-    suggestions,
-  });
+  return applyUniqueSessionHeadersAndCookie(
+    NextResponse.json({
+      sessionId: viewerSession.sessionId,
+      q,
+      type,
+      pillars: AUDIENCE_PILLARS,
+      trending: trendingTags,
+      hashtags: pagedTags,
+      creators: pagedCreators,
+      videos: pagedVideos,
+      spotlight,
+      totals,
+      nextCursor,
+      suggestions,
+    }),
+    viewerSession
+  );
 }

@@ -510,7 +510,7 @@ export function createSessionToken(
 ): string {
   const iat = Date.now();
   const exp = iat + 7 * 24 * 60 * 60 * 1000; // 7-day session expiration (AUTH-02)
-  const sid = meta?.sid || `sess_${randomUUID()}_${randomBytes(8).toString('hex')}`;
+  const sid = meta?.sid || `sess_${randomUUID()}_${randomBytes(16).toString('hex')}`;
   const payload = Buffer.from(
     JSON.stringify({
       sid,
@@ -4040,9 +4040,12 @@ export async function registerActiveSession(params: {
     const ipHash = params.ip ? hashId(params.ip) : null;
     const uaHash = params.userAgent ? hashId(params.userAgent) : null;
     const expIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    await sql`INSERT INTO auth_sessions (sid, user_id, email, username, ip_hash, ua_hash, expires_at)
-      VALUES (${params.sid}, ${params.userId}, ${normalizeEmail(params.email)}, ${params.username}, ${ipHash}, ${uaHash}, ${expIso}::timestamptz)
-      ON CONFLICT (sid) DO NOTHING`;
+    await withFastTimeout(
+      sql`INSERT INTO auth_sessions (sid, user_id, email, username, ip_hash, ua_hash, expires_at)
+        VALUES (${params.sid}, ${params.userId}, ${normalizeEmail(params.email)}, ${params.username}, ${ipHash}, ${uaHash}, ${expIso}::timestamptz)
+        ON CONFLICT (sid) DO NOTHING`,
+      1200
+    );
   } catch {
     // Non-fatal if DB connection is unavailable in local dev
   }

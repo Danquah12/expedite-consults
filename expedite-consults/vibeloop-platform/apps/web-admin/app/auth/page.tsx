@@ -129,10 +129,14 @@ export default function AuthPortalPage() {
       }
       try {
         sessionStorage.setItem('vl_entered_realm', '1');
+        localStorage.removeItem('vl_cached_feed_v1');
+        localStorage.removeItem('vl_cached_feed_v2');
+        localStorage.removeItem('vl_watched_clips_v1');
         localStorage.setItem(
           'vl_cached_session_v1',
           JSON.stringify({
             authenticated: true,
+            sessionId: data.sessionId || null,
             user: data.user || null,
             profile: data.profile || null,
           })
@@ -168,10 +172,14 @@ export default function AuthPortalPage() {
       if (data.authenticated) {
         try {
           sessionStorage.setItem('vl_entered_realm', '1');
+          localStorage.removeItem('vl_cached_feed_v1');
+          localStorage.removeItem('vl_cached_feed_v2');
+          localStorage.removeItem('vl_watched_clips_v1');
           localStorage.setItem(
             'vl_cached_session_v1',
             JSON.stringify({
               authenticated: true,
+              sessionId: data.sessionId || null,
               user: data.user || null,
               profile: data.profile || null,
             })
@@ -199,6 +207,10 @@ export default function AuthPortalPage() {
       }
       try {
         sessionStorage.setItem('vl_entered_realm', '1');
+        localStorage.removeItem('vl_cached_feed_v1');
+        localStorage.removeItem('vl_cached_feed_v2');
+        localStorage.removeItem('vl_watched_clips_v1');
+        localStorage.removeItem('vl_cached_session_v1');
       } catch {}
       window.location.href = nextDestination || '/';
       return;

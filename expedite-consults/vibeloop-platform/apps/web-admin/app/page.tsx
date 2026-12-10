@@ -470,27 +470,38 @@ export default function VibeLoopWebFeedPage() {
     try {
       let cid = localStorage.getItem('vl_guest_client_id') || '';
       if (!cid) {
-        cid = `gc-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+        cid =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `gc-${crypto.randomUUID()}`
+            : `gc-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
         localStorage.setItem('vl_guest_client_id', cid);
       }
       setGuestClientId(cid);
       const savedName = localStorage.getItem('vl_guest_comment_name') || '';
       if (savedName) setGuestCommentName(savedName);
 
-      // Instant zero-wait bootstrap from last known session & feed cache
+      // Instant zero-wait bootstrap from last known session & feed cache (strictly scoped by sessionId)
+      let cachedSid: string | null = null;
       const cachedSessRaw = localStorage.getItem('vl_cached_session_v1');
       if (cachedSessRaw) {
         const parsedSess = JSON.parse(cachedSessRaw);
         if (parsedSess && typeof parsedSess.authenticated === 'boolean') {
+          cachedSid = typeof parsedSess.sessionId === 'string' ? parsedSess.sessionId : null;
           setSession(parsedSess);
           setSessionLoaded(true);
         }
       }
-      const cachedFeedRaw = localStorage.getItem('vl_cached_feed_v1');
-      if (cachedFeedRaw) {
+      localStorage.removeItem('vl_cached_feed_v1');
+      const cachedFeedRaw = localStorage.getItem('vl_cached_feed_v2');
+      if (cachedFeedRaw && cachedSid) {
         const parsedFeed = JSON.parse(cachedFeedRaw);
-        if (Array.isArray(parsedFeed) && parsedFeed.length > 0) {
-          setVideos((prev) => (prev.length === 0 ? parsedFeed : prev));
+        if (
+          parsedFeed &&
+          parsedFeed.sessionId === cachedSid &&
+          Array.isArray(parsedFeed.items) &&
+          parsedFeed.items.length > 0
+        ) {
+          setVideos((prev) => (prev.length === 0 ? parsedFeed.items : prev));
         }
       }
       const savedLinksRaw = localStorage.getItem('vl_biz_product_video_links_v1');
@@ -614,8 +625,21 @@ export default function VibeLoopWebFeedPage() {
   const loadAll = useCallback(async (pinCurrentVideo = false) => {
     const pinnedId = pinCurrentVideo ? activeVideoIdRef.current : null;
     let cid = 'guest';
+    let tabSid = '';
     try {
       cid = localStorage.getItem('vl_guest_client_id') || 'guest';
+      tabSid = sessionStorage.getItem('vl_tab_unique_sid_v1') || '';
+      if (!tabSid || tabSid.length < 16) {
+        const bytes = new Uint8Array(12);
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
+        const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        const uuid =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID().replace(/-/g, '')
+            : `${Date.now().toString(36)}${hex}`;
+        tabSid = `vltab_${uuid.slice(0, 16)}_${hex}`;
+        sessionStorage.setItem('vl_tab_unique_sid_v1', tabSid);
+      }
     } catch {}
 
     // 1. Auth resolves independently and unblocks UI immediately
@@ -646,14 +670,18 @@ export default function VibeLoopWebFeedPage() {
 
     // 3. Feed resolves independently and updates video stage as soon as ready
     const feedRes = await fetch(
-      `/api/v1/feed?mode=${mode}&q=${encodeURIComponent(search)}&clientId=${encodeURIComponent(cid)}`,
+      `/api/v1/feed?mode=${mode}&q=${encodeURIComponent(search)}&clientId=${encodeURIComponent(cid)}&tabSid=${encodeURIComponent(tabSid)}`,
       { cache: 'no-store' }
     )
       .then((r) => r.json())
       .catch(() => ({ items: [] }));
 
-    await authPromise;
+    const authSnapshot = await authPromise;
     let loadedVideos = feedRes.items || [];
+    const feedSid = feedRes.sessionId || authSnapshot?.sessionId || null;
+    if (feedSid && (!authSnapshot || !authSnapshot.sessionId)) {
+      setSession((prev: any) => (prev?.sessionId === feedSid ? prev : { ...(prev || {}), sessionId: feedSid }));
+    }
 
     // Session Feed Personalization: keep unwatched clips fresh & gently boost shopped/clicked product categories
     const spInitial =
@@ -715,9 +743,12 @@ export default function VibeLoopWebFeedPage() {
     }
 
     setVideos(loadedVideos);
-    if (mode === 'for_you' && !search && loadedVideos.length > 0) {
+    if (mode === 'for_you' && !search && loadedVideos.length > 0 && feedSid) {
       try {
-        localStorage.setItem('vl_cached_feed_v1', JSON.stringify(loadedVideos.slice(0, 18)));
+        localStorage.setItem(
+          'vl_cached_feed_v2',
+          JSON.stringify({ sessionId: feedSid, items: loadedVideos.slice(0, 18) })
+        );
       } catch {}
     }
 
@@ -882,8 +913,14 @@ export default function VibeLoopWebFeedPage() {
   }, [videos]);
 
   useEffect(() => {
-    setPipRotationStep(0);
-  }, [current?.id]);
+    const seedKey = `${(session as any)?.sessionId || guestClientId || ''}:${current?.id || ''}`;
+    let h = 2166136261;
+    for (let i = 0; i < seedKey.length; i++) {
+      h ^= seedKey.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    setPipRotationStep((h >>> 0) % 97);
+  }, [(session as any)?.sessionId, guestClientId, current?.id]);
 
   // ── Smart Ad Placement Engine (30s Pre-Roll + 20m Default Scene-Aware Mid-Roll Pods <= 90s + Non-Intrusive Pause Ads + Zero Post-Roll) ──
   const TV_MIDROLL_MIN_MS = 5000;
@@ -6756,6 +6793,9 @@ export default function VibeLoopWebFeedPage() {
                         setHeaderMenuOpen(false);
                         try {
                           localStorage.removeItem('vl_cached_session_v1');
+                          localStorage.removeItem('vl_cached_feed_v1');
+                          localStorage.removeItem('vl_cached_feed_v2');
+                          localStorage.removeItem('vl_watched_clips_v1');
                         } catch {}
                         await fetch('/api/v1/auth', {
                           method: 'POST',

@@ -32,9 +32,15 @@ import {
   verifySignedPayload,
   writeDbAsync,
 } from '@/lib/server-db';
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { resolveEffectiveEmailProvider } from '@/lib/email-service';
 import { dispatchServerEmail } from '@/lib/email-smtp-server';
+import {
+  applyUniqueSessionHeadersAndCookie,
+  mintUniqueSessionId,
+  resolveRequestViewerSession,
+  VISITOR_SESSION_COOKIE_NAME,
+} from '@/lib/session-feed-permutation';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,15 +48,19 @@ const PENDING_REG_COOKIE = 'vibeloop_pending_reg';
 const RESET_COOKIE = 'vibeloop_reset';
 const IS_HOSTED = Boolean(process.env.VERCEL);
 
-function withPrivateNoStore(res: NextResponse): NextResponse {
+function withPrivateNoStore(res: NextResponse, sessionId?: string | null): NextResponse {
   res.headers.set('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
   res.headers.set('Pragma', 'no-cache');
   res.headers.set('Vary', 'Cookie');
+  if (sessionId) {
+    res.headers.set('X-VibeLoop-Session-Id', sessionId);
+  }
   return res;
 }
 
-function setSession(res: NextResponse, token: string) {
-  withPrivateNoStore(res);
+function setSession(res: NextResponse, token: string, sid?: string) {
+  withPrivateNoStore(res, sid);
+  res.cookies.delete(VISITOR_SESSION_COOKIE_NAME);
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: IS_HOSTED ? 'none' : 'lax',
@@ -98,16 +108,30 @@ export async function GET(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = await verifyActiveSessionAsync(token);
   if (!session) {
-    return withPrivateNoStore(
-      NextResponse.json({ authenticated: false, sessionId: null, user: null, profile: null })
+    const visitor = resolveRequestViewerSession(req, null);
+    return applyUniqueSessionHeadersAndCookie(
+      NextResponse.json({
+        authenticated: false,
+        sessionId: visitor.sessionId,
+        user: null,
+        profile: null,
+      }),
+      visitor
     );
   }
 
   const db = await readDbAsync();
   const hydrated = ensureSessionAccount(db, session);
   if (!hydrated) {
-    return withPrivateNoStore(
-      NextResponse.json({ authenticated: false, sessionId: null, user: null, profile: null })
+    const visitor = resolveRequestViewerSession(req, null);
+    return applyUniqueSessionHeadersAndCookie(
+      NextResponse.json({
+        authenticated: false,
+        sessionId: visitor.sessionId,
+        user: null,
+        profile: null,
+      }),
+      visitor
     );
   }
   const { user, profile } = hydrated;
@@ -118,7 +142,8 @@ export async function GET(req: NextRequest) {
       sessionId: session.sid,
       user: { id: user.id, email: user.email, role: user.role, emailVerified: user.emailVerified },
       profile,
-    })
+    }),
+    session.sid
   );
 }
 
@@ -203,7 +228,7 @@ export async function POST(req: NextRequest) {
       await registryUpdate(syncedReg, 'register_sync');
       await writeDbAsync(db).catch(() => {});
 
-      const sid = `sess_${randomUUID()}_${randomBytes(8).toString('hex')}`;
+      const sid = mintUniqueSessionId('sess');
       await registerActiveSession({
         sid,
         userId: ownerId,
@@ -229,7 +254,8 @@ export async function POST(req: NextRequest) {
           username: prof.username,
           displayName: prof.displayName,
           avatarColor: prof.avatarColor,
-        })
+        }),
+        sid
       );
       return res;
     }
@@ -320,7 +346,7 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
-    const sid = `sess_${randomUUID()}_${randomBytes(8).toString('hex')}`;
+    const sid = mintUniqueSessionId('sess');
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
     const ua = req.headers.get('user-agent') || '';
     await registerActiveSession({
@@ -348,7 +374,8 @@ export async function POST(req: NextRequest) {
         username: reg.username,
         displayName: reg.displayName,
         avatarColor: reg.avatarColor,
-      })
+      }),
+      sid
     );
     return res;
   }
@@ -397,7 +424,7 @@ export async function POST(req: NextRequest) {
     await registryAdoptLegacy(user, db.profiles.find((p) => p.userId === user!.id));
 
     const prof = db.profiles.find((p) => p.userId === user!.id);
-    const sid = `sess_${randomUUID()}_${randomBytes(8).toString('hex')}`;
+    const sid = mintUniqueSessionId('sess');
     await registerActiveSession({
       sid,
       userId: user.id,
@@ -416,7 +443,8 @@ export async function POST(req: NextRequest) {
         username: prof?.username,
         displayName: prof?.displayName,
         avatarColor: prof?.avatarColor,
-      })
+      }),
+      sid
     );
     return res;
   }
@@ -516,7 +544,7 @@ export async function POST(req: NextRequest) {
     }
 
     const profile = db.profiles.find((p) => p.userId === userId);
-    const sid = `sess_${randomUUID()}_${randomBytes(8).toString('hex')}`;
+    const sid = mintUniqueSessionId('sess');
     await registerActiveSession({
       sid,
       userId,
@@ -539,7 +567,8 @@ export async function POST(req: NextRequest) {
         username: profile?.username || reg?.username,
         displayName: profile?.displayName || reg?.displayName,
         avatarColor: profile?.avatarColor || reg?.avatarColor,
-      })
+      }),
+      sid
     );
     return res;
   }
@@ -635,6 +664,7 @@ export async function POST(req: NextRequest) {
     }
     const res = withPrivateNoStore(NextResponse.json({ signedOut: true }));
     res.cookies.delete(SESSION_COOKIE_NAME);
+    res.cookies.delete(VISITOR_SESSION_COOKIE_NAME);
     return res;
   }
 

@@ -117,15 +117,11 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
 
 function pickStarterForRoom(roomCode: string, list: any[]): any | null {
   if (!list.length) return null;
-  const spec = FEATURED_PARTY_ROOMS.find((r) => r.code === roomCode);
-  if (spec) {
-    for (const pid of spec.preferredIds) {
-      const exact = list.find((v) => v.id === pid);
-      if (exact) return exact;
-    }
-  }
-  const themed = list.filter((v) => matchesRoomTheme(v, roomCode));
-  return themed[0] || list[0];
+  // `list` is already uniquely permuted for this user's unique sessionId, so `themed[0]` gives each session a distinct themed movie!
+  const themed = list.filter((v) => matchesRoomTheme(v, roomCode) && Number(v?.duration || 60) >= 30);
+  if (themed.length > 0) return themed[0];
+  const anyThemed = list.filter((v) => matchesRoomTheme(v, roomCode));
+  return anyThemed[0] || list[0];
 }
 
 export function WatchPartyHub({
@@ -259,9 +255,24 @@ export function WatchPartyHub({
       if (saved) pid = saved;
       else localStorage.setItem('vl_guest_client_id', pid);
 
+      const sessRaw = localStorage.getItem('vl_cached_session_v1');
+      const sid = (sessRaw ? JSON.parse(sessRaw)?.sessionId : null) || pid;
+      let h = 2166136261;
+      for (let i = 0; i < sid.length; i++) {
+        h ^= sid.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      setPartyCornerStep((h >>> 0) % 97);
+
       const sp = new URLSearchParams(window.location.search);
       const urlRoom = sp.get('room') || sp.get('cowatch');
-      if (urlRoom) setRoomCode(urlRoom.toUpperCase());
+      if (urlRoom) {
+        setRoomCode(urlRoom.toUpperCase());
+      } else {
+        // Default each logged-in user/session to their own unique personal screening room until they share or join a room code!
+        const roomTag = ((h >>> 0).toString(36).toUpperCase() + '000000').slice(0, 6);
+        setRoomCode(`PARTY-${roomTag}`);
+      }
     } catch {}
     setPeerId(pid);
   }, []);

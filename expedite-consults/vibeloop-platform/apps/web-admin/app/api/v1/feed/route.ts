@@ -32,6 +32,12 @@ import {
   mongoListFeedCommentsForVideos,
   mongoToggleLikeFeedComment,
 } from '@/lib/mongodb-live';
+import {
+  applyUniqueSessionHeadersAndCookie,
+  composePersonalizedSessionFeed,
+  permuteItemsForSession,
+  resolveRequestViewerSession,
+} from '@/lib/session-feed-permutation';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +50,8 @@ export async function GET(req: NextRequest) {
   const guestClientId = req.nextUrl.searchParams.get('clientId') || '';
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = verifySessionToken(token);
-  const viewerLikeKey = session?.sub || guestClientId || '';
+  const viewerSession = resolveRequestViewerSession(req, session);
+  const viewerLikeKey = session?.sub || guestClientId || viewerSession.sessionId;
 
   const db = await readDbAsync();
   if (session) {
@@ -321,20 +328,17 @@ export async function GET(req: NextRequest) {
       if (found) flagshipMotionCommercials.push(found);
     }
 
-    // 3. 100% YouTube-ToS-Compliant Hybrid Stream:
-    //    - Native MP4 movies get full in-movie Pre-Roll, 20m Mid-Roll, Inside-Corner & Pause Ads
-    //    - Official YouTube embeds play uninterrupted with External HD Product Showcase + Header Strip
-    //    - Standalone Full-Motion <video> Product Commercials are interleaved every 4 videos BETWEEN streams!
-    const interleavedStream: typeof allItems = [];
-    let commIdx = 0;
-    for (let i = 0; i < entertainmentQueue.length; i++) {
-      interleavedStream.push(entertainmentQueue[i]);
-      if ((i + 1) % 2 === 0 && commIdx < flagshipMotionCommercials.length) {
-        interleavedStream.push(flagshipMotionCommercials[commIdx++]);
-      }
-    }
-    const remainingFlagship = flagshipMotionCommercials.slice(commIdx);
-    allItems = [...interleavedStream, ...remainingFlagship, ...bazaarInterleaved];
+    // 3. Cryptographic 256-Bit Per-Session Video Permutation:
+    //    - Every logged-in user (and every unique session across 2,000,000+ concurrent logins) receives a
+    //      uniquely permuted sequence of entertainment/cinema/2026-sync videos & shoppable product commercials!
+    allItems = composePersonalizedSessionFeed(
+      entertainmentQueue,
+      flagshipMotionCommercials,
+      bazaarInterleaved,
+      viewerSession.viewerKey
+    );
+  } else if (mode === 'following' && !q.trim() && allItems.length > 2) {
+    allItems = permuteItemsForSession(allItems, viewerSession.viewerKey, 'vl-following-v1');
   }
 
   // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)
@@ -420,21 +424,29 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  const noStoreHeaders = { 'Cache-Control': 'no-store, max-age=0' };
-
   if (cursorParam !== null || limitParam !== null) {
     const cursor = Math.max(0, parseInt(cursorParam || '0', 10) || 0);
     const limit = Math.min(900, Math.max(1, parseInt(limitParam || '10', 10) || 10));
     const items = allItems.slice(cursor, cursor + limit);
     const nextCursor = cursor + limit < allItems.length ? cursor + limit : null;
-    return NextResponse.json(
-      { items, nextCursor, total: allItems.length },
-      { headers: noStoreHeaders }
+    return applyUniqueSessionHeadersAndCookie(
+      NextResponse.json({
+        items,
+        nextCursor,
+        total: allItems.length,
+        sessionId: viewerSession.sessionId,
+      }),
+      viewerSession
     );
   }
-  return NextResponse.json(
-    { items: allItems, nextCursor: null, total: allItems.length },
-    { headers: noStoreHeaders }
+  return applyUniqueSessionHeadersAndCookie(
+    NextResponse.json({
+      items: allItems,
+      nextCursor: null,
+      total: allItems.length,
+      sessionId: viewerSession.sessionId,
+    }),
+    viewerSession
   );
 }
 
