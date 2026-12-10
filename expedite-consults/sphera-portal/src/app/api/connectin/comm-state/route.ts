@@ -29,6 +29,28 @@ interface StoredCommState {
     lastActiveIso: string
     isCurrent?: boolean
   }>
+  savedGroups?: Array<{
+    id: string
+    name: string
+    avatar: string
+    members: Array<{
+      name: string
+      email?: string
+      phone?: string
+      prettyPhone?: string
+      avatar?: string
+    }>
+    defaultMode: "audio" | "video"
+    config: {
+      lobbyEnabled: boolean
+      muteOnEntry: boolean
+      autoNotetaker: boolean
+    }
+    createdAtIso: string
+    updatedAtIso: string
+    lastUsedAtIso?: string
+    createdBy?: string
+  }>
   updatedAtIso: string
 }
 
@@ -116,6 +138,7 @@ export async function GET(req: NextRequest) {
       userKey,
       state: state || null,
       linkedDevices: state?.linkedDevices || [],
+      savedGroups: state?.savedGroups || [],
       e2eePublicKey: pubkey || null,
     })
   } catch (err: any) {
@@ -151,6 +174,9 @@ export async function POST(req: NextRequest) {
       const nextState: StoredCommState = {
         privacy: nextPrivacy,
         linkedDevices: nextDevices,
+        savedGroups: Array.isArray(body?.savedGroups)
+          ? body.savedGroups
+          : existing.savedGroups || [],
         updatedAtIso: new Date().toISOString(),
       }
       await firebaseKvSetItem(COMM_STATE_MAP, userKey, nextState)
@@ -172,6 +198,66 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({ ok: true, state: nextState })
+    }
+
+    if (action === "upsert_group") {
+      const userKey = normalizeKey(body?.userKey)
+      const group = body?.group
+      if (!userKey || !group?.id || !group?.name) {
+        return NextResponse.json({ ok: false, error: "Missing userKey or group" }, { status: 400 })
+      }
+      const memberKeys: string[] = Array.isArray(group.members)
+        ? group.members
+            .map((m: any) => normalizeKey(m?.email))
+            .filter((k: string) => Boolean(k) && k.includes("@"))
+        : []
+      const targetUserKeys = Array.from(new Set([userKey, ...memberKeys])).slice(0, 25)
+      let ownerSavedGroups: NonNullable<StoredCommState["savedGroups"]> = []
+
+      await Promise.all(
+        targetUserKeys.map(async (targetKey) => {
+          const existing = (await firebaseKvGetItem<StoredCommState>(COMM_STATE_MAP, targetKey)) || {
+            updatedAtIso: new Date().toISOString(),
+          }
+          const prevGroups = Array.isArray(existing.savedGroups) ? existing.savedGroups : []
+          const normName = String(group.name || "").trim().toLowerCase()
+          const filtered = prevGroups.filter(
+            (g) => g.id !== group.id && String(g.name || "").trim().toLowerCase() !== normName
+          )
+          const nextGroups = [group, ...filtered].slice(0, 60)
+          if (targetKey === userKey) {
+            ownerSavedGroups = nextGroups
+          }
+          const nextState: StoredCommState = {
+            ...existing,
+            savedGroups: nextGroups,
+            updatedAtIso: new Date().toISOString(),
+          }
+          await firebaseKvSetItem(COMM_STATE_MAP, targetKey, nextState)
+        })
+      )
+
+      return NextResponse.json({ ok: true, savedGroups: ownerSavedGroups })
+    }
+
+    if (action === "delete_group") {
+      const userKey = normalizeKey(body?.userKey)
+      const groupId = String(body?.groupId || "").trim()
+      if (!userKey || !groupId) {
+        return NextResponse.json({ ok: false, error: "Missing userKey or groupId" }, { status: 400 })
+      }
+      const existing = (await firebaseKvGetItem<StoredCommState>(COMM_STATE_MAP, userKey)) || {
+        updatedAtIso: new Date().toISOString(),
+      }
+      const prevGroups = Array.isArray(existing.savedGroups) ? existing.savedGroups : []
+      const nextGroups = prevGroups.filter((g) => g.id !== groupId)
+      const nextState: StoredCommState = {
+        ...existing,
+        savedGroups: nextGroups,
+        updatedAtIso: new Date().toISOString(),
+      }
+      await firebaseKvSetItem(COMM_STATE_MAP, userKey, nextState)
+      return NextResponse.json({ ok: true, savedGroups: nextGroups })
     }
 
     if (action === "create_pair_token") {

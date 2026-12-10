@@ -27,6 +27,7 @@ import type {
   GroupCallInitialConfig,
   GroupCallInviteeOption,
 } from "./ConnectLnWhatsAppCallModal"
+import type { SavedConnectLnGroup } from "@/lib/connectln-saved-groups"
 
 export interface GroupCallMemberOption {
   id: string
@@ -43,10 +44,19 @@ interface ConnectLnGroupCallConfigModalProps {
   onClose: () => void
   callerName: string
   members: GroupCallMemberOption[]
-  onLaunchGroupCall: (payload: {
+  editingGroup?: SavedConnectLnGroup | null
+  onSaveGroupOnly?: (payload: {
+    groupId?: string
     mode: "audio" | "video"
     roomTitle: string
-    invitees: GroupCallInviteeOption[]
+    invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>
+    config: GroupCallInitialConfig
+  }) => void
+  onLaunchGroupCall: (payload: {
+    groupId?: string
+    mode: "audio" | "video"
+    roomTitle: string
+    invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>
     config: GroupCallInitialConfig
     callId: string
   }) => void
@@ -92,6 +102,8 @@ export function ConnectLnGroupCallConfigModal({
   onClose,
   callerName,
   members,
+  editingGroup,
+  onSaveGroupOnly,
   onLaunchGroupCall,
 }: ConnectLnGroupCallConfigModalProps) {
   const [draftCallId, setDraftCallId] = useState<string>(
@@ -133,6 +145,30 @@ export function ConnectLnGroupCallConfigModal({
     )
     setCopiedLink(false)
     setMemberSearch("")
+    if (editingGroup) {
+      setRoomTitle(editingGroup.name || "")
+      setMode(editingGroup.defaultMode === "audio" ? "audio" : "video")
+      setLobbyEnabled(Boolean(editingGroup.config?.lobbyEnabled))
+      setMuteOnEntry(Boolean(editingGroup.config?.muteOnEntry))
+      setAutoNotetaker(
+        typeof editingGroup.config?.autoNotetaker === "boolean"
+          ? editingGroup.config.autoNotetaker
+          : true
+      )
+      setSelectedInvitees(
+        (editingGroup.members || []).map((m) => ({
+          key: `${String(m.email || "").toLowerCase().trim()}::${String(m.name || "").toLowerCase().trim()}::${String(m.phone || "").trim()}`,
+          name: m.name,
+          phone: m.phone,
+          prettyPhone: m.prettyPhone,
+          email: m.email,
+          avatar: m.avatar,
+        }))
+      )
+    } else {
+      setRoomTitle("")
+      setSelectedInvitees([])
+    }
 
     let cancelled = false
     setTransportLoading(true)
@@ -185,7 +221,7 @@ export function ConnectLnGroupCallConfigModal({
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [open, editingGroup])
 
   // Persist user's group call config preferences cleanly
   useEffect(() => {
@@ -296,11 +332,13 @@ export function ConnectLnGroupCallConfigModal({
 
   const handleLaunch = () => {
     onLaunchGroupCall({
+      groupId: editingGroup?.id,
       mode,
       roomTitle: roomTitle.trim(),
-      invitees: selectedInvitees.map(({ name, phone, email, avatar }) => ({
+      invitees: selectedInvitees.map(({ name, phone, prettyPhone, email, avatar }) => ({
         name,
         phone,
+        prettyPhone,
         email,
         avatar,
       })),
@@ -311,6 +349,29 @@ export function ConnectLnGroupCallConfigModal({
         autoNotetaker,
       },
       callId: draftCallId,
+    })
+  }
+
+  const handleSaveOnly = () => {
+    if (!onSaveGroupOnly) return
+    if (!roomTitle.trim() && selectedInvitees.length === 0) return
+    onSaveGroupOnly({
+      groupId: editingGroup?.id,
+      mode,
+      roomTitle: roomTitle.trim(),
+      invitees: selectedInvitees.map(({ name, phone, prettyPhone, email, avatar }) => ({
+        name,
+        phone,
+        prettyPhone,
+        email,
+        avatar,
+      })),
+      config: {
+        roomTitle: roomTitle.trim() || undefined,
+        lobbyEnabled,
+        muteOnEntry,
+        autoNotetaker,
+      },
     })
   }
 
@@ -664,23 +725,36 @@ export function ConnectLnGroupCallConfigModal({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={handleLaunch}
-            style={{ color: "#FBF8F3" }}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#7C4225] hover:bg-[#5E3119] px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-md cursor-pointer transition-colors"
-          >
-            {mode === "video" ? (
-              <Video className="h-4 w-4" />
-            ) : (
-              <Phone className="h-4 w-4" />
+          <div className="flex items-center gap-2">
+            {onSaveGroupOnly && (
+              <button
+                type="button"
+                onClick={handleSaveOnly}
+                disabled={!roomTitle.trim() && selectedInvitees.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#7C4225]/35 bg-[#FBF8F3] hover:bg-[#E8D8C8] disabled:opacity-45 px-3.5 py-2.5 text-xs font-extrabold text-[#5E3119] cursor-pointer transition-colors"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>{editingGroup ? "Update Group" : "Save Group"}</span>
+              </button>
             )}
-            <span>
-              {selectedInvitees.length > 0
-                ? `Start Group ${mode === "video" ? "Video" : "Voice"} Call (${selectedInvitees.length})`
-                : `Start Open Group ${mode === "video" ? "Video" : "Voice"} Room`}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={handleLaunch}
+              style={{ color: "#FBF8F3" }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#7C4225] hover:bg-[#5E3119] px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-md cursor-pointer transition-colors"
+            >
+              {mode === "video" ? (
+                <Video className="h-4 w-4" />
+              ) : (
+                <Phone className="h-4 w-4" />
+              )}
+              <span>
+                {selectedInvitees.length > 0
+                  ? `Start Group ${mode === "video" ? "Video" : "Voice"} Call (${selectedInvitees.length})`
+                  : `Start Open Group ${mode === "video" ? "Video" : "Voice"} Room`}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

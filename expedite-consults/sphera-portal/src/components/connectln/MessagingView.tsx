@@ -29,6 +29,16 @@ import {
     MessagingWorkspaceMode,
 } from './WhatsAppMessagingModes';
 import {
+    SavedConnectLnGroup,
+    SAVED_GROUPS_CHANGED_EVENT,
+    SAVED_GROUP_THREAD_PREFIX,
+    buildSavedGroupThreadId,
+    extractSavedGroupIdFromThreadId,
+    fetchCloudSavedGroups,
+    loadLocalSavedGroups,
+    normalizeGroupUserKey,
+} from '@/lib/connectln-saved-groups';
+import {
     buildViewerCalendarKeys,
     expandRecurringOccurrences,
     normalizeCalendarParticipantKey,
@@ -122,6 +132,7 @@ type ConnectLnMailboxFolder =
     | 'sent'
     | 'drafts'
     | 'saved_messages'
+    | 'groups'
     | 'purchases'
     | 'social'
     | 'updates'
@@ -525,6 +536,117 @@ export function MessagingView({
         }
     });
     const [activeMailboxFolder, setActiveMailboxFolder] = useState<ConnectLnMailboxFolder>('inbox');
+    const savedGroupOwnerKey = normalizeGroupUserKey(currentUser?.email || currentUser?.name || 'default');
+    const [savedGroups, setSavedGroups] = useState<SavedConnectLnGroup[]>(() =>
+        loadLocalSavedGroups(savedGroupOwnerKey)
+    );
+    const [pendingGroupCallLaunch, setPendingGroupCallLaunch] = useState<{
+        group: SavedConnectLnGroup;
+        mode: 'audio' | 'video';
+        nonce: number;
+    } | null>(null);
+
+    const buildThreadForSavedGroup = (group: SavedConnectLnGroup, existingMessages?: B2BMessageItem[]): B2BConversationThread => {
+        const threadId = buildSavedGroupThreadId(group.id);
+        let persistedMessages: B2BMessageItem[] = existingMessages || [];
+        if (persistedMessages.length === 0 && typeof window !== 'undefined') {
+            try {
+                const raw = window.localStorage.getItem(`connectln_saved_group_msgs_v1__${group.id}`);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) persistedMessages = parsed;
+                }
+            } catch {}
+        }
+        const memberNames = group.members.map((m) => m.name).join(', ');
+        const lastMsg = persistedMessages[persistedMessages.length - 1];
+        return {
+            id: threadId,
+            channelType: 'Communities',
+            subType: 'Community Chat',
+            title: group.name,
+            subtitle:
+                group.members.length > 0
+                    ? `Group (${group.members.length}) · ${memberNames}`
+                    : 'Permanent ConnectLn Group',
+            avatar: group.avatar,
+            onlineStatus: 'online',
+            unreadCount: 0,
+            lastMessage:
+                lastMsg?.text ||
+                (group.members.length > 0
+                    ? `Members: ${memberNames}`
+                    : 'Permanent group ready for messaging, voice & video calls'),
+            lastMessageTime: lastMsg?.timestamp || 'Saved',
+            isVerified: true,
+            messages: persistedMessages,
+        };
+    };
+
+    useEffect(() => {
+        let cancelled = false;
+        const syncGroupsIntoThreads = (list: SavedConnectLnGroup[]) => {
+            setSavedGroups(list);
+            setThreads((prev) => {
+                const byId = new Map(prev.map((t) => [t.id, t]));
+                const validGroupThreadIds = new Set(list.map((g) => buildSavedGroupThreadId(g.id)));
+                const nonDeleted = prev.filter(
+                    (t) => !t.id.startsWith(SAVED_GROUP_THREAD_PREFIX) || validGroupThreadIds.has(t.id)
+                );
+                const updatedExisting = nonDeleted.map((t) => {
+                    const gId = extractSavedGroupIdFromThreadId(t.id);
+                    if (!gId) return t;
+                    const grp = list.find((g) => g.id === gId);
+                    if (!grp) return t;
+                    return buildThreadForSavedGroup(grp, t.messages);
+                });
+                const additions: B2BConversationThread[] = [];
+                for (const grp of list) {
+                    const tid = buildSavedGroupThreadId(grp.id);
+                    if (!byId.has(tid)) {
+                        additions.push(buildThreadForSavedGroup(grp));
+                    }
+                }
+                return [...additions, ...updatedExisting];
+            });
+        };
+
+        const initialLocal = loadLocalSavedGroups(savedGroupOwnerKey);
+        if (initialLocal.length > 0) syncGroupsIntoThreads(initialLocal);
+        void fetchCloudSavedGroups(savedGroupOwnerKey).then((list) => {
+            if (!cancelled) syncGroupsIntoThreads(list);
+        });
+        const onGroupsChanged = (evt: Event) => {
+            const detail = (evt as CustomEvent<any>)?.detail;
+            const list = Array.isArray(detail?.groups)
+                ? detail.groups
+                : loadLocalSavedGroups(savedGroupOwnerKey);
+            syncGroupsIntoThreads(list);
+        };
+        window.addEventListener(SAVED_GROUPS_CHANGED_EVENT, onGroupsChanged);
+        return () => {
+            cancelled = true;
+            window.removeEventListener(SAVED_GROUPS_CHANGED_EVENT, onGroupsChanged);
+        };
+    }, [savedGroupOwnerKey]);
+
+    const openSavedGroupChatThread = (group: SavedConnectLnGroup) => {
+        const tid = buildSavedGroupThreadId(group.id);
+        setThreads((prev) => {
+            if (prev.some((t) => t.id === tid)) return prev;
+            return [buildThreadForSavedGroup(group), ...prev];
+        });
+        setWorkspaceMode('chats');
+        setActiveCustomLabel(null);
+        setActiveMailboxFolder('groups');
+        setSelectedThreadId(tid);
+        setMobileShowChat(true);
+    };
+
+    const launchSavedGroupCallFromChat = (group: SavedConnectLnGroup, callMode: 'audio' | 'video') => {
+        setPendingGroupCallLaunch({ group, mode: callMode, nonce: Date.now() });
+        setWorkspaceMode('calls');
+    };
     const [showMailFoldersRail, setShowMailFoldersRail] = useState<boolean>(true);
     const [showSmartMoreFolders, setShowSmartMoreFolders] = useState<boolean>(false);
     const [inboxQuickViewFilter, setInboxQuickViewFilter] = useState<'all' | 'unread' | 'flagged'>('all');
@@ -2026,7 +2148,12 @@ export function MessagingView({
             lastMessageTime: lastSaved?.timestamp || 'Just now',
             messages: savedMsgs,
         };
-        return [...cleanList, savedThread];
+        const savedGroupThreads = loadLocalSavedGroups(savedGroupOwnerKey).map((grp) => {
+            const existing = cleanList.find((t) => t.id === buildSavedGroupThreadId(grp.id));
+            return buildThreadForSavedGroup(grp, existing?.messages);
+        });
+        const withoutOldGroups = cleanList.filter((t) => !t.id.startsWith(SAVED_GROUP_THREAD_PREFIX));
+        return [...withoutOldGroups, savedThread, ...savedGroupThreads];
     };
 
     const handleSelectEnclave = (enclaveId: string, buttonEl?: HTMLElement | null) => {
@@ -2210,6 +2337,8 @@ export function MessagingView({
     };
 
     const matchesMailboxFolder = (t: B2BConversationThread, folder: ConnectLnMailboxFolder): boolean => {
+        if (folder === 'groups') return t.id.startsWith(SAVED_GROUP_THREAD_PREFIX);
+        if (t.id.startsWith(SAVED_GROUP_THREAD_PREFIX)) return folder === 'all_mail';
         if (folder === 'saved_messages') return t.id === 'thread_saved_messages_self';
         if (t.id === 'thread_saved_messages_self') return folder === 'all_mail';
         if (folder === 'snoozed') return snoozedIds.includes(t.id);
@@ -3990,6 +4119,65 @@ export function MessagingView({
             return;
         }
 
+        // If this thread is a Permanent Saved Group, persist its chat history & fan-out deliver to EVERY group member
+        const savedGroupIdForThread = extractSavedGroupIdFromThreadId(targetThreadId);
+        const targetSavedGroup = savedGroupIdForThread
+            ? savedGroups.find((g) => g.id === savedGroupIdForThread)
+            : undefined;
+        if (targetSavedGroup) {
+            try {
+                const key = `connectln_saved_group_msgs_v1__${targetSavedGroup.id}`;
+                const existingRaw = window.localStorage.getItem(key);
+                const existingArr: B2BMessageItem[] = existingRaw ? JSON.parse(existingRaw) : [];
+                window.localStorage.setItem(key, JSON.stringify([...existingArr, optimisticMsg].slice(-120)));
+            } catch {}
+            const groupTaggedText = `[Group: ${targetSavedGroup.name}] ${finalText}`;
+            await Promise.allSettled(
+                targetSavedGroup.members.map((member) => {
+                    recordLocalBilateralDirectMessage({
+                        senderName,
+                        senderEmail,
+                        senderAvatar,
+                        senderRole,
+                        recipientName: member.name,
+                        recipientEmail: member.email,
+                        recipientAvatar: member.avatar,
+                        recipientSubtitle: `Group · ${targetSavedGroup.name}`,
+                        text: groupTaggedText,
+                    });
+                    return fetch('/api/connectin/messages', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'send_message',
+                            enclave: selectedEnclave === 'all' ? activeEnclave : selectedEnclave,
+                            threadId: `dm_grp_${targetSavedGroup.id}_${(member.email || member.name).replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}`,
+                            text: groupTaggedText,
+                            attachment: sentAttachment || undefined,
+                            senderName,
+                            senderEmail,
+                            senderAvatar,
+                            senderRole,
+                            recipientName: member.name,
+                            recipientEmail: member.email || undefined,
+                            recipientSubtitle: `Group · ${targetSavedGroup.name}`,
+                            recipientAvatar: member.avatar,
+                            channelType: 'People',
+                        }),
+                    });
+                })
+            );
+            setIsSending(false);
+            setTypingEntity(null);
+            triggerToast(
+                `✓ Message sent to all ${targetSavedGroup.members.length} member${targetSavedGroup.members.length === 1 ? '' : 's'} in ${targetSavedGroup.name}.`
+            );
+            setTimeout(() => {
+                chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, 50);
+            return;
+        }
+
         try {
             const res = await fetch('/api/connectin/messages', {
                 method: 'POST',
@@ -4406,6 +4594,7 @@ export function MessagingView({
             reactions[kind] = Array.from(set);
             return { ...m, reactions };
         });
+
         try {
             const res = await fetch('/api/connectin/messages', {
                 method: 'POST',
@@ -4459,6 +4648,7 @@ export function MessagingView({
             partnerName: activeThread?.title,
         });
         updateMessage(msg.id, (m) => ({ ...m, comments: [...(m.comments || []), local].slice(-10) }));
+
         try {
             const res = await fetch('/api/connectin/messages', {
                 method: 'POST',
@@ -5244,6 +5434,9 @@ export function MessagingView({
                             setWorkspaceMode('chats');
                             setMobileShowChat(true);
                         }}
+                        onMessageSavedGroup={openSavedGroupChatThread}
+                        pendingGroupCallLaunch={pendingGroupCallLaunch}
+                        onConsumePendingGroupCallLaunch={() => setPendingGroupCallLaunch(null)}
                         onStartLiveCall={(callType, targetName) => {
                             startOutgoingCallerRingbackTone();
                             if (targetName) {
@@ -5380,6 +5573,18 @@ export function MessagingView({
                                     icon: (
                                         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                                        </svg>
+                                    ),
+                                },
+                                {
+                                    id: 'groups' as ConnectLnMailboxFolder,
+                                    label: 'Groups',
+                                    icon: (
+                                        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                            <circle cx="9" cy="7" r="4" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M16 3.13a4 4 0 0 1 0 7.75" />
                                         </svg>
                                     ),
                                 },
@@ -6389,6 +6594,12 @@ export function MessagingView({
                                     <button
                                         type="button"
                                         onClick={() => {
+                                            const gId = extractSavedGroupIdFromThreadId(activeThread.id);
+                                            const grp = gId ? savedGroups.find((g) => g.id === gId) : undefined;
+                                            if (grp) {
+                                                launchSavedGroupCallFromChat(grp, 'audio');
+                                                return;
+                                            }
                                             startOutgoingCallerRingbackTone();
                                             setActiveCallMode('audio');
                                         }}
@@ -6401,6 +6612,12 @@ export function MessagingView({
                                     <button
                                         type="button"
                                         onClick={() => {
+                                            const gId = extractSavedGroupIdFromThreadId(activeThread.id);
+                                            const grp = gId ? savedGroups.find((g) => g.id === gId) : undefined;
+                                            if (grp) {
+                                                launchSavedGroupCallFromChat(grp, 'video');
+                                                return;
+                                            }
                                             startOutgoingCallerRingbackTone();
                                             setActiveCallMode('video');
                                         }}

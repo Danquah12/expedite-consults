@@ -17,6 +17,15 @@ import {
 } from './ConnectLnWhatsAppCallModal';
 import { ConnectLnGroupCallConfigModal } from './ConnectLnGroupCallConfigModal';
 import {
+    SavedConnectLnGroup,
+    SAVED_GROUPS_CHANGED_EVENT,
+    fetchCloudSavedGroups,
+    loadLocalSavedGroups,
+    upsertSavedGroupPermanently,
+    deleteSavedGroupPermanently,
+    normalizeGroupUserKey,
+} from '@/lib/connectln-saved-groups';
+import {
     CONNECTLN_RINGTONE_PRESETS,
     ConnectLnRingtoneId,
     getSelectedConnectLnRingtoneId,
@@ -1273,6 +1282,9 @@ export function WhatsAppModeWorkspace({
     onSelectMode,
     onUnarchiveThread,
     onSelectChatThread,
+    onMessageSavedGroup,
+    pendingGroupCallLaunch,
+    onConsumePendingGroupCallLaunch,
     onStartLiveCall,
     onOpenScheduleModal,
     invitees,
@@ -1287,6 +1299,9 @@ export function WhatsAppModeWorkspace({
     onSelectMode?: (m: MessagingWorkspaceMode) => void;
     onUnarchiveThread: (id: string) => void;
     onSelectChatThread: (threadId: string) => void;
+    onMessageSavedGroup?: (group: SavedConnectLnGroup) => void;
+    pendingGroupCallLaunch?: { group: SavedConnectLnGroup; mode: 'audio' | 'video'; nonce: number } | null;
+    onConsumePendingGroupCallLaunch?: () => void;
     onStartLiveCall: (mode: 'audio' | 'video', targetName?: string) => void;
     onOpenScheduleModal: () => void;
     invitees?: MeetingInvitee[];
@@ -2354,7 +2369,13 @@ export function WhatsAppModeWorkspace({
             headline?: string;
         }>
     >([]);
-    const [callsSidebarTab, setCallsSidebarTab] = useState<'calls' | 'voicemail'>('calls');
+    const [callsSidebarTab, setCallsSidebarTab] = useState<'calls' | 'groups' | 'voicemail'>('calls');
+    const savedGroupOwnerKey = normalizeGroupUserKey(userEmail || userName || 'default');
+    const [savedGroups, setSavedGroups] = useState<SavedConnectLnGroup[]>(() =>
+        loadLocalSavedGroups(savedGroupOwnerKey)
+    );
+    const [selectedSavedGroupId, setSelectedSavedGroupId] = useState<string | null>(null);
+    const [editingSavedGroup, setEditingSavedGroup] = useState<SavedConnectLnGroup | null>(null);
     const [unreadVoicemailsCount, setUnreadVoicemailsCount] = useState(0);
     const callSearchInputRef = React.useRef<HTMLInputElement | null>(null);
     const [generatedCallLink, setGeneratedCallLink] = useState<string | null>(null);
@@ -2376,6 +2397,28 @@ export function WhatsAppModeWorkspace({
         groupConfig?: GroupCallInitialConfig;
     } | null>(null);
     const [showGroupCallConfigModal, setShowGroupCallConfigModal] = useState(false);
+
+    // Load & cloud-sync permanent saved groups for this user
+    useEffect(() => {
+        let cancelled = false;
+        setSavedGroups(loadLocalSavedGroups(savedGroupOwnerKey));
+        void fetchCloudSavedGroups(savedGroupOwnerKey).then((list) => {
+            if (!cancelled) setSavedGroups(list);
+        });
+        const onGroupsChanged = (evt: Event) => {
+            const detail = (evt as CustomEvent<any>)?.detail;
+            if (Array.isArray(detail?.groups)) {
+                setSavedGroups(detail.groups);
+            } else {
+                setSavedGroups(loadLocalSavedGroups(savedGroupOwnerKey));
+            }
+        };
+        window.addEventListener(SAVED_GROUPS_CHANGED_EVENT, onGroupsChanged);
+        return () => {
+            cancelled = true;
+            window.removeEventListener(SAVED_GROUPS_CHANGED_EVENT, onGroupsChanged);
+        };
+    }, [savedGroupOwnerKey]);
     const [selectedRingtoneId, setSelectedRingtoneId] = useState<ConnectLnRingtoneId>(() =>
         getSelectedConnectLnRingtoneId()
     );
@@ -2567,10 +2610,135 @@ export function WhatsAppModeWorkspace({
         startOutgoingCallerRingbackTone();
     };
 
-    const launchConfiguredGroupCall = (payload: {
+    const persistFormedGroup = async (payload: {
+        groupId?: string;
         mode: 'audio' | 'video';
         roomTitle: string;
-        invitees: GroupCallInviteeOption[];
+        invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>;
+        config: GroupCallInitialConfig;
+    }): Promise<SavedConnectLnGroup | null> => {
+        const count = payload.invitees.length;
+        const displayLabel =
+            payload.roomTitle.trim() ||
+            (count > 1
+                ? `${payload.invitees[0].name} + ${count - 1} others`
+                : count === 1
+                ? payload.invitees[0].name
+                : '');
+        if (!displayLabel) return null;
+        const avatar =
+            payload.invitees[0]?.avatar ||
+            `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayLabel)}&backgroundColor=7c4225`;
+        const nowIso = new Date().toISOString();
+        const existing = savedGroups.find(
+            (g) =>
+                (payload.groupId && g.id === payload.groupId) ||
+                g.name.trim().toLowerCase() === displayLabel.toLowerCase()
+        );
+        const record: SavedConnectLnGroup = {
+            id: existing?.id || payload.groupId || `grp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            name: displayLabel,
+            avatar: existing?.avatar || avatar,
+            members: payload.invitees,
+            defaultMode: payload.mode,
+            config: {
+                roomTitle: displayLabel,
+                lobbyEnabled: Boolean(payload.config?.lobbyEnabled),
+                muteOnEntry: Boolean(payload.config?.muteOnEntry),
+                autoNotetaker:
+                    typeof payload.config?.autoNotetaker === 'boolean'
+                        ? payload.config.autoNotetaker
+                        : true,
+            },
+            createdAtIso: existing?.createdAtIso || nowIso,
+            updatedAtIso: nowIso,
+            lastUsedAtIso: nowIso,
+            createdBy: userName,
+        };
+        const updated = await upsertSavedGroupPermanently(savedGroupOwnerKey, record);
+        setSavedGroups(updated);
+        return record;
+    };
+
+    const launchCallForSavedGroup = (group: SavedConnectLnGroup, callMode: 'audio' | 'video') => {
+        if (!ensureVerifiedCallerBeforeCalling()) return;
+        const nowIso = new Date().toISOString();
+        void upsertSavedGroupPermanently(savedGroupOwnerKey, {
+            ...group,
+            defaultMode: callMode,
+            lastUsedAtIso: nowIso,
+            updatedAtIso: nowIso,
+        }).then((list) => setSavedGroups(list));
+
+        const callId = `wa_grp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        const count = group.members.length;
+        setCallLogs((prev) => [
+            {
+                id: `call_grp_${Date.now()}`,
+                name: group.name,
+                avatar: group.avatar,
+                direction: 'outgoing',
+                timeLabel: 'Just now',
+                callType: callMode === 'video' ? 'video' : 'voice',
+                subtitle: count > 0 ? `Group Call (${count} invited)` : 'Open Group Room',
+            },
+            ...prev.filter((c) => c.name !== group.name),
+        ]);
+        setActiveWhatsAppCall({
+            callId,
+            label: group.name,
+            phone: group.members[0]?.phone,
+            email: group.members[0]?.email,
+            avatar: group.avatar,
+            mode: callMode,
+            groupInvitees: group.members,
+            groupConfig: {
+                roomTitle: group.name,
+                lobbyEnabled: Boolean(group.config?.lobbyEnabled),
+                muteOnEntry: Boolean(group.config?.muteOnEntry),
+                autoNotetaker:
+                    typeof group.config?.autoNotetaker === 'boolean'
+                        ? group.config.autoNotetaker
+                        : true,
+            },
+        });
+        startOutgoingCallerRingbackTone();
+    };
+
+    // Consume group call handoff triggered from Mail & Chat -> Groups
+    const lastPendingGroupNonceRef = React.useRef<number>(0);
+    useEffect(() => {
+        if (mode !== 'calls' || !pendingGroupCallLaunch) return;
+        if (pendingGroupCallLaunch.nonce === lastPendingGroupNonceRef.current) return;
+        lastPendingGroupNonceRef.current = pendingGroupCallLaunch.nonce;
+        setCallsSidebarTab('groups');
+        setSelectedSavedGroupId(pendingGroupCallLaunch.group.id);
+        launchCallForSavedGroup(pendingGroupCallLaunch.group, pendingGroupCallLaunch.mode);
+        onConsumePendingGroupCallLaunch?.();
+    }, [mode, pendingGroupCallLaunch]);
+
+    const saveGroupFromModalOnly = async (payload: {
+        groupId?: string;
+        mode: 'audio' | 'video';
+        roomTitle: string;
+        invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>;
+        config: GroupCallInitialConfig;
+    }) => {
+        const saved = await persistFormedGroup(payload);
+        setShowGroupCallConfigModal(false);
+        setEditingSavedGroup(null);
+        if (saved) {
+            setCallsSidebarTab('groups');
+            setSelectedSavedGroupId(saved.id);
+            triggerToast(`✓ "${saved.name}" saved permanently to your Groups folder.`);
+        }
+    };
+
+    const launchConfiguredGroupCall = (payload: {
+        groupId?: string;
+        mode: 'audio' | 'video';
+        roomTitle: string;
+        invitees: Array<GroupCallInviteeOption & { prettyPhone?: string }>;
         config: GroupCallInitialConfig;
         callId: string;
     }) => {
@@ -2587,6 +2755,12 @@ export function WhatsAppModeWorkspace({
             payload.invitees[0]?.avatar ||
             `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayLabel)}&backgroundColor=7c4225`;
 
+        if (count > 0 || payload.roomTitle.trim()) {
+            void persistFormedGroup(payload).then((saved) => {
+                if (saved) setSelectedSavedGroupId(saved.id);
+            });
+        }
+
         setCallLogs((prev) => [
             {
                 id: `call_grp_${Date.now()}`,
@@ -2601,6 +2775,7 @@ export function WhatsAppModeWorkspace({
         ]);
 
         setShowGroupCallConfigModal(false);
+        setEditingSavedGroup(null);
         setActiveWhatsAppCall({
             callId: payload.callId,
             label: displayLabel,
@@ -5639,7 +5814,7 @@ export function WhatsAppModeWorkspace({
                                 <button
                                     type="button"
                                     onClick={() => setCallsSidebarTab('calls')}
-                                    className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                                    className={`px-2 py-0.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
                                         callsSidebarTab === 'calls'
                                             ? 'bg-[#7C4225] text-[#FBF8F3]'
                                             : 'text-[#57534E] hover:text-[#1C1917]'
@@ -5649,8 +5824,28 @@ export function WhatsAppModeWorkspace({
                                 </button>
                                 <button
                                     type="button"
+                                    onClick={() => setCallsSidebarTab('groups')}
+                                    className={`px-2 py-0.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors flex items-center gap-1 ${
+                                        callsSidebarTab === 'groups'
+                                            ? 'bg-[#7C4225] text-[#FBF8F3]'
+                                            : 'text-[#57534E] hover:text-[#1C1917]'
+                                    }`}
+                                >
+                                    <span>Groups</span>
+                                    {savedGroups.length > 0 && (
+                                        <span className={`px-1.5 rounded-full text-[9px] font-extrabold ${
+                                            callsSidebarTab === 'groups'
+                                                ? 'bg-[#FBF8F3]/20 text-[#FBF8F3]'
+                                                : 'bg-[#7C4225]/15 text-[#5E3119]'
+                                        }`}>
+                                            {savedGroups.length}
+                                        </span>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={() => setCallsSidebarTab('voicemail')}
-                                    className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors flex items-center gap-1 ${
+                                    className={`px-2 py-0.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors flex items-center gap-1 ${
                                         callsSidebarTab === 'voicemail'
                                             ? 'bg-[#7C4225] text-[#FBF8F3]'
                                             : 'text-[#57534E] hover:text-[#1C1917]'
@@ -5668,8 +5863,11 @@ export function WhatsAppModeWorkspace({
                         <div className="flex items-center gap-1.5 shrink-0">
                             <button
                                 type="button"
-                                onClick={() => setShowGroupCallConfigModal(true)}
-                                title="Group Call & Config"
+                                onClick={() => {
+                                    setEditingSavedGroup(null);
+                                    setShowGroupCallConfigModal(true);
+                                }}
+                                title="New Group Call & Save to Groups"
                                 className="h-9 rounded-xl bg-emerald-800 hover:bg-emerald-900 px-2.5 flex items-center gap-1 text-[11px] font-bold shadow-sm cursor-pointer transition-colors"
                                 style={{ color: '#FBF8F3' }}
                             >
@@ -5701,6 +5899,145 @@ export function WhatsAppModeWorkspace({
                                 onCallBack={(target) => launchWhatsAppDirectCall(target, 'audio')}
                                 onUnreadCountChange={setUnreadVoicemailsCount}
                             />
+                        </div>
+                    ) : callsSidebarTab === 'groups' ? (
+                        <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-2">
+                            <div className="flex items-center justify-between px-1">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#57534E]">
+                                    Saved Groups ({savedGroups.length})
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setEditingSavedGroup(null);
+                                        setShowGroupCallConfigModal(true);
+                                    }}
+                                    className="text-[11px] font-bold text-[#7C4225] hover:underline cursor-pointer"
+                                >
+                                    + New Group
+                                </button>
+                            </div>
+                            {savedGroups.length === 0 ? (
+                                <div className="rounded-xl border border-[#E0D6C5] bg-white/80 p-4 text-center space-y-2">
+                                    <p className="text-xs font-semibold text-[#1C1917]">No saved groups yet</p>
+                                    <p className="text-[11px] text-[#78716C]">
+                                        Any group you form via 👥 Group is permanently saved here so you can message, voice call, or video call the whole group in one click.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setEditingSavedGroup(null);
+                                            setShowGroupCallConfigModal(true);
+                                        }}
+                                        style={{ color: '#FBF8F3' }}
+                                        className="rounded-xl bg-[#7C4225] hover:bg-[#5E3119] px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                                    >
+                                        Create Group
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="space-y-1.5">
+                                    {savedGroups.map((grp) => {
+                                        const isSelected = selectedSavedGroupId === grp.id;
+                                        return (
+                                            <div
+                                                key={grp.id}
+                                                onClick={() =>
+                                                    setSelectedSavedGroupId((prev) => (prev === grp.id ? null : grp.id))
+                                                }
+                                                className={`rounded-xl border p-2.5 cursor-pointer transition-colors ${
+                                                    isSelected
+                                                        ? 'border-[#7C4225] bg-[#EFE8DA]/90 shadow-2xs'
+                                                        : 'border-[#E0D6C5] bg-white/80 hover:bg-[#EFE8DA]/55'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-2.5">
+                                                    <img
+                                                        src={grp.avatar}
+                                                        alt={grp.name}
+                                                        className="w-10 h-10 rounded-xl object-cover shrink-0 border border-[#D0C4AE]"
+                                                    />
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-sm font-bold text-[#1C1917] truncate">
+                                                            {grp.name}
+                                                        </p>
+                                                        <p className="text-[11px] text-[#78716C] truncate">
+                                                            {grp.members.length} {grp.members.length === 1 ? 'member' : 'members'}
+                                                            {grp.members.length > 0
+                                                                ? ` · ${grp.members.slice(0, 3).map((m) => m.name.split(' ')[0]).join(', ')}${grp.members.length > 3 ? ` +${grp.members.length - 3}` : ''}`
+                                                                : ''}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                {isSelected && (
+                                                    <div
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        className="mt-2.5 pt-2.5 border-t border-[#D0C4AE]/70 space-y-2"
+                                                    >
+                                                        <div className="grid grid-cols-3 gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => onMessageSavedGroup?.(grp)}
+                                                                className="rounded-lg bg-white hover:bg-[#FBF8F3] border border-[#D0C4AE] px-2 py-1.5 text-[11px] font-bold text-[#1C1917] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                                                title={`Message all members of ${grp.name}`}
+                                                            >
+                                                                <span>💬</span>
+                                                                <span>Message</span>
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => launchCallForSavedGroup(grp, 'audio')}
+                                                                style={{ color: '#FBF8F3' }}
+                                                                className="rounded-lg bg-[#7C4225] hover:bg-[#5E3119] px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                                                title={`Voice call ${grp.name}`}
+                                                            >
+                                                                <span>📞</span>
+                                                                <span>Voice</span>
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => launchCallForSavedGroup(grp, 'video')}
+                                                                style={{ color: '#FBF8F3' }}
+                                                                className="rounded-lg bg-emerald-800 hover:bg-emerald-900 px-2 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                                                title={`Video call ${grp.name}`}
+                                                            >
+                                                                <span>🎥</span>
+                                                                <span>Video</span>
+                                                            </button>
+                                                        </div>
+                                                        <div className="flex items-center justify-between text-[10.5px] font-semibold text-[#57534E] px-0.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setEditingSavedGroup(grp);
+                                                                    setShowGroupCallConfigModal(true);
+                                                                }}
+                                                                className="hover:text-[#7C4225] hover:underline cursor-pointer"
+                                                            >
+                                                                ✏️ Edit members
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    void deleteSavedGroupPermanently(savedGroupOwnerKey, grp.id).then((list) => {
+                                                                        setSavedGroups(list);
+                                                                        if (selectedSavedGroupId === grp.id) setSelectedSavedGroupId(null);
+                                                                        triggerToast(`Removed group "${grp.name}".`);
+                                                                    });
+                                                                }}
+                                                                className="text-[#8C3B32] hover:underline cursor-pointer"
+                                                            >
+                                                                Delete
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
                     ) : (
                     <>
@@ -5893,10 +6230,21 @@ export function WhatsAppModeWorkspace({
                                 Recent
                             </p>
                             <div className="space-y-0.5">
-                                {filteredCalls.map((call) => (
+                                {filteredCalls.map((call) => {
+                                    const matchedSavedGroup = savedGroups.find(
+                                        (g) => g.name.trim().toLowerCase() === call.name.trim().toLowerCase()
+                                    );
+                                    return (
                                     <div
                                         key={call.id}
-                                        onClick={() => launchCellPhoneCall(call.name, call.avatar)}
+                                        onClick={() => {
+                                            if (matchedSavedGroup) {
+                                                setCallsSidebarTab('groups');
+                                                setSelectedSavedGroupId(matchedSavedGroup.id);
+                                            } else {
+                                                launchCellPhoneCall(call.name, call.avatar);
+                                            }
+                                        }}
                                         className="rounded-xl hover:bg-[#EFE8DA]/70 cursor-pointer group transition-colors p-2 space-y-1.5"
                                     >
                                         <div className="flex items-center justify-between gap-2">
@@ -5938,9 +6286,13 @@ export function WhatsAppModeWorkspace({
                                                     type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        void launchSmartVoiceCall(call.name, call.avatar);
+                                                        if (matchedSavedGroup) {
+                                                            launchCallForSavedGroup(matchedSavedGroup, 'audio');
+                                                        } else {
+                                                            void launchSmartVoiceCall(call.name, call.avatar);
+                                                        }
                                                     }}
-                                                    title="Direct ConnectLn Voice Call (auto-bridges SIM if offline)"
+                                                    title={matchedSavedGroup ? `Voice Call ${matchedSavedGroup.name} (${matchedSavedGroup.members.length})` : 'Direct ConnectLn Voice Call (auto-bridges SIM if offline)'}
                                                     className="w-7 h-7 rounded-lg bg-[#EFE8DA] hover:bg-[#7C4225] text-[#5E3119] hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
                                                 >
                                                     📞
@@ -5949,9 +6301,13 @@ export function WhatsAppModeWorkspace({
                                                     type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        launchWhatsAppDirectCall(call.name, 'video', call.avatar);
+                                                        if (matchedSavedGroup) {
+                                                            launchCallForSavedGroup(matchedSavedGroup, 'video');
+                                                        } else {
+                                                            launchWhatsAppDirectCall(call.name, 'video', call.avatar);
+                                                        }
                                                     }}
-                                                    title="Start WhatsApp-Style Video Call"
+                                                    title={matchedSavedGroup ? `Video Call ${matchedSavedGroup.name} (${matchedSavedGroup.members.length})` : 'Start WhatsApp-Style Video Call'}
                                                     className="w-7 h-7 rounded-lg bg-[#EFE8DA] hover:bg-[#7C4225] text-[#5E3119] hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
                                                 >
                                                     🎥
@@ -6124,7 +6480,8 @@ export function WhatsAppModeWorkspace({
                                             <span className="font-extrabold text-emerald-700">✓✓ Seen</span>
                                         </div>
                                     </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </div>
 
@@ -6484,9 +6841,14 @@ export function WhatsAppModeWorkspace({
                     {/* Pre-Call Group Call & Config Modal */}
                     <ConnectLnGroupCallConfigModal
                         open={showGroupCallConfigModal}
-                        onClose={() => setShowGroupCallConfigModal(false)}
+                        onClose={() => {
+                            setShowGroupCallConfigModal(false);
+                            setEditingSavedGroup(null);
+                        }}
                         callerName={userName}
                         members={callDirectoryMembers}
+                        editingGroup={editingSavedGroup}
+                        onSaveGroupOnly={saveGroupFromModalOnly}
                         onLaunchGroupCall={launchConfiguredGroupCall}
                     />
 
