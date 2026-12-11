@@ -2624,6 +2624,15 @@ export function VibeLoopTubeHub({
                               e.currentTarget.muted = true;
                               e.currentTarget.play().catch(() => {});
                             }}
+                            onCanPlay={(e) => {
+                              e.currentTarget.muted = true;
+                              e.currentTarget.play().catch(() => {});
+                            }}
+                            onPause={(e) => {
+                              if (!document.hidden && !e.currentTarget.ended) {
+                                e.currentTarget.play().catch(() => {});
+                              }
+                            }}
                             onError={() => setTubeCornerStep((s) => s + 1)}
                             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: '#050814' }}
                           />

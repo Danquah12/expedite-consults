@@ -34,38 +34,73 @@ interface VibeLoopSideAdRailProps {
   onSelectAd: (adItem: SideAdRailCommercial) => void;
 }
 
+/**
+ * Persistent Live-Motion Video Slot:
+ * Reuses the exact same <video> DOM node across product rotations (zero Chromium decoder churn)
+ * while running a continuous auto-resume watchdog so ALL 3 side-rail product videos stay in motion 100% of the time.
+ */
 function SideRailAdVideo({
   videoUrl,
   poster,
-  isPlaying,
-  onSpotEnded,
   onPlaybackFailed,
 }: {
   videoUrl: string;
   poster?: string;
-  isPlaying: boolean;
-  onSpotEnded?: () => void;
   onPlaybackFailed?: () => void;
 }) {
   const vidRef = React.useRef<HTMLVideoElement | null>(null);
 
   const ensurePlaying = React.useCallback(() => {
     const el = vidRef.current;
-    if (!el || !isPlaying) return;
+    if (!el) return;
     el.muted = true;
     el.defaultMuted = true;
-    if (el.paused) {
+    el.loop = true;
+    if (el.paused && !document.hidden) {
       el.play().catch(() => {});
     }
-  }, [isPlaying]);
+  }, []);
 
+  // Swap source smoothly on the persistent <video> element and immediately start playback
   React.useEffect(() => {
-    if (!isPlaying) return;
+    const el = vidRef.current;
+    if (!el || !videoUrl) return;
+    el.muted = true;
+    el.defaultMuted = true;
+    el.loop = true;
     ensurePlaying();
-    const kickTimer = window.setTimeout(ensurePlaying, 240);
+    const kick1 = window.setTimeout(ensurePlaying, 160);
+    const kick2 = window.setTimeout(ensurePlaying, 700);
+    // Watchdog: keep all 3 cards actively playing even if browser background-power-saver tries to pause an off-center video
+    const watchdog = window.setInterval(() => {
+      const v = vidRef.current;
+      if (!v || document.hidden) return;
+      v.muted = true;
+      if (v.paused && v.readyState >= 2) {
+        v.play().catch(() => {});
+      } else if (v.ended) {
+        try {
+          v.currentTime = 0;
+          v.play().catch(() => {});
+        } catch {}
+      }
+    }, 1500);
+    const onVis = () => {
+      if (!document.hidden) ensurePlaying();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
     return () => {
-      window.clearTimeout(kickTimer);
-      // Explicitly release Chromium hardware video decoder & GPU buffer on unmount / source swap to prevent tab OOM!
+      window.clearTimeout(kick1);
+      window.clearTimeout(kick2);
+      window.clearInterval(watchdog);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [videoUrl, ensurePlaying]);
+
+  // Explicit buffer release ONLY when the entire side rail unmounts
+  React.useEffect(() => {
+    return () => {
       const el = vidRef.current;
       if (el) {
         try {
@@ -75,23 +110,7 @@ function SideRailAdVideo({
         } catch {}
       }
     };
-  }, [videoUrl, isPlaying, ensurePlaying]);
-
-  if (!isPlaying) {
-    return poster ? (
-      <img
-        src={poster}
-        alt=""
-        loading="lazy"
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'contain',
-          display: 'block',
-        }}
-      />
-    ) : null;
-  }
+  }, []);
 
   return (
     <video
@@ -99,22 +118,28 @@ function SideRailAdVideo({
       src={videoUrl}
       poster={poster}
       autoPlay
+      loop
       muted
       playsInline
-      preload="metadata"
+      preload="auto"
+      onLoadedMetadata={ensurePlaying}
       onLoadedData={ensurePlaying}
       onCanPlay={ensurePlaying}
+      onCanPlayThrough={ensurePlaying}
+      onSuspend={ensurePlaying}
+      onStalled={ensurePlaying}
+      onPause={() => {
+        if (!document.hidden) {
+          window.setTimeout(ensurePlaying, 80);
+        }
+      }}
       onEnded={() => {
-        if (onSpotEnded) {
-          onSpotEnded();
-        } else {
-          const el = vidRef.current;
-          if (el) {
-            try {
-              el.currentTime = 0;
-              el.play().catch(() => {});
-            } catch {}
-          }
+        const el = vidRef.current;
+        if (el) {
+          try {
+            el.currentTime = 0;
+            el.play().catch(() => {});
+          } catch {}
         }
       }}
       onError={() => {
@@ -132,7 +157,6 @@ function SideRailAdVideo({
 
 export function VibeLoopSideAdRail({
   ads,
-  isPlaying = true,
   minHeight,
   maxHeight,
   width = 320,
@@ -141,34 +165,19 @@ export function VibeLoopSideAdRail({
   onNextBatch,
   onSelectAd,
 }: VibeLoopSideAdRailProps) {
-  const [activeSpotIdx, setActiveSpotIdx] = React.useState(0);
   const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
-
   const adsKey = ads.map((a) => a.id).join('|');
-  React.useEffect(() => {
-    setActiveSpotIdx(0);
-  }, [adsKey]);
 
-  const advanceSpotlight = React.useCallback(() => {
+  // Rotate all 3 playing product commercials to the next 3 platform deals every 22 seconds
+  React.useEffect(() => {
     if (!ads || ads.length === 0) return;
-    setActiveSpotIdx((prev) => {
-      if (prev + 1 < ads.length) {
-        return prev + 1;
-      }
-      // After all 3 visible product commercials finish playing, rotate to the next 3 platform products!
-      window.setTimeout(() => {
+    const t = window.setInterval(() => {
+      if (!document.hidden) {
         onNextBatch();
-      }, 0);
-      return 0;
-    });
-  }, [ads, onNextBatch]);
-
-  // Safety fallback timer (14s per spotlight card) so rotation continues smoothly even if a browser throttles <video>
-  React.useEffect(() => {
-    if (!isPlaying || !ads || ads.length === 0) return;
-    const t = window.setTimeout(advanceSpotlight, 14000);
-    return () => window.clearTimeout(t);
-  }, [isPlaying, activeSpotIdx, adsKey, advanceSpotlight, ads]);
+      }
+    }, 22000);
+    return () => window.clearInterval(t);
+  }, [adsKey, ads, onNextBatch]);
 
   if (!ads || ads.length === 0) return null;
 
@@ -217,6 +226,7 @@ export function VibeLoopSideAdRail({
               height: 7,
               borderRadius: 999,
               background: '#10B981',
+              boxShadow: '0 0 8px rgba(16, 185, 129, 0.85)',
               flexShrink: 0,
             }}
           />
@@ -253,7 +263,7 @@ export function VibeLoopSideAdRail({
         </button>
       </div>
 
-      {/* Sleek Dark-Glass 3-Product Stack */}
+      {/* Sleek Dark-Glass 3-Product Stack — ALL 3 Cards Play Live Video Continuously */}
       <div
         className="vl-side-ad-rail-cards"
         style={{
@@ -269,12 +279,11 @@ export function VibeLoopSideAdRail({
           if (!lp?.title) return null;
           const priceLabel = `$${Number(lp.priceUsd || 29.99).toFixed(2)}`;
           const isBazaarEat = String(lp.brand || '').toUpperCase() === 'BAZAAR EAT';
-          const isSpotActive =
-            isPlaying && (hoveredIdx !== null ? hoveredIdx === idx : activeSpotIdx === idx);
+          const isHovered = hoveredIdx === idx;
 
           return (
             <div
-              key={String(adItem.id || idx)}
+              key={`rail-slot-${idx}`}
               className="vl-side-ad-card"
               onClick={() => onSelectAd(adItem)}
               onMouseEnter={() => setHoveredIdx(idx)}
@@ -285,14 +294,14 @@ export function VibeLoopSideAdRail({
                 borderRadius: 14,
                 overflow: 'hidden',
                 background: '#0B0F1B',
-                border: isSpotActive ? '1.5px solid rgba(52, 211, 153, 0.72)' : '1px solid #232D46',
+                border: isHovered ? '1.5px solid rgba(52, 211, 153, 0.85)' : '1px solid rgba(52, 211, 153, 0.32)',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 transition: 'border-color 150ms ease, transform 150ms ease',
               }}
             >
-              {/* Crisp Uncropped Live-Motion Product Preview + Studio Product Cutout */}
+              {/* Crisp Uncropped Always-Playing Live-Motion Product Video + Studio Product Cutout */}
               <div
                 className="vl-side-ad-media"
                 style={{
@@ -308,9 +317,7 @@ export function VibeLoopSideAdRail({
                 <SideRailAdVideo
                   videoUrl={adItem.videoUrl}
                   poster={adItem.coverUrl || lp.imageUrl || undefined}
-                  isPlaying={isSpotActive}
-                  onSpotEnded={advanceSpotlight}
-                  onPlaybackFailed={advanceSpotlight}
+                  onPlaybackFailed={onNextBatch}
                 />
                 {lp.imageUrl && (
                   <img

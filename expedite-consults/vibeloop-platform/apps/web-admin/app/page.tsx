@@ -8413,11 +8413,24 @@ export default function VibeLoopWebFeedPage() {
                           key={`corner-pip-ad-${activePipCommercial.id}`}
                           src={activePipCommercial.videoUrl}
                           poster={activePipCommercial.coverUrl || activePipProduct.imageUrl || undefined}
-                          autoPlay={isPlaying}
+                          autoPlay
+                          loop
                           muted
                           playsInline
                           preload="auto"
-                          onEnded={() => setPipRotationStep((s) => s + 1)}
+                          onLoadedData={(e) => {
+                            e.currentTarget.muted = true;
+                            e.currentTarget.play().catch(() => {});
+                          }}
+                          onCanPlay={(e) => {
+                            e.currentTarget.muted = true;
+                            e.currentTarget.play().catch(() => {});
+                          }}
+                          onPause={(e) => {
+                            if (!document.hidden && !e.currentTarget.ended) {
+                              e.currentTarget.play().catch(() => {});
+                            }
+                          }}
                           onError={() => setPipRotationStep((s) => s + 1)}
                           style={{
                             width: '100%',

@@ -1557,7 +1557,21 @@ export function WatchPartyHub({
                       muted
                       loop
                       playsInline
-                      preload="metadata"
+                      preload="auto"
+                      onLoadedData={(e) => {
+                        e.currentTarget.muted = true;
+                        e.currentTarget.play().catch(() => {});
+                      }}
+                      onCanPlay={(e) => {
+                        e.currentTarget.muted = true;
+                        e.currentTarget.play().catch(() => {});
+                      }}
+                      onPause={(e) => {
+                        if (!document.hidden && !e.currentTarget.ended) {
+                          e.currentTarget.play().catch(() => {});
+                        }
+                      }}
+                      onError={() => setPartyCornerStep((s) => s + 1)}
                       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                     />
                     {activeCornerProduct.imageUrl && (

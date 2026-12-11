@@ -22,6 +22,7 @@ export function VibeLoopThreeProductOutroGrid({
         out.push({
           ...lp,
           imageUrl: lp.imageUrl || item?.coverUrl || '',
+          videoUrl: item?.videoUrl || lp?.videoUrl || '',
         });
       }
       if (out.length >= 3) break;
@@ -111,22 +112,76 @@ export function VibeLoopThreeProductOutroGrid({
               minWidth: 0,
             }}
           >
-            {prod.imageUrl && (
-              <img
-                className="vl-outro-img"
-                src={prod.imageUrl}
-                alt={prod.title}
+            {prod.videoUrl ? (
+              <div
                 style={{
-                  width: 78,
-                  height: 78,
-                  borderRadius: 12,
-                  objectFit: 'contain',
-                  background: '#FFFFFF',
-                  padding: 4,
+                  position: 'relative',
+                  width: '100%',
+                  height: 104,
+                  borderRadius: 11,
+                  overflow: 'hidden',
+                  background: '#050814',
                   border: '1px solid rgba(52, 211, 153, 0.4)',
                   flexShrink: 0,
                 }}
-              />
+              >
+                <video
+                  src={prod.videoUrl}
+                  poster={prod.imageUrl || undefined}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="auto"
+                  onCanPlay={(e) => {
+                    e.currentTarget.muted = true;
+                    e.currentTarget.play().catch(() => {});
+                  }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                    display: 'block',
+                  }}
+                />
+                {prod.imageUrl && (
+                  <img
+                    className="vl-outro-img"
+                    src={prod.imageUrl}
+                    alt={prod.title}
+                    style={{
+                      position: 'absolute',
+                      right: 5,
+                      bottom: 5,
+                      width: 34,
+                      height: 34,
+                      borderRadius: 7,
+                      objectFit: 'contain',
+                      background: '#FFFFFF',
+                      padding: 2,
+                      border: '1px solid rgba(52, 211, 153, 0.75)',
+                    }}
+                  />
+                )}
+              </div>
+            ) : (
+              prod.imageUrl && (
+                <img
+                  className="vl-outro-img"
+                  src={prod.imageUrl}
+                  alt={prod.title}
+                  style={{
+                    width: 78,
+                    height: 78,
+                    borderRadius: 12,
+                    objectFit: 'contain',
+                    background: '#FFFFFF',
+                    padding: 4,
+                    border: '1px solid rgba(52, 211, 153, 0.4)',
+                    flexShrink: 0,
+                  }}
+                />
+              )
             )}
             <div
               className="vl-outro-title"
