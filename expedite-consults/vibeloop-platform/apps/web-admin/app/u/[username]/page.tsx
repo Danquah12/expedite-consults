@@ -476,14 +476,11 @@ export default function PublicCreatorProfilePage() {
                         <video
                           src={v.videoUrl}
                           poster={v.coverUrl || undefined}
+                          autoPlay
                           muted
                           loop
                           playsInline
-                          onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.pause();
-                            e.currentTarget.currentTime = 0;
-                          }}
+                          preload="auto"
                           style={{
                             position: 'absolute',
                             inset: 0,

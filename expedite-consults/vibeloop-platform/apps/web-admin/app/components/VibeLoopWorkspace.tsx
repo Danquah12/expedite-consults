@@ -709,6 +709,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: 'Design Systems & Mobile UX',
     followersLabel: '148.2K',
     avatarColor: '#0078D4',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 210,
     hue2: 265,
     verified: true,
@@ -720,6 +722,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: '45-Second Culinary Lab',
     followersLabel: '294.6K',
     avatarColor: '#21C9B7',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 18,
     hue2: 340,
     verified: true,
@@ -731,6 +735,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: 'Enterprise AI & Broadcast Architecture',
     followersLabel: '512.0K',
     avatarColor: '#7466F5',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 245,
     hue2: 180,
     verified: true,
@@ -742,6 +748,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: 'Anamorphic Mobile Filmmaking',
     followersLabel: '186.4K',
     avatarColor: '#38BDF8',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 195,
     hue2: 280,
     verified: true,
@@ -753,6 +761,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: 'Applied Machine Learning & Robotics',
     followersLabel: '221.9K',
     avatarColor: '#10B981',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 160,
     hue2: 220,
     verified: true,
@@ -764,6 +774,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: 'Global Markets & Venture Strategy',
     followersLabel: '164.0K',
     avatarColor: '#818CF8',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 230,
     hue2: 295,
     verified: true,
@@ -775,6 +787,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: 'Spatial Audio & Podcast Mastering',
     followersLabel: '119.5K',
     avatarColor: '#F59E0B',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 34,
     hue2: 250,
     verified: true,
@@ -786,6 +800,8 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: '3D WebGL & Sustainable Architecture',
     followersLabel: '173.8K',
     avatarColor: '#EC4899',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 315,
     hue2: 215,
     verified: true,
@@ -797,11 +813,38 @@ const CURATED_NETWORK_CREATORS = [
     roleTag: 'Distributed Systems & Edge Cloud',
     followersLabel: '205.1K',
     avatarColor: '#06B6D4',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     hue1: 188,
     hue2: 242,
     verified: true,
   },
 ];
+
+const LIVE_HOST_PORTRAITS: Record<string, string> = {
+  studio_nora:
+    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  chef_kenji:
+    'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  kasiedu:
+    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  maya_cinematics:
+    'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  maya_motion:
+    'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  alex_builds:
+    'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  dr_kwame_ai:
+    'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  elena_finlab:
+    'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  marcus_sound:
+    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  zara_architect:
+    'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+  david_cloudops:
+    'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+};
 
 /**
  * 9-Dot App Waffle Launcher (`⊞`) for the top command bar.
@@ -950,7 +993,16 @@ export function VibeLoopAppLauncher({
       sub: 'Professional Portal',
       color: '#0284C7',
       icon: '🌐',
-      href: 'https://www.connectln.app',
+      href: 'https://www.connectln.app/connectin',
+      external: true,
+    },
+    {
+      id: 'desk_note',
+      title: 'Desk Note',
+      sub: 'Live News, Markets & Brief',
+      color: '#D97706',
+      icon: '📰',
+      href: 'https://desk-note.app/?utm_source=vibeloop&utm_medium=launcher&utm_campaign=ecosystem_crosslink',
       external: true,
     },
   ];
@@ -1335,6 +1387,25 @@ export function VibeLoopLeftRailAndBlades({
           <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
           <path d="M7 2v20" />
           <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+      ),
+    },
+    {
+      id: 'desk_note',
+      label: 'Desk Note',
+      badge: 'News',
+      onClick: () =>
+        window.open(
+          'https://desk-note.app/?utm_source=vibeloop&utm_medium=left_rail&utm_campaign=ecosystem_crosslink',
+          '_blank',
+          'noopener,noreferrer'
+        ),
+      icon: (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
+          <path d="M18 14h-8" />
+          <path d="M15 18h-5" />
+          <path d="M10 6h8v4h-8V6Z" />
         </svg>
       ),
     },
@@ -2179,11 +2250,34 @@ export function VibeLoopLeftRailAndBlades({
                 >
                   ❓ Help Center &amp; Keyboard Shortcuts
                 </Link>
+                {session?.sessionId && (
+                  <div
+                    title={String(session.sessionId)}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 9,
+                      background: 'rgba(116, 102, 245, 0.10)',
+                      border: '1px solid rgba(116, 102, 245, 0.25)',
+                      color: '#CBD5E1',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    }}
+                  >
+                    Session: {String(session.sessionId).slice(0, 18)}…
+                  </div>
+                )}
                 {session?.authenticated && (
                   <button
                     type="button"
                     data-vl-logout-btn="true"
                     onClick={async () => {
+                      try {
+                        localStorage.removeItem('vl_cached_session_v1');
+                        localStorage.removeItem('vl_cached_feed_v1');
+                        localStorage.removeItem('vl_cached_feed_v2');
+                        localStorage.removeItem('vl_watched_clips_v1');
+                      } catch {}
                       await fetch('/api/v1/auth', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -3920,7 +4014,15 @@ export function VibeLoopCenterHubView({
         >
           <div>
             {/* Generous, High-Visibility Product Photo with Watchlist ♥, Compare ⇄, & Auction Badge */}
-            <div style={{ position: 'relative', height: 224, width: '100%', background: '#0E121D', overflow: 'hidden' }}>
+            <div
+              style={{
+                position: 'relative',
+                height: 224,
+                width: '100%',
+                background: String(item.imageUrl || '').includes('cdn.shopify.com') ? '#FFFFFF' : '#0E121D',
+                overflow: 'hidden',
+              }}
+            >
               <img
                 src={item.imageUrl}
                 alt={item.title}
@@ -3934,7 +4036,9 @@ export function VibeLoopCenterHubView({
                 style={{
                   width: '100%',
                   height: '100%',
-                  objectFit: 'cover',
+                  objectFit: String(item.imageUrl || '').includes('cdn.shopify.com') ? 'contain' : 'cover',
+                  padding: String(item.imageUrl || '').includes('cdn.shopify.com') ? 10 : 0,
+                  boxSizing: 'border-box',
                   cursor: 'pointer',
                 }}
               />
@@ -4902,6 +5006,7 @@ export function VibeLoopCenterHubView({
         {/* Calm, Human Editorial Header + Unified Category, Source, Sort & Price/Condition/Compare Bar (Store, Auctions & Watchlist views) */}
         {(marketSubView === 'store' || marketSubView === 'auctions' || marketSubView === 'watchlist') && (
           <div
+            className="vl-market-editorial-header"
             style={{
               padding: '32px 34px',
               borderRadius: 20,
@@ -4981,7 +5086,7 @@ export function VibeLoopCenterHubView({
             }}
           >
             {/* Category Pills */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div className="vl-market-cat-pills vl-no-scrollbar" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               {['All', 'Organic Market', 'Global World', 'Bazaar Dept', 'Tech & Creator Gear', 'Global Pantry', 'VitalRoot Wellness', 'Apparel & Merch', 'Home & Studio', 'Arena & Outdoors', 'Beauty & Glow', 'Books & Media', 'Garage & Auto', 'Collector Vault', 'Icebox Jewelry', 'Creator Gear', 'Cameras & Optics', 'Podcast Audio', 'Live Broadcast'].map((cat) => {
                 const active = marketCategory === cat;
                 const isOrg = cat === 'Organic Market';
@@ -5648,7 +5753,15 @@ export function VibeLoopCenterHubView({
                             src={item.imageUrl}
                             alt={item.title}
                             loading="lazy"
-                            style={{ width: '100%', height: 170, objectFit: 'cover', cursor: 'pointer', background: '#0F172A' }}
+                            style={{
+                              width: '100%',
+                              height: 180,
+                              objectFit: String(item.imageUrl || '').includes('cdn.shopify.com') ? 'contain' : 'cover',
+                              padding: String(item.imageUrl || '').includes('cdn.shopify.com') ? 10 : 0,
+                              boxSizing: 'border-box',
+                              cursor: 'pointer',
+                              background: String(item.imageUrl || '').includes('cdn.shopify.com') ? '#FFFFFF' : '#0F172A',
+                            }}
                             onClick={() => setPdpProduct(item)}
                           />
                           <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
@@ -7016,7 +7129,20 @@ export function VibeLoopCenterHubView({
                       <img
                         src={galleryMedia[pdpMediaIdx]?.url || pdpProduct.imageUrl}
                         alt={pdpProduct.title}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: String(galleryMedia[pdpMediaIdx]?.url || pdpProduct.imageUrl || '').includes('cdn.shopify.com')
+                            ? 'contain'
+                            : 'cover',
+                          padding: String(galleryMedia[pdpMediaIdx]?.url || pdpProduct.imageUrl || '').includes('cdn.shopify.com')
+                            ? 10
+                            : 0,
+                          boxSizing: 'border-box',
+                          background: String(galleryMedia[pdpMediaIdx]?.url || pdpProduct.imageUrl || '').includes('cdn.shopify.com')
+                            ? '#FFFFFF'
+                            : 'transparent',
+                        }}
                       />
                     )}
                     <span
@@ -10507,7 +10633,16 @@ export function VibeLoopCenterHubView({
                         <img
                           src={item.imageUrl}
                           alt={item.title}
-                          style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 10, marginBottom: 10 }}
+                          style={{
+                            width: '100%',
+                            height: 130,
+                            objectFit: String(item.imageUrl || '').includes('cdn.shopify.com') ? 'contain' : 'cover',
+                            padding: String(item.imageUrl || '').includes('cdn.shopify.com') ? 8 : 0,
+                            boxSizing: 'border-box',
+                            background: String(item.imageUrl || '').includes('cdn.shopify.com') ? '#FFFFFF' : '#0F172A',
+                            borderRadius: 10,
+                            marginBottom: 10,
+                          }}
                         />
                         <div style={{ fontSize: 11, fontWeight: 900, color: '#38BDF8' }}>{item.retailer} · {item.brand}</div>
                         <div style={{ fontSize: 14, fontWeight: 800, margin: '4px 0 8px', lineHeight: 1.35 }}>{item.title}</div>
@@ -11219,7 +11354,7 @@ export function VibeLoopCenterHubView({
             gap: 16,
           }}
         >
-          {filteredExploreVideos.map((v) => (
+          {filteredExploreVideos.map((v, eIdx) => (
             <div
               key={v.id}
               data-vl-explore-card={v.id}
@@ -11245,14 +11380,17 @@ export function VibeLoopCenterHubView({
                 <video
                   src={v.videoUrl}
                   poster={v.coverUrl || undefined}
+                  autoPlay={eIdx < 12}
                   muted
                   loop
                   playsInline
-                  preload="metadata"
+                  preload={eIdx < 12 ? 'auto' : 'metadata'}
                   onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
                   onMouseLeave={(e) => {
-                    e.currentTarget.pause();
-                    e.currentTarget.currentTime = 0;
+                    if (eIdx >= 12) {
+                      e.currentTarget.pause();
+                      e.currentTarget.currentTime = 0;
+                    }
                   }}
                   style={{
                     position: 'absolute',
@@ -11276,17 +11414,27 @@ export function VibeLoopCenterHubView({
                   }}
                 />
               ) : null}
-              <div style={{ position: 'relative', zIndex: 2, padding: 10, display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+              <div style={{ position: 'relative', zIndex: 2, padding: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                 <span
                   style={{
-                    padding: '3px 9px',
+                    padding: '3px 9px 3px 4px',
                     borderRadius: 999,
-                    background: 'rgba(15, 23, 42, 0.82)',
+                    background: 'rgba(15, 23, 42, 0.88)',
                     color: '#38BDF8',
                     fontSize: 11,
                     fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
                   }}
                 >
+                  {v.creatorAvatarUrl ? (
+                    <img
+                      src={v.creatorAvatarUrl}
+                      alt={v.creatorUsername}
+                      style={{ width: 20, height: 20, borderRadius: '50%', objectFit: 'cover' }}
+                    />
+                  ) : null}
                   @{v.creatorUsername}
                 </span>
                 <span
@@ -11432,22 +11580,19 @@ export function VibeLoopCenterHubView({
                 {sampleVideo?.videoUrl && (
                   <video
                     src={sampleVideo.videoUrl}
+                    poster={sampleVideo.coverUrl || undefined}
+                    autoPlay
                     muted
                     loop
                     playsInline
-                    preload="metadata"
-                    onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.pause();
-                      e.currentTarget.currentTime = 0;
-                    }}
+                    preload="auto"
                     style={{
                       position: 'absolute',
                       inset: 0,
                       width: '100%',
                       height: '100%',
                       objectFit: 'cover',
-                      opacity: 0.55,
+                      opacity: 0.84,
                     }}
                   />
                 )}
@@ -11455,7 +11600,7 @@ export function VibeLoopCenterHubView({
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    background: 'linear-gradient(to top, rgba(10, 14, 24, 0.96) 15%, rgba(10, 14, 24, 0.25) 100%)',
+                    background: 'linear-gradient(to top, rgba(10, 14, 24, 0.94) 18%, rgba(10, 14, 24, 0.14) 100%)',
                   }}
                 />
 
@@ -11478,9 +11623,9 @@ export function VibeLoopCenterHubView({
                       }
                     }}
                     style={{
-                      width: 62,
-                      height: 62,
-                      borderRadius: 31,
+                      width: 66,
+                      height: 66,
+                      borderRadius: 33,
                       background: '#111522',
                       border: `3px solid ${c.avatarColor}`,
                       display: 'flex',
@@ -11490,10 +11635,19 @@ export function VibeLoopCenterHubView({
                       fontWeight: 900,
                       color: '#FFFFFF',
                       cursor: 'pointer',
-                      boxShadow: '0 6px 18px rgba(0,0,0,0.5)',
+                      overflow: 'hidden',
+                      boxShadow: '0 6px 18px rgba(0,0,0,0.55)',
                     }}
                   >
-                    {c.displayName[0]}
+                    {c.avatarUrl ? (
+                      <img
+                        src={c.avatarUrl}
+                        alt={c.displayName}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    ) : (
+                      c.displayName[0]
+                    )}
                   </div>
 
                   <div style={{ fontWeight: 900, fontSize: 15, color: '#FAFAFA' }}>{c.displayName}</div>
@@ -11762,6 +11916,7 @@ export function VibeLoopCenterHubView({
           {/* Left: Live Episode Video Screen */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div
+              className="vl-series-video-stage"
               style={{
                 height: 360,
                 borderRadius: 16,
@@ -12000,22 +12155,18 @@ export function VibeLoopCenterHubView({
                   <video
                     src={ser.videoUrl}
                     poster={ser.coverUrl}
+                    autoPlay
                     muted
                     loop
                     playsInline
-                    preload="metadata"
-                    onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.pause();
-                      e.currentTarget.currentTime = 0;
-                    }}
+                    preload="auto"
                     style={{
                       position: 'absolute',
                       inset: 0,
                       width: '100%',
                       height: '100%',
                       objectFit: 'cover',
-                      opacity: 0.62,
+                      opacity: 0.86,
                     }}
                   />
                   <div
@@ -12023,7 +12174,7 @@ export function VibeLoopCenterHubView({
                       position: 'absolute',
                       inset: 0,
                       background:
-                        'linear-gradient(180deg, rgba(10,14,24,0.35) 0%, rgba(10,14,24,0.92) 78%, rgba(10,14,24,0.98) 100%)',
+                        'linear-gradient(180deg, rgba(10,14,24,0.18) 0%, rgba(10,14,24,0.88) 78%, rgba(10,14,24,0.96) 100%)',
                     }}
                   />
 
@@ -12604,6 +12755,7 @@ export function VibeLoopCenterHubView({
       {/* Main Featured Live Broadcast Stage for the Selected Category or Clicked Broadcast */}
       <div
         ref={liveHubStageRef}
+        className="vl-live-hub-stage"
         key={`live-stage-${activeLiveChannel.id}`}
         style={{
           height: 460,
@@ -12653,7 +12805,30 @@ export function VibeLoopCenterHubView({
             >
               ● LIVE VIDEO SCREEN · {activeLiveChannel.badge}
             </span>
-            <span style={{ fontSize: 14, fontWeight: 900, color: '#FFFFFF', textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>
+            <span
+              style={{
+                fontSize: 14,
+                fontWeight: 900,
+                color: '#FFFFFF',
+                textShadow: '0 2px 10px rgba(0,0,0,0.9)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+              }}
+            >
+              {LIVE_HOST_PORTRAITS[activeLiveChannel.hostUsername] ? (
+                <img
+                  src={LIVE_HOST_PORTRAITS[activeLiveChannel.hostUsername]}
+                  alt={activeLiveChannel.hostUsername}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    border: '1.5px solid #38BDF8',
+                  }}
+                />
+              ) : null}
               @{activeLiveChannel.hostUsername} · {activeLiveChannel.title}
             </span>
           </div>
@@ -12716,8 +12891,11 @@ export function VibeLoopCenterHubView({
           gap: 14,
         }}
       >
-        {categoryMatches.map((ch) => {
+        {categoryMatches.map((ch, chIdx) => {
           const isNowOnScreen = activeLiveChannel.id === ch.id;
+          const hostAvatar =
+            LIVE_HOST_PORTRAITS[ch.hostUsername] ||
+            videos.find((v) => v.creatorUsername === ch.hostUsername)?.creatorAvatarUrl;
           return (
             <div
               key={ch.id}
@@ -12740,20 +12918,23 @@ export function VibeLoopCenterHubView({
                 transition: 'all 0.16s ease',
               }}
             >
-              <div style={{ height: 164, position: 'relative', background: '#05070B' }}>
+              <div style={{ height: 168, position: 'relative', background: '#05070B' }}>
                 <video
                   src={ch.videoUrl}
                   poster={ch.coverUrl || undefined}
+                  autoPlay={chIdx < 10}
                   muted
                   loop
                   playsInline
-                  preload="metadata"
+                  preload={chIdx < 10 ? 'auto' : 'metadata'}
                   onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
                   onMouseLeave={(e) => {
-                    e.currentTarget.pause();
-                    e.currentTarget.currentTime = 0;
+                    if (chIdx >= 10) {
+                      e.currentTarget.pause();
+                      e.currentTarget.currentTime = 0;
+                    }
                   }}
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
                 <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}>
                   <span
@@ -12788,7 +12969,16 @@ export function VibeLoopCenterHubView({
               <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.35, color: '#F8FAFC' }}>{ch.title}</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
-                  <span>@{ch.hostUsername}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    {hostAvatar ? (
+                      <img
+                        src={hostAvatar}
+                        alt={ch.hostUsername}
+                        style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', border: '1px solid #38BDF8' }}
+                      />
+                    ) : null}
+                    @{ch.hostUsername}
+                  </span>
                   <span style={{ color: '#38BDF8', fontWeight: 800 }}>
                     {isNowOnScreen ? 'Playing on Screen ✓' : 'Click to Play →'}
                   </span>

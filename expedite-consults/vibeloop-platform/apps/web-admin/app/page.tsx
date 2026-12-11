@@ -6465,7 +6465,7 @@ export default function VibeLoopWebFeedPage() {
                   top: 'calc(100% + 8px)',
                   left: 0,
                   right: 0,
-                  minWidth: 420,
+                  minWidth: 'min(420px, calc(100vw - 24px))',
                   zIndex: 999,
                   borderRadius: 16,
                   background: '#131826',
@@ -6475,7 +6475,7 @@ export default function VibeLoopWebFeedPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 12,
-                  maxHeight: 480,
+                  maxHeight: 'min(480px, 64dvh)',
                   overflowY: 'auto',
                 }}
               >
@@ -7275,6 +7275,7 @@ export default function VibeLoopWebFeedPage() {
               {videos.length > 1 && (
                 <button
                   type="button"
+                  className="vl-stories-arrow"
                   onClick={() => {
                     creatorStripScrollRef.current?.scrollBy({ left: -340, behavior: 'smooth' });
                   }}
@@ -7412,6 +7413,7 @@ export default function VibeLoopWebFeedPage() {
 
                       {isActiveCreator && (
                         <span
+                          className="vl-story-live-pill"
                           style={{
                             position: 'absolute',
                             top: 60,
@@ -7455,6 +7457,7 @@ export default function VibeLoopWebFeedPage() {
               {videos.length > 1 && (
                 <button
                   type="button"
+                  className="vl-stories-arrow"
                   onClick={() => {
                     creatorStripScrollRef.current?.scrollBy({ left: 340, behavior: 'smooth' });
                   }}
@@ -14032,11 +14035,11 @@ export default function VibeLoopWebFeedPage() {
         </button>
         <button
           type="button"
-          onClick={() => setVlView('market')}
-          className={vlView === 'market' ? 'vl-mob-btn active' : 'vl-mob-btn'}
+          onClick={() => setVlView('vl_tube')}
+          className={vlView === 'vl_tube' ? 'vl-mob-btn active' : 'vl-mob-btn'}
         >
-          <span>🛍️</span>
-          <span>Market</span>
+          <span>📺</span>
+          <span>VL Tube</span>
         </button>
         <button
           type="button"
@@ -14045,6 +14048,14 @@ export default function VibeLoopWebFeedPage() {
         >
           <span>＋</span>
           <span>Create</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setVlView('market')}
+          className={vlView === 'market' ? 'vl-mob-btn active' : 'vl-mob-btn'}
+        >
+          <span>🛍️</span>
+          <span>Market</span>
         </button>
         <button
           type="button"
@@ -14098,10 +14109,11 @@ export default function VibeLoopWebFeedPage() {
             display: flex;
             align-items: center;
             justify-content: space-around;
-            padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-            background: rgba(12, 15, 24, 0.92);
-            backdrop-filter: blur(14px);
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+            background: rgba(12, 15, 24, 0.94);
+            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
           }
           .vl-mob-btn {
             background: transparent;
@@ -14110,16 +14122,26 @@ export default function VibeLoopWebFeedPage() {
             display: flex;
             flex-direction: column;
             align-items: center;
+            justify-content: center;
             gap: 2px;
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 800;
-            padding: 4px 10px;
+            min-height: 44px;
+            padding: 4px 6px;
             border-radius: 10px;
             cursor: pointer;
+            flex: 1 1 0;
+            min-width: 0;
           }
           .vl-mob-btn > span:first-child {
-            font-size: 16px;
+            font-size: 15px;
             line-height: 1;
+          }
+          .vl-mob-btn > span:last-child {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
           }
           .vl-mob-btn.active {
             color: #FFFFFF;
@@ -14127,8 +14149,9 @@ export default function VibeLoopWebFeedPage() {
           .vl-mob-create {
             background: linear-gradient(135deg, #7466F5, #21C9B7);
             color: #FFFFFF;
-            padding: 5px 14px;
+            padding: 4px 10px;
             border-radius: 999px;
+            flex: 0 0 auto;
           }
           .vl-mob-install {
             color: #34D399;

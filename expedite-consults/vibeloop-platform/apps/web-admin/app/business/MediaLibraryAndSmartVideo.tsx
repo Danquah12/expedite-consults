@@ -1258,19 +1258,19 @@ export function AiVideoMakerSection({
               badge: 'New',
               title: 'Video editor',
               desc: 'Edit, refine, and customize your generated videos with VibeLoop Video FX.',
-              img: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=200&q=80',
+              img: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=480&q=90',
             },
             {
               id: 'maker',
               title: 'Video maker',
               desc: 'Use your assets to generate shoppable videos.',
-              img: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=200&q=80',
+              img: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=480&q=90',
             },
             {
               id: 'replacer',
               title: 'Element Replacer',
               desc: 'Replace background, outfit, model, or SKU with Green Screen AI.',
-              img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+              img: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
             },
           ] as const
         ).map((tool) => {

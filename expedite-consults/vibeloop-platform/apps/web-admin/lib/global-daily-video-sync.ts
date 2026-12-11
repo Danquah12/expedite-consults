@@ -3,8 +3,8 @@
 // and publishes current 2026 widescreen videos from across the globe (YouTube Official Feeds + 2026 Native HD MP4s).
 
 import { readDbAsync, writeDbAsync, randomUUID } from './server-db';
+import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
-import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
 
 export type GlobalSyncRegion =
   | 'Africa & Diaspora'
@@ -379,7 +379,7 @@ function isCurrent2026OrNewer(isoDate: string): boolean {
 }
 
 function pickContextualBazaarProduct(category: string, seedIdx: number) {
-  const allProducts = [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS];
+  const allProducts = [...OMNI_WAVE3_VIDEOS, ...OMNI_WAVE2_VIDEOS];
   if (allProducts.length === 0) return undefined;
 
   const matches = allProducts.filter((item) => {

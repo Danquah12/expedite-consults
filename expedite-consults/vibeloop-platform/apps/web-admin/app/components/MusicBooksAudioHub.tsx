@@ -1036,6 +1036,7 @@ export function MusicBooksAudioHub({
       {/* ===================================================================== */}
       {(nowPlaying || adBreakActive) && (
         <div
+          className="vl-music-sticky-deck"
           style={{
             position: 'sticky',
             top: 70,

@@ -400,10 +400,16 @@ const KLING_CINEMA_PRODUCT_OVERRIDES: Record<string, { videoId: string; videoUrl
 };
 
 function buildLiveBazaarCatalogProducts() {
+  const allOmniClips = [...OMNI_WAVE3_VIDEOS, ...OMNI_WAVE2_VIDEOS];
   const wave2ByProductId = new Map(
-    [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((w) => [
+    allOmniClips.map((w) => [
       w.productId,
-      { videoId: w.id, videoUrl: w.videoUrl, coverUrl: w.coverUrl, badge: '🎬 Cinema Drop' },
+      {
+        videoId: w.id,
+        videoUrl: w.videoUrl,
+        coverUrl: w.productImageUrl || w.coverUrl,
+        badge: '🎬 1080p Cinema Drop',
+      },
     ])
   );
   return BAZAAR_CATALOG_VIDEOS.map((bv, idx) => {
@@ -413,6 +419,22 @@ function buildLiveBazaarCatalogProducts() {
     const discountPct = Math.max(12, Math.round(((origUsd - priceUsd) / origUsd) * 100));
     const mappedCategory = BAZAAR_LIVE_CAT_MAP[bv.category] || 'Tech & Creator Gear';
     const klingCinema = KLING_CINEMA_PRODUCT_OVERRIDES[bv.productId] || wave2ByProductId.get(bv.productId);
+    const catMatchedPool = allOmniClips.filter((clip) => {
+      const text = `${clip.title} ${clip.brand} ${(clip as { categoryLabel?: string }).categoryLabel || ''}`.toLowerCase();
+      if (mappedCategory === 'Global Pantry' || mappedCategory === 'Organic Market') {
+        return /chai|honey|mayo|chilli|snack|coffee|tea|food|pantry|wellness/.test(text);
+      }
+      if (mappedCategory === 'VitalRoot Wellness' || mappedCategory === 'Beauty & Glow') {
+        return /wellness|probiotic|clay|mineral|silk|superfood|bundle/.test(text);
+      }
+      if (mappedCategory === 'Apparel & Merch') {
+        return /jersey|shirt|hoodie|jacket|wear|apparel|bag/.test(text);
+      }
+      return /charger|keyboard|headset|audio|travel|sleeve|porsche|studio|carry/.test(text);
+    });
+    const fallbackPool = catMatchedPool.length > 0 ? catMatchedPool : allOmniClips;
+    const fallbackOmni = fallbackPool[idx % Math.max(1, fallbackPool.length)];
+    const cleanStudioImg = bv.productImageUrl || fallbackOmni?.productImageUrl || bv.coverUrl;
     return {
       id: bv.productId,
       title: bv.title,
@@ -430,13 +452,15 @@ function buildLiveBazaarCatalogProducts() {
       coinsPrice: Math.round(priceUsd * 50),
       rating: idx % 3 === 0 ? '5.0 ★' : '4.9 ★',
       reviewsCount: `${64 + ((idx * 17) % 340)} verified orders`,
-      badge: klingCinema ? klingCinema.badge : `SPHERA-BAZAAR · Video #${idx + 1}`,
-      imageUrl: bv.productImageUrl || bv.coverUrl,
+      badge: klingCinema ? klingCinema.badge : `🎬 1080p HD · Video #${idx + 1}`,
+      imageUrl: cleanStudioImg,
       productUrl: bv.productLink || 'https://bazaar-standalone.vercel.app/?view=buyer',
       specs: `${bv.categoryLabel} · Live Verified SPHERA-BAZAAR Product · Commercial Ready on VibeLoop`,
-      videoId: klingCinema ? klingCinema.videoId : bv.id,
-      videoUrl: upgradeToFastStartUrl(klingCinema ? klingCinema.videoUrl : bv.videoUrl),
-      videoCoverUrl: klingCinema ? klingCinema.coverUrl : bv.coverUrl,
+      videoId: klingCinema ? klingCinema.videoId : (fallbackOmni?.id || 'vid-omni-w3-01'),
+      videoUrl: upgradeToFastStartUrl(
+        klingCinema ? klingCinema.videoUrl : (fallbackOmni?.videoUrl || bv.videoUrl)
+      ),
+      videoCoverUrl: klingCinema ? (bv.productImageUrl || klingCinema.coverUrl) : cleanStudioImg,
       isLiveBazaarProduct: true,
     };
   });

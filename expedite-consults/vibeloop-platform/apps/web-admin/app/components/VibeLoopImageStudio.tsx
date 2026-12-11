@@ -116,28 +116,28 @@ const AI_QUICK_ACTIONS = [
   {
     id: 'remove_distractions',
     title: 'Remove distractions from my image',
-    thumb: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=240&q=80',
+    thumb: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     prompt: 'Remove unwanted objects, people, and background distractions',
     badge: '✨ AI Object & Distraction Eraser',
   },
   {
     id: 'product_shot',
     title: 'Make my image look like a product shot',
-    thumb: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=240&q=80',
+    thumb: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=90',
     prompt: 'Remove background and place on clean studio product backdrop with soft shadow',
     badge: '🛍️ Studio Product Shot',
   },
   {
     id: 'pro_headshot',
     title: 'Turn my image into a professional headshot',
-    thumb: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=240&q=80',
+    thumb: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     prompt: 'Smooth skin, remove blemishes, fix red-eye, and apply studio rim lighting',
     badge: '👤 Executive Headshot Retouch',
   },
   {
     id: 'full_page_capture',
     title: 'Capture a full page in one screenshot',
-    thumb: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=240&q=80',
+    thumb: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=600&q=90',
     prompt: 'Upscale 4K resolution, sharpen text, and correct perspective',
     badge: '📸 Full-Page 4K Capture',
   },
@@ -581,7 +581,7 @@ export function VibeLoopImageStudio({
       },
       {
         match: /headshot|portrait|founder|executive|person/i,
-        url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=960&q=85',
+        url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=960&q=92',
       },
       {
         match: /studio|cyber|neon|stage|podcast/i,

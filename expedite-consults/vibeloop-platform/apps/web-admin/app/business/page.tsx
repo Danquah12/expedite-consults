@@ -117,8 +117,8 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-1',
     keyword: '# ram fan cap',
     images: [
-      'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1521369909029-2afed882baee?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1521369909029-2afed882baee?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'Sports & Outdoor Hats',
     source: 'Global trends',
@@ -130,9 +130,9 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-2',
     keyword: '# flying car wall decor',
     images: [
-      'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1541961017774-22349e4a1262?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1541961017774-22349e4a1262?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'Posters & Prints',
     source: 'Global trends',
@@ -144,8 +144,8 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-3',
     keyword: '# work planning notebook',
     images: [
-      'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'Notebooks & Paper',
     source: 'Global trends',
@@ -157,9 +157,9 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-4',
     keyword: '# pro athletes poster',
     images: [
-      'https://images.unsplash.com/photo-1561214115-f2f134cc4912?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1518091043644-c1d4457512c6?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1561214115-f2f134cc4912?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1518091043644-c1d4457512c6?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'Posters & Prints',
     source: 'Global trends',
@@ -171,8 +171,8 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-5',
     keyword: '# vma performance tee',
     images: [
-      'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'T-shirts',
     source: 'Global trends',
@@ -184,8 +184,8 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-6',
     keyword: '# team knit beanie',
     images: [
-      'https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'Hats',
     source: 'Global trends',
@@ -197,9 +197,9 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-7',
     keyword: '# warm game blanket',
     images: [
-      'https://images.unsplash.com/photo-1580301762395-21ce84d00bc6?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1540518614846-7ede433c457?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1580301762395-21ce84d00bc6?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1540518614846-7ede433c457?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'Blankets & Throws',
     source: 'Global trends',
@@ -211,8 +211,8 @@ const INITIAL_TRENDING_OPPORTUNITIES: OpportunityKeywordItem[] = [
     id: 'opp-8',
     keyword: '# wrestling tribute shirt',
     images: [
-      'https://images.unsplash.com/photo-1562157873-818bc0726f68?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1562157873-818bc0726f68?auto=format&fit=crop&w=600&q=90',
+      'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=600&q=90',
     ],
     category: 'T-shirts',
     source: 'Global trends',
@@ -4524,7 +4524,7 @@ export default function VibeLoopBusinessSellerCenterPage() {
                     }}
                   >
                     <img
-                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=240&q=80"
+                      src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=480&q=92"
                       alt="LIVE promotion"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />

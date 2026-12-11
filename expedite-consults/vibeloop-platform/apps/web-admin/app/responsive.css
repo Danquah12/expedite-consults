@@ -291,10 +291,16 @@ button, a, summary, label { touch-action: manipulation; }
   }
 }
 
-/* ---------- Phones (≤ 768px) ---------- */
+/* ---------- Phones (≤ 768px) — Full iPhone (iOS Safari / Dynamic Island / Home Bar) & Android Support ---------- */
 @media (max-width: 768px) {
-  /* Dynamic viewport height so iOS Safari / Android Chrome toolbars never cut the player */
-  .vl-root { min-height: 100dvh !important; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  /* Dynamic viewport height with 100vh fallback so iOS Safari / Android Chrome toolbars never cut the player */
+  .vl-root {
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
 
   /* iOS zooms into inputs below 16px — keep every field at 16px */
   input, select, textarea { font-size: 16px !important; }
@@ -302,7 +308,7 @@ button, a, summary, label { touch-action: manipulation; }
   /* Header: logo row + search row + sleek single-row scrollable action pills (ZERO buttons hidden on iPhone!) */
   header { flex-wrap: wrap; height: auto !important; gap: 8px !important; }
   .vl-header {
-    padding: calc(8px + env(safe-area-inset-top)) 12px 8px !important;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)) !important;
   }
   .vl-search { order: 2; flex: 1 1 100% !important; max-width: none !important; }
   .vl-actions {
@@ -501,21 +507,25 @@ button, a, summary, label { touch-action: manipulation; }
     text-align: center;
   }
 
-  /* Modals become bottom sheets */
-  [style*="z-index: 70"], [style*="z-index:70"] {
+  /* Modals become iOS-friendly bottom sheets with safe-area padding */
+  [style*="z-index: 70"], [style*="z-index:70"],
+  [style*="z-index: 95"], [style*="z-index:95"],
+  [style*="z-index: 9998"], [style*="z-index:9998"] {
     padding: 0 !important;
     align-items: flex-end !important;
   }
-  [style*="z-index: 70"] > div, [style*="z-index:70"] > div {
+  [style*="z-index: 70"] > div, [style*="z-index:70"] > div,
+  [style*="z-index: 95"] > div, [style*="z-index:95"] > div,
+  [style*="z-index: 9998"] > div, [style*="z-index:9998"] > div {
     max-width: 100% !important;
     width: 100% !important;
-    max-height: 92dvh;
-    overflow-y: auto;
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
     border-radius: 20px 20px 0 0 !important;
     padding: 16px !important;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important;
-    box-sizing: border-box;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
   }
 
   /* Multi-column grids collapse cleanly across Feed, VL Market & VL Business */
@@ -872,12 +882,12 @@ html[data-vl-bg-active="1"] header[style*="rgb(16, 19, 29)"] {
     object-fit: contain !important;
   }
   .vl-side-ad-media {
-    height: 184px !important;
-    min-height: 184px !important;
+    height: 188px !important;
+    min-height: 188px !important;
     flex: none !important;
   }
   .vl-side-ad-media video {
-    object-fit: contain !important;
+    object-fit: cover !important;
   }
   .vl-side-ad-cutout {
     width: 54px !important;
@@ -927,21 +937,104 @@ html[data-vl-bg-active="1"] header[style*="rgb(16, 19, 29)"] {
     display: none !important;
   }
 
-  /* High-clarity mobile Users & Stories Highlight Bar (66px gradient story rings + crisp face portraits) */
+  /* High-clarity mobile Users & Stories Highlight Bar (66px gradient story rings + crisp face portraits + full iPhone swipe) */
   .vl-stories-highlight-bar {
     padding: 10px 10px 8px !important;
     border-radius: 16px !important;
     gap: 8px !important;
   }
+  .vl-stories-highlight-bar .vl-stories-arrow {
+    display: none !important;
+  }
   .vl-stories-highlight-bar .vl-stories-scroll-track {
     gap: 12px !important;
+    -webkit-overflow-scrolling: touch;
   }
   .vl-stories-highlight-bar .vl-story-ring-outer {
     width: 66px !important;
     height: 66px !important;
   }
+  .vl-stories-highlight-bar .vl-story-live-pill {
+    top: 49px !important;
+    font-size: 8px !important;
+    padding: 1px 6px !important;
+  }
   .vl-stories-highlight-bar .vl-story-ring-label {
     font-size: 11px !important;
     max-width: 72px !important;
+  }
+
+  /* LIVE Hub & VL Series widescreen stages fit 16:9 edge-to-edge on iPhones without tall letterbox bars */
+  .vl-live-hub-stage {
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    min-height: 224px !important;
+    padding: 10px !important;
+    border-radius: 16px !important;
+  }
+  .vl-series-video-stage {
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    min-height: 210px !important;
+  }
+
+  /* VL Market header & 19 department pills become compact + horizontally swipeable on iPhone */
+  .vl-market-editorial-header {
+    padding: 18px 14px !important;
+    border-radius: 16px !important;
+    gap: 14px !important;
+  }
+  .vl-market-editorial-header h2 {
+    font-size: 20px !important;
+    line-height: 1.25 !important;
+  }
+  .vl-market-editorial-header p {
+    font-size: 13px !important;
+  }
+  .vl-market-cat-pills {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-bottom: 4px !important;
+    gap: 8px !important;
+  }
+  .vl-market-cat-pills > button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 7px 13px !important;
+    font-size: 12px !important;
+  }
+
+  /* Music & Books sticky deck + radio/video ad break stacks cleanly on iPhone */
+  .vl-music-sticky-deck {
+    position: relative !important;
+    top: 0 !important;
+    padding: 12px !important;
+  }
+  [data-vl-musicbooks-ad-break="true"],
+  [style*="minmax(220px, 310px)"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* AI Video & Sell 3-select controls stack cleanly on iPhones so 16px iOS options never truncate */
+  [style*="repeat(3, minmax(0, 1fr))"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* ---------- Compact iPhones (iPhone SE / 13 Mini / 375px-393px) ---------- */
+@media (max-width: 395px) {
+  .vl-stories-highlight-bar .vl-story-ring-outer {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  .vl-stories-highlight-bar .vl-story-live-pill {
+    top: 44px !important;
+  }
+  .vl-mob-btn {
+    font-size: 9.5px !important;
+    padding: 4px 4px !important;
   }
 }
