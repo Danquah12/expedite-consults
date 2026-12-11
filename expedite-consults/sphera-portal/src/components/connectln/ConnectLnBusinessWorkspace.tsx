@@ -412,12 +412,12 @@ export function ConnectLnBusinessWorkspace({
               </span>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-0.5 min-w-0 w-full max-w-full">
-              <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:max-w-[440px]">
+              <div className="grid grid-cols-[20px_minmax(0,1fr)] items-center gap-2 min-w-0 w-full sm:w-auto sm:max-w-[440px]">
                 <Building2 className="h-5 w-5 text-sky-300 shrink-0" />
                 <select
                   value={activeBiz.id}
                   onChange={(e) => setActiveBusinessId(e.target.value)}
-                  className="flex-1 min-w-0 w-full truncate rounded-xl bg-white/15 hover:bg-white/20 border border-white/25 px-3 py-1.5 text-sm font-black text-white focus:outline-none cursor-pointer"
+                  className="block w-full min-w-0 max-w-full truncate rounded-xl bg-white/15 hover:bg-white/20 border border-white/25 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-white focus:outline-none cursor-pointer"
                   title="BIZ-03 Multi-Business Switcher"
                 >
                   {state.businesses.map((b) => (
