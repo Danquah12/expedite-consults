@@ -1106,7 +1106,10 @@ export function ConnectLnProfessionAnimatedVideo({
   }, [])
 
   useEffect(() => {
+    const onExclusive = () => stopVoice()
+    window.addEventListener("connectln:exclusive-video-play", onExclusive)
     return () => {
+      window.removeEventListener("connectln:exclusive-video-play", onExclusive)
       stopVoice()
     }
   }, [stopVoice])

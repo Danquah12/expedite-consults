@@ -1194,9 +1194,18 @@ export function ConnectLnStudioPlayer({
         }
         if (isHtml5Direct && html5VideoRef.current) {
           html5VideoRef.current.pause()
+          html5VideoRef.current.muted = true
         } else if (effectiveProvider === "youtube") {
+          sendYtCommand("setVolume", [0])
           sendYtCommand("mute")
           sendYtCommand("pauseVideo")
+        } else if (effectiveProvider === "vimeo") {
+          sendVimeoCommand("setVolume", 0)
+          sendVimeoCommand("setMuted", true)
+          sendVimeoCommand("pause")
+        }
+        if (adPhaseRef.current !== "none") {
+          setAdPhase("none")
         }
         setIsPlaying(false)
         setIsStoppedByOther(true)
@@ -1215,9 +1224,18 @@ export function ConnectLnStudioPlayer({
         }
         if (isHtml5Direct && html5VideoRef.current) {
           html5VideoRef.current.pause()
+          html5VideoRef.current.muted = true
         } else if (effectiveProvider === "youtube") {
+          sendYtCommand("setVolume", [0])
           sendYtCommand("mute")
           sendYtCommand("pauseVideo")
+        } else if (effectiveProvider === "vimeo") {
+          sendVimeoCommand("setVolume", 0)
+          sendVimeoCommand("setMuted", true)
+          sendVimeoCommand("pause")
+        }
+        if (adPhaseRef.current !== "none") {
+          setAdPhase("none")
         }
         setIsPlaying(false)
       } else if (wasPlayingBeforeCallRef.current) {
@@ -2385,7 +2403,8 @@ export function ConnectLnStudioPlayer({
                     ;[250, 700, 1400].forEach((delay) => {
                       setTimeout(() => {
                         if (
-                          !effectiveStopped &&
+                          !effectiveStoppedRef.current &&
+                          !(window as any).__connectlnModalVideoActive &&
                           adPhaseRef.current === "none" &&
                           ytActualStateRef.current !== 1
                         ) {
@@ -2410,7 +2429,12 @@ export function ConnectLnStudioPlayer({
                   }
                   if (hasSessionAudioActivation()) {
                     setTimeout(() => {
-                      if (!effectiveStopped && !shouldMuteForTranslation() && !initialMuted) {
+                      if (
+                        !effectiveStoppedRef.current &&
+                        !(window as any).__connectlnModalVideoActive &&
+                        !shouldMuteForTranslation() &&
+                        !initialMuted
+                      ) {
                         sendYtCommand("unMute")
                         sendYtCommand("setVolume", [100])
                         setIsMutedState(false)
@@ -2425,7 +2449,12 @@ export function ConnectLnStudioPlayer({
                     setIsMutedState(true)
                     ;[300, 900].forEach((delay) => {
                       setTimeout(() => {
-                        if (!effectiveStopped && effectiveAutoPlay && ytActualStateRef.current !== 1) {
+                        if (
+                          !effectiveStoppedRef.current &&
+                          !(window as any).__connectlnModalVideoActive &&
+                          effectiveAutoPlay &&
+                          ytActualStateRef.current !== 1
+                        ) {
                           sendYtCommand("mute")
                           sendYtCommand("playVideo")
                         }

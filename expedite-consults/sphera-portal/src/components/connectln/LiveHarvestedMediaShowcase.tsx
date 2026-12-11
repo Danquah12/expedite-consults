@@ -134,6 +134,13 @@ function HarvestedMp4Player({
     })
 
     const unlockMp4 = (evt?: Event) => {
+      if (typeof window !== "undefined" && (window as any).__connectlnModalVideoActive) {
+        if (videoRef.current) {
+          videoRef.current.pause()
+          videoRef.current.muted = true
+        }
+        return
+      }
       if (
         isMobileAutoplayRestricted() &&
         evt &&

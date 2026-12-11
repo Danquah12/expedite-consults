@@ -187,6 +187,9 @@ export function VibeLoopVideoAdBumper({
     }
 
     const unmuteOnGesture = (evt: Event) => {
+      if (typeof window !== "undefined" && (window as unknown as { __connectlnModalVideoActive?: boolean }).__connectlnModalVideoActive) {
+        return
+      }
       if (
         evt.target instanceof Element &&
         evt.target.closest("[data-vibeloop-mute-btn='true']")

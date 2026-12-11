@@ -120,22 +120,74 @@ export function NoctisFrontiersChannelModal({
     }
     setActiveTab(initialTab)
     setVisibleVideoCount(12)
-    // Lock background viewport autoplay while modal is open and immediately silence any Home/Media video so two voices NEVER overlap
+    // Lock background viewport autoplay while modal is open and continuously enforce single-voice playback
+    const enforceSingleModalVoice = () => {
+      if (typeof window === "undefined" || typeof document === "undefined") return
+      const w = window as any
+      const modal = document.querySelector('[data-testid="noctis-frontiers-modal"]')
+      document.querySelectorAll("video").forEach((v) => {
+        if (modal && modal.contains(v)) return
+        if (v.srcObject) return
+        try {
+          if (!v.paused) v.pause()
+          if (!v.muted) v.muted = true
+          if (v.volume !== 0) v.volume = 0
+        } catch {}
+      })
+      document.querySelectorAll("audio").forEach((a) => {
+        if (modal && modal.contains(a)) return
+        try {
+          if (!a.paused) a.pause()
+          a.muted = true
+        } catch {}
+      })
+      document.querySelectorAll("iframe").forEach((frame) => {
+        if (modal && modal.contains(frame)) return
+        const fWin = frame.contentWindow
+        if (!fWin) return
+        try {
+          fWin.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [0] }), "*")
+          fWin.postMessage(JSON.stringify({ event: "command", func: "mute", args: [] }), "*")
+          fWin.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*")
+          fWin.postMessage(JSON.stringify({ method: "setVolume", value: 0 }), "*")
+          fWin.postMessage(JSON.stringify({ method: "setMuted", value: true }), "*")
+          fWin.postMessage(JSON.stringify({ method: "pause" }), "*")
+        } catch {}
+      })
+      // Never allow Noctis TTS interpreter audio to talk over an unmuted modal video!
+      const modalVideo = modal?.querySelector("video") as HTMLVideoElement | null
+      if (
+        modalVideo &&
+        !modalVideo.paused &&
+        !modalVideo.muted &&
+        modalVideo.volume > 0 &&
+        w.__noctisSharedAudioEl instanceof HTMLAudioElement &&
+        !w.__noctisSharedAudioEl.paused
+      ) {
+        try {
+          w.__noctisSharedAudioEl.pause()
+        } catch {}
+      }
+      if (!dynamicVideoBriefing && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel()
+        } catch {}
+      }
+    }
+
     if (typeof window !== "undefined") {
       ;(window as any).__connectlnModalVideoActive = true
     }
     notifyExclusiveVideoPlay("noctis-frontiers-modal-player")
-    // Reinforce silence once after 250ms in case a background click/unmute promise was already in flight when the button was clicked
-    const silenceTimer = window.setTimeout(() => {
-      notifyExclusiveVideoPlay("noctis-frontiers-modal-player")
-    }, 250)
+    enforceSingleModalVoice()
+    const watchdog = window.setInterval(enforceSingleModalVoice, 250)
     return () => {
-      window.clearTimeout(silenceTimer)
+      window.clearInterval(watchdog)
       if (typeof window !== "undefined") {
         ;(window as any).__connectlnModalVideoActive = false
       }
     }
-  }, [open, initialTab])
+  }, [open, initialTab, dynamicVideoBriefing])
 
   useEffect(() => {
     setVisibleVideoCount(12)
@@ -627,6 +679,8 @@ export function NoctisFrontiersChannelModal({
                     description={selectedVideo.narratorScript}
                     takeaways={selectedVideo.takeaways}
                     posterImageUrl={selectedVideo.posterUrl}
+                    sourceLanguage="en"
+                    sourceLanguageLabel="English"
                     autoPlay={!dynamicVideoBriefing}
                     isExternallyPaused={Boolean(dynamicVideoBriefing)}
                     relatedVideos={NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.slug !== selectedVideo.slug)
