@@ -37,7 +37,10 @@ import {
   NOCTIS_FRONTIER_VIDEO_BY_ENGINE_ID,
   type NoctisFrontierVideoItem,
 } from "@/lib/noctis-frontiers-videos"
-import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
+import {
+  ConnectLnStudioPlayer,
+  notifyExclusiveVideoPlay,
+} from "./ConnectLnStudioPlayer"
 import { NoctisDynamicVideoBriefingPlayer } from "./NoctisDynamicVideoBriefingPlayer"
 import type { Post, UserProfile } from "@/lib/connectln-data"
 
@@ -85,6 +88,7 @@ export function NoctisFrontiersChannelModal({
   const [videoCategory, setVideoCategory] = useState<
     "all" | "engines" | "engineering" | "clinical" | "specialist"
   >("all")
+  const [visibleVideoCount, setVisibleVideoCount] = useState<number>(12)
   const [dynamicVideoBriefing, setDynamicVideoBriefing] = useState<{
     engineId: string
     engineName: string
@@ -110,7 +114,14 @@ export function NoctisFrontiersChannelModal({
   useEffect(() => {
     if (!open) return
     setActiveTab(initialTab)
+    setVisibleVideoCount(12)
+    // Pause any background Home or Media video immediately so the modal video never fights for CPU/GPU/audio
+    notifyExclusiveVideoPlay("noctis-frontiers-modal-player")
   }, [open, initialTab])
+
+  useEffect(() => {
+    setVisibleVideoCount(12)
+  }, [videoCategory, searchQuery])
 
   useEffect(() => {
     if (!open) return
@@ -315,7 +326,7 @@ export function NoctisFrontiersChannelModal({
   return (
     <div
       data-testid="noctis-frontiers-modal"
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-5"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3 sm:p-5"
       onClick={onClose}
     >
       <div
@@ -585,6 +596,7 @@ export function NoctisFrontiersChannelModal({
                 <div className="rounded-2xl overflow-hidden border border-emerald-500/30 bg-[#04100d] shadow-xl">
                   <ConnectLnStudioPlayer
                     key={selectedVideo.slug}
+                    playerId="noctis-frontiers-modal-player"
                     youtubeId={selectedVideo.youtubeId}
                     directVideoUrl={selectedVideo.mp4Url}
                     sourceProvider="connectln_native"
@@ -668,8 +680,8 @@ export function NoctisFrontiersChannelModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {NOCTIS_FRONTIERS_VIDEOS.filter((v) => {
+              {(() => {
+                const filteredVideos = NOCTIS_FRONTIERS_VIDEOS.filter((v) => {
                   if (videoCategory === "engines" && v.kind !== "engine") return false
                   if (videoCategory === "engineering" && !v.engineId.startsWith("NEC-")) return false
                   if (
@@ -695,58 +707,80 @@ export function NoctisFrontiersChannelModal({
                     v.engineId.toLowerCase().includes(q) ||
                     v.speaker.toLowerCase().includes(q)
                   )
-                }).map((vid) => {
-                  const isCurrent = selectedVideo?.slug === vid.slug
-                  return (
-                    <button
-                      key={vid.slug}
-                      type="button"
-                      onClick={() => {
-                        setSelectedVideo(vid)
-                        setDynamicVideoBriefing(null)
-                      }}
-                      className={`text-left rounded-xl overflow-hidden border transition-all cursor-pointer flex flex-col ${
-                        isCurrent
-                          ? "border-amber-400 bg-[#0d2a22] ring-1 ring-amber-400/50"
-                          : "border-emerald-500/25 bg-[#091e18] hover:border-amber-400/55"
-                      }`}
-                    >
-                      <div className="relative aspect-video bg-black overflow-hidden">
-                        <img
-                          src={vid.posterUrl}
-                          alt={vid.title}
-                          className="w-full h-full object-cover opacity-90"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                        <span className="absolute top-2 left-2 rounded-full bg-black/75 border border-emerald-400/40 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-300">
-                          {vid.engineId}
-                        </span>
-                        <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                          {vid.durationLabel}
-                        </span>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="h-10 w-10 rounded-full bg-amber-400/90 text-zinc-950 flex items-center justify-center shadow-lg">
-                            <Play className="h-4 w-4 fill-current ml-0.5" />
-                          </span>
-                        </div>
+                })
+                const displayedVideos = filteredVideos.slice(0, visibleVideoCount)
+                return (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      {displayedVideos.map((vid) => {
+                        const isCurrent = selectedVideo?.slug === vid.slug
+                        return (
+                          <button
+                            key={vid.slug}
+                            type="button"
+                            onClick={() => {
+                              setSelectedVideo(vid)
+                              setDynamicVideoBriefing(null)
+                              notifyExclusiveVideoPlay("noctis-frontiers-modal-player")
+                            }}
+                            className={`text-left rounded-xl overflow-hidden border transition-colors cursor-pointer flex flex-col ${
+                              isCurrent
+                                ? "border-amber-400 bg-[#0d2a22] ring-1 ring-amber-400/50"
+                                : "border-emerald-500/25 bg-[#091e18] hover:border-amber-400/55"
+                            }`}
+                          >
+                            <div className="relative aspect-video bg-black overflow-hidden">
+                              <img
+                                src={vid.posterUrl}
+                                alt={vid.title}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-full h-full object-cover opacity-90"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                              <span className="absolute top-2 left-2 rounded-full bg-black/75 border border-emerald-400/40 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-300">
+                                {vid.engineId}
+                              </span>
+                              <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                                {vid.durationLabel}
+                              </span>
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <span className="h-10 w-10 rounded-full bg-amber-400/90 text-zinc-950 flex items-center justify-center shadow-lg">
+                                  <Play className="h-4 w-4 fill-current ml-0.5" />
+                                </span>
+                              </div>
+                            </div>
+                            <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                              <div>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                                  {vid.kind === "studio" ? "Frontier Studio Track" : "Sovereign Engine"}
+                                </span>
+                                <h4 className="text-xs font-extrabold text-white leading-snug line-clamp-2 mt-0.5">
+                                  {vid.title}
+                                </h4>
+                              </div>
+                              <p className="text-[11px] text-emerald-200/75 truncate">
+                                {vid.speaker}
+                              </p>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    {filteredVideos.length > visibleVideoCount && (
+                      <div className="flex justify-center pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setVisibleVideoCount((c) => c + 24)}
+                          className="rounded-full border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-5 py-2 text-xs font-bold text-emerald-200 transition-colors cursor-pointer"
+                        >
+                          Load more documentaries ({filteredVideos.length - visibleVideoCount} remaining)
+                        </button>
                       </div>
-                      <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
-                        <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                            {vid.kind === "studio" ? "Frontier Studio Track" : "Sovereign Engine"}
-                          </span>
-                          <h4 className="text-xs font-extrabold text-white leading-snug line-clamp-2 mt-0.5">
-                            {vid.title}
-                          </h4>
-                        </div>
-                        <p className="text-[11px] text-emerald-200/75 truncate">
-                          {vid.speaker}
-                        </p>
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
+                    )}
+                  </>
+                )
+              })()}
             </div>
           ) : activeTab === "frontiers" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
