@@ -345,7 +345,8 @@ export function ConnectLnIncomingCallBanner({
     startLoudPhoneRingtone()
     // Vibrate phone immediately (works even when the phone is on silent mode!)
     try {
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      const ua = typeof navigator !== "undefined" ? (navigator as any).userActivation : undefined
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && (!ua || ua.hasBeenActive)) {
         navigator.vibrate([800, 250, 800, 250, 1000])
       }
     } catch {}
@@ -1090,30 +1091,26 @@ export function ConnectLnIncomingCallBanner({
 
   // Continuous WhatsApp-style mobile phone vibration while actively ringing (even when phone is silent)
   useEffect(() => {
-    if (!incomingCall?.id || hasOpenModal || isAlreadyInCallStudio || isDndActive) {
+    const trySafeVibrate = (pattern: number | number[]) => {
       try {
-        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-          navigator.vibrate(0)
+        const ua = typeof navigator !== "undefined" ? (navigator as any).userActivation : undefined
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && (!ua || ua.hasBeenActive)) {
+          navigator.vibrate(pattern)
         }
       } catch {}
+    }
+    if (!incomingCall?.id || hasOpenModal || isAlreadyInCallStudio || isDndActive) {
+      trySafeVibrate(0)
       return
     }
     const pulseVibrate = () => {
-      try {
-        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-          navigator.vibrate([800, 250, 800, 250, 900])
-        }
-      } catch {}
+      trySafeVibrate([800, 250, 800, 250, 900])
     }
     pulseVibrate()
     const vibTimer = window.setInterval(pulseVibrate, 3200)
     return () => {
       window.clearInterval(vibTimer)
-      try {
-        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-          navigator.vibrate(0)
-        }
-      } catch {}
+      trySafeVibrate(0)
     }
   }, [incomingCall?.id, hasOpenModal, isAlreadyInCallStudio, isDndActive])
 

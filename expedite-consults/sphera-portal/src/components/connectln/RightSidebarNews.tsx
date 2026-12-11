@@ -233,14 +233,14 @@ export function RightSidebarNews({
         {/* Subtle 2-chip quick sparks */}
         <div className="flex items-center gap-1.5">
           {[
-            { label: "✨ Resume Review", q: "Resume optimization tips" },
+            { label: "✨ Resume Tips", q: "Resume optimization tips" },
             { label: "🎯 Pay Guide", q: "Top roles and compensation guide" },
           ].map((chip, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => onOpenAIAssistant && onOpenAIAssistant(chip.q)}
-              className="flex-1 min-w-0 text-[11px] font-semibold rounded-lg bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800/60 dark:hover:bg-zinc-800 text-[#404040] dark:text-zinc-300 px-1.5 py-1.5 transition-colors border border-zinc-200/70 dark:border-zinc-700/60 whitespace-nowrap cursor-pointer text-center"
+              className="flex-1 min-w-0 text-[10.5px] font-semibold rounded-lg bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800/60 dark:hover:bg-zinc-800 text-[#404040] dark:text-zinc-300 px-1.5 py-1.5 transition-colors border border-zinc-200/70 dark:border-zinc-700/60 whitespace-nowrap cursor-pointer text-center"
             >
               {chip.label}
             </button>

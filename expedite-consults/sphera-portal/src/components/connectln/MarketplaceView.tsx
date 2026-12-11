@@ -1117,8 +1117,7 @@ export function MarketplaceView({
               <button
                 type="submit"
                 disabled={isNoctisSalesLoading || !noctisSalesQuestion.trim()}
-                style={{ color: '#FBF8F3' }}
-                className="rounded-xl bg-[#7C4225] hover:bg-[#5E3119] disabled:bg-[#D8CEBE] px-4 py-2 text-xs font-extrabold text-[#FBF8F3] transition-all cursor-pointer shrink-0"
+                className="rounded-xl bg-[#7C4225] hover:bg-[#5E3119] text-white disabled:bg-zinc-200 disabled:text-zinc-600 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-400 disabled:cursor-not-allowed px-4 py-2 text-xs font-extrabold transition-all cursor-pointer shrink-0"
               >
                 {isNoctisSalesLoading ? "Asking Noctis..." : "Ask Noctis Sales Agent →"}
               </button>
