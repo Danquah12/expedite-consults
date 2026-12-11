@@ -570,12 +570,19 @@ export function AutoPlayInViewVideo({
         return
       }
       if (typeof window !== "undefined") {
-        ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+        const w = window as unknown as {
+          __connectlnAudioUnlocked?: boolean
+          __connectlnModalVideoActive?: boolean
+          __connectlnActiveVideoPlayerId?: string
+        }
+        w.__connectlnAudioUnlocked = true
+        if (w.__connectlnModalVideoActive) return
+        if (w.__connectlnActiveVideoPlayerId && w.__connectlnActiveVideoPlayerId !== resolvedSlotId) return
       }
       const v = videoRef.current
       if (!v) return
       if (!v.muted && v.volume > 0) return
-      const focusedNow = isInFocusRef.current || (!v.paused && !v.ended)
+      const focusedNow = isInFocusRef.current && !v.paused && !v.ended
       if (!focusedNow || userManuallyMutedRef.current || isTargetNonEnglish()) return
       const callSilent = Boolean(
         (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive

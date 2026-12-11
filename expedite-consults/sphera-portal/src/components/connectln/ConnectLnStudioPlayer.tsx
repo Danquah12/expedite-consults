@@ -151,9 +151,22 @@ if (typeof window !== "undefined" && !(window as any).__connectlnGlobalVideoGuar
       if (
         target instanceof HTMLVideoElement &&
         !target.srcObject &&
-        target.dataset.connectlnBumper !== "true" &&
         target.dataset.connectlnPriming !== "true"
       ) {
+        const w = window as any
+        // Hard single-voice lock: while Noctis Frontiers modal is open, NEVER let a background video or bumper play!
+        if (
+          w.__connectlnModalVideoActive &&
+          target.dataset.connectlnPlayerId !== "noctis-frontiers-modal-player" &&
+          !target.closest('[data-testid="noctis-frontiers-modal"]')
+        ) {
+          try {
+            target.pause()
+            target.muted = true
+          } catch {}
+          return
+        }
+        if (target.dataset.connectlnBumper === "true") return
         if (!target.dataset.connectlnPlayerId) {
           target.dataset.connectlnPlayerId = `html5-video-${Math.random().toString(36).slice(2, 10)}`
         }
@@ -1100,8 +1113,15 @@ export function ConnectLnStudioPlayer({
     const handleUserGestureUnmute = (evt?: Event) => {
       if (typeof window !== "undefined") {
         ;(window as any).__connectlnAudioUnlocked = true
+        const w = window as any
+        if (w.__connectlnModalVideoActive && effectivePlayerId !== "noctis-frontiers-modal-player") {
+          return
+        }
+        if (w.__connectlnActiveVideoPlayerId && w.__connectlnActiveVideoPlayerId !== effectivePlayerId) {
+          return
+        }
       }
-      if (!isPlayingStateRef.current || initialMuted) return
+      if (effectiveStoppedRef.current || !isPlayingStateRef.current || initialMuted) return
       if (shouldMuteForTranslation()) return
       // On mobile touchscreens, NEVER unmute on scroll gestures (touchstart/touchend/pointerdown)
       // or async cross-origin YouTube events — only real taps (`click`)!

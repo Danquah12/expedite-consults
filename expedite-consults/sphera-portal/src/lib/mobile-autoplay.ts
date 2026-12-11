@@ -478,6 +478,26 @@ export function safeUnmuteVideo(
   if (!video.muted && video.volume > 0 && !video.paused) return
 
   const wasPlaying = !video.paused && !video.ended
+  const expectedActiveId = video.dataset?.connectlnPlayerId || ""
+  const isBlockedByModalOrOtherPlayer = () => {
+    if (typeof window === "undefined") return false
+    const w = window as unknown as {
+      __connectlnModalVideoActive?: boolean
+      __connectlnActiveVideoPlayerId?: string
+    }
+    if (w.__connectlnModalVideoActive && expectedActiveId !== "noctis-frontiers-modal-player") {
+      return true
+    }
+    if (
+      w.__connectlnActiveVideoPlayerId &&
+      expectedActiveId &&
+      w.__connectlnActiveVideoPlayerId !== expectedActiveId
+    ) {
+      return true
+    }
+    return false
+  }
+  if (isBlockedByModalOrOtherPlayer()) return
   try {
     video.defaultMuted = false
     video.removeAttribute("muted")
@@ -490,6 +510,13 @@ export function safeUnmuteVideo(
 
   const recoverIfWebKitPaused = () => {
     if (!video || video.ended) return
+    if (isBlockedByModalOrOtherPlayer()) {
+      try {
+        video.pause()
+        video.muted = true
+      } catch {}
+      return
+    }
     if (shouldStayMuted && shouldStayMuted()) return
     if (video.paused && wasPlaying) {
       video.defaultMuted = true
@@ -549,6 +576,17 @@ export function safeAutoPlayVideo(
   options: SafeAutoPlayOptions = {}
 ): void {
   if (!video) return
+  if (
+    typeof window !== "undefined" &&
+    (window as unknown as { __connectlnModalVideoActive?: boolean }).__connectlnModalVideoActive &&
+    video.dataset?.connectlnPlayerId !== "noctis-frontiers-modal-player"
+  ) {
+    try {
+      video.pause()
+      video.muted = true
+    } catch {}
+    return
+  }
   ensureGlobalMobileAudioUnlock()
   const { wantMuted = false, shouldStillPlay, onPlaying, onMuteChange } = options
 

@@ -125,7 +125,12 @@ export function NoctisFrontiersChannelModal({
       ;(window as any).__connectlnModalVideoActive = true
     }
     notifyExclusiveVideoPlay("noctis-frontiers-modal-player")
+    // Reinforce silence once after 250ms in case a background click/unmute promise was already in flight when the button was clicked
+    const silenceTimer = window.setTimeout(() => {
+      notifyExclusiveVideoPlay("noctis-frontiers-modal-player")
+    }, 250)
     return () => {
+      window.clearTimeout(silenceTimer)
       if (typeof window !== "undefined") {
         ;(window as any).__connectlnModalVideoActive = false
       }
