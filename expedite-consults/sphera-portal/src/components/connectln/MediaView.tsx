@@ -109,12 +109,14 @@ interface MediaViewProps {
   currentUser: UserProfile
   onNavigateTab: (tab: string) => void
   onShareVideoToFeed?: (video: any) => void
+  onOpenNoctisFrontiersVideos?: () => void
 }
 
 export function MediaView({
   currentUser,
   onNavigateTab,
-  onShareVideoToFeed
+  onShareVideoToFeed,
+  onOpenNoctisFrontiersVideos
 }: MediaViewProps) {
   const enclaveId = currentUser?.professionEnclave
   const initialVideos = getEnclaveMediaVideos(enclaveId)
@@ -379,6 +381,17 @@ export function MediaView({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {onOpenNoctisFrontiersVideos && (
+              <button
+                type="button"
+                data-testid="media-open-noctis-frontiers-videos-btn"
+                onClick={onOpenNoctisFrontiersVideos}
+                className="rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>🎬</span>
+                <span>Noctis Frontiers (91 HD)</span>
+              </button>
+            )}
             <a
               href="https://vibetok-learning-hub.vercel.app/reels"
               target="_blank"
@@ -400,6 +413,15 @@ export function MediaView({
 
         {/* Media Navigation Tabs */}
         <div className="mt-5 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          {onOpenNoctisFrontiersVideos && (
+            <button
+              type="button"
+              onClick={onOpenNoctisFrontiersVideos}
+              className="rounded-full px-3.5 py-1.5 text-xs font-bold transition-all shrink-0 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer"
+            >
+              🎬 Noctis Frontiers (91 HD)
+            </button>
+          )}
           {mediaNavTabs.map((tab) => (
             <button
               key={tab.id}

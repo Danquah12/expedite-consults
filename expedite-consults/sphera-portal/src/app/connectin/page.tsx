@@ -5585,6 +5585,38 @@ export default function ConnectLnPage() {
                 </div>
                 )}
 
+                {/* Responsive Noctis Frontiers Video Channel Bar (visible on phones, tablets & laptops where xl right sidebar is collapsed) */}
+                {homeDisplayConfig.sections.showNoctisFrontiersCard !== false && (
+                  <div className="xl:hidden rounded-xl border border-emerald-500/35 bg-gradient-to-r from-[#061813] via-[#09211a] to-[#05120e] px-3.5 py-2.5 text-emerald-50 shadow-xs flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                      <span className="text-xs font-extrabold text-white truncate">
+                        Noctis Frontiers · 91 HD Video Channel
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNoctisFrontiersModal({ open: true, tab: "videos", engineId: undefined })
+                        }
+                        className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-3 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                      >
+                        🎬 Watch Videos (91 HD)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNoctisFrontiersModal({ open: true, tab: "all", engineId: undefined })
+                        }
+                        className="rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                      >
+                        Matrix (18)
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {homeDisplayConfig.sections.showTopProfessionVideos &&
                   remainingStreamPosts.slice(0, visibleStreamCount).map((post, streamIdx) => (
                     <React.Fragment key={post.id}>
@@ -6077,6 +6109,13 @@ export default function ConnectLnPage() {
             currentUser={userData}
             onNavigateTab={(tab) => setActiveTab(tab as any)}
             onShareVideoToFeed={handleShareWheelVideoToFeed}
+            onOpenNoctisFrontiersVideos={() =>
+              setNoctisFrontiersModal({
+                open: true,
+                tab: "videos",
+                engineId: undefined,
+              })
+            }
           />
         )}
 
