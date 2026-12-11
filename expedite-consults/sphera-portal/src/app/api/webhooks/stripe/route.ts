@@ -20,6 +20,59 @@ export async function POST(req: NextRequest) {
     const obj = payload?.data?.object || payload || {}
     const metadata = obj?.metadata || payload?.metadata || {}
 
+    // Handle ConnectLn Commercial Subscription & Job/Sponsorship Checkouts (`metadata.planId`)
+    const planId = String(metadata?.planId || "").trim()
+    if (planId) {
+      const planName = String(metadata?.planName || planId)
+      const intervalLabel = String(metadata?.interval || "month")
+      const buyerEmail = String(obj?.customer_details?.email || obj?.customer_email || "").trim()
+      const buyerName = String(metadata?.customerName || obj?.customer_details?.name || "ConnectLn Member").trim()
+      const amountUsd =
+        typeof obj?.amount_total === "number" ? (obj.amount_total / 100).toFixed(2) : "Paid"
+      const stripeRef = String(obj?.id || payload?.id || `evt_plan_${Date.now().toString(36)}`)
+      const subject = `💳 [ConnectLn Stripe ${eventType}] ${planName} ($${amountUsd} · ${intervalLabel})`
+      const text = [
+        `CONNECTLN COMMERCIAL BILLING CONFIRMATION (${eventType})`,
+        `Plan: ${planName} (${planId})`,
+        `Amount: $${amountUsd} USD (${intervalLabel})`,
+        `Customer: ${buyerName}${buyerEmail ? ` <${buyerEmail}>` : ""}`,
+        `Stripe Reference: ${stripeRef}`,
+      ].join("\n")
+
+      await notifyDmRecipient({
+        recipientName: "Kwesi Asiedu (ConnectLn Billing)",
+        recipientEmail: OWNER_NOTIFICATION_EMAIL,
+        senderName: "ConnectLn Stripe Billing",
+        senderEmail: OWNER_NOTIFICATION_EMAIL,
+        senderHeadline: `Stripe ${eventType} · ${planName}`,
+        subject,
+        text,
+        isExternalRecipient: true,
+      }).catch(() => null)
+
+      if (buyerEmail && buyerEmail.includes("@") && buyerEmail.toLowerCase() !== OWNER_NOTIFICATION_EMAIL) {
+        await notifyDmRecipient({
+          recipientName: buyerName,
+          recipientEmail: buyerEmail,
+          senderName: "ConnectLn Billing · Expedite Consults, LLC",
+          senderEmail: OWNER_NOTIFICATION_EMAIL,
+          senderHeadline: "ConnectLn Subscription & Receipt Confirmation",
+          subject: `✅ Welcome to ${planName} on ConnectLn`,
+          text: `${text}\n\nManage or cancel anytime via https://conectln.com/pricing or email asiedudanquah@gmail.com.`,
+          isExternalRecipient: true,
+        }).catch(() => null)
+      }
+
+      return NextResponse.json({
+        ok: true,
+        webhookProcessed: true,
+        kind: "connectln_plan",
+        eventType,
+        planId,
+        stripeReference: stripeRef,
+      })
+    }
+
     const engagementId = String(
       metadata?.engagementId || payload?.engagementId || "EXP-SOW-17RANSOM"
     ).trim()

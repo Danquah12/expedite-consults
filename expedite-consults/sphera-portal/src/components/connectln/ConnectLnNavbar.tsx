@@ -63,7 +63,8 @@ import {
   Table2,
   Presentation,
   Receipt,
-  Crown
+  Crown,
+  Newspaper
 } from "lucide-react"
 import { UserProfile, SuggestedConnection, getEnclaveConnectedMembers } from "@/lib/connectln-data"
 import { WORK_BUSINESS_MENU_ITEMS, WorkBusinessItemId } from "@/lib/work-business-data"
@@ -478,7 +479,7 @@ export function ConnectLnNavbar({
     { id: "security", label: "Account Security & IAM Settings", icon: "🔑", badge: "Security", desc: "Passkeys, MFA, active sessions, and privacy controls", url: undefined },
     { id: "noctissocial", label: "Noctis Social (noctis.social)", icon: "🎬", badge: "360 Universe", desc: "Create, learn, and connect in 60 seconds — embedded inside ConnectLn 360", url: undefined },
     { id: "noctisclinic", label: "Noctis Clinic (dstrike.app/noctis)", icon: "⚡", badge: "360 Universe", desc: "Watch a Spark. Pass a drill. Take the stamp — embedded inside ConnectLn 360", url: undefined },
-    { id: "ext-desknote", label: "Desk Note", icon: "📓", badge: "Live App", desc: "Unified digital notebook, field logs & collaborative workspace (https://desk-note.app/)", url: "https://desk-note.app/" },
+    { id: "ext-desknote", label: "Desk Note — Live News & Markets", icon: "📰", badge: "Live App", desc: "Live fact-scored headlines, Markets & Economy quotes, and free daily brief (desk-note.app)", url: "https://desk-note.app/?utm_source=connectln&utm_medium=launcher&utm_campaign=ecosystem_crosslink" },
     { id: "ext-noctis-ai", label: "Ask Noctis AI", icon: "🌌", badge: "Live App", desc: "Autonomous Cyber & Enterprise Intelligence Assistant (www.dstrike.app/noctis)", url: "https://www.dstrike.app/noctis" },
     { id: "ext-pdfadore", label: "PDFAdore Document Suite", icon: "📑", badge: "Live App", desc: "Sign, convert, redact, and analyze PDF documents", url: "https://www.pdfadore.com" },
     { id: "ext-launchpad", label: "Expedite Launchpad Hub", icon: "⚡", badge: "Live App", desc: "Unified Expedite Consults enterprise application portal", url: "https://launchpad.expediteconsults.com" },
@@ -1456,6 +1457,18 @@ export function ConnectLnNavbar({
               <span>360 Portal</span>
             </Link>
 
+            <a
+              href="https://desk-note.app/?utm_source=connectln&utm_medium=top_nav&utm_campaign=ecosystem_crosslink"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="navbar-desknote-btn"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 dark:border-amber-700 bg-amber-50/95 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors shrink-0"
+              title="Open Desk Note — Live Fact-Scored News & Markets"
+            >
+              <Newspaper strokeWidth={2} className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
+              <span>Desk Note</span>
+            </a>
+
             <button
               type="button"
               data-testid="navbar-pdf-studio-btn"
@@ -1470,6 +1483,15 @@ export function ConnectLnNavbar({
               <FileSignature strokeWidth={2} className="h-3.5 w-3.5" />
               <span>PDF Studio</span>
             </button>
+
+            <a
+              href="/pricing"
+              data-testid="navbar-pricing-btn"
+              className="hidden lg:inline-flex items-center gap-1 rounded-full border border-emerald-300/80 dark:border-emerald-700 bg-emerald-50/95 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-3 py-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors shrink-0"
+              title="ConnectLn Pro, Noctis Frontiers & Business Plans"
+            >
+              <span>Plans</span>
+            </a>
 
             <button
               type="button"

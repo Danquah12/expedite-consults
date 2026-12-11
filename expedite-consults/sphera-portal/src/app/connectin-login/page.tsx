@@ -2077,8 +2077,12 @@ export default function ConnectInLoginPage() {
           <Link href="/connectin-portal" className="font-semibold text-[#0067B8] dark:text-sky-400 hover:underline">ConnectLn 360 Portal</Link>
           <Link href="/connectin-portal#download-app" className="hover:underline">Download App (Android &amp; iOS)</Link>
           <Link href="/about-us" className="hover:underline">{t("footer_about", "About")}</Link>
-          <Link href="/assessment" className="hover:underline">{t("footer_security", "Security Framework")}</Link>
-          <Link href="/legal/privacy-policy" className="hover:underline">{t("footer_privacy", "Privacy Policy")}</Link>
+          <Link href="/pricing" className="hover:underline font-semibold text-emerald-700 dark:text-emerald-400">Plans &amp; Pricing</Link>
+          <Link href="/legal/terms" className="hover:underline">Terms of Service</Link>
+          <Link href="/legal/privacy-policy" className="hover:underline">{t("footer_privacy", "Privacy & SMS Policy")}</Link>
+          <Link href="/legal/refund-policy" className="hover:underline">Refund Policy</Link>
+          <Link href="/legal/disclaimers" className="hover:underline">Disclaimers</Link>
+          <Link href="/legal/dmca" className="hover:underline">DMCA</Link>
           <Link href="/contact-us" className="hover:underline">{t("footer_support", "Support")}</Link>
         </div>
         <p className="text-zinc-400">Expedite Consults LLC © 2026 · ConnectLn Zero-Trust Identity Protocol</p>
