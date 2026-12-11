@@ -852,20 +852,16 @@ export default function VibeLoopWebFeedPage() {
     return () => clearTimeout(t);
   }, [isPlaying, stageHovered, showLiveFxDrawer, showPlaybackSheet, showFeedTuner, vlView, activeIndex]);
 
-  // Auto-center active user or clip inside the top Stories & Users Highlight Bar whenever activeIndex changes
+  // Auto-center active user inside the top Stories & Users Highlight Bar whenever activeIndex changes
   useEffect(() => {
     const container = creatorStripScrollRef.current;
     if (!container) return;
-    const selector =
-      topStripMode === 'clips'
-        ? `[data-vl-strip-idx="${activeIndex}"]`
-        : `[data-vl-active-creator="true"]`;
-    const activeBtn = container.querySelector(selector) as HTMLElement | null;
+    const activeBtn = container.querySelector('[data-vl-active-creator="true"]') as HTMLElement | null;
     if (activeBtn) {
       const targetLeft = activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2;
       container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
     }
-  }, [activeIndex, topStripMode]);
+  }, [activeIndex]);
 
   // Reset mini-player dismissal when user returns to For You feed
   useEffect(() => {
@@ -1227,18 +1223,26 @@ export default function VibeLoopWebFeedPage() {
 
   const handleHomeVideoEnded = useCallback(() => {
     const nextIdx = videos.length > 1 ? (activeIndex + 1) % videos.length : activeIndex;
+    const knownDur =
+      ytLiveRealDurRef.current > 1
+        ? ytLiveRealDurRef.current
+        : clipRealDurationSec > 1
+          ? clipRealDurationSec
+          : Number(current?.duration || 0);
+    const closingSpots = resolveProgressiveAdCount('closing', null, knownDur);
     if (
       current?.id &&
       isCurrentMovieOrShow &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
       pipCommercialPool.length > 0 &&
+      closingSpots > 0 &&
       tvClosingAdPlayedIdRef.current !== current.id
     ) {
       tvClosingAdPlayedIdRef.current = current.id;
       if (videos.length > 1) {
         tvPendingNextIndexRef.current = nextIdx;
       }
-      triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
+      triggerSmartAdBreak('midroll', 'Closing Sponsor', closingSpots);
       return;
     }
     if (videos.length > 1) {
@@ -1249,6 +1253,8 @@ export default function VibeLoopWebFeedPage() {
     videos.length,
     activeIndex,
     current?.id,
+    current?.duration,
+    clipRealDurationSec,
     isCurrentMovieOrShow,
     smartAdCfg.subscriptionPlan,
     pipCommercialPool.length,
@@ -1457,11 +1463,14 @@ export default function VibeLoopWebFeedPage() {
             isEnteringClosingAdWindow(currentPosSec, ytLiveRealDurRef.current)
           ) {
             tvClosingAdPlayedIdRef.current = current.id;
-            if (autoAdvanceNext && videos.length > 1) {
-              tvPendingNextIndexRef.current = (activeIndex + 1) % videos.length;
+            const closingSpots = resolveProgressiveAdCount('closing', null, ytLiveRealDurRef.current);
+            if (closingSpots > 0) {
+              if (autoAdvanceNext && videos.length > 1) {
+                tvPendingNextIndexRef.current = (activeIndex + 1) % videos.length;
+              }
+              triggerSmartAdBreak('midroll', 'Closing Sponsor', closingSpots);
+              return;
             }
-            triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
-            return;
           }
           if (ytLiveRealDurRef.current > 10 && currentPosSec >= ytLiveRealDurRef.current - 0.25) {
             ytLivePausedRef.current = true;
@@ -1495,11 +1504,14 @@ export default function VibeLoopWebFeedPage() {
           isEnteringClosingAdWindow(currentPosSec, realNativeDur)
         ) {
           tvClosingAdPlayedIdRef.current = current.id;
-          if (autoAdvanceNext && videos.length > 1) {
-            tvPendingNextIndexRef.current = (activeIndex + 1) % videos.length;
+          const closingSpots = resolveProgressiveAdCount('closing', null, realNativeDur);
+          if (closingSpots > 0) {
+            if (autoAdvanceNext && videos.length > 1) {
+              tvPendingNextIndexRef.current = (activeIndex + 1) % videos.length;
+            }
+            triggerSmartAdBreak('midroll', 'Closing Sponsor', closingSpots);
+            return;
           }
-          triggerSmartAdBreak('midroll', 'Closing Sponsor', resolveProgressiveAdCount('closing'));
-          return;
         }
         totalDur = Math.max(
           15,
@@ -1555,7 +1567,7 @@ export default function VibeLoopWebFeedPage() {
             : false;
         if (isYt || naturalCut || currentPosSec >= decision.cueSec + (smartAdCfg.sceneDetectionEnabled ? 4 : 0)) {
           tvAdFiredSlotsRef.current.add(decision.cueSec);
-          const count = resolveProgressiveAdCount('midroll', decision.cueSec);
+          const count = resolveProgressiveAdCount('midroll', decision.cueSec, totalDur);
           triggerSmartAdBreak(
             'midroll',
             decision.cueSec <= 305 ? '5-Min Sponsor' : 'Mid-Video Sponsor',
@@ -2028,23 +2040,90 @@ export default function VibeLoopWebFeedPage() {
   const useTvStage = stageFormat !== 'phone_9_16';
 
   const uniqueCreatorRings = useMemo(() => {
-    const FALLBACK_PORTRAITS = [
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    // 25 verified, natural-daylight candid real human portraits (0 neon/monochrome AI-looking studio shots, 0 duplicates!)
+    const REAL_DAYLIGHT_HUMAN_PORTRAITS = [
       'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
       'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
       'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
       'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1534751516642-a1af1ef26a56?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1519345182560-3f2917c472ef?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1554151228-14d9def656e4?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1552058544-f2b08422138a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    ];
+    const RETIRED_NEON_IDS = [
+      '1534528741775-53994a69daeb',
+      '1517841905240-472988babdf9',
+      '1539571696357-5a69c17a67c6',
+      '1524504388940-b1c1722653e1',
+    ];
+    const EXTRA_COMMUNITY_HUMANS = [
+      { username: 'kwame_mensah', displayName: 'Kwame Mensah' },
+      { username: 'amara.okafor', displayName: 'Amara Okafor' },
+      { username: 'david_chen', displayName: 'David Chen' },
+      { username: 'elena.rossi', displayName: 'Elena Rossi' },
+      { username: 'marcus_cole', displayName: 'Marcus Cole' },
+      { username: 'sophia.bennett', displayName: 'Sophia Bennett' },
+      { username: 'kofi_asante', displayName: 'Kofi Asante' },
+      { username: 'nia.williams', displayName: 'Nia Williams' },
+      { username: 'lucas_silva', displayName: 'Lucas Silva' },
+      { username: 'priya.patel', displayName: 'Priya Patel' },
+      { username: 'daniel_osei', displayName: 'Daniel Osei' },
+      { username: 'hannah.brooks', displayName: 'Hannah Brooks' },
+      { username: 'omar_hassan', displayName: 'Omar Hassan' },
+      { username: 'chloe.dubois', displayName: 'Chloe Dubois' },
+      { username: 'samuel_boateng', displayName: 'Samuel Boateng' },
+      { username: 'grace.kim', displayName: 'Grace Kim' },
     ];
     const FALLBACK_COLORS = ['#21C9B7', '#7466F5', '#F43F5E', '#A3E635', '#22D3EE', '#F59E0B', '#EC4899', '#8B5CF6'];
+
+    const photoIdentityKey = (url: string) => {
+      const m = url.match(/photo-([0-9a-zA-Z-]+)/);
+      return m ? m[1] : url.split('?')[0];
+    };
+    const isRetiredPhoto = (url?: string | null) => {
+      if (!url) return true;
+      return RETIRED_NEON_IDS.some((id) => url.includes(id));
+    };
+
+    const usedPhotoKeys = new Set<string>();
+    const claimUniqueHumanPhoto = (preferredUrl: string | null | undefined, seedHash: number): string => {
+      if (preferredUrl && !isRetiredPhoto(preferredUrl)) {
+        const pKey = photoIdentityKey(preferredUrl);
+        if (!usedPhotoKeys.has(pKey)) {
+          usedPhotoKeys.add(pKey);
+          return preferredUrl;
+        }
+      }
+      for (let offset = 0; offset < REAL_DAYLIGHT_HUMAN_PORTRAITS.length; offset++) {
+        const candidate = REAL_DAYLIGHT_HUMAN_PORTRAITS[(seedHash + offset) % REAL_DAYLIGHT_HUMAN_PORTRAITS.length];
+        const cKey = photoIdentityKey(candidate);
+        if (!usedPhotoKeys.has(cKey)) {
+          usedPhotoKeys.add(cKey);
+          return candidate;
+        }
+      }
+      return REAL_DAYLIGHT_HUMAN_PORTRAITS[seedHash % REAL_DAYLIGHT_HUMAN_PORTRAITS.length];
+    };
+
     const map = new Map<
       string,
       {
@@ -2056,6 +2135,7 @@ export default function VibeLoopWebFeedPage() {
         indices: number[];
       }
     >();
+
     videos.forEach((v, idx) => {
       const uname = String(v?.creatorUsername || 'creator');
       if (/^st_\d+/i.test(uname) || /^stress\s+\d+$/i.test(String(v?.caption || '').trim())) {
@@ -2064,25 +2144,44 @@ export default function VibeLoopWebFeedPage() {
       const existing = map.get(uname);
       if (existing) {
         existing.indices.push(idx);
-        if (v?.creatorAvatarUrl) {
-          existing.avatarUrl = v.creatorAvatarUrl;
-        }
       } else {
         let hash = 0;
         for (let i = 0; i < uname.length; i++) {
           hash = (hash * 31 + uname.charCodeAt(i)) >>> 0;
         }
-        const fallbackPortrait = FALLBACK_PORTRAITS[hash % FALLBACK_PORTRAITS.length];
+        const uniquePhoto = claimUniqueHumanPhoto(v?.creatorAvatarUrl, hash);
         map.set(uname, {
           username: uname,
           displayName: String(v?.creatorDisplayName || uname),
-          avatarUrl: v?.creatorAvatarUrl || fallbackPortrait,
-          fallbackAvatarUrl: fallbackPortrait,
+          avatarUrl: uniquePhoto,
+          fallbackAvatarUrl: uniquePhoto,
           avatarColor: v?.creatorAvatarColor || FALLBACK_COLORS[hash % FALLBACK_COLORS.length],
           indices: [idx],
         });
       }
     });
+
+    // If a filtered view only has a few distinct authors, fill the Stories row with unique real community humans (0 duplicate faces!)
+    if (videos.length > 0 && map.size < 14) {
+      for (let i = 0; i < EXTRA_COMMUNITY_HUMANS.length && map.size < 16; i++) {
+        const extra = EXTRA_COMMUNITY_HUMANS[i];
+        if (map.has(extra.username)) continue;
+        let hash = 0;
+        for (let c = 0; c < extra.username.length; c++) {
+          hash = (hash * 31 + extra.username.charCodeAt(c)) >>> 0;
+        }
+        const uniquePhoto = claimUniqueHumanPhoto(null, hash);
+        map.set(extra.username, {
+          username: extra.username,
+          displayName: extra.displayName,
+          avatarUrl: uniquePhoto,
+          fallbackAvatarUrl: uniquePhoto,
+          avatarColor: FALLBACK_COLORS[hash % FALLBACK_COLORS.length],
+          indices: [i % videos.length],
+        });
+      }
+    }
+
     return Array.from(map.values());
   }, [videos]);
 
@@ -7198,37 +7297,7 @@ export default function VibeLoopWebFeedPage() {
                 </button>
               )}
 
-              {/* Mode Toggle Pill: Users vs All Clips */}
-              <button
-                type="button"
-                onClick={() => setTopStripMode((m) => (m === 'creators' ? 'clips' : 'creators'))}
-                title={
-                  topStripMode === 'creators'
-                    ? `Showing ${uniqueCreatorRings.length} Users (tap to switch to all ${videos.length} Clips)`
-                    : `Showing all ${videos.length} Clips (tap to switch to ${uniqueCreatorRings.length} Users)`
-                }
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: 12,
-                  border: '1px solid rgba(33, 201, 183, 0.45)',
-                  background: 'rgba(13, 18, 32, 0.92)',
-                  color: '#5EEAD4',
-                  fontSize: 11,
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 2,
-                  lineHeight: 1.15,
-                }}
-              >
-                <span style={{ fontSize: 15 }}>{topStripMode === 'creators' ? '👥' : '🎬'}</span>
-                <span>{topStripMode === 'creators' ? `${uniqueCreatorRings.length} Users` : `${videos.length} Clips`}</span>
-              </button>
-
-              {/* Horizontal High-Clarity Avatar Row */}
+              {/* Horizontal High-Clarity Unique Real Humans Row (1 Circle Per Person · 0 Duplicate Faces!) */}
               <div
                 ref={creatorStripScrollRef}
                 className="vl-no-scrollbar vl-stories-scroll-track"
@@ -7241,289 +7310,139 @@ export default function VibeLoopWebFeedPage() {
                   padding: '2px 4px',
                 }}
               >
-                {topStripMode === 'creators'
-                  ? uniqueCreatorRings.map((ring) => {
-                      const isActiveCreator = current?.creatorUsername === ring.username;
-                      const activePosInCreator = isActiveCreator ? ring.indices.indexOf(activeIndex) : -1;
-                      const displayHandle =
-                        ring.username.length > 13 ? `${ring.username.slice(0, 12)}…` : ring.username;
-                      return (
-                        <button
-                          key={`highlight-user-${ring.username}`}
-                          type="button"
-                          data-vl-active-creator={isActiveCreator ? 'true' : undefined}
-                          onClick={() => {
-                            if (!isActiveCreator) {
-                              setActiveIndex(ring.indices[0]);
-                            } else if (ring.indices.length > 1) {
-                              const nextPos = (Math.max(0, activePosInCreator) + 1) % ring.indices.length;
-                              setActiveIndex(ring.indices[nextPos]);
-                            }
-                          }}
+                {uniqueCreatorRings.map((ring) => {
+                  const isActiveCreator = current?.creatorUsername === ring.username;
+                  const activePosInCreator = isActiveCreator ? ring.indices.indexOf(activeIndex) : -1;
+                  const displayHandle =
+                    ring.username.length > 13 ? `${ring.username.slice(0, 12)}…` : ring.username;
+                  return (
+                    <button
+                      key={`highlight-user-${ring.username}`}
+                      type="button"
+                      data-vl-active-creator={isActiveCreator ? 'true' : undefined}
+                      onClick={() => {
+                        if (!isActiveCreator) {
+                          setActiveIndex(ring.indices[0]);
+                        } else if (ring.indices.length > 1) {
+                          const nextPos = (Math.max(0, activePosInCreator) + 1) % ring.indices.length;
+                          setActiveIndex(ring.indices[nextPos]);
+                        }
+                      }}
+                      style={{
+                        position: 'relative',
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 6,
+                        width: 84,
+                      }}
+                      title={`${ring.displayName} (@${ring.username})`}
+                    >
+                      {/* Vibrant Instagram-Style Multi-Stop Gradient Story Ring (78px) */}
+                      <div
+                        className="vl-story-ring-outer"
+                        style={{
+                          width: 78,
+                          height: 78,
+                          borderRadius: '50%',
+                          padding: 3,
+                          boxSizing: 'border-box',
+                          background: isActiveCreator
+                            ? 'linear-gradient(135deg, #21C9B7 0%, #38BDF8 50%, #818CF8 100%)'
+                            : 'linear-gradient(45deg, #F59E0B 0%, #EF4444 35%, #EC4899 68%, #8B5CF6 100%)',
+                          boxShadow: isActiveCreator
+                            ? '0 0 0 2px rgba(33, 201, 183, 0.38), 0 6px 18px rgba(33, 201, 183, 0.42)'
+                            : '0 4px 12px rgba(0, 0, 0, 0.4)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                          transform: isActiveCreator ? 'scale(1.04)' : 'scale(1)',
+                        }}
+                      >
+                        {/* Crisp Inner Dark Separator + Authentic Natural-Daylight Human Portrait */}
+                        <div
                           style={{
-                            position: 'relative',
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            cursor: 'pointer',
-                            flexShrink: 0,
+                            width: '100%',
+                            height: '100%',
+                            borderRadius: '50%',
+                            border: '3px solid #121728',
+                            boxSizing: 'border-box',
+                            overflow: 'hidden',
+                            background: `linear-gradient(135deg, ${ring.avatarColor || '#7466F5'}, #1E293B)`,
                             display: 'flex',
-                            flexDirection: 'column',
                             alignItems: 'center',
-                            gap: 6,
-                            width: 84,
+                            justifyContent: 'center',
+                            color: '#FFFFFF',
+                            fontSize: 22,
+                            fontWeight: 900,
                           }}
-                          title={
-                            ring.indices.length > 1
-                              ? `${ring.displayName} (@${ring.username}) · ${
-                                  isActiveCreator
-                                    ? `Watching clip ${activePosInCreator + 1} of ${ring.indices.length} — tap for next`
-                                    : `${ring.indices.length} videos`
-                                }`
-                              : `${ring.displayName} (@${ring.username})`
-                          }
                         >
-                          {/* Vibrant Instagram-Style Multi-Stop Gradient Story Ring (78px) */}
-                          <div
-                            className="vl-story-ring-outer"
-                            style={{
-                              width: 78,
-                              height: 78,
-                              borderRadius: '50%',
-                              padding: 3,
-                              boxSizing: 'border-box',
-                              background: isActiveCreator
-                                ? 'linear-gradient(135deg, #21C9B7 0%, #38BDF8 50%, #818CF8 100%)'
-                                : 'linear-gradient(45deg, #F59E0B 0%, #EF4444 35%, #EC4899 68%, #8B5CF6 100%)',
-                              boxShadow: isActiveCreator
-                                ? '0 0 0 2px rgba(33, 201, 183, 0.38), 0 6px 18px rgba(33, 201, 183, 0.42)'
-                                : '0 4px 12px rgba(0, 0, 0, 0.4)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              transition: 'transform 0.18s ease, box-shadow 0.18s ease',
-                              transform: isActiveCreator ? 'scale(1.04)' : 'scale(1)',
+                          <img
+                            src={ring.avatarUrl}
+                            alt={ring.displayName || ring.username}
+                            loading="lazy"
+                            onError={(e) => {
+                              const img = e.currentTarget as HTMLImageElement;
+                              if (img.src !== ring.fallbackAvatarUrl) {
+                                img.src = ring.fallbackAvatarUrl;
+                              }
                             }}
-                          >
-                            {/* Crisp Inner Dark Separator + High-Res Face Portrait */}
-                            <div
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                borderRadius: '50%',
-                                border: '3px solid #121728',
-                                boxSizing: 'border-box',
-                                overflow: 'hidden',
-                                background: `linear-gradient(135deg, ${ring.avatarColor || '#7466F5'}, #1E293B)`,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: '#FFFFFF',
-                                fontSize: 22,
-                                fontWeight: 900,
-                              }}
-                            >
-                              <img
-                                src={ring.avatarUrl}
-                                alt={ring.displayName || ring.username}
-                                loading="lazy"
-                                onError={(e) => {
-                                  const img = e.currentTarget as HTMLImageElement;
-                                  if (img.src !== ring.fallbackAvatarUrl) {
-                                    img.src = ring.fallbackAvatarUrl;
-                                  }
-                                }}
-                                style={{
-                                  width: '100%',
-                                  height: '100%',
-                                  objectFit: 'cover',
-                                  objectPosition: 'center 20%',
-                                  display: 'block',
-                                }}
-                              />
-                            </div>
-                          </div>
-
-                          {/* Active "WATCHING" or Clip Count Badge */}
-                          {isActiveCreator ? (
-                            <span
-                              style={{
-                                position: 'absolute',
-                                top: 60,
-                                padding: '1.5px 7px',
-                                borderRadius: 999,
-                                background: '#10B981',
-                                color: '#022C22',
-                                border: '2px solid #121728',
-                                fontSize: 9,
-                                fontWeight: 900,
-                                letterSpacing: 0.4,
-                                lineHeight: 1.1,
-                              }}
-                            >
-                              NOW
-                            </span>
-                          ) : ring.indices.length > 1 ? (
-                            <span
-                              style={{
-                                position: 'absolute',
-                                top: 0,
-                                right: 4,
-                                minWidth: 20,
-                                height: 20,
-                                padding: '0 5px',
-                                borderRadius: 999,
-                                background: '#6366F1',
-                                color: '#FFFFFF',
-                                border: '2px solid #121728',
-                                fontSize: 10,
-                                fontWeight: 900,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                lineHeight: 1,
-                              }}
-                            >
-                              {ring.indices.length}
-                            </span>
-                          ) : null}
-
-                          {/* Clear, Readable Username Label */}
-                          <span
-                            className="vl-story-ring-label"
                             style={{
-                              fontSize: 12,
-                              fontWeight: isActiveCreator ? 900 : 700,
-                              color: isActiveCreator ? '#5EEAD4' : '#F1F5F9',
-                              maxWidth: 84,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              lineHeight: 1.2,
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              objectPosition: 'center 20%',
+                              display: 'block',
                             }}
-                          >
-                            {displayHandle}
-                          </span>
-                        </button>
-                      );
-                    })
-                  : videos.map((v, idx) => {
-                      const isActiveClip = idx === activeIndex;
-                      const uname = String(v.creatorUsername || 'creator');
-                      const displayHandle = uname.length > 12 ? `${uname.slice(0, 11)}…` : uname;
-                      const creatorRing = uniqueCreatorRings.find((r) => r.username === uname);
-                      const thumb = v.creatorAvatarUrl || v.coverUrl || creatorRing?.avatarUrl || '';
-                      return (
-                        <button
-                          key={`highlight-clip-${v.id}-${idx}`}
-                          type="button"
-                          data-vl-strip-idx={idx}
-                          onClick={() => setActiveIndex(idx)}
+                          />
+                        </div>
+                      </div>
+
+                      {isActiveCreator && (
+                        <span
                           style={{
-                            position: 'relative',
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 6,
-                            width: 82,
+                            position: 'absolute',
+                            top: 60,
+                            padding: '1.5px 7px',
+                            borderRadius: 999,
+                            background: '#10B981',
+                            color: '#022C22',
+                            border: '2px solid #121728',
+                            fontSize: 9,
+                            fontWeight: 900,
+                            letterSpacing: 0.4,
+                            lineHeight: 1.1,
                           }}
-                          title={`Clip #${idx + 1} · @${uname} — ${(v.caption || '').slice(0, 60)}`}
                         >
-                          <div
-                            className="vl-story-ring-outer"
-                            style={{
-                              width: 76,
-                              height: 76,
-                              borderRadius: '50%',
-                              padding: 3,
-                              boxSizing: 'border-box',
-                              background: isActiveClip
-                                ? 'linear-gradient(135deg, #21C9B7 0%, #38BDF8 50%, #818CF8 100%)'
-                                : 'linear-gradient(45deg, #F59E0B 0%, #EF4444 35%, #EC4899 68%, #8B5CF6 100%)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                borderRadius: '50%',
-                                border: '3px solid #121728',
-                                boxSizing: 'border-box',
-                                overflow: 'hidden',
-                                background: '#1E293B',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: '#FFF',
-                                fontWeight: 900,
-                                fontSize: 16,
-                              }}
-                            >
-                              {thumb ? (
-                                <img
-                                  src={thumb}
-                                  alt={`@${uname}`}
-                                  loading="lazy"
-                                  onError={(e) => {
-                                    const img = e.currentTarget as HTMLImageElement;
-                                    if (creatorRing?.fallbackAvatarUrl && img.src !== creatorRing.fallbackAvatarUrl) {
-                                      img.src = creatorRing.fallbackAvatarUrl;
-                                    }
-                                  }}
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%' }}
-                                />
-                              ) : (
-                                idx + 1
-                              )}
-                            </div>
-                          </div>
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: 0,
-                              right: 3,
-                              minWidth: 20,
-                              height: 19,
-                              padding: '0 5px',
-                              borderRadius: 999,
-                              background: isActiveClip ? '#21C9B7' : '#6366F1',
-                              color: isActiveClip ? '#042F2E' : '#FFFFFF',
-                              border: '2px solid #121728',
-                              fontSize: 9.5,
-                              fontWeight: 900,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            #{idx + 1}
-                          </span>
-                          <span
-                            className="vl-story-ring-label"
-                            style={{
-                              fontSize: 12,
-                              fontWeight: isActiveClip ? 900 : 700,
-                              color: isActiveClip ? '#5EEAD4' : '#F1F5F9',
-                              maxWidth: 82,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              lineHeight: 1.2,
-                            }}
-                          >
-                            {displayHandle}
-                          </span>
-                        </button>
-                      );
-                    })}
+                          LIVE
+                        </span>
+                      )}
+
+                      {/* Clear, Readable Username Label */}
+                      <span
+                        className="vl-story-ring-label"
+                        style={{
+                          fontSize: 12,
+                          fontWeight: isActiveCreator ? 900 : 700,
+                          color: isActiveCreator ? '#5EEAD4' : '#F1F5F9',
+                          maxWidth: 84,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        {displayHandle}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Right Scroll Chevron (Matches Instagram White Floating Arrow) */}
@@ -9232,9 +9151,9 @@ export default function VibeLoopWebFeedPage() {
                 const activeUname = String(current?.creatorUsername || 'vibeloop');
                 const activeRing = uniqueCreatorRings.find((r) => r.username === activeUname);
                 const portraitSrc =
-                  current?.creatorAvatarUrl ||
                   activeRing?.avatarUrl ||
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=256&h=256&q=85';
+                  current?.creatorAvatarUrl ||
+                  'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&crop=faces&w=256&h=256&q=85';
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                     <div

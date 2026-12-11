@@ -377,13 +377,14 @@ export function calculateAdScheduleSummary(
 }
 
 /**
- * Computes mid-roll cue points (in seconds) for any real video duration:
- * - Default Progressive 1-2-3 Mode (`recommended_default` / `free` / `intervalMinutes === 5`):
- *   1) At 5 minutes (`300s`): 1 advert comes in (for videos >= 5m 25s)
- *   2) In the middle (`50%` of duration, or midpoint between 5m and end on 8m–14m videos): 2 adverts come in
- *   (Note: The final 3-advert break fires automatically in the closing window when the video is about to end!)
- * - Paid Custom Interval Plans (`basic` 15m, `standard` 20m, `plus` 25m):
- *   Fires every `intervalMinutes` until 25s before end credits.
+ * Computes mid-roll cue points (in seconds) scaled dynamically to the real video duration
+ * so short videos never get interrupted, medium episodes follow progressive 1-2-3 pacing,
+ * and 30m–120m+ shows & movies space breaks cleanly every ~18–20 minutes (~3.3% ad load):
+ * - Under 5m 30s (`< 330s`): 0 mid-roll breaks
+ * - 5m 30s – 12m (`330s – 719s`): 1 break at `5:00` (`300s`)
+ * - 12m – 30m (`720s – 1799s`): 2 breaks at `5:00` (`300s`) and middle (`~52%`)
+ * - 30m – 61m (`1800s – 3660s`): 3 breaks at `5:00` (`300s`), `38%`, and `70%`
+ * - Over 61m (`> 3660s` feature films): `5:00` (`300s`), `25:00` (`1500s`), then every `20m` (`+1200s`) stopping 3m before end credits
  */
 export function computeSmartMidRollScheduleSec(
   movieDurationSec: number,
@@ -398,19 +399,30 @@ export function computeSmartMidRollScheduleSec(
     Number(cfg.intervalMinutes || 5) === 5;
 
   if (isProgressive123) {
-    // Videos under 5m 25s play uninterrupted until the closing 3-advert showcase near the end
-    if (durSec < 325) return [];
-    // Videos 5m 25s to <8m: 5:00 break (1 advert), plus closing break near end (3 adverts)
-    if (durSec < 480) return [300];
-    // Videos 8m+: 5:00 break (1 advert) + Middle break (2 adverts), plus closing break near end (3 adverts)
-    const midSec =
-      durSec >= 840
-        ? Math.round(durSec * 0.5)
-        : Math.round((300 + (durSec - 10)) / 2);
-    if (midSec > 345 && durSec - midSec >= 35) {
-      return [300, midSec];
+    // Short videos under 5m 30s play completely uninterrupted during playback
+    if (durSec < 330) return [];
+    // Medium videos (5m 30s to <12m): single 1-advert break at 5:00
+    if (durSec < 720) return [300];
+    // Standard episodes (12m to <30m): 5:00 (1 ad) + midpoint ~52% (2 ads)
+    if (durSec < 1800) {
+      const midSec = Math.round(durSec * 0.52);
+      return midSec > 390 && durSec - midSec >= 90 ? [300, midSec] : [300];
     }
-    return [300];
+    // 30m to ~60m shows & documentaries: 5:00 (1 ad) + ~38% (1 ad) + ~70% (2 ads)
+    if (durSec <= 3660) {
+      const cue2 = Math.round(durSec * 0.38);
+      const cue3 = Math.round(durSec * 0.7);
+      const out = [300];
+      if (cue2 >= 600 && durSec - cue2 >= 180) out.push(cue2);
+      if (cue3 - (out[out.length - 1] || 300) >= 360 && durSec - cue3 >= 150) out.push(cue3);
+      return out;
+    }
+    // 61m to 150m+ full feature movies: 5:00 (1 ad), 25:00 (1 ad), then every 20 minutes (2 ads) until 3m before end
+    const movieCues: number[] = [300];
+    for (let s = 1500; s <= durSec - 180; s += 1200) {
+      movieCues.push(s);
+    }
+    return movieCues;
   }
 
   if (durSec < 90) return [];
@@ -427,18 +439,35 @@ export function computeSmartMidRollScheduleSec(
 }
 
 /**
- * Resolves the exact progressive number of platform product adverts to show at a given break:
- * - At 5 minutes (`cueSec <= 305`): 1 advert
- * - In the middle (`cueSec > 305`): 2 adverts
- * - At the last / about to end (`stage === 'closing'`): 3 adverts
+ * Resolves the exact number of platform product adverts to show at a given break
+ * scaled proportionally to `videoDurationSec` so viewers never feel overwhelmed:
+ * - Closing break (`stage === 'closing'`):
+ *   * `< 45s` micro-clips: `0` blocking closing ads (instant swipe/auto-next; side/corner card stays visible)
+ *   * `45s – <5m` short videos: `1` closing advert
+ *   * `5m – <12m` medium videos: `2` closing adverts (`1` at 5:00 + `2` at end = `3` total)
+ *   * `12m+` episodes & movies: `3` closing adverts
+ * - Mid-roll break (`stage === 'midroll'`):
+ *   * `5:00` hook break (`cueSec <= 305`): `1` advert
+ *   * Early second checkpoint (`<= 26m`) on `30m+` shows/movies: `1` advert
+ *   * Deep mid-roll breaks: `2` adverts
  */
 export function resolveProgressiveAdCount(
   stage: 'preroll' | 'midroll' | 'closing',
-  cueSec?: number | null
+  cueSec?: number | null,
+  videoDurationSec?: number | null
 ): number {
-  if (stage === 'closing') return 3;
+  const dur = typeof videoDurationSec === 'number' && Number.isFinite(videoDurationSec) ? videoDurationSec : 0;
+  if (stage === 'closing') {
+    if (dur > 0 && dur < 45) return 0;
+    if (dur > 0 && dur < 300) return 1;
+    if (dur > 0 && dur < 720) return 2;
+    return 3;
+  }
   if (stage === 'preroll') return 1;
-  if (typeof cueSec === 'number' && cueSec > 0 && cueSec <= 305) return 1;
+  if (typeof cueSec === 'number' && cueSec > 0) {
+    if (cueSec <= 305) return 1;
+    if (dur >= 1800 && cueSec <= 1560) return 1;
+  }
   return 2;
 }
 

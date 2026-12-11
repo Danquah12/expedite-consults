@@ -722,7 +722,7 @@ function createInitialSeed(): DevDatabase {
         displayName: 'Alex Rivera',
         bio: 'Building short-form creative tech & community stories.',
         avatarColor: '#A3E635',
-        avatarUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
+        avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
         privacy: 'public',
         onboardingTags: ['design', 'microlearning', 'filmmaking', 'culinary'],
         followersCount: 0,
@@ -735,7 +735,7 @@ function createInitialSeed(): DevDatabase {
         displayName: 'Maya Lin',
         bio: 'Cinematographer • 60s lighting & storytelling lessons.',
         avatarColor: '#22D3EE',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
+        avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
         privacy: 'public',
         onboardingTags: ['filmmaking', 'cinematic'],
         followersCount: 0,
@@ -748,7 +748,7 @@ function createInitialSeed(): DevDatabase {
         displayName: 'Nora Vance',
         bio: 'Product Designer sharing bite-sized UI/UX teardowns.',
         avatarColor: '#8B5CF6',
-        avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
+        avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
         privacy: 'public',
         onboardingTags: ['design', 'microlearning'],
         followersCount: 0,
@@ -761,7 +761,7 @@ function createInitialSeed(): DevDatabase {
         displayName: 'Kenji Sato',
         bio: '45-second weeknight pantry meals & knife skills.',
         avatarColor: '#F43F5E',
-        avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80',
+        avatarUrl: 'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
         privacy: 'public',
         onboardingTags: ['culinary', 'microlearning'],
         followersCount: 0,
@@ -874,38 +874,212 @@ function createInitialSeed(): DevDatabase {
   };
 }
 
+const REAL_HUMAN_COMMUNITY_ROSTER: Array<{
+  userId: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarColor: string;
+  avatarUrl: string;
+}> = [
+  {
+    userId: '00000000-0000-4000-8000-000000000101',
+    username: 'kwame_mensah',
+    displayName: 'Kwame Mensah',
+    bio: 'Accra & NYC tech founder reviewing everyday gadgets.',
+    avatarColor: '#21C9B7',
+    avatarUrl: 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000102',
+    username: 'amara.okafor',
+    displayName: 'Amara Okafor',
+    bio: 'Clean skincare, wellness routines & home living.',
+    avatarColor: '#EC4899',
+    avatarUrl: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000103',
+    username: 'david_chen',
+    displayName: 'David Chen',
+    bio: 'Desk setups, cameras & creative workflow gear.',
+    avatarColor: '#38BDF8',
+    avatarUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000104',
+    username: 'elena.rossi',
+    displayName: 'Elena Rossi',
+    bio: 'Mediterranean pantry staples & home espresso.',
+    avatarColor: '#F59E0B',
+    avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000105',
+    username: 'marcus_cole',
+    displayName: 'Marcus Cole',
+    bio: 'Audio engineer, vinyl collector & travel carry.',
+    avatarColor: '#10B981',
+    avatarUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000106',
+    username: 'sophia.bennett',
+    displayName: 'Sophia Bennett',
+    bio: 'Weekend travel bags, books & outdoor runs.',
+    avatarColor: '#8B5CF6',
+    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000107',
+    username: 'kofi_asante',
+    displayName: 'Kofi Asante',
+    bio: 'Fitness nutrition, morning runs & recovery.',
+    avatarColor: '#22D3EE',
+    avatarUrl: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000108',
+    username: 'nia.williams',
+    displayName: 'Nia Williams',
+    bio: 'Natural hair care, botanical teas & cozy spaces.',
+    avatarColor: '#F43F5E',
+    avatarUrl: 'https://images.unsplash.com/photo-1534751516642-a1af1ef26a56?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000109',
+    username: 'lucas_silva',
+    displayName: 'Lucas Silva',
+    bio: 'Specialty coffee roasts & outdoor photography.',
+    avatarColor: '#A3E635',
+    avatarUrl: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000110',
+    username: 'priya.patel',
+    displayName: 'Priya Patel',
+    bio: 'Holistic nutritionist & organic market finds.',
+    avatarColor: '#EC4899',
+    avatarUrl: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000111',
+    username: 'daniel_osei',
+    displayName: 'Daniel Osei',
+    bio: 'Smart home lighting, productivity & architecture.',
+    avatarColor: '#21C9B7',
+    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000112',
+    username: 'hannah.brooks',
+    displayName: 'Hannah Brooks',
+    bio: 'Minimalist kitchenware & sourdough baking.',
+    avatarColor: '#F59E0B',
+    avatarUrl: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000113',
+    username: 'omar_hassan',
+    displayName: 'Omar Hassan',
+    bio: 'Street food tours, spices & family recipes.',
+    avatarColor: '#7466F5',
+    avatarUrl: 'https://images.unsplash.com/photo-1519345182560-3f2917c472ef?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000114',
+    username: 'chloe.dubois',
+    displayName: 'Chloe Dubois',
+    bio: 'Interior styling, ceramics & sustainable fashion.',
+    avatarColor: '#8B5CF6',
+    avatarUrl: 'https://images.unsplash.com/photo-1554151228-14d9def656e4?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000115',
+    username: 'samuel_boateng',
+    displayName: 'Samuel Boateng',
+    bio: 'Live music producer & studio gear reviews.',
+    avatarColor: '#10B981',
+    avatarUrl: 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000116',
+    username: 'grace.kim',
+    displayName: 'Grace Kim',
+    bio: 'Matcha rituals, stationery & daily vlogs.',
+    avatarColor: '#22D3EE',
+    avatarUrl: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000117',
+    username: 'mateo_vargas',
+    displayName: 'Mateo Vargas',
+    bio: 'Trail running, camping gear & documentary film.',
+    avatarColor: '#F43F5E',
+    avatarUrl: 'https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000118',
+    username: 'amina.diallo',
+    displayName: 'Amina Diallo',
+    bio: 'Artisan textiles, shea botanicals & design.',
+    avatarColor: '#EC4899',
+    avatarUrl: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000119',
+    username: 'ethan_walker',
+    displayName: 'Ethan Walker',
+    bio: 'Everyday carry, leather goods & woodworking.',
+    avatarColor: '#38BDF8',
+    avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+  {
+    userId: '00000000-0000-4000-8000-000000000120',
+    username: 'zara.osei',
+    displayName: 'Zara Osei',
+    bio: 'Plant-based chef, herbal wellness & books.',
+    avatarColor: '#A3E635',
+    avatarUrl: 'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+  },
+];
+
+// Stylized neon/monochrome portraits that looked AI-generated and must always be upgraded to real daylight human photos
+const RETIRED_SYNTHETIC_LOOK_PHOTO_IDS = [
+  '1534528741775-53994a69daeb',
+  '1517841905240-472988babdf9',
+  '1539571696357-5a69c17a67c6',
+  '1524504388940-b1c1722653e1',
+];
+
+function isRetiredSyntheticLookAvatar(url?: string | null): boolean {
+  if (!url) return true;
+  return RETIRED_SYNTHETIC_LOOK_PHOTO_IDS.some((id) => url.includes(id));
+}
+
 function getDefaultCreatorAvatarUrl(username: string): string {
   const key = String(username || 'creator').toLowerCase().replace(/^@/, '');
+  const rosterHit = REAL_HUMAN_COMMUNITY_ROSTER.find((r) => r.username.toLowerCase() === key);
+  if (rosterHit) return rosterHit.avatarUrl;
   const CURATED_AVATARS: Record<string, string> = {
-    kasiedu: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80',
-    maya_motion: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
-    studio_nora: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
-    chef_kenji: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=180&q=80',
-    alex_builds: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
-    staff_admin: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=180&q=80',
-    dr_kwame_ai: 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&w=180&q=80',
-    david_cloudops: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=180&q=80',
-    elena_finlab: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=180&q=80',
-    marcus_sound: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=180&q=80',
-    zara_architect: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=180&q=80',
-    jordan_kicks: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=180&q=80',
-    sofia_style: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=180&q=80',
-    bazaar_official: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=180&q=80',
-    sphera_bazaar: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=180&q=80',
+    kasiedu: 'https://images.unsplash.com/photo-1552058544-f2b08422138a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    maya_motion: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    studio_nora: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    chef_kenji: 'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    alex_builds: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    staff_admin: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    dr_kwame_ai: 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    david_cloudops: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    elena_finlab: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    marcus_sound: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    zara_architect: 'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    jordan_kicks: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    sofia_style: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    bazaar_official: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+    sphera_bazaar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
   };
   if (CURATED_AVATARS[key]) return CURATED_AVATARS[key];
-  const PORTRAIT_POOL = [
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=180&q=80',
-    'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=180&q=80',
-  ];
+  const PORTRAIT_POOL = REAL_HUMAN_COMMUNITY_ROSTER.map((r) => r.avatarUrl);
   let hash = 0;
   for (let i = 0; i < key.length; i++) {
     hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
@@ -959,11 +1133,47 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     );
   }
 
+  // Ensure all 20 diverse real-human community creators exist in users & profiles
+  const nowIso = new Date().toISOString();
+  const existingUserIds = new Set(parsed.users.map((u) => u.id));
+  const existingProfileUserIds = new Set(parsed.profiles.map((p) => p.userId));
+  for (const member of REAL_HUMAN_COMMUNITY_ROSTER) {
+    if (!existingUserIds.has(member.userId)) {
+      parsed.users.push({
+        id: member.userId,
+        email: `${member.username.replace(/[^a-z0-9]/gi, '.')}@vibeloop.app`,
+        passwordHash: '',
+        role: 'user',
+        status: 'active',
+        emailVerified: true,
+        createdAt: nowIso,
+      });
+      existingUserIds.add(member.userId);
+    }
+    if (!existingProfileUserIds.has(member.userId)) {
+      parsed.profiles.push({
+        userId: member.userId,
+        username: member.username,
+        displayName: member.displayName,
+        bio: member.bio,
+        avatarColor: member.avatarColor,
+        avatarUrl: member.avatarUrl,
+        coinBalance: 1500,
+        privacy: 'public',
+        onboardingTags: ['community', 'lifestyle'],
+        followersCount: 420,
+        followingCount: 68,
+        updatedAt: nowIso,
+      });
+      existingProfileUserIds.add(member.userId);
+    }
+  }
+
   for (const p of parsed.profiles) {
     if (typeof p.coinBalance !== 'number') {
       p.coinBalance = 1500;
     }
-    if (!p.avatarUrl) {
+    if (isRetiredSyntheticLookAvatar(p.avatarUrl)) {
       p.avatarUrl = getDefaultCreatorAvatarUrl(p.username);
     }
     p.avatarColor = getDefaultCreatorAvatarColor(p.username, p.avatarColor);
@@ -2190,17 +2400,19 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Register Wave 2 (19 Watermark-Free 1080p Gemini Omni Flagship Product Commercials)
+  // Distribute catalog & wave videos across all 24 real human community creators so the same 3 faces never repeat!
   const existingById = new Map(parsed.videos.map((v) => [v.id, v]));
-  const creatorBySlot: Record<'maya' | 'nora' | 'alex' | 'kenji', string> = {
-    maya: uMaya,
-    nora: uNora,
-    alex: uAlex,
-    kenji: uKenji,
-  };
+  const diverseCreatorPool: string[] = [
+    uAlex,
+    uMaya,
+    uNora,
+    uKenji,
+    ...REAL_HUMAN_COMMUNITY_ROSTER.map((r) => r.userId),
+  ];
   const allOmniWaveVideos = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS, ...EATS_WAVE4_VIDEOS, ...ORGANIC_WAVE5_VIDEOS];
   for (let i = 0; i < allOmniWaveVideos.length; i++) {
     const wv = allOmniWaveVideos[i];
+    const assignedCreatorId = diverseCreatorPool[i % diverseCreatorPool.length] || uMaya;
     const priceFmt = `$${Number(wv.priceUsd).toFixed(2)}`;
     const isEat = wv.brand === 'BAZAAR EAT';
     const isOrganic = wv.brand === 'GreenLeaf Organic Market' || wv.category === 'organic';
@@ -2223,7 +2435,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       const pubIso = new Date(Date.now() - (i + 5) * 14 * 60 * 1000).toISOString();
       const created: StoredVideo = {
         id: wv.id,
-        creatorId: creatorBySlot[wv.creatorSlot] || uMaya,
+        creatorId: assignedCreatorId,
         caption,
         hashtags: isEat
           ? ['bazaareat', 'food', 'restaurant', 'shoppable', 'vltube']
@@ -2250,6 +2462,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       parsed.videos.push(created);
       existingById.set(wv.id, created);
     } else {
+      existing.creatorId = assignedCreatorId;
       existing.videoUrl = wv.videoUrl;
       existing.coverUrl = wv.coverUrl;
       existing.caption = caption;
@@ -2262,6 +2475,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
   // Register Curated Widescreen VL Tube Movies, Music, AI/Tech & Culinary Pack (45 verified HD streams)
   for (let i = 0; i < VL_TUBE_CURATED_PACK.length; i++) {
     const tv = VL_TUBE_CURATED_PACK[i];
+    const assignedTubeCreatorId = diverseCreatorPool[(i + 7) % diverseCreatorPool.length] || uNora;
     const tagList = Array.from(new Set(['vltube', tv.category, ...tv.tags]));
     const caption = `📺 ${tv.title} · ${tv.authorName} ${tagList.map((t) => `#${t}`).join(' ')}`;
     const existing = existingById.get(tv.id);
@@ -2269,7 +2483,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       const pubIso = new Date(Date.now() - (i + 90) * 18 * 60 * 1000).toISOString();
       const created: StoredVideo = {
         id: tv.id,
-        creatorId: creatorBySlot[tv.creatorSlot] || uNora,
+        creatorId: assignedTubeCreatorId,
         caption,
         hashtags: tagList,
         visibility: 'public',
@@ -2291,6 +2505,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       parsed.videos.push(created);
       existingById.set(tv.id, created);
     } else {
+      existing.creatorId = assignedTubeCreatorId;
       existing.videoUrl = tv.videoUrl;
       existing.coverUrl = tv.coverUrl;
       existing.caption = caption;
@@ -2302,6 +2517,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
   // Register all 190 studio-music SPHERA-BAZAAR 1080p shoppable product commercials
   for (let i = 0; i < BAZAAR_CATALOG_VIDEOS.length; i++) {
     const bv = BAZAAR_CATALOG_VIDEOS[i];
+    const assignedBazaarCreatorId = diverseCreatorPool[(i + 13) % diverseCreatorPool.length] || uMaya;
     const caption = `🛍️ ${bv.title} — ${bv.priceFormatted} on VibeLoop Market & SPHERA-BAZAAR (${bv.categoryLabel}) ✨ Tap Quick-Buy below for VLEF Express! #newarrival #vibeloopmarket #spherabazaar #bazaar #shoppable #${bv.category}`;
     const linkedProduct = {
       id: bv.productId,
@@ -2318,7 +2534,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       const pubIso = new Date(Date.now() - (i + 20) * 12 * 60 * 1000).toISOString();
       const created: StoredVideo = {
         id: bv.id,
-        creatorId: creatorBySlot[bv.creatorSlot] || uMaya,
+        creatorId: assignedBazaarCreatorId,
         caption,
         hashtags: bv.hashtags,
         visibility: 'public',
@@ -2341,6 +2557,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       parsed.videos.push(created);
       existingById.set(bv.id, created);
     } else {
+      existing.creatorId = assignedBazaarCreatorId;
       existing.videoUrl = bv.videoUrl;
       existing.coverUrl = bv.coverUrl;
       existing.caption = caption;

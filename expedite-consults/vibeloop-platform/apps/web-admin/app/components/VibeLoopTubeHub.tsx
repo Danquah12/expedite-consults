@@ -904,10 +904,16 @@ export function VibeLoopTubeHub({
   const preloadTubeAdPod = useCallback(
     async (kind: 'preroll' | 'midroll', cueSec: number, spotCountOverride?: number) => {
       if (smartAdCfg.subscriptionPlan === 'premium' || tubeCommercialPool.length === 0) return null;
+      const knownDur =
+        tubeEmbedRealDurRef.current > 1
+          ? tubeEmbedRealDurRef.current
+          : Number.isFinite(tubeMainVideoRef.current?.duration) && (tubeMainVideoRef.current?.duration || 0) > 1
+            ? Number(tubeMainVideoRef.current?.duration)
+            : Number(activeVideo?.duration || 0);
       const targetSpots =
         typeof spotCountOverride === 'number' && spotCountOverride >= 1
           ? spotCountOverride
-          : resolveProgressiveAdCount(kind, cueSec);
+          : resolveProgressiveAdCount(kind, cueSec, knownDur);
       const existing = tubePreloadedPodRef.current;
       if (
         existing &&
@@ -1032,10 +1038,16 @@ export function VibeLoopTubeHub({
       if (smartAdCfg.subscriptionPlan === 'premium') return;
       if (tubeAdBreakActiveRef.current) return;
 
+      const knownDur =
+        tubeEmbedRealDurRef.current > 1
+          ? tubeEmbedRealDurRef.current
+          : Number.isFinite(tubeMainVideoRef.current?.duration) && (tubeMainVideoRef.current?.duration || 0) > 1
+            ? Number(tubeMainVideoRef.current?.duration)
+            : Number(activeVideo?.duration || 0);
       const targetSpots =
         typeof spotCountOverride === 'number' && spotCountOverride >= 1
           ? spotCountOverride
-          : resolveProgressiveAdCount(kind, cueSec);
+          : resolveProgressiveAdCount(kind, cueSec, knownDur);
 
       let prepared =
         tubePreloadedPodRef.current &&
@@ -1167,23 +1179,31 @@ export function VibeLoopTubeHub({
   // otherwise immediately advance to the next video in upNextQueue!
   const handleVideoEnded = useCallback(() => {
     const nextId = upNextQueue[0]?.id || null;
-    if (
-      activeVideo?.id &&
-      isActiveMovieOrShow &&
-      smartAdCfg.subscriptionPlan !== 'premium' &&
-      tubeCommercialPool.length > 0 &&
-      tubeClosingAdPlayedIdRef.current !== activeVideo.id
-    ) {
-      tubeClosingAdPlayedIdRef.current = activeVideo.id;
-      void executeTubeAdBreak(
-        'midroll',
-        Math.max(1, Math.round(Number(activeVideo.duration || 30))),
-        autoplayNext ? nextId : null,
-        0,
-        resolveProgressiveAdCount('closing')
-      );
-      return;
-    }
+      const knownDur =
+        tubeEmbedRealDurRef.current > 1
+          ? tubeEmbedRealDurRef.current
+          : Number.isFinite(tubeMainVideoRef.current?.duration) && (tubeMainVideoRef.current?.duration || 0) > 1
+            ? Number(tubeMainVideoRef.current?.duration)
+            : Number(activeVideo?.duration || 0);
+      const closingSpots = resolveProgressiveAdCount('closing', null, knownDur);
+      if (
+        activeVideo?.id &&
+        isActiveMovieOrShow &&
+        smartAdCfg.subscriptionPlan !== 'premium' &&
+        tubeCommercialPool.length > 0 &&
+        closingSpots > 0 &&
+        tubeClosingAdPlayedIdRef.current !== activeVideo.id
+      ) {
+        tubeClosingAdPlayedIdRef.current = activeVideo.id;
+        void executeTubeAdBreak(
+          'midroll',
+          Math.max(1, Math.round(knownDur || 30)),
+          autoplayNext ? nextId : null,
+          0,
+          closingSpots
+        );
+        return;
+      }
     if (autoplayNext && nextId) {
       setSelectedVideoId(nextId);
     }
@@ -1479,14 +1499,17 @@ export function VibeLoopTubeHub({
             isEnteringClosingAdWindow(tubeEmbedWatchSecRef.current, tubeEmbedRealDurRef.current)
           ) {
             tubeClosingAdPlayedIdRef.current = activeVideo.id;
-            void executeTubeAdBreak(
-              'midroll',
-              Math.max(1, Math.round(tubeEmbedWatchSecRef.current)),
-              nextId,
-              0,
-              resolveProgressiveAdCount('closing')
-            );
-            return;
+            const closingSpots = resolveProgressiveAdCount('closing', null, tubeEmbedRealDurRef.current);
+            if (closingSpots > 0) {
+              void executeTubeAdBreak(
+                'midroll',
+                Math.max(1, Math.round(tubeEmbedWatchSecRef.current)),
+                nextId,
+                0,
+                closingSpots
+              );
+              return;
+            }
           }
           if (
             tubeEmbedRealDurRef.current > 10 &&
@@ -1514,14 +1537,17 @@ export function VibeLoopTubeHub({
           isEnteringClosingAdWindow(vEl.currentTime, vEl.duration)
         ) {
           tubeClosingAdPlayedIdRef.current = activeVideo.id;
-          void executeTubeAdBreak(
-            'midroll',
-            Math.max(1, Math.round(vEl.currentTime)),
-            nextId,
-            0,
-            resolveProgressiveAdCount('closing')
-          );
-          return;
+          const closingSpots = resolveProgressiveAdCount('closing', null, vEl.duration);
+          if (closingSpots > 0) {
+            void executeTubeAdBreak(
+              'midroll',
+              Math.max(1, Math.round(vEl.currentTime)),
+              nextId,
+              0,
+              closingSpots
+            );
+            return;
+          }
         }
         evaluatePlaybackAdSchedule(vEl.currentTime, vEl.duration, false);
       }, 500);
@@ -2385,15 +2411,18 @@ export function VibeLoopTubeHub({
                             isEnteringClosingAdWindow(el.currentTime, el.duration)
                           ) {
                             tubeClosingAdPlayedIdRef.current = activeVideo.id;
-                            const nextId = autoplayNext ? (upNextQueue[0]?.id || null) : null;
-                            void executeTubeAdBreak(
-                              'midroll',
-                              Math.max(1, Math.round(el.currentTime)),
-                              nextId,
-                              0,
-                              resolveProgressiveAdCount('closing')
-                            );
-                            return;
+                            const closingSpots = resolveProgressiveAdCount('closing', null, el.duration);
+                            if (closingSpots > 0) {
+                              const nextId = autoplayNext ? (upNextQueue[0]?.id || null) : null;
+                              void executeTubeAdBreak(
+                                'midroll',
+                                Math.max(1, Math.round(el.currentTime)),
+                                nextId,
+                                0,
+                                closingSpots
+                              );
+                              return;
+                            }
                           }
                           evaluatePlaybackAdSchedule(el.currentTime, el.duration, false);
                         }}

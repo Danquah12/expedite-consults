@@ -670,15 +670,23 @@ export function WatchPartyHub({
   const handleEndedAutoAdvance = useCallback(() => {
     const nextId = resolveNextPartyVideoId();
     if (!activeVideo || !nextId) return;
+    const knownDur =
+      partyEmbedRealDurRef.current > 1
+        ? partyEmbedRealDurRef.current
+        : Number.isFinite(videoRef.current?.duration) && (videoRef.current?.duration || 0) > 1
+          ? Number(videoRef.current?.duration)
+          : Number(activeVideo?.duration || 0);
+    const closingSpots = resolveProgressiveAdCount('closing', null, knownDur);
     if (
       isActiveMovieOrShow &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
       partyCommercialPool.length > 0 &&
+      closingSpots > 0 &&
       partyClosingAdPlayedIdRef.current !== activeVideo.id
     ) {
       partyClosingAdPlayedIdRef.current = activeVideo.id;
       partyPendingNextVideoIdRef.current = nextId;
-      triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
+      triggerPartyAdBreak('midroll', closingSpots);
       return;
     }
     broadcastVideoChange(roomCode, nextId);
@@ -834,10 +842,13 @@ export function WatchPartyHub({
           isEnteringClosingAdWindow(curSec, partyEmbedRealDurRef.current)
         ) {
           partyClosingAdPlayedIdRef.current = activeVideo.id;
-          const nextId = resolveNextPartyVideoIdRef.current();
-          if (nextId) partyPendingNextVideoIdRef.current = nextId;
-          triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
-          return;
+          const closingSpots = resolveProgressiveAdCount('closing', null, partyEmbedRealDurRef.current);
+          if (closingSpots > 0) {
+            const nextId = resolveNextPartyVideoIdRef.current();
+            if (nextId) partyPendingNextVideoIdRef.current = nextId;
+            triggerPartyAdBreak('midroll', closingSpots);
+            return;
+          }
         }
         if (
           partyEmbedRealDurRef.current > 10 &&
@@ -875,7 +886,7 @@ export function WatchPartyHub({
       }
       if (decision.action === 'trigger' && decision.cueSec !== null) {
         partyCompletedCuesRef.current.add(decision.cueSec);
-        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
+        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec, durSec));
       }
     }, 500);
     return () => window.clearInterval(embedTick);
@@ -1331,10 +1342,13 @@ export function WatchPartyHub({
                         isEnteringClosingAdWindow(curSec, el.duration)
                       ) {
                         partyClosingAdPlayedIdRef.current = activeVideo.id;
-                        const nextId = resolveNextPartyVideoId();
-                        if (nextId) partyPendingNextVideoIdRef.current = nextId;
-                        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('closing'));
-                        return;
+                        const closingSpots = resolveProgressiveAdCount('closing', null, el.duration);
+                        if (closingSpots > 0) {
+                          const nextId = resolveNextPartyVideoId();
+                          if (nextId) partyPendingNextVideoIdRef.current = nextId;
+                          triggerPartyAdBreak('midroll', closingSpots);
+                          return;
+                        }
                       }
                       const durSec =
                         Number.isFinite(el.duration) && el.duration > 30
@@ -1359,7 +1373,7 @@ export function WatchPartyHub({
                       }
                       if (decision.action === 'trigger' && decision.cueSec !== null) {
                         partyCompletedCuesRef.current.add(decision.cueSec);
-                        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
+                        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec, durSec));
                       }
                     }}
                     onEnded={handleEndedAutoAdvance}

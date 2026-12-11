@@ -441,8 +441,11 @@ export default function EndCardVideo({
         isEnteringClosingAdWindow(curSec, ytRealDurRef.current)
       ) {
         closingAdPlayedIdRef.current = videoId;
-        triggerAdBreak('midroll', resolveProgressiveAdCount('closing'));
-        return;
+        const closingSpots = resolveProgressiveAdCount('closing', null, ytRealDurRef.current);
+        if (closingSpots > 0) {
+          triggerAdBreak('midroll', closingSpots);
+          return;
+        }
       }
       const dur = resolveEffectiveEmbedDurationSec(
         ytRealDurRef.current,
@@ -468,7 +471,7 @@ export default function EndCardVideo({
       }
       if (decision.action === 'trigger' && decision.cueSec !== null) {
         completedCuesRef.current.add(decision.cueSec);
-        triggerAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
+        triggerAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec, dur));
       }
     }, 500);
     return () => window.clearInterval(tick);
@@ -732,8 +735,11 @@ export default function EndCardVideo({
                   isEnteringClosingAdWindow(cur, dur)
                 ) {
                   closingAdPlayedIdRef.current = videoId;
-                  triggerAdBreak('midroll', resolveProgressiveAdCount('closing'));
-                  return;
+                  const closingSpots = resolveProgressiveAdCount('closing', null, dur);
+                  if (closingSpots > 0) {
+                    triggerAdBreak('midroll', closingSpots);
+                    return;
+                  }
                 }
                 const schedule = computeSmartMidRollScheduleSec(dur, smartAdCfg);
                 const decision = evaluateMidRollCue({
@@ -754,7 +760,7 @@ export default function EndCardVideo({
                 }
                 if (decision.action === 'trigger' && decision.cueSec !== null) {
                   completedCuesRef.current.add(decision.cueSec);
-                  triggerAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec));
+                  triggerAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec, dur));
                 }
               }}
               onEnded={() => {
