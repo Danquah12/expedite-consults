@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VlViewMode } from './VibeLoopWorkspace';
-import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
   attachYouTubeTelemetryListener,
@@ -464,14 +464,12 @@ export function WatchPartyHub({
       const id = String(v.id || '');
       return (
         id.startsWith('vid-kling-prod-') ||
-        id.startsWith('vid-org-w5-') ||
         id.startsWith('vid-omni-w3-') ||
-        id.startsWith('vid-eats-w4-') ||
         id.startsWith('vid-omni-prod-') ||
         id.startsWith('vid-omni-w2-')
       );
     });
-    const builtIn = [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
+    const builtIn = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
       id: wv.id,
       videoUrl: wv.videoUrl,
       coverUrl: wv.coverUrl,

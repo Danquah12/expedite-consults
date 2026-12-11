@@ -10,7 +10,7 @@ import {
 import VideoEffectsLayer from '@/app/components/VideoEffectsLayer';
 import { VibeLoopSideAdRail } from '@/app/components/VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from '@/app/components/VibeLoopThreeProductOutroGrid';
-import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
   attachYouTubeTelemetryListener,
@@ -145,7 +145,7 @@ export default function EndCardVideo({
   );
 
   const commercialPool = useMemo(() => {
-    return [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
+    return [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
       id: wv.id,
       videoUrl: wv.videoUrl,
       coverUrl: wv.coverUrl,

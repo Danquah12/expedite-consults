@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import AppNav from '../components/AppNav';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
-import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { loadSmartAdConfig, recordSmartAdEvent } from '@/lib/smart-ad-engine';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
@@ -184,7 +184,7 @@ export default function VibeLoopMusicPage() {
 
   const commercialDeals = useMemo(
     () =>
-      [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
+      [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
         id: wv.id,
         videoUrl: wv.videoUrl,
         coverUrl: wv.coverUrl,

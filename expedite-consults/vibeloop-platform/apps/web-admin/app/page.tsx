@@ -48,7 +48,7 @@ import {
 } from './components/SocialVideoPublisherModal';
 import type { EmailInvitePreset } from './components/EmailInviteStudio';
 import { drawOfficialVibeLoopCornerWatermark } from '@/lib/vibeloop-branded-share';
-import { ORGANIC_WAVE5_VIDEOS } from '@/lib/organic-wave5-videos';
+import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
   attachYouTubeTelemetryListener,
@@ -358,7 +358,7 @@ export default function VibeLoopWebFeedPage() {
   // 6 Next-Level VibeLoop Acronym Features: VLAURA, VL4K, VLPIP, VLCHAP, VLVN, VLCERT
   const [vlauraEnabled, setVlauraEnabled] = useState(true);
   const [vlauraRgb, setVlauraRgb] = useState<[number, number, number]>([116, 102, 245]);
-  const [vl4kEnabled, setVl4kEnabled] = useState(false);
+  const [vl4kEnabled, setVl4kEnabled] = useState(true);
   const [showVlcertProof, setShowVlcertProof] = useState(false);
   const [vlvnRecording, setVlvnRecording] = useState(false);
   const [vlvnSeconds, setVlvnSeconds] = useState(0);
@@ -877,17 +877,15 @@ export default function VibeLoopWebFeedPage() {
       const lp = (v as any)?.linkedProduct;
       if (!lp || !lp.title || !v.videoUrl) return false;
       const id = String(v.id || '');
-      // Exclude vid-bzr-* static text-slide clips so only full-motion HD close-up product commercials play!
+      // Only pure, zero-burnt-in-text 1080p full-motion HD product commercials!
       return (
         id.startsWith('vid-kling-prod-') ||
-        id.startsWith('vid-org-w5-') ||
         id.startsWith('vid-omni-w3-') ||
-        id.startsWith('vid-eats-w4-') ||
         id.startsWith('vid-omni-prod-') ||
         id.startsWith('vid-omni-w2-')
       );
     });
-    const builtInCommercials = [...OMNI_WAVE3_VIDEOS, ...ORGANIC_WAVE5_VIDEOS].map((wv) => ({
+    const builtInCommercials = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
       id: wv.id,
       videoUrl: wv.videoUrl,
       coverUrl: wv.coverUrl,
@@ -2042,32 +2040,32 @@ export default function VibeLoopWebFeedPage() {
   const uniqueCreatorRings = useMemo(() => {
     // 25 verified, natural-daylight candid real human portraits (0 neon/monochrome AI-looking studio shots, 0 duplicates!)
     const REAL_DAYLIGHT_HUMAN_PORTRAITS = [
-      'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1534751516642-a1af1ef26a56?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1519345182560-3f2917c472ef?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1554151228-14d9def656e4?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
-      'https://images.unsplash.com/photo-1552058544-f2b08422138a?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1534751516642-a1af1ef26a56?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1519345182560-3f2917c472ef?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1554151228-14d9def656e4?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
+      'https://images.unsplash.com/photo-1552058544-f2b08422138a?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92',
     ];
     const RETIRED_NEON_IDS = [
       '1534528741775-53994a69daeb',
@@ -2104,13 +2102,20 @@ export default function VibeLoopWebFeedPage() {
       return RETIRED_NEON_IDS.some((id) => url.includes(id));
     };
 
+    const upgradePortraitTo400Hd = (url: string): string => {
+      if (!url.includes('images.unsplash.com/photo-')) return url;
+      const base = url.split('?')[0];
+      return `${base}?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92`;
+    };
+
     const usedPhotoKeys = new Set<string>();
     const claimUniqueHumanPhoto = (preferredUrl: string | null | undefined, seedHash: number): string => {
       if (preferredUrl && !isRetiredPhoto(preferredUrl)) {
-        const pKey = photoIdentityKey(preferredUrl);
+        const hdPreferred = upgradePortraitTo400Hd(preferredUrl);
+        const pKey = photoIdentityKey(hdPreferred);
         if (!usedPhotoKeys.has(pKey)) {
           usedPhotoKeys.add(pKey);
-          return preferredUrl;
+          return hdPreferred;
         }
       }
       for (let offset = 0; offset < REAL_DAYLIGHT_HUMAN_PORTRAITS.length; offset++) {
@@ -7343,12 +7348,12 @@ export default function VibeLoopWebFeedPage() {
                       }}
                       title={`${ring.displayName} (@${ring.username})`}
                     >
-                      {/* Vibrant Instagram-Style Multi-Stop Gradient Story Ring (78px) */}
+                      {/* Vibrant Instagram-Style Multi-Stop Gradient Story Ring (82px Crystal-Clear HD Portrait) */}
                       <div
                         className="vl-story-ring-outer"
                         style={{
-                          width: 78,
-                          height: 78,
+                          width: 82,
+                          height: 82,
                           borderRadius: '50%',
                           padding: 3,
                           boxSizing: 'border-box',
@@ -7397,7 +7402,8 @@ export default function VibeLoopWebFeedPage() {
                               width: '100%',
                               height: '100%',
                               objectFit: 'cover',
-                              objectPosition: 'center 20%',
+                              objectPosition: 'center center',
+                              filter: 'contrast(1.05) saturate(1.06) brightness(1.04)',
                               display: 'block',
                             }}
                           />
@@ -7494,8 +7500,8 @@ export default function VibeLoopWebFeedPage() {
               alignItems: 'center',
               justifyContent: 'space-between',
               boxSizing: 'border-box',
-              opacity: stageChromeFaded ? 0.28 : 1,
-              transition: 'width 0.2s ease, opacity 0.35s ease',
+              opacity: 1,
+              transition: 'width 0.2s ease',
             }}
           >
             <span style={{ fontSize: 12, color: '#A8AEC2', fontWeight: 700 }}>
@@ -9166,7 +9172,7 @@ export default function VibeLoopWebFeedPage() {
                 const portraitSrc =
                   activeRing?.avatarUrl ||
                   current?.creatorAvatarUrl ||
-                  'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&crop=faces&w=256&h=256&q=85';
+                  'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=facearea&facepad=2.0&w=400&h=400&q=92';
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                     <div

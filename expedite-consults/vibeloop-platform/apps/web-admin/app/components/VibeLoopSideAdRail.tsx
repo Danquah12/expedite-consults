@@ -148,7 +148,9 @@ function SideRailAdVideo({
       style={{
         width: '100%',
         height: '100%',
-        objectFit: 'contain',
+        objectFit: 'cover',
+        filter: 'contrast(1.05) saturate(1.08) brightness(1.03)',
+        backfaceVisibility: 'hidden',
         display: 'block',
       }}
     />
@@ -301,16 +303,16 @@ export function VibeLoopSideAdRail({
                 transition: 'border-color 150ms ease, transform 150ms ease',
               }}
             >
-              {/* Crisp Uncropped Always-Playing Live-Motion Product Video + Studio Product Cutout */}
+              {/* Crisp Full-Bleed 16:9 HD Live-Motion Product Video + High-Res Studio Product Cutout */}
               <div
                 className="vl-side-ad-media"
                 style={{
                   position: 'relative',
                   width: '100%',
                   flex: minHeight ? '1 1 0' : undefined,
-                  height: minHeight ? undefined : 156,
-                  minHeight: minHeight ? 156 : undefined,
-                  background: 'radial-gradient(circle at 50% 45%, #11192E 0%, #060913 78%)',
+                  aspectRatio: minHeight ? undefined : '16 / 9',
+                  minHeight: minHeight ? 168 : undefined,
+                  background: '#080C18',
                   overflow: 'hidden',
                 }}
               >
@@ -319,7 +321,7 @@ export function VibeLoopSideAdRail({
                   poster={adItem.coverUrl || lp.imageUrl || undefined}
                   onPlaybackFailed={onNextBatch}
                 />
-                {lp.imageUrl && (
+                {lp.imageUrl && lp.imageUrl !== adItem.coverUrl && (
                   <img
                     className="vl-side-ad-cutout"
                     src={lp.imageUrl}
@@ -328,23 +330,23 @@ export function VibeLoopSideAdRail({
                       position: 'absolute',
                       right: 8,
                       bottom: 8,
-                      width: 48,
-                      height: 48,
-                      borderRadius: 10,
+                      width: 56,
+                      height: 56,
+                      borderRadius: 11,
                       objectFit: 'contain',
                       background: '#FFFFFF',
-                      padding: 3,
-                      border: '1.5px solid rgba(52, 211, 153, 0.85)',
-                      boxShadow: '0 6px 16px rgba(0, 0, 0, 0.7)',
+                      padding: 4,
+                      border: '2px solid rgba(52, 211, 153, 0.92)',
+                      boxShadow: '0 8px 20px rgba(0, 0, 0, 0.78)',
                     }}
                   />
                 )}
               </div>
 
-              {/* Clean Single-Price Footer */}
+              {/* Clean High-Contrast Single-Price Footer */}
               <div
                 style={{
-                  padding: '9px 11px 10px',
+                  padding: '10px 12px 11px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 7,
@@ -353,10 +355,10 @@ export function VibeLoopSideAdRail({
               >
                 <div
                   style={{
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: 800,
-                    color: '#F8FAFC',
-                    lineHeight: 1.3,
+                    color: '#FFFFFF',
+                    lineHeight: 1.32,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
@@ -373,7 +375,7 @@ export function VibeLoopSideAdRail({
                     gap: 8,
                   }}
                 >
-                  <span style={{ fontSize: 14, fontWeight: 900, color: '#6EE7B7' }}>
+                  <span style={{ fontSize: 15, fontWeight: 900, color: '#34D399' }}>
                     {priceLabel}
                   </span>
                   <span

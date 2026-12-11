@@ -12,7 +12,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_01_st_glorious_10341347819695.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_01_st_glorious_10341347819695.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_036_st_glorious_10341347819695.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0549/2681/files/Glorious_Web_Bundle_GHSWIrelessBlack_GMMK3PROHE75Black_Gallery_1_2e9ea697-11d4-4eee-b64b-d20769926662.webp?v=1792682558",
     "hue1": 188,
     "hue2": 256
   },
@@ -26,7 +26,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_02_st_mous_7698083905594.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_02_st_mous_7698083905594.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_020_st_mous_7698083905594.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0019/8338/1562/files/ACME_Bundle_Travel_PDP_Shifted_Thumbnail.jpg?v=1796207596",
     "hue1": 328,
     "hue2": 272
   },
@@ -40,7 +40,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_03_st_gestalten_15540517044543.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_03_st_gestalten_15540517044543.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_043_st_gestalten_15540517044543.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/2717/4174/files/9783961718474_cee53f99-00b8-4ec6-be9f-b5a7e14afbd8.png?v=1794774689",
     "hue1": 32,
     "hue2": 248
   },
@@ -54,7 +54,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_04_st_skullcandy_8368230989881.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_04_st_skullcandy_8368230989881.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_048_st_skullcandy_8368230989881.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0635/5114/3993/files/Session900_Primer_1.png?v=1786034682",
     "hue1": 160,
     "hue2": 215
   },
@@ -68,7 +68,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_05_st_sharge_9419710890235.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_05_st_sharge_9419710890235.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_046_st_sharge_9419710890235.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0611/2234/7259/files/2_2_f998dd04-84ef-443c-befc-5670ebf4190e.webp?v=1789540429",
     "hue1": 275,
     "hue2": 195
   },
@@ -82,7 +82,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_06_st_orbitkey_15466896654432.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_06_st_orbitkey_15466896654432.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_017_st_orbitkey_15466896654432.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0932/4482/files/Orbitkey-KONMARIHybridLaptopSleevev2-14Inch-6.jpg?v=1796016894",
     "hue1": 14,
     "hue2": 290
   },
@@ -96,7 +96,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_07_st_quadlock_9240355340459.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_07_st_quadlock_9240355340459.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_018_st_quadlock_9240355340459.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0108/1062/files/2610-185_TriumphTradLineUp-resize.png?v=1795061729",
     "hue1": 188,
     "hue2": 256
   },
@@ -110,7 +110,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "tech",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_08_st_satechi_15497473491032.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_08_st_satechi_15497473491032.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_045_st_satechi_15497473491032.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/1520/4366/files/FindallWalletStandBlack1.webp?v=1795055852",
     "hue1": 328,
     "hue2": 272
   },
@@ -124,7 +124,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "pantry",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_09_gr_masienda_7713624162453.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_09_gr_masienda_7713624162453.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_112_gr_masienda_7713624162453.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0602/7483/5605/files/CORNucopia_Set_Blanco_2026.png?v=1795038172",
     "hue1": 32,
     "hue2": 248
   },
@@ -138,7 +138,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "pantry",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_10_gr_diasporaco_15522987147631.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_10_gr_diasporaco_15522987147631.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_118_gr_diasporaco_15522987147631.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0108/8867/5428/files/LOKA_Chai_Maker_1.png?v=1795171103",
     "hue1": 160,
     "hue2": 215
   },
@@ -152,7 +152,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "pantry",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_11_gr_all_from_1_supplier_96180.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_11_gr_all_from_1_supplier_96180.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_124_gr_all_from_1_supplier_9618043339047.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0862/0474/3975/files/db-2-duck.png?v=1762202809",
     "hue1": 275,
     "hue2": 195
   },
@@ -166,7 +166,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "pantry",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_12_gr_loisa_15464994963590.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_12_gr_loisa_15464994963590.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_102_gr_loisa_15464994963590.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0030/5689/4067/files/EssentialsToolSetCollection.png?v=1793645466",
     "hue1": 14,
     "hue2": 290
   },
@@ -180,7 +180,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "pantry",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_13_gr_diasporaco_15107452207471.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_13_gr_diasporaco_15107452207471.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_127_gr_diasporaco_15107452207471.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0108/8867/5428/files/Diaspora09-26900242.jpg?v=1794819648",
     "hue1": 188,
     "hue2": 256
   },
@@ -194,7 +194,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "threads",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_14_pf_live_465.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_14_pf_live_465.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_176_pf_live_465.jpg",
+    "productImageUrl": "https://files.cdn.printful.com/o/upload/product-catalog-img/0c/0c1a5f944c18301aa3b8db21bc5a8bf7_l",
     "hue1": 328,
     "hue2": 272
   },
@@ -208,7 +208,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "threads",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_15_pf_live_531.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_15_pf_live_531.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_147_pf_live_531.jpg",
+    "productImageUrl": "https://files.cdn.printful.com/o/upload/product-catalog-img/26/2693766afb61273a00cd50e1e3295cd6_l",
     "hue1": 32,
     "hue2": 248
   },
@@ -222,7 +222,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "threads",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_16_pf_live_594.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_16_pf_live_594.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_180_pf_live_594.jpg",
+    "productImageUrl": "https://files.cdn.printful.com/o/upload/product-catalog-img/ed/ed1e2bcfb0b0e2e680f14f2b50e0ea25_l",
     "hue1": 160,
     "hue2": 215
   },
@@ -236,7 +236,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "threads",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_17_pf_live_655.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_17_pf_live_655.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_149_pf_live_655.jpg",
+    "productImageUrl": "https://files.cdn.printful.com/o/upload/product-catalog-img/23/236eb3fe48ea255da5f34db0bf1c5a28_l",
     "hue1": 275,
     "hue2": 195
   },
@@ -250,7 +250,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "arena",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_18_pf_live_558.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_18_pf_live_558.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_174_pf_live_558.jpg",
+    "productImageUrl": "https://files.cdn.printful.com/o/upload/product-catalog-img/e2/e2f935aa5f422bd7328882c04897dd4f_l",
     "hue1": 14,
     "hue2": 290
   },
@@ -264,7 +264,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "vitalroot",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_19_vr_beekeepers_naturals_15491.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_19_vr_beekeepers_naturals_15491.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_064_vr_beekeepers_naturals_15491045982395.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0029/0547/3113/files/BF26_HolidayBundle-Bestseller_Holiday_Bundle-gift-T.png?v=1794973654",
     "hue1": 188,
     "hue2": 256
   },
@@ -278,7 +278,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "vitalroot",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_20_vr_gaia_herbs_8439208902792.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_20_vr_gaia_herbs_8439208902792.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_072_vr_gaia_herbs_8439208902792.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0058/0252/4783/files/Farm_1200x1200_04adce1e-3111-4ed5-a75d-191777c2b732.png?v=1790825647",
     "hue1": 328,
     "hue2": 272
   },
@@ -292,7 +292,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "vitalroot",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_21_vr_beekeepers_naturals_15491.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_21_vr_beekeepers_naturals_15491.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_078_vr_beekeepers_naturals_15491032678587.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0029/0547/3113/files/BF26_HolidayBundle-HiveSuperfoodsHolidayKit-gift-T.png?v=1794973115",
     "hue1": 32,
     "hue2": 248
   },
@@ -306,7 +306,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "vitalroot",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_22_vr_kulikuli_7583644483809.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_22_vr_kulikuli_7583644483809.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_076_vr_kulikuli_7583644483809.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0268/5373/6529/files/Gummies_Bundle_Hero_1.png?v=1791243982",
     "hue1": 160,
     "hue2": 215
   },
@@ -320,7 +320,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "home",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_23_st_frankgreen_8148514046011.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_23_st_frankgreen_8148514046011.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_019_st_frankgreen_8148514046011.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0085/8102/1755/files/2406_DIGITAL_ECOM_NEW_WEBSITE_03_PDP_LIFESTYLE_IMAGE_2160x2160_20OZ_CERAMIC_02_05bb36cd-673e-47c2-91ad-cf4917b07559.jpg?v=1784842451",
     "hue1": 275,
     "hue2": 195
   },
@@ -334,7 +334,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "beauty",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_24_st_cocokind_8167430291632.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_24_st_cocokind_8167430291632.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_030_st_cocokind_8167430291632.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0603/2741/files/Doublecleanse4x5DTC.png?v=1794502417",
     "hue1": 14,
     "hue2": 290
   },
@@ -348,7 +348,7 @@ export const OMNI_WAVE3_VIDEOS: OmniWave2VideoEntry[] = [
     "category": "beauty",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_25_st_versedskin_7338294542371.mp4",
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-omni-wave3/omni_w3_25_st_versedskin_7338294542371.jpg",
-    "productImageUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-bazaar-v2/bzr_031_st_versedskin_7338294542371.jpg",
+    "productImageUrl": "https://cdn.shopify.com/s/files/1/0130/2514/8987/files/DOUBLECLEANSEBUNDLE2HERO.png?v=1786462039",
     "hue1": 188,
     "hue2": 256
   }
