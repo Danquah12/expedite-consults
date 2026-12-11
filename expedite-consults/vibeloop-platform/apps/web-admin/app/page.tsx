@@ -433,7 +433,7 @@ export default function VibeLoopWebFeedPage() {
   const [bizProductLinks, setBizProductLinks] = useState<any[]>([]);
   const [quickBuyProduct, setQuickBuyProduct] = useState<LinkedStageProduct | null>(null);
   const [showFeedTuner, setShowFeedTuner] = useState(false);
-  const [topStripMode, setTopStripMode] = useState<'clips' | 'creators'>('clips');
+  const [topStripMode, setTopStripMode] = useState<'clips' | 'creators'>('creators');
   const [feedTunerPrefs, setFeedTunerPrefs] = useState<FeedTunerPrefs>(DEFAULT_FEED_TUNER_PREFS);
   const [showWatchTogether, setShowWatchTogether] = useState(false);
   const [coWatchRoomCode, setCoWatchRoomCode] = useState<string>(() =>
@@ -852,12 +852,15 @@ export default function VibeLoopWebFeedPage() {
     return () => clearTimeout(t);
   }, [isPlaying, stageHovered, showLiveFxDrawer, showPlaybackSheet, showFeedTuner, vlView, activeIndex]);
 
-  // Auto-center active clip inside the 10-visible top video strip whenever activeIndex changes (←/→/↑/↓/▲/▼)
+  // Auto-center active user or clip inside the top Stories & Users Highlight Bar whenever activeIndex changes
   useEffect(() => {
-    if (topStripMode !== 'clips') return;
     const container = creatorStripScrollRef.current;
     if (!container) return;
-    const activeBtn = container.querySelector(`[data-vl-strip-idx="${activeIndex}"]`) as HTMLElement | null;
+    const selector =
+      topStripMode === 'clips'
+        ? `[data-vl-strip-idx="${activeIndex}"]`
+        : `[data-vl-active-creator="true"]`;
+    const activeBtn = container.querySelector(selector) as HTMLElement | null;
     if (activeBtn) {
       const targetLeft = activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2;
       container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
@@ -2026,16 +2029,20 @@ export default function VibeLoopWebFeedPage() {
 
   const uniqueCreatorRings = useMemo(() => {
     const FALLBACK_PORTRAITS = [
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=180&q=80',
-      'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=180&q=80',
+      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
+      'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&crop=faces&w=256&h=256&q=85',
     ];
     const FALLBACK_COLORS = ['#21C9B7', '#7466F5', '#F43F5E', '#A3E635', '#22D3EE', '#F59E0B', '#EC4899', '#8B5CF6'];
     const map = new Map<
@@ -2044,6 +2051,7 @@ export default function VibeLoopWebFeedPage() {
         username: string;
         displayName: string;
         avatarUrl: string;
+        fallbackAvatarUrl: string;
         avatarColor: string;
         indices: number[];
       }
@@ -2064,10 +2072,12 @@ export default function VibeLoopWebFeedPage() {
         for (let i = 0; i < uname.length; i++) {
           hash = (hash * 31 + uname.charCodeAt(i)) >>> 0;
         }
+        const fallbackPortrait = FALLBACK_PORTRAITS[hash % FALLBACK_PORTRAITS.length];
         map.set(uname, {
           username: uname,
           displayName: String(v?.creatorDisplayName || uname),
-          avatarUrl: v?.creatorAvatarUrl || FALLBACK_PORTRAITS[hash % FALLBACK_PORTRAITS.length],
+          avatarUrl: v?.creatorAvatarUrl || fallbackPortrait,
+          fallbackAvatarUrl: fallbackPortrait,
           avatarColor: v?.creatorAvatarColor || FALLBACK_COLORS[hash % FALLBACK_COLORS.length],
           indices: [idx],
         });
@@ -7137,6 +7147,418 @@ export default function VibeLoopWebFeedPage() {
             </div>
           </div>
 
+          {/* Full-Size Featured Users & Stories Highlight Bar (78px High-Clarity Circular Portraits + Vibrant Story Rings) */}
+          {videos.length > 0 && (
+            <div
+              data-vl-users-highlight-bar="true"
+              className="vl-stage-w vl-stories-highlight-bar"
+              style={{
+                width: useTvStage ? '100%' : 392,
+                maxWidth: '100%',
+                padding: '12px 14px 10px',
+                borderRadius: 20,
+                background: 'linear-gradient(180deg, rgba(24, 29, 46, 0.96) 0%, rgba(16, 20, 34, 0.96) 100%)',
+                border: '1px solid rgba(99, 102, 241, 0.28)',
+                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.34)',
+                boxSizing: 'border-box',
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              {/* Left Scroll Chevron */}
+              {videos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    creatorStripScrollRef.current?.scrollBy({ left: -340, behavior: 'smooth' });
+                  }}
+                  title="Scroll users left"
+                  aria-label="Scroll users left"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    background: 'rgba(255, 255, 255, 0.94)',
+                    color: '#0F172A',
+                    fontSize: 18,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
+                    padding: 0,
+                  }}
+                >
+                  ‹
+                </button>
+              )}
+
+              {/* Mode Toggle Pill: Users vs All Clips */}
+              <button
+                type="button"
+                onClick={() => setTopStripMode((m) => (m === 'creators' ? 'clips' : 'creators'))}
+                title={
+                  topStripMode === 'creators'
+                    ? `Showing ${uniqueCreatorRings.length} Users (tap to switch to all ${videos.length} Clips)`
+                    : `Showing all ${videos.length} Clips (tap to switch to ${uniqueCreatorRings.length} Users)`
+                }
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(33, 201, 183, 0.45)',
+                  background: 'rgba(13, 18, 32, 0.92)',
+                  color: '#5EEAD4',
+                  fontSize: 11,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                  lineHeight: 1.15,
+                }}
+              >
+                <span style={{ fontSize: 15 }}>{topStripMode === 'creators' ? '👥' : '🎬'}</span>
+                <span>{topStripMode === 'creators' ? `${uniqueCreatorRings.length} Users` : `${videos.length} Clips`}</span>
+              </button>
+
+              {/* Horizontal High-Clarity Avatar Row */}
+              <div
+                ref={creatorStripScrollRef}
+                className="vl-no-scrollbar vl-stories-scroll-track"
+                style={{
+                  display: 'flex',
+                  gap: 16,
+                  overflowX: 'auto',
+                  width: '100%',
+                  alignItems: 'flex-start',
+                  padding: '2px 4px',
+                }}
+              >
+                {topStripMode === 'creators'
+                  ? uniqueCreatorRings.map((ring) => {
+                      const isActiveCreator = current?.creatorUsername === ring.username;
+                      const activePosInCreator = isActiveCreator ? ring.indices.indexOf(activeIndex) : -1;
+                      const displayHandle =
+                        ring.username.length > 13 ? `${ring.username.slice(0, 12)}…` : ring.username;
+                      return (
+                        <button
+                          key={`highlight-user-${ring.username}`}
+                          type="button"
+                          data-vl-active-creator={isActiveCreator ? 'true' : undefined}
+                          onClick={() => {
+                            if (!isActiveCreator) {
+                              setActiveIndex(ring.indices[0]);
+                            } else if (ring.indices.length > 1) {
+                              const nextPos = (Math.max(0, activePosInCreator) + 1) % ring.indices.length;
+                              setActiveIndex(ring.indices[nextPos]);
+                            }
+                          }}
+                          style={{
+                            position: 'relative',
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 6,
+                            width: 84,
+                          }}
+                          title={
+                            ring.indices.length > 1
+                              ? `${ring.displayName} (@${ring.username}) · ${
+                                  isActiveCreator
+                                    ? `Watching clip ${activePosInCreator + 1} of ${ring.indices.length} — tap for next`
+                                    : `${ring.indices.length} videos`
+                                }`
+                              : `${ring.displayName} (@${ring.username})`
+                          }
+                        >
+                          {/* Vibrant Instagram-Style Multi-Stop Gradient Story Ring (78px) */}
+                          <div
+                            className="vl-story-ring-outer"
+                            style={{
+                              width: 78,
+                              height: 78,
+                              borderRadius: '50%',
+                              padding: 3,
+                              boxSizing: 'border-box',
+                              background: isActiveCreator
+                                ? 'linear-gradient(135deg, #21C9B7 0%, #38BDF8 50%, #818CF8 100%)'
+                                : 'linear-gradient(45deg, #F59E0B 0%, #EF4444 35%, #EC4899 68%, #8B5CF6 100%)',
+                              boxShadow: isActiveCreator
+                                ? '0 0 0 2px rgba(33, 201, 183, 0.38), 0 6px 18px rgba(33, 201, 183, 0.42)'
+                                : '0 4px 12px rgba(0, 0, 0, 0.4)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                              transform: isActiveCreator ? 'scale(1.04)' : 'scale(1)',
+                            }}
+                          >
+                            {/* Crisp Inner Dark Separator + High-Res Face Portrait */}
+                            <div
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                borderRadius: '50%',
+                                border: '3px solid #121728',
+                                boxSizing: 'border-box',
+                                overflow: 'hidden',
+                                background: `linear-gradient(135deg, ${ring.avatarColor || '#7466F5'}, #1E293B)`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#FFFFFF',
+                                fontSize: 22,
+                                fontWeight: 900,
+                              }}
+                            >
+                              <img
+                                src={ring.avatarUrl}
+                                alt={ring.displayName || ring.username}
+                                loading="lazy"
+                                onError={(e) => {
+                                  const img = e.currentTarget as HTMLImageElement;
+                                  if (img.src !== ring.fallbackAvatarUrl) {
+                                    img.src = ring.fallbackAvatarUrl;
+                                  }
+                                }}
+                                style={{
+                                  width: '100%',
+                                  height: '100%',
+                                  objectFit: 'cover',
+                                  objectPosition: 'center 20%',
+                                  display: 'block',
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Active "WATCHING" or Clip Count Badge */}
+                          {isActiveCreator ? (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: 60,
+                                padding: '1.5px 7px',
+                                borderRadius: 999,
+                                background: '#10B981',
+                                color: '#022C22',
+                                border: '2px solid #121728',
+                                fontSize: 9,
+                                fontWeight: 900,
+                                letterSpacing: 0.4,
+                                lineHeight: 1.1,
+                              }}
+                            >
+                              NOW
+                            </span>
+                          ) : ring.indices.length > 1 ? (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: 0,
+                                right: 4,
+                                minWidth: 20,
+                                height: 20,
+                                padding: '0 5px',
+                                borderRadius: 999,
+                                background: '#6366F1',
+                                color: '#FFFFFF',
+                                border: '2px solid #121728',
+                                fontSize: 10,
+                                fontWeight: 900,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                lineHeight: 1,
+                              }}
+                            >
+                              {ring.indices.length}
+                            </span>
+                          ) : null}
+
+                          {/* Clear, Readable Username Label */}
+                          <span
+                            className="vl-story-ring-label"
+                            style={{
+                              fontSize: 12,
+                              fontWeight: isActiveCreator ? 900 : 700,
+                              color: isActiveCreator ? '#5EEAD4' : '#F1F5F9',
+                              maxWidth: 84,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              lineHeight: 1.2,
+                            }}
+                          >
+                            {displayHandle}
+                          </span>
+                        </button>
+                      );
+                    })
+                  : videos.map((v, idx) => {
+                      const isActiveClip = idx === activeIndex;
+                      const uname = String(v.creatorUsername || 'creator');
+                      const displayHandle = uname.length > 12 ? `${uname.slice(0, 11)}…` : uname;
+                      const creatorRing = uniqueCreatorRings.find((r) => r.username === uname);
+                      const thumb = v.creatorAvatarUrl || v.coverUrl || creatorRing?.avatarUrl || '';
+                      return (
+                        <button
+                          key={`highlight-clip-${v.id}-${idx}`}
+                          type="button"
+                          data-vl-strip-idx={idx}
+                          onClick={() => setActiveIndex(idx)}
+                          style={{
+                            position: 'relative',
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 6,
+                            width: 82,
+                          }}
+                          title={`Clip #${idx + 1} · @${uname} — ${(v.caption || '').slice(0, 60)}`}
+                        >
+                          <div
+                            className="vl-story-ring-outer"
+                            style={{
+                              width: 76,
+                              height: 76,
+                              borderRadius: '50%',
+                              padding: 3,
+                              boxSizing: 'border-box',
+                              background: isActiveClip
+                                ? 'linear-gradient(135deg, #21C9B7 0%, #38BDF8 50%, #818CF8 100%)'
+                                : 'linear-gradient(45deg, #F59E0B 0%, #EF4444 35%, #EC4899 68%, #8B5CF6 100%)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                borderRadius: '50%',
+                                border: '3px solid #121728',
+                                boxSizing: 'border-box',
+                                overflow: 'hidden',
+                                background: '#1E293B',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#FFF',
+                                fontWeight: 900,
+                                fontSize: 16,
+                              }}
+                            >
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt={`@${uname}`}
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    const img = e.currentTarget as HTMLImageElement;
+                                    if (creatorRing?.fallbackAvatarUrl && img.src !== creatorRing.fallbackAvatarUrl) {
+                                      img.src = creatorRing.fallbackAvatarUrl;
+                                    }
+                                  }}
+                                  style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%' }}
+                                />
+                              ) : (
+                                idx + 1
+                              )}
+                            </div>
+                          </div>
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              right: 3,
+                              minWidth: 20,
+                              height: 19,
+                              padding: '0 5px',
+                              borderRadius: 999,
+                              background: isActiveClip ? '#21C9B7' : '#6366F1',
+                              color: isActiveClip ? '#042F2E' : '#FFFFFF',
+                              border: '2px solid #121728',
+                              fontSize: 9.5,
+                              fontWeight: 900,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            #{idx + 1}
+                          </span>
+                          <span
+                            className="vl-story-ring-label"
+                            style={{
+                              fontSize: 12,
+                              fontWeight: isActiveClip ? 900 : 700,
+                              color: isActiveClip ? '#5EEAD4' : '#F1F5F9',
+                              maxWidth: 82,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              lineHeight: 1.2,
+                            }}
+                          >
+                            {displayHandle}
+                          </span>
+                        </button>
+                      );
+                    })}
+              </div>
+
+              {/* Right Scroll Chevron (Matches Instagram White Floating Arrow) */}
+              {videos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    creatorStripScrollRef.current?.scrollBy({ left: 340, behavior: 'smooth' });
+                  }}
+                  title="See more users"
+                  aria-label="Scroll users right"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    background: 'rgba(255, 255, 255, 0.94)',
+                    color: '#0F172A',
+                    fontSize: 18,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
+                    padding: 0,
+                  }}
+                >
+                  ›
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Dedicated Player Toolbar OUTSIDE the video bezel — Cinema Auto-Fade dims gently during playback */}
           <div
             className="vl-stage-w vl-toolbar"
@@ -8789,341 +9211,134 @@ export default function VibeLoopWebFeedPage() {
               </div>
             )}
 
-            {/* Top Overlay: Clean 10-Visible Scrollable Strip for All Clips (#1-#100) or Creator Rings + ←/→ Navigation */}
+            {/* Top In-Stage Active Creator Header (Exact 64px height preserving pixel-locked TV/Mobile stage coordinates!) */}
             <div
               style={{
                 position: 'relative',
                 zIndex: 20,
-                padding: useTvStage ? '8px 12px 6px' : '10px 12px 8px',
-                background: 'linear-gradient(to bottom, rgba(0,0,0,0.84), rgba(0,0,0,0.28), transparent)',
+                height: 64,
+                boxSizing: 'border-box',
+                padding: '8px 14px',
+                background: 'linear-gradient(to bottom, rgba(0,0,0,0.86), rgba(0,0,0,0.34), transparent)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                justifyContent: 'space-between',
+                gap: 10,
                 pointerEvents: tvAdBreakActive ? 'none' : 'auto',
                 opacity: tvAdBreakActive ? 0.45 : 1,
               }}
             >
-              {videos.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (topStripMode === 'clips') {
-                      setActiveIndex((p) => (p - 1 + videos.length) % videos.length);
-                    } else {
-                      creatorStripScrollRef.current?.scrollBy({ left: -260, behavior: 'smooth' });
-                    }
-                  }}
-                  title={topStripMode === 'clips' ? 'Previous video (←)' : 'Scroll creators left'}
-                  aria-label="Previous video"
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 13,
-                    border: '1px solid rgba(255,255,255,0.26)',
-                    background: 'rgba(16, 19, 29, 0.9)',
-                    color: '#FAFAFA',
-                    fontSize: 14,
-                    fontWeight: 900,
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: 0,
-                  }}
-                >
-                  ‹
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setTopStripMode((m) => (m === 'clips' ? 'creators' : 'clips'))}
-                title={topStripMode === 'clips' ? `Showing all ${videos.length} videos (click for Creators)` : `Showing ${uniqueCreatorRings.length} creators (click for All ${videos.length} videos)`}
-                style={{
-                  padding: '3px 7px',
-                  borderRadius: 999,
-                  border: '1px solid rgba(33, 201, 183, 0.5)',
-                  background: 'rgba(16, 19, 29, 0.9)',
-                  color: '#5EEAD4',
-                  fontSize: 9.5,
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {topStripMode === 'clips' ? `${videos.length} Clips` : `${uniqueCreatorRings.length} Creators`}
-              </button>
-
-              <div
-                ref={creatorStripScrollRef}
-                className="vl-no-scrollbar"
-                style={{
-                  display: 'flex',
-                  gap: 10,
-                  overflowX: 'auto',
-                  width: '100%',
-                  alignItems: 'center',
-                  padding: '2px 2px',
-                }}
-              >
-                {topStripMode === 'clips'
-                  ? videos.map((v, idx) => {
-                      const isActiveClip = idx === activeIndex;
-                      const uname = String(v.creatorUsername || 'creator');
-                      const shortHandle = uname.length > 9 ? `${uname.slice(0, 8)}…` : uname;
-                      const thumb = v.coverUrl || v.creatorAvatarUrl || '';
-                      return (
-                        <button
-                          key={`strip-${v.id}-${idx}`}
-                          type="button"
-                          data-vl-strip-idx={idx}
-                          onClick={() => setActiveIndex(idx)}
-                          style={{
-                            position: 'relative',
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 2,
-                            minWidth: 56,
-                          }}
-                          title={`Clip #${idx + 1} of ${videos.length} · @${uname} — ${(v.caption || '').slice(0, 60)}`}
-                        >
-                          <div
-                            style={{
-                              position: 'relative',
-                              width: 36,
-                              height: 36,
-                              borderRadius: 18,
-                              border: isActiveClip
-                                ? '2.5px solid #21C9B7'
-                                : `2px solid ${v.creatorAvatarColor || '#475569'}`,
-                              boxShadow: isActiveClip
-                                ? '0 0 0 2px rgba(116, 102, 245, 0.55), 0 0 12px rgba(33, 201, 183, 0.65)'
-                                : '0 2px 8px rgba(0,0,0,0.45)',
-                              background: `linear-gradient(135deg, ${v.creatorAvatarColor || '#7466F5'}, #181C2A)`,
-                              color: '#FFF',
-                              fontWeight: 900,
-                              fontSize: 12,
-                              overflow: 'hidden',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            {thumb ? (
-                              <img
-                                src={thumb}
-                                alt={`Clip ${idx + 1}`}
-                                loading="lazy"
-                                onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                                }}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                              />
-                            ) : (
-                              idx + 1
-                            )}
-                          </div>
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: -2,
-                              right: 4,
-                              minWidth: 16,
-                              height: 15,
-                              padding: '0 3px',
-                              borderRadius: 999,
-                              background: isActiveClip ? '#21C9B7' : '#7466F5',
-                              color: isActiveClip ? '#090D16' : '#FFFFFF',
-                              border: '1.5px solid #090D16',
-                              fontSize: 8.5,
-                              fontWeight: 900,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              lineHeight: 1,
-                            }}
-                          >
-                            {idx + 1}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 9.5,
-                              fontWeight: isActiveClip ? 900 : 700,
-                              color: isActiveClip ? '#5EEAD4' : '#E4E4E7',
-                              maxWidth: 62,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              lineHeight: 1.1,
-                              textShadow: '0 1px 3px rgba(0,0,0,0.9)',
-                            }}
-                          >
-                            @{shortHandle}
-                          </span>
-                        </button>
-                      );
-                    })
-                  : uniqueCreatorRings.map((ring) => {
-                      const isActiveCreator = current?.creatorUsername === ring.username;
-                      const activePosInCreator = isActiveCreator
-                        ? ring.indices.indexOf(activeIndex)
-                        : -1;
-                      const shortHandle =
-                        ring.username.length > 10 ? `${ring.username.slice(0, 9)}…` : ring.username;
-                      return (
-                        <button
-                          key={ring.username}
-                          type="button"
-                          onClick={() => {
-                            if (!isActiveCreator) {
-                              setActiveIndex(ring.indices[0]);
-                            } else if (ring.indices.length > 1) {
-                              const nextPos =
-                                (Math.max(0, activePosInCreator) + 1) % ring.indices.length;
-                              setActiveIndex(ring.indices[nextPos]);
-                            }
-                          }}
-                          style={{
-                            position: 'relative',
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 2,
-                            minWidth: 54,
-                          }}
-                          title={
-                            ring.indices.length > 1
-                              ? `@${ring.username} (${
-                                  isActiveCreator
-                                    ? `clip ${activePosInCreator + 1} of ${ring.indices.length} — tap for next`
-                                    : `${ring.indices.length} clips`
-                                })`
-                              : `@${ring.username}`
+              {(() => {
+                const activeUname = String(current?.creatorUsername || 'vibeloop');
+                const activeRing = uniqueCreatorRings.find((r) => r.username === activeUname);
+                const portraitSrc =
+                  current?.creatorAvatarUrl ||
+                  activeRing?.avatarUrl ||
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=256&h=256&q=85';
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: '50%',
+                        padding: 2,
+                        boxSizing: 'border-box',
+                        background: 'linear-gradient(135deg, #21C9B7, #EC4899, #F59E0B)',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <img
+                        src={portraitSrc}
+                        alt={activeUname}
+                        onError={(e) => {
+                          const img = e.currentTarget as HTMLImageElement;
+                          if (activeRing?.fallbackAvatarUrl && img.src !== activeRing.fallbackAvatarUrl) {
+                            img.src = activeRing.fallbackAvatarUrl;
                           }
-                        >
-                          <div
-                            style={{
-                              position: 'relative',
-                              width: 36,
-                              height: 36,
-                              borderRadius: 18,
-                              border: isActiveCreator
-                                ? '2.5px solid #21C9B7'
-                                : `2px solid ${ring.avatarColor || '#7466F5'}`,
-                              boxShadow: isActiveCreator
-                                ? '0 0 0 2px rgba(116, 102, 245, 0.55), 0 0 12px rgba(33, 201, 183, 0.55)'
-                                : '0 2px 8px rgba(0,0,0,0.45)',
-                              background: `linear-gradient(135deg, ${ring.avatarColor || '#7466F5'}, #181C2A)`,
-                              color: '#FFF',
-                              fontWeight: 900,
-                              fontSize: 13,
-                              overflow: 'hidden',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            {ring.avatarUrl ? (
-                              <img
-                                src={ring.avatarUrl}
-                                alt={ring.username}
-                                onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                                }}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                              />
-                            ) : (
-                              ring.username[0]?.toUpperCase()
-                            )}
-                          </div>
-                          {ring.indices.length > 1 && (
-                            <span
-                              style={{
-                                position: 'absolute',
-                                top: -2,
-                                right: 5,
-                                minWidth: 15,
-                                height: 15,
-                                padding: '0 3px',
-                                borderRadius: 999,
-                                background: isActiveCreator ? '#21C9B7' : '#7466F5',
-                                color: isActiveCreator ? '#090D16' : '#FFFFFF',
-                                border: '1.5px solid #090D16',
-                                fontSize: 9,
-                                fontWeight: 900,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                lineHeight: 1,
-                              }}
-                            >
-                              {ring.indices.length}
-                            </span>
-                          )}
-                          <span
-                            style={{
-                              fontSize: 10,
-                              fontWeight: isActiveCreator ? 900 : 700,
-                              color: isActiveCreator ? '#5EEAD4' : '#E4E4E7',
-                              maxWidth: 62,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              lineHeight: 1.1,
-                              textShadow: '0 1px 3px rgba(0,0,0,0.9)',
-                            }}
-                          >
-                            @{shortHandle}
-                          </span>
-                        </button>
-                      );
-                    })}
-              </div>
+                        }}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          borderRadius: '50%',
+                          objectFit: 'cover',
+                          objectPosition: 'center 20%',
+                          border: '2px solid #090D16',
+                          boxSizing: 'border-box',
+                          display: 'block',
+                        }}
+                      />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: 900,
+                          color: '#FFFFFF',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          textShadow: '0 1px 4px rgba(0,0,0,0.85)',
+                        }}
+                      >
+                        {current?.creatorDisplayName || `@${activeUname}`}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          color: '#5EEAD4',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        @{activeUname} · Clip {activeIndex + 1} of {videos.length}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {videos.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (topStripMode === 'clips') {
-                      setActiveIndex((p) => (p + 1) % videos.length);
-                    } else {
-                      creatorStripScrollRef.current?.scrollBy({ left: 260, behavior: 'smooth' });
-                    }
-                  }}
-                  title={topStripMode === 'clips' ? 'Next video (→)' : 'Scroll creators right'}
-                  aria-label="Next video"
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 13,
-                    border: '1px solid rgba(255,255,255,0.26)',
-                    background: 'rgba(16, 19, 29, 0.9)',
-                    color: '#FAFAFA',
-                    fontSize: 14,
-                    fontWeight: 900,
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: 0,
-                  }}
-                >
-                  ›
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveIndex((p) => (p - 1 + videos.length) % videos.length)}
+                    title="Previous video (←)"
+                    aria-label="Previous video"
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(255,255,255,0.24)',
+                      background: 'rgba(16, 19, 29, 0.88)',
+                      color: '#FAFAFA',
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ‹ Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveIndex((p) => (p + 1) % videos.length)}
+                    title="Next video (→)"
+                    aria-label="Next video"
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(33, 201, 183, 0.5)',
+                      background: 'rgba(16, 19, 29, 0.88)',
+                      color: '#5EEAD4',
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Next ›
+                  </button>
+                </div>
               )}
             </div>
 

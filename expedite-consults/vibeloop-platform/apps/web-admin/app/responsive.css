@@ -926,4 +926,22 @@ html[data-vl-bg-active="1"] header[style*="rgb(16, 19, 29)"] {
   .vl-feed-caption-overlay[data-vl-is-product-clip="true"]:not(.vl-feed-caption-tv) .vl-feed-phase3-pills {
     display: none !important;
   }
+
+  /* High-clarity mobile Users & Stories Highlight Bar (66px gradient story rings + crisp face portraits) */
+  .vl-stories-highlight-bar {
+    padding: 10px 10px 8px !important;
+    border-radius: 16px !important;
+    gap: 8px !important;
+  }
+  .vl-stories-highlight-bar .vl-stories-scroll-track {
+    gap: 12px !important;
+  }
+  .vl-stories-highlight-bar .vl-story-ring-outer {
+    width: 66px !important;
+    height: 66px !important;
+  }
+  .vl-stories-highlight-bar .vl-story-ring-label {
+    font-size: 11px !important;
+    max-width: 72px !important;
+  }
 }

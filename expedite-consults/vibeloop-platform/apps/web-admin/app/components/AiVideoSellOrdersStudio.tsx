@@ -4,22 +4,37 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DescribeAndSellPanel } from './DescribeAndSellPanel';
 import type { VlViewMode } from './VibeLoopWorkspace';
 
+interface ExtensionTurnSpec {
+  stageLabel: string;
+  extensionDurationSec: number;
+  cumulativeEndSec: number;
+  compiledExtensionPrompt: string;
+}
+
 interface StoryboardPreviewPlan {
   brandOrSubject: string;
   narrationStyle: 'off_camera_voiceover' | 'cinematic_audio_only' | 'on_camera_presenter';
   durationSec: number;
+  baseDurationSec?: number;
   act1Range: string;
   act2Range: string;
   act3Range: string;
+  act4Range?: string;
   act1Opening: string;
   act2Showcase: string;
-  act3ClosingResolve: string;
+  act3DeepDetails?: string;
+  act4ClosingResolve?: string;
+  act3ClosingResolve?: string;
   closingTitleText: string;
   voiceoverScript: string;
+  voiceoverTurn1?: string;
+  voiceoverTurn2?: string;
+  voiceoverTurn3?: string;
   voiceoverWordCount: number;
   maxVoiceoverWords: number;
   speechEndSec: number;
   soundDesign: string;
+  extensionTurns?: ExtensionTurnSpec[];
 }
 
 interface GeneratedClipRecord {
@@ -88,7 +103,7 @@ export function AiVideoSellOrdersStudio({
   // AI Video Lab state
   const [prompt, setPrompt] = useState('');
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16'>('16:9');
-  const [duration, setDuration] = useState<number>(15);
+  const [duration, setDuration] = useState<number>(30);
   const [resolution, setResolution] = useState<'720p' | '1080p'>('720p');
   const [withSound, setWithSound] = useState<boolean>(true);
   const [tagAsNewArrival, setTagAsNewArrival] = useState<boolean>(true);
@@ -107,8 +122,10 @@ export function AiVideoSellOrdersStudio({
     return t ? t.split(/\s+/).filter(Boolean).length : 0;
   }, [prompt]);
   const maxSpokenWordsForDuration = useMemo(() => {
+    if (duration >= 26) return 42;
+    if (duration >= 19) return 30;
     const speechEnd = Math.max(4, duration - 2.5);
-    return Math.max(9, Math.min(23, Math.floor(speechEnd * 1.8)));
+    return Math.max(9, Math.min(22, Math.floor(speechEnd * 1.8)));
   }, [duration]);
 
   // Orders & Saved state
@@ -166,32 +183,138 @@ export function AiVideoSellOrdersStudio({
     return videos.filter((v) => Boolean(v?.linkedProduct?.title)).slice(0, 8);
   }, [videos, savedIds]);
 
+  const persistFallbackCompletedTurn = async (
+    completedId: string,
+    usedPrompt: string,
+    usedAspect: '16:9' | '9:16',
+    completedDur: number,
+    usedStoryboard?: StoryboardPreviewPlan
+  ) => {
+    try {
+      const r = await fetch(`/api/v1/ai/generate-video?id=${encodeURIComponent(completedId)}`, {
+        cache: 'no-store',
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d?.status === 'completed' && d?.videoUrl) {
+        const rec: GeneratedClipRecord = {
+          id: completedId,
+          prompt: usedPrompt,
+          videoUrl: d.videoUrl,
+          aspectRatio: usedAspect,
+          duration: completedDur,
+          createdAt: new Date().toISOString(),
+          storyboard: usedStoryboard,
+        };
+        setActiveClip(rec);
+        saveHistory([rec, ...history.filter((h) => h.id !== rec.id)]);
+        setGenerating(false);
+        setGenStatus(`✓ Saved ${completedDur}s commercial clip! Preview or publish below.`);
+        onNotify(`🎬 ${completedDur}s AI Commercial ready!`);
+        return true;
+      }
+    } catch {}
+    return false;
+  };
+
   const pollGeneration = (
     interactionId: string,
     usedPrompt: string,
     usedAspect: '16:9' | '9:16',
-    usedDur: number,
+    usedRes: '720p' | '1080p',
+    totalTargetDur: number,
+    currentSegmentEndSec: number,
+    remainingExtensions: ExtensionTurnSpec[],
+    stageLabel: string,
     usedStoryboard?: StoryboardPreviewPlan,
     attempt = 0
   ) => {
-    if (attempt > 90) {
+    if (attempt > 105) {
       setGenerating(false);
       setGenStatus('Generation is taking longer than expected. Please try again in a moment.');
       return;
     }
     pollTimerRef.current = window.setTimeout(async () => {
       try {
-        const r = await fetch(`/api/v1/ai/generate-video?id=${encodeURIComponent(interactionId)}`, {
-          cache: 'no-store',
-        });
+        const hasNextStage = remainingExtensions.length > 0;
+        const pollUrl = `/api/v1/ai/generate-video?id=${encodeURIComponent(interactionId)}${
+          hasNextStage ? '&skipPersist=1' : ''
+        }`;
+        const r = await fetch(pollUrl, { cache: 'no-store' });
         const d = await r.json().catch(() => ({}));
+
+        if (d?.status === 'completed' && hasNextStage) {
+          // Automatically chain the next seamless stateful turn via previous_interaction_id!
+          const [nextExt, ...restExts] = remainingExtensions;
+          setGenStatus(`🎬 ${nextExt.stageLabel} — seamlessly extending commercial to ${nextExt.cumulativeEndSec}s…`);
+          const extRes = await fetch('/api/v1/ai/generate-video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'extend_turn',
+              previousInteractionId: interactionId,
+              extensionPrompt: nextExt.compiledExtensionPrompt,
+              extensionDuration: nextExt.extensionDurationSec,
+              aspectRatio: usedAspect,
+              resolution: usedRes,
+              hasMoreExtensions: restExts.length > 0,
+            }),
+          });
+          const extData = await extRes.json().catch(() => ({}));
+          if (!extRes.ok || !extData?.id) {
+            const rescued = await persistFallbackCompletedTurn(
+              interactionId,
+              usedPrompt,
+              usedAspect,
+              currentSegmentEndSec,
+              usedStoryboard
+            );
+            if (!rescued) {
+              setGenerating(false);
+              setGenStatus(`⚠️ ${extData?.error || 'Could not extend video segment.'}`);
+            }
+            return;
+          }
+          if (extData.status === 'completed' && extData.videoUrl && restExts.length === 0) {
+            const rec: GeneratedClipRecord = {
+              id: extData.id,
+              prompt: usedPrompt,
+              videoUrl: extData.videoUrl,
+              aspectRatio: usedAspect,
+              duration: totalTargetDur,
+              createdAt: new Date().toISOString(),
+              storyboard: usedStoryboard,
+            };
+            setActiveClip(rec);
+            saveHistory([rec, ...history.filter((h) => h.id !== rec.id)]);
+            setGenerating(false);
+            setGenStatus(
+              `✓ Full ${totalTargetDur}s detailed commercial rendered with complete ending! Preview or publish below.`
+            );
+            onNotify(`🎬 Complete ${totalTargetDur}s AI Commercial ready!`);
+            return;
+          }
+          pollGeneration(
+            extData.id,
+            usedPrompt,
+            usedAspect,
+            usedRes,
+            totalTargetDur,
+            nextExt.cumulativeEndSec,
+            restExts,
+            nextExt.stageLabel,
+            usedStoryboard,
+            0
+          );
+          return;
+        }
+
         if (d?.status === 'completed' && d?.videoUrl) {
           const rec: GeneratedClipRecord = {
             id: interactionId,
             prompt: usedPrompt,
             videoUrl: d.videoUrl,
             aspectRatio: usedAspect,
-            duration: usedDur,
+            duration: totalTargetDur,
             createdAt: new Date().toISOString(),
             storyboard: usedStoryboard,
           };
@@ -199,22 +322,46 @@ export function AiVideoSellOrdersStudio({
           saveHistory([rec, ...history.filter((h) => h.id !== rec.id)]);
           setGenerating(false);
           setGenStatus(
-            `✓ Complete ${usedDur}s 3-scene commercial rendered with resolved ending! Preview or publish below.`
+            `✓ Full ${totalTargetDur}s detailed commercial rendered with resolved ending! Preview or publish below.`
           );
-          onNotify('🎬 Complete AI Commercial ready in AI Video Lab!');
+          onNotify(`🎬 Complete ${totalTargetDur}s AI Commercial ready in AI Video Lab!`);
           return;
         }
+
         if (d?.status === 'failed' || d?.status === 'cancelled' || d?.error) {
           setGenerating(false);
           setGenStatus(`⚠️ ${d?.error || 'Video generation did not complete.'}`);
           return;
         }
+
         setGenStatus(
-          `🎬 Filming complete ${usedDur}s 3-act commercial (${usedStoryboard?.brandOrSubject || 'Studio Scene'}) — ${(attempt + 1) * 4}s…`
+          `🎬 ${stageLabel} (${usedStoryboard?.brandOrSubject || 'Studio Commercial'}) — ${(attempt + 1) * 4}s…`
         );
-        pollGeneration(interactionId, usedPrompt, usedAspect, usedDur, usedStoryboard, attempt + 1);
+        pollGeneration(
+          interactionId,
+          usedPrompt,
+          usedAspect,
+          usedRes,
+          totalTargetDur,
+          currentSegmentEndSec,
+          remainingExtensions,
+          stageLabel,
+          usedStoryboard,
+          attempt + 1
+        );
       } catch {
-        pollGeneration(interactionId, usedPrompt, usedAspect, usedDur, usedStoryboard, attempt + 1);
+        pollGeneration(
+          interactionId,
+          usedPrompt,
+          usedAspect,
+          usedRes,
+          totalTargetDur,
+          currentSegmentEndSec,
+          remainingExtensions,
+          stageLabel,
+          usedStoryboard,
+          attempt + 1
+        );
       }
     }, 4000);
   };
@@ -222,11 +369,11 @@ export function AiVideoSellOrdersStudio({
   const handlePreviewStoryboard = async () => {
     const clean = prompt.trim();
     if (clean.length < 4) {
-      setGenStatus('Enter your commercial script or scene idea first to preview the 3-scene storyboard.');
+      setGenStatus('Enter your commercial script or product details first to preview the 30s 4-scene storyboard.');
       return;
     }
     setPlanning(true);
-    setGenStatus('🎯 AI Commercial Director is building your complete 3-scene storyboard & timed voiceover (0 video credits)…');
+    setGenStatus(`🎯 AI Commercial Director is building your detailed ${duration}s storyboard & voiceover (0 video credits)…`);
     try {
       const res = await fetch('/api/v1/ai/generate-video', {
         method: 'POST',
@@ -238,7 +385,6 @@ export function AiVideoSellOrdersStudio({
           duration,
           resolution,
           withSound,
-          lockShortDuration: true,
         }),
       });
       const d = await res.json().catch(() => ({}));
@@ -249,7 +395,7 @@ export function AiVideoSellOrdersStudio({
       setStoryboardSourcePrompt(clean);
       if (typeof d.duration === 'number') setDuration(d.duration);
       setGenStatus(
-        '✓ 3-Scene Storyboard & Voiceover ready (0 credits used)! Review or edit below, then click Generate Complete Commercial.'
+        `✓ Detailed ${d.duration || duration}s Commercial Storyboard ready (0 credits used)! Review or edit scenes below, then click Render.`
       );
     } catch (err: any) {
       setGenStatus(`⚠️ ${err?.message || 'Could not build storyboard preview.'}`);
@@ -266,7 +412,7 @@ export function AiVideoSellOrdersStudio({
     }
     if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
     setGenerating(true);
-    setGenStatus('✨ AI Commercial Director structuring 3-act scenes & complete voiceover ending before single-pass render…');
+    setGenStatus(`✨ AI Commercial Director planning detailed ${duration}s multi-scene ad & complete voiceover ending…`);
     try {
       const useCustomStoryboard =
         storyboardPlan && storyboardSourcePrompt === clean ? storyboardPlan : undefined;
@@ -280,7 +426,6 @@ export function AiVideoSellOrdersStudio({
           duration,
           resolution,
           withSound,
-          lockShortDuration: Boolean(useCustomStoryboard),
           customStoryboard: useCustomStoryboard,
         }),
       });
@@ -289,12 +434,14 @@ export function AiVideoSellOrdersStudio({
         throw new Error(d?.error || 'Could not start AI video generation.');
       }
       const effectiveDuration = Number(d.duration || duration);
+      const baseDur = Number(d.baseDuration || effectiveDuration);
+      const extTurns: ExtensionTurnSpec[] = Array.isArray(d.extensionTurns) ? d.extensionTurns : [];
       if (effectiveDuration !== duration) setDuration(effectiveDuration);
       if (d.storyboard) {
         setStoryboardPlan(d.storyboard);
         setStoryboardSourcePrompt(clean);
       }
-      if (d.status === 'completed' && d.videoUrl) {
+      if (d.status === 'completed' && d.videoUrl && extTurns.length === 0) {
         const rec: GeneratedClipRecord = {
           id: d.id || `ai-${Date.now()}`,
           prompt: clean,
@@ -308,14 +455,28 @@ export function AiVideoSellOrdersStudio({
         saveHistory([rec, ...history.filter((h) => h.id !== rec.id)]);
         setGenerating(false);
         setGenStatus(
-          `✓ Complete ${effectiveDuration}s 3-scene commercial rendered with resolved ending! Preview or publish below.`
+          `✓ Full ${effectiveDuration}s detailed commercial rendered with resolved ending! Preview or publish below.`
         );
         return;
       }
-      setGenStatus(
-        `🎬 Rendering complete ${effectiveDuration}s 3-scene commercial in one pass (Beginning → Showcase → Resolved Ending)…`
+      const totalParts = extTurns.length + 1;
+      const part1Label =
+        totalParts > 1
+          ? `Part 1 of ${totalParts} · Opening & Product Details (0s–${baseDur}s)`
+          : `Rendering complete ${effectiveDuration}s commercial`;
+      setGenStatus(`🎬 ${part1Label}…`);
+      pollGeneration(
+        d.id,
+        clean,
+        aspectRatio,
+        resolution,
+        effectiveDuration,
+        baseDur,
+        extTurns,
+        part1Label,
+        d.storyboard,
+        0
       );
-      pollGeneration(d.id, clean, aspectRatio, effectiveDuration, d.storyboard, 0);
     } catch (err: any) {
       setGenerating(false);
       setGenStatus(`⚠️ ${err?.message || 'Error starting video generation.'}`);
@@ -543,7 +704,7 @@ export function AiVideoSellOrdersStudio({
               }}
             />
 
-            {/* Smart One-Shot Pacing & Anti-Cutoff Advisor */}
+            {/* Smart 30s Detailed Commercial Pacing & Anti-Cutoff Advisor */}
             {promptWordCount > 0 && (
               <div
                 style={{
@@ -565,18 +726,20 @@ export function AiVideoSellOrdersStudio({
                 {promptWordCount > maxSpokenWordsForDuration ? (
                   <>
                     <strong style={{ color: '#6EE7B7' }}>
-                      🎯 One-Shot Complete Story Protection ({promptWordCount} words entered):
+                      🎯 {duration}s Complete Commercial Protection ({promptWordCount} words entered):
                     </strong>{' '}
-                    Instead of a talking head rushing &amp; cutting off mid-sentence, AI Commercial Director converts your text into{' '}
-                    <strong>3 meaningful B-roll visual scenes</strong> + a complete{' '}
-                    <strong>≤{maxSpokenWordsForDuration}-word broadcast voiceover</strong> that finishes 2.5s early with a clean brand ending.
+                    AI Commercial Director converts your script into{' '}
+                    <strong>{duration >= 26 ? '4 detailed B-roll visual chapters' : '3 meaningful B-roll visual scenes'}</strong>{' '}
+                    + a complete <strong>≤{maxSpokenWordsForDuration}-word broadcast voiceover</strong> that finishes 2.5s early with a clean closing brand card.
                   </>
                 ) : (
                   <>
                     <strong style={{ color: '#A5B4FC' }}>
-                      ✓ Fits cleanly in 1 single {duration}s pass ({promptWordCount} words):
+                      ✓ Full {duration}s Detailed Commercial ({promptWordCount} words):
                     </strong>{' '}
-                    Structured automatically into Opening → Core Showcase → 2.5s Settled Closing Hero Shot so nothing cuts off.
+                    {duration >= 26
+                      ? 'Renders 4 rich visual scenes (0–5s Hook → 5–12s Details → 12–22s Deep Showcase → 22–30s Brand Finale) in one continuous 30s MP4.'
+                      : 'Structured automatically into Opening → Core Showcase → 2.5s Settled Closing Hero Shot so nothing cuts off.'}
                   </>
                 )}
               </div>
@@ -595,7 +758,7 @@ export function AiVideoSellOrdersStudio({
                 </select>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
-                Duration (1 Single Pass)
+                Ad Duration
                 <select
                   value={duration}
                   onChange={(e) => {
@@ -604,9 +767,10 @@ export function AiVideoSellOrdersStudio({
                   }}
                   style={{ padding: '8px 10px', borderRadius: 9, border: '1px solid #334155', background: '#0A0E1A', color: '#F8FAFC', fontSize: 12 }}
                 >
-                  <option value={15}>15 seconds (Complete Commercial)</option>
-                  <option value={12}>12 seconds (Standard Spot)</option>
-                  <option value={10}>10 seconds (Quick Social Ad)</option>
+                  <option value={30}>30 seconds (Full Detailed Ad)</option>
+                  <option value={20}>20 seconds (Standard Commercial)</option>
+                  <option value={15}>15 seconds (Fast Single-Pass)</option>
+                  <option value={10}>10 seconds (Quick Teaser)</option>
                 </select>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
@@ -633,7 +797,7 @@ export function AiVideoSellOrdersStudio({
               </label>
             </div>
 
-            {/* Free Pre-Flight 3-Scene Storyboard & Voiceover Editor (0 Video Credits!) */}
+            {/* Free Pre-Flight 4-Scene 30s Storyboard & Voiceover Editor (0 Video Credits!) */}
             {storyboardPlan && (
               <div
                 style={{
@@ -648,10 +812,10 @@ export function AiVideoSellOrdersStudio({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ fontSize: 12, fontWeight: 900, color: '#6EE7B7' }}>
-                    🎬 Approved 3-Scene Commercial Plan · {storyboardPlan.brandOrSubject} ({storyboardPlan.durationSec}s · 1 Pass)
+                    🎬 Approved {storyboardPlan.durationSec}s Commercial Plan · {storyboardPlan.brandOrSubject}
                   </div>
                   <span style={{ fontSize: 10.5, fontWeight: 800, color: '#93C5FD' }}>
-                    Editable before render · 0 extra credits
+                    Editable before render · 0 preview credits
                   </span>
                 </div>
 
@@ -665,7 +829,7 @@ export function AiVideoSellOrdersStudio({
                 </label>
 
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
-                  <span>Scene 2 [{storyboardPlan.act2Range}] — Core Story &amp; Value Showcase</span>
+                  <span>Scene 2 [{storyboardPlan.act2Range}] — Product &amp; Feature Details</span>
                   <input
                     value={storyboardPlan.act2Showcase}
                     onChange={(e) => setStoryboardPlan({ ...storyboardPlan, act2Showcase: e.target.value })}
@@ -673,11 +837,30 @@ export function AiVideoSellOrdersStudio({
                   />
                 </label>
 
+                {storyboardPlan.act4Range && (
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                    <span>Scene 3 [{storyboardPlan.act3Range}] — Deep Craftsmanship &amp; Real-World Showcase</span>
+                    <input
+                      value={storyboardPlan.act3DeepDetails || ''}
+                      onChange={(e) => setStoryboardPlan({ ...storyboardPlan, act3DeepDetails: e.target.value })}
+                      style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #2A3656', background: '#11182D', color: '#F8FAFC', fontSize: 11.5 }}
+                    />
+                  </label>
+                )}
+
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
-                  <span>Scene 3 [{storyboardPlan.act3Range}] — Complete Closing Hero Shot (2.5s Clean Hold)</span>
+                  <span>
+                    {storyboardPlan.act4Range ? `Scene 4 [${storyboardPlan.act4Range}]` : `Scene 3 [${storyboardPlan.act3Range}]`} — Closing Hero &amp; Brand Finale (2.5s Clean Hold)
+                  </span>
                   <input
-                    value={storyboardPlan.act3ClosingResolve}
-                    onChange={(e) => setStoryboardPlan({ ...storyboardPlan, act3ClosingResolve: e.target.value })}
+                    value={storyboardPlan.act4ClosingResolve || storyboardPlan.act3ClosingResolve || ''}
+                    onChange={(e) =>
+                      setStoryboardPlan({
+                        ...storyboardPlan,
+                        act4ClosingResolve: e.target.value,
+                        act3ClosingResolve: e.target.value,
+                      })
+                    }
                     style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #2A3656', background: '#11182D', color: '#F8FAFC', fontSize: 11.5 }}
                   />
                 </label>
@@ -723,7 +906,7 @@ export function AiVideoSellOrdersStudio({
                   cursor: planning || generating ? 'wait' : 'pointer',
                 }}
               >
-                {planning ? '🎯 Planning Scenes…' : '🎯 Preview 3-Scene Plan (0 Credits)'}
+                {planning ? '🎯 Planning Scenes…' : `🎯 Preview ${duration}s Plan (0 Credits)`}
               </button>
               <button
                 type="button"
@@ -745,10 +928,10 @@ export function AiVideoSellOrdersStudio({
                 }}
               >
                 {generating
-                  ? '🎬 Rendering Complete 3-Scene Video…'
+                  ? `🎬 Rendering Detailed ${duration}s Commercial…`
                   : storyboardPlan
-                  ? `✨ Render Approved ${duration}s Commercial (1 Pass) →`
-                  : `✨ Generate Complete ${duration}s Commercial →`}
+                  ? `✨ Render Approved ${duration}s Commercial →`
+                  : `✨ Generate Detailed ${duration}s Commercial →`}
               </button>
             </div>
 

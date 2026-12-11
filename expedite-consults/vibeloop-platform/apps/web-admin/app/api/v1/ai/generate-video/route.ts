@@ -23,23 +23,37 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const VIDEO_MODEL_ID = 'gemini-omni-1.2-flash';
 const DIRECTOR_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
 
+export interface CommercialExtensionTurn {
+  stageLabel: string;
+  extensionDurationSec: number;
+  cumulativeEndSec: number;
+  compiledExtensionPrompt: string;
+}
+
 export interface CommercialStoryboardPlan {
   brandOrSubject: string;
   narrationStyle: 'off_camera_voiceover' | 'cinematic_audio_only' | 'on_camera_presenter';
   durationSec: number;
+  baseDurationSec: number;
   act1Range: string;
   act2Range: string;
   act3Range: string;
+  act4Range?: string;
   act1Opening: string;
   act2Showcase: string;
-  act3ClosingResolve: string;
+  act3DeepDetails: string;
+  act4ClosingResolve: string;
   closingTitleText: string;
   voiceoverScript: string;
+  voiceoverTurn1: string;
+  voiceoverTurn2: string;
+  voiceoverTurn3: string;
   voiceoverWordCount: number;
   maxVoiceoverWords: number;
   speechEndSec: number;
   soundDesign: string;
   compiledOmniPrompt: string;
+  extensionTurns: CommercialExtensionTurn[];
 }
 
 const g = globalThis as any;
@@ -60,26 +74,129 @@ function countWords(text: string): number {
   return cleaned.split(/\s+/).filter(Boolean).length;
 }
 
-function computeActTimings(durationSec: number): {
+interface CommercialTimingLayout {
+  totalSec: number;
+  baseDurationSec: number;
+  ext1Sec: number;
+  ext2Sec: number;
+  isFourAct30s: boolean;
+  isTwoTurn: boolean;
   t1: number;
-  t2: number;
+  turn1SpeechEndSec: number;
+  ext1LocalSpeechEndSec: number;
+  ext2LocalSpeechEndSec: number;
   speechEndSec: number;
+  maxTurn1Words: number;
+  maxTurn2Words: number;
+  maxTurn3Words: number;
   maxVoiceoverWords: number;
   act1Range: string;
   act2Range: string;
   act3Range: string;
-} {
-  const d = Math.min(15, Math.max(8, Math.round(durationSec || 15)));
+  act4Range?: string;
+}
+
+/**
+ * Computes exact timing architecture up to Gemini Omni 1.2 Flash's full 30-second cumulative ceiling:
+ * - 30s (Default Full Detailed Ad): 12s (Turn 1: [0-5s] Hook + [5-12s] Feature Details 1)
+ *     + 10s (Turn 2: [12-22s] Deep Feature & Real-World Showcase)
+ *     + 8s  (Turn 3: [22-30s] Proof, Call-to-Action & 2.5s Brand Title Resolve).
+ *   Keeping Turn 1 = 12s and Turn 2 = 10s ensures full coverage inside Gemini Omni's 10s lookback window!
+ * - 20s / 25s: 2-turn seamless commercial (12s + 8s = 20s, 15s + 10s = 25s).
+ * - 10s / 15s: 1-turn single-pass commercial.
+ */
+function computeCommercialLayout(requestedSec: number): CommercialTimingLayout {
+  const clamped = Math.min(30, Math.max(8, Math.round(requestedSec || 30)));
+
+  // 26s–30s -> 3-turn 30s Detailed Commercial (12s + 10s + 8s = 30s)
+  if (clamped >= 26) {
+    const baseDurationSec = 12;
+    const ext1Sec = 10;
+    const ext2Sec = 8;
+    const totalSec = 30;
+    const turn1SpeechEndSec = 10.5; // 1.5s clean pause before 12s blend
+    const ext1LocalSpeechEndSec = 8.5; // 1.5s clean pause before 22s blend
+    const ext2LocalSpeechEndSec = 5.5; // 2.5s final speech-free hero hold (27.5s–30s)
+    const maxTurn1Words = 17;
+    const maxTurn2Words = 15;
+    const maxTurn3Words = 10;
+    return {
+      totalSec,
+      baseDurationSec,
+      ext1Sec,
+      ext2Sec,
+      isFourAct30s: true,
+      isTwoTurn: false,
+      t1: 5,
+      turn1SpeechEndSec,
+      ext1LocalSpeechEndSec,
+      ext2LocalSpeechEndSec,
+      speechEndSec: 27.5,
+      maxTurn1Words,
+      maxTurn2Words,
+      maxTurn3Words,
+      maxVoiceoverWords: maxTurn1Words + maxTurn2Words + maxTurn3Words, // 42 words!
+      act1Range: '0-5s',
+      act2Range: '5-12s',
+      act3Range: '12-22s',
+      act4Range: '22-30s',
+    };
+  }
+
+  // 16s–25s -> 2-turn Commercial (20s = 12s + 8s; 25s = 15s + 10s)
+  if (clamped > 15) {
+    const baseDurationSec = clamped <= 20 ? 12 : 15;
+    const ext1Sec = Math.min(10, Math.max(5, clamped - baseDurationSec));
+    const totalSec = baseDurationSec + ext1Sec;
+    const t1 = baseDurationSec >= 15 ? 6 : 5;
+    const turn1SpeechEndSec = Number((baseDurationSec - 1.5).toFixed(1));
+    const ext1LocalSpeechEndSec = Number(Math.max(3.5, ext1Sec - 2.5).toFixed(1));
+    const maxTurn1Words = Math.max(12, Math.min(21, Math.floor(turn1SpeechEndSec * 1.75)));
+    const maxTurn2Words = Math.max(7, Math.min(14, Math.floor(ext1LocalSpeechEndSec * 1.8)));
+    return {
+      totalSec,
+      baseDurationSec,
+      ext1Sec,
+      ext2Sec: 0,
+      isFourAct30s: false,
+      isTwoTurn: true,
+      t1,
+      turn1SpeechEndSec,
+      ext1LocalSpeechEndSec,
+      ext2LocalSpeechEndSec: 0,
+      speechEndSec: Number((baseDurationSec + ext1LocalSpeechEndSec).toFixed(1)),
+      maxTurn1Words,
+      maxTurn2Words,
+      maxTurn3Words: 0,
+      maxVoiceoverWords: maxTurn1Words + maxTurn2Words,
+      act1Range: `0-${t1}s`,
+      act2Range: `${t1}-${baseDurationSec}s`,
+      act3Range: `${baseDurationSec}-${totalSec}s`,
+    };
+  }
+
+  // 8s–15s -> Single-pass Commercial
+  const d = clamped;
   const t1 = d >= 14 ? 5 : d >= 12 ? 4 : 3;
   const t2 = d >= 14 ? 11 : d >= 12 ? 9 : d - 3;
   const speechEndSec = Number(Math.max(4, d - 2.5).toFixed(1));
-  // 1.8 words/sec calm broadcast cadence inside speechEndSec ensures 100% completion before final 2.5s visual/music hold
-  const maxVoiceoverWords = Math.max(9, Math.min(23, Math.floor(speechEndSec * 1.8)));
+  const maxTurn1Words = Math.max(9, Math.min(22, Math.floor(speechEndSec * 1.8)));
   return {
+    totalSec: d,
+    baseDurationSec: d,
+    ext1Sec: 0,
+    ext2Sec: 0,
+    isFourAct30s: false,
+    isTwoTurn: false,
     t1,
-    t2,
+    turn1SpeechEndSec: speechEndSec,
+    ext1LocalSpeechEndSec: 0,
+    ext2LocalSpeechEndSec: 0,
     speechEndSec,
-    maxVoiceoverWords,
+    maxTurn1Words,
+    maxTurn2Words: 0,
+    maxTurn3Words: 0,
+    maxVoiceoverWords: maxTurn1Words,
     act1Range: `0-${t1}s`,
     act2Range: `${t1}-${t2}s`,
     act3Range: `${t2}-${d}s`,
@@ -87,6 +204,7 @@ function computeActTimings(durationSec: number): {
 }
 
 function enforceVoiceoverWordBudget(rawScript: string, maxWords: number): string {
+  if (maxWords <= 0) return '';
   const cleaned = String(rawScript || '')
     .replace(/\s+/g, ' ')
     .replace(/^["'“”]+|["'“”]+$/g, '')
@@ -98,7 +216,6 @@ function enforceVoiceoverWordBudget(rawScript: string, maxWords: number): string
     return /[.!?]$/.test(cleaned) ? cleaned : `${cleaned}.`;
   }
 
-  // Prefer keeping complete sentences that fit inside maxWords
   const sentences = cleaned.match(/[^.!?]+[.!?]+/g) || [];
   let acc = '';
   for (const s of sentences) {
@@ -109,11 +226,10 @@ function enforceVoiceoverWordBudget(rawScript: string, maxWords: number): string
       break;
     }
   }
-  if (acc && countWords(acc) >= Math.min(7, maxWords)) {
+  if (acc && countWords(acc) >= Math.min(6, maxWords)) {
     return acc;
   }
 
-  // Otherwise trim cleanly at clause/phrase boundary and close with a period
   const sliced = words
     .slice(0, maxWords)
     .join(' ')
@@ -121,6 +237,48 @@ function enforceVoiceoverWordBudget(rawScript: string, maxWords: number): string
     .replace(/\b(and|or|but|with|for|to|in|of|the|a|an)$/i, '')
     .trim();
   return /[.!?]$/.test(sliced) ? sliced : `${sliced}.`;
+}
+
+function splitScriptAcrossBuckets(rawText: string, budgets: number[]): string[] {
+  const activeBudgets = budgets.filter((b) => b > 0);
+  if (activeBudgets.length === 0) return budgets.map(() => '');
+
+  const totalMax = activeBudgets.reduce((a, b) => a + b, 0);
+  const budgeted = enforceVoiceoverWordBudget(rawText, totalMax);
+  if (!budgeted) return budgets.map(() => '');
+
+  if (activeBudgets.length === 1) {
+    return budgets.map((b, i) => (i === 0 ? enforceVoiceoverWordBudget(budgeted, b) : ''));
+  }
+
+  const words = budgeted.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let cursor = 0;
+  for (let i = 0; i < budgets.length; i++) {
+    const b = budgets[i];
+    if (b <= 0 || cursor >= words.length) {
+      out.push('');
+      continue;
+    }
+    const remainingBuckets = budgets.slice(i + 1).reduce((acc, x) => acc + x, 0);
+    const remainingWords = words.length - cursor;
+    const share =
+      remainingBuckets === 0
+        ? Math.min(b, remainingWords)
+        : Math.min(b, Math.max(5, Math.round((b / (b + remainingBuckets)) * remainingWords)));
+    // Snap near punctuation if possible within +-3 words
+    let endIdx = Math.min(words.length, cursor + share);
+    for (let probe = endIdx; probe >= Math.max(cursor + 4, endIdx - 3) && probe <= Math.min(words.length, cursor + b); probe++) {
+      if (/[.!?,;:]$/.test(words[probe - 1] || '')) {
+        endIdx = probe;
+        break;
+      }
+    }
+    const chunk = enforceVoiceoverWordBudget(words.slice(cursor, endIdx).join(' '), b);
+    out.push(chunk);
+    cursor = endIdx;
+  }
+  return out;
 }
 
 function detectExplicitPresenterRequest(rawPrompt: string): boolean {
@@ -172,7 +330,6 @@ function extractTextFromInteractionResponse(data: any): string {
 }
 
 function detectBrandOrSubjectFallback(rawPrompt: string): string {
-  // Look for uppercase acronyms like ISACA, AWS, DJI, etc.
   const acronymMatch = rawPrompt.match(/\b([A-Z]{3,12})\b/);
   if (acronymMatch?.[1] && !['THE', 'AND', 'FOR', 'WITH', 'YOU', 'OUR', 'NEW'].includes(acronymMatch[1])) {
     return acronymMatch[1];
@@ -185,52 +342,182 @@ function detectBrandOrSubjectFallback(rawPrompt: string): string {
   return rawPrompt.trim().split(/\s+/).slice(0, 5).join(' ');
 }
 
-function compileOmniPromptFromPlan(
-  plan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt'>,
+function compileOmniPromptsFromPlan(
+  plan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt' | 'extensionTurns'>,
+  layout: CommercialTimingLayout,
   withSound: boolean
-): string {
+): { compiledOmniPrompt: string; extensionTurns: CommercialExtensionTurn[] } {
   const cleanAct1 = plan.act1Opening.replace(/\s+/g, ' ').replace(/[.]+$/, '').trim();
   const cleanAct2 = plan.act2Showcase.replace(/\s+/g, ' ').replace(/[.]+$/, '').trim();
-  const cleanAct3 = plan.act3ClosingResolve.replace(/\s+/g, ' ').replace(/[.]+$/, '').trim();
+  const cleanAct3 = plan.act3DeepDetails.replace(/\s+/g, ' ').replace(/[.]+$/, '').trim();
+  const cleanAct4 = plan.act4ClosingResolve.replace(/\s+/g, ' ').replace(/[.]+$/, '').trim();
   const titleCue = plan.closingTitleText.trim()
     ? ` Clean, crisp on-screen closing title text reads "${plan.closingTitleText.trim()}".`
     : '';
 
+  const noTalkingHeadRule =
+    plan.narrationStyle === 'on_camera_presenter'
+      ? ''
+      : 'Visual Acting Rule: Show authentic real-world B-roll visual details and product/environment action — DO NOT show a static talking-head spokesperson lip-syncing to the camera; people on screen interact naturally with their work, product, or team without speaking to camera. ';
+
+  // CASE 1: Full 30-Second 4-Scene Detailed Broadcast Commercial (12s + 10s + 8s = 30s)
+  if (layout.isFourAct30s) {
+    const turn1Lines = [
+      `Part 1 (${layout.baseDurationSec} seconds) of a detailed 30-second broadcast commercial film for ${plan.brandOrSubject}.`,
+      `[0-5s] Scene 1 — Opening Visual Hook: ${cleanAct1}.`,
+      `[5-12s] Scene 2 — Product & Brand Details Part 1: ${cleanAct2}. Smooth, detailed cinematography ending on a clean visual transition beat at 12s.`,
+    ];
+
+    // Extension 1 (+10s -> 12s–22s cumulative; local timestamps 0–10s)
+    const turn2Lines = [
+      `Extend this video seamlessly by ${layout.ext1Sec} seconds to showcase detailed real-world features, close-up craftsmanship, and customer value for ${plan.brandOrSubject}, preserving consistent visual style, lighting, color grading, and musical key.`,
+      `[0-5s] Scene 3A — Close-Up Detail & Craftsmanship: Cut smoothly to detailed visual showcase: ${cleanAct3}.`,
+      `[5-10s] Scene 3B — Real-World Impact in Action: Continue the rich visual showcase highlighting key functional details and confident real-world results, ending on a smooth visual transition beat at 10s.`,
+    ];
+
+    // Extension 2 (+8s -> 22s–30s cumulative; local timestamps 0–8s)
+    const holdStart = layout.ext2LocalSpeechEndSec; // 5.5s
+    const turn3Lines = [
+      `Extend this video seamlessly by ${layout.ext2Sec} seconds to deliver the grand finale, call-to-action, and resolved brand ending for ${plan.brandOrSubject}, maintaining exact visual, lighting, and musical continuity.`,
+      `[0-${holdStart}s] Scene 4 — Final Proof & Hero Reveal: Cut smoothly to the concluding hero scene: ${cleanAct4}.`,
+      `[${holdStart}-${layout.ext2Sec}s] Final Brand Title Card & Steady Hold:${titleCue} Camera movement settles smoothly into a poised, steady 2.5-second final hero hold so the 30-second commercial concludes completely without any abrupt cut.`,
+    ];
+
+    if (!withSound) {
+      turn1Lines.push('Silent visual commercial. No spoken dialogue, no lip-syncing.');
+      turn2Lines.push('Continue silent detailed visual commercial with zero spoken dialogue.');
+      turn3Lines.push('Conclude silent visual commercial cleanly on the settled 2.5-second hero frame.');
+    } else if (
+      plan.narrationStyle === 'cinematic_audio_only' ||
+      (!plan.voiceoverTurn1 && !plan.voiceoverTurn2 && !plan.voiceoverTurn3)
+    ) {
+      turn1Lines.push(
+        `Audio & Music Direction: ${plan.soundDesign || 'Rich synchronized stereo ambience and modern studio score'} building smoothly. No spoken dialogue.`
+      );
+      turn2Lines.push(
+        `Audio Continuation: Continue the ${plan.soundDesign || 'modern studio score'} seamlessly with crisp detail foley and zero spoken dialogue.`
+      );
+      turn3Lines.push(
+        `Audio Finale: The musical score swells into a warm climax and resolves cleanly on a finished final chord at ${layout.ext2Sec}s. No spoken dialogue.`
+      );
+    } else {
+      turn1Lines.push(
+        plan.voiceoverTurn1
+          ? `${noTalkingHeadRule}Audio & Off-Camera Voiceover (Part 1): Warm, authoritative off-camera broadcast narrator speaks clearly and finishes this complete opening statement before ${layout.turn1SpeechEndSec}s: "${plan.voiceoverTurn1}". From ${layout.turn1SpeechEndSec}s to 12s, pause speech cleanly while ${plan.soundDesign || 'uplifting modern cinematic background score'} flows smoothly.`
+          : `${noTalkingHeadRule}Audio Direction: ${plan.soundDesign || 'Uplifting modern cinematic background score'} without spoken dialogue in Part 1.`
+      );
+
+      turn2Lines.push(
+        plan.voiceoverTurn2
+          ? `${noTalkingHeadRule}Audio & Voiceover Continuation (Part 2): Continuing seamlessly in the exact same warm off-camera broadcast narrator voice and musical score, the narrator highlights the core details and finishes speaking completely before ${layout.ext1LocalSpeechEndSec}s: "${plan.voiceoverTurn2}". From ${layout.ext1LocalSpeechEndSec}s to 10s, pause speech cleanly while the music bridges forward.`
+          : `${noTalkingHeadRule}Audio Continuation: Continue the musical score smoothly with rich ambient detail and zero spoken words in this middle showcase.`
+      );
+
+      turn3Lines.push(
+        plan.voiceoverTurn3
+          ? `${noTalkingHeadRule}Audio & Voiceover Finale (Part 3): Continuing seamlessly in the exact same warm off-camera broadcast narrator voice, the narrator delivers the final closing call-to-action calmly and finishes speaking completely before ${holdStart}s: "${plan.voiceoverTurn3}". From ${holdStart}s to ${layout.ext2Sec}s, zero spoken words — the musical score resolves smoothly on a finished closing chord.`
+          : `${noTalkingHeadRule}Audio Finale: Keep zero spoken words while the musical score swells gently and resolves smoothly on a finished closing chord by ${layout.ext2Sec}s.`
+      );
+    }
+
+    return {
+      compiledOmniPrompt: turn1Lines.join(' '),
+      extensionTurns: [
+        {
+          stageLabel: 'Part 2 of 3 · Deep Feature & Detail Showcase (12s–22s)',
+          extensionDurationSec: layout.ext1Sec,
+          cumulativeEndSec: 22,
+          compiledExtensionPrompt: turn2Lines.join(' '),
+        },
+        {
+          stageLabel: 'Part 3 of 3 · Closing Proof & Brand Finale (22s–30s)',
+          extensionDurationSec: layout.ext2Sec,
+          cumulativeEndSec: 30,
+          compiledExtensionPrompt: turn3Lines.join(' '),
+        },
+      ],
+    };
+  }
+
+  // CASE 2: 20s / 25s Two-Turn Commercial (12s + 8s or 15s + 10s)
+  if (layout.isTwoTurn) {
+    const extDur = layout.ext1Sec;
+    const extHoldStart = layout.ext1LocalSpeechEndSec;
+    const turn1Lines = [
+      `Opening and middle sequence (${layout.baseDurationSec} seconds) of a polished ${layout.totalSec}-second commercial film for ${plan.brandOrSubject}.`,
+      `[0-${layout.t1}s] Scene 1 — Opening Visual Hook: ${cleanAct1}.`,
+      `[${layout.t1}-${layout.baseDurationSec}s] Scene 2 — Core Story & Detail Showcase: ${cleanAct2}. Smooth camera motion ending on a clean visual transition beat at ${layout.baseDurationSec}s.`,
+    ];
+
+    const turn2Lines = [
+      `Extend this video seamlessly by ${extDur} seconds to deliver the complete closing act and final brand resolution for ${plan.brandOrSubject}, preserving consistent visual style, lighting, and musical key.`,
+      `[0-${extHoldStart}s] Scene 3 — Closing Story & Proof: Cut smoothly to the concluding hero scene: ${cleanAct4 || cleanAct3}.`,
+      `[${extHoldStart}-${extDur}s] Final Brand Resolve & Steady Hold:${titleCue} Camera movement settles smoothly into a poised, steady 2.5-second final hero hold so the ${layout.totalSec}-second commercial finishes completely.`,
+    ];
+
+    if (!withSound) {
+      turn1Lines.push('Silent visual commercial. No spoken dialogue.');
+      turn2Lines.push('Continue silent visual commercial with smooth final frame settle.');
+    } else if (plan.narrationStyle === 'cinematic_audio_only' || (!plan.voiceoverTurn1 && !plan.voiceoverTurn2)) {
+      turn1Lines.push(
+        `Audio & Music Direction: ${plan.soundDesign || 'Rich synchronized stereo ambience and modern studio score'}. No spoken dialogue.`
+      );
+      turn2Lines.push(
+        `Audio Continuation: The score resolves cleanly on a finished closing chord at ${extDur}s. No spoken dialogue.`
+      );
+    } else {
+      turn1Lines.push(
+        plan.voiceoverTurn1
+          ? `${noTalkingHeadRule}Audio & Off-Camera Voiceover: Warm broadcast narrator speaks clearly and finishes before ${layout.turn1SpeechEndSec}s: "${plan.voiceoverTurn1}". Pause speech cleanly from ${layout.turn1SpeechEndSec}s to ${layout.baseDurationSec}s while ${plan.soundDesign || 'uplifting background score'} continues.`
+          : `${noTalkingHeadRule}Audio Direction: ${plan.soundDesign || 'Uplifting background score'} without speech.`
+      );
+      turn2Lines.push(
+        plan.voiceoverTurn2
+          ? `${noTalkingHeadRule}Audio & Voiceover Finale: Continuing in the exact same narrator voice, finish speaking completely before ${extHoldStart}s: "${plan.voiceoverTurn2}". From ${extHoldStart}s to ${extDur}s, zero spoken words — music resolves on a clean final chord.`
+          : `${noTalkingHeadRule}Audio Finale: Music resolves smoothly on a finished closing chord by ${extDur}s.`
+      );
+    }
+
+    return {
+      compiledOmniPrompt: turn1Lines.join(' '),
+      extensionTurns: [
+        {
+          stageLabel: `Part 2 of 2 · Closing Story & Brand Finale (${layout.baseDurationSec}s–${layout.totalSec}s)`,
+          extensionDurationSec: extDur,
+          cumulativeEndSec: layout.totalSec,
+          compiledExtensionPrompt: turn2Lines.join(' '),
+        },
+      ],
+    };
+  }
+
+  // CASE 3: Single-pass 10s–15s Commercial
   const visualTimeline = [
     `Complete, coherent ${plan.durationSec}-second commercial film for ${plan.brandOrSubject} with a clear beginning, middle, and fully resolved ending.`,
     `[${plan.act1Range}] Opening Scene: ${cleanAct1}.`,
     `[${plan.act2Range}] Core Story & Value Showcase: ${cleanAct2}.`,
-    `[${plan.act3Range}] Final Resolve & Hero Ending: ${cleanAct3}.${titleCue} Camera movement settles smoothly into a poised, steady 2-second final hero hold so the scene finishes completely without any abrupt cut.`,
+    `[${plan.act3Range}] Final Resolve & Hero Ending: ${cleanAct4 || cleanAct3}.${titleCue} Camera movement settles smoothly into a poised, steady 2-second final hero hold so the scene finishes completely without any abrupt cut.`,
   ];
 
   if (!withSound) {
     visualTimeline.push(
-      'Silent visual commercial. No spoken dialogue, no lip-syncing to camera. Photorealistic high-definition cinematography, natural human motion, coherent visual storytelling.'
+      'Silent visual commercial. No spoken dialogue, no lip-syncing to camera. Photorealistic high-definition cinematography.'
     );
-    return visualTimeline.join(' ');
+    return { compiledOmniPrompt: visualTimeline.join(' '), extensionTurns: [] };
   }
 
   if (plan.narrationStyle === 'cinematic_audio_only' || !plan.voiceoverScript.trim()) {
     visualTimeline.push(
-      `Audio & Music Direction: ${plan.soundDesign || 'Rich synchronized stereo ambience and modern studio score'} that builds naturally and resolves cleanly on a finished musical chord at ${plan.durationSec}s. No spoken dialogue and no talking-head lip-syncing.`
+      `Audio & Music Direction: ${plan.soundDesign || 'Rich synchronized stereo ambience and modern studio score'} resolving cleanly on a finished musical chord at ${plan.durationSec}s. No spoken dialogue.`
     );
-    return visualTimeline.join(' ');
+    return { compiledOmniPrompt: visualTimeline.join(' '), extensionTurns: [] };
   }
 
-  if (plan.narrationStyle === 'on_camera_presenter') {
-    visualTimeline.push(
-      `Spoken Dialogue & Audio Direction: Clear, natural studio voice delivers this exact complete message calmly and finishes speaking completely before ${plan.speechEndSec}s: "${plan.voiceoverScript}". From ${plan.speechEndSec}s to ${plan.durationSec}s, no new words are spoken — the speaker rests with a confident, natural closed-mouth smile while ${plan.soundDesign || 'warm background studio music'} resolves on a clean final chord.`
-    );
-    return visualTimeline.join(' ');
-  }
-
-  // Default & best for commercials: visual B-roll action scenes + off-camera studio voiceover!
   visualTimeline.push(
-    `Visual Acting Rule: Show real-world visual action and authentic environments matching the story — DO NOT show a static talking-head spokesperson lip-syncing to the camera; people on screen interact naturally with their work, product, or team without speaking to camera.`,
-    `Audio & Off-Camera Voiceover Direction: Warm, authoritative off-camera broadcast narrator speaks clearly at an unhurried pace and finishes speaking completely by ${plan.speechEndSec}s: "${plan.voiceoverScript}". From ${plan.speechEndSec}s to ${plan.durationSec}s, zero spoken words — ${plan.soundDesign || 'uplifting modern cinematic music and subtle ambient studio sound'} resolves smoothly on a finished closing chord.`
+    `${noTalkingHeadRule}Audio & Off-Camera Voiceover Direction: Warm, authoritative broadcast narrator speaks clearly and finishes speaking completely by ${plan.speechEndSec}s: "${plan.voiceoverScript}". From ${plan.speechEndSec}s to ${plan.durationSec}s, zero spoken words — ${plan.soundDesign || 'uplifting modern cinematic music'} resolves smoothly on a finished closing chord.`
   );
 
-  return visualTimeline.join(' ');
+  return { compiledOmniPrompt: visualTimeline.join(' '), extensionTurns: [] };
 }
 
 function buildFallbackStoryboard(
@@ -238,7 +525,7 @@ function buildFallbackStoryboard(
   durationSec: number,
   withSound: boolean
 ): CommercialStoryboardPlan {
-  const timings = computeActTimings(durationSec);
+  const layout = computeCommercialLayout(durationSec);
   const brandOrSubject = detectBrandOrSubjectFallback(rawPrompt);
   const pureVisual = detectPureVisualCinematicPrompt(rawPrompt);
   const explicitPresenter = detectExplicitPresenterRequest(rawPrompt);
@@ -249,87 +536,107 @@ function buildFallbackStoryboard(
     ? 'on_camera_presenter'
     : 'off_camera_voiceover';
 
-  const voiceoverScript =
+  const [voiceoverTurn1, voiceoverTurn2, voiceoverTurn3] =
     narrationStyle === 'cinematic_audio_only'
-      ? ''
-      : enforceVoiceoverWordBudget(rawPrompt, timings.maxVoiceoverWords);
+      ? ['', '', '']
+      : splitScriptAcrossBuckets(rawPrompt, [
+          layout.maxTurn1Words,
+          layout.maxTurn2Words,
+          layout.maxTurn3Words,
+        ]);
+  const voiceoverScript = [voiceoverTurn1, voiceoverTurn2, voiceoverTurn3].filter(Boolean).join(' ');
 
   const act1Opening = pureVisual
-    ? `Establishing cinematic shot introducing ${rawPrompt.trim().replace(/[.]+$/, '')} with crisp lighting and purposeful camera movement`
-    : `Cinematic establishing shot showcasing ${brandOrSubject} in an authentic, modern real-world environment with confident professionals and purposeful visual focus`;
+    ? `Establishing cinematic shot introducing ${rawPrompt.trim().replace(/[.]+$/, '')} with crisp studio lighting and purposeful camera motion`
+    : `Cinematic wide establishing shot introducing ${brandOrSubject} in an authentic, modern real-world setting with rich environmental detail`;
 
-  const act2Showcase = pureVisual
-    ? `Dynamic mid-sequence visual progression showcasing the richest motion, texture, and focal details of ${brandOrSubject} in smooth continuous cinematography`
-    : `Engaging close-up and medium visual showcase demonstrating the real-world impact, craftsmanship, and core value of ${brandOrSubject} in action`;
-
-  const act3ClosingResolve = `Polished final hero composition celebrating ${brandOrSubject} under warm studio rim lighting as all motion settles cleanly onto a composed closing frame`;
+  const act2Showcase = `Medium and close-up visual sequence showcasing the core features, active workflow, and signature details of ${brandOrSubject} in real-world use`;
+  const act3DeepDetails = `Detailed macro and lifestyle demonstration highlighting precision craftsmanship, key benefits, and visible customer results with ${brandOrSubject}`;
+  const act4ClosingResolve = `Polished final hero composition celebrating ${brandOrSubject} under warm studio rim lighting as camera movement settles onto a poised closing frame`;
   const closingTitleText = brandOrSubject.split(/\s+/).slice(0, 4).join(' ');
-  const soundDesign = 'Uplifting modern broadcast soundtrack with subtle natural room ambience';
+  const soundDesign = 'Uplifting modern broadcast soundtrack with subtle natural stereo ambience';
 
-  const basePlan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt'> = {
+  const basePlan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt' | 'extensionTurns'> = {
     brandOrSubject,
     narrationStyle,
-    durationSec,
-    act1Range: timings.act1Range,
-    act2Range: timings.act2Range,
-    act3Range: timings.act3Range,
+    durationSec: layout.totalSec,
+    baseDurationSec: layout.baseDurationSec,
+    act1Range: layout.act1Range,
+    act2Range: layout.act2Range,
+    act3Range: layout.act3Range,
+    act4Range: layout.act4Range,
     act1Opening,
     act2Showcase,
-    act3ClosingResolve,
+    act3DeepDetails,
+    act4ClosingResolve,
     closingTitleText,
     voiceoverScript,
+    voiceoverTurn1,
+    voiceoverTurn2,
+    voiceoverTurn3,
     voiceoverWordCount: countWords(voiceoverScript),
-    maxVoiceoverWords: timings.maxVoiceoverWords,
-    speechEndSec: timings.speechEndSec,
+    maxVoiceoverWords: layout.maxVoiceoverWords,
+    speechEndSec: layout.speechEndSec,
     soundDesign,
   };
 
+  const compiled = compileOmniPromptsFromPlan(basePlan, layout, withSound);
   return {
     ...basePlan,
-    compiledOmniPrompt: compileOmniPromptFromPlan(basePlan, withSound),
+    ...compiled,
   };
 }
 
 /**
- * One-Shot AI Commercial Director:
- * Uses Gemini 4 Hydrogen (zero video credits) to convert raw marketing copy, product pitches,
- * or rough prompts into a 3-scene timecoded visual storyboard + exact word-budgeted broadcast voiceover
- * that finishes 2.5s before the end of the clip so ONE single video generation pass comes out complete and coherent.
+ * AI Commercial Director:
+ * Plans a rich, detailed 30-second 4-scene broadcast commercial (or 20s / 15s / 10s spot)
+ * with concrete B-roll product/story details, clean turn boundaries, and a 2.5s final brand hold.
  */
-async function planOneShotCommercial(
+async function planCommercialStoryboard(
   rawPrompt: string,
   durationSec: number,
   aspectRatio: '16:9' | '9:16',
   withSound: boolean,
   apiKey: string
 ): Promise<CommercialStoryboardPlan> {
-  const timings = computeActTimings(durationSec);
+  const layout = computeCommercialLayout(durationSec);
   const explicitPresenter = detectExplicitPresenterRequest(rawPrompt);
   const framingNote =
     aspectRatio === '9:16'
-      ? 'vertical 9:16 mobile reel framing with centered subject composition'
+      ? 'vertical 9:16 mobile commercial framing with centered product and subject details'
       : 'widescreen 16:9 broadcast commercial framing';
 
-  const directorInstruction = `You are an award-winning Commercial Film Director preparing a ONE-SHOT ${durationSec}-second ${framingNote} video specification for Gemini Omni 1.2 Flash.
+  const pacingInstructions = layout.isFourAct30s
+    ? `- This is a FULL 30-SECOND DETAILED COMMERCIAL rendered across 3 seamless stateful turns:
+     * Turn 1 (0–12s): covers act1Opening ([0-5s]) + act2Showcase ([5-12s]). Set voiceoverTurn1 to 1–2 complete sentences, AT MOST ${layout.maxTurn1Words} WORDS, finishing before 10.5s.
+     * Turn 2 (12–22s): covers act3DeepDetails ([12-22s]) showing close-up product/service details, features, and proof in action. Set voiceoverTurn2 to 1–2 complete sentences, AT MOST ${layout.maxTurn2Words} WORDS, finishing before 20.5s.
+     * Turn 3 (22–30s): covers act4ClosingResolve ([22-30s]) showing the final hero reveal, call-to-action, and 2.5s steady brand card hold. Set voiceoverTurn3 to 1 complete closing sentence, AT MOST ${layout.maxTurn3Words} WORDS, finishing by 27.5s so 27.5s–30s resolves cleanly on music + closingTitleText.`
+    : layout.isTwoTurn
+    ? `- This ${layout.totalSec}s commercial renders across 2 seamless turns:
+     * Turn 1 (0–${layout.baseDurationSec}s): covers act1Opening ([${layout.act1Range}]) + act2Showcase ([${layout.act2Range}]). Set voiceoverTurn1 to AT MOST ${layout.maxTurn1Words} WORDS.
+     * Turn 2 (${layout.baseDurationSec}–${layout.totalSec}s): covers act4ClosingResolve ([${layout.act3Range}]). Set voiceoverTurn2 to AT MOST ${layout.maxTurn2Words} WORDS (finishing 2.5s before the end) and set voiceoverTurn3 to "".`
+    : `- This is a single-pass ${layout.totalSec}s commercial. Put the complete spoken voiceover in voiceoverTurn1 (AT MOST ${layout.maxTurn1Words} WORDS, finishing by ${layout.speechEndSec}s) and set voiceoverTurn2="" and voiceoverTurn3="".`;
 
-USER INPUT / SCRIPT:
+  const directorInstruction = `You are an award-winning Commercial Film Director preparing a detailed ${layout.totalSec}-second ${framingNote} screenplay for Gemini Omni 1.2 Flash.
+
+USER INPUT / PRODUCT OR BRAND SCRIPT:
 """
 ${rawPrompt.trim()}
 """
 
 CRITICAL PROBLEMS YOU MUST PREVENT:
-1. NEVER let the video turn into a random static talking-head avatar mumbling or cutting off mid-sentence! Unless explicitPresenter=${explicitPresenter} is true, set narrationStyle to "off_camera_voiceover" (for brand/product/educational/career copy) or "cinematic_audio_only" (ONLY when the user input is purely a visual camera/music/film scene with no brand message or speech).
-2. Translate abstract marketing sentences (like "55 years equipping professionals", "advancing trust in technology", "organic ingredients", "fast shipping") into CONCRETE, MEANINGFUL VISUAL B-ROLL SCENES showing real people, products, and environments visibly demonstrating that exact story! People in B-roll scenes must be actively working, collaborating, or using the product — NOT speaking/lip-syncing to the camera.
-3. STRICT VOICEOVER TIMING BUDGET (NO CUT-OFFS):
-   - Total video length is ${durationSec} seconds.
-   - All spoken voiceover MUST finish completely by ${timings.speechEndSec} seconds so the final 2.5 seconds (${timings.speechEndSec}s–${durationSec}s) settle cleanly on a closing hero visual + musical resolve with ZERO cut-off words.
-   - Therefore, if narrationStyle is "off_camera_voiceover" or "on_camera_presenter", voiceoverScript MUST be 1 to 2 complete, natural, grammatically finished sentences containing AT MOST ${timings.maxVoiceoverWords} WORDS TOTAL, preserving the brand/product name and core message. If narrationStyle is "cinematic_audio_only", set voiceoverScript to "".
-4. THREE COMPLETE VISUAL ACTS:
-   - act1Opening ([${timings.act1Range}]): Concrete opening visual hook establishing the subject/brand world in motion (18–32 words, concrete visual details only).
-   - act2Showcase ([${timings.act2Range}]): Concrete middle showcase visually proving the benefit, product, credential, or transformation described by the user (18–34 words, concrete visual details only).
-   - act3ClosingResolve ([${timings.act3Range}]): Decisive closing hero shot that brings the visual story to a complete, satisfying finish and holds steady for the final 2 seconds (16–28 words).
-   - closingTitleText: Short, clean closing on-screen brand/headline title (2 to 5 words max, e.g. "ISACA — Advancing Digital Trust" or the product name).
-   - soundDesign: Brief music & stereo ambience direction (10–18 words) that resolves on a clean final chord at ${durationSec}s.`;
+1. NEVER let the video turn into a static talking-head avatar mumbling or cutting off mid-sentence! Unless explicitPresenter=${explicitPresenter} is true, set narrationStyle to "off_camera_voiceover" (for brand, product, educational, or career ads) or "cinematic_audio_only" (ONLY when the input is purely an instrumental visual/film/music scene with no ad message).
+2. SHOW RICH VISUAL DETAILS: Translate every claim or feature into CONCRETE, DETAILED B-ROLL SCENES (close-up product textures, UI/dashboards, hands unboxing or demonstrating features, professionals/customers achieving visible real-world results). People in B-roll scenes must interact naturally with the product/environment — NOT lip-syncing to the camera!
+3. STRICT VOICEOVER TIMING BUDGET (ZERO CUT-OFFS):
+${pacingInstructions}
+   - Every voiceover turn MUST end on a complete, grammatically finished sentence so zero words ever cut off. If narrationStyle is "cinematic_audio_only", set all voiceoverTurn fields to "".
+4. FOUR DETAILED VISUAL SCENES:
+   - act1Opening ([${layout.act1Range}]): Compelling opening visual hook establishing the product/brand world in crisp motion (20–34 words of concrete visual details).
+   - act2Showcase ([${layout.act2Range}]): Detailed feature & workflow showcase highlighting key product/service attributes in real-world use (20–35 words of concrete visual details).
+   - act3DeepDetails ([${layout.isFourAct30s ? layout.act3Range : layout.act2Range}]): Close-up macro craftsmanship, secondary product angles, credentials, or lifestyle proof showing deeper details (20–35 words of concrete visual details).
+   - act4ClosingResolve ([${layout.act4Range || layout.act3Range}]): Decisive final hero shot & call-to-action visual that settles into a poised 2.5-second closing frame (18–30 words).
+   - closingTitleText: Clean closing on-screen brand/offer headline (2 to 6 words max, e.g. "ISACA — Advancing Digital Trust").
+   - soundDesign: Studio music & detail foley direction (10–18 words) resolving on a clean final chord at ${layout.totalSec}s.`;
 
   const schema = {
     type: 'object',
@@ -341,9 +648,12 @@ CRITICAL PROBLEMS YOU MUST PREVENT:
       },
       act1Opening: { type: 'string' },
       act2Showcase: { type: 'string' },
-      act3ClosingResolve: { type: 'string' },
+      act3DeepDetails: { type: 'string' },
+      act4ClosingResolve: { type: 'string' },
       closingTitleText: { type: 'string' },
-      voiceoverScript: { type: 'string' },
+      voiceoverTurn1: { type: 'string' },
+      voiceoverTurn2: { type: 'string' },
+      voiceoverTurn3: { type: 'string' },
       soundDesign: { type: 'string' },
     },
     required: [
@@ -351,9 +661,12 @@ CRITICAL PROBLEMS YOU MUST PREVENT:
       'narrationStyle',
       'act1Opening',
       'act2Showcase',
-      'act3ClosingResolve',
+      'act3DeepDetails',
+      'act4ClosingResolve',
       'closingTitleText',
-      'voiceoverScript',
+      'voiceoverTurn1',
+      'voiceoverTurn2',
+      'voiceoverTurn3',
       'soundDesign',
     ],
   };
@@ -376,7 +689,7 @@ CRITICAL PROBLEMS YOU MUST PREVENT:
             schema,
           },
         }),
-        signal: AbortSignal.timeout(9000),
+        signal: AbortSignal.timeout(9500),
       });
 
       if (!res.ok) continue;
@@ -385,7 +698,7 @@ CRITICAL PROBLEMS YOU MUST PREVENT:
       if (!rawJson) continue;
 
       const parsed = JSON.parse(rawJson);
-      if (!parsed?.act1Opening || !parsed?.act2Showcase || !parsed?.act3ClosingResolve) {
+      if (!parsed?.act1Opening || !parsed?.act2Showcase || !parsed?.act4ClosingResolve) {
         continue;
       }
 
@@ -397,32 +710,48 @@ CRITICAL PROBLEMS YOU MUST PREVENT:
         ? 'on_camera_presenter'
         : 'off_camera_voiceover';
 
-      const voiceoverScript =
+      const voiceoverTurn1 =
         narrationStyle === 'cinematic_audio_only'
           ? ''
-          : enforceVoiceoverWordBudget(String(parsed.voiceoverScript || ''), timings.maxVoiceoverWords);
+          : enforceVoiceoverWordBudget(String(parsed.voiceoverTurn1 || ''), layout.maxTurn1Words);
+      const voiceoverTurn2 =
+        narrationStyle === 'cinematic_audio_only' || layout.maxTurn2Words === 0
+          ? ''
+          : enforceVoiceoverWordBudget(String(parsed.voiceoverTurn2 || ''), layout.maxTurn2Words);
+      const voiceoverTurn3 =
+        narrationStyle === 'cinematic_audio_only' || layout.maxTurn3Words === 0
+          ? ''
+          : enforceVoiceoverWordBudget(String(parsed.voiceoverTurn3 || ''), layout.maxTurn3Words);
+      const voiceoverScript = [voiceoverTurn1, voiceoverTurn2, voiceoverTurn3].filter(Boolean).join(' ');
 
-      const basePlan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt'> = {
+      const basePlan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt' | 'extensionTurns'> = {
         brandOrSubject: String(parsed.brandOrSubject || detectBrandOrSubjectFallback(rawPrompt)).trim(),
         narrationStyle,
-        durationSec,
-        act1Range: timings.act1Range,
-        act2Range: timings.act2Range,
-        act3Range: timings.act3Range,
+        durationSec: layout.totalSec,
+        baseDurationSec: layout.baseDurationSec,
+        act1Range: layout.act1Range,
+        act2Range: layout.act2Range,
+        act3Range: layout.act3Range,
+        act4Range: layout.act4Range,
         act1Opening: String(parsed.act1Opening).trim(),
         act2Showcase: String(parsed.act2Showcase).trim(),
-        act3ClosingResolve: String(parsed.act3ClosingResolve).trim(),
-        closingTitleText: String(parsed.closingTitleText || '').trim().slice(0, 48),
+        act3DeepDetails: String(parsed.act3DeepDetails || parsed.act2Showcase).trim(),
+        act4ClosingResolve: String(parsed.act4ClosingResolve).trim(),
+        closingTitleText: String(parsed.closingTitleText || '').trim().slice(0, 52),
         voiceoverScript,
+        voiceoverTurn1,
+        voiceoverTurn2,
+        voiceoverTurn3,
         voiceoverWordCount: countWords(voiceoverScript),
-        maxVoiceoverWords: timings.maxVoiceoverWords,
-        speechEndSec: timings.speechEndSec,
+        maxVoiceoverWords: layout.maxVoiceoverWords,
+        speechEndSec: layout.speechEndSec,
         soundDesign: String(parsed.soundDesign || 'Uplifting modern studio commercial score').trim(),
       };
 
+      const compiled = compileOmniPromptsFromPlan(basePlan, layout, withSound);
       return {
         ...basePlan,
-        compiledOmniPrompt: compileOmniPromptFromPlan(basePlan, withSound),
+        ...compiled,
       };
     } catch {
       // Try next director model or deterministic fallback
@@ -438,7 +767,7 @@ function hydrateCustomStoryboard(
   durationSec: number,
   withSound: boolean
 ): CommercialStoryboardPlan {
-  const timings = computeActTimings(durationSec);
+  const layout = computeCommercialLayout(durationSec);
   const fallback = buildFallbackStoryboard(rawPrompt, durationSec, withSound);
   const narrationStyle: CommercialStoryboardPlan['narrationStyle'] = !withSound
     ? 'cinematic_audio_only'
@@ -446,35 +775,71 @@ function hydrateCustomStoryboard(
     ? custom.narrationStyle
     : 'off_camera_voiceover';
 
-  const voiceoverScript =
-    narrationStyle === 'cinematic_audio_only'
-      ? ''
-      : enforceVoiceoverWordBudget(
-          String(custom?.voiceoverScript ?? fallback.voiceoverScript),
-          timings.maxVoiceoverWords
-        );
+  let voiceoverTurn1 = '';
+  let voiceoverTurn2 = '';
+  let voiceoverTurn3 = '';
 
-  const basePlan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt'> = {
+  if (narrationStyle !== 'cinematic_audio_only') {
+    const combinedEdited = typeof custom?.voiceoverScript === 'string' ? custom.voiceoverScript.trim() : '';
+    const originalCombined = [custom?.voiceoverTurn1, custom?.voiceoverTurn2, custom?.voiceoverTurn3]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+
+    if (combinedEdited && combinedEdited !== originalCombined) {
+      [voiceoverTurn1, voiceoverTurn2, voiceoverTurn3] = splitScriptAcrossBuckets(combinedEdited, [
+        layout.maxTurn1Words,
+        layout.maxTurn2Words,
+        layout.maxTurn3Words,
+      ]);
+    } else {
+      voiceoverTurn1 = enforceVoiceoverWordBudget(
+        String(custom?.voiceoverTurn1 ?? fallback.voiceoverTurn1),
+        layout.maxTurn1Words
+      );
+      voiceoverTurn2 = enforceVoiceoverWordBudget(
+        String(custom?.voiceoverTurn2 ?? fallback.voiceoverTurn2),
+        layout.maxTurn2Words
+      );
+      voiceoverTurn3 = enforceVoiceoverWordBudget(
+        String(custom?.voiceoverTurn3 ?? fallback.voiceoverTurn3),
+        layout.maxTurn3Words
+      );
+    }
+  }
+
+  const voiceoverScript = [voiceoverTurn1, voiceoverTurn2, voiceoverTurn3].filter(Boolean).join(' ');
+
+  const basePlan: Omit<CommercialStoryboardPlan, 'compiledOmniPrompt' | 'extensionTurns'> = {
     brandOrSubject: String(custom?.brandOrSubject || fallback.brandOrSubject).trim(),
     narrationStyle,
-    durationSec,
-    act1Range: timings.act1Range,
-    act2Range: timings.act2Range,
-    act3Range: timings.act3Range,
+    durationSec: layout.totalSec,
+    baseDurationSec: layout.baseDurationSec,
+    act1Range: layout.act1Range,
+    act2Range: layout.act2Range,
+    act3Range: layout.act3Range,
+    act4Range: layout.act4Range,
     act1Opening: String(custom?.act1Opening || fallback.act1Opening).trim(),
     act2Showcase: String(custom?.act2Showcase || fallback.act2Showcase).trim(),
-    act3ClosingResolve: String(custom?.act3ClosingResolve || fallback.act3ClosingResolve).trim(),
-    closingTitleText: String(custom?.closingTitleText ?? fallback.closingTitleText).trim().slice(0, 48),
+    act3DeepDetails: String(custom?.act3DeepDetails || fallback.act3DeepDetails).trim(),
+    act4ClosingResolve: String(
+      custom?.act4ClosingResolve || custom?.act3ClosingResolve || fallback.act4ClosingResolve
+    ).trim(),
+    closingTitleText: String(custom?.closingTitleText ?? fallback.closingTitleText).trim().slice(0, 52),
     voiceoverScript,
+    voiceoverTurn1,
+    voiceoverTurn2,
+    voiceoverTurn3,
     voiceoverWordCount: countWords(voiceoverScript),
-    maxVoiceoverWords: timings.maxVoiceoverWords,
-    speechEndSec: timings.speechEndSec,
+    maxVoiceoverWords: layout.maxVoiceoverWords,
+    speechEndSec: layout.speechEndSec,
     soundDesign: String(custom?.soundDesign || fallback.soundDesign).trim(),
   };
 
+  const compiled = compileOmniPromptsFromPlan(basePlan, layout, withSound);
   return {
     ...basePlan,
-    compiledOmniPrompt: compileOmniPromptFromPlan(basePlan, withSound),
+    ...compiled,
   };
 }
 
@@ -553,7 +918,6 @@ async function persistGeneratedVideo(
       redirect: 'follow',
     });
     if (!dlRes.ok) {
-      // Brief retry in case Files API resource is transitioning to ACTIVE
       await new Promise((r) => setTimeout(r, 1800));
       dlRes = await fetch(downloadUrl, {
         headers: { 'x-goog-api-key': apiKey },
@@ -569,7 +933,6 @@ async function persistGeneratedVideo(
 
   const filename = `vl-ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}.mp4`;
 
-  // Persist permanently to Vercel Blob when token is available
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     const blob = await put(`ai-videos/${filename}`, buffer, {
       access: 'public',
@@ -580,7 +943,6 @@ async function persistGeneratedVideo(
     return blob.url;
   }
 
-  // Local fallback
   if (!existsSync(UPLOADS_DIR)) {
     mkdirSync(UPLOADS_DIR, { recursive: true });
   }
@@ -591,11 +953,13 @@ async function persistGeneratedVideo(
 }
 
 /**
- * GET /api/v1/ai/generate-video?id=<interactionId>
- * Polls Gemini Omni 1.2 Flash background interaction status & persists completed MP4 to Vercel Blob.
+ * GET /api/v1/ai/generate-video?id=<interactionId>[&skipPersist=1]
+ * Polls Gemini Omni 1.2 Flash background interaction status & persists final completed MP4 to Vercel Blob.
  */
 export async function GET(req: NextRequest) {
   const id = String(req.nextUrl.searchParams.get('id') || '').trim();
+  const skipPersist = req.nextUrl.searchParams.get('skipPersist') === '1';
+
   if (!id) {
     return NextResponse.json({
       ok: true,
@@ -603,8 +967,8 @@ export async function GET(req: NextRequest) {
       model: VIDEO_MODEL_ID,
       supportedResolutions: ['720p', '1080p'],
       supportedAspectRatios: ['16:9', '9:16'],
-      supportedDurations: [10, 12, 15],
-      defaultDuration: 15,
+      supportedDurations: [10, 15, 20, 30],
+      defaultDuration: 30,
     });
   }
 
@@ -614,7 +978,7 @@ export async function GET(req: NextRequest) {
   }
 
   const cache = getPersistedVideoCache();
-  if (cache.has(id)) {
+  if (!skipPersist && cache.has(id)) {
     return NextResponse.json({
       ok: true,
       id,
@@ -647,6 +1011,15 @@ export async function GET(req: NextRequest) {
           id,
           status: 'failed',
           error: 'Generation completed without a playable video output. Try adjusting your prompt.',
+        });
+      }
+      if (skipPersist) {
+        return NextResponse.json({
+          ok: true,
+          id,
+          status: 'completed',
+          readyForExtension: true,
+          model: VIDEO_MODEL_ID,
         });
       }
       const videoUrl = await persistGeneratedVideo(id, payload, apiKey);
@@ -684,8 +1057,9 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/v1/ai/generate-video
- * - action: 'plan_storyboard' -> Free (0 video credit) AI Commercial Director 3-scene storyboard + exact voiceover preview!
- * - Default / action: 'generate' -> Runs One-Shot AI Commercial Director + launches single complete Gemini Omni 1.2 Flash video render.
+ * - action: 'plan_storyboard' -> Free (0 credit) 4-scene 30s Commercial Director storyboard + voiceover preview!
+ * - action: 'extend_turn' -> Launches stateful continuation via previous_interaction_id to produce a single cumulative 30s MP4!
+ * - Default / action: 'generate' -> Runs AI Commercial Director + launches Gemini Omni 1.2 Flash render.
  * - action: 'publish_to_feed' -> Publishes a generated AI MP4 directly onto the live VibeLoop Feed!
  */
 export async function POST(req: NextRequest) {
@@ -695,7 +1069,7 @@ export async function POST(req: NextRequest) {
   if (action === 'publish_to_feed') {
     const videoUrl = String(body.videoUrl || '').trim();
     const rawCaption = String(body.caption || body.prompt || 'AI Generated Video on VibeLoop').trim();
-    const duration = Math.min(30, Math.max(3, Number(body.duration || 15)));
+    const duration = Math.min(35, Math.max(3, Number(body.duration || 30)));
     const isNewArrival = Boolean(body.tagAsNewArrival);
     if (!videoUrl) {
       return NextResponse.json({ error: 'Missing videoUrl to publish.' }, { status: 400 });
@@ -747,14 +1121,6 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const prompt = String(body.prompt || '').trim();
-  if (!prompt || prompt.length < 3) {
-    return NextResponse.json(
-      { error: 'Please enter a descriptive prompt or commercial script (at least 3 characters).' },
-      { status: 400 }
-    );
-  }
-
   const apiKey = getApiKey();
   if (!apiKey) {
     return NextResponse.json(
@@ -765,29 +1131,113 @@ export async function POST(req: NextRequest) {
 
   const aspectRatio: '16:9' | '9:16' = body.aspectRatio === '9:16' ? '9:16' : '16:9';
   const resolution = body.resolution === '1080p' ? '1080p' : '720p';
-  // If user pasted a paragraph (>20 words) and left an old short duration (<12s), auto-upgrade to 15s single-pass max so nothing cuts off
-  const requestedDuration = Math.min(15, Math.max(8, Math.round(Number(body.duration || 15))));
-  const durationNum =
-    countWords(prompt) > 22 && !body.lockShortDuration && requestedDuration < 15 ? 15 : requestedDuration;
+
+  // Stateful extension turn via previous_interaction_id (produces single cumulative 20s / 30s MP4)
+  if (action === 'extend_turn') {
+    const previousInteractionId = String(body.previousInteractionId || '').trim();
+    const extensionPrompt = String(body.extensionPrompt || '').trim();
+    const extDur = Math.min(10, Math.max(3, Math.round(Number(body.extensionDuration || 10))));
+    if (!previousInteractionId || !extensionPrompt) {
+      return NextResponse.json(
+        { error: 'Missing previousInteractionId or extensionPrompt for video continuation.' },
+        { status: 400 }
+      );
+    }
+
+    const launchExtension = async () =>
+      fetch(`${GEMINI_API_BASE}/interactions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          model: VIDEO_MODEL_ID,
+          background: true,
+          previous_interaction_id: previousInteractionId,
+          input: [{ type: 'text', text: extensionPrompt }],
+          response_format: {
+            type: 'video',
+            delivery: 'uri',
+            aspect_ratio: aspectRatio,
+            resolution,
+            duration: `${extDur}s`,
+          },
+        }),
+      });
+
+    try {
+      let extRes = await launchExtension();
+      if (!extRes.ok && extRes.status >= 500) {
+        await new Promise((r) => setTimeout(r, 1500));
+        extRes = await launchExtension();
+      }
+
+      const extData = await extRes.json().catch(() => ({}));
+      if (!extRes.ok) {
+        return NextResponse.json(
+          { error: extData?.error?.message || `Gemini extension request failed (${extRes.status})` },
+          { status: extRes.status }
+        );
+      }
+
+      const extId = String(extData.id || '');
+      const extStatus = String(extData.status || 'queued').toLowerCase();
+      if (extStatus === 'completed' && !body.hasMoreExtensions) {
+        const payload = extractVideoPayloadFromInteraction(extData);
+        if (payload) {
+          const videoUrl = await persistGeneratedVideo(extId, payload, apiKey);
+          return NextResponse.json({
+            ok: true,
+            id: extId,
+            status: 'completed',
+            videoUrl,
+            model: VIDEO_MODEL_ID,
+          });
+        }
+      }
+
+      return NextResponse.json({
+        ok: true,
+        id: extId,
+        status: extStatus,
+        model: VIDEO_MODEL_ID,
+        extensionDuration: extDur,
+      });
+    } catch (err: any) {
+      return NextResponse.json(
+        { error: err?.message || 'Failed to launch seamless video extension.' },
+        { status: 500 }
+      );
+    }
+  }
+
+  const prompt = String(body.prompt || '').trim();
+  if (!prompt || prompt.length < 3) {
+    return NextResponse.json(
+      { error: 'Please enter a descriptive prompt or commercial script (at least 3 characters).' },
+      { status: 400 }
+    );
+  }
+
+  const requestedDuration = Math.min(30, Math.max(8, Math.round(Number(body.duration || 30))));
   const withSound = body.withSound !== false;
 
-  // Action 1: Zero-video-credit pre-flight storyboard & voiceover preview
   if (action === 'plan_storyboard') {
-    const storyboard = await planOneShotCommercial(prompt, durationNum, aspectRatio, withSound, apiKey);
+    const storyboard = await planCommercialStoryboard(prompt, requestedDuration, aspectRatio, withSound, apiKey);
     return NextResponse.json({
       ok: true,
       storyboard,
-      duration: durationNum,
+      duration: storyboard.durationSec,
       aspectRatio,
       resolution,
     });
   }
 
-  // Action 2: One-Shot Complete Commercial Generation (uses approved customStoryboard if provided, otherwise runs AI Director automatically)
   const storyboard =
     body.customStoryboard && typeof body.customStoryboard === 'object'
-      ? hydrateCustomStoryboard(body.customStoryboard, prompt, durationNum, withSound)
-      : await planOneShotCommercial(prompt, durationNum, aspectRatio, withSound, apiKey);
+      ? hydrateCustomStoryboard(body.customStoryboard, prompt, requestedDuration, withSound)
+      : await planCommercialStoryboard(prompt, requestedDuration, aspectRatio, withSound, apiKey);
 
   try {
     const createRes = await fetch(`${GEMINI_API_BASE}/interactions`, {
@@ -805,7 +1255,7 @@ export async function POST(req: NextRequest) {
           delivery: 'uri',
           aspect_ratio: aspectRatio,
           resolution,
-          duration: `${durationNum}s`,
+          duration: `${storyboard.baseDurationSec}s`,
         },
       }),
     });
@@ -821,8 +1271,7 @@ export async function POST(req: NextRequest) {
     const id = String(data.id || '');
     const status = String(data.status || 'queued').toLowerCase();
 
-    // If it already completed synchronously, persist right away
-    if (status === 'completed') {
+    if (status === 'completed' && storyboard.extensionTurns.length === 0) {
       const payload = extractVideoPayloadFromInteraction(data);
       if (payload) {
         const videoUrl = await persistGeneratedVideo(id, payload, apiKey);
@@ -832,7 +1281,8 @@ export async function POST(req: NextRequest) {
           status: 'completed',
           videoUrl,
           model: VIDEO_MODEL_ID,
-          duration: durationNum,
+          duration: storyboard.durationSec,
+          extensionTurns: [],
           storyboard,
         });
       }
@@ -845,7 +1295,9 @@ export async function POST(req: NextRequest) {
       model: VIDEO_MODEL_ID,
       aspectRatio,
       resolution,
-      duration: durationNum,
+      duration: storyboard.durationSec,
+      baseDuration: storyboard.baseDurationSec,
+      extensionTurns: storyboard.extensionTurns,
       storyboard,
     });
   } catch (err: any) {

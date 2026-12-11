@@ -41,7 +41,7 @@ export function PromptToVideoStudio({
   );
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16'>('16:9');
   const [resolution, setResolution] = useState<'1080p' | '720p'>('720p');
-  const [duration, setDuration] = useState<number>(15);
+  const [duration, setDuration] = useState<number>(30);
   const [withSound, setWithSound] = useState<boolean>(true);
 
   const [generating, setGenerating] = useState(false);
@@ -129,15 +129,23 @@ export function PromptToVideoStudio({
       const brandLabel = startData?.storyboard?.brandOrSubject
         ? ` (${startData.storyboard.brandOrSubject})`
         : '';
+      let activePollId = String(interactionId);
+      let remainingExts: any[] = Array.isArray(startData.extensionTurns) ? [...startData.extensionTurns] : [];
+      let advancingStage = false;
       setStatusLabel(
-        `Rendering complete ${effectiveDur}s 3-scene ${resolution} ${aspectRatio} commercial${brandLabel}${withSound ? ' with broadcast audio' : ''}...`
+        remainingExts.length > 0
+          ? `Part 1 of ${remainingExts.length + 1} · Rendering ${startData.baseDuration || 12}s opening${brandLabel}...`
+          : `Rendering complete ${effectiveDur}s ${resolution} ${aspectRatio} commercial${brandLabel}${withSound ? ' with broadcast audio' : ''}...`
       );
 
       pollTimerRef.current = setInterval(async () => {
+        if (advancingStage) return;
         try {
-          const pRes = await fetch(`/api/v1/ai/generate-video?id=${encodeURIComponent(interactionId)}`, {
-            cache: 'no-store',
-          });
+          const hasNext = remainingExts.length > 0;
+          const pRes = await fetch(
+            `/api/v1/ai/generate-video?id=${encodeURIComponent(activePollId)}${hasNext ? '&skipPersist=1' : ''}`,
+            { cache: 'no-store' }
+          );
           const pData = await pRes.json().catch(() => ({}));
           if (!pRes.ok) {
             stopTimers();
@@ -145,23 +153,55 @@ export function PromptToVideoStudio({
             setError(pData?.error || 'Error checking generation status.');
             return;
           }
+          if (pData.status === 'completed' && hasNext) {
+            advancingStage = true;
+            const nextExt = remainingExts.shift();
+            setStatusLabel(`${nextExt.stageLabel} — extending to ${nextExt.cumulativeEndSec}s...`);
+            const extRes = await fetch('/api/v1/ai/generate-video', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'extend_turn',
+                previousInteractionId: activePollId,
+                extensionPrompt: nextExt.compiledExtensionPrompt,
+                extensionDuration: nextExt.extensionDurationSec,
+                aspectRatio,
+                resolution,
+                hasMoreExtensions: remainingExts.length > 0,
+              }),
+            });
+            const extData = await extRes.json().catch(() => ({}));
+            if (!extRes.ok || !extData?.id) {
+              stopTimers();
+              setGenerating(false);
+              setError(extData?.error || 'Could not extend commercial segment.');
+              return;
+            }
+            if (extData.status === 'completed' && extData.videoUrl && remainingExts.length === 0) {
+              stopTimers();
+              setGenerating(false);
+              setVideoUrl(extData.videoUrl);
+              setStatusLabel(`Complete ${effectiveDur}s commercial ready!`);
+              onNotify?.(`🎬 Your ${effectiveDur}s AI commercial with sound is ready!`);
+              return;
+            }
+            activePollId = String(extData.id);
+            advancingStage = false;
+            return;
+          }
           if (pData.status === 'completed' && pData.videoUrl) {
             stopTimers();
             setGenerating(false);
             setVideoUrl(pData.videoUrl);
             setStatusLabel('Ready to play & publish!');
-            onNotify?.('🎬 Your AI full-motion video with sound is ready!');
+            onNotify?.(`🎬 Your ${effectiveDur}s AI commercial with sound is ready!`);
           } else if (pData.status === 'failed' || pData.status === 'cancelled' || pData.status === 'incomplete') {
             stopTimers();
             setGenerating(false);
             setError(pData.error || `Generation stopped (${pData.status}).`);
-          } else {
-            setStatusLabel(
-              `Rendering ${duration}s ${resolution} ${aspectRatio}${withSound ? ' + stereo audio' : ''} (${pData.status || 'processing'})...`
-            );
           }
         } catch {
-          // Transient poll hiccup — keep waiting
+          advancingStage = false;
         }
       }, 4500);
     } catch (err: any) {
@@ -300,8 +340,9 @@ export function PromptToVideoStudio({
           <option value="720p">720p Fast HD</option>
         </select>
         <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} style={inputStyle}>
-          <option value={15}>15s Complete Commercial</option>
-          <option value={12}>12s Standard Spot</option>
+          <option value={30}>30s Full Detailed Ad</option>
+          <option value={20}>20s Standard Commercial</option>
+          <option value={15}>15s Fast Single-Pass</option>
           <option value={10}>10s Quick Social Ad</option>
         </select>
       </div>
