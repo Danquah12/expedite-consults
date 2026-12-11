@@ -40,8 +40,8 @@ export function PromptToVideoStudio({
         : STARTER_PROMPTS[0].text)
   );
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16'>('16:9');
-  const [resolution, setResolution] = useState<'1080p' | '720p'>('1080p');
-  const [duration, setDuration] = useState<number>(8);
+  const [resolution, setResolution] = useState<'1080p' | '720p'>('720p');
+  const [duration, setDuration] = useState<number>(15);
   const [withSound, setWithSound] = useState<boolean>(true);
 
   const [generating, setGenerating] = useState(false);
@@ -124,7 +124,14 @@ export function PromptToVideoStudio({
         return;
       }
 
-      setStatusLabel(`Rendering ${duration}s ${resolution} ${aspectRatio} video${withSound ? ' with stereo sound' : ''}...`);
+      const effectiveDur = Number(startData.duration || duration);
+      if (effectiveDur !== duration) setDuration(effectiveDur);
+      const brandLabel = startData?.storyboard?.brandOrSubject
+        ? ` (${startData.storyboard.brandOrSubject})`
+        : '';
+      setStatusLabel(
+        `Rendering complete ${effectiveDur}s 3-scene ${resolution} ${aspectRatio} commercial${brandLabel}${withSound ? ' with broadcast audio' : ''}...`
+      );
 
       pollTimerRef.current = setInterval(async () => {
         try {
@@ -293,9 +300,9 @@ export function PromptToVideoStudio({
           <option value="720p">720p Fast HD</option>
         </select>
         <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} style={inputStyle}>
-          <option value={5}>5 Seconds</option>
-          <option value={8}>8 Seconds</option>
-          <option value={10}>10 Seconds</option>
+          <option value={15}>15s Complete Commercial</option>
+          <option value={12}>12s Standard Spot</option>
+          <option value={10}>10s Quick Social Ad</option>
         </select>
       </div>
 

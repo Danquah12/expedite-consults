@@ -4,6 +4,24 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DescribeAndSellPanel } from './DescribeAndSellPanel';
 import type { VlViewMode } from './VibeLoopWorkspace';
 
+interface StoryboardPreviewPlan {
+  brandOrSubject: string;
+  narrationStyle: 'off_camera_voiceover' | 'cinematic_audio_only' | 'on_camera_presenter';
+  durationSec: number;
+  act1Range: string;
+  act2Range: string;
+  act3Range: string;
+  act1Opening: string;
+  act2Showcase: string;
+  act3ClosingResolve: string;
+  closingTitleText: string;
+  voiceoverScript: string;
+  voiceoverWordCount: number;
+  maxVoiceoverWords: number;
+  speechEndSec: number;
+  soundDesign: string;
+}
+
 interface GeneratedClipRecord {
   id: string;
   prompt: string;
@@ -12,6 +30,7 @@ interface GeneratedClipRecord {
   duration: number;
   createdAt: string;
   publishedVideoId?: string;
+  storyboard?: StoryboardPreviewPlan;
 }
 
 const AI_VIDEO_PRESETS = [
@@ -69,16 +88,28 @@ export function AiVideoSellOrdersStudio({
   // AI Video Lab state
   const [prompt, setPrompt] = useState('');
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16'>('16:9');
-  const [duration, setDuration] = useState<number>(8);
+  const [duration, setDuration] = useState<number>(15);
   const [resolution, setResolution] = useState<'720p' | '1080p'>('720p');
   const [withSound, setWithSound] = useState<boolean>(true);
   const [tagAsNewArrival, setTagAsNewArrival] = useState<boolean>(true);
+  const [planning, setPlanning] = useState<boolean>(false);
+  const [storyboardPlan, setStoryboardPlan] = useState<StoryboardPreviewPlan | null>(null);
+  const [storyboardSourcePrompt, setStoryboardSourcePrompt] = useState<string>('');
   const [generating, setGenerating] = useState<boolean>(false);
   const [genStatus, setGenStatus] = useState<string>('');
   const [activeClip, setActiveClip] = useState<GeneratedClipRecord | null>(null);
   const [publishing, setPublishing] = useState<boolean>(false);
   const [history, setHistory] = useState<GeneratedClipRecord[]>([]);
   const pollTimerRef = useRef<number | null>(null);
+
+  const promptWordCount = useMemo(() => {
+    const t = prompt.trim();
+    return t ? t.split(/\s+/).filter(Boolean).length : 0;
+  }, [prompt]);
+  const maxSpokenWordsForDuration = useMemo(() => {
+    const speechEnd = Math.max(4, duration - 2.5);
+    return Math.max(9, Math.min(23, Math.floor(speechEnd * 1.8)));
+  }, [duration]);
 
   // Orders & Saved state
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -135,8 +166,15 @@ export function AiVideoSellOrdersStudio({
     return videos.filter((v) => Boolean(v?.linkedProduct?.title)).slice(0, 8);
   }, [videos, savedIds]);
 
-  const pollGeneration = (interactionId: string, usedPrompt: string, usedAspect: '16:9' | '9:16', usedDur: number, attempt = 0) => {
-    if (attempt > 45) {
+  const pollGeneration = (
+    interactionId: string,
+    usedPrompt: string,
+    usedAspect: '16:9' | '9:16',
+    usedDur: number,
+    usedStoryboard?: StoryboardPreviewPlan,
+    attempt = 0
+  ) => {
+    if (attempt > 90) {
       setGenerating(false);
       setGenStatus('Generation is taking longer than expected. Please try again in a moment.');
       return;
@@ -155,12 +193,15 @@ export function AiVideoSellOrdersStudio({
             aspectRatio: usedAspect,
             duration: usedDur,
             createdAt: new Date().toISOString(),
+            storyboard: usedStoryboard,
           };
           setActiveClip(rec);
           saveHistory([rec, ...history.filter((h) => h.id !== rec.id)]);
           setGenerating(false);
-          setGenStatus('✓ Studio video rendered with synchronized audio! Preview or publish to VibeLoop below.');
-          onNotify('🎬 AI Video ready in AI Video Lab!');
+          setGenStatus(
+            `✓ Complete ${usedDur}s 3-scene commercial rendered with resolved ending! Preview or publish below.`
+          );
+          onNotify('🎬 Complete AI Commercial ready in AI Video Lab!');
           return;
         }
         if (d?.status === 'failed' || d?.status === 'cancelled' || d?.error) {
@@ -168,12 +209,53 @@ export function AiVideoSellOrdersStudio({
           setGenStatus(`⚠️ ${d?.error || 'Video generation did not complete.'}`);
           return;
         }
-        setGenStatus(`🎬 Rendering with Gemini Omni 1.2 Flash (${(attempt + 1) * 4}s)…`);
-        pollGeneration(interactionId, usedPrompt, usedAspect, usedDur, attempt + 1);
+        setGenStatus(
+          `🎬 Filming complete ${usedDur}s 3-act commercial (${usedStoryboard?.brandOrSubject || 'Studio Scene'}) — ${(attempt + 1) * 4}s…`
+        );
+        pollGeneration(interactionId, usedPrompt, usedAspect, usedDur, usedStoryboard, attempt + 1);
       } catch {
-        pollGeneration(interactionId, usedPrompt, usedAspect, usedDur, attempt + 1);
+        pollGeneration(interactionId, usedPrompt, usedAspect, usedDur, usedStoryboard, attempt + 1);
       }
     }, 4000);
+  };
+
+  const handlePreviewStoryboard = async () => {
+    const clean = prompt.trim();
+    if (clean.length < 4) {
+      setGenStatus('Enter your commercial script or scene idea first to preview the 3-scene storyboard.');
+      return;
+    }
+    setPlanning(true);
+    setGenStatus('🎯 AI Commercial Director is building your complete 3-scene storyboard & timed voiceover (0 video credits)…');
+    try {
+      const res = await fetch('/api/v1/ai/generate-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'plan_storyboard',
+          prompt: clean,
+          aspectRatio,
+          duration,
+          resolution,
+          withSound,
+          lockShortDuration: true,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d?.storyboard) {
+        throw new Error(d?.error || 'Could not generate storyboard plan.');
+      }
+      setStoryboardPlan(d.storyboard);
+      setStoryboardSourcePrompt(clean);
+      if (typeof d.duration === 'number') setDuration(d.duration);
+      setGenStatus(
+        '✓ 3-Scene Storyboard & Voiceover ready (0 credits used)! Review or edit below, then click Generate Complete Commercial.'
+      );
+    } catch (err: any) {
+      setGenStatus(`⚠️ ${err?.message || 'Could not build storyboard preview.'}`);
+    } finally {
+      setPlanning(false);
+    }
   };
 
   const handleGenerateVideo = async () => {
@@ -184,8 +266,10 @@ export function AiVideoSellOrdersStudio({
     }
     if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
     setGenerating(true);
-    setGenStatus('✨ Starting Gemini Omni 1.2 Flash studio render…');
+    setGenStatus('✨ AI Commercial Director structuring 3-act scenes & complete voiceover ending before single-pass render…');
     try {
+      const useCustomStoryboard =
+        storyboardPlan && storyboardSourcePrompt === clean ? storyboardPlan : undefined;
       const res = await fetch('/api/v1/ai/generate-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -196,14 +280,42 @@ export function AiVideoSellOrdersStudio({
           duration,
           resolution,
           withSound,
+          lockShortDuration: Boolean(useCustomStoryboard),
+          customStoryboard: useCustomStoryboard,
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d?.id) {
+      if (!res.ok || (!d?.id && !d?.videoUrl)) {
         throw new Error(d?.error || 'Could not start AI video generation.');
       }
-      setGenStatus('🎬 Video queued on Gemini Omni 1.2 Flash — rendering frames & stereo audio…');
-      pollGeneration(d.id, clean, aspectRatio, duration, 0);
+      const effectiveDuration = Number(d.duration || duration);
+      if (effectiveDuration !== duration) setDuration(effectiveDuration);
+      if (d.storyboard) {
+        setStoryboardPlan(d.storyboard);
+        setStoryboardSourcePrompt(clean);
+      }
+      if (d.status === 'completed' && d.videoUrl) {
+        const rec: GeneratedClipRecord = {
+          id: d.id || `ai-${Date.now()}`,
+          prompt: clean,
+          videoUrl: d.videoUrl,
+          aspectRatio,
+          duration: effectiveDuration,
+          createdAt: new Date().toISOString(),
+          storyboard: d.storyboard,
+        };
+        setActiveClip(rec);
+        saveHistory([rec, ...history.filter((h) => h.id !== rec.id)]);
+        setGenerating(false);
+        setGenStatus(
+          `✓ Complete ${effectiveDuration}s 3-scene commercial rendered with resolved ending! Preview or publish below.`
+        );
+        return;
+      }
+      setGenStatus(
+        `🎬 Rendering complete ${effectiveDuration}s 3-scene commercial in one pass (Beginning → Showcase → Resolved Ending)…`
+      );
+      pollGeneration(d.id, clean, aspectRatio, effectiveDuration, d.storyboard, 0);
     } catch (err: any) {
       setGenerating(false);
       setGenStatus(`⚠️ ${err?.message || 'Error starting video generation.'}`);
@@ -409,8 +521,13 @@ export function AiVideoSellOrdersStudio({
             <textarea
               rows={4}
               value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe your product commercial, short film scene, restaurant promo, or music visual…"
+              onChange={(e) => {
+                setPrompt(e.target.value);
+                if (storyboardPlan && e.target.value.trim() !== storyboardSourcePrompt) {
+                  setStoryboardPlan(null);
+                }
+              }}
+              placeholder="Paste your brand copy, product pitch, or scene idea — our AI Commercial Director automatically turns long scripts into 3 coherent visual scenes + a complete voiceover that never cuts off…"
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
@@ -426,6 +543,45 @@ export function AiVideoSellOrdersStudio({
               }}
             />
 
+            {/* Smart One-Shot Pacing & Anti-Cutoff Advisor */}
+            {promptWordCount > 0 && (
+              <div
+                style={{
+                  padding: '8px 11px',
+                  borderRadius: 10,
+                  background:
+                    promptWordCount > maxSpokenWordsForDuration
+                      ? 'rgba(16, 185, 129, 0.11)'
+                      : 'rgba(99, 102, 241, 0.11)',
+                  border:
+                    promptWordCount > maxSpokenWordsForDuration
+                      ? '1px solid rgba(52, 211, 153, 0.35)'
+                      : '1px solid rgba(129, 140, 248, 0.32)',
+                  fontSize: 11.5,
+                  color: '#CBD5E1',
+                  lineHeight: 1.45,
+                }}
+              >
+                {promptWordCount > maxSpokenWordsForDuration ? (
+                  <>
+                    <strong style={{ color: '#6EE7B7' }}>
+                      🎯 One-Shot Complete Story Protection ({promptWordCount} words entered):
+                    </strong>{' '}
+                    Instead of a talking head rushing &amp; cutting off mid-sentence, AI Commercial Director converts your text into{' '}
+                    <strong>3 meaningful B-roll visual scenes</strong> + a complete{' '}
+                    <strong>≤{maxSpokenWordsForDuration}-word broadcast voiceover</strong> that finishes 2.5s early with a clean brand ending.
+                  </>
+                ) : (
+                  <>
+                    <strong style={{ color: '#A5B4FC' }}>
+                      ✓ Fits cleanly in 1 single {duration}s pass ({promptWordCount} words):
+                    </strong>{' '}
+                    Structured automatically into Opening → Core Showcase → 2.5s Settled Closing Hero Shot so nothing cuts off.
+                  </>
+                )}
+              </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
                 Format
@@ -439,15 +595,18 @@ export function AiVideoSellOrdersStudio({
                 </select>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
-                Duration
+                Duration (1 Single Pass)
                 <select
                   value={duration}
-                  onChange={(e) => setDuration(Number(e.target.value))}
+                  onChange={(e) => {
+                    setDuration(Number(e.target.value));
+                    setStoryboardPlan(null);
+                  }}
                   style={{ padding: '8px 10px', borderRadius: 9, border: '1px solid #334155', background: '#0A0E1A', color: '#F8FAFC', fontSize: 12 }}
                 >
-                  <option value={5}>5 seconds</option>
-                  <option value={8}>8 seconds</option>
-                  <option value={10}>10 seconds</option>
+                  <option value={15}>15 seconds (Complete Commercial)</option>
+                  <option value={12}>12 seconds (Standard Spot)</option>
+                  <option value={10}>10 seconds (Quick Social Ad)</option>
                 </select>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
@@ -466,7 +625,7 @@ export function AiVideoSellOrdersStudio({
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: '#CBD5E1' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                 <input type="checkbox" checked={withSound} onChange={(e) => setWithSound(e.target.checked)} />
-                <span>🔊 Synchronized AI Stereo Sound</span>
+                <span>🔊 Synchronized AI Stereo Sound &amp; Broadcast Voiceover</span>
               </label>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                 <input type="checkbox" checked={tagAsNewArrival} onChange={(e) => setTagAsNewArrival(e.target.checked)} />
@@ -474,25 +633,124 @@ export function AiVideoSellOrdersStudio({
               </label>
             </div>
 
-            <button
-              type="button"
-              disabled={generating}
-              onClick={handleGenerateVideo}
-              style={{
-                padding: '12px 18px',
-                borderRadius: 12,
-                border: 'none',
-                background: generating
-                  ? '#334155'
-                  : 'linear-gradient(90deg, #6366F1, #10B981)',
-                color: '#FFFFFF',
-                fontSize: 13.5,
-                fontWeight: 900,
-                cursor: generating ? 'wait' : 'pointer',
-              }}
-            >
-              {generating ? '🎬 Rendering Video with Audio…' : '✨ Generate AI Video Commercial →'}
-            </button>
+            {/* Free Pre-Flight 3-Scene Storyboard & Voiceover Editor (0 Video Credits!) */}
+            {storyboardPlan && (
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 12,
+                  background: '#0B1020',
+                  border: '1px solid rgba(52, 211, 153, 0.45)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: 12, fontWeight: 900, color: '#6EE7B7' }}>
+                    🎬 Approved 3-Scene Commercial Plan · {storyboardPlan.brandOrSubject} ({storyboardPlan.durationSec}s · 1 Pass)
+                  </div>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, color: '#93C5FD' }}>
+                    Editable before render · 0 extra credits
+                  </span>
+                </div>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                  <span>Scene 1 [{storyboardPlan.act1Range}] — Opening Visual Hook</span>
+                  <input
+                    value={storyboardPlan.act1Opening}
+                    onChange={(e) => setStoryboardPlan({ ...storyboardPlan, act1Opening: e.target.value })}
+                    style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #2A3656', background: '#11182D', color: '#F8FAFC', fontSize: 11.5 }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                  <span>Scene 2 [{storyboardPlan.act2Range}] — Core Story &amp; Value Showcase</span>
+                  <input
+                    value={storyboardPlan.act2Showcase}
+                    onChange={(e) => setStoryboardPlan({ ...storyboardPlan, act2Showcase: e.target.value })}
+                    style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #2A3656', background: '#11182D', color: '#F8FAFC', fontSize: 11.5 }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                  <span>Scene 3 [{storyboardPlan.act3Range}] — Complete Closing Hero Shot (2.5s Clean Hold)</span>
+                  <input
+                    value={storyboardPlan.act3ClosingResolve}
+                    onChange={(e) => setStoryboardPlan({ ...storyboardPlan, act3ClosingResolve: e.target.value })}
+                    style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #2A3656', background: '#11182D', color: '#F8FAFC', fontSize: 11.5 }}
+                  />
+                </label>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                    <span>Closing On-Screen Title</span>
+                    <input
+                      value={storyboardPlan.closingTitleText}
+                      onChange={(e) => setStoryboardPlan({ ...storyboardPlan, closingTitleText: e.target.value })}
+                      style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #2A3656', background: '#11182D', color: '#F8FAFC', fontSize: 11.5 }}
+                    />
+                  </label>
+                  {storyboardPlan.narrationStyle !== 'cinematic_audio_only' && (
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                      <span>
+                        Off-Camera Broadcast Voiceover (finishes by {storyboardPlan.speechEndSec}s · max {storyboardPlan.maxVoiceoverWords} words)
+                      </span>
+                      <input
+                        value={storyboardPlan.voiceoverScript}
+                        onChange={(e) => setStoryboardPlan({ ...storyboardPlan, voiceoverScript: e.target.value })}
+                        style={{ padding: '7px 9px', borderRadius: 8, border: '1px solid #2A3656', background: '#11182D', color: '#6EE7B7', fontSize: 11.5, fontWeight: 700 }}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                disabled={planning || generating}
+                onClick={handlePreviewStoryboard}
+                style={{
+                  padding: '11px 13px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(129, 140, 248, 0.5)',
+                  background: 'rgba(30, 41, 72, 0.88)',
+                  color: '#C7D2FE',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: planning || generating ? 'wait' : 'pointer',
+                }}
+              >
+                {planning ? '🎯 Planning Scenes…' : '🎯 Preview 3-Scene Plan (0 Credits)'}
+              </button>
+              <button
+                type="button"
+                disabled={generating || planning}
+                onClick={handleGenerateVideo}
+                style={{
+                  flex: 1,
+                  minWidth: 210,
+                  padding: '12px 18px',
+                  borderRadius: 12,
+                  border: 'none',
+                  background: generating
+                    ? '#334155'
+                    : 'linear-gradient(90deg, #6366F1, #10B981)',
+                  color: '#FFFFFF',
+                  fontSize: 13.5,
+                  fontWeight: 900,
+                  cursor: generating ? 'wait' : 'pointer',
+                }}
+              >
+                {generating
+                  ? '🎬 Rendering Complete 3-Scene Video…'
+                  : storyboardPlan
+                  ? `✨ Render Approved ${duration}s Commercial (1 Pass) →`
+                  : `✨ Generate Complete ${duration}s Commercial →`}
+              </button>
+            </div>
 
             {genStatus && (
               <div
@@ -550,6 +808,25 @@ export function AiVideoSellOrdersStudio({
                     style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                   />
                 </div>
+                {activeClip.storyboard?.voiceoverScript && (
+                  <div
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 9,
+                      background: 'rgba(16, 185, 129, 0.1)',
+                      border: '1px solid rgba(52, 211, 153, 0.3)',
+                      fontSize: 11.5,
+                      color: '#A7F3D0',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <strong>🎙️ Complete Broadcast Narration ({activeClip.duration}s):</strong> &ldquo;
+                    {activeClip.storyboard.voiceoverScript}&rdquo;
+                    {activeClip.storyboard.closingTitleText
+                      ? ` · Closing Card: "${activeClip.storyboard.closingTitleText}"`
+                      : ''}
+                  </div>
+                )}
                 <div style={{ fontSize: 12, color: '#CBD5E1', lineHeight: 1.45 }}>
                   {activeClip.prompt}
                 </div>
