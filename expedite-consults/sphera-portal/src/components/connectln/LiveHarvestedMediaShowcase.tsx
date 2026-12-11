@@ -218,6 +218,11 @@ function HarvestedMp4Player({
       window.removeEventListener("connectln:noctis-voice-duck", onDuckOrLangChange)
       window.removeEventListener("sphera-lang-changed", onDuckOrLangChange)
       window.removeEventListener("connectln:noctis-command-language", onDuckOrLangChange)
+      try {
+        vid.pause()
+        vid.removeAttribute("src")
+        vid.load()
+      } catch {}
     }
   }, [initialMuted, isNoctisTranslationMutingActive])
 
@@ -235,7 +240,7 @@ function HarvestedMp4Player({
           autoPlay
           muted={isMuted}
           playsInline
-          preload="auto"
+          preload="metadata"
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 120)}
           onPlay={(e) => {
@@ -667,7 +672,7 @@ export function LiveHarvestedMediaShowcase({
                   if (el) cardRefs.current[item.id] = el
                   else delete cardRefs.current[item.id]
                 }}
-                className="rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden flex flex-col justify-between shadow-xs hover:border-zinc-300 transition-all"
+                className="min-w-0 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden flex flex-col justify-between shadow-xs hover:border-zinc-300 transition-colors"
               >
                 <div>
                   {/* 1. Clean WSJ Author Header */}
@@ -735,7 +740,7 @@ export function LiveHarvestedMediaShowcase({
                           onSelectForMediaStage(item)
                         }
                       }}
-                      className={`relative aspect-[16/10] bg-zinc-950 overflow-hidden border-y border-zinc-100 dark:border-zinc-800 ${
+                      className={`relative aspect-video bg-zinc-950 overflow-hidden border-y border-zinc-100 dark:border-zinc-800 ${
                         item.kind === "video" ? "cursor-pointer group" : ""
                       }`}
                     >

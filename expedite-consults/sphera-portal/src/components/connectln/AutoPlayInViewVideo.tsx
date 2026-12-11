@@ -541,9 +541,11 @@ export function AutoPlayInViewVideo({
         return
       }
       const v = videoRef.current
-      if (v && !v.paused) {
+      if (v) {
         try {
-          v.pause()
+          if (!v.paused) v.pause()
+          v.removeAttribute("src")
+          v.load()
         } catch {}
       }
     }
@@ -764,7 +766,7 @@ export function AutoPlayInViewVideo({
           playsInline
           muted={isMuted}
           loop={false}
-          preload="auto"
+          preload={isPlaying ? "auto" : "none"}
           onCanPlay={(e) => {
             const v = e.currentTarget
             if (isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none" && v.paused) {

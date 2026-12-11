@@ -455,6 +455,20 @@ export function ConnectLnStudioPlayer({
   useEffect(() => {
     resumeHtml5TimeRef.current = 0
   }, [resolvedDirectVideoUrl])
+  // Release Chromium HTML5 video decode buffers immediately on unmount or src switch to prevent tab Out-of-Memory crashes
+  useEffect(() => {
+    return () => {
+      if (useSharedMobileHtml5) return
+      const v = html5VideoRef.current
+      if (v) {
+        try {
+          v.pause()
+          v.removeAttribute("src")
+          v.load()
+        } catch {}
+      }
+    }
+  }, [resolvedDirectVideoUrl, useSharedMobileHtml5])
   const generatedIdRef = useRef<string>(`cln-studio-${Math.random().toString(36).slice(2, 10)}`)
   const effectivePlayerId = playerId || generatedIdRef.current
   const onExclusiveStopRef = useRef(onExclusiveStop)
@@ -2227,7 +2241,7 @@ export function ConnectLnStudioPlayer({
               controls
               playsInline
               loop={false}
-              preload="auto"
+              preload={effectiveStopped ? "none" : "metadata"}
               autoPlay={!effectiveStopped}
               muted={initialMuted || shouldMuteForTranslation()}
               data-connectln-player-id={effectivePlayerId}

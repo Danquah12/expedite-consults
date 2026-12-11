@@ -88,15 +88,20 @@ export interface ViewportVideoSlot {
 const registeredSlots = new Map<string, ViewportVideoSlot>()
 let currentAutoActiveId: string | null = null
 let lastAutoStartAtMs = 0
+let lastAutoSwitchAtMs = 0
+let lastUserScrollAtMs = 0
 let manualOverrideId: string | null = null
 let manualOverrideElement: HTMLElement | null = null
 let listenersAttached = false
 let evalRafId: number | null = null
+let observerDebounceTimer: number | null = null
 let retryWatchdogTimer: number | null = null
 let sharedObserver: IntersectionObserver | null = null
 const observedElements = new WeakSet<HTMLElement>()
 
 const STICKY_HEADER_HEIGHT = 52
+const MIN_AUTO_SWITCH_DWELL_MS = 900
+const USER_SCROLL_RECENCY_MS = 700
 
 function getEffectiveViewportHeight(): number {
   if (typeof window === "undefined") return 800
@@ -113,8 +118,10 @@ function computeVisibleRatio(el: HTMLElement, vh: number): number {
   const visibleTop = Math.max(STICKY_HEADER_HEIGHT, rect.top)
   const visibleBottom = Math.min(vh, rect.bottom)
   const visibleHeight = Math.max(0, visibleBottom - visibleTop)
-  const denom = Math.min(rect.height, Math.max(1, vh - STICKY_HEADER_HEIGHT))
-  return visibleHeight / denom
+  // Cap denominator at 360px so expanding a card downward when its player mounts
+  // never penalizes the active card against a shorter sibling poster card in a 2-column grid!
+  const denom = Math.min(rect.height, 360, Math.max(1, vh - STICKY_HEADER_HEIGHT))
+  return Math.min(1, visibleHeight / denom)
 }
 
 function evaluateViewportAutoplayNow() {
@@ -122,12 +129,13 @@ function evaluateViewportAutoplayNow() {
   // Never start videos while the browser tab is hidden
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return
   const vh = getEffectiveViewportHeight()
+  const nowMs = Date.now()
 
   // Check whether a manually started video has been scrolled out of center view
   if (manualOverrideId) {
     const manualEl =
       manualOverrideElement || registeredSlots.get(manualOverrideId)?.getElement() || null
-    if (manualEl && document.body.contains(manualEl) && computeVisibleRatio(manualEl, vh) >= 0.55) {
+    if (manualEl && document.body.contains(manualEl) && computeVisibleRatio(manualEl, vh) >= 0.45) {
       if ((window as any).__connectlnCallSilenceActive) {
         const prevManual = registeredSlots.get(manualOverrideId)
         manualOverrideId = null
@@ -163,7 +171,26 @@ function evaluateViewportAutoplayNow() {
     }
   }
 
-  const focalY = STICKY_HEADER_HEIGHT + (vh - STICKY_HEADER_HEIGHT) * 0.38
+  // ANTI-SHAKING / LAYOUT-SHIFT LOCK:
+  // If a video is currently active and comfortably visible in the viewport, NEVER switch to a sibling
+  // card just because mounting the player changed card heights (IntersectionObserver/resize feedback loop)
+  // when the user hasn't scrolled — and enforce a minimum dwell cooldown between automatic switches.
+  if (currentAutoActiveId) {
+    const curSlot = registeredSlots.get(currentAutoActiveId)
+    const curEl = curSlot?.getElement()
+    if (curEl && document.body.contains(curEl)) {
+      const curVisibleRatio = computeVisibleRatio(curEl, vh)
+      const userScrolledRecently = nowMs - lastUserScrollAtMs < USER_SCROLL_RECENCY_MS
+      if (curVisibleRatio >= 0.35 && !userScrolledRecently) {
+        return
+      }
+      if (curVisibleRatio >= 0.25 && nowMs - lastAutoSwitchAtMs < MIN_AUTO_SWITCH_DWELL_MS) {
+        return
+      }
+    }
+  }
+
+  const focalY = STICKY_HEADER_HEIGHT + (vh - STICKY_HEADER_HEIGHT) * 0.36
   let bestId: string | null = null
   let bestScore = -Infinity
 
@@ -179,15 +206,17 @@ function evaluateViewportAutoplayNow() {
     if (rect.width <= 0 || rect.height <= 0) continue
 
     const visibleRatio = computeVisibleRatio(el, vh)
-    const minThreshold = id === currentAutoActiveId ? 0.14 : 0.18
+    const minThreshold = id === currentAutoActiveId ? 0.16 : 0.22
     if (visibleRatio < minThreshold) continue
 
-    const centerY = rect.top + rect.height / 2
-    const distancePenalty = Math.abs(centerY - focalY)
-    // Left-to-right tiebreaker so multi-column rows (e.g. 3-card Home Live Media Wire) deterministically pick Card 1
-    const horizontalTieBreaker = Math.max(0, rect.left) * 0.08
+    // Anchor on the top 180px of the card (video frame center) rather than full card height so
+    // expanding drawers/controls below a playing video never shifts its focal score downward!
+    const videoAnchorY = rect.top + Math.min(rect.height / 2, 180)
+    const distancePenalty = Math.abs(videoAnchorY - focalY)
+    // Left-to-right tiebreaker so multi-column rows deterministically pick Card 1 without oscillating
+    const horizontalTieBreaker = Math.max(0, rect.left) * 0.12
     // Strong hysteresis prevents two adjacent videos from ping-ponging at scroll boundaries
-    const hysteresisBonus = id === currentAutoActiveId ? 140 : 0
+    const hysteresisBonus = id === currentAutoActiveId ? 380 : 0
     const score = visibleRatio * 1000 - distancePenalty - horizontalTieBreaker + hysteresisBonus
 
     if (score > bestScore) {
@@ -197,7 +226,6 @@ function evaluateViewportAutoplayNow() {
   }
 
   const bestSlot = bestId ? registeredSlots.get(bestId) : undefined
-  const nowMs = Date.now()
   const bestIsActuallyInactive = Boolean(
     bestId &&
       bestId === currentAutoActiveId &&
@@ -210,6 +238,9 @@ function evaluateViewportAutoplayNow() {
     if (currentAutoActiveId && currentAutoActiveId !== bestId) {
       const prevSlot = registeredSlots.get(currentAutoActiveId)
       prevSlot?.stopAutoplay()
+    }
+    if (bestId !== currentAutoActiveId) {
+      lastAutoSwitchAtMs = nowMs
     }
     currentAutoActiveId = bestId
     if (retryWatchdogTimer !== null) {
@@ -244,6 +275,15 @@ export function requestViewportAutoplayEvaluation() {
   })
 }
 
+function requestDebouncedObserverEvaluation() {
+  if (typeof window === "undefined") return
+  if (observerDebounceTimer !== null) return
+  observerDebounceTimer = window.setTimeout(() => {
+    observerDebounceTimer = null
+    requestViewportAutoplayEvaluation()
+  }, 140)
+}
+
 function handleCapturedScroll(e: Event) {
   // Ignore horizontal-only carousel scrolls (e.g. The Wheel track / discipline strip) so they never thrash video playback or trigger reflows
   const target = e.target
@@ -258,6 +298,7 @@ function handleCapturedScroll(e: Event) {
     const canScrollVertically = target.scrollHeight > target.clientHeight + 4
     if (!canScrollVertically) return
   }
+  lastUserScrollAtMs = Date.now()
   requestViewportAutoplayEvaluation()
 }
 
@@ -328,12 +369,12 @@ function ensureGlobalListeners() {
   if ("IntersectionObserver" in window) {
     sharedObserver = new IntersectionObserver(
       () => {
-        requestViewportAutoplayEvaluation()
+        requestDebouncedObserverEvaluation()
       },
       {
         root: null,
         rootMargin: "-52px 0px -5% 0px",
-        threshold: [0, 0.2, 0.38, 0.6, 0.85],
+        threshold: [0, 0.25, 0.5, 0.8],
       }
     )
   }
