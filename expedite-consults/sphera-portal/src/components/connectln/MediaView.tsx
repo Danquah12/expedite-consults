@@ -495,14 +495,14 @@ export function MediaView({
       {/* Home Tab hosts The Wheel profession videos exclusively */}
 
       {/* Live Embedded Clinical, Pharmacy, Nursing, Medical Aide & Hospital Admin Reference Portals */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 p-4 text-white shadow-md">
+      <div className="rounded-2xl border border-emerald-200/90 dark:border-emerald-800/60 bg-white dark:bg-zinc-900 p-4 text-zinc-900 dark:text-zinc-100 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <span className="text-[10px] uppercase tracking-wider font-mono text-emerald-300 font-bold flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+          <div className="space-y-1">
+            <span className="text-[11px] uppercase tracking-wider font-mono text-emerald-800 dark:text-emerald-300 font-extrabold flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-ping" />
               Live Health, Clinical Pharmacy, Nursing, Medical Aide &amp; Hospital Admin Portals
             </span>
-            <p className="text-xs text-zinc-300">
+            <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
               Instant 1-click access to live federal and clinical reference platforms for Pharmacists, Doctors, Nurses, Medical Assistants, and Administrators:
             </p>
           </div>
@@ -511,7 +511,7 @@ export function MediaView({
               href="https://dailymed.nlm.nih.gov/dailymed/"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 px-3 py-1.5 text-[11px] font-bold text-emerald-200 flex items-center gap-1 transition-all"
+              className="rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 px-3 py-1.5 text-[11.5px] font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1 transition-colors shadow-2xs"
             >
               <span>💊 NIH DailyMed (Pharmacy)</span>
               <ExternalLink className="h-3 w-3" />
@@ -520,7 +520,7 @@ export function MediaView({
               href="https://www.mdcalc.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 px-3 py-1.5 text-[11px] font-bold text-sky-200 flex items-center gap-1 transition-all"
+              className="rounded-full bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900/60 border border-sky-300 dark:border-sky-700 px-3 py-1.5 text-[11.5px] font-bold text-sky-950 dark:text-sky-200 flex items-center gap-1 transition-colors shadow-2xs"
             >
               <span>🩺 MDCalc (700+ Calculators)</span>
               <ExternalLink className="h-3 w-3" />
@@ -529,7 +529,7 @@ export function MediaView({
               href="https://pubmed.ncbi.nlm.nih.gov/"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 px-3 py-1.5 text-[11px] font-bold text-indigo-200 flex items-center gap-1 transition-all"
+              className="rounded-full bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 border border-indigo-300 dark:border-indigo-700 px-3 py-1.5 text-[11.5px] font-bold text-indigo-950 dark:text-indigo-200 flex items-center gap-1 transition-colors shadow-2xs"
             >
               <span>🧬 NIH PubMed (36M+ Papers)</span>
               <ExternalLink className="h-3 w-3" />
@@ -538,7 +538,7 @@ export function MediaView({
               href="https://open.fda.gov/"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 px-3 py-1.5 text-[11px] font-bold text-amber-200 flex items-center gap-1 transition-all"
+              className="rounded-full bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 border border-amber-300 dark:border-amber-700 px-3 py-1.5 text-[11.5px] font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1 transition-colors shadow-2xs"
             >
               <span>🚨 OpenFDA (Drug Safety)</span>
               <ExternalLink className="h-3 w-3" />
@@ -547,7 +547,7 @@ export function MediaView({
               href="https://www.open-emr.org/"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 px-3 py-1.5 text-[11px] font-bold text-purple-200 flex items-center gap-1 transition-all"
+              className="rounded-full bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 border border-purple-300 dark:border-purple-700 px-3 py-1.5 text-[11.5px] font-bold text-purple-950 dark:text-purple-200 flex items-center gap-1 transition-colors shadow-2xs"
             >
               <span>🏥 OpenEMR (Hospital &amp; CNA EHR)</span>
               <ExternalLink className="h-3 w-3" />
@@ -859,45 +859,45 @@ export function MediaView({
 
                   {/* 4. EMBEDDED COMMERCE & PRODUCT FUNNEL (CONNECTED TO MARKETPLACE) */}
                   {selectedVideo.embeddedProduct && (
-                    <div className="rounded-2xl border border-purple-500/30 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-5 text-white shadow-md space-y-3">
+                    <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-zinc-900 p-5 text-zinc-900 dark:text-zinc-100 shadow-xs space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <span className="text-3xl">{selectedVideo.embeddedProduct.icon}</span>
                           <div>
-                            <span className="text-[10px] uppercase font-mono text-purple-300 font-bold block">Featured in Video</span>
-                            <h4 className="font-black text-base text-white">{selectedVideo.embeddedProduct.name}</h4>
-                            <p className="text-xs text-zinc-300">{selectedVideo.embeddedProduct.tagline}</p>
+                            <span className="text-[10.5px] uppercase font-mono text-purple-800 dark:text-purple-300 font-extrabold block">Featured in Video</span>
+                            <h4 className="font-black text-base text-zinc-950 dark:text-white">{selectedVideo.embeddedProduct.name}</h4>
+                            <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">{selectedVideo.embeddedProduct.tagline}</p>
                           </div>
                         </div>
 
                         <div className="text-right shrink-0">
-                          <span className="font-mono text-sm font-black text-emerald-400 block">{selectedVideo.embeddedProduct.price}</span>
-                          <span className="text-[10px] text-zinc-400">Live Reference &amp; Evaluation</span>
+                          <span className="font-mono text-sm font-black text-emerald-700 dark:text-emerald-400 block">{selectedVideo.embeddedProduct.price}</span>
+                          <span className="text-[10.5px] font-medium text-zinc-600 dark:text-zinc-400">Live Reference &amp; Evaluation</span>
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-white/10 flex items-center justify-between flex-wrap gap-2">
+                      <div className="pt-2.5 border-t border-purple-200/80 dark:border-zinc-800 flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           {selectedVideo.embeddedProduct.liveUrl && (
                             <a
                               href={selectedVideo.embeddedProduct.liveUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-1.5 text-xs shadow-md flex items-center gap-1.5"
+                              className="rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-1.5 text-xs shadow-xs flex items-center gap-1.5"
                             >
                               <span>Launch Live Portal ↗</span>
                             </a>
                           )}
                           <button
                             onClick={() => onNavigateTab('marketplace')}
-                            className="rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white font-bold px-4 py-1.5 text-xs shadow-md"
+                            className="rounded-full bg-purple-700 hover:bg-purple-600 text-white font-bold px-4 py-1.5 text-xs shadow-xs cursor-pointer"
                           >
                             View in Marketplace →
                           </button>
                         </div>
                         <button
                           onClick={() => onNavigateTab('messaging')}
-                          className="rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold px-4 py-1.5 text-xs border border-white/20"
+                          className="rounded-full bg-white hover:bg-zinc-100 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white font-semibold px-4 py-1.5 text-xs border border-zinc-300 dark:border-zinc-700 cursor-pointer"
                         >
                           Request Clinical / Architecture Briefing
                         </button>
@@ -1009,38 +1009,38 @@ export function MediaView({
       {activeMediaTab === 'podcasts' && (
         <div className="space-y-6">
           {/* Podcast Show Masthead */}
-          <div className="rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-950 p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-white dark:bg-zinc-900 p-6 text-zinc-900 dark:text-zinc-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
               <img
                 src={selectedShow.coverImage}
                 alt=""
-                className="h-28 w-28 rounded-2xl object-cover shadow-2xl ring-2 ring-white/20 shrink-0"
+                className="h-28 w-28 rounded-2xl object-cover shadow-md ring-2 ring-indigo-200 dark:ring-indigo-800 shrink-0"
               />
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="rounded-full bg-indigo-500/30 px-3 py-0.5 text-xs font-bold text-indigo-200 border border-indigo-400/40">
+                  <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 px-3 py-0.5 text-xs font-bold text-indigo-900 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700">
                     🎙️ {selectedShow.category}
                   </span>
-                  <span className="text-xs font-mono text-amber-400 font-bold">{selectedShow.rating} ({selectedShow.reviewsCount} reviews)</span>
+                  <span className="text-xs font-mono text-amber-700 dark:text-amber-400 font-bold">{selectedShow.rating} ({selectedShow.reviewsCount} reviews)</span>
                 </div>
-                <h2 className="text-2xl font-black text-white">{selectedShow.title}</h2>
-                <p className="text-xs text-zinc-300 max-w-xl">{selectedShow.tagline}</p>
+                <h2 className="text-2xl font-black text-zinc-950 dark:text-white">{selectedShow.title}</h2>
+                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 max-w-xl">{selectedShow.tagline}</p>
                 <div className="flex items-center gap-2 pt-1">
                   <img src={selectedShow.hostAvatar} alt="" className="h-5 w-5 rounded-full object-cover" />
-                  <span className="text-xs text-zinc-300 font-medium">Hosted by <strong className="text-white">{selectedShow.hostName}</strong> ({selectedShow.hostRole})</span>
+                  <span className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">Hosted by <strong className="text-zinc-950 dark:text-white">{selectedShow.hostName}</strong> ({selectedShow.hostRole})</span>
                 </div>
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-2.5 shrink-0">
-              <span className="text-xs font-mono text-emerald-400 font-bold">{selectedShow.subscribersCount}</span>
-              <button className="rounded-xl bg-[#0A66C2] hover:bg-[#004182] text-white px-5 py-2 text-xs font-bold shadow-md transition-all">
+              <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 font-bold">{selectedShow.subscribersCount}</span>
+              <button className="rounded-xl bg-[#0A66C2] hover:bg-[#004182] text-white px-5 py-2 text-xs font-bold shadow-xs transition-all cursor-pointer">
                 + Subscribe to Show
               </button>
               {selectedShow.monthlyMembershipPrice && (
                 <button
                   onClick={() => onNavigateTab('messaging')}
-                  className="rounded-xl bg-white/10 hover:bg-white/20 text-purple-200 border border-purple-400/40 px-3.5 py-1.5 text-[11px] font-bold"
+                  className="rounded-xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 px-3.5 py-1.5 text-[11px] font-bold cursor-pointer"
                 >
                   ⭐ VIP Supporter Tier: {selectedShow.monthlyMembershipPrice}
                 </button>
@@ -1276,42 +1276,42 @@ export function MediaView({
       {activeMediaTab === 'clips' && (
         <div className="space-y-6">
           {/* VIBETOK 9:16 REELS STUDIO PRO PROMOTION BANNER */}
-          <div className="rounded-2xl border border-pink-500/40 bg-gradient-to-r from-slate-950 via-purple-950/70 to-pink-950/60 p-5 text-white shadow-xl">
+          <div className="rounded-2xl border border-pink-200 dark:border-pink-800/60 bg-white dark:bg-zinc-900 p-5 text-zinc-900 dark:text-zinc-100 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="rounded-full bg-pink-500/20 px-3 py-0.5 text-xs font-bold text-pink-300 border border-pink-500/40 flex items-center gap-1.5">
-                    <Film className="h-3.5 w-3.5 text-pink-400" />
+                  <span className="rounded-full bg-pink-50 dark:bg-pink-950/60 px-3 py-0.5 text-xs font-bold text-pink-900 dark:text-pink-200 border border-pink-300 dark:border-pink-700 flex items-center gap-1.5">
+                    <Film className="h-3.5 w-3.5 text-pink-600 dark:text-pink-400" />
                     🎬 Noctis Reels Studio &amp; Video Player
                   </span>
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-mono text-zinc-300 border border-white/10">
+                  <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700">
                     9:16 Vertical HD
                   </span>
-                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
                     Live Production Ready
                   </span>
                 </div>
-                <h3 className="text-lg sm:text-xl font-black text-white">
+                <h3 className="text-lg sm:text-xl font-black text-zinc-950 dark:text-white">
                   Vertical HTML5 Video Engine, Social MP4 Exporter &amp; Direct Caption Copy
                 </h3>
-                <p className="text-xs text-zinc-300 max-w-2xl leading-relaxed">
+                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 max-w-2xl leading-relaxed">
                   Embedded HTML5 &lt;video&gt; player with sound, scrub bar, and continuous loop. Download 1080p MP4 clips in 1 click for Instagram, TikTok, Shorts, and LinkedIn, or toggle between Video Mode and Frame Slides.
                 </p>
                 <div className="flex items-center gap-2 flex-wrap pt-1 text-[11px]">
-                  <span className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1 text-zinc-300">
+                  <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-zinc-800 dark:text-zinc-200 font-semibold">
                     🔊 Volume &amp; Scrub Bar
                   </span>
-                  <span className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1 text-zinc-300">
+                  <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-zinc-800 dark:text-zinc-200 font-semibold">
                     🔁 Seamless Loop Engine
                   </span>
-                  <span className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1 text-pink-300 font-semibold">
+                  <span className="rounded-lg bg-pink-50 dark:bg-pink-950/50 border border-pink-200 dark:border-pink-800 px-2.5 py-1 text-pink-900 dark:text-pink-200 font-bold">
                     📥 1-Click MP4 Download (IG, TikTok, Shorts, LinkedIn)
                   </span>
-                  <span className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1 text-purple-300 font-semibold">
+                  <span className="rounded-lg bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800 px-2.5 py-1 text-purple-900 dark:text-purple-200 font-bold">
                     ▶️ Video Mode vs 🖼️ Frame Slides
                   </span>
-                  <span className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1 text-amber-300 font-semibold">
+                  <span className="rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-1 text-amber-900 dark:text-amber-200 font-bold">
                     📋 Direct Copy Caption &amp; Tags
                   </span>
                 </div>
@@ -1483,54 +1483,54 @@ export function MediaView({
       {/* ========================================================================= */}
       {activeMediaTab === 'studio' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-950 p-6 text-white shadow-xl">
+          <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-zinc-900 dark:text-zinc-100 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <span className="rounded-full bg-emerald-500/20 px-3 py-0.5 text-xs font-bold text-emerald-300 border border-emerald-400/40 flex items-center gap-1.5 w-fit">
-                  <BarChart3 className="h-3.5 w-3.5 text-amber-300" />
+              <div className="space-y-1.5">
+                <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 text-xs font-extrabold text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 flex items-center gap-1.5 w-fit">
+                  <BarChart3 className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300" />
                   ConnectLn Studio · Measurable B2B Revenue Attribution
                 </span>
-                <h2 className="text-2xl font-black text-white">
+                <h2 className="text-2xl font-black text-zinc-950 dark:text-white">
                   Creator &amp; Enterprise Video Operations
                 </h2>
-                <p className="text-xs text-zinc-300 max-w-xl">
+                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 max-w-xl leading-relaxed">
                   Not just vanity view counts. Track exact trial conversions, demo requests, and attributed enterprise ARR generated directly from your technical video broadcasts.
                 </p>
               </div>
 
-              <div className="rounded-xl bg-black/40 p-4 border border-white/15 text-center min-w-[160px] shrink-0">
-                <span className="text-[10px] uppercase font-mono text-zinc-400">Attributed Video ARR</span>
-                <p className="text-2xl font-black text-emerald-400">$92,400</p>
-                <span className="text-[10px] text-zinc-300">43 Purchases Closed</span>
+              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 p-4 border border-emerald-200 dark:border-emerald-800 text-center min-w-[175px] shrink-0">
+                <span className="text-[10.5px] uppercase font-mono font-bold text-emerald-900 dark:text-emerald-300">Attributed Video ARR</span>
+                <p className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-0.5">$92,400</p>
+                <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">43 Purchases Closed</span>
               </div>
             </div>
 
             {/* 5 Funnel Stages */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-4 border-t border-white/10 text-xs">
-              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
-                <span className="text-zinc-400 text-[10px] font-mono uppercase">1. Video Views</span>
-                <p className="text-lg font-black text-white">42,800</p>
-                <span className="text-[10px] text-zinc-400">100% Top of Funnel</span>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-4 border-t border-zinc-200/80 dark:border-zinc-800 text-xs">
+              <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 space-y-1">
+                <span className="text-zinc-700 dark:text-zinc-300 text-[10.5px] font-mono font-bold uppercase block">1. Video Views</span>
+                <p className="text-xl font-black text-zinc-950 dark:text-white">42,800</p>
+                <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">100% Top of Funnel</span>
               </div>
-              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
-                <span className="text-zinc-400 text-[10px] font-mono uppercase">2. Product Clicks</span>
-                <p className="text-lg font-black text-sky-400">3,200</p>
-                <span className="text-[10px] text-sky-300">7.4% CTR</span>
+              <div className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 space-y-1">
+                <span className="text-sky-900 dark:text-sky-300 text-[10.5px] font-mono font-bold uppercase block">2. Product Clicks</span>
+                <p className="text-xl font-black text-sky-800 dark:text-sky-300">3,200</p>
+                <span className="text-[11px] font-bold text-sky-700 dark:text-sky-400">7.4% CTR</span>
               </div>
-              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
-                <span className="text-zinc-400 text-[10px] font-mono uppercase">3. Trial Starts</span>
-                <p className="text-lg font-black text-amber-400">840</p>
-                <span className="text-[10px] text-amber-300">26.2% of Visits</span>
+              <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-1">
+                <span className="text-amber-900 dark:text-amber-300 text-[10.5px] font-mono font-bold uppercase block">3. Trial Starts</span>
+                <p className="text-xl font-black text-amber-800 dark:text-amber-300">840</p>
+                <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">26.2% of Visits</span>
               </div>
-              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
-                <span className="text-zinc-400 text-[10px] font-mono uppercase">4. Demo Requests</span>
-                <p className="text-lg font-black text-purple-300">127</p>
-                <span className="text-[10px] text-purple-200">15.1% Demo Rate</span>
+              <div className="p-3.5 rounded-xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 space-y-1">
+                <span className="text-purple-900 dark:text-purple-300 text-[10.5px] font-mono font-bold uppercase block">4. Demo Requests</span>
+                <p className="text-xl font-black text-purple-800 dark:text-purple-300">127</p>
+                <span className="text-[11px] font-bold text-purple-700 dark:text-purple-400">15.1% Demo Rate</span>
               </div>
-              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
-                <span className="text-zinc-400 text-[10px] font-mono uppercase">5. Purchases</span>
-                <p className="text-lg font-black text-emerald-400">43 Deals</p>
-                <span className="text-[10px] text-emerald-300 font-bold">$92.4K ARR</span>
+              <div className="p-3.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-1">
+                <span className="text-emerald-900 dark:text-emerald-300 text-[10.5px] font-mono font-bold uppercase block">5. Purchases</span>
+                <p className="text-xl font-black text-emerald-800 dark:text-emerald-300">43 Deals</p>
+                <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400">$92.4K ARR</span>
               </div>
             </div>
           </div>
