@@ -1025,24 +1025,24 @@ export function LeftSidebarProfile({
             isMobileProfileToolsOpen ? "block" : "hidden md:block"
           } border-t border-zinc-100 p-2.5 text-xs dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-zinc-900/40 space-y-1.5`}
         >
-          <div className="flex items-center justify-between gap-1 px-1.5">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
+          <div className="flex items-center justify-between gap-1 px-1">
+            <span className="text-[10.5px] font-extrabold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
               {t("personal_command_center", "Command Center")}
             </span>
             <div className="flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsSettingsOpen(true)}
-                className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold flex items-center gap-1 text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors cursor-pointer"
+                className="rounded-md p-1 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors cursor-pointer"
                 title="Settings: account, connected apps, billing & payouts"
+                aria-label="Settings"
               >
-                <SettingsGearIcon className="h-3 w-3" />
-                <span>Settings</span>
+                <SettingsGearIcon className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setIsCustomizingCenter(!isCustomizingCenter)}
-                className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                className={`rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
                   isCustomizingCenter
                     ? "bg-[#0A66C2] text-white"
                     : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"

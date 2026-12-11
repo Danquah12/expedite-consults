@@ -3938,7 +3938,7 @@ export const PROFESSION_LEARN_BY_DOING_LESSONS: LearnByDoingLesson[] = [
     youtubeId: '',
     embedAvailable: true,
     duration: '1:58:16',
-    thumbnailUrl: 'https://makertube.net/lazy-static/thumbnails/e2422352-43e7-49d5-9f7a-f81e65431ced.jpg',
+    thumbnailUrl: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=960&q=80',
     description:
       'Open-source federated PeerTube engineering session detailing CVE severity triage, security advisory signing, stable backport patching without breaking production ABI, and mirror verification.',
     skillsCovered: [
@@ -3984,7 +3984,7 @@ export const PROFESSION_LEARN_BY_DOING_LESSONS: LearnByDoingLesson[] = [
     youtubeId: '',
     embedAvailable: true,
     duration: '3:52',
-    thumbnailUrl: 'https://makertube.net/lazy-static/thumbnails/56fe1d59-9c56-4133-978b-13aa5f4511d6.jpg',
+    thumbnailUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=960&q=80',
     description:
       'Federated PeerTube hardware overview examining multi-port wired routing architecture, switch-chip VLAN offloading vs. CPU firewall routing, and compact field rack deployment.',
     skillsCovered: [

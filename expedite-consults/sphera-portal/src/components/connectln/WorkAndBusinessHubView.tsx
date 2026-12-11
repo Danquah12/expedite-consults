@@ -720,7 +720,7 @@ export function WorkAndBusinessHubView({
             { sec: "seller_onboarding", label: "🚀 7-Step Seller Onboarding" },
             { sec: "add_products", label: "🏷️ Add Product (<60s AI / CSV / URL / Sync)" },
             { sec: "orders", label: "📋 Orders & Fulfillment" },
-            { sec: "warehouse_shipping", label: "🏭 Warehouses (3 OAK RUN RD, Laurel MD)" },
+            { sec: "warehouse_shipping", label: "🏭 Warehouses & Fulfillment" },
             { sec: "promotions", label: "🔥 Deals & Price Guard" },
             { sec: "finances", label: "💰 Payouts, P&L & 1099-K Tax" },
             { sec: "partner", label: "🤝 55+ Global Wholesale Suppliers" },

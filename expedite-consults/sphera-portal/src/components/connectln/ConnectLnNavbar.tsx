@@ -1078,7 +1078,7 @@ export function ConnectLnNavbar({
           </button>
 
           {/* Spacious ConnectLn 360 Desktop Search Bar */}
-          <div className="hidden lg:block relative w-[270px] xl:w-[370px] 2xl:w-[440px] ml-2 transition-all duration-200">
+          <div className="hidden lg:block relative w-[180px] xl:w-[220px] 2xl:w-[360px] ml-1.5 transition-all duration-200">
             <div
               className={`flex h-[36px] items-center gap-2 rounded-full bg-[#FAF7F2] px-3.5 transition-all dark:bg-zinc-900 border ${
                 isSearchFocused
@@ -1450,7 +1450,7 @@ export function ConnectLnNavbar({
           <nav className="hidden lg:flex items-center h-[52px] gap-1.5 shrink-0">
             <Link
               href="/connectin-portal#download-app"
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] dark:border-zinc-700 bg-[#FAF7F2] dark:bg-zinc-900 hover:border-[#0067B8] px-3 py-1.5 text-xs font-bold text-[#0B1F3A] dark:text-zinc-200 transition-colors shrink-0"
+              className="hidden 2xl:inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] dark:border-zinc-700 bg-[#FAF7F2] dark:bg-zinc-900 hover:border-[#0067B8] px-3 py-1.5 text-xs font-bold text-[#0B1F3A] dark:text-zinc-200 transition-colors shrink-0"
               title="Open ConnectLn 360 Portal & Mobile Downloads"
             >
               <Download className="h-3.5 w-3.5 text-[#0067B8]" />
@@ -1462,7 +1462,7 @@ export function ConnectLnNavbar({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="navbar-desknote-btn"
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 dark:border-amber-700 bg-amber-50/95 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors shrink-0"
+              className="hidden 2xl:inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 dark:border-amber-700 bg-amber-50/95 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors shrink-0"
               title="Open Desk Note — Live Fact-Scored News & Markets"
             >
               <Newspaper strokeWidth={2} className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
@@ -1473,7 +1473,7 @@ export function ConnectLnNavbar({
               type="button"
               data-testid="navbar-pdf-studio-btn"
               onClick={() => onSelectTab("pdfstudio")}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition-colors shrink-0 cursor-pointer ${
                 activeTab === "pdfstudio"
                   ? "border-rose-600 bg-rose-600 text-white"
                   : "border-rose-200 dark:border-rose-800 bg-rose-50/90 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300"
@@ -1487,7 +1487,7 @@ export function ConnectLnNavbar({
             <a
               href="/pricing"
               data-testid="navbar-pricing-btn"
-              className="hidden lg:inline-flex items-center gap-1 rounded-full border border-emerald-300/80 dark:border-emerald-700 bg-emerald-50/95 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-3 py-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors shrink-0"
+              className="hidden lg:inline-flex items-center gap-1 rounded-full border border-emerald-300/80 dark:border-emerald-700 bg-emerald-50/95 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-2.5 py-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors shrink-0"
               title="ConnectLn Pro, Noctis Frontiers & Business Plans"
             >
               <span>Plans</span>
@@ -1498,7 +1498,7 @@ export function ConnectLnNavbar({
               onClick={() => {
                 if (onOpenAIAssistant) onOpenAIAssistant()
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 dark:border-sky-800 bg-sky-50/90 dark:bg-sky-950/50 hover:bg-sky-100 px-3 py-1.5 text-xs font-bold text-[#0067B8] dark:text-sky-300 transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 dark:border-sky-800 bg-sky-50/90 dark:bg-sky-950/50 hover:bg-sky-100 px-2.5 py-1.5 text-xs font-bold text-[#0067B8] dark:text-sky-300 transition-colors shrink-0 cursor-pointer"
               title="Ask Noctis AI"
             >
               <Sparkles strokeWidth={2} className="h-3.5 w-3.5" />

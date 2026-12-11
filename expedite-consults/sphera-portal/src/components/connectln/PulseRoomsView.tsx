@@ -83,7 +83,13 @@ interface PulseRoomsViewProps {
 
 export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewProps) {
   const enclaveId = currentUser?.professionEnclave
-  const professionTitle = currentUser?.professionTitle || currentUser?.role || ""
+  const rawUserRole = (currentUser?.role || "").trim()
+  const isGenericSystemRole = /^(admin|superadmin|user|member|guest|demo|staff|moderator)$/i.test(rawUserRole)
+  const professionTitle =
+    String((currentUser as any)?.professionTitle || (currentUser as any)?.profession || "").trim() ||
+    (!isGenericSystemRole ? rawUserRole : "") ||
+    currentUser?.headline?.split("|")[0]?.split("·")[0]?.trim() ||
+    "Enterprise Operations & Security"
   const categories = getEnclavePulseCategories(enclaveId)
   const [aiBrief, setAiBrief] = useState<AIDailyBriefItem>(() => getEnclaveAIBrief(enclaveId))
   const [domainAdvisories, setDomainAdvisories] = useState<CyberThreatAdvisory[]>(() =>
@@ -695,7 +701,7 @@ export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewPro
   })
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-20">
+    <div className="mx-auto max-w-7xl space-y-6 pb-28">
       {/* 1. TOP PULSE BANNER */}
       <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 text-zinc-900 dark:text-zinc-100 shadow-xs relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -817,7 +823,7 @@ export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewPro
 
         {/* Dynamic Category Filter Ribbon (Visible in News Feed) */}
         {pulseMode === 'news' && (
-          <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-1.5 pb-1 text-xs">
             <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 shrink-0 mr-1 flex items-center gap-1">
               <Filter className="h-3.5 w-3.5 text-[#0A66C2]" /> Topics:
             </span>
@@ -834,7 +840,7 @@ export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewPro
                       : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 border border-zinc-200/70 dark:border-zinc-700/70"
                   }`}
                 >
-                  <span>{cat.icon}</span>
+                  {cat.icon && !cat.label.startsWith(cat.icon) && <span>{cat.icon}</span>}
                   <span>{cat.label}</span>
                 </button>
               )
@@ -910,7 +916,7 @@ export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewPro
                     FIRST TO ANNOUNCE · AUTONOMOUS ZERO-DAY &amp; BREACH HUNTER
                   </span>
                   <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
-                    🔴 {zeroDayCount} Active Zero-Days &amp; Compromises Synced (CISA KEV · NIST NVD · Global Breach Wire)
+                    {`🔴 ${zeroDayCount} Active Zero-Days & Compromises Synced (CISA KEV · NIST NVD · Global Breach Wire)`}
                   </span>
                 </div>
                 <h3 className="text-sm sm:text-base font-black text-white">

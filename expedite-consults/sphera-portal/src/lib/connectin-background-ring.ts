@@ -882,7 +882,10 @@ function stopLoudPhoneRingtoneLocalOnly(): void {
     ringVibrateTimer = null
   }
   try {
-    navigator.vibrate?.(0)
+    const ua = typeof navigator !== "undefined" ? (navigator as any).userActivation : undefined
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && (!ua || ua.hasBeenActive)) {
+      navigator.vibrate(0)
+    }
   } catch {}
   try {
     if ("mediaSession" in navigator) {
@@ -1146,14 +1149,18 @@ export function startLoudPhoneRingtone(): void {
   }
 
   if (!ringVibrateTimer) {
-    try {
-      navigator.vibrate?.([550, 220, 550, 220, 750])
-    } catch {}
+    const trySafeVibrate = (pattern: number[]) => {
+      try {
+        const ua = typeof navigator !== "undefined" ? (navigator as any).userActivation : undefined
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && (!ua || ua.hasBeenActive)) {
+          navigator.vibrate(pattern)
+        }
+      } catch {}
+    }
+    trySafeVibrate([550, 220, 550, 220, 750])
     ringVibrateTimer = setInterval(() => {
       if (!isIncomingRingtoneActive) return
-      try {
-        navigator.vibrate?.([550, 220, 550, 220, 750])
-      } catch {}
+      trySafeVibrate([550, 220, 550, 220, 750])
     }, 2400)
   }
 
