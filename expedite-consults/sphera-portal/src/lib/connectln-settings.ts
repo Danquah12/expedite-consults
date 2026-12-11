@@ -151,12 +151,28 @@ function evaluateViewportAutoplayNow() {
     prevManualSlot?.stopAutoplay()
   }
 
-  // Pause all viewport autoplay while feed videos are turned off, autoplay is disabled, or an incoming/active call is in progress
-  if (!getShowFeedVideosPref() || !getAutoplayVideosPref() || (window as any).__connectlnCallSilenceActive) {
+  // Pause all viewport autoplay while feed videos are turned off, autoplay is disabled,
+  // a full-screen video modal (e.g. Noctis Frontiers Video Channel) is open, or an incoming/active call is in progress
+  const modalVideoOpen = Boolean(
+    (window as any).__connectlnModalVideoActive ||
+      document.querySelector('[data-testid="noctis-frontiers-modal"]')
+  )
+  if (
+    modalVideoOpen ||
+    !getShowFeedVideosPref() ||
+    !getAutoplayVideosPref() ||
+    (window as any).__connectlnCallSilenceActive
+  ) {
     if (currentAutoActiveId) {
       const prev = registeredSlots.get(currentAutoActiveId)
       currentAutoActiveId = null
       prev?.stopAutoplay()
+    }
+    if (manualOverrideId) {
+      const prevManual = registeredSlots.get(manualOverrideId)
+      manualOverrideId = null
+      manualOverrideElement = null
+      prevManual?.stopAutoplay()
     }
     return
   }
@@ -344,15 +360,41 @@ function ensureGlobalListeners() {
   window.addEventListener("resize", requestViewportAutoplayEvaluation, { passive: true })
   window.addEventListener("popstate", requestViewportAutoplayEvaluation, { passive: true })
   window.addEventListener("connectln:call-silence-change", requestViewportAutoplayEvaluation)
-  // Tab switch / hidden browser tab: forget the previous player, then let the visible view pick its in-view video
+  // Exclusive play from a modal/non-viewport player or global stop: immediately stop and forget background viewport slots
   window.addEventListener("connectln:exclusive-video-play", (e: Event) => {
     const id = (e as CustomEvent<{ playerId?: string }>).detail?.playerId
-    if (id !== "__connectln_stop_all_media__") return
-    currentAutoActiveId = null
-    manualOverrideId = null
-    manualOverrideElement = null
-    window.setTimeout(requestViewportAutoplayEvaluation, 350)
-    window.setTimeout(requestViewportAutoplayEvaluation, 900)
+    if (!id) return
+    if (id === "__connectln_stop_all_media__") {
+      if (currentAutoActiveId) {
+        const prev = registeredSlots.get(currentAutoActiveId)
+        currentAutoActiveId = null
+        prev?.stopAutoplay()
+      }
+      if (manualOverrideId) {
+        const prevM = registeredSlots.get(manualOverrideId)
+        manualOverrideId = null
+        manualOverrideElement = null
+        prevM?.stopAutoplay()
+      }
+      window.setTimeout(requestViewportAutoplayEvaluation, 350)
+      window.setTimeout(requestViewportAutoplayEvaluation, 900)
+      return
+    }
+    // If an unregistered player (such as Noctis Frontiers modal or Staged Video modal) took exclusive audio focus,
+    // stop and release any background viewport slot immediately so two voices NEVER play together!
+    if (!registeredSlots.has(id)) {
+      if (currentAutoActiveId) {
+        const prev = registeredSlots.get(currentAutoActiveId)
+        currentAutoActiveId = null
+        prev?.stopAutoplay()
+      }
+      if (manualOverrideId) {
+        const prevM = registeredSlots.get(manualOverrideId)
+        manualOverrideId = null
+        manualOverrideElement = null
+        prevM?.stopAutoplay()
+      }
+    }
   })
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") requestViewportAutoplayEvaluation()

@@ -76,13 +76,18 @@ export function notifyExclusiveVideoPlay(activePlayerId: string) {
       detail: { playerId: activePlayerId },
     })
   )
-  // Also pause any HTML5 <video> elements AND YouTube/Vimeo <iframe> players on the page (except active player / WebRTC streams)
+  // Also pause & mute any other HTML5 <video>/<audio> elements AND YouTube/Vimeo <iframe> players on the page
   try {
     const videos = document.querySelectorAll("video")
     videos.forEach((v) => {
-      if (!v.srcObject && v.dataset.connectlnPlayerId !== activePlayerId && !v.paused) {
-        v.pause()
+      if (!v.srcObject && v.dataset.connectlnPlayerId !== activePlayerId) {
+        if (!v.paused) v.pause()
+        v.muted = true
       }
+    })
+    const audios = document.querySelectorAll("audio")
+    audios.forEach((a) => {
+      if (!a.paused) a.pause()
     })
     const iframes = document.querySelectorAll("iframe")
     iframes.forEach((frame) => {

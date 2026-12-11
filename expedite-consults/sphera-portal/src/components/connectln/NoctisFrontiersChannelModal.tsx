@@ -112,11 +112,24 @@ export function NoctisFrontiersChannelModal({
   }
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      if (typeof window !== "undefined") {
+        ;(window as any).__connectlnModalVideoActive = false
+      }
+      return
+    }
     setActiveTab(initialTab)
     setVisibleVideoCount(12)
-    // Pause any background Home or Media video immediately so the modal video never fights for CPU/GPU/audio
+    // Lock background viewport autoplay while modal is open and immediately silence any Home/Media video so two voices NEVER overlap
+    if (typeof window !== "undefined") {
+      ;(window as any).__connectlnModalVideoActive = true
+    }
     notifyExclusiveVideoPlay("noctis-frontiers-modal-player")
+    return () => {
+      if (typeof window !== "undefined") {
+        ;(window as any).__connectlnModalVideoActive = false
+      }
+    }
   }, [open, initialTab])
 
   useEffect(() => {
@@ -609,7 +622,8 @@ export function NoctisFrontiersChannelModal({
                     description={selectedVideo.narratorScript}
                     takeaways={selectedVideo.takeaways}
                     posterImageUrl={selectedVideo.posterUrl}
-                    autoPlay={true}
+                    autoPlay={!dynamicVideoBriefing}
+                    isExternallyPaused={Boolean(dynamicVideoBriefing)}
                     relatedVideos={NOCTIS_FRONTIERS_VIDEOS.filter((v) => v.slug !== selectedVideo.slug)
                       .slice(0, 24)
                       .map((v) => ({
