@@ -1034,7 +1034,7 @@ export function LinkedInLearningShelfHub({
         </div>
 
         {/* Multi-Source Provider Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 max-w-full min-w-0">
           <span className="text-[10.5px] font-bold uppercase tracking-wider text-zinc-400 mr-1 shrink-0">
             Sources:
           </span>
@@ -1070,11 +1070,11 @@ export function LinkedInLearningShelfHub({
         </div>
 
         {/* Inline Metrics, Upload CTA & 24h Sync Strip */}
-        <div className="flex items-center justify-between gap-3 flex-wrap pt-1 border-t border-zinc-100 dark:border-zinc-800 text-[11px] text-zinc-500 dark:text-zinc-400">
-          <span>
+        <div className="flex items-center justify-between gap-2.5 flex-wrap pt-1 border-t border-zinc-100 dark:border-zinc-800 text-[11px] text-zinc-500 dark:text-zinc-400 max-w-full min-w-0">
+          <span className="min-w-0">
             {SKILLED_TRADES_COLLECTION_META.subtitle}
           </span>
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto max-w-full min-w-0">
             <button
               type="button"
               onClick={() => {

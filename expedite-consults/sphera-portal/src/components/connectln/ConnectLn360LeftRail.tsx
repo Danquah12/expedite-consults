@@ -60,9 +60,9 @@ export function ConnectLn360LeftRail({
   return (
     <aside
       aria-label="ConnectLn 360 App Rail"
-      className="hidden lg:flex fixed left-0 top-[52px] bottom-0 z-[135] w-[68px] flex-col justify-between border-r border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2]/95 dark:bg-zinc-950/95 backdrop-blur-md py-2 select-none"
+      className="hidden lg:flex fixed left-0 top-[52px] bottom-0 z-[135] w-[68px] flex-col border-r border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2]/95 dark:bg-zinc-950/95 backdrop-blur-md py-1.5 select-none overflow-hidden"
     >
-      <nav className="flex flex-col items-center gap-0.5 overflow-y-auto no-scrollbar px-1">
+      <nav className="flex-1 min-h-0 flex flex-col items-center gap-0.5 overflow-y-auto no-scrollbar px-1 pb-2">
         {RAIL_ITEMS.map((item) => {
           const Icon = item.icon
           const isActive =
@@ -76,7 +76,7 @@ export function ConnectLn360LeftRail({
               type="button"
               onClick={() => onSelectTab(item.id)}
               title={item.label}
-              className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all cursor-pointer ${
+              className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all cursor-pointer shrink-0 ${
                 isActive
                   ? "bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(11,31,58,0.06)] border border-[#E7E2DA] dark:border-zinc-700 text-[#0B1F3A] dark:text-white"
                   : "text-zinc-600 dark:text-zinc-400 hover:bg-white/70 dark:hover:bg-zinc-900/70 hover:text-[#0B1F3A] dark:hover:text-white border border-transparent"
@@ -137,7 +137,7 @@ export function ConnectLn360LeftRail({
                 data-testid="left-rail-power-studio-btn"
                 onClick={() => onSelectTab("powerapps")}
                 title="ConnectLn Forge — Build Anything. Automate Everything. Powered by Noctis AI."
-                className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all cursor-pointer ${
+                className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all cursor-pointer shrink-0 ${
                   isPowerOrStudioActive
                     ? "bg-violet-100/90 dark:bg-violet-950/70 shadow-[0_2px_10px_rgba(109,40,217,0.12)] border border-violet-300 dark:border-violet-700 text-[#6D28D9] dark:text-violet-300"
                     : "bg-violet-50/70 dark:bg-violet-950/30 text-[#6D28D9] dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 border border-violet-200/60 dark:border-violet-800/50"
@@ -221,7 +221,7 @@ export function ConnectLn360LeftRail({
                 type="button"
                 onClick={() => onSelectTab(uItem.id)}
                 title={uItem.title}
-                className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all cursor-pointer ${
+                className={`group relative flex w-full flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all cursor-pointer shrink-0 ${
                   isUActive
                     ? "bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(11,31,58,0.06)] border border-[#E7E2DA] dark:border-zinc-700 text-[#0B1F3A] dark:text-white"
                     : "text-zinc-600 dark:text-zinc-400 hover:bg-white/70 dark:hover:bg-zinc-900/70 hover:text-[#0B1F3A] dark:hover:text-white border border-transparent"
@@ -250,40 +250,40 @@ export function ConnectLn360LeftRail({
         </div>
       </nav>
 
-      <div className="flex flex-col items-center gap-1 border-t border-[#E7E2DA] dark:border-zinc-800 pt-2 px-1 shrink-0">
+      <div className="flex flex-col items-center gap-0.5 border-t border-[#E7E2DA] dark:border-zinc-800 bg-[#FAF7F2]/95 dark:bg-zinc-950/95 pt-1.5 pb-1 px-1 shrink-0">
         {onOpenAIAssistant && (
           <button
             type="button"
             onClick={onOpenAIAssistant}
             title="Ask Noctis AI"
-            className="flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 text-[#0067B8] dark:text-sky-400 hover:bg-white dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+            className="flex w-full flex-col items-center justify-center rounded-xl py-1.5 px-1 text-[#0067B8] dark:text-sky-400 hover:bg-white dark:hover:bg-zinc-900 transition-colors cursor-pointer"
           >
-            <Sparkles strokeWidth={2} className="h-[18px] w-[18px]" />
-            <span className="mt-1 text-[10px] font-bold leading-tight">Noctis</span>
+            <Sparkles strokeWidth={2} className="h-[17px] w-[17px]" />
+            <span className="mt-0.5 text-[10px] font-bold leading-tight">Noctis</span>
           </button>
         )}
 
         <Link
           href="/connectin-portal#download-app"
           title="ConnectLn 360 Portal & Mobile App Downloads"
-          className="flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 text-zinc-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-900 hover:text-[#0B1F3A] dark:hover:text-white transition-colors"
+          className="flex w-full flex-col items-center justify-center rounded-xl py-1.5 px-1 text-zinc-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-900 hover:text-[#0B1F3A] dark:hover:text-white transition-colors"
         >
-          <Download strokeWidth={1.85} className="h-[18px] w-[18px]" />
-          <span className="mt-1 text-[10px] font-medium leading-tight">Get App</span>
+          <Download strokeWidth={1.85} className="h-[17px] w-[17px]" />
+          <span className="mt-0.5 text-[10px] font-medium leading-tight">Get App</span>
         </Link>
 
         <button
           type="button"
           onClick={() => onSelectTab(isAdminUser ? "adminiam" : "accountsecurity")}
           title={isAdminUser ? "Admin & Security" : "Account & Security"}
-          className={`flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-colors cursor-pointer ${
+          className={`flex w-full flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-colors cursor-pointer ${
             activeTab === "accountsecurity" || activeTab === "adminiam"
               ? "bg-white dark:bg-zinc-900 text-[#0067B8] dark:text-sky-400 font-bold border border-[#E7E2DA] dark:border-zinc-700"
               : "text-zinc-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-900 hover:text-[#0B1F3A] dark:hover:text-white"
           }`}
         >
-          <ShieldCheck strokeWidth={1.85} className="h-[18px] w-[18px]" />
-          <span className="mt-1 text-[10px] font-medium leading-tight">
+          <ShieldCheck strokeWidth={1.85} className="h-[17px] w-[17px]" />
+          <span className="mt-0.5 text-[10px] font-medium leading-tight">
             {isAdminUser ? "Admin" : "Security"}
           </span>
         </button>

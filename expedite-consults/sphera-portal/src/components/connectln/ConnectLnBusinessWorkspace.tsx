@@ -411,21 +411,23 @@ export function ConnectLnBusinessWorkspace({
                 {activeBiz.verificationStatus}
               </span>
             </div>
-            <div className="flex items-center gap-2.5 flex-wrap pt-0.5 min-w-0">
-              <Building2 className="h-5 w-5 text-sky-300 shrink-0" />
-              <select
-                value={activeBiz.id}
-                onChange={(e) => setActiveBusinessId(e.target.value)}
-                className="max-w-full truncate rounded-xl bg-white/15 hover:bg-white/20 border border-white/25 px-3 py-1.5 text-sm font-black text-white focus:outline-none cursor-pointer"
-                title="BIZ-03 Multi-Business Switcher"
-              >
-                {state.businesses.map((b) => (
-                  <option key={b.id} value={b.id} className="text-zinc-900 font-bold">
-                    🏢 {b.name} ({b.status})
-                  </option>
-                ))}
-              </select>
-              <span className="text-xs text-sky-200 truncate">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-0.5 min-w-0 w-full max-w-full">
+              <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:max-w-[440px]">
+                <Building2 className="h-5 w-5 text-sky-300 shrink-0" />
+                <select
+                  value={activeBiz.id}
+                  onChange={(e) => setActiveBusinessId(e.target.value)}
+                  className="flex-1 min-w-0 w-full truncate rounded-xl bg-white/15 hover:bg-white/20 border border-white/25 px-3 py-1.5 text-sm font-black text-white focus:outline-none cursor-pointer"
+                  title="BIZ-03 Multi-Business Switcher"
+                >
+                  {state.businesses.map((b) => (
+                    <option key={b.id} value={b.id} className="text-zinc-900 font-bold">
+                      🏢 {b.name} ({b.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span className="text-xs text-sky-200 truncate max-w-full">
                 📍 {activeBiz.location} · {activeBiz.verificationLicenseRef}
               </span>
             </div>

@@ -1203,8 +1203,8 @@ export function WhatsAppLeftIconRail({
     ];
 
     return (
-        <div className="w-full md:w-[68px] bg-[#F3EDE2] border-b md:border-b-0 md:border-r border-[#E0D6C5] flex md:flex-col items-center justify-between px-2 py-1.5 md:py-3 shrink-0 select-none">
-            <div className="flex md:flex-col items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar w-full md:w-auto">
+        <div className="w-full md:w-[68px] bg-[#F3EDE2] border-b md:border-b-0 md:border-r border-[#E0D6C5] flex md:flex-col items-center justify-between px-1.5 py-1.5 md:py-3 shrink-0 select-none">
+            <div className="grid grid-cols-3 sm:grid-cols-6 md:flex md:flex-col items-center gap-1 md:gap-2 w-full md:w-auto">
                 {/* ConnectLn Official Crest Seal at top of rail */}
                 <div
                     className="hidden md:flex flex-col items-center pb-2 mb-0.5 border-b border-[#E0D6C5] w-full"
@@ -1227,7 +1227,7 @@ export function WhatsAppLeftIconRail({
                             type="button"
                             onClick={() => onSelectMode(item.id)}
                             title={item.label}
-                            className={`relative flex md:flex-col items-center justify-center gap-1 md:gap-0.5 px-2.5 md:px-1 h-9 md:h-12 md:w-13 rounded-xl transition-all cursor-pointer shrink-0 border ${
+                            className={`relative flex md:flex-col items-center justify-center gap-1 md:gap-0.5 px-1.5 md:px-1 h-8 md:h-12 w-full md:w-13 rounded-xl transition-all cursor-pointer border min-w-0 ${
                                 isActive
                                     ? 'bg-[#7C4225] border-[#5E3119] text-[#FBF8F3] font-bold shadow-2xs'
                                     : 'bg-transparent border-transparent text-[#57534E] hover:bg-[#E8D8C8]/75 hover:border-[#D0C4AE] hover:text-[#1C1917]'
@@ -1235,7 +1235,7 @@ export function WhatsAppLeftIconRail({
                             style={isActive ? { color: '#FBF8F3' } : undefined}
                         >
                             {item.icon}
-                            <span className="text-[10px] md:text-[9px] font-bold tracking-tight leading-none">
+                            <span className="text-[10px] md:text-[9px] font-bold tracking-tight leading-none truncate">
                                 {item.shortLabel}
                             </span>
                             {typeof item.badge === 'number' && item.badge > 0 && (
@@ -5808,8 +5808,8 @@ export function WhatsAppModeWorkspace({
                 {/* Left Column: Calls List */}
                 <div className="w-full md:w-[360px] border-r border-[#E0D6C5] flex flex-col h-full bg-[#FBF8F3] shrink-0">
                     {/* Header */}
-                    <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between border-b border-[#E0D6C5]/60">
-                        <div className="flex items-center gap-2">
+                    <div className="px-3 sm:px-4 pt-3.5 pb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E0D6C5]/60">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <span
                                 className="w-6 h-6 rounded-lg bg-[#7C4225] flex items-center justify-center text-[11px] font-bold shadow-2xs"
                                 style={{ color: '#FBF8F3' }}

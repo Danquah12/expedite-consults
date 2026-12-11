@@ -5106,7 +5106,7 @@ export function MessagingView({
     };
 
     return (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden flex flex-col max-w-[1250px] mx-auto my-2 animate-in fade-in duration-300">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden flex flex-col max-w-[1250px] mx-auto my-2 mb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:mb-2 animate-in fade-in duration-300">
             {/* Top Toast Notification */}
             {toastBanner && (
                 <div className="bg-emerald-700 text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
@@ -5437,7 +5437,7 @@ export function MessagingView({
             </div>
 
             {/* Main ConnectLn + WhatsApp Multi-Mode Workspace: (0) WhatsApp Left Icon Rail, then either WhatsAppModeWorkspace OR (1) ConnectLn Mailbox Menu Rail, (2) Thread List, (3) Active Conversation */}
-            <div className="flex flex-col md:flex-row min-h-[680px] md:h-[calc(100vh-210px)]">
+            <div className="flex flex-col md:flex-row min-h-[540px] md:h-[calc(100vh-210px)]">
                 <WhatsAppLeftIconRail
                     activeMode={workspaceMode}
                     onSelectMode={(m) => {
@@ -5544,7 +5544,7 @@ export function MessagingView({
                     </div>
 
                     {/* Primary 6 ConnectLn Mailbox Menu Items (Secondary folders & Labels inside More & Labels) */}
-                    <div className="flex md:flex-col items-center md:items-stretch gap-1 md:gap-0.5 overflow-x-auto md:overflow-x-visible no-scrollbar pb-1 md:pb-0">
+                    <div className="flex flex-wrap md:flex-nowrap md:flex-col items-center md:items-stretch gap-1 md:gap-0.5 pb-1 md:pb-0">
                         {(
                             [
                                 {
@@ -7602,7 +7602,7 @@ export function MessagingView({
                                 sendComposerTypingPing(false);
                                 void handleSendMessage(e);
                             }}
-                            className="px-3.5 py-3 bg-white border-t border-slate-200"
+                            className="px-3 sm:px-3.5 py-3 pb-4 md:pb-3 bg-white border-t border-slate-200"
                         >
                             <div className="rounded-2xl border border-slate-200 bg-slate-50/80 focus-within:bg-white focus-within:border-[#0A66C2] focus-within:ring-2 focus-within:ring-[#0A66C2]/15 transition-all">
                                 <textarea
@@ -7631,7 +7631,7 @@ export function MessagingView({
                                         }
                                     }}
                                     placeholder={`Message ${activeThread.title} (type @ to mention)...`}
-                                    className="w-full min-h-[60px] max-h-[180px] resize-none bg-transparent px-4 pt-3 pb-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none leading-relaxed overflow-y-auto"
+                                    className="w-full min-h-[60px] max-h-[180px] resize-none bg-transparent px-3.5 sm:px-4 pt-3 pb-2 text-base md:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none leading-relaxed overflow-y-auto"
                                 />
 
                                 <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1.5 border-t border-slate-200/70">

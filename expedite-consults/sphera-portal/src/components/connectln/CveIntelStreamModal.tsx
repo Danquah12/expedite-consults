@@ -781,23 +781,23 @@ export function CveIntelStreamBanner({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[10px] font-mono text-white/75 hidden sm:inline">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
+            <span className="text-[10px] font-mono text-white/75 hidden sm:inline whitespace-nowrap">
               Synced {lastSyncedAt}
             </span>
             <button
               type="button"
               onClick={() => announceNewZeroDay()}
-              className="inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-500 border border-red-300/60 px-2.5 py-1 text-[10px] font-black text-white cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-500 border border-red-300/60 px-2 py-1 text-[10px] font-black text-white cursor-pointer shadow-xs whitespace-nowrap"
             >
-              <Zap className="h-3 w-3" />
+              <Zap className="h-3 w-3 shrink-0" />
               <span>Announce 0-Day</span>
             </button>
             {hasActiveZeroDay && announcedZeroDay && (
               <button
                 type="button"
                 onClick={clearZeroDayAlertBanner}
-                className="rounded-lg bg-black/35 hover:bg-black/55 border border-white/20 px-2 py-1 text-[10px] font-bold text-white/90 cursor-pointer"
+                className="rounded-lg bg-black/35 hover:bg-black/55 border border-white/20 px-2 py-1 text-[10px] font-bold text-white/90 cursor-pointer whitespace-nowrap"
                 title="Clear active red alert state"
               >
                 Clear

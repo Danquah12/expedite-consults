@@ -998,18 +998,18 @@ export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewPro
           </div>
 
           {/* Search & Live Sync Header */}
-          <div className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[240px] flex items-center rounded-lg bg-zinc-50 px-3 py-2 border border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800/80">
+          <div className="rounded-xl border border-zinc-200 bg-white p-3 sm:p-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 max-w-full min-w-0">
+            <div className="relative flex-1 min-w-0 w-full sm:min-w-[220px] flex items-center rounded-lg bg-zinc-50 px-3 py-2 border border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800/80">
               <Search className="h-4 w-4 text-zinc-400 mr-2 shrink-0" />
               <input
                 type="text"
                 placeholder="Search live CISA advisories, AI models, cloud benchmarks, FedRAMP, trades, and venture..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-transparent text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none dark:text-zinc-100"
+                className="w-full min-w-0 bg-transparent text-base sm:text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none dark:text-zinc-100"
               />
             </div>
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto max-w-full min-w-0">
               <span className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 rounded-full font-bold shrink-0">
                 ● {filteredArticles.length} live intelligence reports
               </span>

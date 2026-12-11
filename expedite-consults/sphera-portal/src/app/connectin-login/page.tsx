@@ -1308,11 +1308,11 @@ export default function ConnectInLoginPage() {
                           🔒 2FA Verified
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                         <select
                           value={signInCountryCode}
                           onChange={(e) => setSignInCountryCode(e.target.value)}
-                          className="max-w-[140px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 py-2.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2]"
+                          className="w-full sm:w-[155px] sm:shrink-0 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 py-2.5 text-base sm:text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] truncate"
                         >
                           {GLOBAL_COUNTRY_DIAL_CODES.map((c) => (
                             <option key={`si-${c.iso}-${c.code}`} value={c.code}>
@@ -1327,8 +1327,8 @@ export default function ConnectInLoginPage() {
                             setSignInPhone(e.target.value)
                             if (lockedAccountInfo) setLockedAccountInfo(null)
                           }}
-                          placeholder="Mobile number (defaulted for calling)"
-                          className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3.5 py-2.5 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] touch-manipulation"
+                          placeholder="Mobile number (for calling & 2FA)"
+                          className="w-full min-w-0 sm:flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3.5 py-2.5 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] touch-manipulation"
                         />
                       </div>
                       <p className="text-[10.5px] text-zinc-500 dark:text-zinc-400">
@@ -1341,7 +1341,7 @@ export default function ConnectInLoginPage() {
                       <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                         {t("deliver_2fa_via", "Deliver 2FA Security Code Via")}
                       </label>
-                      <div className="grid grid-cols-4 gap-1 p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl text-[11px] font-semibold">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl text-[11px] font-semibold">
                         <button
                           type="button"
                           onClick={() => {
@@ -1717,11 +1717,11 @@ export default function ConnectInLoginPage() {
                           🔒 MANDATORY · 2FA VERIFIED
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                         <select
                           value={joinCountryCode}
                           onChange={(e) => setJoinCountryCode(e.target.value)}
-                          className="max-w-[140px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 py-2.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2]"
+                          className="w-full sm:w-[155px] sm:shrink-0 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 py-2.5 text-base sm:text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] truncate"
                         >
                           {GLOBAL_COUNTRY_DIAL_CODES.map((c) => (
                             <option key={`jn-${c.iso}-${c.code}`} value={c.code}>
@@ -1735,7 +1735,7 @@ export default function ConnectInLoginPage() {
                           value={joinPhone}
                           onChange={(e) => setJoinPhone(e.target.value)}
                           placeholder="Mobile number (required)"
-                          className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2.5 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] touch-manipulation"
+                          className="w-full min-w-0 sm:flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2.5 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#0A66C2] touch-manipulation"
                         />
                       </div>
                       <p className="text-[10.5px] text-zinc-500 dark:text-zinc-400">
@@ -1748,7 +1748,7 @@ export default function ConnectInLoginPage() {
                       <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                         {t("deliver_2fa_via", "Deliver 2FA Security Code Via")}
                       </label>
-                      <div className="grid grid-cols-4 gap-1 p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl text-[11px] font-semibold">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl text-[11px] font-semibold">
                         <button
                           type="button"
                           onClick={() => setJoinChannel('all')}
