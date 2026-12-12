@@ -1,7 +1,9 @@
 "use client"
 
 import React, { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import {
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Film,
@@ -44,6 +46,46 @@ export function ConnectLnStagedVideoModal({
     `cln-staged-modal-${Math.random().toString(36).slice(2, 10)}`
   )
   const stageScrollRef = useRef<HTMLDivElement>(null)
+  const [portalReady, setPortalReady] = useState(false)
+
+  useEffect(() => {
+    setPortalReady(true)
+  }, [])
+
+  // Lock background feed audio/scroll while ConnectLn Video Stage is open so background videos
+  // NEVER hijack focus, freeze the staged player on "Resume Video", or scroll the header out of view.
+  useEffect(() => {
+    if (!stagedVideo || typeof window === "undefined") return
+    const w = window as any
+    const prevModalActive = Boolean(w.__connectlnModalVideoActive)
+    w.__connectlnModalVideoActive = true
+
+    const prevBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+
+    const silenceBackgroundMedia = () => {
+      document.querySelectorAll("video, audio").forEach((el) => {
+        if (el.closest('[data-testid="connectln-staged-video-modal"]')) return
+        const mediaEl = el as HTMLMediaElement
+        try {
+          if (!mediaEl.paused) mediaEl.pause()
+          mediaEl.muted = true
+        } catch {}
+      })
+      notifyExclusiveVideoPlay(stagedPlayerIdRef.current)
+    }
+
+    silenceBackgroundMedia()
+    const t1 = window.setTimeout(silenceBackgroundMedia, 150)
+    const t2 = window.setTimeout(silenceBackgroundMedia, 500)
+
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+      document.body.style.overflow = prevBodyOverflow
+      w.__connectlnModalVideoActive = prevModalActive
+    }
+  }, [stagedVideo, stageNonce])
 
   useEffect(() => {
     const handleStageEvent = (e: Event) => {
@@ -149,24 +191,34 @@ export function ConnectLnStagedVideoModal({
     }, 30)
   }
 
-  if (!stagedVideo) return null
+  if (!stagedVideo || !portalReady) return null
 
   const nextQueuedVideo = filteredCatalog[0] || catalogVideos[0] || null
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="ConnectLn Staged Video Player"
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 backdrop-blur-sm p-2 sm:p-4 lg:p-6"
+      data-testid="connectln-staged-video-modal"
+      className="fixed inset-0 z-[9999] flex items-start justify-center bg-black/85 backdrop-blur-sm p-2 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) setStagedVideo(null)
       }}
     >
-      <div className="flex w-full max-w-6xl max-h-[94dvh] flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl">
-        {/* Top In-Platform Theater Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#12100E] px-3 sm:px-5 py-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex w-full max-w-6xl h-[calc(100dvh-16px)] sm:h-[calc(100dvh-32px)] max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl">
+        {/* Top In-Platform Theater Bar — Always pinned visibly at top of viewport */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#12100E] px-3 sm:px-5 py-2.5 sm:py-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setStagedVideo(null)}
+              data-testid="staged-modal-back-btn"
+              className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-2.5 py-1 text-xs font-bold text-zinc-100 transition-colors shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Back</span>
+            </button>
             <img
               src="/brand/connectln-icon-256.png"
               alt="ConnectLn"
@@ -175,7 +227,7 @@ export function ConnectLnStagedVideoModal({
             <span className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
               ConnectLn Video Stage
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/70 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 shrink-0">
+            <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/70 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 shrink-0">
               <ShieldCheck className="h-3 w-3" />
               <span>Staying inside ConnectLn</span>
             </span>
@@ -205,8 +257,9 @@ export function ConnectLnStagedVideoModal({
             <button
               type="button"
               onClick={() => setStagedVideo(null)}
+              data-testid="staged-modal-close-btn"
               aria-label="Close ConnectLn Video Stage"
-              className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-rose-500/50 bg-rose-600/90 hover:bg-rose-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition-colors cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
               <span>Close</span>
@@ -217,7 +270,7 @@ export function ConnectLnStagedVideoModal({
         {/* Main Theater Split Grid */}
         <div
           ref={stageScrollRef}
-          className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start"
+          className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start"
         >
           {/* Left Column: Primary Active ConnectLn Player + Brief Metadata */}
           <div className="space-y-3 min-w-0">
@@ -298,7 +351,7 @@ export function ConnectLnStagedVideoModal({
           </div>
 
           {/* Right Column: More Videos on ConnectLn Staging Queue */}
-          <aside className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/80 overflow-hidden lg:max-h-[76dvh]">
+          <aside className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/80 overflow-hidden lg:sticky lg:top-0 lg:max-h-[calc(100dvh-110px)]">
             <div className="p-3 border-b border-zinc-800 space-y-2.5 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-white">
@@ -400,6 +453,7 @@ export function ConnectLnStagedVideoModal({
           </aside>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

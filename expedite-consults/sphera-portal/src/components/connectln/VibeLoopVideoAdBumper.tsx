@@ -187,7 +187,12 @@ export function VibeLoopVideoAdBumper({
     }
 
     const unmuteOnGesture = (evt: Event) => {
-      if (typeof window !== "undefined" && (window as unknown as { __connectlnModalVideoActive?: boolean }).__connectlnModalVideoActive) {
+      if (
+        typeof window !== "undefined" &&
+        (window as unknown as { __connectlnModalVideoActive?: boolean }).__connectlnModalVideoActive &&
+        playerId !== "noctis-frontiers-modal-player" &&
+        !playerId.startsWith("cln-staged-modal-")
+      ) {
         return
       }
       if (

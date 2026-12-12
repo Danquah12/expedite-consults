@@ -154,11 +154,13 @@ if (typeof window !== "undefined" && !(window as any).__connectlnGlobalVideoGuar
         target.dataset.connectlnPriming !== "true"
       ) {
         const w = window as any
-        // Hard single-voice lock: while Noctis Frontiers modal is open, NEVER let a background video or bumper play!
+        // Hard single-voice lock: while a Video Stage or Noctis Frontiers modal is open, NEVER let a background video or bumper play!
         if (
           w.__connectlnModalVideoActive &&
           target.dataset.connectlnPlayerId !== "noctis-frontiers-modal-player" &&
-          !target.closest('[data-testid="noctis-frontiers-modal"]')
+          !String(target.dataset.connectlnPlayerId || "").startsWith("cln-staged-modal-") &&
+          !target.closest('[data-testid="noctis-frontiers-modal"]') &&
+          !target.closest('[data-testid="connectln-staged-video-modal"]')
         ) {
           try {
             target.pause()
@@ -1137,7 +1139,12 @@ export function ConnectLnStudioPlayer({
       if (typeof window !== "undefined") {
         ;(window as any).__connectlnAudioUnlocked = true
         const w = window as any
-        if (w.__connectlnModalVideoActive && effectivePlayerId !== "noctis-frontiers-modal-player") {
+        if (
+          w.__connectlnModalVideoActive &&
+          effectivePlayerId !== "noctis-frontiers-modal-player" &&
+          !isStagedPlayer &&
+          !effectivePlayerId.startsWith("cln-staged-modal-")
+        ) {
           return
         }
         if (w.__connectlnActiveVideoPlayerId && w.__connectlnActiveVideoPlayerId !== effectivePlayerId) {
@@ -1212,6 +1219,15 @@ export function ConnectLnStudioPlayer({
       const customEvent = e as CustomEvent<{ playerId?: string }>
       const activeId = customEvent.detail?.playerId
       if (activeId && activeId !== effectivePlayerId) {
+        // Never allow a background feed player to stop an active ConnectLn Video Stage modal player!
+        if (
+          isStagedPlayer &&
+          activeId !== "__connectln_call_silence__" &&
+          activeId !== "noctis-frontiers-modal-player" &&
+          !activeId.startsWith("cln-staged-modal-")
+        ) {
+          return
+        }
         if (activeId === "__connectln_call_silence__" && isPlayingStateRef.current) {
           wasPlayingBeforeCallRef.current = true
         }
@@ -2432,7 +2448,9 @@ export function ConnectLnStudioPlayer({
                       setTimeout(() => {
                         if (
                           !effectiveStoppedRef.current &&
-                          !(window as any).__connectlnModalVideoActive &&
+                          (!(window as any).__connectlnModalVideoActive ||
+                            isStagedPlayer ||
+                            effectivePlayerId === "noctis-frontiers-modal-player") &&
                           adPhaseRef.current === "none" &&
                           ytActualStateRef.current !== 1
                         ) {
@@ -2459,7 +2477,9 @@ export function ConnectLnStudioPlayer({
                     setTimeout(() => {
                       if (
                         !effectiveStoppedRef.current &&
-                        !(window as any).__connectlnModalVideoActive &&
+                        (!(window as any).__connectlnModalVideoActive ||
+                          isStagedPlayer ||
+                          effectivePlayerId === "noctis-frontiers-modal-player") &&
                         !shouldMuteForTranslation() &&
                         !initialMuted
                       ) {
@@ -2479,7 +2499,9 @@ export function ConnectLnStudioPlayer({
                       setTimeout(() => {
                         if (
                           !effectiveStoppedRef.current &&
-                          !(window as any).__connectlnModalVideoActive &&
+                          (!(window as any).__connectlnModalVideoActive ||
+                            isStagedPlayer ||
+                            effectivePlayerId === "noctis-frontiers-modal-player") &&
                           effectiveAutoPlay &&
                           ytActualStateRef.current !== 1
                         ) {
@@ -3014,7 +3036,7 @@ export function ConnectLnStudioPlayer({
             className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-[#0A66C2]/20 hover:bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-bold text-sky-100 hover:text-white transition-colors shrink-0 cursor-pointer"
           >
             <PlayCircle className="h-3 w-3" />
-            <span>More Videos</span>
+            <span>{isStagedPlayer ? "Next Video" : "More Videos"}</span>
           </button>
         </div>
       </div>

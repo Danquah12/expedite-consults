@@ -4,6 +4,7 @@ import {
   type LearnVideoSourceProvider,
 } from "./skilled-trades-learn-by-doing-data"
 import { CONNECTLN_GEMINI_ORIGINALS } from "./connectln-gemini-originals"
+import { REAL_HUMAN_PROFESSION_VIDEOS } from "./connectln-real-human-originals"
 import { getOrCreateConnectLnSession, shuffleArrayForSession } from "./connectln-session"
 
 export const CONNECTLN_STAGE_VIDEO_EVENT = "connectln:stage-video-player"
@@ -188,9 +189,32 @@ export function getConnectLnMoreVideosCatalog(
     pushCandidate(item)
   }
 
-  // 1b. Native ConnectLn Studio Masterclasses (including Wave 1 across all 22 enclaves)
+  // 1a. Real-human practitioner direct-MP4 videos across all 22 enclaves (instant native playback, 0% AI)
   const activeSid =
     typeof window !== "undefined" ? getOrCreateConnectLnSession().sessionId : "cln_ssr"
+  const shuffledRealHuman = shuffleArrayForSession(
+    REAL_HUMAN_PROFESSION_VIDEOS.filter((v) => Boolean(v.directVideoUrl)),
+    activeSid,
+    `more_real_human_${currentTitle || currentYoutubeId || "all"}`
+  )
+  for (const rh of shuffledRealHuman) {
+    pushCandidate({
+      directVideoUrl: rh.directVideoUrl,
+      sourceProvider: "connectln_native",
+      title: rh.title,
+      speaker: rh.creatorName,
+      speakerRole: rh.creatorHeadline,
+      serialPlate: rh.serialPlate,
+      durationLabel: rh.duration,
+      description: rh.description,
+      takeaways: rh.takeaways,
+      thumbnailUrl: rh.thumbnailUrl,
+      categoryLabel: rh.categoryLabel || "Real Practitioner",
+      enclaveId: rh.enclaveId,
+    })
+  }
+
+  // 1b. Native ConnectLn Studio Masterclasses (always play direct MP4, never synthetic youtubeId)
   const shuffledOriginals = shuffleArrayForSession(
     CONNECTLN_GEMINI_ORIGINALS,
     activeSid,
@@ -198,7 +222,6 @@ export function getConnectLnMoreVideosCatalog(
   )
   for (const orig of shuffledOriginals) {
     pushCandidate({
-      youtubeId: orig.youtubeId,
       directVideoUrl: orig.mp4Url,
       sourceProvider: "connectln_native",
       title: orig.title,

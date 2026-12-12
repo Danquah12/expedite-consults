@@ -485,7 +485,11 @@ export function safeUnmuteVideo(
       __connectlnModalVideoActive?: boolean
       __connectlnActiveVideoPlayerId?: string
     }
-    if (w.__connectlnModalVideoActive && expectedActiveId !== "noctis-frontiers-modal-player") {
+    if (
+      w.__connectlnModalVideoActive &&
+      expectedActiveId !== "noctis-frontiers-modal-player" &&
+      !expectedActiveId.startsWith("cln-staged-modal-")
+    ) {
       return true
     }
     if (
@@ -579,7 +583,8 @@ export function safeAutoPlayVideo(
   if (
     typeof window !== "undefined" &&
     (window as unknown as { __connectlnModalVideoActive?: boolean }).__connectlnModalVideoActive &&
-    video.dataset?.connectlnPlayerId !== "noctis-frontiers-modal-player"
+    video.dataset?.connectlnPlayerId !== "noctis-frontiers-modal-player" &&
+    !String(video.dataset?.connectlnPlayerId || "").startsWith("cln-staged-modal-")
   ) {
     try {
       video.pause()
