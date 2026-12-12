@@ -223,6 +223,7 @@ export function VibeLoopTubeHub({
   const playerTopRef = useRef<HTMLDivElement | null>(null);
   const tubeMainVideoRef = useRef<HTMLVideoElement | null>(null);
   const tubeYtIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const tubeCatScrollRef = useRef<HTMLDivElement | null>(null);
   const tubeAdVideoRef = useRef<HTMLVideoElement | null>(null);
   const tubeAdNextVideoRef = useRef<HTMLVideoElement | null>(null);
   const tubeAdTagAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -1777,11 +1778,11 @@ export function VibeLoopTubeHub({
         width: '100%',
         maxWidth: 1680,
         margin: '0 auto',
-        padding: '14px 18px 72px',
-        scrollMarginTop: 76,
+        padding: '8px 16px 64px',
+        scrollMarginTop: 70,
         display: 'flex',
         flexDirection: 'column',
-        gap: 16,
+        gap: 10,
         color: '#F8FAFC',
       }}
     >
@@ -1792,9 +1793,9 @@ export function VibeLoopTubeHub({
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: 10,
-          padding: '9px 14px',
-          borderRadius: 14,
+          gap: 8,
+          padding: '7px 12px',
+          borderRadius: 12,
           background: '#111626',
           border: '1px solid #222B45',
         }}
@@ -2108,37 +2109,89 @@ export function VibeLoopTubeHub({
         </div>
       )}
 
-      {/* Category Chips Row */}
+      {/* Category Chips Row (Clean Scroll Arrows · Zero Bulky Scrollbar) */}
       {hubMode !== 'podcasts' && (
-        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
-          {TUBE_CATEGORIES.map((cat) => {
-            const active = (hubMode === 'music' ? 'music' : category) === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  setHubMode('watch');
-                  setCategory(cat.id);
-                  setVisibleLimit(48);
-                }}
-                style={{
-                  flexShrink: 0,
-                  padding: '7px 13px',
-                  borderRadius: 10,
-                  border: active ? '1px solid #F8FAFC' : '1px solid #26314E',
-                  background: active ? '#F8FAFC' : '#161D30',
-                  color: active ? '#0B0F1A' : '#E2E8F0',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                {cat.label}
-                {cat.id === 'watch_later' && watchLaterIds.length > 0 ? ` (${watchLaterIds.length})` : ''}
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            type="button"
+            aria-label="Scroll categories left"
+            onClick={() => tubeCatScrollRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 13,
+              border: '1px solid #26314E',
+              background: '#161D30',
+              color: '#CBD5E1',
+              fontSize: 15,
+              fontWeight: 900,
+              cursor: 'pointer',
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 0,
+            }}
+          >
+            ‹
+          </button>
+          <div
+            ref={tubeCatScrollRef}
+            className="vl-no-scrollbar"
+            style={{ display: 'flex', gap: 7, overflowX: 'auto', flex: 1, minWidth: 0 }}
+          >
+            {TUBE_CATEGORIES.map((cat) => {
+              const active = (hubMode === 'music' ? 'music' : category) === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setHubMode('watch');
+                    setCategory(cat.id);
+                    setVisibleLimit(48);
+                  }}
+                  style={{
+                    flexShrink: 0,
+                    padding: '5px 11px',
+                    borderRadius: 9,
+                    border: active ? '1px solid #F8FAFC' : '1px solid #26314E',
+                    background: active ? '#F8FAFC' : '#161D30',
+                    color: active ? '#0B0F1A' : '#E2E8F0',
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {cat.label}
+                  {cat.id === 'watch_later' && watchLaterIds.length > 0 ? ` (${watchLaterIds.length})` : ''}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            aria-label="Scroll categories right"
+            onClick={() => tubeCatScrollRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 13,
+              border: '1px solid #26314E',
+              background: '#161D30',
+              color: '#CBD5E1',
+              fontSize: 15,
+              fontWeight: 900,
+              cursor: 'pointer',
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 0,
+            }}
+          >
+            ›
+          </button>
         </div>
       )}
 
@@ -2307,16 +2360,16 @@ export function VibeLoopTubeHub({
               style={{
                 display: 'grid',
                 gridTemplateColumns: showTubeSideAdRail
-                  ? 'minmax(0, 1fr) 340px'
+                  ? 'minmax(0, 1fr) 324px'
                   : theaterWide
                     ? 'minmax(0, 1fr)'
                     : 'repeat(auto-fit, minmax(310px, 1fr))',
-                gap: 16,
+                gap: 14,
                 alignItems: 'start',
               }}
             >
               {/* Left: Widescreen 16:9 Multi-Source Theater Player */}
-              <div style={{ gridColumn: showTubeSideAdRail ? '1' : theaterWide ? '1 / -1' : 'span 2', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ gridColumn: showTubeSideAdRail ? '1' : theaterWide ? '1 / -1' : 'span 2', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div
                   style={{
                     borderRadius: 16,
@@ -2449,7 +2502,9 @@ export function VibeLoopTubeHub({
                       position: 'relative',
                       width: '100%',
                       aspectRatio: '16 / 9',
-                      maxHeight: theaterWide ? 620 : 500,
+                      maxHeight: theaterWide
+                        ? 'clamp(340px, calc(100vh - 240px), 580px)'
+                        : 'clamp(260px, calc(100vh - 292px), 460px)',
                       background: '#000',
                     }}
                   >
@@ -3170,8 +3225,8 @@ export function VibeLoopTubeHub({
 
                 {/* Video Title & Theater Toggle */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.25 }}>
                       {(/^(vid-omni-|vid-kling-)/.test(String(activeVideo?.id || ''))
                         ? activeLinkedProd?.title || activeVideo.caption?.split(' #')[0]
                         : activeVideo.caption?.split(' #')[0] || activeLinkedProd?.title) ||
@@ -3248,28 +3303,28 @@ export function VibeLoopTubeHub({
                     gap: 12,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                     <div
                       style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 20,
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
                         background: 'linear-gradient(135deg, #6366F1, #10B981)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 900,
-                        fontSize: 16,
+                        fontSize: 14,
                         color: '#FFFFFF',
                       }}
                     >
                       {activeCreator.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FFFFFF' }}>
+                      <div style={{ fontSize: 13, fontWeight: 900, color: '#FFFFFF' }}>
                         @{activeCreator} <span style={{ color: '#38BDF8', fontSize: 11 }}>✓</span>
                       </div>
-                      <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                      <div style={{ fontSize: 10.5, color: '#94A3B8' }}>
                         {formatCompactCount(Number(activeVideo.viewsCount || 12400))} views ·{' '}
                         {formatDurationBadge(activeVideo.duration)}
                       </div>
@@ -3278,13 +3333,13 @@ export function VibeLoopTubeHub({
                       type="button"
                       onClick={() => toggleSubscribe(activeCreator)}
                       style={{
-                        marginLeft: 6,
-                        padding: '8px 16px',
+                        marginLeft: 4,
+                        padding: '6px 14px',
                         borderRadius: 999,
                         border: isSubscribed ? '1px solid #334155' : 'none',
                         background: isSubscribed ? '#1E293B' : '#FFFFFF',
                         color: isSubscribed ? '#E2E8F0' : '#0B0F1A',
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: 900,
                         cursor: 'pointer',
                       }}
@@ -3294,17 +3349,17 @@ export function VibeLoopTubeHub({
                   </div>
 
                   {/* Like, Watch Later, Share, Buy Featured Product */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       onClick={() => toggleLike(activeVideo.id)}
                       style={{
-                        padding: '8px 14px',
+                        padding: '6px 12px',
                         borderRadius: 999,
                         border: isLiked ? '1px solid #38BDF8' : '1px solid #2A3554',
                         background: isLiked ? 'rgba(56, 189, 248, 0.18)' : '#171E31',
                         color: isLiked ? '#7DD3FC' : '#F8FAFC',
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                       }}
@@ -3315,12 +3370,12 @@ export function VibeLoopTubeHub({
                       type="button"
                       onClick={() => toggleWatchLater(activeVideo.id)}
                       style={{
-                        padding: '8px 14px',
+                        padding: '6px 12px',
                         borderRadius: 999,
                         border: isSaved ? '1px solid #F59E0B' : '1px solid #2A3554',
                         background: isSaved ? 'rgba(245, 158, 11, 0.18)' : '#171E31',
                         color: isSaved ? '#FCD34D' : '#F8FAFC',
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                       }}
@@ -3335,12 +3390,12 @@ export function VibeLoopTubeHub({
                         onNotify('🔗 Copied shareable VL Tube video link!');
                       }}
                       style={{
-                        padding: '8px 14px',
+                        padding: '6px 12px',
                         borderRadius: 999,
                         border: '1px solid #2A3554',
                         background: '#171E31',
                         color: '#F8FAFC',
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                       }}
@@ -3427,9 +3482,8 @@ export function VibeLoopTubeHub({
                   <VibeLoopSideAdRail
                     ads={sideAds}
                     isPlaying={true}
-                    width={340}
-                    minHeight={780}
-                    stickyTop={76}
+                    width={324}
+                    stickyTop={68}
                     dataAttrName="data-vl-tube-yt-side-ad-rail"
                     onNextBatch={() => setTubeCornerStep((s) => s + 3)}
                     onSelectAd={(adItem) => {

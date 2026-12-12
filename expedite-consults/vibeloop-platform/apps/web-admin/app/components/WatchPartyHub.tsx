@@ -1337,7 +1337,7 @@ export function WatchPartyHub({
               position: 'relative',
               width: '100%',
               aspectRatio: '16 / 9',
-              maxHeight: 580,
+              maxHeight: 'clamp(270px, calc(100vh - 285px), 500px)',
               borderRadius: 16,
               overflow: 'hidden',
               background: '#000',

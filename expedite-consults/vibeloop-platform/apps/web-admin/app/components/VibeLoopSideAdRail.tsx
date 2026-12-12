@@ -199,14 +199,14 @@ export function VibeLoopSideAdRail({
         maxHeight,
         position: 'sticky',
         top: stickyTop,
-        padding: 12,
-        borderRadius: 18,
+        padding: '9px 10px',
+        borderRadius: 16,
         background: '#121726',
         border: '1px solid #26314E',
         boxShadow: '0 16px 40px rgba(0, 0, 0, 0.5)',
         display: 'flex',
         flexDirection: 'column',
-        gap: 10,
+        gap: 7,
         boxSizing: 'border-box',
       }}
     >
@@ -265,14 +265,14 @@ export function VibeLoopSideAdRail({
         </button>
       </div>
 
-      {/* Sleek Dark-Glass 3-Product Stack — ALL 3 Cards Play Live Video Continuously */}
+      {/* Sleek Dark-Glass 3-Product Stack — ALL 3 Cards Fit Above the Fold & Play Live Video Continuously */}
       <div
         className="vl-side-ad-rail-cards"
         style={{
           flex: 1,
           display: 'flex',
           flexDirection: 'column',
-          gap: 10,
+          gap: 7,
           minHeight: 0,
         }}
       >
@@ -293,7 +293,7 @@ export function VibeLoopSideAdRail({
               title={`Shop on VibeLoop & Sphera Bazaar: ${lp.title} (${priceLabel})`}
               style={{
                 flex: minHeight ? '1 1 0' : undefined,
-                borderRadius: 14,
+                borderRadius: 12,
                 overflow: 'hidden',
                 background: '#0B0F1B',
                 border: isHovered ? '1.5px solid rgba(52, 211, 153, 0.85)' : '1px solid rgba(52, 211, 153, 0.32)',
@@ -303,15 +303,15 @@ export function VibeLoopSideAdRail({
                 transition: 'border-color 150ms ease, transform 150ms ease',
               }}
             >
-              {/* Crisp Full-Bleed 16:9 HD Live-Motion Product Video + High-Res Studio Product Cutout */}
+              {/* Crisp Full-Bleed HD Live-Motion Product Video + High-Res Studio Product Cutout */}
               <div
                 className="vl-side-ad-media"
                 style={{
                   position: 'relative',
                   width: '100%',
                   flex: minHeight ? '1 1 0' : undefined,
-                  aspectRatio: minHeight ? undefined : '16 / 9',
-                  minHeight: minHeight ? 168 : undefined,
+                  height: minHeight ? undefined : 'clamp(84px, calc((100vh - 352px) / 3), 132px)',
+                  minHeight: minHeight ? 112 : undefined,
                   background: '#080C18',
                   overflow: 'hidden',
                 }}
@@ -328,39 +328,39 @@ export function VibeLoopSideAdRail({
                     alt={lp.title}
                     style={{
                       position: 'absolute',
-                      right: 8,
-                      bottom: 8,
-                      width: 56,
-                      height: 56,
-                      borderRadius: 11,
+                      right: 6,
+                      bottom: 6,
+                      width: 44,
+                      height: 44,
+                      borderRadius: 9,
                       objectFit: 'contain',
                       background: '#FFFFFF',
-                      padding: 4,
-                      border: '2px solid rgba(52, 211, 153, 0.92)',
-                      boxShadow: '0 8px 20px rgba(0, 0, 0, 0.78)',
+                      padding: 3,
+                      border: '1.5px solid rgba(52, 211, 153, 0.92)',
+                      boxShadow: '0 6px 16px rgba(0, 0, 0, 0.78)',
                     }}
                   />
                 )}
               </div>
 
-              {/* Clean High-Contrast Single-Price Footer */}
+              {/* Compact High-Contrast Title + Single-Row Price & Shop Pill */}
               <div
                 style={{
-                  padding: '10px 12px 11px',
+                  padding: '6px 10px 7px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 7,
+                  gap: 4,
                   flexShrink: 0,
                 }}
               >
                 <div
                   style={{
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: 800,
                     color: '#FFFFFF',
-                    lineHeight: 1.32,
+                    lineHeight: 1.25,
                     display: '-webkit-box',
-                    WebkitLineClamp: 2,
+                    WebkitLineClamp: 1,
                     WebkitBoxOrient: 'vertical',
                     overflow: 'hidden',
                   }}
@@ -375,16 +375,16 @@ export function VibeLoopSideAdRail({
                     gap: 8,
                   }}
                 >
-                  <span style={{ fontSize: 15, fontWeight: 900, color: '#34D399' }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 900, color: '#34D399' }}>
                     {priceLabel}
                   </span>
                   <span
                     style={{
-                      padding: '5px 11px',
+                      padding: '3.5px 10px',
                       borderRadius: 999,
                       background: isBazaarEat ? '#EA580C' : '#10B981',
                       color: isBazaarEat ? '#FFFFFF' : '#022C22',
-                      fontSize: 11,
+                      fontSize: 10.5,
                       fontWeight: 900,
                     }}
                   >
