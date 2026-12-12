@@ -32,6 +32,8 @@ import { getEnclaveModules } from "@/lib/connectin-navbar-data"
 import { ALL_PROFESSIONS, PROFESSION_ENCLAVES } from "@/lib/connectin-professions"
 import { loadStoredAdminUsers } from "@/lib/connectin-storage"
 import { recordLiveDirectoryDiscovery } from "@/lib/connectin-analytics"
+import { REAL_HUMAN_PROFESSION_VIDEOS } from "@/lib/connectln-real-human-originals"
+import { stageConnectLnVideo } from "@/lib/connectln-video-stage"
 
 interface UniversalSearchModalProps {
   isOpen: boolean
@@ -373,7 +375,22 @@ export function UniversalSearchModal({
     matchesTokens([r.title, r.author, r.format])
   )
 
+  // Filter real-human profession videos across all 22 enclaves
+  const filteredVideos = REAL_HUMAN_PROFESSION_VIDEOS.filter((v) =>
+    matchesTokens([
+      v.title,
+      v.creatorName,
+      v.creatorHeadline,
+      v.categoryLabel,
+      v.enclaveId.replace(/_/g, " "),
+      v.professionId.replace(/_/g, " "),
+      v.caption,
+      ...v.hashtags,
+    ])
+  )
+
   const totalResultsCount =
+    filteredVideos.length +
     filteredModules.length +
     filteredPeople.length +
     filteredSkillsAndProfessions.length +
@@ -385,6 +402,7 @@ export function UniversalSearchModal({
 
   const categoryCounts = [
     { id: "All", label: "All Results", count: String(totalResultsCount) },
+    { id: "Videos", label: "Real-Human Videos", count: String(filteredVideos.length), targetTab: "media" },
     { id: "People", label: "People & Members", count: String(filteredPeople.length), targetTab: "network" },
     { id: "Modules", label: "Modules & Hubs", count: String(filteredModules.length), targetTab: "home" },
     { id: "Skills", label: "Skills & Professions", count: String(filteredSkillsAndProfessions.length), targetTab: "jobs" },
@@ -464,6 +482,60 @@ export function UniversalSearchModal({
 
         {/* Results Area */}
         <div className="flex-1 overflow-y-auto p-5 space-y-6 text-xs bg-zinc-50 dark:bg-zinc-950">
+          {(selectedCategory === "All" || selectedCategory === "Videos") && filteredVideos.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                  <span>🎬 Real-Human Profession Videos ({filteredVideos.length})</span>
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {(selectedCategory === "Videos" ? filteredVideos : filteredVideos.slice(0, 6)).map((vid) => (
+                  <button
+                    key={vid.id}
+                    type="button"
+                    onClick={() => {
+                      stageConnectLnVideo({
+                        directVideoUrl: vid.directVideoUrl,
+                        embedUrl: vid.embedUrl,
+                        sourceProvider: vid.sourceProvider,
+                        title: vid.title,
+                        speaker: vid.creatorName,
+                        speakerRole: vid.creatorHeadline,
+                        serialPlate: vid.serialPlate,
+                        durationLabel: vid.duration,
+                        description: vid.caption,
+                        takeaways: vid.takeaways,
+                        thumbnailUrl: vid.thumbnailUrl,
+                        categoryLabel: vid.categoryLabel,
+                        enclaveId: vid.enclaveId,
+                        sourceLanguage: "en",
+                        sourceLanguageLabel: "English",
+                      })
+                      onClose()
+                    }}
+                    className="group flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2.5 text-left hover:border-[#0A66C2] hover:shadow-sm transition cursor-pointer"
+                  >
+                    <div className="relative h-14 w-24 rounded-lg overflow-hidden bg-zinc-900 shrink-0">
+                      <img src={vid.thumbnailUrl} alt={vid.title} className="h-full w-full object-cover" />
+                      <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[9px] font-mono font-bold text-white">
+                        {vid.duration}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="font-bold text-xs text-zinc-900 dark:text-zinc-100 group-hover:text-[#0A66C2] line-clamp-2">
+                        {vid.title}
+                      </p>
+                      <p className="text-[10.5px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {vid.creatorName} · {vid.categoryLabel}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {totalResultsCount === 0 && (
             <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900 space-y-2">
               <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
