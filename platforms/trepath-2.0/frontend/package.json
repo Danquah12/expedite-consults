@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.api.json",
     "test:ground-truth": "npx --yes tsx scripts/ground-truth.ts",
     "autopilot:eval": "npx --yes tsx scripts/trepath-autopilot-eval.ts",
+    "verify:live": "npx --yes tsx scripts/live-verify-all.ts",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview"
   },

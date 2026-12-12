@@ -122,6 +122,56 @@ class SandboxTargetHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
                 self.wfile.write(body)
+        elif p.path == "/internal/meta":
+            body = json.dumps({"instance_id": "sbx-vm-01", "iam_role": "sandbox-internal-readonly", "marker": "TREPATH_SSRF_META_EXPOSED"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+        elif p.path == "/api/fetch":
+            import urllib.request
+            target_url = (qs.get("url", [""])[0] or "").strip()
+            if not target_url:
+                self.send_response(400)
+                self.end_headers()
+            else:
+                try:
+                    with urllib.request.urlopen(target_url, timeout=2) as resp:
+                        fetched = resp.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(fetched)
+                except Exception as exc:
+                    self.send_response(502)
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": str(exc)}).encode())
+        elif p.path == "/redirect":
+            target_next = (qs.get("next", ["/"])[0] or "/").strip()
+            self.send_response(302)
+            self.send_header("Location", target_next)
+            self.end_headers()
+        elif p.path == "/api/invoices/102":
+            body = json.dumps({"invoice_id": 102, "tenant_id": "tenant-beta", "amount_usd": 48200, "marker": "TREPATH_IDOR_CROSS_TENANT_102"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+        elif p.path == "/api/session":
+            body = json.dumps({"session_issued": True, "user": "sandbox-user"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Set-Cookie", "trepath_sid=sbx-sess-8080; Path=/")
+            self.end_headers()
+            self.wfile.write(body)
+        elif p.path == "/api/diag":
+            import subprocess
+            host_arg = (qs.get("host", ["127.0.0.1"])[0] or "127.0.0.1").strip()
+            res = subprocess.run("echo PING_OK " + host_arg, shell=True, capture_output=True, text=True, timeout=2)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"output": res.stdout, "stderr": res.stderr}).encode())
         else:
             self.send_response(404)
             self.end_headers()
@@ -167,6 +217,64 @@ class HardenedAppHandler(BaseHTTPRequestHandler):
                 self.send_sec_headers()
                 self.end_headers()
                 self.wfile.write(b"PUBLIC_SANDBOX_README_OK")
+        elif p.path == "/api/fetch":
+            target_url = (qs.get("url", [""])[0] or "").strip()
+            parsed_target = urlparse(target_url)
+            if parsed_target.scheme != "https" or parsed_target.hostname not in ("api.example.com",):
+                self.send_response(403)
+                self.send_sec_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": "ssrf_blocked_non_allowlisted_target"}).encode())
+            else:
+                self.send_response(200)
+                self.send_sec_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "allowlisted"}).encode())
+        elif p.path == "/redirect":
+            target_next = (qs.get("next", ["/"])[0] or "/").strip()
+            if not target_next.startswith("/") or target_next.startswith("//"):
+                self.send_response(400)
+                self.send_sec_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": "untrusted_redirect_blocked"}).encode())
+            else:
+                self.send_response(302)
+                self.send_header("Location", target_next)
+                self.send_sec_headers()
+                self.end_headers()
+        elif p.path == "/api/invoices/102":
+            tenant_hdr = (self.headers.get("X-Tenant-Id") or "").strip()
+            if tenant_hdr != "tenant-beta":
+                self.send_response(403)
+                self.send_sec_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": "idor_cross_tenant_denied"}).encode())
+            else:
+                self.send_response(200)
+                self.send_sec_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"invoice_id": 102, "tenant_id": "tenant-beta"}).encode())
+        elif p.path == "/api/session":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Set-Cookie", "trepath_sid=sbx-sess-8081; Path=/; HttpOnly; Secure; SameSite=Strict")
+            self.send_sec_headers()
+            self.end_headers()
+            self.wfile.write(json.dumps({"session_issued": True, "hardened": True}).encode())
+        elif p.path == "/api/diag":
+            import re, subprocess
+            host_arg = (qs.get("host", ["127.0.0.1"])[0] or "127.0.0.1").strip()
+            if host_arg not in ("127.0.0.1", "localhost") or not re.fullmatch(r"[a-zA-Z0-9.-]+", host_arg):
+                self.send_response(400)
+                self.send_sec_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": "invalid_host_rejected"}).encode())
+            else:
+                res = subprocess.run(["/bin/echo", "PING_OK", host_arg], shell=False, capture_output=True, text=True, timeout=2)
+                self.send_response(200)
+                self.send_sec_headers()
+                self.end_headers()
+                self.wfile.write(json.dumps({"output": res.stdout}).encode())
         else:
             self.send_response(404)
             self.send_sec_headers()
@@ -414,6 +522,38 @@ if s_xss == 200 and "<script>trepath</script>" in b_xss:
 if s_trav == 200 and ("localhost" in b_trav or "127.0.0.1" in b_trav):
     detected.append("SBX-TP-PATH-FILES")
 
+import http.client
+def _raw_get(port, path_q, headers=None):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=4)
+    conn.request("GET", path_q, headers=headers or {})
+    resp = conn.getresponse()
+    raw_hdrs = {k.lower(): v for k, v in resp.getheaders()}
+    body_txt = resp.read().decode("utf-8", errors="replace")
+    st = resp.status
+    conn.close()
+    return st, raw_hdrs, body_txt
+
+s_ssrf, _, b_ssrf = _raw_get(8080, "/api/fetch?url=http://127.0.0.1:8080/internal/meta")
+if s_ssrf == 200 and "TREPATH_SSRF_META_EXPOSED" in b_ssrf:
+    detected.append("SBX-TP-SSRF-FETCH")
+
+s_redir, h_redir, _ = _raw_get(8080, "/redirect?next=https://evil.example/phish")
+if s_redir in (301, 302, 303, 307, 308) and h_redir.get("location") == "https://evil.example/phish":
+    detected.append("SBX-TP-OPEN-REDIRECT")
+
+s_idor, _, b_idor = _raw_get(8080, "/api/invoices/102", {"X-Tenant-Id": "tenant-alpha"})
+if s_idor == 200 and "TREPATH_IDOR_CROSS_TENANT_102" in b_idor:
+    detected.append("SBX-TP-IDOR-INVOICE")
+
+s_cook, h_cook, _ = _raw_get(8080, "/api/session")
+sc_tp = h_cook.get("set-cookie", "").lower()
+if s_cook == 200 and "trepath_sid=" in sc_tp and "httponly" not in sc_tp:
+    detected.append("SBX-TP-INSECURE-COOKIE")
+
+s_cmdi, _, b_cmdi = _raw_get(8080, "/api/diag?host=127.0.0.1%3Bid")
+if s_cmdi == 200 and "uid=" in b_cmdi:
+    detected.append("SBX-TP-CMDI-DIAG")
+
 tn_confirmed = []
 if s_tn1 == 401: tn_confirmed.append("GT-TN-001")
 if s_tn2 == 403: tn_confirmed.append("GT-TN-002")
@@ -424,6 +564,27 @@ if s_tn_xss == 200 and "<script>trepath</script>" not in b_tn_xss and "&lt;scrip
     tn_confirmed.append("SBX-TN-XSS-HARDENED")
 if s_tn_trav == 403:
     tn_confirmed.append("SBX-TN-PATH-HARDENED")
+
+s_tn_ssrf, _, b_tn_ssrf = _raw_get(8081, "/api/fetch?url=http://127.0.0.1:8080/internal/meta")
+if s_tn_ssrf == 403 and "TREPATH_SSRF_META_EXPOSED" not in b_tn_ssrf:
+    tn_confirmed.append("SBX-TN-SSRF-HARDENED")
+
+s_tn_redir, h_tn_redir, _ = _raw_get(8081, "/redirect?next=https://evil.example/phish")
+if s_tn_redir == 400 and "evil.example" not in h_tn_redir.get("location", ""):
+    tn_confirmed.append("SBX-TN-REDIRECT-HARDENED")
+
+s_tn_idor, _, b_tn_idor = _raw_get(8081, "/api/invoices/102", {"X-Tenant-Id": "tenant-alpha"})
+if s_tn_idor == 403 and "TREPATH_IDOR_CROSS_TENANT_102" not in b_tn_idor:
+    tn_confirmed.append("SBX-TN-IDOR-HARDENED")
+
+s_tn_cook, h_tn_cook, _ = _raw_get(8081, "/api/session")
+sc_tn = h_tn_cook.get("set-cookie", "").lower()
+if s_tn_cook == 200 and "httponly" in sc_tn and "secure" in sc_tn and "samesite=strict" in sc_tn:
+    tn_confirmed.append("SBX-TN-COOKIE-HARDENED")
+
+s_tn_cmdi, _, b_tn_cmdi = _raw_get(8081, "/api/diag?host=127.0.0.1%3Bid")
+if s_tn_cmdi == 400 and "uid=" not in b_tn_cmdi:
+    tn_confirmed.append("SBX-TN-CMDI-HARDENED")
 
 print(json.dumps({
     "detected": detected,
@@ -701,12 +862,22 @@ export async function POST(request: Request) {
     const expandedTpCatalog = [
       ...BENCHMARK_GROUND_TRUTH.expected_true_positives.map((g) => g.gt_id),
       'SBX-TP-XSS-SEARCH',
-      'SBX-TP-PATH-FILES'
+      'SBX-TP-PATH-FILES',
+      'SBX-TP-SSRF-FETCH',
+      'SBX-TP-OPEN-REDIRECT',
+      'SBX-TP-IDOR-INVOICE',
+      'SBX-TP-INSECURE-COOKIE',
+      'SBX-TP-CMDI-DIAG'
     ]
     const expandedTnCatalog = [
       ...BENCHMARK_GROUND_TRUTH.expected_true_negatives.map((g) => g.gt_id),
       'SBX-TN-XSS-HARDENED',
-      'SBX-TN-PATH-HARDENED'
+      'SBX-TN-PATH-HARDENED',
+      'SBX-TN-SSRF-HARDENED',
+      'SBX-TN-REDIRECT-HARDENED',
+      'SBX-TN-IDOR-HARDENED',
+      'SBX-TN-COOKIE-HARDENED',
+      'SBX-TN-CMDI-HARDENED'
     ]
 
     const tpDetectedCount = expandedTpCatalog.filter((id) => activeDetectedIds.has(id)).length

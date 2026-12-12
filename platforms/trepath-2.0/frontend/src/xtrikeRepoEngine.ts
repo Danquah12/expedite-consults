@@ -147,6 +147,7 @@ export function classifyFileDisposition(p: string): FileDisposition {
   if (/\.(md|markdown|txt|rst|adoc|rtf|csv|log)$/i.test(p) || /(^|\/)(LICENSE|NOTICE|CHANGELOG|AUTHORS|CONTRIBUTING)(\..*)?$/i.test(p)) return 'EXCLUDED_DOCUMENTATION'
   if (/(^|\/)(test|tests|__tests__|spec|cypress|e2e)\//i.test(p) || /\.(spec|test)\.(ts|tsx|js|jsx)$/i.test(p)) return 'EXCLUDED_TEST_DIRECTORY'
   if (/\.(js|jsx|mjs|cjs|ts|tsx|py|php|java|jsp|jspx|jspf|go|rb|cs|rs|c|cc|cpp|cxx|h|hpp|tf|tfvars|cshtml|ejs|vue|erb|hbs|handlebars|twig|yml|yaml|sql|sh)$/i.test(p)) return 'ANALYZABLE_SOURCE'
+  if (/(^|\/)(\.eslintrc\.json|\.prettierrc\.json|\.babelrc\.json|\.stylelintrc\.json|tsconfig[\w.-]*\.json|jsconfig\.json|manifest\.json|[^/]+\.postman_collection\.json)$/i.test(p)) return 'EXCLUDED_OTHER'
   if (UNSUPPORTED_SECURITY_RELEVANT_RE.test(p)) return 'UNSUPPORTED_SECURITY_RELEVANT_LANGUAGE'
   return 'EXCLUDED_OTHER'
 }

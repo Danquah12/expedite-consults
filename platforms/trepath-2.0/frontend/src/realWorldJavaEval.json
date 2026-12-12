@@ -1,7 +1,7 @@
 {
   "schema": "XTRIKE-REALWORLD-JAVA-EVAL-v1",
   "honesty_note": "These real-world Java repositories do NOT have per-line ground-truth vulnerability labels; this measurement is NOT a precision/recall ground-truth benchmark. Expected-clean reference repositories test false-alarm control on idiomatic production code, while OWASP WebGoat shows realistic finding breakdowns across Java and JS files.",
-  "evaluated_at": "2026-12-12T00:35:36.172Z",
+  "evaluated_at": "2026-12-12T01:09:15.823Z",
   "repositories": [
     {
       "repo": "spring-projects/spring-petclinic",

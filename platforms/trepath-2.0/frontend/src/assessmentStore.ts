@@ -81,6 +81,13 @@ export interface PersistentAssessmentRecord {
   artifacts?: unknown[]
   cryptographic_evidence?: Record<string, unknown> | null
   canonical_manifest_json?: string
+  external_sandbox_repo_sast?: unknown
+  xtrike_workflow_lifecycle?: unknown
+  independent_colocated_exposures?: unknown[]
+  four_tier_sensor_coverage?: unknown
+  capability_matrix?: unknown
+  runtime_isolation_verification?: unknown
+  external_attestation?: unknown
   diagnostic_events: DiagnosticEvent[]
 }
 
@@ -280,6 +287,13 @@ export async function saveCompletedAssessmentRecord(params: {
     artifacts: params.payload.artifacts,
     cryptographic_evidence: ce,
     canonical_manifest_json: params.payload.canonical_manifest_json,
+    external_sandbox_repo_sast: params.payload.external_sandbox_repo_sast,
+    xtrike_workflow_lifecycle: params.payload.xtrike_workflow_lifecycle,
+    independent_colocated_exposures: params.payload.independent_colocated_exposures,
+    four_tier_sensor_coverage: params.payload.four_tier_sensor_coverage,
+    capability_matrix: params.payload.capability_matrix,
+    runtime_isolation_verification: params.payload.runtime_isolation_verification,
+    external_attestation: params.payload.external_attestation,
     diagnostic_events: Array.isArray(params.payload.diagnostic_events)
       ? params.payload.diagnostic_events
       : diag.diagnostic_events
@@ -289,10 +303,12 @@ export async function saveCompletedAssessmentRecord(params: {
     writePrivateJson(recordBlob(params.scanId), record).catch(() => null),
     pgUpsertAssessment({
       scanId: params.scanId,
-      lifecycleStatus: 'CREATED',
+      lifecycleStatus,
       targetUrl: record.target_url,
-      risk100: null,
-      findingsCount: 0,
+      risk100: typeof (record.risk_profile as Record<string, unknown> | null | undefined)?.overall_risk_index_100 === 'number'
+        ? ((record.risk_profile as Record<string, unknown>).overall_risk_index_100 as number)
+        : null,
+      findingsCount: secFindingsArr.length,
       payload: record
     }).catch(() => false)
   ])
