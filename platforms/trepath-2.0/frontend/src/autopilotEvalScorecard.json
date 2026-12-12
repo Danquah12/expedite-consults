@@ -1,0 +1,198 @@
+{
+  "schema": "TREPATH-AUTOPILOT-EVAL-v1",
+  "evaluated_at": "2026-12-12T00:35:46.349Z",
+  "git_head_sha": "455bf642",
+  "total_duration_ms": 31864,
+  "all_passed": true,
+  "gates_passed": 14,
+  "gates_total": 14,
+  "summary": {
+    "ground_truth": {
+      "tp": 121,
+      "tn": 109,
+      "fp": 0,
+      "fn": 0
+    },
+    "python_dev": {
+      "tp": 223,
+      "tn": 392,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "f1": 1,
+      "youden_j": 1,
+      "accuracy": 1,
+      "balanced_accuracy": 1,
+      "precision_ci95": {
+        "estimate": 1,
+        "low_95": 0.9831,
+        "high_95": 1,
+        "n": 223
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.9831,
+        "high_95": 1,
+        "n": 223
+      },
+      "specificity_ci95": {
+        "estimate": 1,
+        "low_95": 0.9903,
+        "high_95": 1,
+        "n": 392
+      }
+    },
+    "python_held_out": {
+      "tp": 229,
+      "tn": 383,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.9871,
+      "recall": 1,
+      "specificity": 0.9922,
+      "fpr": 0.0078,
+      "f1": 0.9935,
+      "youden_j": 0.9922,
+      "accuracy": 0.9951,
+      "balanced_accuracy": 0.9961,
+      "precision_ci95": {
+        "estimate": 0.9871,
+        "low_95": 0.9627,
+        "high_95": 0.9956,
+        "n": 232
+      },
+      "recall_ci95": {
+        "estimate": 1,
+        "low_95": 0.9835,
+        "high_95": 1,
+        "n": 229
+      },
+      "specificity_ci95": {
+        "estimate": 0.9922,
+        "low_95": 0.9774,
+        "high_95": 0.9974,
+        "n": 386
+      }
+    },
+    "java_held_out": {
+      "tp": 711,
+      "tn": 659,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1,
+      "precision": 1,
+      "specificity": 1
+    },
+    "wavsep_dev": {
+      "tp": 520,
+      "tn": 15,
+      "fp": 1,
+      "fn": 0,
+      "recall": 1,
+      "precision": 0.9981,
+      "specificity": 0.9375
+    },
+    "wavsep_held_out": {
+      "tp": 545,
+      "tn": 17,
+      "fp": 1,
+      "fn": 0,
+      "recall": 1,
+      "precision": 0.9982,
+      "specificity": 0.9444
+    }
+  },
+  "honesty_boundaries": [
+    "Held-out splits were evaluated read-only and never inspected case-by-case.",
+    "SIGNOFF-023 independent attestation remains PENDING until an external auditor signs with a non-org Ed25519 key."
+  ],
+  "gates": [
+    {
+      "name": "typecheck",
+      "passed": true,
+      "duration_ms": 6335,
+      "detail": "tsc json + api clean"
+    },
+    {
+      "name": "ground-truth",
+      "passed": true,
+      "duration_ms": 937,
+      "detail": "TP=121 TN=109 FP=0 FN=0 (230 cases)"
+    },
+    {
+      "name": "test-tp227-remaining",
+      "passed": true,
+      "duration_ms": 1149,
+      "detail": "PASS  PDF Gates & Sections: unattested stays PENDING; valid attestation PASSes SIGNOFF-023; org-spoof rejected; 2.3B & 2.9B render cleanly"
+    },
+    {
+      "name": "test-tp228",
+      "passed": true,
+      "duration_ms": 1040,
+      "detail": "TP228 TESTS PASSED"
+    },
+    {
+      "name": "test-tp228b",
+      "passed": true,
+      "duration_ms": 636,
+      "detail": "18 passed, 0 failed"
+    },
+    {
+      "name": "test-tp228-p0-adversarial",
+      "passed": true,
+      "duration_ms": 1012,
+      "detail": "=== TP228 P0 ADVERSARIAL TESTS: 10 PASSED, 0 FAILED ==="
+    },
+    {
+      "name": "test-tp229",
+      "passed": true,
+      "duration_ms": 909,
+      "detail": "7 passed, 0 failed"
+    },
+    {
+      "name": "test-tp229-steps1to4",
+      "passed": true,
+      "duration_ms": 455,
+      "detail": "=== TP229 STEPS 1-4 TESTS: 4 PASSED, 0 FAILED ==="
+    },
+    {
+      "name": "owasp-benchmark-python",
+      "passed": true,
+      "duration_ms": 2239,
+      "detail": "dev=(Rec=1,Prec=1,Spec=1) held=(Rec=1,Prec=0.9871,Spec=0.9922,F1=0.9935)"
+    },
+    {
+      "name": "owasp-benchmark-java",
+      "passed": true,
+      "duration_ms": 2709,
+      "detail": "2740 cases: held=(Rec=1,Prec=1,Spec=1)"
+    },
+    {
+      "name": "wavsep-jsp-benchmark",
+      "passed": true,
+      "duration_ms": 2234,
+      "detail": "dev=(Rec=1,Prec=0.9981,Spec=0.9375) held=(Rec=1,Prec=0.9982,Spec=0.9444)"
+    },
+    {
+      "name": "realworld-java-eval",
+      "passed": true,
+      "duration_ms": 2064,
+      "detail": "petclinic=0 gson=0 WebGoat=51"
+    },
+    {
+      "name": "realworld-multilang-eval",
+      "passed": true,
+      "duration_ms": 2926,
+      "detail": "mux=0 MediatR=0 DVWA=82 crAPI=45 WebGoat.NET=85"
+    },
+    {
+      "name": "vite-production-build",
+      "passed": true,
+      "duration_ms": 7178,
+      "detail": "8 JS chunk(s), 0 oversized (>500kB)"
+    }
+  ]
+}

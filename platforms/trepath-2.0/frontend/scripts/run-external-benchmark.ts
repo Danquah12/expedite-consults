@@ -11,6 +11,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { analyzeFileContent } from '../src/xtrikeRepoEngine.js'
+import { buildPythonProjectExternals } from '../src/pythonDataflow.js'
 import {
   loadBenchmarkPython,
   CATEGORY_TO_CWE,
@@ -85,6 +86,10 @@ function metrics(t: Tally) {
 
 async function main() {
   const { rows, files, tarballSha256 } = await loadBenchmarkPython(path.resolve(here, '../../../../.benchmark-cache'))
+  const helperPyFiles = [...files.entries()]
+    .filter(([p]) => p.endsWith('.py') && !p.startsWith('testcode/'))
+    .map(([path, content]) => ({ path, content }))
+  const pythonExternals = buildPythonProjectExternals(helperPyFiles)
   const perSplitCat: Record<Split | 'all', Record<string, Tally & { cases: number; cwe_id: string }>> = { development: {}, held_out: {}, all: {} }
   const totals: Record<Split | 'all', Tally> = { development: zero(), held_out: zero(), all: zero() }
   const oos = new Map<string, { cwe: string; count: number }>()
@@ -106,7 +111,8 @@ async function main() {
     const findings = analyzeFileContent(`testcode/${row.testName}.py`, code, {
       repositoryUrl: `https://github.com/${BENCHMARK_REPO}`,
       commitSha: BENCHMARK_COMMIT_SHA,
-      xtrikeJobId: 'EXT-BENCH-OWASP-PY'
+      xtrikeJobId: 'EXT-BENCH-OWASP-PY',
+      pythonExternals
     })
     const predicted = findings.some((f) => f.cwe_id === cwe && f.severity !== 'INFO' && f.finding_class !== 'DANGEROUS_API_OBSERVATION')
     const kind: keyof Tally = row.expectedRealVuln ? (predicted ? 'tp' : 'fn') : predicted ? 'fp' : 'tn'

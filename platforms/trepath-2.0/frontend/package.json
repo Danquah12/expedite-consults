@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.api.json",
     "test:ground-truth": "npx --yes tsx scripts/ground-truth.ts",
+    "autopilot:eval": "npx --yes tsx scripts/trepath-autopilot-eval.ts",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview"
   },

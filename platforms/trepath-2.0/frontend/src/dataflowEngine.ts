@@ -17,7 +17,7 @@
  */
 import { parse as parseTsEstree } from '@typescript-eslint/typescript-estree'
 import { classifySqlConstruction, readBalancedArgs, splitTopLevelArgs } from './staticSemantics.js'
-import { analyzePythonDataflow } from './pythonDataflow.js'
+import { analyzePythonDataflow, type FnSummary } from './pythonDataflow.js'
 import { analyzeJavaDataflow, type JavaProjectIndex } from './javaDataflow.js'
 import { analyzeJspDataflow } from './jspDataflow.js'
 import { analyzeGoDataflow } from './goDataflow.js'
@@ -2134,14 +2134,14 @@ export function analyzePhpProject(
 export function analyzeDataflow(
   filePath: string,
   content: string,
-  projectCtx: { properties?: Record<string, string>; index?: JavaProjectIndex; jspFiles?: Map<string, string> } = {}
+  projectCtx: { properties?: Record<string, string>; index?: JavaProjectIndex; jspFiles?: Map<string, string>; pythonExternals?: Map<string, FnSummary> } = {}
 ): DataflowAnalysisResult {
   const lp = filePath.toLowerCase()
   if (/\.(js|jsx|ts|tsx|mjs|cjs)$/i.test(lp) && !lp.endsWith('.d.ts')) {
     return analyzeJsTsDataflow(filePath, content)
   }
   if (/\.py$/i.test(lp) || lp.includes('.py#')) {
-    return analyzePythonDataflow(filePath, content)
+    return analyzePythonDataflow(filePath, content, projectCtx.pythonExternals ? { externals: projectCtx.pythonExternals } : {})
   }
   if (/\.(jsp|jspx|jspf)$/i.test(lp)) {
     return analyzeJspDataflow(filePath, content, projectCtx)

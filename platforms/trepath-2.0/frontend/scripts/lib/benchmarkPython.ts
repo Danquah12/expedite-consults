@@ -67,7 +67,7 @@ function extractTarTextEntries(tarGzBuf: Buffer): Map<string, string> {
       paxPath = null
       if (typeFlag === '0' || typeFlag === '\0') {
         const clean = fullName.replace(/^[^/]+\//, '')
-        if (clean === 'expectedresults-0.1.csv' || /^testcode\/BenchmarkTest\d+\.py$/.test(clean)) {
+        if (clean === 'expectedresults-0.1.csv' || clean.endsWith('.py')) {
           files.set(clean, tar.subarray(bodyStart, bodyStart + size).toString('utf8'))
         }
       }

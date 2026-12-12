@@ -1,7 +1,7 @@
 {
   "schema": "XTRIKE-MULTILANG-REALWORLD-EVAL-v1",
   "honesty_note": "Real-world repositories do NOT have per-line ground-truth vulnerability labels. Expected-clean reference libraries (`gorilla/mux`, `jbogard/MediatR`) test false-positive discipline on production Go and C# code; intentionally vulnerable repos (`OWASP/NodeGoat`, `digininja/DVWA`, `OWASP/crAPI`, `jerryhoff/WebGoat.NET`) show real-world per-file and cross-file breakdowns.",
-  "evaluated_at": "2026-12-06T04:26:51.001Z",
+  "evaluated_at": "2026-12-12T00:35:39.084Z",
   "repositories": [
     {
       "repo": "OWASP/NodeGoat",
@@ -373,7 +373,7 @@
         "python": 67,
         "java": 90
       },
-      "total_findings": 43,
+      "total_findings": 45,
       "findings_by_cwe": {
         "CWE-250": 2,
         "CWE-798": 8,
@@ -383,14 +383,14 @@
         "CWE-22": 3,
         "CWE-295": 6,
         "CWE-330": 5,
-        "CWE-367": 1,
+        "CWE-367": 3,
         "CWE-918": 1,
         "CWE-89": 1,
         "CWE-1395": 1,
         "CWE-347": 1
       },
       "findings_by_class": {
-        "PATTERN_CANDIDATE": 26,
+        "PATTERN_CANDIDATE": 28,
         "DEPENDENCY_POLICY_OBSERVATION": 7,
         "DATAFLOW_TAINT_CONFIRMED": 10
       },

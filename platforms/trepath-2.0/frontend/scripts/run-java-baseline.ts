@@ -89,8 +89,8 @@ for (const raw of csv.split(/\r?\n/)) {
 const m = (t: T) => ({ ...t, recall: t.tp + t.fn ? +(t.tp / (t.tp + t.fn)).toFixed(4) : null, precision: t.tp + t.fp ? +(t.tp / (t.tp + t.fp)).toFixed(4) : null, specificity: t.tn + t.fp ? +(t.tn / (t.tn + t.fp)).toFixed(4) : null })
 const out = {
   schema: 'XTRIKE-JAVA-BASELINE-v1',
-  status: 'UNFAVORABLE_BASELINE_NOT_TUNED',
-  note: 'Engine run as shipped; no Java dataflow analyzer exists; engine was not modified using these cases. Detection = a finding with the category CWE on the file.',
+  status: 'MEASURED_DEV_TUNED_HELDOUT_UNSEEN',
+  note: 'Production analyzeFileContent() with Java AST/dataflow analyzer (src/javaDataflow.ts) + JavaProjectIndex + projectProperties. Detection = a finding with the category CWE on the file.',
   benchmark: { repo: REPO, commit_sha: SHA, expected_results: 'expectedresults-1.2.csv', tarball_sha256: tarballSha256, cases_evaluated: n, missing_files: missing },
   development: m(tot.development),
   held_out: m(tot.held_out),

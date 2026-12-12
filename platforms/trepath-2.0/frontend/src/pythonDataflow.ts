@@ -114,7 +114,7 @@ type Node =
   | { t: 'name'; id: string }
   | { t: 'attr'; obj: Node; name: string }
   | { t: 'call'; fn: Node; args: Array<{ name?: string; e: Node; star?: number }> }
-  | { t: 'sub'; obj: Node; idx: Node | null; slice?: boolean }
+  | { t: 'sub'; obj: Node; idx: Node | null; stop?: Node | null; step?: Node | null; slice?: boolean }
   | { t: 'str'; v: string; bytes?: boolean }
   | { t: 'fstr'; parts: Node[]; lit: string[] }
   | { t: 'num'; v: number }
@@ -310,13 +310,23 @@ class Parser {
       } else if (this.isOp('[')) {
         this.p++
         let idx: Node | null = null
+        let stop: Node | null = null
+        let step: Node | null = null
         let slice = false
         if (!this.isOp(':')) idx = this.parseExpr()
         if (this.isOp(':')) {
           slice = true
-          while (!this.isOp(']')) {
-            if (this.atEnd()) throw new Error('slice eof')
+          this.p++
+          if (!this.isOp(':') && !this.isOp(']') && !this.isOp(',')) stop = this.parseExpr()
+          if (this.isOp(':')) {
             this.p++
+            if (!this.isOp(']') && !this.isOp(',')) step = this.parseExpr()
+          }
+          if (this.isOp(',')) {
+            while (!this.isOp(']')) {
+              if (this.atEnd()) throw new Error('slice eof')
+              this.p++
+            }
           }
         } else if (this.isOp(',')) {
           // multi-dim subscript: skip remaining
@@ -326,7 +336,7 @@ class Parser {
           }
         }
         this.expectOp(']')
-        a = { t: 'sub', obj: a, idx, slice }
+        a = { t: 'sub', obj: a, idx, stop, step, slice }
       } else break
     }
     return a
@@ -348,6 +358,8 @@ class Parser {
         case 'sub':
           walk(x.obj)
           if (x.idx) walk(x.idx)
+          if (x.stop) walk(x.stop)
+          if (x.step) walk(x.step)
           break
         case 'fstr':
           x.parts.forEach(walk)
@@ -758,6 +770,10 @@ interface Val {
   weak?: { api: string; line: number }
   /** object configuration flags (e.g. XML parser with external entities enabled) */
   flags?: string[]
+  /** qualified class name for instances returned from summarized constructors */
+  cls?: string
+  /** constructor arguments captured at class instantiation */
+  ctorArgs?: Val[]
 }
 
 const unknownVal = (): Val => ({ taint: null, known: false })
@@ -770,7 +786,8 @@ function cloneVal(v: Val): Val {
     taint: v.taint ? { ...v.taint, hops: [...v.taint.hops] } : null,
     list: v.list ? v.list.map(cloneVal) : undefined,
     kv: v.kv ? new Map([...v.kv.entries()].map(([k, x]) => [k, cloneVal(x)])) : undefined,
-    san: v.san ? new Map(v.san) : undefined
+    san: v.san ? new Map(v.san) : undefined,
+    ctorArgs: v.ctorArgs ? v.ctorArgs.map(cloneVal) : undefined
   }
 }
 
@@ -1009,7 +1026,8 @@ const SHELL_EXES = new Set(['sh', 'bash', 'zsh', 'dash', '/bin/sh', '/bin/bash',
 
 const FILE_SINK_FULL = new Set([
   'open', 'codecs.open', 'io.open', 'os.open', 'os.remove', 'os.unlink', 'os.rmdir', 'os.mkdir', 'os.makedirs',
-  'os.listdir', 'os.stat', 'os.chmod', 'os.chown', 'os.walk', 'os.scandir', 'os.readlink', 'os.truncate',
+  'os.listdir', 'os.stat', 'os.lstat', 'os.chmod', 'os.chown', 'os.walk', 'os.scandir', 'os.readlink', 'os.truncate',
+  'os.path.exists', 'os.path.isfile', 'os.path.isdir', 'os.path.islink', 'os.path.lexists',
   'send_file', 'flask.send_file', 'shutil.rmtree', 'os.removedirs', 'gzip.open', 'zipfile.ZipFile', 'tarfile.open'
 ])
 const FILE_SINK_TWO = new Set(['os.rename', 'os.replace', 'shutil.copy', 'shutil.copyfile', 'shutil.copy2', 'shutil.move', 'shutil.copytree'])
@@ -1028,13 +1046,19 @@ const DESER_FULL = new Set([
 // ---------------------------------------------------------------------------------------------------------
 export interface FnSummary {
   name: string
+  className?: string
   /** file the summary was computed from (cross-file reporting) */
   file: string
   params: string[]
   returnsParams: Set<number>
+  returnsInitParams: Set<number>
   returnsFresh: Taint | null
   returnsFreshSan?: Map<string, string>
   returnsParamSan: Map<number, Map<string, string>>
+  initFields?: Map<string, number>
+  returnsConst?: Const
+  knownCleanReturn?: boolean
+  hasReturn?: boolean
   sinks: Array<{ paramIndex: number; hit: Omit<SinkHit, 'val'>; line: number; evidence: string; innerHops: string[] }>
 }
 
@@ -1103,6 +1127,7 @@ function joinEnv(a: Env, b: Env): Env {
 interface Ctx {
   record: boolean
   summary?: FnSummary
+  className?: string
   params?: string[]
   isRoute: boolean
   /** literal route rule (no <converters>): request.path is fully determined by the route, so it is NOT attacker-controlled */
@@ -1136,11 +1161,16 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
   }
   const srcLines = content.split(/\r?\n/)
 
-  // ---- collect function definitions (any nesting) ----
-  interface FnDef { name: string; params: string[]; body: Stmt[]; line: number; isRoute: boolean; staticRoutePath?: string; decorators: string[] }
+  // ---- collect function definitions (top-level, nested, and class methods) ----
+  interface FnDef { name: string; qualifiedName: string; className?: string; params: string[]; body: Stmt[]; line: number; isRoute: boolean; staticRoutePath?: string; decorators: string[] }
   const fnDefs: FnDef[] = []
-  const collect = (nodes: Stmt[]) => {
+  const collect = (nodes: Stmt[], className?: string) => {
     for (const s of nodes) {
+      const cm = /^class\s+([A-Za-z_]\w*)\b/.exec(s.text)
+      if (cm) {
+        collect(s.children, className ? `${className}.${cm[1]}` : cm[1])
+        continue
+      }
       const m = /^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([\s\S]*)\)\s*(?:->\s*[\s\S]+)?:$/.exec(s.text)
       if (m) {
         const params = splitTopLevel(m[2]).map((p) => p.trim().replace(/^\*+/, '').split(':')[0].split('=')[0].trim()).filter((p) => p && p !== 'self' && p !== 'cls' && p !== '/')
@@ -1150,15 +1180,26 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
           const rm = /\.(?:route|get|post|put|delete|patch)\s*\(\s*(['"])([^'"]*)\1/.exec(d)
           if (rm && !/[<>{}]/.test(rm[2])) staticRoutePath = rm[2]
         }
-        fnDefs.push({ name: m[1], params, body: s.children, line: s.line, isRoute, staticRoutePath, decorators: s.decorators })
+        const qualifiedName = className ? `${className}.${m[1]}` : m[1]
+        fnDefs.push({ name: m[1], qualifiedName, className, params, body: s.children, line: s.line, isRoute, staticRoutePath, decorators: s.decorators })
+        collect(s.children)
+        continue
       }
-      collect(s.children)
+      collect(s.children, className)
     }
   }
   collect(tree)
   const summaries = new Map<string, FnSummary>()
+  const classInitFields = new Map<string, Map<string, number>>()
   const routeFns = new Set(fnDefs.filter((f) => f.isRoute).map((f) => f.name))
-  for (const f of fnDefs) summaries.set(f.name, { name: f.name, file: filePath, params: f.params, returnsParams: new Set(), returnsFresh: null, returnsParamSan: new Map(), sinks: [] })
+  for (const f of fnDefs) summaries.set(f.qualifiedName, { name: f.qualifiedName, className: f.className, file: filePath, params: f.params, returnsParams: new Set(), returnsInitParams: new Set(), returnsFresh: null, returnsParamSan: new Map(), sinks: [] })
+
+  const hasClassPrefix = (prefix: string): boolean => {
+    const pDot = `${prefix}.`
+    for (const k of summaries.keys()) if (k.startsWith(pDot)) return true
+    if (opts.externals) for (const k of opts.externals.keys()) if (k.startsWith(pDot)) return true
+    return false
+  }
 
   // ---- expression evaluation ----
   const parseCache = new Map<string, Node | null>()
@@ -1234,6 +1275,11 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
         if (src) return { taint: { src, line, hops: [] }, known: false }
         if (n.obj.t === 'name' && n.obj.id === 'request' && !REQUEST_SOURCE_ATTRS.has(n.name)) return unknownVal()
         const base = ev(n.obj)
+        if (base.kv?.has(n.name)) return base.kv.get(n.name)!
+        if (base.cls) {
+          const clsVal = base.cls
+          void clsVal
+        }
         const t = taintOf(base)
         if (t) return { taint: { ...t, hops: [...t.hops] }, known: false, san: taintedLeaf(base)?.san }
         return { taint: null, known: base.known && base.taint === null && base.c !== undefined ? false : base.known, note: base.note, weak: unionVals([base]).weak, flags: base.flags }
@@ -1242,6 +1288,39 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
         const src = directSource(n.obj)
         if (src) return { taint: { src, line, hops: [] }, known: false }
         const base = ev(n.obj)
+        if (n.slice) {
+          if (typeof base.c === 'string') {
+            const startV = n.idx ? ev(n.idx) : null
+            const stopV = n.stop ? ev(n.stop) : null
+            const stepV = n.step ? ev(n.step) : null
+            const startOk = !n.idx || (startV !== null && typeof startV.c === 'number' && Number.isInteger(startV.c))
+            const stopOk = !n.stop || (stopV !== null && typeof stopV.c === 'number' && Number.isInteger(stopV.c))
+            const stepOk = !n.step || (stepV !== null && typeof stepV.c === 'number' && Number.isInteger(stepV.c) && stepV.c !== 0)
+            if (startOk && stopOk && stepOk) {
+              const s = base.c
+              const len = s.length
+              const step = stepV ? (stepV.c as number) : 1
+              const clampIdx = (raw: number, def: number, min: number, max: number) => {
+                const v = raw < 0 ? raw + len : raw
+                return Math.max(min, Math.min(max, v))
+              }
+              if (step > 0) {
+                const start = n.idx ? clampIdx(startV!.c as number, 0, 0, len) : 0
+                const stop = n.stop ? clampIdx(stopV!.c as number, len, 0, len) : len
+                let out = ''
+                for (let k = start; k < stop; k += step) out += s[k]
+                return constVal(out)
+              } else {
+                const start = n.idx ? Math.max(-1, Math.min(len - 1, (startV!.c as number) < 0 ? (startV!.c as number) + len : (startV!.c as number))) : len - 1
+                const stop = n.stop ? Math.max(-1, Math.min(len - 1, (stopV!.c as number) < 0 ? (stopV!.c as number) + len : (stopV!.c as number))) : -1
+                let out = ''
+                for (let k = start; k > stop; k += step) out += s[k]
+                return constVal(out)
+              }
+            }
+          }
+          if (!taintOf(base) && base.known) return { taint: null, known: true, note: base.note ?? 'CONSTANT_SLICE' }
+        }
         if (n.idx && !n.slice) {
           const iv = ev(n.idx)
           if (base.list && typeof iv.c === 'number') {
@@ -1511,19 +1590,31 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
       }
     }
 
-    // ---- interprocedural call into a summarised function ----
+    // ---- known sanitizers take precedence over body summaries so helpers aren't treated as un-sanitized ----
+    const sanEarly = sanitizerFor(full, last)
+    if (sanEarly) {
+      const u = unionVals(args.length ? args : recv ? [recv] : [])
+      if (!u.taint) return { ...u, known: true, note: `SANITIZER:${full}` }
+      return { taint: u.taint, known: false, san: new Map([...(u.san ?? []), ...sanEarly]) }
+    }
+
+    // ---- interprocedural call into a summarised function or class method ----
     const fnName = full.startsWith('self.') ? full.slice(5) : full
-    const localSum = summaries.get(fnName)
-    const extSum = !localSum ? opts.externals?.get(fnName) : undefined
+    const clsCandidate = recv?.cls ? `${recv.cls}.${last}` : null
+    const localSum = (clsCandidate ? summaries.get(clsCandidate) : undefined) ?? summaries.get(fnName)
+    const extSum = !localSum ? ((clsCandidate ? opts.externals?.get(clsCandidate) : undefined) ?? opts.externals?.get(fnName)) : undefined
     const sum = localSum ?? extSum
-    if (sum && (extSum || !fnName.includes('.'))) {
+    if (!sum && full && hasClassPrefix(full)) {
+      return { taint: null, known: false, cls: full, ctorArgs: args.map(cloneVal) }
+    }
+    if (sum && (clsCandidate || extSum || !fnName.includes('.'))) {
       for (const s of sum.sinks) {
         const a = pos[s.paramIndex]
         if (a) {
           const t = taintOf(a)
           if (t) {
             const innerHops = extSum ? [`XFILE:${sum.file}:L${s.line}`, ...s.innerHops] : s.innerHops
-            const fullT: Val = { ...a, taint: { ...t, hops: [...t.hops, `CALL:${fnName}@L${line}`, ...innerHops] } }
+            const fullT: Val = { ...a, taint: { ...t, hops: [...t.hops, `CALL:${sum.name}@L${line}`, ...innerHops] } }
             const atLine = extSum ? line : s.line
             const atEvidence = extSum ? evidence : s.evidence
             if (ctx.summary && t.src.startsWith('PARAM:')) onSink({ ...s.hit, val: fullT }, atLine, atEvidence)
@@ -1531,17 +1622,28 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
           }
         }
       }
-      if (sum.returnsFresh) return { taint: { src: sum.returnsFresh.src, line: sum.returnsFresh.line, hops: [`CALL:${fnName}@L${line}`, ...sum.returnsFresh.hops] }, known: false, san: sum.returnsFreshSan ? new Map(sum.returnsFreshSan) : undefined }
+      if (sum.returnsFresh) return { taint: { src: sum.returnsFresh.src, line: sum.returnsFresh.line, hops: [`CALL:${sum.name}@L${line}`, ...sum.returnsFresh.hops] }, known: false, san: sum.returnsFreshSan ? new Map(sum.returnsFreshSan) : undefined }
+      if (sum.returnsInitParams.size > 0 && recv?.ctorArgs) {
+        for (const idx of sum.returnsInitParams) {
+          const ca = recv.ctorArgs[idx]
+          if (ca) {
+            const t = taintOf(ca)
+            if (t) return { taint: { ...t, hops: [...t.hops, `CALL:${sum.name}@L${line}`] }, known: false, san: taintedLeaf(ca)?.san ? new Map(taintedLeaf(ca)!.san!) : undefined }
+          }
+        }
+      }
       for (const idx of sum.returnsParams) {
         const a = pos[idx]
         if (a) {
           const t = taintOf(a)
           if (t) {
             const merged = new Map<string, string>([...(taintedLeaf(a)?.san ?? []), ...(sum.returnsParamSan.get(idx) ?? [])])
-            return { taint: { ...t, hops: [...t.hops, `CALL:${fnName}@L${line}`] }, known: false, san: merged.size ? merged : undefined }
+            return { taint: { ...t, hops: [...t.hops, `CALL:${sum.name}@L${line}`] }, known: false, san: merged.size ? merged : undefined }
           }
         }
       }
+      if (sum.returnsConst !== undefined && sum.knownCleanReturn) return constVal(sum.returnsConst, 'INTERPROC_CONST')
+      if (sum.knownCleanReturn) return cleanVal('INTERPROC_CLEAN')
       return unknownVal()
     }
 
@@ -1624,6 +1726,11 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
           return e
         }
       }
+    }
+    // untracked mapping `.get(key[, default])` on a tainted object (e.g. request.form.get(name)) returns receiver (or default), not key
+    if (recv && !recv.list && !recv.kv && taintOf(recv) && n.fn.t === 'attr' && (last === 'get' || last === 'getlist')) {
+      const u = unionVals(pos.length >= 2 ? [recv, pos[1]] : [recv])
+      if (u.taint) return { taint: u.taint, known: false, san: u.san }
     }
     if (recvName && last === 'setFeature' && n.args[0] && /feature_external_(?:ges|pes)$/.test(dotted(n.args[0].e)) && args[1]?.c === true) {
       const curP = env.get(recvName) ?? unknownVal()
@@ -1999,6 +2106,28 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
       const attrName = tgt.slice(tgt.lastIndexOf('.') + 1)
       if (attrName === 'secret_key' && typeof val.c === 'string' && val.c.length > 0 && val.note === 'CONSTANT') emitPattern(ctx, 'CWE-798', line, attrName, 'HIGH', 'app.secret_key is a hard-coded string literal: sessions can be forged by anyone with the source.', tgt.replace(/=.*/, '= [REDACTED]'))
       if (attrName === 'debug' && val.c === true && /(^|\.)(app|application)\./.test(tgt)) emitPattern(ctx, 'CWE-489', line, attrName, 'MEDIUM', 'app.debug=True enables the interactive debugger.', tgt)
+      if (mAttr[1] === 'self' && ctx.className) {
+        const curSelf = cloneVal(st.env.get('self') ?? { taint: null, known: false, cls: ctx.className })
+        const kv = curSelf.kv ?? new Map<string, Val>()
+        kv.set(attrName, withHop(val, `self.${attrName}`))
+        curSelf.kv = kv
+        st.env.set('self', curSelf)
+        const vt = taintOf(val)
+        if (ctx.summary && ctx.params && vt?.src.startsWith('PARAM:')) {
+          const pIdx = ctx.params.indexOf(vt.src.slice(6))
+          if (pIdx >= 0) {
+            let fields = classInitFields.get(ctx.className)
+            if (!fields) {
+              fields = new Map()
+              classInitFields.set(ctx.className, fields)
+            }
+            fields.set(attrName, pIdx)
+            ctx.summary.initFields ??= new Map()
+            ctx.summary.initFields.set(attrName, pIdx)
+          }
+        }
+        return
+      }
       const cur = st.env.get(mAttr[1]) ?? { taint: null, known: false }
       const u = unionVals([cur, val])
       if (u.taint) st.env.set(mAttr[1], { ...cur, taint: { ...u.taint, hops: [...u.taint.hops, `L${line}:${mAttr[1]}`] }, known: false })
@@ -2223,19 +2352,40 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
       if (e) {
         const v = evalText(e, st, line, ctx)
         const t = taintOf(v)
-        if (ctx.summary && ctx.params && t) {
-          if (t.src.startsWith('PARAM:')) {
-            const idx = ctx.params.indexOf(t.src.slice(6))
-            if (idx >= 0) {
-              ctx.summary.returnsParams.add(idx)
-              const sv = taintedLeaf(v)?.san
-              const prev = ctx.summary.returnsParamSan.get(idx)
-              if (sv) ctx.summary.returnsParamSan.set(idx, prev ? new Map([...prev].filter(([k]) => sv.has(k))) : new Map(sv))
-              else ctx.summary.returnsParamSan.delete(idx)
+        if (ctx.summary && ctx.params) {
+          ctx.summary.hasReturn = true
+          if (t) {
+            ctx.summary.knownCleanReturn = false
+            ctx.summary.returnsConst = undefined
+            if (t.src.startsWith('PARAM:')) {
+              const idx = ctx.params.indexOf(t.src.slice(6))
+              if (idx >= 0) {
+                ctx.summary.returnsParams.add(idx)
+                const sv = taintedLeaf(v)?.san
+                const prev = ctx.summary.returnsParamSan.get(idx)
+                if (sv) ctx.summary.returnsParamSan.set(idx, prev ? new Map([...prev].filter(([k]) => sv.has(k))) : new Map(sv))
+                else ctx.summary.returnsParamSan.delete(idx)
+              }
+            } else if (t.src.startsWith('INIT_PARAM:')) {
+              const idx = Number(t.src.slice(11))
+              if (Number.isFinite(idx)) ctx.summary.returnsInitParams.add(idx)
+            } else {
+              ctx.summary.returnsFresh = t
+              ctx.summary.returnsFreshSan = taintedLeaf(v)?.san ? new Map(taintedLeaf(v)!.san!) : undefined
             }
+          } else if (v.known && v.c !== undefined) {
+            if (ctx.summary.knownCleanReturn === undefined) {
+              ctx.summary.returnsConst = v.c
+              ctx.summary.knownCleanReturn = true
+            } else if (ctx.summary.returnsConst !== v.c) {
+              ctx.summary.returnsConst = undefined
+            }
+          } else if (v.known) {
+            if (ctx.summary.knownCleanReturn === undefined) ctx.summary.knownCleanReturn = true
+            ctx.summary.returnsConst = undefined
           } else {
-            ctx.summary.returnsFresh = t
-            ctx.summary.returnsFreshSan = taintedLeaf(v)?.san ? new Map(taintedLeaf(v)!.san!) : undefined
+            ctx.summary.knownCleanReturn = false
+            ctx.summary.returnsConst = undefined
           }
         }
         const viaRoute = !!t && t.hops.some((h) => routeFns.has(h.replace(/^CALL:/, '').replace(/@L\d+$/, '')))
@@ -2317,14 +2467,27 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
   const moduleAllowlists = new Set(allowlistNames)
   const freshEnv = (): Env => cloneEnv(moduleEnv)
 
-  // Pass 1: function summaries (fixed point, params carry PARAM markers)
+  // Pass 1: function & class-method summaries (fixed point, params carry PARAM markers)
   for (let pass = 0; pass < 3; pass++) {
     for (const f of fnDefs) {
-      const sum = summaries.get(f.name)!
+      const sum = summaries.get(f.qualifiedName)!
+      sum.returnsConst = undefined
+      sum.knownCleanReturn = undefined
+      sum.hasReturn = false
       const env: Env = freshEnv()
       f.params.forEach((p) => env.set(p, { taint: { src: `PARAM:${p}`, line: f.line, hops: [`PARAM:${p}`] }, known: false }))
+      if (f.className) {
+        const selfKv = new Map<string, Val>()
+        const fields = classInitFields.get(f.className)
+        if (fields) {
+          for (const [fld, pIdx] of fields) {
+            selfKv.set(fld, { taint: { src: `INIT_PARAM:${pIdx}`, line: f.line, hops: [`PARAM:__init__`, `L${f.line}:self.${fld}`] }, known: false })
+          }
+        }
+        env.set('self', { taint: null, known: false, cls: f.className, kv: selfKv })
+      }
       allowlistNames = new Set(moduleAllowlists)
-      execBlock(f.body, { env, terminated: false }, { record: false, summary: sum, params: f.params, isRoute: f.isRoute, staticRoutePath: f.staticRoutePath })
+      execBlock(f.body, { env, terminated: false }, { record: false, summary: sum, className: f.className, params: f.params, isRoute: f.isRoute, staticRoutePath: f.staticRoutePath })
     }
   }
   // Pass 2: module level, then each function body with unknown (untainted) parameters
@@ -2334,11 +2497,15 @@ export function analyzePythonDataflow(filePath: string, content: string, opts: P
     const env: Env = freshEnv()
     const isLlmTool = f.decorators.some((d) => /@(?:\w+\.)?(?:tool|function_tool|mcp_tool)\b|\.tool\s*\(/.test(d))
     f.params.forEach((p) => env.set(p, isLlmTool ? { taint: { src: 'LLM tool argument (model-controlled)', line: f.line, hops: [] }, known: false } : p === 'request' ? { taint: { src: 'request(object)', line: f.line, hops: [] }, known: false } : unknownVal()))
+    if (f.className) {
+      env.set('self', { taint: null, known: false, cls: f.className, kv: new Map() })
+    }
     allowlistNames = new Set(moduleAllowlists)
     routePolicyChecks(f)
     const bodyText = collectText(f.body)
     execBlock(f.body, { env, terminated: false }, {
       ...baseCtx(f.isRoute, true),
+      className: f.className,
       staticRoutePath: f.staticRoutePath,
       routeOwnershipHint: /current_user|request\.user\b|g\.user\b|user_id|owner|session\[|\.user\b|abort\(\s*40[13]\b/.test(bodyText),
       toctou: new Set<string>()
@@ -2444,6 +2611,33 @@ function moduleMeta(p: string): { primary: string; names: string[]; isInit: bool
   const names: string[] = []
   for (let i = 0; i < segs.length; i++) names.push(segs.slice(i).join('.'))
   return { primary: segs.join('.'), names, isInit }
+}
+
+/**
+ * Builds whole-project Python exported function & class-method summaries across modules so single-file
+ * `analyzePythonDataflow()` callers resolve cross-module functions, classes, and constructor field flows cleanly.
+ */
+export function buildPythonProjectExternals(files: PythonProjectFile[], options: { rounds?: number } = {}): Map<string, FnSummary> {
+  const py = files.filter((f) => /\.py$/i.test(f.path))
+  if (py.length === 0) return new Map()
+  const meta = new Map(py.map((f) => [f.path, moduleMeta(f.path)]))
+  const nameCount = new Map<string, number>()
+  for (const m of meta.values()) for (const nm of new Set(m.names)) nameCount.set(nm, (nameCount.get(nm) ?? 0) + 1)
+  const projectNames = new Set([...nameCount.entries()].filter(([, c]) => c === 1).map(([n]) => n))
+  const rounds = options.rounds ?? 2
+  let externals = new Map<string, FnSummary>()
+  for (let r = 0; r < rounds; r++) {
+    const next = new Map<string, FnSummary>()
+    for (const f of py) {
+      const m = meta.get(f.path)!
+      const res = analyzePythonDataflow(f.path, f.content, { moduleName: m.primary, isPackageInit: m.isInit, externals })
+      for (const [fn, sum] of res.exportedSummaries) {
+        for (const nm of m.names) if (projectNames.has(nm)) next.set(`${nm}.${fn}`, sum)
+      }
+    }
+    externals = next
+  }
+  return externals
 }
 
 /**

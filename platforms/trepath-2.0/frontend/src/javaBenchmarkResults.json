@@ -1,7 +1,7 @@
 {
   "schema": "XTRIKE-JAVA-BASELINE-v1",
-  "status": "UNFAVORABLE_BASELINE_NOT_TUNED",
-  "note": "Engine run as shipped; no Java dataflow analyzer exists; engine was not modified using these cases. Detection = a finding with the category CWE on the file.",
+  "status": "MEASURED_DEV_TUNED_HELDOUT_UNSEEN",
+  "note": "Production analyzeFileContent() with Java AST/dataflow analyzer (src/javaDataflow.ts) + JavaProjectIndex + projectProperties. Detection = a finding with the category CWE on the file.",
   "benchmark": {
     "repo": "OWASP-Benchmark/BenchmarkJava",
     "commit_sha": "cf1a3e951c25e07dee587d5d6f5474f22f81928c",

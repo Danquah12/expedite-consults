@@ -577,15 +577,16 @@ export async function POST(request: Request) {
       stagedSourceFiles.length > 0
         ? runTimed('bash', [
             '-c',
-            '(timeout 30 semgrep --config /opt/semgrep-rules --json --metrics=off --max-target-bytes 49152 --timeout 5 /vercel/sandbox/repos > /tmp/repo_semgrep.json 2>/dev/null || echo \'{"results":[]}\' > /tmp/repo_semgrep.json) & ' +
-              '(timeout 15 gitleaks detect --source /vercel/sandbox/repos --no-git --exit-code 0 --report-format json --report-path /tmp/repo_gitleaks.json >/dev/null 2>&1 || echo \'[]\' > /tmp/repo_gitleaks.json) & ' +
-              '(timeout 30 checkov -d /vercel/sandbox/repos --framework terraform kubernetes dockerfile --output json --quiet --compact --soft-fail > /tmp/repo_checkov.json 2>/dev/null || echo \'[]\' > /tmp/repo_checkov.json) & ' +
-              '(timeout 25 trivy fs /vercel/sandbox/repos --offline-scan --skip-db-update --scanners vuln,misconfig,secret --quiet --format json > /tmp/repo_trivy.json 2>/dev/null || echo \'{"Results":[]}\' > /tmp/repo_trivy.json) & ' +
+            '(SG_CFGS=""; for d in python javascript typescript go java terraform dockerfile generic; do [ -d "/opt/semgrep-rules/$d" ] && SG_CFGS="$SG_CFGS --config /opt/semgrep-rules/$d"; done; [ -z "$SG_CFGS" ] && SG_CFGS="--config /opt/semgrep-rules"; timeout 45 semgrep $SG_CFGS --json --jobs 4 --metrics=off --max-target-bytes 65536 --timeout 5 /vercel/sandbox/repos > /tmp/repo_semgrep.json 2>/tmp/repo_semgrep.err; [ -s /tmp/repo_semgrep.json ] || echo \'{"results":[]}\' > /tmp/repo_semgrep.json) & ' +
+              '(timeout 15 gitleaks detect --source /vercel/sandbox/repos --no-git --exit-code 0 --report-format json --report-path /tmp/repo_gitleaks.json >/dev/null 2>&1; [ -s /tmp/repo_gitleaks.json ] || echo \'[]\' > /tmp/repo_gitleaks.json) & ' +
+              '(timeout 30 checkov -d /vercel/sandbox/repos --framework terraform kubernetes dockerfile --output json --quiet --compact --soft-fail > /tmp/repo_checkov.json 2>/dev/null; [ -s /tmp/repo_checkov.json ] || echo \'[]\' > /tmp/repo_checkov.json) & ' +
+              '(TRIVY_SCANNERS="misconfig,secret"; [ -f /root/.cache/trivy/db/trivy.db ] && TRIVY_SCANNERS="vuln,misconfig,secret"; timeout 30 trivy fs /vercel/sandbox/repos --offline-scan --skip-db-update --skip-check-update --scanners "$TRIVY_SCANNERS" --quiet --format json > /tmp/repo_trivy.json 2>/tmp/repo_trivy.err; [ -s /tmp/repo_trivy.json ] || echo \'{"Results":[]}\' > /tmp/repo_trivy.json) & ' +
               'wait; ' +
               'echo "===REPO_SEMGREP==="; cat /tmp/repo_semgrep.json 2>/dev/null; ' +
               'echo "===REPO_GITLEAKS==="; cat /tmp/repo_gitleaks.json 2>/dev/null; ' +
               'echo "===REPO_CHECKOV==="; cat /tmp/repo_checkov.json 2>/dev/null; ' +
-              'echo "===REPO_TRIVY==="; cat /tmp/repo_trivy.json 2>/dev/null'
+              'echo "===REPO_TRIVY==="; cat /tmp/repo_trivy.json 2>/dev/null; ' +
+              'echo "===REPO_DIAG==="; head -c 400 /tmp/repo_semgrep.err /tmp/repo_trivy.err 2>/dev/null || true'
           ], true)
         : Promise.resolve({ exitCode: 0, stdout: '', stderr: '', started_at: new Date().toISOString(), completed_at: new Date().toISOString() })
     ])
@@ -627,6 +628,7 @@ export async function POST(request: Request) {
       total_findings: number
       by_tool: { Semgrep: number; Gitleaks: number; Checkov: number; Trivy: number }
       repositories: ExternalSandboxRepoSummary[]
+      diagnostics?: string
       artifact_id: string
       sha256: string
     } | null = null
@@ -641,7 +643,8 @@ export async function POST(request: Request) {
       const rawSemgrep = sliceBetween(externalRepoSastRun.stdout, '===REPO_SEMGREP===', '===REPO_GITLEAKS===')
       const rawGitleaks = sliceBetween(externalRepoSastRun.stdout, '===REPO_GITLEAKS===', '===REPO_CHECKOV===')
       const rawCheckov = sliceBetween(externalRepoSastRun.stdout, '===REPO_CHECKOV===', '===REPO_TRIVY===')
-      const rawTrivy = sliceBetween(externalRepoSastRun.stdout, '===REPO_TRIVY===')
+      const rawTrivy = sliceBetween(externalRepoSastRun.stdout, '===REPO_TRIVY===', '===REPO_DIAG===')
+      const rawDiag = sliceBetween(externalRepoSastRun.stdout, '===REPO_DIAG===')
 
       const toolsExecuted = ['Semgrep', 'Gitleaks', 'Checkov', 'Trivy']
       const parsedExternal = [
@@ -650,6 +653,8 @@ export async function POST(request: Request) {
         ...parseCheckovJson(rawCheckov, slugToUrl),
         ...parseTrivyJson(rawTrivy, slugToUrl)
       ]
+      const semgrepCount = parsedExternal.filter((f) => f.engine === 'Semgrep').length
+      const trivyCount = parsedExternal.filter((f) => f.engine === 'Trivy').length
       const repoSummaries = summarizeExternalRepoFindings(parsedExternal, stagedCountsBySlug, toolsExecuted)
       for (const xr of xtrikeRecords) {
         const xrUrl = String(xr?.original_url || xr?.xtrike_repo_ref || '').toLowerCase()
@@ -663,12 +668,13 @@ export async function POST(request: Request) {
         tools_executed: toolsExecuted,
         total_findings: parsedExternal.length,
         by_tool: {
-          Semgrep: parsedExternal.filter((f) => f.engine === 'Semgrep').length,
+          Semgrep: semgrepCount,
           Gitleaks: parsedExternal.filter((f) => f.engine === 'Gitleaks').length,
           Checkov: parsedExternal.filter((f) => f.engine === 'Checkov').length,
-          Trivy: parsedExternal.filter((f) => f.engine === 'Trivy').length
+          Trivy: trivyCount
         },
         repositories: repoSummaries,
+        ...((semgrepCount === 0 || trivyCount === 0) && rawDiag ? { diagnostics: rawDiag.slice(0, 800) } : {}),
         artifact_id: `ART-${scanId}-REPO-EXT-SAST`,
         sha256: sha256Hex(externalRepoSastRun.stdout + externalRepoSastRun.stderr)
       }

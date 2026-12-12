@@ -26,7 +26,7 @@ import { analyzeCSharpProject } from './csharpDataflow.js'
 import { analyzeRustProject } from './rustDataflow.js'
 import { analyzeCppProject } from './cppDataflow.js'
 import { type JavaProjectIndex, buildJavaProjectIndex } from './javaDataflow.js'
-import { analyzePythonProject, type PythonProjectFile } from './pythonDataflow.js'
+import { analyzePythonProject, buildPythonProjectExternals, type FnSummary, type PythonProjectFile } from './pythonDataflow.js'
 import { misuseFindings } from './misuseRules.js'
 import { isLockfilePath, parseSupplyChain, matchLocalAdvisories, matchOsvAdvisories, dedupeMatches, buildCycloneDxSbom, type AdvisoryMatch, type OsvStatus } from './supplyChain.js'
 import { analyzeScaReachability, scaMatchKey, type ScaReachabilityStatus } from './scaReachability.js'
@@ -170,6 +170,7 @@ export interface AnalyzeFileContext {
   projectProperties?: Record<string, string>
   javaIndex?: JavaProjectIndex
   jspFiles?: Map<string, string>
+  pythonExternals?: Map<string, FnSummary>
   repositoryUrl?: string
   commitSha?: string
   xtrikeJobId?: string
@@ -426,7 +427,7 @@ export function analyzeFileContent(
         { finding_class: 'PATTERN_CANDIDATE', semantic_basis: `${mf.basis} Attacker reachability was NOT analyzed (line-level rule).`, confidence: 'HIGH' }
       )
     }
-    const df = analyzeDataflow(filePath, content, { properties: ctx.projectProperties, index: ctx.javaIndex, jspFiles: ctx.jspFiles })
+    const df = analyzeDataflow(filePath, content, { properties: ctx.projectProperties, index: ctx.javaIndex, jspFiles: ctx.jspFiles, pythonExternals: ctx.pythonExternals })
     for (const sk of df.suppressedSinkLines) {
       suppressedSinkKeys.add(sk)
     }
@@ -1450,10 +1451,36 @@ export async function acquireRepoSourceFromTarGz(
       /* the project pass is best effort; per-file results stand */
     }
     const tXf0 = Date.now()
-    // TP228-P1-06: whole-project Python taint (module summaries visible across imports)
+    // TP228-P1-06: whole-project Python taint & class-method summaries visible across imports
     if (deferAnalyses) {
       result.crossFile = { python_files_considered: pyProject.length, participants: 0, rounds: 0, exported_functions: 0, skipped_reason: 'DEFERRED_UNTIL_FINAL_SLICE', findings_count: 0, findings_dropped_by_cap: 0 }
     } else try {
+      if (pyProject.length > 1) {
+        const pyExternals = buildPythonProjectExternals(pyProject)
+        if (pyExternals.size > 0) {
+          for (const pf of pyProject.slice(0, 400)) {
+            if (!/\bimport\b/.test(pf.content)) continue
+            const fm = result.filesManifest.find((x) => x.file_path === pf.path)
+            if (!fm) continue
+            const nf = analyzeFileContent(pf.path, pf.content, {
+              repositoryUrl: ctxBase.repositoryUrl,
+              commitSha: ctxBase.commitSha,
+              xtrikeJobId: ctxBase.xtrikeJobId,
+              fileSha256: fm.sha256,
+              maxFindingsPerFile,
+              pythonExternals: pyExternals
+            })
+            const oldKeys = result.findings.filter((f) => f.file_path === pf.path).map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+            const newKeys = nf.map((f) => `${f.rule_id}:${f.line_number}`).sort().join('|')
+            if (oldKeys !== newKeys) {
+              result.findings = result.findings.filter((f) => f.file_path !== pf.path)
+              const room = Math.max(0, maxFindings - result.findings.length)
+              result.findings.push(...nf.slice(0, room))
+              fm.findings_count = nf.length
+            }
+          }
+        }
+      }
       const xf = analyzePythonProject(pyProject)
       let added = 0
       let dropped = 0

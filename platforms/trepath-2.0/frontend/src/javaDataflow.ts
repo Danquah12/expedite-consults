@@ -151,7 +151,7 @@ class Parser {
   clsStack: string[] = []
   classSupers = new Map<string, string[]>()
   methods: MethodDef[] = []
-  fields: Array<{ name: string; init?: Expr }> = []
+  fields: Array<{ name: string; init?: Expr; cls?: string }> = []
   constructor(public toks: Tok[]) {}
   peek(o = 0): Tok | undefined { return this.toks[this.p + o] }
   is(v: string, o = 0): boolean { const t = this.toks[this.p + o]; return !!t && t.t === 'op' && t.v === v }
@@ -288,7 +288,7 @@ class Parser {
       let init: Expr | undefined
       while (this.is('[')) { this.p += 2 }
       if (this.eat('=')) init = this.is('{') ? this.parseArrayInit() : this.parseExpr()
-      this.fields.push({ name: fname, init })
+      this.fields.push({ name: fname, init, cls: this.clsStack[this.clsStack.length - 1] })
       if (this.is(',') && this.peek(1)?.t === 'id') { this.p++; fname = this.peek()!.v; this.p++; continue }
       break
     }
@@ -768,10 +768,18 @@ interface Val {
   map?: Map<string, Val>
   cls?: string
   weakRand?: boolean
+  hasHttpScheme?: boolean
+  hasTrustedHost?: boolean
+  urlOriginPinned?: boolean
 }
 
 const unk = (): Val => ({ t: null })
-const constVal = (k: string | number | boolean, ch?: boolean): Val => ({ t: null, k, ch })
+const constVal = (k: string | number | boolean, ch?: boolean): Val => {
+  const s = typeof k === 'string' && !ch ? k : ''
+  const hasHttpScheme = /^https?:\/\//i.test(s) || undefined
+  const urlOriginPinned = /^https?:\/\/[A-Za-z0-9.-]+(?::\d+)?\//i.test(s) || undefined
+  return { t: null, k, ch, ...(hasHttpScheme ? { hasHttpScheme } : {}), ...(urlOriginPinned ? { urlOriginPinned, hasTrustedHost: true } : {}) }
+}
 
 function cloneTaint(t: Taint | null): Taint | null { return t ? { ...t, san: new Set(t.san), hops: [...t.hops] } : null }
 function cloneVal(v: Val): Val {
@@ -802,6 +810,9 @@ function joinVal(a: Val | undefined, b: Val | undefined): Val {
   if (a.isNull && b.isNull) out.isNull = true
   if (a.cls && a.cls === b.cls) out.cls = a.cls
   if (a.weakRand || b.weakRand) out.weakRand = true
+  if (a.hasHttpScheme && b.hasHttpScheme) out.hasHttpScheme = true
+  if (a.hasTrustedHost && b.hasTrustedHost) out.hasTrustedHost = true
+  if (a.urlOriginPinned && b.urlOriginPinned) out.urlOriginPinned = true
   if (a.list && b.list) {
     if (a.list.length === b.list.length) out.list = a.list.map((x, i) => joinVal(x, b.list![i]))
     else out.list = [collapse({ t: null, list: [...a.list, ...b.list] })]
@@ -851,6 +862,8 @@ const SOURCE_METHODS = new Set(['getParameter', 'getParameterValues', 'getParame
 /** encoder/validator method name -> CWEs it neutralizes (only the CWE it is designed for) */
 function neutralizes(name: string): string[] | null {
   if (/^encodeFor(?:HTML|HTMLAttribute|JavaScript|CSS|XML|XMLAttribute|URL)$/.test(name) || /^(?:escapeHtml4?|escapeXml(?:10|11)?|escapeJavaScript|htmlEscape|htmlEncode|forHtml\w*|forJavaScript|forXml\w*|sanitize|escapeEcmaScript)$/.test(name)) return ['CWE-79']
+  if (/^(?:htmlEncodeDoubleQuotes|htmlEncodeAngleBracketsAndDoubleQuotes|encodeDoubleQuotes|escapeDoubleQuotes)$/i.test(name)) return ['CWE-79:DQ_ATTR']
+  if (/^(?:htmlEncodeSingleQuotes|htmlEncodeAngleBracketsAndSingleQuotes|encodeSingleQuotes|escapeSingleQuotes)$/i.test(name)) return ['CWE-79:SQ_ATTR']
   if (name === 'encodeForSQL') return ['CWE-89']
   if (name === 'encodeForOS') return ['CWE-78']
   if (name === 'encodeForLDAP' || name === 'encodeForDN') return ['CWE-90']
@@ -890,11 +903,13 @@ export interface JavaProjectIndex {
   classes: Map<string, MethodDef[]>
   /** class name -> direct supertypes (extends/implements) */
   supers: Map<string, string[]>
+  /** class name -> static/constant literal fields */
+  constFields?: Map<string, Map<string, string | number | boolean>>
 }
 
 /** Parse the project's Java files once so calls into helper classes in OTHER files can be resolved (cross-file taint). */
 export function buildJavaProjectIndex(files: Array<{ path: string; content: string }>): JavaProjectIndex {
-  const idx: JavaProjectIndex = { classes: new Map(), supers: new Map() }
+  const idx: JavaProjectIndex = { classes: new Map(), supers: new Map(), constFields: new Map() }
   for (const f of files) {
     try {
       const p = new Parser(tokenize(f.content))
@@ -905,6 +920,13 @@ export function buildJavaProjectIndex(files: Array<{ path: string; content: stri
         const a = idx.classes.get(m.cls) ?? []
         a.push(m)
         idx.classes.set(m.cls, a)
+      }
+      for (const fld of p.fields) {
+        if (fld.cls && fld.init?.k === 'lit' && fld.init.v !== null) {
+          let cf = idx.constFields!.get(fld.cls)
+          if (!cf) { cf = new Map(); idx.constFields!.set(fld.cls, cf) }
+          cf.set(fld.name, fld.init.v)
+        }
       }
       for (const [c, s] of p.classSupers) { idx.supers.set(c, s); if (!idx.classes.has(c)) idx.classes.set(c, []) }
     } catch { /* unparsable helper files are skipped */ }
@@ -1085,13 +1107,27 @@ ame with rgc params */
     }
     if (op === '+') {
       if (l.k !== undefined && r.k !== undefined) {
-        if (typeof l.k === 'string' && !l.ch || typeof r.k === 'string' && !r.ch) return { t: null, k: String(l.k) + String(r.k) }
+        if ((typeof l.k === 'string' && !l.ch) || (typeof r.k === 'string' && !r.ch)) return constVal(String(l.k) + String(r.k))
         const a = numOf(l)
         const b = numOf(r)
-        if (a !== undefined && b !== undefined) return { t: null, k: a + b }
-        return { t: null, k: String(l.k) + String(r.k) }
+        if (a !== undefined && b !== undefined) return constVal(a + b)
+        return constVal(String(l.k) + String(r.k))
       }
-      // constant prefix/suffix are irrelevant for taint
+      if (!taintOf(l)) {
+        if (l.urlOriginPinned) {
+          return { ...base, urlOriginPinned: true, hasHttpScheme: true, hasTrustedHost: true }
+        }
+        if (!taintOf(r)) {
+          const lStr = l.k !== undefined ? String(l.k) : ''
+          const rStr = r.k !== undefined ? String(r.k) : ''
+          const hasHttpScheme = l.hasHttpScheme || /^https?:\/\//i.test(lStr)
+          const hasTrustedHost = l.hasTrustedHost || r.hasTrustedHost || (hasHttpScheme && /^[A-Za-z0-9.-]+(?::\d+)?/.test(rStr))
+          const urlOriginPinned = Boolean(hasHttpScheme && hasTrustedHost && (rStr.includes('/') || (r.k === undefined && lStr.includes(':')) || (rStr.length > 0 && r.hasTrustedHost)))
+          if (hasHttpScheme || hasTrustedHost || urlOriginPinned) {
+            return { ...base, ...(hasHttpScheme ? { hasHttpScheme } : {}), ...(hasTrustedHost ? { hasTrustedHost } : {}), ...(urlOriginPinned ? { urlOriginPinned } : {}) }
+          }
+        }
+      }
       return base
     }
     const a = numOf(l)
@@ -1153,15 +1189,73 @@ ame with rgc params */
     if (name === 'command' && args.length > 0 && recv?.cls === 'ProcessBuilder') checkSink('CWE-78', 'ProcessBuilder.command()', line, args)
     if (WRITER_SINKS.has(name) && recv?.cls === 'writer' && args.length > 0) {
       const dataArgs = name === 'format' || name === 'printf' ? args : [args[0]]
-      checkSink('CWE-79', `${name}()`, line, dataArgs)
+      const flattenConcat = (ex: Expr): Expr[] => (ex.k === 'bin' && ex.op === '+' ? [...flattenConcat(ex.l), ...flattenConcat(ex.r)] : [ex])
+      const isInsideQuotedHtmlAttr = (ex: Expr, qChar: '"' | "'"): boolean => {
+        const leaves = flattenConcat(ex)
+        let prefix = ''
+        let sawTainted = false
+        for (let idx = 0; idx < leaves.length; idx++) {
+          const v = evalExpr(leaves[idx], fr)
+          if (!taintOf(v)) {
+            if (v.k !== undefined) prefix += String(v.k)
+            continue
+          }
+          sawTainted = true
+          const attrRe = qChar === '"'
+            ? /<[a-zA-Z][a-zA-Z0-9:-]*(?:\s+[^>]*)?\s([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*"[^"]*$/
+            : /<[a-zA-Z][a-zA-Z0-9:-]*(?:\s+[^>]*)?\s([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*'[^']*$/
+          const openM = attrRe.exec(prefix)
+          if (!openM) return false
+          const attrName = openM[1].toLowerCase()
+          if (/^on/.test(attrName) || /^(?:href|src|action|formaction|data|style|srcdoc)$/.test(attrName)) return false
+          let closed = false
+          for (let j = idx + 1; j < leaves.length; j++) {
+            const nv = evalExpr(leaves[j], fr)
+            if (nv.k !== undefined) {
+              const s = String(nv.k)
+              const qIdx = s.indexOf(qChar)
+              const gtIdx = s.indexOf('>')
+              if (qIdx >= 0 && (gtIdx < 0 || qIdx <= gtIdx)) { closed = true; break }
+              if (gtIdx >= 0) return false
+            }
+          }
+          if (!closed) return false
+        }
+        return sawTainted
+      }
+      const addSanToVal = (v: Val, cwe: string) => {
+        if (v.t) v.t.san.add(cwe)
+        if (v.list) v.list.forEach((x) => addSanToVal(x, cwe))
+        if (v.map) v.map.forEach((x) => addSanToVal(x, cwe))
+      }
+      const resolvedArgs = dataArgs.map((a, idx) => {
+        const rawExpr = name === 'format' || name === 'printf' ? e.args[idx] : e.args[0]
+        const t = taintOf(a)
+        if (!t || !rawExpr) return a
+        const dqOk = t.san.has('CWE-79:DQ_ATTR') && isInsideQuotedHtmlAttr(rawExpr, '"')
+        const sqOk = t.san.has('CWE-79:SQ_ATTR') && isInsideQuotedHtmlAttr(rawExpr, "'")
+        if (!dqOk && !sqOk) return a
+        const c = cloneVal(a)
+        addSanToVal(c, 'CWE-79')
+        return c
+      })
+      checkSink('CWE-79', `${name}()`, line, resolvedArgs)
     }
     if ((name === 'setAttribute' || name === 'putValue') && args.length >= 2) checkSink('CWE-501', `${name}()`, line, [args[0], args[1]])
     if (name === 'search' && args.length >= 2 && (/DirContext|LdapContext|LdapTemplate|LdapOperations|Ldap/i.test(recv?.cls ?? '') || /ldap|dirctx|dircontext/i.test(q ?? ''))) checkSink('CWE-90', 'DirContext.search()', line, args.slice(0, 3).filter((a) => !a.list || true))
     if ((name === 'evaluate' || name === 'compile') && args.length >= 1 && recv && (/XPath/i.test(recv.cls ?? '') || /xpath|\bxp\b/i.test(q ?? ''))) checkSink('CWE-643', `XPath.${name}()`, line, [args[0]])
     if (q && /(?:^|\.)Paths$/.test(q) && name === 'get' && args.length > 0) checkSink('CWE-22', 'Paths.get()', line, args)
     if (q && /(?:^|\.)Files$/.test(q) && args.length > 0 && /^(?:newInputStream|newOutputStream|newBufferedReader|newBufferedWriter|readAllBytes|readAllLines|readString|write|writeString|delete|deleteIfExists|copy|move|lines|list|walk|createFile|createDirectory)$/.test(name)) checkSink('CWE-22', `Files.${name}()`, line, [args[0]])
-    if (name === 'sendRedirect' && args.length > 0 && (recv?.cls === 'response' || /response|resp/i.test(q ?? ''))) checkSink('CWE-601', 'sendRedirect()', line, [args[0]])
-    if (name === 'getRequestDispatcher' && args.length > 0) checkSink('CWE-22', 'getRequestDispatcher()', line, [args[0]])
+    if (name === 'sendRedirect' && args.length > 0 && (recv?.cls === 'response' || /response|resp/i.test(q ?? ''))) {
+      const targetVal = cloneVal(args[0])
+      const markRedirectSafe = (v: Val) => {
+        if (v.t) v.t.san.add('CWE-601')
+        if (v.list) v.list.forEach(markRedirectSafe)
+        if (v.map) v.map.forEach(markRedirectSafe)
+      }
+      if (targetVal.urlOriginPinned) markRedirectSafe(targetVal)
+      checkSink('CWE-601', 'sendRedirect()', line, [targetVal])
+    }
     if (name === 'getResourceAsStream' && args.length > 0) checkSink('CWE-22', 'getResourceAsStream()', line, [args[0]])
 
     // ---- insecure-API facts ----
@@ -1188,6 +1282,9 @@ ame with rgc params */
       return unk() // unresolved configuration value: the declared default is NOT assumed to be the deployed value
     }
     if (name === 'getWriter' || (name === 'getOutputStream' && recv?.cls === 'response')) return { t: null, cls: 'writer' }
+    if (name === 'getServerName' && (recv?.cls === 'request' || (recv !== null && recv.t === null && q !== null && /request|req$/i.test(q)))) {
+      return { t: null, hasTrustedHost: true }
+    }
     if (name === 'getRuntime') return { t: null, cls: 'Runtime' }
     if (name === 'getSession') return { t: null, cls: 'session' }
 
@@ -1338,6 +1435,10 @@ ame with rgc params */
         return { t: null, cls: e.name }
       }
       case 'member': {
+        // resolve static/constant fields from project helper classes when indexed (e.g. FileConstants.HTTP_PREFIX)
+        if (e.obj.k === 'id' && index?.constFields?.get(e.obj.name)?.has(e.name)) {
+          return constVal(index.constFields.get(e.obj.name)!.get(e.name)!)
+        }
         // symbolic enum / static-final constant: Type.NAME is a distinct constant (equal only to itself)
         if (e.obj.k === 'id' && /^[A-Z]/.test(e.obj.name) && /^[A-Z][A-Z0-9_]*$/.test(e.name) && !fr.env.has(e.obj.name) && !globals.has(e.obj.name)) return constVal(`enum:${e.obj.name}.${e.name}`)
         const base = evalExpr(e.obj, fr)
