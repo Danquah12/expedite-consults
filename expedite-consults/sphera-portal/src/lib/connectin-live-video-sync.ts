@@ -584,6 +584,7 @@ export const LIVE_YOUTUBE_RSS_CHANNELS: LiveRssChannelConfig[] = [
   },
 ]
 
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
 const CONTINUOUS_SYNC_CADENCE_MS = 15 * 60 * 1000
 const MEMORY_CACHE_TTL_MS = 3 * 60 * 1000
 
