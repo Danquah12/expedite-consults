@@ -76,7 +76,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     creatorAvatar: AVATARS.m2,
     followersText: "78,400 followers",
     sourceProvider: "peertube",
-    directVideoUrl: "https://peertubewatch.b-cdn.net/web-videos/aa327290-f5d3-4166-9ce8-dba862859cfd-0.mp4",
+    directVideoUrl: "https://peertubewatch.b-cdn.net/streaming-playlists/hls/c04c1a17-f91d-4e73-a879-1d4e6c6e30d0/988b2e4b-12ed-4863-9772-e1b6c9f8fc2f-720-fragmented.mp4",
     thumbnailUrl: "https://peertube.watch/lazy-static/thumbnails/67adb50b-590f-49a5-9fab-569d8f57054b.jpg",
     duration: "1:27",
     caption:
@@ -195,7 +195,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     creatorAvatar: AVATARS.f2,
     followersText: "41,800 followers",
     sourceProvider: "peertube",
-    directVideoUrl: "https://spectra-prod.us-east-1.linodeobjects.com/videos/426093fd-530a-4736-8add-577172ff72b0-0.mp4",
+    directVideoUrl: "https://spectra-prod.us-east-1.linodeobjects.com/streaming-playlistshls/1f6b7f5d-0c37-4543-85dc-2161499f1be0/0bfac499-54ef-4c34-a717-49b9e51d0900-1080-fragmented.mp4",
     thumbnailUrl: "https://spectra.video/lazy-static/thumbnails/b00805c0-2143-4ecb-9e5b-e3ce97fc3f7e.png",
     duration: "11:33",
     caption:
@@ -475,7 +475,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     creatorAvatar: AVATARS.f3,
     followersText: "118,200 followers",
     sourceProvider: "peertube",
-    directVideoUrl: "https://cdn.f-h.co/peertube.world/13b4fd0b-49ad-4b83-b5b1-cce790bce73f-0.mp4",
+    directVideoUrl: "https://cdn.f-h.co/peertube.world-playlists/hls/1f944950-1771-48ef-81a8-3f98143b51f3/3b50ab31-8df6-4641-ab48-fc5487403b10-608-fragmented.mp4",
     thumbnailUrl: "https://peertube.world/lazy-static/thumbnails/df7d8de5-18d0-447d-9b97-5209d8550934.jpg",
     duration: "2:44",
     caption:
@@ -869,7 +869,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     creatorAvatar: AVATARS.m4,
     followersText: "88,700 followers",
     sourceProvider: "peertube",
-    directVideoUrl: "https://tube.loping.net/static/web-videos/d2f0d84f-e8c8-4f70-bdaa-33fb0ff15e17-0.mp4",
+    directVideoUrl: "https://tube.loping.net/static/streaming-playlists/hls/6f92d6fe-46f3-4db4-9337-7e13884511b6/cd0a9723-9ca2-453d-8a1b-bc41a0de5ee3-720-fragmented.mp4",
     thumbnailUrl: "https://tube.loping.net/lazy-static/thumbnails/3c0812de-7856-47b5-99b3-5ab0b971e0a0.jpg",
     duration: "28:28",
     caption:
@@ -896,7 +896,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     creatorAvatar: AVATARS.m5,
     followersText: "54,200 followers",
     sourceProvider: "peertube",
-    directVideoUrl: "https://tube.loping.net/static/web-videos/b4c3a782-7ec0-4964-a453-5444b9ffc667-0.mp4",
+    directVideoUrl: "https://tube.loping.net/static/streaming-playlists/hls/28e92cce-05af-41be-9c44-8ea3154fd01d/59ad39ca-1e7a-4efa-97c2-421f1c6c858a-720-fragmented.mp4",
     thumbnailUrl: "https://tube.loping.net/lazy-static/thumbnails/96bc61f4-056b-412b-8db3-182edc5f45b3.jpg",
     duration: "4:39",
     caption:
@@ -1093,7 +1093,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     creatorAvatar: AVATARS.m6,
     followersText: "156,000 followers",
     sourceProvider: "peertube",
-    directVideoUrl: "https://tube.loping.net/static/web-videos/3c6f2f0d-c6ff-404d-9a21-7d08a7c2cfc4-0.mp4",
+    directVideoUrl: "https://tube.loping.net/static/streaming-playlists/hls/f79e3b3f-d02c-4fe6-b925-cfbacd91e410/99fb171b-bb31-40ce-b1b2-ab1ecc16a3e8-720-fragmented.mp4",
     thumbnailUrl: "https://tube.loping.net/lazy-static/thumbnails/333b7161-3317-470b-ac57-12774c9c9d13.jpg",
     duration: "4:27",
     caption:
@@ -1178,7 +1178,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     creatorAvatar: AVATARS.m7,
     followersText: "74,800 followers",
     sourceProvider: "peertube",
-    directVideoUrl: "https://media.clip.place/web-videos/5122c58e-140f-4ac0-927e-eac6c918f637-0.mp4",
+    directVideoUrl: "https://media.clip.place/streaming-playlists/hls/1ab770e7-e2a6-41e8-a2c7-442d50c1e61c/37c8ecea-1953-4401-91b7-6165c69860dd-720-fragmented.mp4",
     thumbnailUrl: "https://clip.place/lazy-static/thumbnails/9245d972-5414-445f-b113-1dd7f57582d5.jpg",
     duration: "26:04",
     caption:
