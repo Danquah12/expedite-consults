@@ -534,7 +534,7 @@ export async function POST(req: NextRequest) {
       : [];
 
     if (rawUrls.length === 0) {
-      return NextResponse.json({ error: 'Provide at least one YouTube, Vimeo, or MP4 video URL.' }, { status: 400 });
+      return NextResponse.json({ error: 'Provide at least one direct .mp4 or .webm HD video stream URL.' }, { status: 400 });
     }
 
     const catTag = String(body.category || 'movies').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'movies';
@@ -576,11 +576,13 @@ export async function POST(req: NextRequest) {
 
     for (const rawUrl of rawUrls) {
       if (!/^https?:\/\//i.test(rawUrl)) continue;
-      const ytId = extractYt(rawUrl);
-      const vimeoId = !ytId ? extractVimeo(rawUrl) : null;
+      const isYtBlocked = /(?:youtube\.com|youtu\.be)/i.test(rawUrl);
+      if (isYtBlocked) continue;
+      const ytId: string | null = null;
+      const vimeoId = extractVimeo(rawUrl);
       const isDirectVideo = /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(rawUrl);
 
-      if (!ytId && !vimeoId && !isDirectVideo) continue;
+      if (!vimeoId && !isDirectVideo) continue;
 
       const normalizedUrl = ytId
         ? `https://www.youtube.com/watch?v=${ytId}`
@@ -666,7 +668,7 @@ export async function POST(req: NextRequest) {
 
     if (imported.length === 0) {
       return NextResponse.json(
-        { error: 'No valid YouTube, Vimeo, or .mp4/.webm URLs detected.' },
+        { error: 'Only direct .mp4 / .webm HD video URLs are accepted so VibeLoop plays 100% natively without external logos.' },
         { status: 400 }
       );
     }

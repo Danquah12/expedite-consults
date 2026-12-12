@@ -33,15 +33,15 @@ const FALLBACK_CINEMA_POSTER =
 const FEATURED_PARTY_ROOMS = [
   {
     code: 'CINEMA-NIGHT',
-    label: '🎬 2026 Global Blockbuster Cinema',
+    label: '🎬 2026 Cinema & Sci-Fi Night',
     theme: 'cinema' as const,
-    preferredIds: ['vid-gmov-holly-01', 'vid-gmov-afro-01', 'vid-gmov-india-01', 'vid-gmov-asia-01', 'vid-movie-01'],
+    preferredIds: ['vid-nmp4-2026-01', 'vid-movie-01', 'vid-movie-08', 'vid-cinema-09', 'vid-movie-06'],
   },
   {
-    code: 'NOLLY-PARTY',
-    label: '🌍 Nollywood & Africa Full Movies',
+    code: 'SPACE-DOCS',
+    label: '🚀 2026 Global Space & Docs',
     theme: 'cinema' as const,
-    preferredIds: ['vid-gmov-afro-01', 'vid-gmov-afro-02', 'vid-gmov-afro-04', 'vid-gmov-afro-08', 'vid-gmov-afro-11'],
+    preferredIds: ['vid-nmp4-2026-03', 'vid-nmp4-2026-04', 'vid-nmp4-2026-07', 'vid-nmp4-2026-10', 'vid-cinema-16'],
   },
   {
     code: 'DROP-SQUAD',
@@ -77,24 +77,22 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
   const id = String(v?.id || '');
   const hay = `${v?.caption || ''} ${(v?.hashtags || []).join(' ')} ${v?.linkedProduct?.title || ''} ${v?.linkedProduct?.brand || ''} ${v?.linkedProduct?.category || ''}`.toLowerCase();
 
-  if (roomCode === 'NOLLY-PARTY') {
+  if (roomCode === 'SPACE-DOCS') {
     return (
-      id.startsWith('vid-gmov-afro-') ||
-      /nollywood|bimbo ademoye|ruth kadiri|omoni oboli|maurice sam|uche nancy|#nollywood/.test(hay)
+      id.startsWith('vid-nmp4-') ||
+      id.startsWith('vid-gsync-mp4-') ||
+      /space|artemis|mars|cosmos|aviation|x-59|documentary|nasa/.test(hay)
     );
   }
 
   if (roomCode === 'CINEMA-NIGHT' || roomCode.startsWith('PARTY-')) {
     return (
-      id.startsWith('vid-gmov-') ||
+      id.startsWith('vid-nmp4-') ||
       id.startsWith('vid-gsync-') ||
-      id.startsWith('vid-ytshop-') ||
       id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
-      id.startsWith('vid-2020s-') ||
       id.startsWith('vid-movie-') ||
       id.startsWith('vid-cinema-') ||
-      hay.includes('#fullmovie') ||
       hay.includes('#2026cinema') ||
       hay.includes('#2020smovies') ||
       hay.includes('#movies') ||
@@ -138,7 +136,9 @@ function pickStarterForRoom(roomCode: string, list: any[]): any | null {
   const currentGlobal = list.filter(
     (v) =>
       matchesRoomTheme(v, roomCode) &&
-      (String(v?.id || '').startsWith('vid-gmov-') || String(v?.id || '').startsWith('vid-gsync-'))
+      (String(v?.id || '').startsWith('vid-nmp4-') ||
+        String(v?.id || '').startsWith('vid-gsync-') ||
+        String(v?.id || '').startsWith('vid-allwalks-'))
   );
   if (currentGlobal.length > 0) return currentGlobal[0];
   const themed = list.filter((v) => matchesRoomTheme(v, roomCode) && Number(v?.duration || 60) >= 30);
@@ -324,7 +324,7 @@ export function WatchPartyHub({
     };
     const isCurrentGlobal = (v: any) => {
       const id = String(v?.id || '');
-      return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-');
+      return id.startsWith('vid-nmp4-') || id.startsWith('vid-gsync-') || id.startsWith('vid-allwalks-');
     };
     return [
       ...pool.filter((v) => isCurrentGlobal(v) && !isVintage(v)),
@@ -1235,7 +1235,7 @@ export function WatchPartyHub({
         style={{
           display: 'grid',
           gridTemplateColumns:
-            ytId && smartAdCfg.subscriptionPlan !== 'premium' && partyCommercialPool.length > 0
+            Boolean(activeVideo) && !showPartyChat && smartAdCfg.subscriptionPlan !== 'premium' && partyCommercialPool.length > 0
               ? 'minmax(0, 1fr) 320px'
               : 'minmax(0, 1fr)',
           gap: 16,
@@ -1253,7 +1253,7 @@ export function WatchPartyHub({
         {/* Synced Cinema-Wide Video Stage */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Dedicated Top VibeLoop & Bazaar Shoppable Header Bar above YouTube Embeds (Hidden during full-stage ad break) */}
-          {ytId && !partyAdBreakActive && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
+          {!partyAdBreakActive && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
             <div
               style={{
                 padding: '6px 14px',
@@ -2131,7 +2131,8 @@ export function WatchPartyHub({
       </div>
 
       {/* Eye-Level Right-Side Expanded 3-Product Live Video Advert Rail beside YouTube Streams in Watch Party */}
-      {ytId &&
+      {Boolean(activeVideo) &&
+        !showPartyChat &&
         smartAdCfg.subscriptionPlan !== 'premium' &&
         partyCommercialPool.length > 0 &&
         (() => {
