@@ -560,12 +560,48 @@ export function ConnectLnStudioPlayer({
     }
   }, [effectiveStopped])
 
-  // Never interrupt what is being said in ANY video!
-  // Adverts ONLY play on REAL player-reported end events:
-  // - HTML5 <video> triggers endroll strictly inside `onEnded` (100% of speech completed).
-  // - YouTube triggers endroll strictly inside `pState === 0` (ENDED).
-  // - Vimeo triggers endroll strictly inside `evt === "ended"`.
-  // Never guess/cut off videos early based on fallback/estimated `duration` clocks!
+  // Restored Mid-Roll & End-Roll VibeLoop Market + Bazaar Marketplace Video Adverts:
+  // - Mid-roll triggers cleanly once at 50% for medium clips (18s–69s) or at 30s for longer practitioner videos (>= 70s),
+  //   pausing the underlying video cleanly, playing the full uninterrupted commercial with sound, and resuming right where it paused!
+  // - Short clips (< 18s) finish 100% before showing their end-roll advert.
+  // - End-roll triggers on REAL player-reported end events (`onEnded`, YouTube `pState === 0`, Vimeo `evt === "ended"`).
+  useEffect(() => {
+    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 18) {
+      return
+    }
+    const canPauseCleanly =
+      Boolean(html5VideoRef.current) ||
+      Boolean(ytIframeRef.current?.contentWindow) ||
+      (effectiveProvider === "vimeo" && vimeoReadyRef.current)
+    if (!canPauseCleanly) return
+
+    const midTarget = duration >= 70 ? 30 : duration * 0.5
+    if (!midRollDoneRef.current && currentTime >= midTarget && currentTime < duration - 3) {
+      midRollDoneRef.current = true
+      adPhaseRef.current = "midroll"
+      if (html5VideoRef.current && !html5VideoRef.current.paused) {
+        try {
+          html5VideoRef.current.pause()
+        } catch {}
+      } else if (ytIframeRef.current?.contentWindow) {
+        try {
+          ytIframeRef.current.contentWindow.postMessage(
+            JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+            "*"
+          )
+        } catch {}
+      } else if (effectiveProvider === "vimeo") {
+        try {
+          externalIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ method: "pause" }),
+            "*"
+          )
+        } catch {}
+      }
+      setShowMoreVideosOverlay(false)
+      setAdPhase("midroll")
+    }
+  }, [currentTime, duration, isPlaying, effectiveStopped, effectiveProvider])
 
   useEffect(() => {
     const parts = (activeDurationLabel || "").split(":").map(Number)
@@ -1457,7 +1493,7 @@ export function ConnectLnStudioPlayer({
               setIsPlaying(false)
               setPlaybackPhase("paused")
               setControlsVisible(true)
-              if (!dismissedPauseOverlayRef.current) {
+              if (adPhaseRef.current === "none" && !dismissedPauseOverlayRef.current) {
                 setShowMoreVideosOverlay(true)
               }
             } else if (pState === -1) {
@@ -2619,7 +2655,9 @@ export function ConnectLnStudioPlayer({
             preferMuted={false}
             onComplete={() => {
               const completedPhase = adPhaseRef.current
+              adPhaseRef.current = "none"
               setAdPhase("none")
+              setShowMoreVideosOverlay(false)
               const v = html5VideoRef.current
               const atEnd =
                 completedPhase === "endroll" &&
@@ -2636,6 +2674,17 @@ export function ConnectLnStudioPlayer({
                 v.play().catch(() => {})
               } else if (ytIframeRef.current?.contentWindow) {
                 try {
+                  if (!initialMuted && !shouldMuteForTranslation()) {
+                    ytIframeRef.current.contentWindow.postMessage(
+                      JSON.stringify({ event: "command", func: "unMute", args: [] }),
+                      "*"
+                    )
+                    ytIframeRef.current.contentWindow.postMessage(
+                      JSON.stringify({ event: "command", func: "setVolume", args: [100] }),
+                      "*"
+                    )
+                    setIsMutedState(false)
+                  }
                   ytIframeRef.current.contentWindow.postMessage(
                     JSON.stringify({ event: "command", func: "playVideo", args: [] }),
                     "*"

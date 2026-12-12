@@ -25,7 +25,6 @@ import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
 import { EXCITING_CINEMA_CATALOG } from './exciting-cinema-catalog';
 import { VL_TUBE_CURATED_PACK } from './vl-tube-curated-pack';
 import { GLOBAL_CURRENT_MOVIES_PACK } from './global-current-movies-pack';
-import { VIBELOOP_ORIGINALS_SEASON1 } from './vibeloop-originals-catalog';
 import { FASTSTART_VIDEO_UPGRADES } from './faststart-video-upgrades';
 import {
   mongoDeleteEducationDeck,
@@ -2403,37 +2402,11 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Remove legacy static PowerPoint bullet-slide clips (vid-bzr-*), burnt-in blurry text zoom slides (vid-org-w5-*, vid-eats-w4-*),
-  // AND all external YouTube / ytimg embed records so 100% of videos play natively in VibeLoop's player with ONLY [V] VibeLoop branding!
+  // Remove legacy static PowerPoint bullet-slide clips (vid-bzr-*) and burnt-in blurry text zoom slides (vid-org-w5-*, vid-eats-w4-*)
+  // so every single video on For You & VL Tube is a crystal-clear, full-motion HD video!
   parsed.videos = parsed.videos.filter((v) => {
     const vid = String(v?.id || '');
-    const vUrl = String(v?.videoUrl || '');
-    const cUrl = String(v?.coverUrl || '');
-    if (
-      vid.startsWith('vid-bzr-') ||
-      vid.startsWith('vid-org-w5-') ||
-      vid.startsWith('vid-eats-w4-') ||
-      vid.startsWith('vid-gsync-yt-') ||
-      vid.startsWith('vid-tube-pack-') ||
-      vid.startsWith('vid-ytshop-') ||
-      vid.startsWith('vid-2020s-') ||
-      vid.startsWith('vid-gmov-') ||
-      /(?:youtube\.com|youtu\.be|youtube-nocookie\.com|ytimg\.com)/i.test(vUrl) ||
-      /(?:youtube\.com|youtu\.be|ytimg\.com)/i.test(cUrl)
-    ) {
-      return false;
-    }
-    if (typeof v?.caption === 'string') {
-      v.caption = v.caption
-        .replace(/\bYouTube\b/gi, 'VibeLoop')
-        .replace(/#youtube\b/gi, '#vibeloop');
-    }
-    if (Array.isArray(v?.hashtags)) {
-      v.hashtags = v.hashtags.map((h: string) =>
-        String(h || '').toLowerCase() === 'youtube' ? 'vibeloop' : h
-      );
-    }
-    return true;
+    return !vid.startsWith('vid-bzr-') && !vid.startsWith('vid-org-w5-') && !vid.startsWith('vid-eats-w4-');
   });
 
   // Distribute clean 1080p full-motion Gemini Omni commercials across all 24 real human community creators!
@@ -2550,7 +2523,8 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Register & Front-Load 16 Verified 2025-2026 Pure Native HD .MP4 Cinema & Global Broadcasts (Zero external logos, 100% Native VibeLoop Player)
+  // Register & Front-Load 42 Live-Verified Current (2025-2026) Global Full-Length Movies & Studio Theatrical Previews
+  // (Hollywood Full Movies, Nollywood & Ghana 2026 Hits, Bollywood/Pan-India 4K, East Asia ENGSUB Action/Sci-Fi, Feature Docs & IMAX Previews)
   const globalMoviesNewFront: StoredVideo[] = [];
   for (let i = 0; i < GLOBAL_CURRENT_MOVIES_PACK.length; i++) {
     const gm = GLOBAL_CURRENT_MOVIES_PACK[i];
@@ -2568,13 +2542,14 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
         }
       : null;
     const tagList = Array.from(
-      new Set(['vltube', 'globalsync', '2026cinema', 'movies', ...gm.tags])
+      new Set(['vltube', 'globalsync', '2026cinema', 'movies', gm.bucket, ...gm.tags])
     );
-    const caption = `🎬 ${gm.title} (${gm.regionLabel} · ${gm.studio}) ${tagList
+    const badgePrefix = gm.isFullMovie ? '🎬 FULL MOVIE · ' : '🍿 2026 CINEMA · ';
+    const caption = `${badgePrefix}${gm.title} (${gm.regionLabel} · ${gm.studio}) ${tagList
       .map((t) => `#${t}`)
       .join(' ')}`;
-    const videoUrl = gm.videoUrl;
-    const coverUrl = gm.coverUrl;
+    const videoUrl = `https://www.youtube.com/watch?v=${gm.ytId}`;
+    const coverUrl = `https://i.ytimg.com/vi/${gm.ytId}/hqdefault.jpg`;
     const existing = existingById.get(gm.id);
     if (!existing) {
       const created: StoredVideo = {
@@ -2615,70 +2590,6 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
   }
   if (globalMoviesNewFront.length > 0) {
     parsed.videos.unshift(...globalMoviesNewFront);
-  }
-
-  // Register & Premiere 10 Flagship VibeLoop Originals Season 1 Widescreen Native .MP4 Movies (with Timed Cinema Subtitles & Zero External Logos)
-  const originalsNewFront: StoredVideo[] = [];
-  for (let i = 0; i < VIBELOOP_ORIGINALS_SEASON1.length; i++) {
-    const orig = VIBELOOP_ORIGINALS_SEASON1[i];
-    const assignedCreatorId = diverseCreatorPool[(i + 1) % diverseCreatorPool.length] || uNora;
-    const tagList = Array.from(
-      new Set(['vibelooporiginals', '2026cinema', 'movies', 'vltube', ...orig.tags])
-    );
-    const caption = `🎬 ${orig.title} — ${orig.logline} ${tagList.map((t) => `#${t}`).join(' ')}`;
-    const mappedCaptions = orig.captions.map((c) => ({
-      startSec: c.start,
-      endSec: c.end,
-      start: c.start,
-      end: c.end,
-      text: c.text,
-    })) as any;
-    const existing = existingById.get(orig.id);
-    if (!existing) {
-      const created: StoredVideo = {
-        id: orig.id,
-        creatorId: assignedCreatorId,
-        caption,
-        hashtags: tagList,
-        visibility: 'public',
-        status: 'published',
-        broadcastMode: 'tv_broadcast',
-        videoUrl: orig.videoUrl,
-        shareMp4Url: orig.videoUrl,
-        coverUrl: orig.coverUrl,
-        duration: orig.durationSec,
-        hue1: 222,
-        hue2: 168,
-        viewsCount: orig.viewsCount,
-        completionRate: 0.98,
-        likesCount: Math.max(3200, Math.round(orig.viewsCount * 0.042)),
-        commentsCount: 0,
-        bookmarksCount: Math.max(780, Math.round(orig.viewsCount * 0.011)),
-        sharesCount: Math.max(410, Math.round(orig.viewsCount * 0.006)),
-        soundTrackId: 'original',
-        captions: mappedCaptions,
-        publishedAt: orig.publishedAt,
-      };
-      (created as any).isVibeLoopOriginal = true;
-      (created as any).genreLabel = orig.genreLabel;
-      originalsNewFront.push(created);
-      existingById.set(orig.id, created);
-    } else {
-      existing.creatorId = assignedCreatorId;
-      existing.videoUrl = orig.videoUrl;
-      existing.shareMp4Url = orig.videoUrl;
-      existing.coverUrl = orig.coverUrl;
-      existing.caption = caption;
-      existing.duration = orig.durationSec;
-      existing.hashtags = tagList;
-      existing.captions = mappedCaptions;
-      existing.publishedAt = orig.publishedAt;
-      (existing as any).isVibeLoopOriginal = true;
-      (existing as any).genreLabel = orig.genreLabel;
-    }
-  }
-  if (originalsNewFront.length > 0) {
-    parsed.videos.unshift(...originalsNewFront);
   }
   // Note: Static PowerPoint slide clips (BAZAAR_CATALOG_VIDEOS / vid-bzr-*) are intentionally excluded from video feeds
   // so only crystal-clear, full-motion HD videos play across For You, VL Tube, Watch Party, and Ad Rails.

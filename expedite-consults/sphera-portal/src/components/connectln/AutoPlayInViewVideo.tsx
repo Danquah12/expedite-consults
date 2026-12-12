@@ -191,10 +191,33 @@ export function AutoPlayInViewVideo({
         onTimeUpdate: (vid) => {
           const t = vid.currentTime || 0
           resumeTimeRef.current = t
+          const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
           const now = performance.now()
           if (now - lastTimeEmitRef.current >= 320) {
             lastTimeEmitRef.current = now
             setCurrentTime(t)
+          }
+          // Restored mid-roll full VibeLoop / Bazaar video advert (50% for medium clips, 30s for long videos; short clips < 18s finish 100% first)
+          const midTarget = d >= 70 ? 30 : d * 0.5
+          if (
+            !midRollDoneRef.current &&
+            adPhaseRef.current === "none" &&
+            isInFocusRef.current &&
+            d >= 18 &&
+            t >= midTarget &&
+            t < d - 3
+          ) {
+            midRollDoneRef.current = true
+            adPhaseRef.current = "midroll"
+            programmaticPauseRef.current = true
+            try {
+              vid.pause()
+            } catch {}
+            window.setTimeout(() => {
+              programmaticPauseRef.current = false
+            }, 80)
+            setAdPhase("midroll")
+            return
           }
         },
         onEnded: () => {
@@ -817,10 +840,34 @@ export function AutoPlayInViewVideo({
           onTimeUpdate={(e) => {
             const vid = e.currentTarget
             const t = vid.currentTime || 0
+            resumeTimeRef.current = t
+            const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
             const now = performance.now()
             if (now - lastTimeEmitRef.current >= 320) {
               lastTimeEmitRef.current = now
               setCurrentTime(t)
+            }
+            // Restored mid-roll full VibeLoop / Bazaar video advert (50% for medium clips, 30s for long videos; short clips < 18s finish 100% first)
+            const midTarget = d >= 70 ? 30 : d * 0.5
+            if (
+              !midRollDoneRef.current &&
+              adPhaseRef.current === "none" &&
+              isInFocusRef.current &&
+              d >= 18 &&
+              t >= midTarget &&
+              t < d - 3
+            ) {
+              midRollDoneRef.current = true
+              adPhaseRef.current = "midroll"
+              programmaticPauseRef.current = true
+              try {
+                vid.pause()
+              } catch {}
+              window.setTimeout(() => {
+                programmaticPauseRef.current = false
+              }, 80)
+              setAdPhase("midroll")
+              return
             }
           }}
           onEnded={() => {
@@ -865,7 +912,7 @@ export function AutoPlayInViewVideo({
           }}
           onPause={() => {
             setIsPlaying(false)
-            if (!programmaticPauseRef.current) {
+            if (!programmaticPauseRef.current && adPhaseRef.current === "none") {
               userPausedInViewRef.current = true
             }
           }}
@@ -928,7 +975,7 @@ export function AutoPlayInViewVideo({
           </button>
         )}
 
-        {/* Full-Length VibeLoop / Bazaar End-Roll Video Advert (Plays 100% to completion AFTER video ends!) */}
+        {/* Full-Length VibeLoop / Bazaar Mid-Roll & End-Roll Video Adverts (Plays 100% uninterrupted with sound, then resumes cleanly!) */}
         {adPhase !== "none" && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
@@ -938,11 +985,13 @@ export function AutoPlayInViewVideo({
             preferMuted={false}
             onComplete={() => {
               const finishedPhase = adPhaseRef.current
+              adPhaseRef.current = "none"
               setAdPhase("none")
               if (finishedPhase === "endroll") {
                 if (loop && isInFocusRef.current) {
                   // Only restart from 0:00 AFTER the entire advert finished speaking!
                   endRollDoneRef.current = false
+                  midRollDoneRef.current = false
                   resumeTimeRef.current = 0
                   if (videoRef.current) {
                     try {

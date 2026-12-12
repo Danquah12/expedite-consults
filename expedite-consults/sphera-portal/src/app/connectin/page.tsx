@@ -4079,7 +4079,7 @@ export default function ConnectLnPage() {
 
     const isVintageArchivalNoise = (p: Post): boolean => {
       const hay = `${p.id || ""} ${p.author?.name || ""} ${p.media?.title || ""} ${p.content || ""}`
-      return /\b(19[2-7]\d|handy\s*\(jam\)|prelinger|sitcom-style sponsored film|young man'?s fancy)\b/i.test(hay)
+      return /(?:^|[^0-9])19[2-7]\d(?:$|[^0-9])|\b(handy\s*\(jam\)|prelinger|sitcom-style sponsored film|young man'?s fancy)\b/i.test(hay)
     }
 
     const isDirectModernRealHumanMp4 = (p: Post): boolean =>
@@ -4138,6 +4138,9 @@ export default function ConnectLnPage() {
           !isAiGeneratedVideo(p) &&
           !isVintageArchivalNoise(p) &&
           !realHumanOpenWebIds.has(p.id) &&
+          String(p.media?.sourceProvider || '').toLowerCase() !== 'archive_org' &&
+          !String(p.media?.directVideoUrl || '').includes('archive.org') &&
+          !String(p.media?.embedUrl || '').includes('archive.org') &&
           !/(?:geo\.|www\.)?dailymotion\.com\/(?:player\.html|embed\/)/i.test(String(p.media?.embedUrl || ''))
       ),
       "vid_real_streams",

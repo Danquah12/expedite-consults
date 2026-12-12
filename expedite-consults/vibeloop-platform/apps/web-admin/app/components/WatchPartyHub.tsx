@@ -33,15 +33,15 @@ const FALLBACK_CINEMA_POSTER =
 const FEATURED_PARTY_ROOMS = [
   {
     code: 'CINEMA-NIGHT',
-    label: '🎬 VibeLoop Originals & 2026 Cinema',
+    label: '🎬 2026 Global Blockbuster Cinema',
     theme: 'cinema' as const,
-    preferredIds: ['vid-orig-skyline-01', 'vid-orig-joseph-01', 'vid-orig-odyssey-01', 'vid-cinema-09', 'vid-movie-01'],
+    preferredIds: ['vid-gmov-holly-01', 'vid-gmov-afro-01', 'vid-gmov-india-01', 'vid-gmov-asia-01', 'vid-movie-01'],
   },
   {
-    code: 'SPACE-DOCS',
-    label: '🚀 2026 Global Space & Docs',
+    code: 'NOLLY-PARTY',
+    label: '🌍 Nollywood & Africa Full Movies',
     theme: 'cinema' as const,
-    preferredIds: ['vid-nmp4-2026-03', 'vid-nmp4-2026-04', 'vid-nmp4-2026-07', 'vid-nmp4-2026-10', 'vid-cinema-16'],
+    preferredIds: ['vid-gmov-afro-01', 'vid-gmov-afro-02', 'vid-gmov-afro-04', 'vid-gmov-afro-08', 'vid-gmov-afro-11'],
   },
   {
     code: 'DROP-SQUAD',
@@ -77,30 +77,31 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
   const id = String(v?.id || '');
   const hay = `${v?.caption || ''} ${(v?.hashtags || []).join(' ')} ${v?.linkedProduct?.title || ''} ${v?.linkedProduct?.brand || ''} ${v?.linkedProduct?.category || ''}`.toLowerCase();
 
-  if (roomCode === 'SPACE-DOCS') {
+  if (roomCode === 'NOLLY-PARTY') {
     return (
-      id.startsWith('vid-nmp4-') ||
-      id.startsWith('vid-gsync-mp4-') ||
-      /space|artemis|mars|cosmos|aviation|x-59|documentary|nasa/.test(hay)
+      id.startsWith('vid-gmov-afro-') ||
+      /nollywood|bimbo ademoye|ruth kadiri|omoni oboli|maurice sam|uche nancy|#nollywood/.test(hay)
     );
   }
 
   if (roomCode === 'CINEMA-NIGHT' || roomCode.startsWith('PARTY-')) {
     return (
-      id.startsWith('vid-orig-') ||
-      id.startsWith('vid-ai-') ||
-      Boolean(v?.isVibeLoopOriginal) ||
+      id.startsWith('vid-gmov-') ||
+      id.startsWith('vid-gsync-') ||
+      id.startsWith('vid-ytshop-') ||
+      id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
+      id.startsWith('vid-2020s-') ||
       id.startsWith('vid-movie-') ||
       id.startsWith('vid-cinema-') ||
-      hay.includes('#vibelooporiginals') ||
+      hay.includes('#fullmovie') ||
       hay.includes('#2026cinema') ||
       hay.includes('#2020smovies') ||
       hay.includes('#movies') ||
       hay.includes('#cinema') ||
       hay.includes('#shortfilm') ||
       hay.includes('#animation') ||
-      /movie|film|sintel|tears of steel|laundromat|barbershop|sprite fright|blender|superman|charade/.test(hay)
+      /movie|film|sintel|tears of steel|laundromat|barbershop|sprite fright|blender|superman|nasa|artemis|charade/.test(hay)
     );
   }
   if (roomCode === 'DROP-SQUAD') {
@@ -133,27 +134,15 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
 
 function pickStarterForRoom(roomCode: string, list: any[]): any | null {
   if (!list.length) return null;
-  if (roomCode === 'SPACE-DOCS') {
-    const spaceList = list.filter((v) => matchesRoomTheme(v, roomCode));
-    return spaceList[0] || list[0];
-  }
-  // Prefer VibeLoop Originals rotated by +6 so Watch Party opens on a DIFFERENT movie than For You and VL Tube!
-  const originals = list.filter(
+  // `list` is already uniquely permuted for this user's unique sessionId; prefer current 2026 global full-color movies first!
+  const currentGlobal = list.filter(
     (v) =>
       matchesRoomTheme(v, roomCode) &&
-      (String(v?.id || '').startsWith('vid-orig-') || Boolean(v?.isVibeLoopOriginal))
+      (String(v?.id || '').startsWith('vid-gmov-') || String(v?.id || '').startsWith('vid-gsync-'))
   );
-  if (originals.length > 0) {
-    const offset = originals.length > 6 ? 6 : originals.length > 2 ? 2 : 0;
-    return originals[offset] || originals[0];
-  }
-  const nonNasaThemed = list.filter(
-    (v) =>
-      matchesRoomTheme(v, roomCode) &&
-      !String(v?.videoUrl || '').toLowerCase().includes('images-assets.nasa.gov') &&
-      Number(v?.duration || 60) >= 30
-  );
-  if (nonNasaThemed.length > 0) return nonNasaThemed[0];
+  if (currentGlobal.length > 0) return currentGlobal[0];
+  const themed = list.filter((v) => matchesRoomTheme(v, roomCode) && Number(v?.duration || 60) >= 30);
+  if (themed.length > 0) return themed[0];
   const anyThemed = list.filter((v) => matchesRoomTheme(v, roomCode));
   return anyThemed[0] || list[0];
 }
@@ -267,17 +256,6 @@ export function WatchPartyHub({
     return () => {
       window.removeEventListener('pointerdown', unlockPartyAudio, { capture: true } as any);
       window.removeEventListener('keydown', unlockPartyAudio, { capture: true } as any);
-      for (const el of [
-        videoRef.current,
-        partyAdVideoRef.current,
-        partyAdTagAudioRef.current,
-      ]) {
-        if (el) {
-          try {
-            el.pause();
-          } catch {}
-        }
-      }
     };
   }, []);
 
@@ -334,13 +312,9 @@ export function WatchPartyHub({
   const roomThemedVideos = useMemo(() => {
     const matches = playableVideos.filter((v) => matchesRoomTheme(v, roomCode));
     const pool = matches.length > 0 ? matches : playableVideos;
-    if (roomCode === 'SPACE-DOCS') return pool;
-    const isOrig = (v: any) =>
-      String(v?.id || '').startsWith('vid-orig-') || Boolean(v?.isVibeLoopOriginal);
-    const isNasaOrVintage = (v: any) => {
+    const isVintage = (v: any) => {
       const u = String(v?.videoUrl || '').toLowerCase();
       const id = String(v?.id || '');
-      if (u.includes('images-assets.nasa.gov')) return true;
       return (
         u.includes('archive.org/download/') &&
         !id.startsWith('vid-movie-') &&
@@ -348,13 +322,14 @@ export function WatchPartyHub({
         !id.startsWith('vid-cinema-14')
       );
     };
-    const origs = pool.filter((v) => isOrig(v));
-    const shift = origs.length > 6 ? 6 : origs.length > 2 ? 2 : 0;
-    const rotatedOrigs = shift > 0 ? [...origs.slice(shift), ...origs.slice(0, shift)] : origs;
+    const isCurrentGlobal = (v: any) => {
+      const id = String(v?.id || '');
+      return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-');
+    };
     return [
-      ...rotatedOrigs,
-      ...pool.filter((v) => !isOrig(v) && !isNasaOrVintage(v)),
-      ...pool.filter((v) => !isOrig(v) && isNasaOrVintage(v)),
+      ...pool.filter((v) => isCurrentGlobal(v) && !isVintage(v)),
+      ...pool.filter((v) => !isCurrentGlobal(v) && !isVintage(v)),
+      ...pool.filter((v) => isVintage(v)),
     ];
   }, [playableVideos, roomCode]);
 
@@ -1260,7 +1235,7 @@ export function WatchPartyHub({
         style={{
           display: 'grid',
           gridTemplateColumns:
-            Boolean(activeVideo) && !showPartyChat && smartAdCfg.subscriptionPlan !== 'premium' && partyCommercialPool.length > 0
+            ytId && smartAdCfg.subscriptionPlan !== 'premium' && partyCommercialPool.length > 0
               ? 'minmax(0, 1fr) 320px'
               : 'minmax(0, 1fr)',
           gap: 16,
@@ -1278,7 +1253,7 @@ export function WatchPartyHub({
         {/* Synced Cinema-Wide Video Stage */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Dedicated Top VibeLoop & Bazaar Shoppable Header Bar above YouTube Embeds (Hidden during full-stage ad break) */}
-          {!partyAdBreakActive && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
+          {ytId && !partyAdBreakActive && activeCornerProduct && smartAdCfg.subscriptionPlan !== 'premium' && (
             <div
               style={{
                 padding: '6px 14px',
@@ -2156,8 +2131,7 @@ export function WatchPartyHub({
       </div>
 
       {/* Eye-Level Right-Side Expanded 3-Product Live Video Advert Rail beside YouTube Streams in Watch Party */}
-      {Boolean(activeVideo) &&
-        !showPartyChat &&
+      {ytId &&
         smartAdCfg.subscriptionPlan !== 'premium' &&
         partyCommercialPool.length > 0 &&
         (() => {

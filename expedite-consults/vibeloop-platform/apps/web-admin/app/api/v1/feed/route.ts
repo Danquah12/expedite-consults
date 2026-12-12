@@ -58,23 +58,6 @@ export async function GET(req: NextRequest) {
     ensureSessionAccount(db, session);
   }
   let allItems = buildFeedForViewer(db, session?.sub || null, mode, q);
-
-  // Deduplicate & cap repetitive NASA / images-assets.nasa.gov clips so space clips never flood tabs (max 3 distinct space docs)
-  if (!onlyVideoId && !/nasa|space|artemis/i.test(q)) {
-    let nasaKept = 0;
-    const seenNasaUrls = new Set<string>();
-    allItems = allItems.filter((it) => {
-      const u = String(it.videoUrl || '');
-      const cap = String(it.caption || '');
-      const isNasa = /images-assets\.nasa\.gov|\bnasa\b/i.test(`${u} ${cap}`);
-      if (!isNasa) return true;
-      if (seenNasaUrls.has(u) || nasaKept >= 3) return false;
-      seenNasaUrls.add(u);
-      nasaKept += 1;
-      return true;
-    });
-  }
-
   if (onlyVideoId) {
     allItems = allItems.filter((it) => it.id === onlyVideoId);
   } else if (mode === 'for_you' && !q.trim()) {
@@ -168,9 +151,6 @@ export async function GET(req: NextRequest) {
       .filter((it) => String(it.id || '').startsWith('vid-gsync-'))
       .sort((a: any, b: any) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
       .map((it) => String(it.id));
-    const vibeLoopOriginalsIds = allItems
-      .filter((it) => String(it.id || '').startsWith('vid-orig-') || Boolean((it as any).isVibeLoopOriginal))
-      .map((it) => String(it.id));
 
     // Interleave Native MP4 Blockbusters + Daily 2026 Global Sync + Legal oEmbed-Verified YouTube Product-Synergy Videos & 2020-2026 Movies
     const interleavedHybridLineup: string[] = [];
@@ -193,8 +173,7 @@ export async function GET(req: NextRequest) {
 
     const headlinerEntertainmentIds = Array.from(
       new Set([
-        // Lead with 100% Owned VibeLoop Originals Season 1 Cinema + Pure Native MP4 Blockbusters + Daily 2026 Global Sync!
-        ...vibeLoopOriginalsIds,
+        // Lead with an exciting mix of Pure Native MP4 Cinema + Today's 2026 Global Sync + Legal Embeddable 2026 YouTube Movies, Tech, Concerts & Culinary!
         'vid-cinema-09',      // CHARGE (Native MP4 Cyberpunk Sci-Fi Action Blockbuster)
         ...globalSync2026Ids.slice(0, 4),
         'vid-ytshop-001',     // 51 Tiny Essentials We ACTUALLY Use | Everyday Tech 2026 (MKBHD Studio)
@@ -349,45 +328,14 @@ export async function GET(req: NextRequest) {
       if (found) flagshipMotionCommercials.push(found);
     }
 
-    // 3. Cryptographic 256-Bit Per-Session Video Permutation with 3-Tier Quality Spotlight:
-    //    - Tier 1 (Lead Premiere): All 10+ VibeLoop Originals (`vid-orig-*` / `vid-ai-*`) permuted uniquely per session (10! = 3.6M lead orders)
-    //      so every viewer immediately sees the brand-new VibeLoop Originals right at #1 and #2 on For You!
-    //    - Tier 2: Full-color modern HD movies, music, culinary, sports & creator videos (zero vintage B&W, zero NASA)
-    //    - Tier 3: Classic public-domain archive films & curated space documentaries
-    const isOriginalsLead = (it: (typeof allItems)[number]) => {
-      const id = String(it?.id || '');
-      return (
-        id.startsWith('vid-orig-') ||
-        id.startsWith('vid-ai-') ||
-        Boolean((it as any)?.isVibeLoopOriginal)
-      );
-    };
-    const isVintageOrSpace = (it: (typeof allItems)[number]) => {
-      const u = String(it?.videoUrl || '').toLowerCase();
-      const id = String(it?.id || '');
-      if (u.includes('images-assets.nasa.gov')) return true;
-      return (
-        u.includes('archive.org/download/') &&
-        !id.startsWith('vid-movie-') &&
-        !id.startsWith('vid-cinema-13') &&
-        !id.startsWith('vid-cinema-14')
-      );
-    };
-    const tier1Originals = entertainmentQueue.filter((it) => isOriginalsLead(it));
-    const tier2Modern = entertainmentQueue.filter(
-      (it) => !isOriginalsLead(it) && !isVintageOrSpace(it)
-    );
-    const tier3ClassicAndDocs = entertainmentQueue.filter(
-      (it) => !isOriginalsLead(it) && isVintageOrSpace(it)
-    );
-
+    // 3. Cryptographic 256-Bit Per-Session Video Permutation:
+    //    - Every logged-in user (and every unique session across 2,000,000+ concurrent logins) receives a
+    //      uniquely permuted sequence of entertainment/cinema/2026-sync videos & shoppable product commercials!
     allItems = composePersonalizedSessionFeed(
-      tier1Originals.length > 0 ? tier1Originals : entertainmentQueue,
+      entertainmentQueue,
       flagshipMotionCommercials,
       bazaarInterleaved,
-      viewerSession.viewerKey,
-      tier1Originals.length > 0 ? tier2Modern : [],
-      tier1Originals.length > 0 ? tier3ClassicAndDocs : []
+      viewerSession.viewerKey
     );
   } else if (mode === 'following' && !q.trim() && allItems.length > 2) {
     allItems = permuteItemsForSession(allItems, viewerSession.viewerKey, 'vl-following-v1');
@@ -586,7 +534,7 @@ export async function POST(req: NextRequest) {
       : [];
 
     if (rawUrls.length === 0) {
-      return NextResponse.json({ error: 'Provide at least one direct .mp4 or .webm HD video stream URL.' }, { status: 400 });
+      return NextResponse.json({ error: 'Provide at least one YouTube, Vimeo, or MP4 video URL.' }, { status: 400 });
     }
 
     const catTag = String(body.category || 'movies').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'movies';
@@ -628,13 +576,11 @@ export async function POST(req: NextRequest) {
 
     for (const rawUrl of rawUrls) {
       if (!/^https?:\/\//i.test(rawUrl)) continue;
-      const isYtBlocked = /(?:youtube\.com|youtu\.be)/i.test(rawUrl);
-      if (isYtBlocked) continue;
-      const ytId: string | null = null;
-      const vimeoId = extractVimeo(rawUrl);
+      const ytId = extractYt(rawUrl);
+      const vimeoId = !ytId ? extractVimeo(rawUrl) : null;
       const isDirectVideo = /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(rawUrl);
 
-      if (!vimeoId && !isDirectVideo) continue;
+      if (!ytId && !vimeoId && !isDirectVideo) continue;
 
       const normalizedUrl = ytId
         ? `https://www.youtube.com/watch?v=${ytId}`
@@ -720,7 +666,7 @@ export async function POST(req: NextRequest) {
 
     if (imported.length === 0) {
       return NextResponse.json(
-        { error: 'Only direct .mp4 / .webm HD video URLs are accepted so VibeLoop plays 100% natively without external logos.' },
+        { error: 'No valid YouTube, Vimeo, or .mp4/.webm URLs detected.' },
         { status: 400 }
       );
     }

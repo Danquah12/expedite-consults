@@ -40,11 +40,14 @@ const LIKES_KEY = 'vl_tube_likes_v1';
 
 const TUBE_CATEGORIES = [
   { id: 'all', label: 'All' },
-  { id: 'vl_originals', label: '🎥 VibeLoop Originals' },
-  { id: 'movies', label: '🎬 Movies & Cinema' },
-  { id: 'global_sync', label: '🌍 2026 Global Sync' },
+  { id: 'full_movies_2026', label: '🍿 Full Movies (2026)' },
+  { id: 'nollywood_africa', label: '🌍 Nollywood & Africa' },
+  { id: 'hollywood_cinema', label: '🎬 Hollywood Movies' },
+  { id: 'bollywood_india', label: '🇮🇳 Bollywood & Pan-India' },
+  { id: 'asian_cinema', label: '🌏 Asian Action & Sci-Fi' },
+  { id: 'global_sync', label: '📡 2026 Global Sync' },
   { id: 'new_2026', label: '🔥 2026 & New Cinema' },
-  { id: 'space_docs', label: '🚀 Space & Documentaries' },
+  { id: 'movies', label: '🎞️ All Movies & Series' },
   { id: 'organic', label: '🌿 Organic Market' },
   { id: 'shoppable', label: '🛍️ Product Commercials' },
   { id: 'music', label: '🎧 Music & Beats' },
@@ -91,35 +94,57 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
   if (cat === 'all') return true;
   if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
   const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''} ${v.linkedProduct?.brand || ''}`.toLowerCase();
-  if (cat === 'vl_originals') {
+  if (cat === 'full_movies_2026') {
     const id = String(v?.id || '');
     return (
-      id.startsWith('vid-orig-') ||
-      id.startsWith('vid-ai-') ||
-      Boolean(v?.isVibeLoopOriginal) ||
-      text.includes('#vibelooporiginals')
+      (id.startsWith('vid-gmov-') && Number(v?.duration || 0) >= 2400) ||
+      (id.startsWith('vid-gsync-') && Number(v?.duration || 0) >= 2400) ||
+      (text.includes('#fullmovie') && Number(v?.duration || 0) >= 2400)
     );
   }
-  if (cat === 'space_docs') {
+  if (cat === 'nollywood_africa') {
     const id = String(v?.id || '');
     return (
-      id.startsWith('vid-nmp4-') ||
-      id.startsWith('vid-gsync-mp4-') ||
-      /space|artemis|mars|cosmos|galaxy|orbital|documentary|aviation|x-59|starliner/.test(text)
+      id.startsWith('vid-gmov-afro-') ||
+      /nollywood|bimbo ademoye|ruth kadiri|omoni oboli|maurice sam|uche nancy|#nollywood|#africa/.test(text)
+    );
+  }
+  if (cat === 'hollywood_cinema') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-gmov-holly-') ||
+      id.startsWith('vid-gmov-thtr-') ||
+      /lionsgate|shout! studios|movie central|filmrise|maverick movies|universal pictures|paramount pictures|#hollywood/.test(text)
+    );
+  }
+  if (cat === 'bollywood_india') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-gmov-india-') ||
+      /bollywood|goldmines|shemaroo|ultra movie parlour|pen movies|hindi dubbed|#bollywood/.test(text)
+    );
+  }
+  if (cat === 'asian_cinema') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-gmov-asia-') ||
+      /youku movie|tencent video|wetv|#asiancinema|engsub|multisub/.test(text)
     );
   }
   if (cat === 'global_sync') {
     const id = String(v?.id || '');
-    return id.startsWith('vid-nmp4-') || id.startsWith('vid-gsync-') || text.includes('#globalsync');
+    return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-') || text.includes('#globalsync');
   }
   if (cat === 'new_2026') {
     const id = String(v?.id || '');
     return (
-      id.startsWith('vid-nmp4-') ||
+      id.startsWith('vid-gmov-') ||
       id.startsWith('vid-gsync-') ||
+      id.startsWith('vid-ytshop-') ||
+      id.startsWith('vid-2020s-') ||
       id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
-      /2026|2025|#2026cinema|#2020smovies|#globalsync/.test(text)
+      /2026|2025|#2026cinema|#fullmovie|#2020smovies|#globalsync/.test(text)
     );
   }
   if (cat === 'movies') {
@@ -215,8 +240,6 @@ export function VibeLoopTubeHub({
   const [tubeAdRemainingMs, setTubeAdRemainingMs] = useState<number>(15000);
   const [tubeAdCurrentCommercial, setTubeAdCurrentCommercial] = useState<any | null>(null);
   const [tubeAdMuted, setTubeAdMuted] = useState<boolean>(false);
-  const [tubeCcEnabled, setTubeCcEnabled] = useState<boolean>(true);
-  const [tubeActiveSubtitleText, setTubeActiveSubtitleText] = useState<string>('');
   const [tubeCornerStep, setTubeCornerStep] = useState<number>(0);
   const [tubePendingNextVideoId, setTubePendingNextVideoId] = useState<string | null>(null);
   const tubePendingNextVideoIdRef = useRef<string | null>(null);
@@ -366,21 +389,6 @@ export function VibeLoopTubeHub({
         }
       })
       .catch(() => {});
-
-    return () => {
-      for (const el of [
-        tubeMainVideoRef.current,
-        tubeAdVideoRef.current,
-        tubeAdNextVideoRef.current,
-        tubeAdTagAudioRef.current,
-      ]) {
-        if (el) {
-          try {
-            el.pause();
-          } catch {}
-        }
-      }
-    };
   }, []);
 
   const handleRunGlobal2026Sync = useCallback(async () => {
@@ -494,26 +502,8 @@ export function VibeLoopTubeHub({
       const hay = `${v.caption || ''} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${(v.hashtags || []).join(' ')}`.toLowerCase();
       return hay.includes(q);
     });
-    // Tier 1: 100% Owned VibeLoop Originals (rotated by +3 so VL Tube leads with a different Original than For You!)
-    // Tier 2: Full-color modern HD movies, music, culinary, tech & commercials (excluding NASA & vintage B&W archive.org)
-    // Tier 3: Space/NASA broadcasts & classic public-domain archive.org films (shown first only when Space/Global Sync chip is selected)
-    const isVibeLoopOrig = (v: any) => {
-      const id = String(v?.id || '');
-      return (
-        id.startsWith('vid-orig-') ||
-        id.startsWith('vid-ai-') ||
-        Boolean(v?.isVibeLoopOriginal)
-      );
-    };
-    const isNasaOrSpaceSync = (v: any) => {
-      const u = String(v?.videoUrl || '').toLowerCase();
-      const id = String(v?.id || '');
-      return (
-        u.includes('images-assets.nasa.gov') ||
-        id.startsWith('vid-nmp4-') ||
-        id.startsWith('vid-gsync-')
-      );
-    };
+    // Keep per-session unique permutation order while prioritizing modern full-color 2025-2026 global movies
+    // & HD streams ahead of vintage 1930s-1960s public-domain archive.org classics!
     const isVintageArchive = (v: any) => {
       const u = String(v?.videoUrl || '').toLowerCase();
       const id = String(v?.id || '');
@@ -524,24 +514,14 @@ export function VibeLoopTubeHub({
         !id.startsWith('vid-cinema-14')
       );
     };
-
-    if (effCat === 'space_docs' || effCat === 'global_sync') {
-      return matched;
-    }
-
-    const rawOriginals = matched.filter((v) => isVibeLoopOrig(v));
-    const shift = rawOriginals.length > 3 ? 3 : rawOriginals.length > 1 ? 1 : 0;
-    const tierOriginals =
-      shift > 0
-        ? [...rawOriginals.slice(shift), ...rawOriginals.slice(0, shift)]
-        : rawOriginals;
-    const tierModernHd = matched.filter(
-      (v) => !isVibeLoopOrig(v) && !isNasaOrSpaceSync(v) && !isVintageArchive(v)
-    );
-    const tierSpaceAndVintage = matched.filter(
-      (v) => !isVibeLoopOrig(v) && (isNasaOrSpaceSync(v) || isVintageArchive(v))
-    );
-    return [...tierOriginals, ...tierModernHd, ...tierSpaceAndVintage];
+    const isCurrentGlobalCinema = (v: any) => {
+      const id = String(v?.id || '');
+      return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-');
+    };
+    const tierCurrentGlobal = matched.filter((v) => isCurrentGlobalCinema(v) && !isVintageArchive(v));
+    const tierModernHd = matched.filter((v) => !isCurrentGlobalCinema(v) && !isVintageArchive(v));
+    const tierVintage = matched.filter((v) => isVintageArchive(v));
+    return [...tierCurrentGlobal, ...tierModernHd, ...tierVintage];
   }, [playableVideos, category, hubMode, searchQuery, watchLaterSet]);
 
   const activeVideo = useMemo(() => {
@@ -556,10 +536,6 @@ export function VibeLoopTubeHub({
       null
     );
   }, [selectedVideoId, playableVideos, filteredVideos]);
-
-  useEffect(() => {
-    setTubeActiveSubtitleText('');
-  }, [activeVideo?.id]);
 
   const upNextQueue = useMemo(() => {
     const pool = filteredVideos.length > 1 ? filteredVideos : playableVideos;
@@ -647,7 +623,7 @@ export function VibeLoopTubeHub({
       .map((s) => s.trim())
       .filter(Boolean);
     if (urls.length === 0) {
-      setImportError('Paste at least one direct HD .mp4 or .webm video stream URL.');
+      setImportError('Paste at least one YouTube, Vimeo, or direct .mp4 video URL.');
       return;
     }
     const chosenProduct = importProdId
@@ -1870,7 +1846,7 @@ export function VibeLoopTubeHub({
             type="button"
             onClick={handleRunGlobal2026Sync}
             disabled={syncingGlobal}
-            title="Daily 06:00 UTC auto-sync + instant pull of verified 2026 Native HD MP4 broadcasts"
+            title="Daily 06:00 UTC auto-sync + instant pull of verified 2026 global YouTube & HD MP4 videos"
             style={{
               padding: '6px 12px',
               borderRadius: 999,
@@ -1917,29 +1893,6 @@ export function VibeLoopTubeHub({
             }}
           >
             + Import URL
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              try {
-                sessionStorage.setItem('vl_ai_studio_initial_tab', 'originals_movie');
-              } catch {}
-              onSelectView('ai_studio');
-            }}
-            title="Create your own widescreen VibeLoop Originals movies & episodes with Cast Bible & subtitles"
-            style={{
-              padding: '6px 12px',
-              borderRadius: 999,
-              border: '1px solid rgba(251, 191, 36, 0.5)',
-              background: 'rgba(245, 158, 11, 0.14)',
-              color: '#FDE68A',
-              fontSize: 11.5,
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
-          >
-            🎥 Make Movie
           </button>
 
           <button
@@ -1995,10 +1948,10 @@ export function VibeLoopTubeHub({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div>
               <div style={{ fontSize: 15, fontWeight: 900, color: '#FFFFFF' }}>
-                📥 Import Direct HD MP4 Video Streams into VL Tube
+                📥 Import YouTube, Vimeo, or Direct MP4 Videos into VL Tube
               </div>
               <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>
-                Paste 1 or up to 25 direct .mp4 / .webm video URLs (one per line) so every stream plays 100% natively in VibeLoop with zero external logos!
+                Paste 1 or up to 25 video URLs (one per line). Titles &amp; HD thumbnails are fetched automatically — and you can optionally link any VL Market product!
               </div>
             </div>
             <button
@@ -2023,7 +1976,7 @@ export function VibeLoopTubeHub({
             rows={3}
             value={importUrlsText}
             onChange={(e) => setImportUrlsText(e.target.value)}
-            placeholder={`https://.../studio-movie-1080p.mp4\nhttps://.../product-commercial.mp4`}
+            placeholder={`https://www.youtube.com/watch?v=...\nhttps://youtu.be/...\nhttps://vimeo.com/...\nhttps://.../video.mp4`}
             style={{
               width: '100%',
               boxSizing: 'border-box',
@@ -2042,7 +1995,7 @@ export function VibeLoopTubeHub({
             <input
               value={importTitle}
               onChange={(e) => setImportTitle(e.target.value)}
-              placeholder="Video title (optional)"
+              placeholder="Custom title (optional — auto-detected for YouTube/Vimeo)"
               style={{
                 padding: '9px 12px',
                 borderRadius: 10,
@@ -2335,7 +2288,7 @@ export function VibeLoopTubeHub({
                     boxShadow: '0 20px 54px rgba(0, 0, 0, 0.65)',
                   }}
                 >
-                  {!tubeAdBreakActive && (
+                  {(activeYtId || activeVimeoId) && !tubeAdBreakActive && (
                     <div
                       style={{
                         height: 36,
@@ -2393,30 +2346,6 @@ export function VibeLoopTubeHub({
                         <span />
                       )}
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                        {Array.isArray(activeVideo?.captions) && activeVideo.captions.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setTubeCcEnabled((c) => !c);
-                            }}
-                            title="Toggle cinema subtitles"
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: 999,
-                              border: tubeCcEnabled
-                                ? '1px solid rgba(251, 191, 36, 0.65)'
-                                : '1px solid #334155',
-                              background: tubeCcEnabled ? 'rgba(245, 158, 11, 0.16)' : '#0F172A',
-                              color: tubeCcEnabled ? '#FEF08A' : '#94A3B8',
-                              fontSize: 10.5,
-                              fontWeight: 900,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            CC {tubeCcEnabled ? 'ON' : 'OFF'}
-                          </button>
-                        )}
                         {isActiveMovieOrShow && smartAdCfg.subscriptionPlan !== 'premium' && (
                           <button
                             type="button"
@@ -2566,17 +2495,6 @@ export function VibeLoopTubeHub({
                             return;
                           }
                           const el = e.currentTarget;
-                          if (Array.isArray(activeVideo?.captions) && activeVideo.captions.length > 0) {
-                            const curT = el.currentTime;
-                            const cue = activeVideo.captions.find((c: any) => {
-                              const s = Number(c?.startSec ?? c?.start ?? 0);
-                              const end = Number(c?.endSec ?? c?.end ?? 0);
-                              return curT >= s && curT <= end;
-                            });
-                            setTubeActiveSubtitleText(cue?.text ? String(cue.text) : '');
-                          } else if (tubeActiveSubtitleText) {
-                            setTubeActiveSubtitleText('');
-                          }
                           if (
                             isActiveMovieOrShow &&
                             smartAdCfg.subscriptionPlan !== 'premium' &&
@@ -2639,43 +2557,6 @@ export function VibeLoopTubeHub({
                         </span>
                         <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FFF' }}>VibeLoop</span>
                       </div>
-
-                      {/* Crisp Theatrical Bottom Subtitles on VL Tube Widescreen Stage */}
-                      {tubeCcEnabled &&
-                        !tubeAdBreakActive &&
-                        !tubeMainPaused &&
-                        tubeActiveSubtitleText && (
-                          <div
-                            style={{
-                              position: 'absolute',
-                              left: '7%',
-                              right: '7%',
-                              bottom: 50,
-                              display: 'flex',
-                              justifyContent: 'center',
-                              pointerEvents: 'none',
-                              zIndex: 14,
-                            }}
-                          >
-                            <div
-                              style={{
-                                padding: '7px 16px',
-                                borderRadius: 8,
-                                background: 'rgba(6, 8, 15, 0.84)',
-                                color: '#FFFFFF',
-                                fontSize: 'clamp(13px, 1.5vw, 19px)',
-                                fontWeight: 600,
-                                lineHeight: 1.38,
-                                textAlign: 'center',
-                                letterSpacing: 0.1,
-                                textShadow: '0 1px 3px rgba(0, 0, 0, 0.95)',
-                                maxWidth: '94%',
-                              }}
-                            >
-                              {tubeActiveSubtitleText}
-                            </div>
-                          </div>
-                        )}
                     </>
                   )}
 
@@ -3252,10 +3133,7 @@ export function VibeLoopTubeHub({
                 {/* Video Title & Theater Toggle */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
-                    {String(activeVideo.id || '').startsWith('vid-omni-') ||
-                    String(activeVideo.id || '').startsWith('vid-kling-')
-                      ? activeLinkedProd?.title || activeVideo.caption?.split(' #')[0] || 'VibeLoop Featured Broadcast'
-                      : activeVideo.caption?.split(' #')[0] || activeLinkedProd?.title || 'VibeLoop Featured Broadcast'}
+                    {activeLinkedProd?.title || activeVideo.caption?.split(' #')[0] || 'VibeLoop Featured Broadcast'}
                   </h2>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     {upNextQueue.length > 0 && !tubeAdBreakActive && (
@@ -3620,10 +3498,7 @@ export function VibeLoopTubeHub({
                             lineHeight: 1.3,
                           }}
                         >
-                          {String(item.id || '').startsWith('vid-omni-') ||
-                          String(item.id || '').startsWith('vid-kling-')
-                            ? lp?.title || item.caption?.split(' #')[0] || 'VibeLoop Video'
-                            : item.caption?.split(' #')[0] || lp?.title || 'VibeLoop Video'}
+                          {lp?.title || item.caption?.split(' #')[0] || 'VibeLoop Video'}
                         </div>
                         <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 3 }}>
                           @{item.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(item.viewsCount || 4200))} views
@@ -3749,10 +3624,7 @@ export function VibeLoopTubeHub({
                           lineHeight: 1.35,
                         }}
                       >
-                        {String(v.id || '').startsWith('vid-omni-') ||
-                        String(v.id || '').startsWith('vid-kling-')
-                          ? lp?.title || v.caption?.split(' #')[0] || 'VibeLoop Video'
-                          : v.caption?.split(' #')[0] || lp?.title || 'VibeLoop Video'}
+                        {lp?.title || v.caption?.split(' #')[0] || 'VibeLoop Video'}
                       </div>
                       <div style={{ fontSize: 11, color: '#94A3B8' }}>
                         @{v.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(v.viewsCount || 5800))} views

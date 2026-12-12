@@ -1,6 +1,6 @@
-// VibeLoop 2026 Global Daily Native HD .MP4 Video Sync Engine
-// Automatically discovers, verifies 2026 recency + HTTP 200 direct MP4 availability, deduplicates,
-// purges any legacy third-party iframe links/labels, and publishes pure Native HD .MP4 broadcasts for VibeLoop's native player.
+// VibeLoop 2026 Global Daily Video Sync Engine
+// Automatically discovers, verifies 2026 recency + embeddability + real duration, deduplicates,
+// and publishes current 2026 widescreen videos from across the globe (YouTube Official Feeds + 2026 Native HD MP4s).
 
 import { readDbAsync, writeDbAsync, randomUUID } from './server-db';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
@@ -14,10 +14,10 @@ export type GlobalSyncRegion =
   | 'Americas'
   | 'Global';
 
-export interface NativeMp4ChannelTopic {
+export interface GlobalChannelFeedSource {
   id: string;
   name: string;
-  query: string;
+  channelId: string;
   region: GlobalSyncRegion;
   category: 'movies' | 'music' | 'tech' | 'food' | 'science';
   creatorSlotUsername: string;
@@ -42,129 +42,502 @@ export interface GlobalVideoSyncStatus {
     coverUrl: string;
     duration: number;
     publishedAt: string;
-    sourceType: 'mp4';
+    sourceType: 'youtube' | 'mp4';
     syncedAt: string;
   }>;
 }
 
-const MIN_SYNC_YEAR = 2025;
+const MIN_SYNC_YEAR = 2026;
 
-export const NATIVE_MP4_GLOBAL_CHANNELS: NativeMp4ChannelTopic[] = [
+export const GLOBAL_YOUTUBE_CHANNEL_SOURCES: GlobalChannelFeedSource[] = [
+  // 🌍 Africa & Diaspora — Music, Culture, Innovation & Broadcast
   {
-    id: 'artemis-lunar-cinema',
-    name: 'Artemis Lunar Cinema HD',
-    query: 'Artemis II',
-    region: 'Global',
-    category: 'movies',
-    creatorSlotUsername: 'studio_nora',
-  },
-  {
-    id: 'global-minute-briefing',
-    name: 'Global Orbital Briefing HD',
-    query: 'NASA Minute',
-    region: 'Americas',
-    category: 'science',
+    id: 'colors-berlin-global',
+    name: 'COLORS Studio (Global & Afrobeats)',
+    channelId: 'UC2Qw1dzXDBAZPwS7zm37g8g',
+    region: 'Africa & Diaspora',
+    category: 'music',
     creatorSlotUsername: 'maya_motion',
   },
   {
-    id: 'supersonic-x59-flight',
-    name: 'X-59 Supersonic Aviation HD',
-    query: 'X-59',
-    region: 'Americas',
+    id: 'boiler-room-global',
+    name: 'Boiler Room (Lagos · Accra · Johburg · London)',
+    channelId: 'UCGBpxWJr9FNOcFYA5GkKrMg',
+    region: 'Africa & Diaspora',
+    category: 'music',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'channels-tv-africa',
+    name: 'Channels Television Africa',
+    channelId: 'UCEXGDNclvmg6RW0vipJYsTQ',
+    region: 'Africa & Diaspora',
     category: 'tech',
     creatorSlotUsername: 'alex_builds',
   },
   {
-    id: 'earth-orbital-observatory',
-    name: 'Earth Orbital Cinema HD',
-    query: 'Earth from Space',
+    id: 'arise-global-africa',
+    name: 'ARISE Global & Africa',
+    channelId: 'UCyEJX-kSj0kOOCS7Qlq2G7g',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  // 🌍 Africa & Diaspora — Official Nollywood & Ghana 2026 Full-Length Movie Studios
+  {
+    id: 'omoni-oboli-tv',
+    name: 'Omoni Oboli TV (2026 Full Nollywood Movies)',
+    channelId: 'UCbvdwZvZgdl-pPyomEmaEfg',
     region: 'Africa & Diaspora',
     category: 'movies',
     creatorSlotUsername: 'studio_nora',
   },
   {
-    id: 'webb-deep-field-cinema',
-    name: 'Deep Cosmos & Galaxy Cinema',
-    query: 'Galaxy',
-    region: 'Europe',
+    id: 'ruth-kadiri-247',
+    name: 'RuthKadiri247 (2026 Full Nollywood Movies)',
+    channelId: 'UCjcFNZE51DmSrGYBqixs0Ug',
+    region: 'Africa & Diaspora',
     category: 'movies',
     creatorSlotUsername: 'maya_motion',
   },
   {
-    id: 'mars-rover-innovation',
-    name: 'Mars & Planetary Robotics HD',
-    query: 'Mars',
+    id: 'bimbo-ademoye-tv',
+    name: 'Bimbo Ademoye TV (2026 Full Nollywood Movies)',
+    channelId: 'UCneM4DHHUWMVwmYktz8X46g',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'maurice-sam-tv',
+    name: 'Maurice Sam TV (2026 Full Nollywood Movies)',
+    channelId: 'UCThviXLHvH8VwqxQEa4vZaw',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'uche-nancy-tv',
+    name: 'Uche Nancy TV (2026 Full Nollywood Movies)',
+    channelId: 'UCzKrLr1ZD1uds-7c7vaSjVA',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+
+  // 🎬 Hollywood & North America Official Full-Length AVOD Movie Studios & Major Theatrical Studios
+  {
+    id: 'lionsgate-movies-2026',
+    name: 'Lionsgate Movies Official (Full Movies & 2026 Cinema)',
+    channelId: 'UCJ6nMHaJPZvsJ-HmUmj1SeA',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'movie-central-avod',
+    name: 'Movie Central Official (Full Hollywood Movies)',
+    channelId: 'UCGBzBkV-MinlBvHBzZawfLQ',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'filmrise-movies-avod',
+    name: 'FilmRise Movies Official (Full Feature Films)',
+    channelId: 'UC8IHAQMuiJdY6ALuhG7iU8Q',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'shout-studios-avod',
+    name: 'Shout! Studios Official (Full Star-Cast Movies)',
+    channelId: 'UCpHaAKu74UHvcYCi2g_PvBQ',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'maverick-movies-avod',
+    name: 'Maverick Movies Official (Full Action & Thrillers)',
+    channelId: 'UC2u3R3pjOiPZu4LtTlKkxdw',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'universal-pictures-2026',
+    name: 'Universal Pictures Official',
+    channelId: 'UCq0OueAsdxH6b8nyAspwViw',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'paramount-pictures-2026',
+    name: 'Paramount Pictures Official',
+    channelId: 'UCF9imwPMSGz4Vq1NiTWCC7g',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+
+  // 🇮🇳🌏 Pan-India (Bollywood / South Action 4K) & East Asia (ENGSUB Full Action, Sci-Fi & Mystery Movies)
+  {
+    id: 'goldmines-bollywood-4k',
+    name: 'Goldmines Cinema (Pan-India Full Action Movies)',
+    channelId: 'UCyoXW-Dse7fURq30EWl_CUA',
     region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'shemaroo-movies-4k',
+    name: 'Shemaroo Movies (Bollywood 4K/HD Full Movies)',
+    channelId: 'UCBOmfqgTZi7yDp4-3Lr_3lA',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'ultra-movie-parlour-4k',
+    name: 'Ultra Movie Parlour (4K Pan-India Full Movies)',
+    channelId: 'UCYauDsl-rswjQGpA0_-Z9Pw',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'pen-movies-india',
+    name: 'Pen Movies Official',
+    channelId: 'UC3ar28GS6o1p0m_wabfk2zw',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'youku-movie-engsub',
+    name: 'YOUKU Movie Official (ENGSUB Full Action & Sci-Fi)',
+    channelId: 'UCE2UHXGOlqotRJgEWl_tiMw',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'tencent-video-movie',
+    name: 'Tencent Video Movie (MULTI-SUB Full Cinema)',
+    channelId: 'UCURj-jQd2vi6_BmY6vUrdpg',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'muse-asia-anime',
+    name: 'Muse Asia Official Anime Cinema',
+    channelId: 'UCGbshtvS9t-8CW11W7TooQg',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'ani-one-asia',
+    name: 'Ani-One Asia Official Anime Cinema',
+    channelId: 'UC0wNSTMWIL3qaorLx0jie6A',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+
+  // 🎬 2026 Global Cinema, Studio Trailers, Sci-Fi & Animation
+  {
+    id: 'netflix-2026',
+    name: 'Netflix Official 2026 Cinema',
+    channelId: 'UCWOA1ZGywLbqmigxE4Qlvuw',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'a24-cinema',
+    name: 'A24 Cinema',
+    channelId: 'UCuPivVjnfNo4mb3Oog_frZg',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'warner-bros-2026',
+    name: 'Warner Bros. Pictures',
+    channelId: 'UCjmJDM5pRKbUlVIzDYYWb6g',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'sony-pictures-2026',
+    name: 'Sony Pictures Entertainment',
+    channelId: 'UCz97F7dMxBNOfGYu3rx8aCw',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'marvel-2026',
+    name: 'Marvel Entertainment',
+    channelId: 'UCvC4D8onUfXzvjTOM-dBfEA',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'blender-studio',
+    name: 'Blender Studio Open Cinema',
+    channelId: 'UCSMOQeBJ2RAnuFungnQOxLg',
+    region: 'Europe',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'dust-scifi',
+    name: 'DUST Sci-Fi Short Films',
+    channelId: 'UC7sDT8jZ76VLV1u__krUutA',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'omeleto-shorts',
+    name: 'Omeleto Global Short Films',
+    channelId: 'UCTMt7iMWa7jy0fNXIktwyLA',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'dw-documentary-europe',
+    name: 'DW Documentary (Europe & World)',
+    channelId: 'UCW39zufHfsuGgpLviKh297Q',
+    region: 'Europe',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+
+  // 🌏 Asia-Pacific & Middle East — Documentaries, Tech, Culture & Design
+  {
+    id: 'cna-insider-asia',
+    name: 'CNA Insider (Singapore & Asia Feature Docs)',
+    channelId: 'UC_Lnb8ZHqqgLbp-7hltuT9w',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'nhk-world-japan',
+    name: 'NHK World-Japan',
+    channelId: 'UCSPEjw8F2nQDtmUKPFNF7_A',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'aljazeera-global-docs',
+    name: 'Al Jazeera English Global',
+    channelId: 'UCNye-wNBqNL5ZzHSJj3l8Bg',
+    region: 'Middle East',
+    category: 'science',
+    creatorSlotUsername: 'studio_nora',
+  },
+
+  // 🎧 Global Live Music & Acoustic Sessions
+  {
+    id: 'npr-tiny-desk',
+    name: 'NPR Music Tiny Desk',
+    channelId: 'UC4eYXhJI4-7wSWc8UNRwD4A',
+    region: 'Global',
+    category: 'music',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'kexp-live',
+    name: 'KEXP Global Live Sessions',
+    channelId: 'UC3I2GFN_F8WudD_2jUZbojA',
+    region: 'Americas',
+    category: 'music',
+    creatorSlotUsername: 'maya_motion',
+  },
+
+  // 💻 2026 AI, Tech, Studio Gear & Innovation (Matches VL Market & Sphera Bazaar)
+  {
+    id: 'mkbhd-tech',
+    name: 'Marques Brownlee (MKBHD)',
+    channelId: 'UCBJycsmduvYEL83R_U4JriQ',
+    region: 'Americas',
     category: 'tech',
     creatorSlotUsername: 'alex_builds',
   },
   {
-    id: 'orbital-station-live',
-    name: 'Orbital Station Broadcast HD',
-    query: 'Station',
+    id: 'mrwhosetheboss-uk',
+    name: 'Mrwhosetheboss',
+    channelId: 'UCMiJRAwDNSNzuYeN2uWa0pA',
+    region: 'Europe',
+    category: 'tech',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'the-verge',
+    name: 'The Verge Tech & Gear',
+    channelId: 'UCddiUEpeqJcYeBxX1IVBKvQ',
+    region: 'Americas',
+    category: 'tech',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'fireship-ai',
+    name: 'Fireship AI & Code',
+    channelId: 'UCsBjURrPoezykLs9EqgamOA',
+    region: 'Global',
+    category: 'tech',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'two-minute-papers',
+    name: 'Two Minute Papers (AI Research)',
+    channelId: 'UCbfYPyITQ-7l4upoX8nvctg',
+    region: 'Europe',
+    category: 'tech',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'cleo-abram',
+    name: 'Cleo Abram Future Tech',
+    channelId: 'UC415bOPUcGSamy543abLmRA',
+    region: 'Americas',
+    category: 'tech',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'y-combinator',
+    name: 'Y Combinator Founders',
+    channelId: 'UCcefcZRL2oaA_uBNeo5UOWg',
+    region: 'Global',
+    category: 'tech',
+    creatorSlotUsername: 'alex_builds',
+  },
+
+  // 🍽️ 2026 Global Culinary, World Street Food & Organic Kitchen (Matches Bazaar Eat & Organic Market)
+  {
+    id: 'gordon-ramsay',
+    name: 'Gordon Ramsay Culinary',
+    channelId: 'UCIEv3lZ_tNXHzL3ox-_uUGQ',
+    region: 'Europe',
+    category: 'food',
+    creatorSlotUsername: 'chef_kenji',
+  },
+  {
+    id: 'best-ever-food-global',
+    name: 'Best Ever Food Review Show (Africa & Asia)',
+    channelId: 'UCcAd5Np7fO8SeejB1FVKcYw',
+    region: 'Asia-Pacific',
+    category: 'food',
+    creatorSlotUsername: 'chef_kenji',
+  },
+  {
+    id: 'joshua-weissman',
+    name: 'Joshua Weissman Kitchen',
+    channelId: 'UChBEbMKI1eCcejTtmI32UEw',
+    region: 'Americas',
+    category: 'food',
+    creatorSlotUsername: 'chef_kenji',
+  },
+  {
+    id: 'americas-test-kitchen',
+    name: "America's Test Kitchen",
+    channelId: 'UCxAS_aK7sS2x_bqnlJHDSHw',
+    region: 'Americas',
+    category: 'food',
+    creatorSlotUsername: 'chef_kenji',
+  },
+  {
+    id: 'epicurious-chefs',
+    name: 'Epicurious World Chefs',
+    channelId: 'UCcjhYlL1WRBjKaJsMH_h7Jw',
+    region: 'Global',
+    category: 'food',
+    creatorSlotUsername: 'chef_kenji',
+  },
+
+  // 🚀 2026 Space, Science, Earth & Architecture
+  {
+    id: 'nasa-global',
+    name: 'NASA Space & Earth',
+    channelId: 'UCLA_DiR1FfKNvjuUpBHmylQ',
+    region: 'Global',
+    category: 'science',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'bbc-earth',
+    name: 'BBC Earth Seven Continents',
+    channelId: 'UCwmZiChSryoWQCZMIQezgTg',
     region: 'Global',
     category: 'science',
     creatorSlotUsername: 'studio_nora',
   },
   {
-    id: 'propulsion-launch-hd',
-    name: 'Heavy Launch & Propulsion HD',
-    query: 'Launch',
-    region: 'Middle East',
-    category: 'tech',
+    id: 'kurzgesagt-munich',
+    name: 'Kurzgesagt – In a Nutshell',
+    channelId: 'UCsXVk37bltHxD1rDPwtNM8Q',
+    region: 'Europe',
+    category: 'science',
     creatorSlotUsername: 'alex_builds',
   },
   {
-    id: 'eclipse-solar-cinema',
-    name: 'Solar & Eclipse Cinema 4K',
-    query: 'Eclipse',
-    region: 'Global',
-    category: 'movies',
-    creatorSlotUsername: 'maya_motion',
+    id: 'veritasium-global',
+    name: 'Veritasium Science',
+    channelId: 'UCHnyfMqiRRG1u-2MsSQLbXA',
+    region: 'Asia-Pacific',
+    category: 'science',
+    creatorSlotUsername: 'alex_builds',
   },
   {
-    id: 'space-agriculture-food',
-    name: 'Future Food & Bio-Habitat HD',
-    query: 'Greenhouse',
-    region: 'Europe',
-    category: 'food',
-    creatorSlotUsername: 'chef_kenji',
+    id: 'ted-global',
+    name: 'TED Global Talks',
+    channelId: 'UCAuUUnT6oDeKwE6v1NGQxug',
+    region: 'Global',
+    category: 'science',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'arch-digest',
+    name: 'Architectural Digest Global Design',
+    channelId: 'UC0k238zFx-Z8xFH0sxCrPJg',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
   },
 ];
 
-function isLegacyExternalEmbedVideo(v: any): boolean {
-  const id = String(v?.id || '');
-  const u = String(v?.videoUrl || '');
-  const c = String(v?.coverUrl || '');
-  return (
-    /(?:youtube\.com|youtu\.be|youtube-nocookie\.com|ytimg\.com)/i.test(u) ||
-    /(?:youtube\.com|youtu\.be|ytimg\.com)/i.test(c) ||
-    id.startsWith('vid-gsync-yt-') ||
-    id.startsWith('vid-tube-pack-') ||
-    id.startsWith('vid-ytshop-') ||
-    id.startsWith('vid-2020s-') ||
-    id.startsWith('vid-gmov-')
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
+}
+
+function extractYouTubeIdFromUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const m = String(url).match(
+    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
   );
+  return m ? m[1] : null;
 }
 
-function scrubExternalBrandLabels(v: any): void {
-  if (!v || typeof v !== 'object') return;
-  if (typeof v.caption === 'string') {
-    v.caption = v.caption
-      .replace(/\bYouTube\b/gi, 'VibeLoop')
-      .replace(/#youtube\b/gi, '#vibeloop');
-  }
-  if (typeof v.syncChannel === 'string') {
-    v.syncChannel = v.syncChannel.replace(/\bYouTube\b/gi, 'VibeLoop HD');
-  }
-  if (Array.isArray(v.hashtags)) {
-    v.hashtags = v.hashtags.map((h: any) =>
-      String(h || '').toLowerCase() === 'youtube' ? 'vibeloop' : h
-    );
-  }
-}
-
-function isCurrentYearOrNewer(isoDate: string): boolean {
+function isCurrent2026OrNewer(isoDate: string): boolean {
   const ts = Date.parse(isoDate);
   if (!Number.isFinite(ts)) return false;
   return new Date(ts).getUTCFullYear() >= MIN_SYNC_YEAR;
@@ -202,6 +575,102 @@ function pickContextualBazaarProduct(category: string, seedIdx: number) {
   };
 }
 
+interface ParsedFeedVideoCandidate {
+  ytId: string;
+  title: string;
+  channelTitle: string;
+  publishedAt: string;
+  source: GlobalChannelFeedSource;
+}
+
+async function fetchChannelRecent2026Candidates(
+  source: GlobalChannelFeedSource
+): Promise<ParsedFeedVideoCandidate[]> {
+  try {
+    const res = await fetch(
+      `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(source.channelId)}`,
+      {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; VibeLoopGlobalSync2026/1.0)' },
+        signal: AbortSignal.timeout(5500),
+      }
+    );
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+    const out: ParsedFeedVideoCandidate[] = [];
+
+    for (const entry of entries.slice(0, 10)) {
+      const idMatch = entry.match(/<yt:videoId>([A-Za-z0-9_-]{11})<\/yt:videoId>/);
+      const titleMatch = entry.match(/<title>([\s\S]*?)<\/title>/);
+      const authorMatch = entry.match(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/);
+      const pubMatch = entry.match(/<published>([\s\S]*?)<\/published>/);
+      const linkMatch = entry.match(/<link[^>]+href="([^"]+)"/);
+      if (!idMatch?.[1] || !titleMatch?.[1] || !pubMatch?.[1]) continue;
+
+      const publishedAt = pubMatch[1].trim();
+      // Strictly enforce 2026+ recency!
+      if (!isCurrent2026OrNewer(publishedAt)) continue;
+
+      const cleanTitle = decodeXmlEntities(titleMatch[1]);
+      const href = linkMatch?.[1] || '';
+      const isShort = /\/shorts\//i.test(href) || /#shorts\b/i.test(cleanTitle);
+      if (isShort) continue; // Keep widescreen 16:9 broadcasts only
+
+      out.push({
+        ytId: idMatch[1],
+        title: cleanTitle,
+        channelTitle: authorMatch?.[1] ? decodeXmlEntities(authorMatch[1]) : source.name,
+        publishedAt,
+        source,
+      });
+    }
+
+    // Newest 2026 uploads first
+    out.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function verifyYouTubeEmbeddableAndDuration(
+  ytId: string
+): Promise<{ ok: boolean; durationSec: number }> {
+  const watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+  try {
+    const [oeRes, watchRes] = await Promise.all([
+      fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4500),
+      }),
+      fetch(watchUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en-US,en;q=0.9' },
+        signal: AbortSignal.timeout(5000),
+      }),
+    ]);
+
+    if (!oeRes.ok || !watchRes.ok) return { ok: false, durationSec: 0 };
+    const html = await watchRes.text();
+    if (html.includes('"playableInEmbed":false')) {
+      return { ok: false, durationSec: 0 };
+    }
+    const lenMatch = html.match(/"lengthSeconds":"(\d+)"/);
+    const approxMatch = !lenMatch ? html.match(/"approxDurationMs":"(\d+)"/) : null;
+    const dur = lenMatch?.[1]
+      ? Number(lenMatch[1])
+      : approxMatch?.[1]
+        ? Math.round(Number(approxMatch[1]) / 1000)
+        : 1260;
+    // Skip ultra-short < 65s vertical Shorts disguised as regular uploads
+    if (dur > 0 && dur < 65) {
+      return { ok: false, durationSec: dur };
+    }
+    return { ok: true, durationSec: Math.max(90, dur || 1260) };
+  } catch {
+    return { ok: false, durationSec: 0 };
+  }
+}
+
 interface Native2026Mp4Candidate {
   identifier: string;
   title: string;
@@ -209,7 +678,6 @@ interface Native2026Mp4Candidate {
   coverUrl: string;
   durationSec: number;
   publishedAt: string;
-  topic: NativeMp4ChannelTopic;
 }
 
 function toHttpsAsset(u: string): string {
@@ -218,16 +686,16 @@ function toHttpsAsset(u: string): string {
     .replace(/ /g, '%20');
 }
 
-async function fetchTopicNativeMp4Candidates(
-  topic: NativeMp4ChannelTopic
-): Promise<Native2026Mp4Candidate[]> {
+async function fetchOfficial2026NativeMp4Candidates(daySeed: number): Promise<Native2026Mp4Candidate[]> {
+  const topics = ['artemis', 'earth', 'telescope', 'galaxy', 'launch'];
+  const q = topics[daySeed % topics.length];
   try {
     const searchUrl = `https://images-api.nasa.gov/search?media_type=video&year_start=${MIN_SYNC_YEAR}&q=${encodeURIComponent(
-      topic.query
+      q
     )}&page=1`;
     const res = await fetch(searchUrl, {
-      headers: { 'User-Agent': 'VibeLoopNativeMp4Sync2026/2.0' },
-      signal: AbortSignal.timeout(5500),
+      headers: { 'User-Agent': 'VibeLoopGlobalSync2026/1.0' },
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return [];
     const payload: any = await res.json().catch(() => ({}));
@@ -235,6 +703,7 @@ async function fetchTopicNativeMp4Candidates(
       ? payload.collection.items
       : [];
 
+    // Filter strictly to 2026+ date_created and sort newest first
     const validItems = rawItems
       .map((it) => ({
         nasaId: String(it?.data?.[0]?.nasa_id || '').trim(),
@@ -247,13 +716,13 @@ async function fetchTopicNativeMp4Candidates(
           it.nasaId &&
           it.title.length >= 5 &&
           it.manifestHref &&
-          isCurrentYearOrNewer(it.dateCreated) &&
-          !/swearing in|ceremony|b-roll|clean feed|silent/i.test(it.title)
+          isCurrent2026OrNewer(it.dateCreated) &&
+          !/swearing in|ceremony|b-roll/i.test(it.title)
       )
       .sort((a, b) => b.dateCreated.localeCompare(a.dateCreated));
 
     const out: Native2026Mp4Candidate[] = [];
-    for (const item of validItems.slice(0, 6)) {
+    for (const item of validItems.slice(0, 5)) {
       try {
         const manRes = await fetch(toHttpsAsset(item.manifestHref), {
           signal: AbortSignal.timeout(4000),
@@ -262,26 +731,20 @@ async function fetchTopicNativeMp4Candidates(
         const urls: any[] = await manRes.json().catch(() => []);
         if (!Array.isArray(urls)) continue;
         const mp4Raw =
-          urls.find((u) => typeof u === 'string' && /~medium\.mp4$/i.test(u)) ||
-          urls.find((u) => typeof u === 'string' && /~large\.mp4$/i.test(u)) ||
-          urls.find((u) => typeof u === 'string' && /\.mp4$/i.test(u) && !/~orig\.mp4$/i.test(u));
+          urls.find((u) => typeof u === 'string' && /~(large|medium|orig)\.mp4$/i.test(u)) ||
+          urls.find((u) => typeof u === 'string' && /\.mp4$/i.test(u));
         const jpgRaw =
           urls.find((u) => typeof u === 'string' && /~(large|medium)\.jpg$/i.test(u)) ||
           urls.find((u) => typeof u === 'string' && /\.jpg$/i.test(u));
         if (!mp4Raw || !jpgRaw) continue;
 
-        const mp4Url = toHttpsAsset(mp4Raw);
-        const head = await fetch(mp4Url, { method: 'HEAD', signal: AbortSignal.timeout(3500) });
-        if (!head.ok) continue;
-
         out.push({
           identifier: item.nasaId,
-          title: item.title.replace(/\bYouTube\b/gi, 'VibeLoop'),
-          mp4Url,
+          title: item.title,
+          mp4Url: toHttpsAsset(mp4Raw),
           coverUrl: toHttpsAsset(jpgRaw),
-          durationSec: 210,
+          durationSec: 240,
           publishedAt: item.dateCreated,
-          topic,
         });
         if (out.length >= 2) break;
       } catch {}
@@ -299,9 +762,7 @@ export async function getGlobalVideoSyncStatus(): Promise<GlobalVideoSyncStatus>
     .filter(
       (v: any) =>
         v.status === 'published' &&
-        !isLegacyExternalEmbedVideo(v) &&
-        (String(v.id || '').startsWith('vid-gsync-mp4-') ||
-          String(v.id || '').startsWith('vid-nmp4-') ||
+        (String(v.id || '').startsWith('vid-gsync-') ||
           (Array.isArray(v.hashtags) && v.hashtags.includes('globalsync')))
     )
     .sort((a: any, b: any) =>
@@ -312,15 +773,15 @@ export async function getGlobalVideoSyncStatus(): Promise<GlobalVideoSyncStatus>
 
   const recentVideos = syncedVideos.slice(0, 16).map((v: any) => ({
     id: String(v.id),
-    title: String(v.caption || '').split(' #')[0].replace(/^🌍\s*|^🎬\s*/, '').trim(),
-    channel: String(v.syncChannel || 'VibeLoop Native HD Broadcast'),
+    title: String(v.caption || '').split(' #')[0].replace(/^🌍\s*/, '').trim(),
+    channel: String(v.syncChannel || 'Global Broadcast'),
     region: String(v.syncRegion || 'Global'),
     category: String(v.syncCategory || 'movies'),
     videoUrl: String(v.videoUrl || ''),
     coverUrl: String(v.coverUrl || ''),
-    duration: Number(v.duration || 240),
+    duration: Number(v.duration || 300),
     publishedAt: String(v.publishedAt || v.createdAt || new Date().toISOString()),
-    sourceType: 'mp4' as const,
+    sourceType: extractYouTubeIdFromUrl(v.videoUrl) ? ('youtube' as const) : ('mp4' as const),
     syncedAt: String(v.createdAt || saved.lastSyncAt || new Date().toISOString()),
   }));
 
@@ -330,7 +791,7 @@ export async function getGlobalVideoSyncStatus(): Promise<GlobalVideoSyncStatus>
     lastExecutionId: saved.lastExecutionId || null,
     lastAddedCount: Number(saved.lastAddedCount || 0),
     totalSyncedVideos: syncedVideos.length,
-    channelsScanned: NATIVE_MP4_GLOBAL_CHANNELS.length,
+    channelsScanned: GLOBAL_YOUTUBE_CHANNEL_SOURCES.length,
     minPublishedYear: MIN_SYNC_YEAR,
     regionsCovered: [
       'Africa & Diaspora',
@@ -351,23 +812,14 @@ export async function runGlobalDailyVideoSync(options?: {
 }): Promise<GlobalVideoSyncStatus & { skippedAsDuplicateRun?: boolean }> {
   const db: any = await readDbAsync();
   const now = new Date();
-  const todayUtc = now.toISOString().slice(0, 10);
-  const maxNew = Math.max(4, Math.min(20, Number(options?.maxNewVideos || 10)));
-
-  // Permanently purge all legacy external embed videos & labels from persisted DB!
-  const beforeCount = Array.isArray(db.videos) ? db.videos.length : 0;
-  db.videos = (Array.isArray(db.videos) ? db.videos : []).filter(
-    (v: any) => !isLegacyExternalEmbedVideo(v)
-  );
-  for (const v of db.videos) {
-    scrubExternalBrandLabels(v);
-  }
-  const purgedExternalCount = beforeCount - db.videos.length;
+  const todayUtc = now.toISOString().slice(0, 10); // YYYY-MM-DD
+  const maxNew = Math.max(4, Math.min(24, Number(options?.maxNewVideos || 14)));
 
   const prevMeta: Partial<GlobalVideoSyncStatus> = db.globalVideoSyncMeta || {};
+
+  // Idempotency guard for repeated Vercel Schedule deliveries of the same executionId or same UTC day (unless forced)
   if (
     !options?.force &&
-    purgedExternalCount === 0 &&
     ((options?.executionId && prevMeta.lastExecutionId === options.executionId) ||
       prevMeta.lastSyncDateUtc === todayUtc)
   ) {
@@ -375,25 +827,47 @@ export async function runGlobalDailyVideoSync(options?: {
     return { ...status, skippedAsDuplicateRun: true };
   }
 
+  // Deduplication sets across all catalog & previously synced videos
+  const existingYtIds = new Set<string>();
   const existingUrls = new Set<string>();
   for (const v of db.videos || []) {
     const u = String(v?.videoUrl || '').trim();
-    if (u) existingUrls.add(u);
+    if (!u) continue;
+    existingUrls.add(u);
+    const yid = extractYouTubeIdFromUrl(u);
+    if (yid) existingYtIds.add(yid);
   }
 
-  const daySeed =
-    Math.floor(now.getTime() / 86_400_000) + (options?.force ? Math.floor(now.getMinutes() / 2) : 0);
-  const selectedTopics: NativeMp4ChannelTopic[] = [];
-  for (let i = 0; i < Math.min(6, NATIVE_MP4_GLOBAL_CHANNELS.length); i++) {
-    selectedTopics.push(
-      NATIVE_MP4_GLOBAL_CHANNELS[(daySeed + i) % NATIVE_MP4_GLOBAL_CHANNELS.length]
+  // Rotate channel starting offset by day-of-year (and random offset on forced manual sync) so every region gets fresh 2026 coverage
+  const daySeed = Math.floor(now.getTime() / 86_400_000) + (options?.force ? Math.floor(now.getMinutes() / 3) : 0);
+  const orderedSources: GlobalChannelFeedSource[] = [];
+  for (let i = 0; i < GLOBAL_YOUTUBE_CHANNEL_SOURCES.length; i++) {
+    orderedSources.push(
+      GLOBAL_YOUTUBE_CHANNEL_SOURCES[(daySeed * 7 + i) % GLOBAL_YOUTUBE_CHANNEL_SOURCES.length]
     );
   }
 
-  const topicBatches = await Promise.all(
-    selectedTopics.map((t) => fetchTopicNativeMp4Candidates(t))
-  );
-  const mp4Candidates = topicBatches.flat();
+  // Scan 18 diverse global channels in parallel + official 2026 Native HD MP4 releases
+  const selectedSources = orderedSources.slice(0, 18);
+  const [channelBatches, mp4Candidates] = await Promise.all([
+    Promise.all(selectedSources.map((src) => fetchChannelRecent2026Candidates(src))),
+    fetchOfficial2026NativeMp4Candidates(daySeed),
+  ]);
+
+  // Round-robin interleave newest 2026 candidates across channels so all 6 global regions & 5 verticals are represented
+  const interleavedCandidates: ParsedFeedVideoCandidate[] = [];
+  for (let depth = 0; depth < 3; depth++) {
+    const tier: ParsedFeedVideoCandidate[] = [];
+    for (const batch of channelBatches) {
+      const cand = batch[depth];
+      if (cand && !existingYtIds.has(cand.ytId)) {
+        tier.push(cand);
+      }
+    }
+    // Within each round-robin tier, prioritize the very latest 2026 publish dates first!
+    tier.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+    interleavedCandidates.push(...tier);
+  }
 
   const profileMap = new Map<string, string>();
   for (const p of db.profiles || []) {
@@ -404,36 +878,96 @@ export async function runGlobalDailyVideoSync(options?: {
   const fallbackCreatorId = db.users?.[0]?.id || '00000000-0000-4000-8000-000000000002';
 
   const newlyAdded: any[] = [];
+
+  // Verify 2026 YouTube candidates in parallel batches until we have up to (maxNew - 2) verified embeddable streams
+  const ytTarget = Math.max(4, maxNew - (mp4Candidates.length > 0 ? 1 : 0));
+  for (let i = 0; i < interleavedCandidates.length && newlyAdded.length < ytTarget; i += 6) {
+    const slice = interleavedCandidates.slice(i, i + 6);
+    const checks = await Promise.all(
+      slice.map(async (cand) => ({
+        cand,
+        check: await verifyYouTubeEmbeddableAndDuration(cand.ytId),
+      }))
+    );
+
+    for (const { cand, check } of checks) {
+      if (newlyAdded.length >= ytTarget) break;
+      if (!check.ok || existingYtIds.has(cand.ytId)) continue;
+
+      existingYtIds.add(cand.ytId);
+      const normalizedUrl = `https://www.youtube.com/watch?v=${cand.ytId}`;
+      existingUrls.add(normalizedUrl);
+
+      const creatorId =
+        profileMap.get(cand.source.creatorSlotUsername.toLowerCase()) || fallbackCreatorId;
+      const regionSlug = cand.source.region.toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const pubDateShort = cand.publishedAt.slice(0, 10);
+      const linkedProduct = pickContextualBazaarProduct(
+        cand.source.category,
+        daySeed + newlyAdded.length
+      );
+
+      const isFullFeature = check.durationSec >= 2400;
+      const extraTags = isFullFeature ? ['fullmovie'] : [];
+      const newVid = {
+        id: `vid-gsync-yt-${cand.ytId}`,
+        creatorId,
+        caption: `${isFullFeature ? '🎬 FULL MOVIE · ' : '🌍 '}${cand.title} (${cand.channelTitle} · ${cand.source.region} · ${pubDateShort}) #globalsync #2026cinema #newarrival ${isFullFeature ? '#fullmovie ' : ''}#${cand.source.category} #${regionSlug} #vltube`,
+        hashtags: [
+          'globalsync',
+          '2026cinema',
+          'newarrival',
+          ...extraTags,
+          cand.source.category,
+          regionSlug,
+          'vltube',
+        ],
+        visibility: 'public',
+        status: 'published',
+        broadcastMode: 'tv_broadcast',
+        videoUrl: normalizedUrl,
+        coverUrl: `https://i.ytimg.com/vi/${cand.ytId}/hqdefault.jpg`,
+        duration: check.durationSec,
+        hue1: 164,
+        hue2: 228,
+        viewsCount: 1450 + ((daySeed + newlyAdded.length * 173) % 5200),
+        completionRate: 0.94,
+        likesCount: 110 + ((newlyAdded.length * 47) % 380),
+        commentsCount: 0,
+        bookmarksCount: 28 + ((newlyAdded.length * 19) % 120),
+        sharesCount: 16,
+        soundTrackId: 'original',
+        captions: [],
+        linkedProduct,
+        syncChannel: cand.channelTitle,
+        syncRegion: cand.source.region,
+        syncCategory: cand.source.category,
+        publishedAt: cand.publishedAt,
+        createdAt: now.toISOString(),
+      };
+
+      db.videos.unshift(newVid);
+      newlyAdded.push(newVid);
+    }
+  }
+
+  // Also add verified 2026 Native HD .MP4 space/cinema releases
   for (const mp4 of mp4Candidates) {
     if (newlyAdded.length >= maxNew) break;
     if (existingUrls.has(mp4.mp4Url)) continue;
     existingUrls.add(mp4.mp4Url);
 
-    const creatorId =
-      profileMap.get(mp4.topic.creatorSlotUsername.toLowerCase()) || fallbackCreatorId;
-    const linkedProduct = pickContextualBazaarProduct(
-      mp4.topic.category,
-      daySeed + newlyAdded.length
-    );
-    const cleanId = `vid-gsync-mp4-${
-      mp4.identifier.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 22) || randomUUID().slice(0, 8)
-    }`;
+    const creatorId = profileMap.get('alex_builds') || fallbackCreatorId;
+    const linkedProduct = pickContextualBazaarProduct('science', daySeed + newlyAdded.length);
+    const cleanId = `vid-gsync-mp4-${mp4.identifier.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 22) || randomUUID().slice(0, 8)}`;
     if ((db.videos || []).some((v: any) => v.id === cleanId)) continue;
     const pubDateShort = mp4.publishedAt.slice(0, 10);
-    const regionSlug = mp4.topic.region.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
     const newMp4Vid = {
       id: cleanId,
       creatorId,
-      caption: `🎬 ${mp4.title} (${mp4.topic.name} · ${pubDateShort}) #globalsync #2026cinema #newarrival #${mp4.topic.category} #${regionSlug} #vltube`,
-      hashtags: [
-        'globalsync',
-        '2026cinema',
-        'newarrival',
-        mp4.topic.category,
-        regionSlug,
-        'vltube',
-      ],
+      caption: `🌍 ${mp4.title} (NASA 2026 HD Broadcast · ${pubDateShort}) #globalsync #2026cinema #newarrival #science #vltube`,
+      hashtags: ['globalsync', '2026cinema', 'newarrival', 'science', 'vltube'],
       visibility: 'public',
       status: 'published',
       broadcastMode: 'tv_broadcast',
@@ -451,9 +985,9 @@ export async function runGlobalDailyVideoSync(options?: {
       soundTrackId: 'original',
       captions: [],
       linkedProduct,
-      syncChannel: mp4.topic.name,
-      syncRegion: mp4.topic.region,
-      syncCategory: mp4.topic.category,
+      syncChannel: 'NASA 2026 HD Broadcast',
+      syncRegion: 'Global',
+      syncCategory: 'science',
       publishedAt: mp4.publishedAt,
       createdAt: now.toISOString(),
     };
