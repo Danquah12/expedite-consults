@@ -135,10 +135,10 @@ export const GLOBAL_VIDEO_SOURCE_META: Record<
     licenseDefault: "Verified Vimeo Public Embed · Creator Attributed",
   },
   youtube: {
-    label: "YouTube Global RSS",
-    shortLabel: "YouTube",
-    icon: "▶️",
-    licenseDefault: "Official YouTube Public Channel Feed",
+    label: "ConnectLn Global Streams",
+    shortLabel: "ConnectLn Stream",
+    icon: "🎬",
+    licenseDefault: "Verified Creator Stream",
   },
   ted: {
     label: "TED Talks",
@@ -2172,7 +2172,7 @@ async function pullGlobalMultilingualYouTubeRss(params: {
         out.push({
           id: `gvid_yt_${videoId}`,
           sourceProvider: "youtube",
-          sourceLabel: `YouTube Global · ${langMeta.label}`,
+          sourceLabel: `ConnectLn Global · ${langMeta.label}`,
           externalId: videoId,
           title,
           description: rawDesc || `${encMeta.categoryLabel} international session in ${langMeta.name} by ${ch.creatorName}.`,

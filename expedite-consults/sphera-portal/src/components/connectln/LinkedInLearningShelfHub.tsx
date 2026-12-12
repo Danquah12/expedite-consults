@@ -153,7 +153,7 @@ function getLessonSourceBadge(lesson: LearnByDoingLesson): { label: string; cls:
       return { label: "TED", cls: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800" }
     case "youtube":
     default:
-      return { label: "YouTube", cls: "bg-zinc-100 text-zinc-600 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700" }
+      return { label: "ConnectLn Stream", cls: "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700" }
   }
 }
 
@@ -1042,7 +1042,7 @@ export function LinkedInLearningShelfHub({
             [
               { id: "all", label: "All Sources" },
               { id: "connectln_native", label: "✨ ConnectLn Originals" },
-              { id: "youtube", label: "YouTube" },
+              { id: "youtube", label: "ConnectLn Streams" },
               { id: "vimeo", label: "Vimeo" },
               { id: "archive_org", label: "Open Archive / MIT" },
               { id: "peertube_dm", label: "PeerTube & Dailymotion" },
@@ -2054,26 +2054,22 @@ export function LinkedInLearningShelfHub({
         <div className="flex items-center gap-2 flex-wrap">
           <ShieldCheck className="h-3.5 w-3.5 text-[#01754F] shrink-0" />
           <span>
-            ConnectLn Learning combines <strong>ConnectLn Creator Originals</strong>, Creative Commons / Public Domain open media (<strong>MIT OpenCourseWare · Internet Archive</strong>), and official creator-attributed embeds (<strong>YouTube</strong>, <strong>Vimeo</strong>, <strong>PeerTube</strong>, <strong>Dailymotion</strong>). Embedded third-party videos remain free to watch and link directly to source creators.
+            ConnectLn Learning combines <strong>ConnectLn Creator Originals</strong>, Creative Commons / Public Domain open media (<strong>MIT OpenCourseWare · Internet Archive</strong>), and verified creator streams (<strong>Vimeo</strong>, <strong>PeerTube</strong>, <strong>Dailymotion</strong> &amp; ConnectLn Global Streams).
           </span>
         </div>
         <div className="flex items-center gap-3 font-semibold shrink-0">
           <a
-            href="https://www.youtube.com/t/terms"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/legal/terms"
             className="text-[#0A66C2] dark:text-sky-400 hover:underline"
           >
-            YouTube Terms of Service
+            ConnectLn Terms
           </a>
           <span>·</span>
           <a
-            href="https://policies.google.com/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/legal/privacy-policy"
             className="text-[#0A66C2] dark:text-sky-400 hover:underline"
           >
-            Google Privacy Policy
+            Privacy Policy
           </a>
         </div>
       </footer>

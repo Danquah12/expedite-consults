@@ -159,7 +159,7 @@ function detectMediaFormatLabel(raw?: string, fallback = 'MP4'): string {
 function getPlatformBadgeLabel(platform?: StatusSourcePlatform): string {
     switch (platform) {
         case 'YouTube':
-            return '▶️ YouTube';
+            return '▶️ Video Stream';
         case 'WhatsApp':
             return '💬 WhatsApp';
         case 'TikTok':

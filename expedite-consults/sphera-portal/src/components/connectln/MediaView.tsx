@@ -584,7 +584,6 @@ export function MediaView({
                       className="h-full w-full object-cover bg-black"
                     />
                   ) : isPlaying && selectedVideo.youtubeId ? (
-                    <>
                     <ConnectLnStudioPlayer
                       key={`${selectedVideo.id}-${selectedVideo.youtubeId}`}
                       youtubeId={selectedVideo.youtubeId}
@@ -598,18 +597,6 @@ export function MediaView({
                       onExclusiveStop={() => setIsPlaying(false)}
                       className="h-full w-full"
                     />
-                    {false ? <iframe
-                      src={`https://www.youtube.com/embed/${selectedVideo?.youtubeId || ''}?autoplay=1&rel=0`}
-                      title={selectedVideo?.title || ''}
-                      className="h-full w-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    /> : null}
-                    {/* comment-start
-                      allowFullScreen
-                    />
-                    */}
-                    </>
                   ) : (
                     <>
                       <img

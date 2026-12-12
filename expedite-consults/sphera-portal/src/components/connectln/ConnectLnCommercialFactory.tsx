@@ -765,7 +765,7 @@ export function ConnectLnCommercialFactory({
             <span>InVideo Commercial Factory</span>
           </span>
           <span className="text-xs sm:text-sm font-extrabold text-white truncate">
-            YouTube-Mimic AI Commercial Studio · 12 Kling 4.0 B-Roll Clips
+            ConnectLn AI Commercial Studio · 12 Kling 4.0 B-Roll Clips
           </span>
         </div>
 
@@ -1203,7 +1203,7 @@ export function ConnectLnCommercialFactory({
                           : "border-white/10 bg-[#070C17] text-slate-400 hover:text-white"
                       }`}
                     >
-                      {r === "16:9" ? "16:9 YouTube" : r === "9:16" ? "9:16 Shorts" : "1:1 Square"}
+                      {r === "16:9" ? "16:9 Widescreen" : r === "9:16" ? "9:16 Shorts" : "1:1 Square"}
                     </button>
                   ))}
                 </div>

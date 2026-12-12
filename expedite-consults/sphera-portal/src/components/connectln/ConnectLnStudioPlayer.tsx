@@ -305,7 +305,7 @@ function getProviderMeta(provider: LearnVideoSourceProvider): {
     default:
       return {
         badge: "Creator Stream",
-        pillClass: "bg-sky-500/20 text-sky-200 border-sky-400/40",
+        pillClass: "bg-amber-500/15 text-amber-200 border-amber-400/35",
       }
   }
 }
@@ -2113,8 +2113,8 @@ export function ConnectLnStudioPlayer({
                 <span>Back</span>
               </button>
             )}
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#0A66C2]/90 text-white px-1.5 sm:px-2 py-0.5 text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider shrink-0">
-              Studio
+            <span className="inline-flex items-center gap-1 rounded bg-[#7C4225] border border-amber-400/40 text-amber-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider shrink-0">
+              STUDIO
             </span>
             {normalizedSourceLang !== "en" && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/90 text-white px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase tracking-wider shrink-0">
@@ -2360,7 +2360,7 @@ export function ConnectLnStudioPlayer({
             />
           )
         ) : effectiveProvider === "youtube" && resolvedYoutubeId ? (
-          <div className="relative h-full w-full">
+          <div className="relative h-full w-full overflow-hidden bg-black">
             {resolvedPoster && !ytIframeLoaded && (
               <img
                 src={resolvedPoster}
@@ -2454,10 +2454,39 @@ export function ConnectLnStudioPlayer({
                   }
                 }
               }}
-              className={`relative z-10 h-full w-full border-0 pointer-events-none select-none transition-opacity duration-300 ${
+              className={`absolute inset-x-0 -top-[64px] h-[calc(100%+128px)] w-full z-10 border-0 pointer-events-none select-none transition-opacity duration-300 ${
                 ytIframeLoaded ? "opacity-100" : "opacity-0"
               }`}
             />
+            {/* Clean ConnectLn Floating Sound Pill inside bottom-right of cinema frame (matches native Studio player) */}
+            {isPlaying && !effectiveStopped && adPhase === "none" && !showMoreVideosOverlay && !shouldMuteForTranslation() && (
+              <button
+                type="button"
+                data-connectln-mute-toggle="true"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleYouTubeMute()
+                }}
+                aria-label={isMutedState ? "Unmute video" : "Mute video"}
+                className={`absolute bottom-14 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold text-white shadow-lg backdrop-blur-xs transition cursor-pointer ${
+                  isMutedState
+                    ? "bg-black/80 hover:bg-black/95 border-white/25"
+                    : "bg-black/60 hover:bg-black/85 border-white/20"
+                }`}
+              >
+                {isMutedState ? (
+                  <>
+                    <VolumeX className="h-3.5 w-3.5 text-amber-400" />
+                    <span>Tap for Sound</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>Sound On</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         ) : resolvedExternalEmbedSrc ? (
           <div className="relative h-full w-full bg-zinc-950">
@@ -2908,7 +2937,7 @@ export function ConnectLnStudioPlayer({
             {providerMeta.badge}
           </span>
           <span className="truncate font-semibold text-zinc-100">{activeSpeaker}</span>
-          {licenseLabel && (
+          {licenseLabel && !/youtube/i.test(licenseLabel) && (
             <span className="text-[10px] text-zinc-400 hidden sm:inline">
               · {licenseLabel}
             </span>

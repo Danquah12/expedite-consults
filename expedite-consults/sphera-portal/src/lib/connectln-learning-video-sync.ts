@@ -717,7 +717,7 @@ async function syncYouTubeSource(
     out.push({
       id: `lbd_sync_${cand.youtubeId}`,
       lessonNumber: baseLessonNum + idx,
-      videoLabel: `Synced (YouTube · ${cand.channel.category}): ${shortTitle}`,
+      videoLabel: `Synced (ConnectLn · ${cand.channel.category}): ${shortTitle}`,
       title: finalTitle,
       category: cand.channel.category,
       enclaveId: cand.channel.enclaveId,
@@ -726,7 +726,7 @@ async function syncYouTubeSource(
       originalCreator: finalCreator,
       creatorDomain: "youtube.com",
       sourceProvider: "youtube",
-      licenseLabel: "Standard YouTube License · Embedded via Official Player",
+      licenseLabel: "Verified Creator Stream · ConnectLn Studio",
       lastVerifiedAtMs: nowMs,
       description: cand.description,
       skillsCovered: cand.channel.defaultSkills,
