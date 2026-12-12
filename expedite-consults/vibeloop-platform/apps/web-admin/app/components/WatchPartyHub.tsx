@@ -33,9 +33,15 @@ const FALLBACK_CINEMA_POSTER =
 const FEATURED_PARTY_ROOMS = [
   {
     code: 'CINEMA-NIGHT',
-    label: '🎬 Sci-Fi & Open Cinema Night',
+    label: '🎬 2026 Global Blockbuster Cinema',
     theme: 'cinema' as const,
-    preferredIds: ['vid-movie-01', 'vid-movie-08', 'vid-movie-02', 'vid-movie-06', 'vid-movie-03'],
+    preferredIds: ['vid-gmov-holly-01', 'vid-gmov-afro-01', 'vid-gmov-india-01', 'vid-gmov-asia-01', 'vid-movie-01'],
+  },
+  {
+    code: 'NOLLY-PARTY',
+    label: '🌍 Nollywood & Africa Full Movies',
+    theme: 'cinema' as const,
+    preferredIds: ['vid-gmov-afro-01', 'vid-gmov-afro-02', 'vid-gmov-afro-04', 'vid-gmov-afro-08', 'vid-gmov-afro-11'],
   },
   {
     code: 'DROP-SQUAD',
@@ -71,14 +77,25 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
   const id = String(v?.id || '');
   const hay = `${v?.caption || ''} ${(v?.hashtags || []).join(' ')} ${v?.linkedProduct?.title || ''} ${v?.linkedProduct?.brand || ''} ${v?.linkedProduct?.category || ''}`.toLowerCase();
 
-  if (roomCode === 'CINEMA-NIGHT') {
+  if (roomCode === 'NOLLY-PARTY') {
     return (
+      id.startsWith('vid-gmov-afro-') ||
+      /nollywood|bimbo ademoye|ruth kadiri|omoni oboli|maurice sam|uche nancy|#nollywood/.test(hay)
+    );
+  }
+
+  if (roomCode === 'CINEMA-NIGHT' || roomCode.startsWith('PARTY-')) {
+    return (
+      id.startsWith('vid-gmov-') ||
+      id.startsWith('vid-gsync-') ||
       id.startsWith('vid-ytshop-') ||
       id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
       id.startsWith('vid-2020s-') ||
       id.startsWith('vid-movie-') ||
       id.startsWith('vid-cinema-') ||
+      hay.includes('#fullmovie') ||
+      hay.includes('#2026cinema') ||
       hay.includes('#2020smovies') ||
       hay.includes('#movies') ||
       hay.includes('#cinema') ||
@@ -117,7 +134,13 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
 
 function pickStarterForRoom(roomCode: string, list: any[]): any | null {
   if (!list.length) return null;
-  // `list` is already uniquely permuted for this user's unique sessionId, so `themed[0]` gives each session a distinct themed movie!
+  // `list` is already uniquely permuted for this user's unique sessionId; prefer current 2026 global full-color movies first!
+  const currentGlobal = list.filter(
+    (v) =>
+      matchesRoomTheme(v, roomCode) &&
+      (String(v?.id || '').startsWith('vid-gmov-') || String(v?.id || '').startsWith('vid-gsync-'))
+  );
+  if (currentGlobal.length > 0) return currentGlobal[0];
   const themed = list.filter((v) => matchesRoomTheme(v, roomCode) && Number(v?.duration || 60) >= 30);
   if (themed.length > 0) return themed[0];
   const anyThemed = list.filter((v) => matchesRoomTheme(v, roomCode));
@@ -288,7 +311,26 @@ export function WatchPartyHub({
 
   const roomThemedVideos = useMemo(() => {
     const matches = playableVideos.filter((v) => matchesRoomTheme(v, roomCode));
-    return matches.length > 0 ? matches : playableVideos;
+    const pool = matches.length > 0 ? matches : playableVideos;
+    const isVintage = (v: any) => {
+      const u = String(v?.videoUrl || '').toLowerCase();
+      const id = String(v?.id || '');
+      return (
+        u.includes('archive.org/download/') &&
+        !id.startsWith('vid-movie-') &&
+        !id.startsWith('vid-cinema-13') &&
+        !id.startsWith('vid-cinema-14')
+      );
+    };
+    const isCurrentGlobal = (v: any) => {
+      const id = String(v?.id || '');
+      return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-');
+    };
+    return [
+      ...pool.filter((v) => isCurrentGlobal(v) && !isVintage(v)),
+      ...pool.filter((v) => !isCurrentGlobal(v) && !isVintage(v)),
+      ...pool.filter((v) => isVintage(v)),
+    ];
   }, [playableVideos, roomCode]);
 
   const activeVideo = useMemo(

@@ -83,6 +83,171 @@ export const GLOBAL_YOUTUBE_CHANNEL_SOURCES: GlobalChannelFeedSource[] = [
     category: 'movies',
     creatorSlotUsername: 'studio_nora',
   },
+  // 🌍 Africa & Diaspora — Official Nollywood & Ghana 2026 Full-Length Movie Studios
+  {
+    id: 'omoni-oboli-tv',
+    name: 'Omoni Oboli TV (2026 Full Nollywood Movies)',
+    channelId: 'UCbvdwZvZgdl-pPyomEmaEfg',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'ruth-kadiri-247',
+    name: 'RuthKadiri247 (2026 Full Nollywood Movies)',
+    channelId: 'UCjcFNZE51DmSrGYBqixs0Ug',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'bimbo-ademoye-tv',
+    name: 'Bimbo Ademoye TV (2026 Full Nollywood Movies)',
+    channelId: 'UCneM4DHHUWMVwmYktz8X46g',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'maurice-sam-tv',
+    name: 'Maurice Sam TV (2026 Full Nollywood Movies)',
+    channelId: 'UCThviXLHvH8VwqxQEa4vZaw',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'uche-nancy-tv',
+    name: 'Uche Nancy TV (2026 Full Nollywood Movies)',
+    channelId: 'UCzKrLr1ZD1uds-7c7vaSjVA',
+    region: 'Africa & Diaspora',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+
+  // 🎬 Hollywood & North America Official Full-Length AVOD Movie Studios & Major Theatrical Studios
+  {
+    id: 'lionsgate-movies-2026',
+    name: 'Lionsgate Movies Official (Full Movies & 2026 Cinema)',
+    channelId: 'UCJ6nMHaJPZvsJ-HmUmj1SeA',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'movie-central-avod',
+    name: 'Movie Central Official (Full Hollywood Movies)',
+    channelId: 'UCGBzBkV-MinlBvHBzZawfLQ',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'filmrise-movies-avod',
+    name: 'FilmRise Movies Official (Full Feature Films)',
+    channelId: 'UC8IHAQMuiJdY6ALuhG7iU8Q',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'shout-studios-avod',
+    name: 'Shout! Studios Official (Full Star-Cast Movies)',
+    channelId: 'UCpHaAKu74UHvcYCi2g_PvBQ',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'maverick-movies-avod',
+    name: 'Maverick Movies Official (Full Action & Thrillers)',
+    channelId: 'UC2u3R3pjOiPZu4LtTlKkxdw',
+    region: 'Americas',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'universal-pictures-2026',
+    name: 'Universal Pictures Official',
+    channelId: 'UCq0OueAsdxH6b8nyAspwViw',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'paramount-pictures-2026',
+    name: 'Paramount Pictures Official',
+    channelId: 'UCF9imwPMSGz4Vq1NiTWCC7g',
+    region: 'Global',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+
+  // 🇮🇳🌏 Pan-India (Bollywood / South Action 4K) & East Asia (ENGSUB Full Action, Sci-Fi & Mystery Movies)
+  {
+    id: 'goldmines-bollywood-4k',
+    name: 'Goldmines Cinema (Pan-India Full Action Movies)',
+    channelId: 'UCyoXW-Dse7fURq30EWl_CUA',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'shemaroo-movies-4k',
+    name: 'Shemaroo Movies (Bollywood 4K/HD Full Movies)',
+    channelId: 'UCBOmfqgTZi7yDp4-3Lr_3lA',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'ultra-movie-parlour-4k',
+    name: 'Ultra Movie Parlour (4K Pan-India Full Movies)',
+    channelId: 'UCYauDsl-rswjQGpA0_-Z9Pw',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'pen-movies-india',
+    name: 'Pen Movies Official',
+    channelId: 'UC3ar28GS6o1p0m_wabfk2zw',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'youku-movie-engsub',
+    name: 'YOUKU Movie Official (ENGSUB Full Action & Sci-Fi)',
+    channelId: 'UCE2UHXGOlqotRJgEWl_tiMw',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
+  {
+    id: 'tencent-video-movie',
+    name: 'Tencent Video Movie (MULTI-SUB Full Cinema)',
+    channelId: 'UCURj-jQd2vi6_BmY6vUrdpg',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'studio_nora',
+  },
+  {
+    id: 'muse-asia-anime',
+    name: 'Muse Asia Official Anime Cinema',
+    channelId: 'UCGbshtvS9t-8CW11W7TooQg',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'alex_builds',
+  },
+  {
+    id: 'ani-one-asia',
+    name: 'Ani-One Asia Official Anime Cinema',
+    channelId: 'UC0wNSTMWIL3qaorLx0jie6A',
+    region: 'Asia-Pacific',
+    category: 'movies',
+    creatorSlotUsername: 'maya_motion',
+  },
 
   // 🎬 2026 Global Cinema, Studio Trailers, Sci-Fi & Animation
   {
@@ -161,10 +326,10 @@ export const GLOBAL_YOUTUBE_CHANNEL_SOURCES: GlobalChannelFeedSource[] = [
   // 🌏 Asia-Pacific & Middle East — Documentaries, Tech, Culture & Design
   {
     id: 'cna-insider-asia',
-    name: 'CNA Insider (Singapore & Asia)',
-    channelId: 'UC8Su5vZCXWRag13H53zWVwA',
+    name: 'CNA Insider (Singapore & Asia Feature Docs)',
+    channelId: 'UC_Lnb8ZHqqgLbp-7hltuT9w',
     region: 'Asia-Pacific',
-    category: 'science',
+    category: 'movies',
     creatorSlotUsername: 'studio_nora',
   },
   {
@@ -742,14 +907,17 @@ export async function runGlobalDailyVideoSync(options?: {
         daySeed + newlyAdded.length
       );
 
+      const isFullFeature = check.durationSec >= 2400;
+      const extraTags = isFullFeature ? ['fullmovie'] : [];
       const newVid = {
         id: `vid-gsync-yt-${cand.ytId}`,
         creatorId,
-        caption: `🌍 ${cand.title} (${cand.channelTitle} · ${cand.source.region} · ${pubDateShort}) #globalsync #2026cinema #newarrival #${cand.source.category} #${regionSlug} #vltube`,
+        caption: `${isFullFeature ? '🎬 FULL MOVIE · ' : '🌍 '}${cand.title} (${cand.channelTitle} · ${cand.source.region} · ${pubDateShort}) #globalsync #2026cinema #newarrival ${isFullFeature ? '#fullmovie ' : ''}#${cand.source.category} #${regionSlug} #vltube`,
         hashtags: [
           'globalsync',
           '2026cinema',
           'newarrival',
+          ...extraTags,
           cand.source.category,
           regionSlug,
           'vltube',

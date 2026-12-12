@@ -24,6 +24,7 @@ import { EATS_WAVE4_VIDEOS } from './eats-wave4-videos';
 import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
 import { EXCITING_CINEMA_CATALOG } from './exciting-cinema-catalog';
 import { VL_TUBE_CURATED_PACK } from './vl-tube-curated-pack';
+import { GLOBAL_CURRENT_MOVIES_PACK } from './global-current-movies-pack';
 import { FASTSTART_VIDEO_UPGRADES } from './faststart-video-upgrades';
 import {
   mongoDeleteEducationDeck,
@@ -2520,6 +2521,75 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       existing.duration = tv.duration;
       existing.hashtags = tagList;
     }
+  }
+
+  // Register & Front-Load 42 Live-Verified Current (2025-2026) Global Full-Length Movies & Studio Theatrical Previews
+  // (Hollywood Full Movies, Nollywood & Ghana 2026 Hits, Bollywood/Pan-India 4K, East Asia ENGSUB Action/Sci-Fi, Feature Docs & IMAX Previews)
+  const globalMoviesNewFront: StoredVideo[] = [];
+  for (let i = 0; i < GLOBAL_CURRENT_MOVIES_PACK.length; i++) {
+    const gm = GLOBAL_CURRENT_MOVIES_PACK[i];
+    const assignedMovieCreatorId = diverseCreatorPool[(i + 3) % diverseCreatorPool.length] || uNora;
+    const pairedOmni = allOmniWaveVideos[i % Math.max(1, allOmniWaveVideos.length)];
+    const linkedProduct = pairedOmni
+      ? {
+          id: pairedOmni.productId,
+          title: pairedOmni.title,
+          priceUsd: pairedOmni.priceUsd,
+          imageUrl: pairedOmni.productImageUrl || pairedOmni.coverUrl,
+          ctaText: 'Quick Buy',
+          brand: pairedOmni.brand || 'VibeLoop · Sphera Bazaar',
+          sku: String(pairedOmni.productId || pairedOmni.id).toUpperCase(),
+        }
+      : null;
+    const tagList = Array.from(
+      new Set(['vltube', 'globalsync', '2026cinema', 'movies', gm.bucket, ...gm.tags])
+    );
+    const badgePrefix = gm.isFullMovie ? '🎬 FULL MOVIE · ' : '🍿 2026 CINEMA · ';
+    const caption = `${badgePrefix}${gm.title} (${gm.regionLabel} · ${gm.studio}) ${tagList
+      .map((t) => `#${t}`)
+      .join(' ')}`;
+    const videoUrl = `https://www.youtube.com/watch?v=${gm.ytId}`;
+    const coverUrl = `https://i.ytimg.com/vi/${gm.ytId}/hqdefault.jpg`;
+    const existing = existingById.get(gm.id);
+    if (!existing) {
+      const created: StoredVideo = {
+        id: gm.id,
+        creatorId: assignedMovieCreatorId,
+        caption,
+        hashtags: tagList,
+        visibility: 'public',
+        status: 'published',
+        broadcastMode: 'tv_broadcast',
+        videoUrl,
+        coverUrl,
+        duration: gm.durationSec,
+        hue1: 214,
+        hue2: 162,
+        viewsCount: gm.viewsCount,
+        completionRate: 0.96,
+        likesCount: Math.max(1800, Math.round(gm.viewsCount * 0.032)),
+        commentsCount: 0,
+        bookmarksCount: Math.max(420, Math.round(gm.viewsCount * 0.008)),
+        sharesCount: Math.max(190, Math.round(gm.viewsCount * 0.004)),
+        soundTrackId: 'original',
+        linkedProduct,
+        publishedAt: gm.publishedAt,
+      };
+      globalMoviesNewFront.push(created);
+      existingById.set(gm.id, created);
+    } else {
+      existing.creatorId = assignedMovieCreatorId;
+      existing.videoUrl = videoUrl;
+      existing.coverUrl = coverUrl;
+      existing.caption = caption;
+      existing.duration = gm.durationSec;
+      existing.hashtags = tagList;
+      existing.linkedProduct = linkedProduct;
+      existing.publishedAt = gm.publishedAt;
+    }
+  }
+  if (globalMoviesNewFront.length > 0) {
+    parsed.videos.unshift(...globalMoviesNewFront);
   }
   // Note: Static PowerPoint slide clips (BAZAAR_CATALOG_VIDEOS / vid-bzr-*) are intentionally excluded from video feeds
   // so only crystal-clear, full-motion HD videos play across For You, VL Tube, Watch Party, and Ad Rails.

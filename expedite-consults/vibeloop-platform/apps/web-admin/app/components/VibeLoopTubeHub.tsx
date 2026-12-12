@@ -40,9 +40,14 @@ const LIKES_KEY = 'vl_tube_likes_v1';
 
 const TUBE_CATEGORIES = [
   { id: 'all', label: 'All' },
-  { id: 'global_sync', label: '🌍 2026 Global Sync' },
+  { id: 'full_movies_2026', label: '🍿 Full Movies (2026)' },
+  { id: 'nollywood_africa', label: '🌍 Nollywood & Africa' },
+  { id: 'hollywood_cinema', label: '🎬 Hollywood Movies' },
+  { id: 'bollywood_india', label: '🇮🇳 Bollywood & Pan-India' },
+  { id: 'asian_cinema', label: '🌏 Asian Action & Sci-Fi' },
+  { id: 'global_sync', label: '📡 2026 Global Sync' },
   { id: 'new_2026', label: '🔥 2026 & New Cinema' },
-  { id: 'movies', label: '🎬 Movies & Series' },
+  { id: 'movies', label: '🎞️ All Movies & Series' },
   { id: 'organic', label: '🌿 Organic Market' },
   { id: 'shoppable', label: '🛍️ Product Commercials' },
   { id: 'music', label: '🎧 Music & Beats' },
@@ -89,19 +94,57 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
   if (cat === 'all') return true;
   if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
   const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''} ${v.linkedProduct?.brand || ''}`.toLowerCase();
+  if (cat === 'full_movies_2026') {
+    const id = String(v?.id || '');
+    return (
+      (id.startsWith('vid-gmov-') && Number(v?.duration || 0) >= 2400) ||
+      (id.startsWith('vid-gsync-') && Number(v?.duration || 0) >= 2400) ||
+      (text.includes('#fullmovie') && Number(v?.duration || 0) >= 2400)
+    );
+  }
+  if (cat === 'nollywood_africa') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-gmov-afro-') ||
+      /nollywood|bimbo ademoye|ruth kadiri|omoni oboli|maurice sam|uche nancy|#nollywood|#africa/.test(text)
+    );
+  }
+  if (cat === 'hollywood_cinema') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-gmov-holly-') ||
+      id.startsWith('vid-gmov-thtr-') ||
+      /lionsgate|shout! studios|movie central|filmrise|maverick movies|universal pictures|paramount pictures|#hollywood/.test(text)
+    );
+  }
+  if (cat === 'bollywood_india') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-gmov-india-') ||
+      /bollywood|goldmines|shemaroo|ultra movie parlour|pen movies|hindi dubbed|#bollywood/.test(text)
+    );
+  }
+  if (cat === 'asian_cinema') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-gmov-asia-') ||
+      /youku movie|tencent video|wetv|#asiancinema|engsub|multisub/.test(text)
+    );
+  }
   if (cat === 'global_sync') {
     const id = String(v?.id || '');
-    return id.startsWith('vid-gsync-') || text.includes('#globalsync');
+    return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-') || text.includes('#globalsync');
   }
   if (cat === 'new_2026') {
     const id = String(v?.id || '');
     return (
+      id.startsWith('vid-gmov-') ||
       id.startsWith('vid-gsync-') ||
       id.startsWith('vid-ytshop-') ||
       id.startsWith('vid-2020s-') ||
       id.startsWith('vid-allwalks-') ||
       id.startsWith('vid-native2020s-') ||
-      /2026|2025|#2026cinema|#2020smovies|#globalsync/.test(text)
+      /2026|2025|#2026cinema|#fullmovie|#2020smovies|#globalsync/.test(text)
     );
   }
   if (cat === 'movies') {
@@ -442,12 +485,32 @@ export function VibeLoopTubeHub({
   const filteredVideos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const effCat = hubMode === 'music' ? 'music' : category;
-    return playableVideos.filter((v) => {
+    const matched = playableVideos.filter((v) => {
       if (!matchesTubeCategory(v, effCat, watchLaterSet)) return false;
       if (!q) return true;
       const hay = `${v.caption || ''} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${(v.hashtags || []).join(' ')}`.toLowerCase();
       return hay.includes(q);
     });
+    // Keep per-session unique permutation order while prioritizing modern full-color 2025-2026 global movies
+    // & HD streams ahead of vintage 1930s-1960s public-domain archive.org classics!
+    const isVintageArchive = (v: any) => {
+      const u = String(v?.videoUrl || '').toLowerCase();
+      const id = String(v?.id || '');
+      return (
+        u.includes('archive.org/download/') &&
+        !id.startsWith('vid-movie-') &&
+        !id.startsWith('vid-cinema-13') &&
+        !id.startsWith('vid-cinema-14')
+      );
+    };
+    const isCurrentGlobalCinema = (v: any) => {
+      const id = String(v?.id || '');
+      return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-');
+    };
+    const tierCurrentGlobal = matched.filter((v) => isCurrentGlobalCinema(v) && !isVintageArchive(v));
+    const tierModernHd = matched.filter((v) => !isCurrentGlobalCinema(v) && !isVintageArchive(v));
+    const tierVintage = matched.filter((v) => isVintageArchive(v));
+    return [...tierCurrentGlobal, ...tierModernHd, ...tierVintage];
   }, [playableVideos, category, hubMode, searchQuery, watchLaterSet]);
 
   const activeVideo = useMemo(() => {
