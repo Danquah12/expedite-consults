@@ -127,6 +127,11 @@ export function MarketplaceView({
 
   // Noctis AI Marketing & Sales Agent States (Connected to /api/connectin/noctis & https://www.dstrike.app/noctis)
   const [showNoctisSalesHub, setShowNoctisSalesHub] = useState<boolean>(true)
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setShowNoctisSalesHub(false)
+    }
+  }, [])
   const [isNoctisSalesLoading, setIsNoctisSalesLoading] = useState<boolean>(false)
   const [noctisSalesText, setNoctisSalesText] = useState<string>("")
   const [noctisSalesQuestion, setNoctisSalesQuestion] = useState<string>("")
@@ -848,7 +853,7 @@ export function MarketplaceView({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <div className="flex md:flex-wrap items-center gap-2 overflow-x-auto md:overflow-visible no-scrollbar pb-0.5 max-w-full">
             <button
               type="button"
               onClick={() => {

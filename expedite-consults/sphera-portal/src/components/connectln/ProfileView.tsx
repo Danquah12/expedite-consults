@@ -1858,8 +1858,8 @@ export function ProfileView({
       )}
 
       {/* 1. TOP WORKSPACE COMMAND BAR */}
-      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 text-zinc-950 dark:text-zinc-100 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2.5 sm:p-5 md:p-6 text-zinc-950 dark:text-zinc-100 shadow-sm relative overflow-hidden">
+        <div className="hidden md:flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded-full px-3.5 py-1 text-xs sm:text-sm font-bold border flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/60 text-[#0A66C2] dark:text-sky-300 border-blue-200 dark:border-blue-800">
@@ -1933,7 +1933,7 @@ export function ProfileView({
         </div>
 
         {/* Workspace Sections Switcher Ribbon */}
-        <div className="mt-5 pt-4 border-t border-zinc-200/80 dark:border-zinc-800 flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="md:mt-5 md:pt-4 md:border-t md:border-zinc-200/80 md:dark:border-zinc-800 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {[
             { id: 'profile', label: '👤 Profile' },
             ...(canManageWorkspace ? [{ id: 'analytics', label: '📊 Analytics' }] : []),
@@ -2002,7 +2002,8 @@ export function ProfileView({
                       setPhotoModalTab('cover')
                       setIsPhotoModalOpen(true)
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/85 text-white backdrop-blur-md border border-white/25 text-xs font-semibold shadow-lg transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/90 text-white backdrop-blur-md border border-white/40 text-xs font-bold shadow-lg transition-all cursor-pointer"
+                    style={{ color: "#FFFFFF" }}
                     title="Change Cover Banner Photo"
                   >
                     <Camera className="h-3.5 w-3.5" />
@@ -2096,7 +2097,7 @@ export function ProfileView({
                 </div>
 
                 {/* Primary Profile Action Toolbar */}
-                <div className="flex items-center gap-2.5 flex-wrap sm:justify-end pt-2 sm:pt-0">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:justify-end w-full sm:w-auto pt-2 sm:pt-0">
                   {isViewingOtherMember ? (
                     <>
                       <button
@@ -2176,10 +2177,10 @@ export function ProfileView({
                       <button
                         type="button"
                         onClick={() => setWorkspaceSection('business')}
-                        className="rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-md flex items-center gap-1.5 cursor-pointer"
+                        className="rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Globe className="h-4 w-4" />
-                        <span>My Business Website &amp; Shop</span>
+                        <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                        <span className="truncate">My Business &amp; Shop</span>
                       </button>
 
                       <button
@@ -2193,46 +2194,46 @@ export function ProfileView({
                           setEditCover(user.coverImage || "")
                           setIsEditProfileOpen(true)
                         }}
-                        className="rounded-full bg-sky-50 dark:bg-sky-950/40 border border-sky-400 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-4 py-2.5 text-sm font-extrabold text-[#004182] dark:text-sky-300 shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="rounded-full bg-sky-50 dark:bg-sky-950/40 border border-sky-400 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold text-[#004182] dark:text-sky-300 shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                       >
-                        <Edit3 className="h-4 w-4" />
+                        <Edit3 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                         <span>Edit Profile</span>
                       </button>
 
                       <a
                         href="/connectin/profile-settings"
-                        className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-400/80 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-4 py-2.5 text-sm font-extrabold text-emerald-800 dark:text-emerald-300 shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-400/80 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold text-emerald-800 dark:text-emerald-300 shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                         title="Open separate 2-Factor Authenticated Profile & Profession Settings Portal"
                       >
-                        <ShieldCheck className="h-4 w-4" />
-                        <span>Change Profession (2FA Portal)</span>
+                        <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                        <span className="truncate">Profession (2FA)</span>
                       </a>
 
                       <button
                         type="button"
                         onClick={() => setIsResumeModalOpen(true)}
-                        className="rounded-full bg-linear-to-r from-sky-600 to-[#0A66C2] hover:from-sky-500 hover:to-[#004182] px-4 py-2.5 text-sm font-extrabold text-white shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="rounded-full bg-linear-to-r from-sky-600 to-[#0A66C2] hover:from-sky-500 hover:to-[#004182] px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                       >
-                        <FileText className="h-4 w-4" />
+                        <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                         <span>Upload Resume</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleShareToWhatsApp}
-                        className="rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white px-4 py-2.5 text-sm font-extrabold shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                         title="Share profile directly to WhatsApp friends"
                       >
-                        <span>WhatsApp Share</span>
+                        <span>WhatsApp</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setIsShareModalOpen(true)}
-                        className="rounded-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 px-4 py-2.5 text-sm font-extrabold border border-zinc-300 dark:border-zinc-700 shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="rounded-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold border border-zinc-300 dark:border-zinc-700 shadow-2xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                         title="Share Profile Link & Channels"
                       >
-                        <Share2 className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
+                        <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-zinc-700 dark:text-zinc-300 shrink-0" />
                         <span>Share</span>
                       </button>
                     </>

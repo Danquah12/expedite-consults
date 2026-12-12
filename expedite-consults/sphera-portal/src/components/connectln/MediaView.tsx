@@ -380,13 +380,13 @@ export function MediaView({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div className="flex md:flex-wrap items-center gap-2 overflow-x-auto md:overflow-visible no-scrollbar pb-0.5 max-w-full">
             {onOpenNoctisFrontiersVideos && (
               <button
                 type="button"
                 data-testid="media-open-noctis-frontiers-videos-btn"
                 onClick={onOpenNoctisFrontiersVideos}
-                className="rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 sm:px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>🎬</span>
                 <span>Noctis Frontiers (91 HD)</span>
@@ -396,14 +396,14 @@ export function MediaView({
               href="https://vibetok-learning-hub.vercel.app/reels"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800 font-semibold px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-all"
+              className="rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800 font-semibold px-3.5 sm:px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap"
             >
               <Film className="h-3.5 w-3.5" />
               <span>Shorts &amp; Reels ↗</span>
             </a>
             <button
               onClick={() => setActiveMediaTab('studio')}
-              className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white font-semibold px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-colors"
+              className="rounded-full bg-[#0A66C2] hover:bg-[#004182] text-white font-semibold px-3.5 sm:px-4 py-2 text-xs shadow-xs flex items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
             >
               <BarChart3 className="h-3.5 w-3.5" />
               <span>ConnectLn Studio</span>
@@ -412,7 +412,7 @@ export function MediaView({
         </div>
 
         {/* Media Navigation Tabs */}
-        <div className="mt-5 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+        <div className="mt-3.5 sm:mt-5 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs">
           {onOpenNoctisFrontiersVideos && (
             <button
               type="button"

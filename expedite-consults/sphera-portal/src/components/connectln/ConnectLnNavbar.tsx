@@ -2611,42 +2611,9 @@ export function ConnectLnNavbar({
 
             {/* Drawer Content: Scrollable Body */}
             <div
-              className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4"
+              className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3.5"
               style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}
             >
-              {/* LinkedIn-Style Mobile Drawer Profile Card (Opened by tapping top-left avatar) */}
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectTab('profile')
-                  setIsMobileDrawerOpen(false)
-                }}
-                className="w-full flex items-center justify-between gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 p-3 text-left transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <img
-                    src={user.avatar}
-                    alt={user.name}
-                    className="h-12 w-12 rounded-full object-cover border border-zinc-300 dark:border-zinc-700 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <p className="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
-                        {user.name}
-                      </p>
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#0A66C2] shrink-0" />
-                    </div>
-                    <p className="text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-1">
-                      {user.headline}
-                    </p>
-                    <p className="text-[11px] font-semibold text-[#0A66C2] dark:text-sky-400 mt-0.5">
-                      View profile →
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
-              </button>
-
               {/* Dedicated 2FA Profile & Profession Settings Portal inside Mobile Drawer */}
               <Link
                 href="/connectin/profile-settings"
@@ -2743,6 +2710,26 @@ export function ConnectLnNavbar({
                     <div className="min-w-0">
                       <p className="text-xs font-bold truncate">Home Feed</p>
                       <p className="text-[10px] text-zinc-400 truncate">Main Stream</p>
+                    </div>
+                  </button>
+
+                  {/* Calls & Video */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectTab('vibecomms')
+                      setIsMobileDrawerOpen(false)
+                    }}
+                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      activeTab === 'vibecomms' || activeTab === 'vibe'
+                        ? "bg-emerald-50 border-emerald-600 text-emerald-700 font-bold dark:bg-emerald-950/40 dark:text-emerald-300"
+                        : "bg-white dark:bg-zinc-800/80 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50"
+                    }`}
+                  >
+                    <PhoneCall className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">Calls &amp; Video</p>
+                      <p className="text-[10px] text-zinc-400 truncate">HD Voice &amp; Voicemail</p>
                     </div>
                   </button>
 

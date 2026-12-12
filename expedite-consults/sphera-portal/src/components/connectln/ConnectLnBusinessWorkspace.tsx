@@ -397,10 +397,10 @@ export function ConnectLnBusinessWorkspace({
       )}
 
       {/* TOP BUSINESS WORKSPACE BAR (AUTH-01, AUTH-02, BIZ-03, BIZ-04) */}
-      <div className="rounded-2xl border border-[#1E3A5F]/20 bg-gradient-to-r from-[#0B1F3A] via-[#13386B] to-[#00559B] p-4 sm:p-5 text-white shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-[#1E3A5F]/20 bg-gradient-to-r from-[#0B1F3A] via-[#13386B] to-[#00559B] p-4 pt-5 sm:p-5 text-white shadow-sm overflow-hidden">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-0.5">
               <span className="rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-mono font-black uppercase tracking-wider">
                 CONNECTLN BUSINESS WORKSPACE · SRS v1.0
               </span>
@@ -483,7 +483,7 @@ export function ConnectLnBusinessWorkspace({
         </div>
 
         {/* 10 Unified ConnectLn Business + Bazaar Seller Center Navigation Tabs */}
-        <div className="mt-3.5 pt-3 border-t border-white/15 flex flex-wrap items-center gap-1.5">
+        <div className="mt-3.5 pt-3 border-t border-white/15 flex md:flex-wrap items-center gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pb-0.5">
           {(
             [
               { id: "overview", label: "Overview", icon: LayoutDashboard },

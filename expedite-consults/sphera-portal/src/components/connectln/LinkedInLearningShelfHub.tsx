@@ -1086,7 +1086,7 @@ export function LinkedInLearningShelfHub({
               <Upload className="h-3 w-3" />
               <span>+ Upload Lesson</span>
             </button>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 font-semibold text-[#01754F] dark:text-emerald-300">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 font-semibold text-[#01754F] dark:text-emerald-300">
               <span>24h Auto-Sync</span>
               {syncedDailyLessons.length > 0 && (
                 <>
@@ -1111,7 +1111,7 @@ export function LinkedInLearningShelfHub({
                 type="button"
                 onClick={onSyncVideosNow}
                 disabled={isSyncingVideos}
-                className="inline-flex items-center gap-1 rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-[#0A66C2] px-2.5 py-0.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-60"
+                className="hidden sm:inline-flex items-center gap-1 rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-[#0A66C2] px-2.5 py-0.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`h-3 w-3 ${isSyncingVideos ? "animate-spin" : ""}`} />
                 <span>{isSyncingVideos ? "Syncing..." : "Sync New Videos"}</span>

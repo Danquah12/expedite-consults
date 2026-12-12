@@ -6456,7 +6456,7 @@ export default function ConnectLnPage() {
         activeTab !== 'boards' &&
         activeTab !== 'forms' &&
         activeTab !== 'servicedesk' && (
-          <div style={{ overflowAnchor: "none" }}>
+          <div className="hidden lg:block" style={{ overflowAnchor: "none" }}>
             <ConnectLnPortalRequestSection
               showFooter={true}
               sourcePage="/connectin"

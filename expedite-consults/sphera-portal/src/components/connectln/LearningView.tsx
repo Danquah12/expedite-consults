@@ -941,8 +941,8 @@ export function LearningView({
         )}
 
         {/* Master Modes Switcher */}
-        <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-          <div className="flex flex-wrap items-center gap-1.5 pb-1 text-xs">
+        <div className="mt-3 sm:mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="flex md:flex-wrap items-center gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pb-1 text-xs">
             <button
               type="button"
               onClick={() => setLearningMode('learn_by_doing')}

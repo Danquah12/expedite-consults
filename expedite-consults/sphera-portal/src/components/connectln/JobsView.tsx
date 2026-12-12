@@ -2846,10 +2846,10 @@ export function JobsView({
                               </div>
                             )}
 
-                            {/* 🔥 CLOSED-LOOP SKILL-GAP → PAY LIFT & LEARNING BRIDGE */}
+                            {/* 🔥 CLOSED-LOOP SKILL-GAP → PAY LIFT & LEARNING BRIDGE (Compact on mobile; full on sm+ & detail view) */}
                             <div
                               data-testid="job-skill-gap-pay-lift"
-                              className="rounded-lg bg-gradient-to-r from-purple-50/70 to-sky-50/70 border border-purple-200/80 p-2.5 sm:p-3 dark:bg-purple-950/20 dark:border-purple-900/40 space-y-1.5"
+                              className="hidden sm:block rounded-lg bg-gradient-to-r from-purple-50/70 to-sky-50/70 border border-purple-200/80 p-2.5 sm:p-3 dark:bg-purple-950/20 dark:border-purple-900/40 space-y-1.5"
                             >
                               <div className="flex items-center justify-between text-[11px] flex-wrap gap-1">
                                 <span className="font-bold text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
@@ -3704,10 +3704,10 @@ export function JobsView({
         <DialogContent className="max-w-2xl w-[calc(100vw-1.5rem)] max-h-[88dvh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           {selectedJob && (
             <>
-              <DialogHeader>
+              <DialogHeader className="pr-10">
                 <div className="flex items-center gap-2 text-xs text-[#0A66C2] font-semibold">
-                  <Building className="h-3.5 w-3.5" />
-                  <span>{selectedJob.company} · {selectedJob.location}</span>
+                  <Building className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{selectedJob.company} · {selectedJob.location}</span>
                 </div>
                 <DialogTitle className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100">
                   {selectedJob.title}

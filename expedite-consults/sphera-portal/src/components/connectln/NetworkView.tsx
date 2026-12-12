@@ -1723,12 +1723,9 @@ export function NetworkView({
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300">
                         1st Degree
                       </span>
-                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-[#0A66C2] border border-blue-200 dark:bg-blue-950 dark:text-sky-300">
-                        {sentAcceptedCount} Sent &amp; Accepted + {receivedAcceptedCount} Received &amp; Accepted = {totalConnectionsDisplay}
-                      </span>
                     </h3>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Strictly equals Invitations Sent &amp; Accepted ({sentAcceptedCount}) + Invitations Received &amp; Accepted ({receivedAcceptedCount}).
+                      Verified 1st-degree connections across your professional network.
                     </p>
                   </div>
 
@@ -3087,7 +3084,7 @@ export function NetworkView({
                         </div>
 
                         {/* Dossier Action Footer */}
-                        <div className="px-3.5 py-2.5 bg-zinc-50/80 dark:bg-zinc-900/50 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2">
+                        <div className="px-3 sm:px-3.5 py-2.5 bg-zinc-50/80 dark:bg-zinc-900/50 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <button
                             onClick={() => onSelectMember?.(person)}
                             className="rounded-xl border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"

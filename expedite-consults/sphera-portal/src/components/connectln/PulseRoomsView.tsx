@@ -823,7 +823,7 @@ export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewPro
 
         {/* Dynamic Category Filter Ribbon (Visible in News Feed) */}
         {pulseMode === 'news' && (
-          <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-1.5 pb-1 text-xs">
+          <div className="mt-3 sm:mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex md:flex-wrap items-center gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pb-1 text-xs">
             <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 shrink-0 mr-1 flex items-center gap-1">
               <Filter className="h-3.5 w-3.5 text-[#0A66C2]" /> Topics:
             </span>
@@ -865,13 +865,13 @@ export function PulseRoomsView({ currentUser, onNavigateTab }: PulseRoomsViewPro
               /0-day|zero-day|cve-|breach|kev|critical/i.test(spotlightArt?.title || "")
             return (
               <div
-                className={`rounded-xl border px-4 py-2.5 text-white shadow-xs flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                className={`rounded-xl border px-3.5 sm:px-4 py-2.5 text-white shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 transition-colors ${
                   isZeroDaySpotlight
                     ? "border-red-500/70 bg-gradient-to-r from-red-950 via-red-900/90 to-slate-950 ring-1 ring-red-500/35"
                     : "border-emerald-500/30 bg-gradient-to-r from-slate-900 via-zinc-900 to-slate-900"
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0 w-full sm:flex-1">
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider shrink-0 ${
                       isZeroDaySpotlight

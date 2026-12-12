@@ -6484,8 +6484,8 @@ export function MessagingView({
                     >
                         {/* Conversation Header */}
                         <div className="px-3 sm:px-4 pt-2.5 pb-0 border-b border-slate-200 flex flex-col bg-white z-10">
-                            <div className="flex items-center justify-between gap-2 flex-nowrap pb-2.5">
-                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5">
+                                <div className="flex items-center gap-2.5 min-w-0 w-full sm:flex-1">
                                     <button
                                         type="button"
                                         onClick={() => setMobileShowChat(false)}

@@ -713,8 +713,8 @@ export function WorkAndBusinessHubView({
         </div>
 
         {/* Instant Module Jump Pills for Bazaar Business inside ConnectLn Business */}
-        <div className="mt-3.5 pt-3 border-t border-white/15 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="font-extrabold text-teal-300 mr-1">Bazaar Business Modules:</span>
+        <div className="mt-3 pt-2.5 border-t border-white/15 flex md:flex-wrap items-center gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pb-0.5 text-[11px]">
+          <span className="font-extrabold text-teal-300 mr-1 shrink-0 whitespace-nowrap">Bazaar Modules:</span>
           {[
             { sec: "home", label: "📊 Seller Overview & Trust (96/100)" },
             { sec: "seller_onboarding", label: "🚀 7-Step Seller Onboarding" },
@@ -733,7 +733,7 @@ export function WorkAndBusinessHubView({
                 setBazaarJumpSection(pill.sec)
                 setSuiteViewMode("bazaar_commerce")
               }}
-              className="rounded-lg bg-white/10 hover:bg-[#0D9488] text-white border border-white/15 px-2.5 py-1 font-bold transition-colors cursor-pointer"
+              className="rounded-lg bg-white/10 hover:bg-[#0D9488] text-white border border-white/15 px-2.5 py-1 font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               {pill.label}
             </button>

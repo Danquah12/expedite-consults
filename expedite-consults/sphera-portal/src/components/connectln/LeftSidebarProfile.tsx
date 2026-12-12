@@ -764,7 +764,7 @@ export function LeftSidebarProfile({
       {/* Profile & Personal Command Center Card */}
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
         {/* Cover Banner */}
-        <div className="relative h-16 w-full bg-gradient-to-r from-[#0A66C2] via-sky-600 to-indigo-700">
+        <div className="relative h-10 md:h-16 w-full bg-gradient-to-r from-[#0A66C2] via-sky-600 to-indigo-700">
           {user.coverImage && (
             <img
               src={user.coverImage}
@@ -775,11 +775,11 @@ export function LeftSidebarProfile({
         </div>
 
         {/* Avatar & User Details — LinkedIn Left-Aligned Identity Layout & Typography */}
-        <div className="relative px-4 pb-3.5 pt-0 text-left">
-          <div className="-mt-9 mb-2.5 flex items-end justify-between gap-2">
+        <div className="relative px-3.5 md:px-4 pb-3 md:pb-3.5 pt-0 text-left">
+          <div className="-mt-6 md:-mt-9 mb-2 md:mb-2.5 flex items-end justify-between gap-2">
             <div
               onClick={onViewProfile}
-              className={`relative h-[72px] w-[72px] shrink-0 cursor-pointer rounded-full bg-white shadow-sm transition-transform hover:scale-[1.02] ${
+              className={`relative h-12 w-12 md:h-[72px] md:w-[72px] shrink-0 cursor-pointer rounded-full bg-white shadow-sm transition-transform hover:scale-[1.02] ${
                 availabilityStatus.startsWith('#TEAMING')
                   ? 'ring-3 ring-amber-500 border-2 border-white dark:border-zinc-900'
                   : availabilityStatus.startsWith('#MENTOR')
@@ -941,7 +941,11 @@ export function LeftSidebarProfile({
             ? Math.min(100, Math.max(92, user.profileStrength || computeProfileStrength(user)))
             : Math.min(100, user.profileStrength && user.profileStrength > 0 ? user.profileStrength : computeProfileStrength(user))
           return (
-            <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 px-4 py-2.5 space-y-1.5">
+            <div
+              className={`${
+                isMobileProfileToolsOpen ? "block" : "hidden md:block"
+              } border-t border-zinc-200/80 dark:border-zinc-800/80 px-4 py-2.5 space-y-1.5`}
+            >
               <button
                 type="button"
                 onClick={() => onOpenAnalytics ? onOpenAnalytics('viewers') : onViewProfile()}
