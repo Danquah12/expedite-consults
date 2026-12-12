@@ -620,6 +620,45 @@ export default function VibeLoopWebFeedPage() {
     ) {
       setVlView(initialView);
     }
+
+    const checkoutStatus = sp.get('checkout');
+    const checkoutSid = sp.get('session_id') || '';
+    if (checkoutStatus === 'success' && checkoutSid.startsWith('cs_')) {
+      sp.delete('checkout');
+      sp.delete('session_id');
+      const cleaned =
+        window.location.pathname +
+        (sp.toString() ? `?${sp.toString()}` : '') +
+        window.location.hash;
+      window.history.replaceState({}, '', cleaned);
+      fetch(`/api/v1/market?view=delivery_verify&session_id=${encodeURIComponent(checkoutSid)}`, {
+        cache: 'no-store',
+      })
+        .then((r) => r.json().catch(() => ({})))
+        .then((d) => {
+          if (d?.ok && d?.delivery_booking?.bookingCode) {
+            try {
+              localStorage.setItem('vlBazaarDeliveryCode', d.delivery_booking.bookingCode);
+            } catch {}
+            setVlView('bazaar_eat');
+            notify(`✅ Payment verified! Bazaar Delivery ${d.delivery_booking.bookingCode} is live.`);
+          } else if (d?.ok) {
+            setVlView('orders_saved');
+            const ordNo = d?.order?.orderNumber ? `#${d.order.orderNumber} ` : '';
+            notify(`✅ Payment verified via Stripe! Order ${ordNo}confirmed.`);
+          }
+        })
+        .catch(() => {});
+    } else if (checkoutStatus === 'cancelled') {
+      sp.delete('checkout');
+      sp.delete('order');
+      const cleaned =
+        window.location.pathname +
+        (sp.toString() ? `?${sp.toString()}` : '') +
+        window.location.hash;
+      window.history.replaceState({}, '', cleaned);
+      notify('Stripe checkout cancelled — your items are still available.');
+    }
   }, []);
 
   const loadAll = useCallback(async (pinCurrentVideo = false) => {
@@ -6632,6 +6671,7 @@ export default function VibeLoopWebFeedPage() {
                             if (idx >= 0) setActiveIndex(idx);
                             setVlView('for_you');
                             setGlobalSearchOpen(false);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
                           style={{
                             padding: '6px 10px',
@@ -7022,6 +7062,7 @@ export default function VibeLoopWebFeedPage() {
           onSelectVideoIndex={(idx) => {
             setActiveIndex(idx);
             setVlView('for_you');
+            if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onNotify={notify}
           vldubLang={vldubLang}
@@ -7034,9 +7075,13 @@ export default function VibeLoopWebFeedPage() {
             onSelectView={(v) => {
               setVlView(v);
               if (v === 'for_you') setMode('for_you');
+              if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             videos={videos}
-            onPlayVideoIndex={(idx) => setActiveIndex(idx)}
+            onPlayVideoIndex={(idx) => {
+              setActiveIndex(idx);
+              if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             activeLiveRooms={activeLiveRooms}
             onNotify={notify}
             onOpenCreate={openStudioModal}
@@ -7333,6 +7378,7 @@ export default function VibeLoopWebFeedPage() {
                           const nextPos = (Math.max(0, activePosInCreator) + 1) % ring.indices.length;
                           setActiveIndex(ring.indices[nextPos]);
                         }
+                        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       style={{
                         position: 'relative',

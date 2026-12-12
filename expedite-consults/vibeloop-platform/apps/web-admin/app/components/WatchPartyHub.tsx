@@ -342,9 +342,31 @@ export function WatchPartyHub({
     [playableVideos, roomThemedVideos, activeVideoId]
   );
 
+  const scrollPartyPlayerToTop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }, []);
+
   const broadcastVideoChange = useCallback(
     async (targetRoom: string, nextVideoId: string) => {
+      if (partyAdBreakActiveRef.current) {
+        try {
+          partyAdVideoRef.current?.pause();
+          if (partyAdTagAudioRef.current) {
+            partyAdTagAudioRef.current.pause();
+            partyAdTagAudioRef.current.currentTime = 0;
+          }
+        } catch {}
+        partyAdPodQueueRef.current = [];
+        partyAdPodIndexRef.current = 0;
+        partyPendingNextVideoIdRef.current = null;
+        setPartyAdPhase('video');
+        setPartyAdBreakActive(false);
+      }
       setActiveVideoId(nextVideoId);
+      scrollPartyPlayerToTop();
       try {
         await fetch('/api/v1/cowatch', {
           method: 'POST',
@@ -360,7 +382,7 @@ export function WatchPartyHub({
         });
       } catch {}
     },
-    [peerId]
+    [peerId, scrollPartyPlayerToTop]
   );
 
   const switchRoom = useCallback(

@@ -3294,12 +3294,20 @@ export function VibeLoopCenterHubView({
     [onSelectView]
   );
 
+  const scrollWorkspaceTop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }, []);
+
   const openVideoInTube = useCallback(
     (videoId: string) => {
       setTubeInitialVideoId(videoId);
       onSelectView('vl_tube');
+      scrollWorkspaceTop();
     },
-    [onSelectView]
+    [onSelectView, scrollWorkspaceTop]
   );
 
   useEffect(() => {
@@ -11362,6 +11370,7 @@ export function VibeLoopCenterHubView({
               onClick={() => {
                 onPlayVideoIndex(v._feedIndex ?? 0);
                 onSelectView('for_you');
+                scrollWorkspaceTop();
               }}
               style={{
                 height: 304,
@@ -11620,6 +11629,7 @@ export function VibeLoopCenterHubView({
                       if (matchingVideoIdx >= 0) {
                         onPlayVideoIndex(matchingVideoIdx);
                         onSelectView('for_you');
+                        scrollWorkspaceTop();
                       }
                     }}
                     style={{
@@ -11903,6 +11913,7 @@ export function VibeLoopCenterHubView({
         <div
           ref={seriesPlayerRef}
           style={{
+            scrollMarginTop: 78,
             display: 'grid',
             gridTemplateColumns: '1.55fr 1fr',
             gap: 16,
@@ -12122,7 +12133,7 @@ export function VibeLoopCenterHubView({
                   setActiveSeriesId(ser.id);
                   setActiveEpisodeIdx(0);
                   setSeriesPlayerMuted(false);
-                  seriesPlayerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                  scrollWorkspaceTop();
                   onNotify(`🎞️ Now playing "${ser.title}" in VL Series Cinema!`);
                 }}
                 style={{
@@ -12758,6 +12769,7 @@ export function VibeLoopCenterHubView({
         className="vl-live-hub-stage"
         key={`live-stage-${activeLiveChannel.id}`}
         style={{
+          scrollMarginTop: 78,
           height: 460,
           borderRadius: 22,
           overflow: 'hidden',
@@ -12903,7 +12915,7 @@ export function VibeLoopCenterHubView({
               onClick={() => {
                 setSelectedLiveChannelId(ch.id);
                 setLiveStageMuted(false);
-                liveHubStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                scrollWorkspaceTop();
                 onNotify(`📺 Now displaying @${ch.hostUsername} on the LIVE Video Screen!`);
               }}
               style={{

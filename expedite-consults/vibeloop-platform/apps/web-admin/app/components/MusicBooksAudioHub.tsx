@@ -102,6 +102,16 @@ export function MusicBooksAudioHub({
   const adTagAudioRef = useRef<HTMLAudioElement | null>(null);
   const readAloudTagAudioRef = useRef<HTMLAudioElement | null>(null);
   const readingPanelRef = useRef<HTMLDivElement | null>(null);
+  const hubTopDeckRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollHubPlayerToTop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const doScroll = () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    requestAnimationFrame(doScroll);
+    window.setTimeout(doScroll, 65);
+  }, []);
 
   const adBreakActiveRef = useRef<boolean>(false);
   const adPhaseRef = useRef<'video' | 'outro_tag'>('video');
@@ -629,6 +639,19 @@ export function MusicBooksAudioHub({
       const enrichedQueue = queueList.map((q) => ({ ...q, mediaSourceKind: sourceKind }));
       setActiveQueue(enrichedQueue);
 
+      // Always jump straight to the top Now-Playing / Video Ad Stage so the user sees what is going on!
+      scrollHubPlayerToTop();
+
+      if (adBreakActiveRef.current) {
+        try {
+          audioRef.current?.pause();
+          podcastVideoRef.current?.pause();
+        } catch {}
+        pendingTrackAfterAdRef.current = enrichedItem;
+        setNowPlaying(enrichedItem);
+        return;
+      }
+
       const intervalSec = Math.max(60, Number(smartAdCfg.intervalMinutes || 10) * 60);
 
       // Spoken Audiobooks & Podcasts: 0:00 Pre-Roll before first playback
@@ -672,7 +695,7 @@ export function MusicBooksAudioHub({
         }
       }, 45);
     },
-    [smartAdCfg, triggerHubAdBreak]
+    [smartAdCfg, triggerHubAdBreak, scrollHubPlayerToTop]
   );
 
   const stepQueue = useCallback(
@@ -773,7 +796,7 @@ export function MusicBooksAudioHub({
     setDealStep((s) => s + 1);
     setReadingBook(bk);
     setTimeout(() => {
-      readingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      readingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
   };
 
@@ -1036,10 +1059,12 @@ export function MusicBooksAudioHub({
       {/* ===================================================================== */}
       {(nowPlaying || adBreakActive) && (
         <div
+          ref={hubTopDeckRef}
           className="vl-music-sticky-deck"
           style={{
             position: 'sticky',
             top: 70,
+            scrollMarginTop: 78,
             zIndex: 25,
             padding: '12px 16px',
             borderRadius: 16,

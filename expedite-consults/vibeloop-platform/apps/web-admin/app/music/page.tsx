@@ -279,6 +279,9 @@ export default function VibeLoopMusicPage() {
   };
 
   const playCard = (card: AudioCard) => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     const cfg = loadSmartAdConfig();
     if (cfg.subscriptionPlan !== 'premium' && songsPlayedCountRef.current >= 3 && commercialDeals.length > 0) {
       if (audioRef.current) audioRef.current.pause();

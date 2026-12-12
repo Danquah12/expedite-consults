@@ -430,12 +430,23 @@ export function VibeLoopTubeHub({
     }
   }, [syncingGlobal, onNotify]);
 
+  const scrollTubePlayerToTop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const doScroll = () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      playerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    requestAnimationFrame(doScroll);
+    window.setTimeout(doScroll, 65);
+  }, []);
+
   useEffect(() => {
     if (initialVideoId) {
       setSelectedVideoId(initialVideoId);
       setHubMode('watch');
+      scrollTubePlayerToTop();
     }
-  }, [initialVideoId]);
+  }, [initialVideoId, scrollTubePlayerToTop]);
 
   useEffect(() => {
     try {
@@ -536,11 +547,28 @@ export function VibeLoopTubeHub({
   }, [filteredVideos, playableVideos, activeVideo]);
 
   const selectVideoAndScroll = (videoId: string) => {
-    if (tubeAdBreakActive) return;
+    if (tubeAdBreakActive) {
+      try {
+        tubeAdVideoRef.current?.pause();
+        if (tubeAdTagAudioRef.current) {
+          tubeAdTagAudioRef.current.pause();
+          tubeAdTagAudioRef.current.currentTime = 0;
+        }
+      } catch {}
+      tubePreloadSessionRef.current += 1;
+      tubeAdPodQueueRef.current = [];
+      tubeAdPodIndexRef.current = 0;
+      tubePendingNextVideoIdRef.current = null;
+      setTubePendingNextVideoId(null);
+      setTubeCountdownSec(null);
+      setTubeAdPhase('video');
+      setTubeAdBreakActive(false);
+      tubeAdStateRef.current = 'IDLE';
+    }
     setSelectedVideoId(videoId);
     setDescExpanded(false);
     setHubMode('watch');
-    playerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollTubePlayerToTop();
   };
 
   const toggleWatchLater = (videoId: string) => {
@@ -1712,6 +1740,7 @@ export function VibeLoopTubeHub({
         maxWidth: 1680,
         margin: '0 auto',
         padding: '14px 18px 72px',
+        scrollMarginTop: 76,
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
@@ -2195,7 +2224,10 @@ export function VibeLoopTubeHub({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setActivePodcast(ep)}
+                    onClick={() => {
+                      setActivePodcast(ep);
+                      scrollTubePlayerToTop();
+                    }}
                     style={{
                       marginTop: 'auto',
                       padding: '8px 12px',
