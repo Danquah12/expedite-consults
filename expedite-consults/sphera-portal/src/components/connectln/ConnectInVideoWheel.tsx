@@ -376,10 +376,15 @@ export function ConnectInVideoWheel({
     return out
   }, [filteredTalks, professionSearchQuery, effectiveEnclaveId, wheelMediaMix])
 
-  const assignedUserVideo = useMemo<MixedWheelTalk | undefined>(
-    () => selectedStageVideo || mixedWheelTalks[0] || defaultAssignedUserVideo,
-    [selectedStageVideo, mixedWheelTalks, defaultAssignedUserVideo]
-  )
+  const lockedPlayingHeroRef = useRef<MixedWheelTalk | undefined>(undefined)
+  const assignedUserVideo = useMemo<MixedWheelTalk | undefined>(() => {
+    const candidate = selectedStageVideo || mixedWheelTalks[0] || defaultAssignedUserVideo
+    if (isPlayingHeroInline && !selectedStageVideo && lockedPlayingHeroRef.current) {
+      return lockedPlayingHeroRef.current
+    }
+    lockedPlayingHeroRef.current = candidate
+    return candidate
+  }, [selectedStageVideo, mixedWheelTalks, defaultAssignedUserVideo, isPlayingHeroInline])
 
   // Register Hero Stage video with the global Viewport Autoplay Coordinator & unmute speaker when in view
   useEffect(() => {

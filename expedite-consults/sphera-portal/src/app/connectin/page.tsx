@@ -781,6 +781,8 @@ export default function ConnectLnPage() {
   const [selectedHomeTradeFolder, setSelectedHomeTradeFolder] = useState<number>(1)
   const [visibleMyPostsCount, setVisibleMyPostsCount] = useState(4)
   const [visibleStreamCount, setVisibleStreamCount] = useState(12)
+  const visibleStreamCountRef = React.useRef(12)
+  visibleStreamCountRef.current = visibleStreamCount
   const feedLoadMoreRef = React.useRef<HTMLDivElement | null>(null)
   const [infiniteCategoryBatches, setInfiniteCategoryBatches] = useState<
     {
@@ -3980,6 +3982,30 @@ export default function ConnectLnPage() {
   }, [(userData as any)?.email, userData?.id, activeSession?.sessionId])
 
   const myPublishedPosts = React.useMemo(() => filteredPosts.filter(isUserCreatedFeedPost), [filteredPosts])
+
+  // Freeze already-rendered feed order for the active explicit filter/view so background async fetches
+  // (/api/connectin/global-videos, exactProfessionVideos, media-harvester, /api/connectin/auth/me, home-config,
+  // cloud follow sync) NEVER re-shuffle index 0 and cut off a playing video 3-6 seconds after page load!
+  const pinnedFeedOrderRef = React.useRef<{
+    filterKey: string
+    pinnedIds: string[]
+  }>({ filterKey: "", pinnedIds: [] })
+
+  const explicitFeedFilterKey = [
+    activeProfId || "all",
+    selectedEnclaves.join(","),
+    activeFeedCategory,
+    activeFeedSubCategory,
+    feedTypeFilter,
+    selectedTagFilter || "",
+    selectedTopicId || "",
+    globalVideoSourceFilter,
+    globalVideoLangFilter,
+    searchQuery.trim().toLowerCase(),
+    feedSort,
+    showFeedVideos ? "vid1" : "vid0",
+  ].join("|")
+
   const communityFeedPosts = React.useMemo(() => {
     const rawCommunity = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
     const sessionSeed =
@@ -4161,9 +4187,67 @@ export default function ConnectLnPage() {
       if (phIdx < photoPosts.length) orderedNonVideo.push(photoPosts[phIdx++])
     }
 
+    const stabilizeFeedOrder = (computed: Post[]): Post[] => {
+      if (computed.length === 0) return computed
+      // Wait until client hydration & unique session ID are active before pinning the feed head
+      if (!hasHydrated || (!activeSession?.sessionId && !activeSessionId)) {
+        return computed
+      }
+
+      const rawById = new Map<string, Post>()
+      for (const p of rawCommunity) {
+        if (p?.id && !rawById.has(p.id)) rawById.set(p.id, p)
+      }
+      for (const p of computed) {
+        if (p?.id) rawById.set(p.id, p)
+      }
+
+      const pinTargetCount = Math.max(12, visibleStreamCountRef.current + 4)
+      const prev = pinnedFeedOrderRef.current
+
+      // Reset pin ONLY when the user explicitly changes filter, search, enclave, sort, or Videos On/Off
+      if (prev.filterKey !== explicitFeedFilterKey || prev.pinnedIds.length === 0) {
+        pinnedFeedOrderRef.current = {
+          filterKey: explicitFeedFilterKey,
+          pinnedIds: computed.slice(0, pinTargetCount).map((p) => p.id),
+        }
+        return computed
+      }
+
+      // Preserve every already-rendered/pinned card in its EXACT index so playing videos NEVER cut off or rotate!
+      const pinnedPosts: Post[] = []
+      const usedIds = new Set<string>()
+      for (const id of prev.pinnedIds) {
+        const match = rawById.get(id)
+        if (match && !usedIds.has(match.id)) {
+          if (!showFeedVideos && match.media?.type === 'video') continue
+          pinnedPosts.push(match)
+          usedIds.add(match.id)
+        }
+      }
+
+      const remainder: Post[] = []
+      for (const p of computed) {
+        if (p?.id && !usedIds.has(p.id)) {
+          remainder.push(p)
+          usedIds.add(p.id)
+        }
+      }
+
+      const merged = [...pinnedPosts, ...remainder]
+      // Expand pinned prefix monotonically as the user scrolls deeper so lower cards never jump either
+      if (merged.length > prev.pinnedIds.length && pinTargetCount > prev.pinnedIds.length) {
+        pinnedFeedOrderRef.current = {
+          filterKey: explicitFeedFilterKey,
+          pinnedIds: merged.slice(0, pinTargetCount).map((p) => p.id),
+        }
+      }
+      return merged
+    }
+
     // If user explicitly picked a specific video source filter or language filter, return the filtered videos directly
     if (globalVideoSourceFilter !== 'all' || globalVideoLangFilter !== 'all') {
-      return orderedVideos.length > 0 ? orderedVideos : rawCommunity
+      return stabilizeFeedOrder(orderedVideos.length > 0 ? orderedVideos : rawCommunity)
     }
 
     // 3. Enforce LinkedIn-Style ~60% Non-Video / ~40% Video Feed Rhythm
@@ -4174,7 +4258,7 @@ export default function ConnectLnPage() {
         : orderedVideos.length
     // If the user turned OFF videos in their feed, show a 100% calm reading feed (articles, photos, polls, playbooks, celebrations)
     if (!showFeedVideos) {
-      return orderedNonVideo
+      return stabilizeFeedOrder(orderedNonVideo)
     }
 
     const balancedVideos = orderedVideos.slice(0, maxBalancedVideos)
@@ -4197,9 +4281,11 @@ export default function ConnectLnPage() {
       if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
     }
 
-    return blended.length > 0 ? blended : rawCommunity
+    return stabilizeFeedOrder(blended.length > 0 ? blended : rawCommunity)
   }, [
     filteredPosts,
+    hasHydrated,
+    explicitFeedFilterKey,
     activeSessionId,
     activeSession?.sessionId,
     activeSession?.feedSeed,

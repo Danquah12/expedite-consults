@@ -528,6 +528,7 @@ export function AutoPlayInViewVideo({
       stopAutoplay,
       isActive: () => {
         if (adPhaseRef.current !== "none") return true
+        if (isInFocusRef.current && !userPausedInViewRef.current) return true
         const v = videoRef.current
         return Boolean(v && !v.paused && !v.ended)
       },

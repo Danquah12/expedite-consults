@@ -192,7 +192,7 @@ export function MediaView({
       }
     }
     syncMediaVideosFromHarvester(true)
-    const timer = window.setTimeout(() => syncMediaVideosFromHarvester(true), 20)
+    const timer = window.setTimeout(() => syncMediaVideosFromHarvester(false), 20)
     const handleHarvesterEvent = () => syncMediaVideosFromHarvester(false)
     window.addEventListener(HARVESTER_EVENT_NAME, handleHarvesterEvent)
     return () => {

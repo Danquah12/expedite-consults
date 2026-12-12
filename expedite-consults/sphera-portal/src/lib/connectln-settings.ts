@@ -189,19 +189,15 @@ function evaluateViewportAutoplayNow() {
   }
 
   // STRICT UNINTERRUPTED PLAYBACK LOCK:
-  // If a video is currently active and STILL visible in the viewport (>= 15% visible),
-  // NEVER interrupt it mid-stream to start another video! Only switch once the user
-  // scrolls the active video out of view (< 15%) or clicks Play on a different video.
+  // Once a video slot is active and STILL visible in the viewport (>= 15% visible),
+  // NEVER interrupt or swap it to another video — even during brief network buffering or layout settling!
+  // Only switch once the user scrolls the active video out of view (< 15%) or clicks Play on a different video.
   if (currentAutoActiveId) {
     const curSlot = registeredSlots.get(currentAutoActiveId)
     const curEl = curSlot?.getElement()
     if (curEl && document.body.contains(curEl)) {
       const curVisibleRatio = computeVisibleRatio(curEl, vh)
-      const isStillPlaying = curSlot?.isActive ? curSlot.isActive() : true
-      if (curVisibleRatio >= ACTIVE_VIDEO_STICKY_MIN_RATIO && isStillPlaying) {
-        return
-      }
-      if (curVisibleRatio >= ACTIVE_VIDEO_STICKY_MIN_RATIO && nowMs - lastAutoSwitchAtMs < MIN_AUTO_SWITCH_DWELL_MS) {
+      if (curVisibleRatio >= ACTIVE_VIDEO_STICKY_MIN_RATIO) {
         return
       }
     }
