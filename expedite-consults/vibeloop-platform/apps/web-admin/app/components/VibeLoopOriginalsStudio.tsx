@@ -354,6 +354,8 @@ export function VibeLoopOriginalsStudio({
   const [activeCueText, setActiveCueText] = useState<string>('');
   const [playlistChapterIdx, setPlaylistChapterIdx] = useState<number>(0);
 
+  const [userInitiatedPreviewPlay, setUserInitiatedPreviewPlay] = useState<boolean>(false);
+
   const abortRef = useRef<boolean>(false);
 
   const refreshWallet = useCallback(async () => {
@@ -415,6 +417,9 @@ export function VibeLoopOriginalsStudio({
     setActiveFilm(defaultPremiereHistory[0] || null);
     return () => {
       abortRef.current = true;
+      try {
+        previewVideoRef.current?.pause();
+      } catch {}
     };
   }, [refreshWallet]);
 
@@ -860,6 +865,7 @@ export function VibeLoopOriginalsStudio({
       };
 
       setPlaylistChapterIdx(0);
+      setUserInitiatedPreviewPlay(true);
       setActiveFilm(produced);
       saveHistory([produced, ...history.filter((h) => h.id !== produced.id)]);
       void refreshWallet();
@@ -1986,7 +1992,7 @@ export function VibeLoopOriginalsStudio({
                   src={currentVideoSrc}
                   poster={activeFilm.coverUrl || undefined}
                   controls
-                  autoPlay
+                  autoPlay={userInitiatedPreviewPlay}
                   playsInline
                   onTimeUpdate={(e) => {
                     const localSec = e.currentTarget.currentTime;
@@ -2269,6 +2275,7 @@ export function VibeLoopOriginalsStudio({
                       type="button"
                       onClick={() => {
                         setPlaylistChapterIdx(0);
+                        setUserInitiatedPreviewPlay(true);
                         setActiveFilm(item);
                       }}
                       style={{

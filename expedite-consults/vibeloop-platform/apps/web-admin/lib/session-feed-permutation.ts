@@ -178,16 +178,39 @@ export function composePersonalizedSessionFeed<T>(
   entertainmentPool: readonly T[],
   flagshipCommercialPool: readonly T[],
   bazaarPool: readonly T[],
-  sessionSeed: string
+  sessionSeed: string,
+  secondaryEntertainmentPool: readonly T[] = [],
+  tertiaryEntertainmentPool: readonly T[] = []
 ): T[] {
-  const entPermuted = permuteItemsForSession(entertainmentPool, sessionSeed, 'vl-entertainment-v1');
+  const entPrimaryPermuted = permuteItemsForSession(
+    entertainmentPool,
+    sessionSeed,
+    'vl-entertainment-tier1-v3'
+  );
+  const entSecondaryPermuted =
+    secondaryEntertainmentPool.length > 0
+      ? permuteItemsForSession(
+          secondaryEntertainmentPool,
+          sessionSeed,
+          'vl-entertainment-tier2-v3'
+        )
+      : [];
+  const entTertiaryPermuted =
+    tertiaryEntertainmentPool.length > 0
+      ? permuteItemsForSession(
+          tertiaryEntertainmentPool,
+          sessionSeed,
+          'vl-entertainment-tier3-v3'
+        )
+      : [];
+  const entCombined = [...entPrimaryPermuted, ...entSecondaryPermuted, ...entTertiaryPermuted];
   const commPermuted = permuteItemsForSession(flagshipCommercialPool, sessionSeed, 'vl-commercials-v1');
   const bzrPermuted = permuteItemsForSession(bazaarPool, sessionSeed, 'vl-bazaar-v1');
 
   const interleaved: T[] = [];
   let commIdx = 0;
-  for (let i = 0; i < entPermuted.length; i++) {
-    interleaved.push(entPermuted[i]);
+  for (let i = 0; i < entCombined.length; i++) {
+    interleaved.push(entCombined[i]);
     if ((i + 1) % 2 === 0 && commIdx < commPermuted.length) {
       interleaved.push(commPermuted[commIdx++]);
     }

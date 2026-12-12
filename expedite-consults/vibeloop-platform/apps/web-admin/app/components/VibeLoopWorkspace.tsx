@@ -2542,6 +2542,14 @@ export function VibeLoopCenterHubView({
   const [globalSearch, setGlobalSearch] = useState('');
   const [globalModalContinent, setGlobalModalContinent] = useState<'ALL' | 'NA' | 'EU' | 'AF' | 'ME' | 'APAC' | 'LATAM'>('ALL');
   useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+  }, [view]);
+
+  useEffect(() => {
     const normalizeWorkspaceLang = (raw: string): string => {
       const low = String(raw || '').toLowerCase();
       if (low === 'zh-cn' || low === 'zh-tw' || low === 'zh') return 'zh';
@@ -12672,7 +12680,9 @@ export function VibeLoopCenterHubView({
     .filter(
       (v) =>
         Boolean(v.videoUrl) &&
-        (v.broadcastMode === 'tv_broadcast' ||
+        !String(v.videoUrl || '').toLowerCase().includes('images-assets.nasa.gov') &&
+        (String(v.id || '').startsWith('vid-orig-') ||
+          Boolean(v.isVibeLoopOriginal) ||
           String(v.caption || '').includes('Duet') ||
           String(v.caption || '').includes('LIVE'))
     )

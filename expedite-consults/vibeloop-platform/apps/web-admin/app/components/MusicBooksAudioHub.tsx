@@ -597,7 +597,23 @@ export function MusicBooksAudioHub({
 
     return () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+      for (const el of [
+        audioRef.current,
+        podcastVideoRef.current,
+        adVideoRef.current,
+        adTagAudioRef.current,
+        readAloudTagAudioRef.current,
+      ]) {
+        if (el) {
+          try {
+            el.onended = null;
+            el.pause();
+          } catch {}
+        }
       }
     };
   }, [fetchMusicBySeeds, fetchAudiobooksBySeeds, fetchLiveBooks]);

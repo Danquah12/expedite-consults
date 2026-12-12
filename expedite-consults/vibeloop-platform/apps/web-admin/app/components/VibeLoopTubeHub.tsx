@@ -366,6 +366,21 @@ export function VibeLoopTubeHub({
         }
       })
       .catch(() => {});
+
+    return () => {
+      for (const el of [
+        tubeMainVideoRef.current,
+        tubeAdVideoRef.current,
+        tubeAdNextVideoRef.current,
+        tubeAdTagAudioRef.current,
+      ]) {
+        if (el) {
+          try {
+            el.pause();
+          } catch {}
+        }
+      }
+    };
   }, []);
 
   const handleRunGlobal2026Sync = useCallback(async () => {
@@ -479,8 +494,26 @@ export function VibeLoopTubeHub({
       const hay = `${v.caption || ''} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${(v.hashtags || []).join(' ')}`.toLowerCase();
       return hay.includes(q);
     });
-    // Keep per-session unique permutation order while prioritizing modern full-color 2025-2026 global movies
-    // & HD streams ahead of vintage 1930s-1960s public-domain archive.org classics!
+    // Tier 1: 100% Owned VibeLoop Originals (rotated by +3 so VL Tube leads with a different Original than For You!)
+    // Tier 2: Full-color modern HD movies, music, culinary, tech & commercials (excluding NASA & vintage B&W archive.org)
+    // Tier 3: Space/NASA broadcasts & classic public-domain archive.org films (shown first only when Space/Global Sync chip is selected)
+    const isVibeLoopOrig = (v: any) => {
+      const id = String(v?.id || '');
+      return (
+        id.startsWith('vid-orig-') ||
+        id.startsWith('vid-ai-') ||
+        Boolean(v?.isVibeLoopOriginal)
+      );
+    };
+    const isNasaOrSpaceSync = (v: any) => {
+      const u = String(v?.videoUrl || '').toLowerCase();
+      const id = String(v?.id || '');
+      return (
+        u.includes('images-assets.nasa.gov') ||
+        id.startsWith('vid-nmp4-') ||
+        id.startsWith('vid-gsync-')
+      );
+    };
     const isVintageArchive = (v: any) => {
       const u = String(v?.videoUrl || '').toLowerCase();
       const id = String(v?.id || '');
@@ -491,20 +524,24 @@ export function VibeLoopTubeHub({
         !id.startsWith('vid-cinema-14')
       );
     };
-    const isCurrentGlobalCinema = (v: any) => {
-      const id = String(v?.id || '');
-      return (
-        id.startsWith('vid-orig-') ||
-        Boolean(v?.isVibeLoopOriginal) ||
-        id.startsWith('vid-nmp4-') ||
-        id.startsWith('vid-gsync-') ||
-        id.startsWith('vid-allwalks-')
-      );
-    };
-    const tierCurrentGlobal = matched.filter((v) => isCurrentGlobalCinema(v) && !isVintageArchive(v));
-    const tierModernHd = matched.filter((v) => !isCurrentGlobalCinema(v) && !isVintageArchive(v));
-    const tierVintage = matched.filter((v) => isVintageArchive(v));
-    return [...tierCurrentGlobal, ...tierModernHd, ...tierVintage];
+
+    if (effCat === 'space_docs' || effCat === 'global_sync') {
+      return matched;
+    }
+
+    const rawOriginals = matched.filter((v) => isVibeLoopOrig(v));
+    const shift = rawOriginals.length > 3 ? 3 : rawOriginals.length > 1 ? 1 : 0;
+    const tierOriginals =
+      shift > 0
+        ? [...rawOriginals.slice(shift), ...rawOriginals.slice(0, shift)]
+        : rawOriginals;
+    const tierModernHd = matched.filter(
+      (v) => !isVibeLoopOrig(v) && !isNasaOrSpaceSync(v) && !isVintageArchive(v)
+    );
+    const tierSpaceAndVintage = matched.filter(
+      (v) => !isVibeLoopOrig(v) && (isNasaOrSpaceSync(v) || isVintageArchive(v))
+    );
+    return [...tierOriginals, ...tierModernHd, ...tierSpaceAndVintage];
   }, [playableVideos, category, hubMode, searchQuery, watchLaterSet]);
 
   const activeVideo = useMemo(() => {

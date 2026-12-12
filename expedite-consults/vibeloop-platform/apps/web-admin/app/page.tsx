@@ -902,9 +902,27 @@ export default function VibeLoopWebFeedPage() {
     }
   }, [activeIndex]);
 
-  // Reset mini-player dismissal when user returns to For You feed
+  // Immediately silence For You media & any browser TTS whenever user switches tabs
   useEffect(() => {
-    if (vlView === 'for_you') setMiniPlayerDismissed(false);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    if (vlView === 'for_you') {
+      setMiniPlayerDismissed(false);
+    } else {
+      try {
+        feedVideoRef.current?.pause();
+        ambientVideoRef.current?.pause();
+        feedVoiceoverRef.current?.pause();
+        tvAdVideoRef.current?.pause();
+        if (tvAdTagAudioRef.current) {
+          tvAdTagAudioRef.current.pause();
+          tvAdTagAudioRef.current.currentTime = 0;
+        }
+      } catch {}
+    }
   }, [vlView]);
 
   // Video-in-Video Corner Showcase: always plays a DIFFERENT VL Market product commercial from our database
@@ -2842,7 +2860,7 @@ export default function VibeLoopWebFeedPage() {
       vo.volume = Math.min(1, Math.max(0, Number(current.voiceoverVolume ?? 1)));
       vo.playbackRate = Math.min(3, Math.max(0.25, viewerSpeed));
     }
-    if (isPlaying && !tvAdBreakActive && !willRunPreRollForCurrent) {
+    if (vlView === 'for_you' && isPlaying && !tvAdBreakActive && !willRunPreRollForCurrent) {
       el.play().catch((err: any) => {
         // ONLY fall back to muted playback if browser autoplay policy blocked unmuted start (NotAllowedError), NEVER on AbortError!
         if (err?.name === 'NotAllowedError') {
@@ -2877,6 +2895,7 @@ export default function VibeLoopWebFeedPage() {
     isMuted,
     videoFit,
     viewerSpeed,
+    vlView,
   ]);
 
   // Animated 60fps Canvas Motion Visualizer for seeded clips without an MP4 file yet
@@ -3226,6 +3245,7 @@ export default function VibeLoopWebFeedPage() {
     if (
       typeof window === 'undefined' ||
       !('speechSynthesis' in window) ||
+      vlView !== 'for_you' ||
       !vldubVoiceSpeak ||
       vldubLang === 'original' ||
       !isPlaying ||
@@ -3251,7 +3271,7 @@ export default function VibeLoopWebFeedPage() {
       utter.rate = 1.05;
       window.speechSynthesis.speak(utter);
     } catch {}
-  }, [vldubVoiceSpeak, vldubLang, isPlaying, activeCaptionCue?.text]);
+  }, [vldubVoiceSpeak, vldubLang, isPlaying, activeCaptionCue?.text, vlView]);
 
   // VLEQ: 3D Spatial Audio & Bass/Vocal Equalizer via Web Audio API BiquadFilterNodes
   const handleSelectVleqPreset = (preset: 'studio' | 'bass' | 'vocal') => {
@@ -13726,8 +13746,8 @@ export default function VibeLoopWebFeedPage() {
         />
       )}
 
-      {/* Persistent Floating Mini-Player when browsing VL Market, Bazaar Eat, Deals & Earn, Orders, AI Studio, Image Studio, Explore, or Live Hub */}
-      {vlView !== 'for_you' &&
+      {/* Floating Mini-Player intentionally disabled on tab switch so leaving For You never keeps talking or showing the old video on other tabs */}
+      {false && vlView !== 'for_you' &&
         vlView !== 'vl_tube' &&
         vlView !== 'watch_party' &&
         vlView !== 'music_books' &&
