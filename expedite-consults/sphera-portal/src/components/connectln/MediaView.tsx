@@ -60,7 +60,7 @@ import { UserProfile } from "@/lib/connectln-data"
 // Home Tab hosts The Wheel profession videos exclusively
 import { VideoShareBanner } from "@/components/connectln/VideoShareBanner"
 import { ConnectLnStudioPlayer, CONNECTLN_VIDEO_PLAY_EVENT, notifyExclusiveVideoPlay } from "@/components/connectln/ConnectLnStudioPlayer"
-import { registerViewportVideoSlot } from "@/lib/connectln-settings"
+import { registerViewportVideoSlot, notifyManualVideoOverride } from "@/lib/connectln-settings"
 import { LiveHarvestedMediaShowcase } from "@/components/connectln/LiveHarvestedMediaShowcase"
 import {
   getStoredHarvestedItemsForDestination,
@@ -630,20 +630,12 @@ export function MediaView({
               >
                 {/* Video Player Display Container */}
                 <div ref={mediaStageRef} data-testid="mediaview-video-stage" className="relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-slate-950 overflow-hidden group scroll-mt-20">
-                  {isPlaying && selectedVideo.videoUrl && !selectedVideo.youtubeId ? (
-                    <video
-                      key={`${selectedVideo.id}-${selectedVideo.videoUrl}`}
-                      src={selectedVideo.videoUrl}
-                      poster={selectedVideo.thumbnail}
-                      controls
-                      autoPlay
-                      playsInline
-                      className="h-full w-full object-cover bg-black"
-                    />
-                  ) : isPlaying && selectedVideo.youtubeId ? (
+                  {isPlaying && (selectedVideo.videoUrl || selectedVideo.youtubeId) ? (
                     <ConnectLnStudioPlayer
-                      key={`${selectedVideo.id}-${selectedVideo.youtubeId}`}
+                      key={`${selectedVideo.id}-${selectedVideo.videoUrl || selectedVideo.youtubeId}`}
                       youtubeId={selectedVideo.youtubeId}
+                      directVideoUrl={selectedVideo.videoUrl && !selectedVideo.youtubeId ? selectedVideo.videoUrl : undefined}
+                      thumbnailUrl={selectedVideo.thumbnail}
                       title={selectedVideo?.title || ''}
                       serialPlate={`MEDIA-${selectedVideo.id.toUpperCase()}`}
                       speaker={selectedVideo.channelName}
@@ -677,7 +669,16 @@ export function MediaView({
                         {/* Center Play/Pause Trigger */}
                         <div className="flex items-center justify-center">
                           <button
-                            onClick={() => setIsPlaying(!isPlaying)}
+                            onClick={() => {
+                              const next = !isPlaying
+                              if (next) {
+                                notifyManualVideoOverride(mediaPlayerIdRef.current, mediaStageRef.current)
+                                notifyExclusiveVideoPlay(mediaPlayerIdRef.current)
+                              } else {
+                                notifyManualVideoOverride(null)
+                              }
+                              setIsPlaying(next)
+                            }}
                             className="h-16 w-16 rounded-full bg-white/90 hover:bg-white text-zinc-950 flex items-center justify-center shadow-2xl transition-transform hover:scale-110 cursor-pointer"
                           >
                             {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
@@ -1017,6 +1018,7 @@ export function MediaView({
                     setSelectedVideo(vid)
                     setCurrentPlaybackSeconds(0)
                     setIsPlaying(true)
+                    notifyManualVideoOverride(mediaPlayerIdRef.current, mediaStageRef.current)
                     notifyExclusiveVideoPlay(mediaPlayerIdRef.current)
                     jumpVideoStageIntoView()
                   }}
