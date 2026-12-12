@@ -501,16 +501,18 @@ export function LiveHarvestedMediaShowcase({
   }
 
   // 24-hour additive live RSS sync schedule across Home, Jobs, Market, Media & Pulse
+  // Tick once per minute (never every 1s!) and defer while a video is actively playing so playback is never disturbed.
   useEffect(() => {
     const timer = setInterval(() => {
+      if (playingIdRef.current) return
       setSecondsToNextAutoPull((prev) => {
-        if (prev <= 1) {
+        if (prev <= 60) {
           handleManualPullForTab(true)
           return 86400
         }
-        return prev - 1
+        return prev - 60
       })
-    }, 1000)
+    }, 60_000)
     return () => clearInterval(timer)
   }, [destination])
 

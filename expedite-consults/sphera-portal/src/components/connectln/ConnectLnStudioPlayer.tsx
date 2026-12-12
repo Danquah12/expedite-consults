@@ -560,25 +560,11 @@ export function ConnectLnStudioPlayer({
   }, [effectiveStopped])
 
   // Never interrupt what is being said in ANY video!
-  // Adverts ONLY play AFTER the video completely finishes:
+  // Adverts ONLY play on REAL player-reported end events:
   // - HTML5 <video> triggers endroll strictly inside `onEnded` (100% of speech completed).
   // - YouTube triggers endroll strictly inside `pState === 0` (ENDED).
-  // - Non-HTML5 iframe embeds (PeerTube/Vimeo without native onEnded) trigger endroll only once `currentTime >= duration`.
-  useEffect(() => {
-    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 6) {
-      return
-    }
-    // HTML5 <video>, YouTube, and ready Vimeo embeds fire exact ended events — never cut off early!
-    if (html5VideoRef.current || ytIframeRef.current || (effectiveProvider === "vimeo" && vimeoReadyRef.current)) {
-      return
-    }
-    if (!endRollDoneRef.current && currentTime >= duration) {
-      endRollDoneRef.current = true
-      setIsPlaying(false)
-      setPlaybackPhase("ended")
-      setAdPhase("endroll")
-    }
-  }, [currentTime, duration, isPlaying, effectiveStopped])
+  // - Vimeo triggers endroll strictly inside `evt === "ended"`.
+  // Never guess/cut off videos early based on fallback/estimated `duration` clocks!
 
   useEffect(() => {
     const parts = (activeDurationLabel || "").split(":").map(Number)
@@ -1283,7 +1269,7 @@ export function ConnectLnStudioPlayer({
       (entries) => {
         for (const entry of entries) {
           if (
-            (!entry.isIntersecting || entry.intersectionRatio < 0.08) &&
+            (!entry.isIntersecting || entry.intersectionRatio < 0.05) &&
             isPlayingStateRef.current &&
             !document.fullscreenElement
           ) {
@@ -1318,8 +1304,13 @@ export function ConnectLnStudioPlayer({
     return () => observer.disconnect()
   }, [effectiveProvider, isHtml5Direct, isStagedPlayer, sendYtCommand])
 
+  const shouldMuteForTranslationRef = useRef(shouldMuteForTranslation)
+  shouldMuteForTranslationRef.current = shouldMuteForTranslation
+
   // YouTube official IFrame postMessage telemetry listener (routes any unexpected switch inline into ConnectLn)
   useEffect(() => {
+    // Never revive a background player that is externally paused or already stopped by another active video!
+    if (isExternallyPaused) return
     setIsStoppedByOther(false)
     setCurrentTime(0)
     setIsPlaying(effectiveAutoPlay)
@@ -1328,7 +1319,7 @@ export function ConnectLnStudioPlayer({
     dismissedPauseOverlayRef.current = false
     lastInterceptedYtIdRef.current = ""
     ytActualStateRef.current = -1
-    setIsMutedState(initialMuted || shouldMuteForTranslation() || isMobileAutoplayRestricted())
+    setIsMutedState(initialMuted || shouldMuteForTranslationRef.current() || isMobileAutoplayRestricted())
     if (effectiveAutoPlay) {
       notifyExclusiveVideoPlay(effectivePlayerId)
     }
@@ -1342,8 +1333,8 @@ export function ConnectLnStudioPlayer({
       try {
         const data = JSON.parse(e.data)
         // Official YouTube IFrame API `onReady` event: immediately kick muted inline autoplay on iPhone/mobile!
-        if (data.event === "onReady" && effectiveAutoPlay && !effectiveStopped && adPhaseRef.current === "none") {
-          if (shouldMuteForTranslation() || isMobileAutoplayRestricted()) {
+        if (data.event === "onReady" && effectiveAutoPlay && !effectiveStoppedRef.current && adPhaseRef.current === "none") {
+          if (shouldMuteForTranslationRef.current() || isMobileAutoplayRestricted()) {
             sendYtCommand("setVolume", [0])
             sendYtCommand("mute")
             setIsMutedState(true)
@@ -1506,7 +1497,7 @@ export function ConnectLnStudioPlayer({
       window.removeEventListener("message", handleMessage)
       clearInterval(poll)
     }
-  }, [activeYoutubeId, activeDirectVideoUrl, effectiveProvider, effectiveAutoPlay, effectivePlayerId, initialMuted, sendYtCommand, shouldMuteForTranslation])
+  }, [activeYoutubeId, activeDirectVideoUrl, effectiveProvider, effectiveAutoPlay, effectivePlayerId, initialMuted, isExternallyPaused, sendYtCommand])
 
   // Official Vimeo Player postMessage bridge: auto-unmute in view, track real playback/duration, and fire zero-cutoff onEnded
   useEffect(() => {

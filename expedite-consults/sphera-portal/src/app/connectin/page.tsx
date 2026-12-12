@@ -1022,11 +1022,21 @@ export default function ConnectLnPage() {
 
         if (cloudPosts.length === 0 && Object.keys(interactions).length === 0) return
 
-        // If user has already scrolled down to read/watch a video, NEVER prepend new cloud cards above their viewport!
-        const userHasScrolledDown = typeof window !== "undefined" && window.scrollY > 120
+        // If user has scrolled down OR is currently watching ANY video, NEVER prepend new cloud cards above their viewport!
+        const isVideoPlayingNow =
+          typeof window !== "undefined" &&
+          (Boolean(
+            (window as any).__connectlnActiveVideoPlayerId &&
+              (window as any).__connectlnActiveVideoPlayerId !== "__connectln_stop_all_media__"
+          ) ||
+            Array.from(document.querySelectorAll("video")).some(
+              (v) => !v.paused && !v.ended && !v.srcObject
+            ))
+        const keepOrderLocked =
+          (typeof window !== "undefined" && window.scrollY > 120) || isVideoPlayingNow
         setPosts((prev) => {
           const existingIds = new Set(prev.map((p) => p?.id).filter(Boolean))
-          const filteredCloudPosts = userHasScrolledDown
+          const filteredCloudPosts = keepOrderLocked
             ? cloudPosts.filter((cp) => cp?.id && existingIds.has(String(cp.id)))
             : cloudPosts
           const merged = mergeCloudPostsAndInteractions({
@@ -1078,8 +1088,17 @@ export default function ConnectLnPage() {
       const homeItems = allItems.filter(
         (i) => i.kind === "video" && Array.isArray(i.destinations) && i.destinations.includes("home")
       )
-      // Never mutate or re-sort the Home feed while the user has scrolled down to read or watch a video
-      if (appendQuietly && typeof window !== "undefined" && window.scrollY > 120) {
+      // Never mutate or re-sort the Home feed while the user has scrolled down or is actively watching a video
+      const isVideoPlayingNow =
+        typeof window !== "undefined" &&
+        (Boolean(
+          (window as any).__connectlnActiveVideoPlayerId &&
+            (window as any).__connectlnActiveVideoPlayerId !== "__connectln_stop_all_media__"
+        ) ||
+          Array.from(document.querySelectorAll("video")).some(
+            (v) => !v.paused && !v.ended && !v.srcObject
+          ))
+      if (appendQuietly && ((typeof window !== "undefined" && window.scrollY > 120) || isVideoPlayingNow)) {
         return
       }
       setHarvestedHomeItems(homeItems)
