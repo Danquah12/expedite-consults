@@ -441,7 +441,7 @@ export const LEARNING_YOUTUBE_RSS_CHANNELS: LearningChannelConfig[] = [
 const MONGO_COLLECTION = "connectln_learning_videos"
 const META_DOC_ID = "__meta_24h_learning_sync__"
 const FB_LEARNING_KV_MAP = "connectln_learning_videos_v1"
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
+const TWENTY_FOUR_HOURS_MS = 30 * 60 * 1000
 const YOUTUBE_REFRESH_AGE_MS = 25 * 24 * 60 * 60 * 1000
 const MAX_RSS_CANDIDATES_PER_SYNC = 10
 
@@ -1523,7 +1523,7 @@ export async function getOrSync24HourLearningVideos(params?: {
     nextSyncIso: nextIso,
     lastAddedCount: numberedNew.length,
     totalSyncedCount: allSynced.length,
-    cadenceHours: 24,
+    cadenceHours: 0.5,
     triggeredBy,
     sourceBreakdown: computeSourceBreakdown(allSynced),
     prunedStaleYouTubeCount: prunedCount,

@@ -1172,8 +1172,8 @@ export default function ConnectLnPage() {
     const initialLocalHarvest = loadStoredHarvestedItems()
     injectHarvestedHomeItemsIntoFeed(initialLocalHarvest, true)
 
-    const LAST_24H_SYNC_KEY = "connectln_last_24h_sync_ms"
-    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
+    const LAST_SYNC_KEY = "connectln_last_15m_sync_ms"
+    const CONTINUOUS_SYNC_CADENCE_MS = 15 * 60 * 1000
 
     const syncHarvestedMediaTick = async (forceRefresh: boolean) => {
       try {
@@ -1193,10 +1193,27 @@ export default function ConnectLnPage() {
         const nowMs = Date.now()
         lastLiveVideoSyncMsRef.current = nowMs
         try {
-          window.localStorage.setItem(LAST_24H_SYNC_KEY, String(nowMs))
+          window.localStorage.setItem(LAST_SYNC_KEY, String(nowMs))
         } catch {}
         const timeLabel = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-        setLastFeedVideoSyncNote(`Live synced (${timeLabel}) · ${merged.length} professional videos active`)
+        setLastFeedVideoSyncNote(`Live synced (${timeLabel}) · ${merged.length} professional videos · 15m auto-sync`)
+
+        // Quietly refresh global multi-source videos alongside the 15-minute cadence (non-blocking, pinned head stays locked)
+        fetch("/api/connectin/global-videos", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((gData) => {
+            if (Array.isArray(gData?.videos) && gData.videos.length > 0) {
+              setGlobalMultiSourceVideos(gData.videos)
+              if (gData?.meta) {
+                setGlobalVideoMeta({
+                  totalVideos: Number(gData.meta.totalVideos || gData.videos.length),
+                  sourceBreakdown: gData.meta.sourceBreakdown || {},
+                  languageBreakdown: gData.meta.languageBreakdown || {},
+                })
+              }
+            }
+          })
+          .catch(() => {})
       } catch {
         // ignore transient network errors
       }
@@ -1215,16 +1232,16 @@ export default function ConnectLnPage() {
     }
 
     const handleWindowFocus = () => {
-      const lastStored = Number(window.localStorage.getItem(LAST_24H_SYNC_KEY) || "0")
-      if (Date.now() - Math.max(lastLiveVideoSyncMsRef.current, lastStored) >= TWENTY_FOUR_HOURS_MS) {
+      const lastStored = Number(window.localStorage.getItem(LAST_SYNC_KEY) || "0")
+      if (Date.now() - Math.max(lastLiveVideoSyncMsRef.current, lastStored) >= CONTINUOUS_SYNC_CADENCE_MS) {
         syncHarvestedMediaTick(false)
       }
     }
 
-    // Only fetch from media-harvester if 24h has elapsed or local harvest cache has fewer than 220 videos (deferred so initial load is instant)
-    const lastStoredInit = Number(window.localStorage.getItem(LAST_24H_SYNC_KEY) || "0")
+    // Fetch fresh videos if 15 minutes have elapsed or local harvest cache has fewer than 220 videos (deferred so initial load is instant)
+    const lastStoredInit = Number(window.localStorage.getItem(LAST_SYNC_KEY) || "0")
     const initHarvesterTimer = window.setTimeout(() => {
-      if (initialLocalHarvest.length < 220 || Date.now() - lastStoredInit >= TWENTY_FOUR_HOURS_MS) {
+      if (initialLocalHarvest.length < 220 || Date.now() - lastStoredInit >= CONTINUOUS_SYNC_CADENCE_MS) {
         void syncHarvestedMediaTick(false)
       }
     }, 2200)
@@ -1233,10 +1250,10 @@ export default function ConnectLnPage() {
     window.addEventListener("storage", handleCrossTabStorage)
     window.addEventListener("focus", handleWindowFocus)
 
-    // Scheduled additive check every 24 hours (86,400,000 ms)
+    // Continuous additive video sync check every 15 minutes (900,000 ms) — appends quietly without shifting playing videos
     const intervalId = window.setInterval(() => {
       syncHarvestedMediaTick(false)
-    }, TWENTY_FOUR_HOURS_MS)
+    }, CONTINUOUS_SYNC_CADENCE_MS)
 
     return () => {
       window.clearTimeout(initHarvesterTimer)

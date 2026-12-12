@@ -150,13 +150,13 @@ export async function appendNewVideosToCloudArchive(params: {
 
   const allArchivedItems = dedupeHarvestedItems([...toInsert, ...existingCloudItems])
   const nowIso = new Date().toISOString()
-  const nextIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+  const nextIso = new Date(Date.now() + 15 * 60 * 1000).toISOString()
   const meta: DailyVideoScheduleMeta = {
     lastDailySyncIso: nowIso,
     nextScheduledSyncIso: nextIso,
     totalVideosArchived: allArchivedItems.length,
     lastAddedCount: toInsert.length,
-    cadenceHours: 24,
+    cadenceHours: 0.25,
     triggeredBy,
   }
 

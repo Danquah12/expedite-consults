@@ -31,8 +31,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         ...telemetry,
-        syncCadenceHours: 24,
-        mode: "additive_preserve_all_existing",
+        syncCadenceMinutes: 15,
+        syncCadenceHours: 0.25,
+        schedule: "*/15 * * * * (Every 15 Minutes)",
+        mode: "continuous_additive_preserve_all",
         totalArchivedCount: archive.items.length,
         lastAddedCount: archive.meta.lastAddedCount,
         lastDailySyncIso: archive.meta.lastDailySyncIso,

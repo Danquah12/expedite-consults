@@ -569,13 +569,14 @@ const ENCLAVE_META: Record<
 
 const MONGO_COLLECTION = "connectln_global_videos"
 const META_DOC_ID = "__global_video_sync_meta__"
-const SYNC_CADENCE_MS = 12 * 60 * 60 * 1000
-const MEMORY_TTL_MS = 5 * 60 * 1000
+const SYNC_CADENCE_MS = 15 * 60 * 1000
+const MEMORY_TTL_MS = 2 * 60 * 1000
 
 const gGlobal = globalThis as unknown as {
   __connectlnGlobalVideos?: GlobalProfessionVideo[]
   __connectlnGlobalMeta?: GlobalVideoSyncMeta | null
   __connectlnGlobalLoadedAtMs?: number
+  __connectlnGlobalSyncInFlight?: Promise<unknown> | null
 }
 
 const BLOCKED_CONTENT_RE =
@@ -2416,10 +2417,21 @@ export async function getOrPullGlobalProfessionVideos(options?: {
 
   const lastSyncMs = existingMeta?.lastSyncIso ? Date.parse(existingMeta.lastSyncIso) : 0
   const isStale = !lastSyncMs || Number.isNaN(lastSyncMs) || now - lastSyncMs >= SYNC_CADENCE_MS
-  // Never block normal GET requests when MongoDB already holds a populated catalog — only pull on explicit forceSync, empty catalog, or 12h expiry!
-  const shouldPullNow = forceSync || existingVideos.length < 15 || (isStale && existingVideos.length === 0)
+  // Never block normal GET requests when MongoDB already holds a populated catalog — instead serve cached immediately
+  // and kick off a single-flight background refresh every 15 minutes so fresh videos continuously flow in!
+  const shouldPullNow = forceSync || existingVideos.length < 15
 
   if (!shouldPullNow) {
+    if (isStale && !gGlobal.__connectlnGlobalSyncInFlight) {
+      gGlobal.__connectlnGlobalSyncInFlight = getOrPullGlobalProfessionVideos({
+        forceSync: true,
+        triggeredBy: `auto-15m-swr:${triggeredBy}`,
+      })
+        .catch(() => {})
+        .finally(() => {
+          gGlobal.__connectlnGlobalSyncInFlight = null
+        })
+    }
     const cleanExisting = interleaveNonYouTubeFirst(
       existingVideos.filter((v) => isAllowedGlobalVideoEmbed(v))
     )
@@ -2446,9 +2458,9 @@ export async function getOrPullGlobalProfessionVideos(options?: {
     }
   }
 
-  // Pick languages to pull: if user specified languages use them; otherwise sweep a broad global wave across continents!
+  // Pick languages to pull: rotate across every 15-minute slot so each continuous wave covers fresh regions & enclaves!
   const allLangCodes = GLOBAL_MAJOR_LANGUAGES.map((l) => l.code)
-  const waveOffset = Math.floor(now / (60 * 60 * 1000)) % allLangCodes.length
+  const waveOffset = Math.floor(now / (15 * 60 * 1000)) % allLangCodes.length
   const rotatedLangs = [
     ...allLangCodes.slice(waveOffset),
     ...allLangCodes.slice(0, waveOffset),
@@ -2461,7 +2473,7 @@ export async function getOrPullGlobalProfessionVideos(options?: {
         )
 
   const allEnclaveIds = Object.keys(ENCLAVE_META)
-  const enclaveOffset = Math.floor(now / (60 * 60 * 1000)) % allEnclaveIds.length
+  const enclaveOffset = Math.floor(now / (15 * 60 * 1000)) % allEnclaveIds.length
   const targetEnclaves =
     options?.enclaves && options.enclaves.length > 0
       ? options.enclaves

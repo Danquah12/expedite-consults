@@ -584,8 +584,8 @@ export const LIVE_YOUTUBE_RSS_CHANNELS: LiveRssChannelConfig[] = [
   },
 ]
 
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
-const MEMORY_CACHE_TTL_MS = 15 * 60 * 1000
+const CONTINUOUS_SYNC_CADENCE_MS = 15 * 60 * 1000
+const MEMORY_CACHE_TTL_MS = 3 * 60 * 1000
 
 let MEMORY_ARCHIVED_ITEMS: HarvestedMediaItem[] = []
 let MEMORY_SCHEDULE_META: DailyVideoScheduleMeta | null = null
@@ -823,16 +823,16 @@ export async function getOrRunAdditive24HourVideoArchive(options?: {
   const lastSyncMs = MEMORY_SCHEDULE_META?.lastDailySyncIso
     ? Date.parse(MEMORY_SCHEDULE_META.lastDailySyncIso)
     : 0
-  const isDueFor24HourSync =
+  const isDueForContinuousSync =
     forceSync ||
     !lastSyncMs ||
-    now - lastSyncMs >= TWENTY_FOUR_HOURS_MS ||
+    now - lastSyncMs >= CONTINUOUS_SYNC_CADENCE_MS ||
     !MEMORY_ARCHIVED_ITEMS.some((i) => i.id.startsWith("cln_live_")) ||
     MEMORY_ARCHIVED_ITEMS.length < 320
 
   let addedItems: HarvestedMediaItem[] = []
 
-  if (isDueFor24HourSync) {
+  if (isDueForContinuousSync) {
     const [liveRssItems, globalPull] = await Promise.all([
       fetchAllLiveRssChannelVideos(),
       getOrPullGlobalProfessionVideos({
@@ -872,10 +872,10 @@ export async function getOrRunAdditive24HourVideoArchive(options?: {
 
   const fallbackMeta: DailyVideoScheduleMeta = MEMORY_SCHEDULE_META || {
     lastDailySyncIso: new Date(now).toISOString(),
-    nextScheduledSyncIso: new Date(now + TWENTY_FOUR_HOURS_MS).toISOString(),
+    nextScheduledSyncIso: new Date(now + CONTINUOUS_SYNC_CADENCE_MS).toISOString(),
     totalVideosArchived: refreshedItems.length,
     lastAddedCount: addedItems.length,
-    cadenceHours: 24,
+    cadenceHours: 0.25,
     triggeredBy,
   }
 
