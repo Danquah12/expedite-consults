@@ -4067,7 +4067,6 @@ export default function ConnectLnPage() {
       Boolean(
         p.media?.type === 'video' &&
           !p.id?.startsWith('real_human_vid_') &&
-          !p.media?.youtubeId &&
           (p.id?.startsWith('gemini_original_post_') ||
             p.id?.startsWith('kling_prof_video_') ||
             p.media?.url?.includes('/videos/connectln-gemini/') ||
