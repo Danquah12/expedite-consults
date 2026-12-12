@@ -4080,40 +4080,66 @@ export default function ConnectLnPage() {
             ))
       )
 
+    const isVintageArchivalNoise = (p: Post): boolean => {
+      const hay = `${p.id || ""} ${p.author?.name || ""} ${p.media?.title || ""} ${p.content || ""}`
+      return /\b(19[2-7]\d|handy\s*\(jam\)|prelinger|sitcom-style sponsored film|young man'?s fancy)\b/i.test(hay)
+    }
+
+    const isDirectModernRealHumanMp4 = (p: Post): boolean =>
+      Boolean(
+        p.media?.type === 'video' &&
+          !isAiGeneratedVideo(p) &&
+          !isVintageArchivalNoise(p) &&
+          p.id?.startsWith('real_human_vid_') &&
+          Boolean(p.media?.directVideoUrl) &&
+          !p.media?.embedUrl
+      )
+
     const isRealHumanOpenWebVideo = (p: Post): boolean => {
-      if (p.media?.type !== 'video' || isAiGeneratedVideo(p)) return false
+      if (p.media?.type !== 'video' || isAiGeneratedVideo(p) || isVintageArchivalNoise(p)) return false
       if (p.id?.startsWith('real_human_vid_')) return true
       const prov = String(p.media?.sourceProvider || '').toLowerCase()
-      if (prov && prov !== 'youtube' && prov !== 'dailymotion') return true
-      if (p.media?.directVideoUrl) return true
+      if (prov && prov !== 'youtube' && prov !== 'dailymotion' && prov !== 'archive_org') return true
+      if (p.media?.directVideoUrl && !String(p.media.directVideoUrl).includes('archive.org')) return true
       const emb = String(p.media?.embedUrl || '').toLowerCase()
       if (
         emb &&
         !emb.includes('youtube.com') &&
         !emb.includes('youtu.be') &&
-        !emb.includes('dailymotion.com')
+        !emb.includes('dailymotion.com') &&
+        !emb.includes('archive.org') &&
+        !emb.includes('makertube.net')
       ) {
         return true
       }
       return false
     }
 
-    // 1. REAL-HUMAN VIDEOS FIRST across all 22 enclaves & professions!
-    //    Tier A: Direct MP4 / PeerTube / NASA / Vimeo real-human practitioner videos (0% AI)
-    //    Tier B: Verified real-human practitioner stream videos (0% AI, cropped native ConnectLn Studio frame)
-    //    Tier C: AI-generated studio clips kept intact at the tail (never stealing Slot #0 from real humans!)
+    // 1. MODERN REAL-HUMAN VIDEOS FIRST across all 22 enclaves & professions!
+    //    Tier A1: Direct HTML5 `.mp4` modern real-human practitioner videos (NASA HD, PeerTube direct MP4s — instant native playback, 0% AI)
+    //    Tier A2: Other verified modern open-web real-human practitioner videos (Vimeo, PeerTube, Wikimedia)
+    //    Tier B:  Verified real-human practitioner stream videos (0% AI, cropped native ConnectLn Studio frame)
+    //    Tier C:  AI-generated studio clips kept intact at the tail (never stealing Slot #0 from real humans!)
+    const directModernRealHumanVideos = prioritizeByProfession(
+      rawCommunity.filter(isDirectModernRealHumanMp4),
+      "vid_real_direct_mp4",
+      true
+    )
+    const directModernIds = new Set(directModernRealHumanVideos.map(p => p.id))
+
     const realHumanOpenWebVideos = prioritizeByProfession(
-      rawCommunity.filter(isRealHumanOpenWebVideo),
+      rawCommunity.filter(p => !directModernIds.has(p.id) && isRealHumanOpenWebVideo(p)),
       "vid_real_openweb",
       true
     )
-    const realHumanOpenWebIds = new Set(realHumanOpenWebVideos.map(p => p.id))
+    const realHumanOpenWebIds = new Set([...directModernIds, ...realHumanOpenWebVideos.map(p => p.id)])
 
     const realHumanStreamVideos = prioritizeByProfession(
       rawCommunity.filter(
         p =>
           p.media?.type === 'video' &&
           !isAiGeneratedVideo(p) &&
+          !isVintageArchivalNoise(p) &&
           !realHumanOpenWebIds.has(p.id) &&
           !/(?:geo\.|www\.)?dailymotion\.com\/(?:player\.html|embed\/)/i.test(String(p.media?.embedUrl || ''))
       ),
@@ -4134,15 +4160,20 @@ export default function ConnectLnPage() {
       true
     )
 
-    // Interleave Real-Human Direct MP4/Open-Web (2) : Real-Human Practitioner Streams (1)
-    // so Slot #0 and the entire visible feed feature REAL HUMANS on camera across every profession!
+    // Lead strictly with Direct-MP4 Modern Real-Human Videos (2) : Real-Human Practitioner Streams (1) : Open-Web Real-Human (1)
     const allRealHumanVideos: Post[] = []
-    let rhOpenIdx = 0
+    let rhDirIdx = 0
     let rhStreamIdx = 0
-    while (rhOpenIdx < realHumanOpenWebVideos.length || rhStreamIdx < realHumanStreamVideos.length) {
-      if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
-      if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
+    let rhOpenIdx = 0
+    while (
+      rhDirIdx < directModernRealHumanVideos.length ||
+      rhStreamIdx < realHumanStreamVideos.length ||
+      rhOpenIdx < realHumanOpenWebVideos.length
+    ) {
+      if (rhDirIdx < directModernRealHumanVideos.length) allRealHumanVideos.push(directModernRealHumanVideos[rhDirIdx++])
       if (rhStreamIdx < realHumanStreamVideos.length) allRealHumanVideos.push(realHumanStreamVideos[rhStreamIdx++])
+      if (rhDirIdx < directModernRealHumanVideos.length) allRealHumanVideos.push(directModernRealHumanVideos[rhDirIdx++])
+      if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
     }
 
     // Keep AI videos intact in the catalog, appearing only sparingly well below real-human videos
