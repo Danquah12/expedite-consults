@@ -541,34 +541,89 @@ export function ConnectLnStudioPlayer({
     return 180
   })
 
-  // Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts
-  const [adPhase, setAdPhase] = useState<"none" | "midroll" | "endroll">("none")
-  const adPhaseRef = useRef<"none" | "midroll" | "endroll">("none")
+  // Full-Length VibeLoop Market & Bazaar Marketplace Pre-Roll (Start), Mid-Roll, & Pre-End Video Adverts
+  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "midroll" | "endroll">("none")
+  const adPhaseRef = useRef<"none" | "preroll" | "midroll" | "endroll">("none")
+  const preRollDoneRef = useRef<boolean>(false)
   const midRollDoneRef = useRef<boolean>(false)
   const endRollDoneRef = useRef<boolean>(false)
   adPhaseRef.current = adPhase
 
   const activeMediaSeedKey = `${activeDirectVideoUrl || activeYoutubeId || activeEmbedUrl || ""}::${activeTitle}`
   useEffect(() => {
+    preRollDoneRef.current = false
     midRollDoneRef.current = false
     endRollDoneRef.current = false
+    adPhaseRef.current = "none"
     setAdPhase("none")
   }, [activeMediaSeedKey])
 
   // Clear advert overlay if another video takes focus or player is stopped
   useEffect(() => {
     if (effectiveStopped && adPhaseRef.current !== "none") {
+      adPhaseRef.current = "none"
       setAdPhase("none")
     }
   }, [effectiveStopped])
 
-  // Restored Mid-Roll & End-Roll VibeLoop Market + Bazaar Marketplace Video Adverts:
-  // - Mid-roll triggers cleanly once at 50% for medium clips (18s–69s) or at 30s for longer practitioner videos (>= 70s),
-  //   pausing the underlying video cleanly, playing the full uninterrupted commercial with sound, and resuming right where it paused!
-  // - Short clips (< 18s) finish 100% before showing their end-roll advert.
-  // - End-roll triggers on REAL player-reported end events (`onEnded`, YouTube `pState === 0`, Vimeo `evt === "ended"`).
+  const pauseUnderlyingPlayerForAd = useCallback(() => {
+    if (html5VideoRef.current && !html5VideoRef.current.paused) {
+      try {
+        html5VideoRef.current.pause()
+      } catch {}
+    } else if (ytIframeRef.current?.contentWindow) {
+      try {
+        ytIframeRef.current.contentWindow.postMessage(
+          JSON.stringify({ event: "command", func: "mute", args: [] }),
+          "*"
+        )
+        ytIframeRef.current.contentWindow.postMessage(
+          JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+          "*"
+        )
+      } catch {}
+    } else if (effectiveProvider === "vimeo") {
+      try {
+        externalIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ method: "pause" }),
+          "*"
+        )
+      } catch {}
+    }
+  }, [effectiveProvider])
+
+  // 1) PRE-ROLL AD: Start EVERY active video with a full uninterrupted VibeLoop/Bazaar commercial!
   useEffect(() => {
-    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 18) {
+    if (effectiveStopped || !isPlaying || preRollDoneRef.current || adPhaseRef.current !== "none") {
+      return
+    }
+    if (
+      typeof window !== "undefined" &&
+      (window as any).__connectlnModalVideoActive &&
+      !isStagedPlayer &&
+      effectivePlayerId !== "noctis-frontiers-modal-player" &&
+      !effectivePlayerId.startsWith("cln-staged-modal-")
+    ) {
+      return
+    }
+    const canPauseCleanly =
+      isHtml5Direct ||
+      effectiveProvider === "youtube" ||
+      effectiveProvider === "vimeo"
+    if (!canPauseCleanly) return
+
+    preRollDoneRef.current = true
+    adPhaseRef.current = "preroll"
+    pauseUnderlyingPlayerForAd()
+    setShowMoreVideosOverlay(false)
+    setAdPhase("preroll")
+  }, [effectiveStopped, isPlaying, isHtml5Direct, effectiveProvider, isStagedPlayer, effectivePlayerId, pauseUnderlyingPlayerForAd])
+
+  // 2) MID-ROLL & 3) PRE-END ("about to complete") ADS:
+  // - Mid-roll triggers cleanly once at 50% (for clips 10s–69s) or at 30s (for longer videos >= 70s).
+  // - Pre-end triggers cleanly once right before completion (~last 2.5s), with `onEnded` / `pState===0` as fallback.
+  useEffect(() => {
+    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 10) {
       return
     }
     const canPauseCleanly =
@@ -578,32 +633,23 @@ export function ConnectLnStudioPlayer({
     if (!canPauseCleanly) return
 
     const midTarget = duration >= 70 ? 30 : duration * 0.5
-    if (!midRollDoneRef.current && currentTime >= midTarget && currentTime < duration - 3) {
+    if (!midRollDoneRef.current && currentTime >= midTarget && currentTime < duration - 2.5) {
       midRollDoneRef.current = true
       adPhaseRef.current = "midroll"
-      if (html5VideoRef.current && !html5VideoRef.current.paused) {
-        try {
-          html5VideoRef.current.pause()
-        } catch {}
-      } else if (ytIframeRef.current?.contentWindow) {
-        try {
-          ytIframeRef.current.contentWindow.postMessage(
-            JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
-            "*"
-          )
-        } catch {}
-      } else if (effectiveProvider === "vimeo") {
-        try {
-          externalIframeRef.current?.contentWindow?.postMessage(
-            JSON.stringify({ method: "pause" }),
-            "*"
-          )
-        } catch {}
-      }
+      pauseUnderlyingPlayerForAd()
       setShowMoreVideosOverlay(false)
       setAdPhase("midroll")
+      return
     }
-  }, [currentTime, duration, isPlaying, effectiveStopped, effectiveProvider])
+
+    if (!endRollDoneRef.current && currentTime >= duration - 2.5) {
+      endRollDoneRef.current = true
+      adPhaseRef.current = "endroll"
+      pauseUnderlyingPlayerForAd()
+      setShowMoreVideosOverlay(false)
+      setAdPhase("endroll")
+    }
+  }, [currentTime, duration, isPlaying, effectiveStopped, effectiveProvider, pauseUnderlyingPlayerForAd])
 
   useEffect(() => {
     const parts = (activeDurationLabel || "").split(":").map(Number)
@@ -1477,6 +1523,12 @@ export function ConnectLnStudioPlayer({
               return
             }
             if (pState === 1) {
+              // Zero audio leak guard: keep YouTube paused & muted while Pre-Roll / Mid-Roll / Pre-End advert plays!
+              if (adPhaseRef.current !== "none") {
+                sendYtCommand("mute")
+                sendYtCommand("pauseVideo")
+                return
+              }
               setIsPlaying(true)
               setPlaybackPhase("playing")
               setShowMoreVideosOverlay(false)
@@ -1612,6 +1664,12 @@ export function ConnectLnStudioPlayer({
           return
         }
         if (evt === "play" || evt === "playing") {
+          if (adPhaseRef.current !== "none") {
+            sendVimeoCommand("setMuted", true)
+            sendVimeoCommand("setVolume", 0)
+            sendVimeoCommand("pause")
+            return
+          }
           vimeoPlayingRef.current = true
           setIsPlaying(true)
           setPlaybackPhase("playing")
@@ -2329,7 +2387,7 @@ export function ConnectLnStudioPlayer({
               playsInline
               loop={false}
               preload={effectiveStopped ? "none" : "metadata"}
-              autoPlay={!effectiveStopped}
+              autoPlay={!effectiveStopped && adPhase === "none"}
               muted={initialMuted || shouldMuteForTranslation()}
               data-connectln-player-id={effectivePlayerId}
               onCanPlay={(e) => {
@@ -2348,6 +2406,12 @@ export function ConnectLnStudioPlayer({
                 }
               }}
               onPlay={(e) => {
+                if (adPhaseRef.current !== "none") {
+                  try {
+                    e.currentTarget.pause()
+                  } catch {}
+                  return
+                }
                 notifyExclusiveVideoPlay(effectivePlayerId)
                 if (shouldMuteForTranslation()) {
                   e.currentTarget.muted = true
@@ -2667,8 +2731,8 @@ export function ConnectLnStudioPlayer({
           </div>
         )}
 
-        {/* Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts */}
-        {!effectiveStopped && (adPhase === "midroll" || adPhase === "endroll") && (
+        {/* Full-Length VibeLoop Market & Bazaar Marketplace Pre-Roll (Start), Mid-Roll, & Pre-End Video Adverts */}
+        {!effectiveStopped && (adPhase === "preroll" || adPhase === "midroll" || adPhase === "endroll") && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
             seedKey={activeMediaSeedKey}
@@ -2684,7 +2748,7 @@ export function ConnectLnStudioPlayer({
               const atEnd =
                 completedPhase === "endroll" &&
                 (playbackPhase === "ended" ||
-                  (v ? v.ended || (Number.isFinite(v.duration) && v.duration > 0 && v.currentTime >= v.duration - 1.2) : currentTime >= duration - 1.2))
+                  (v ? v.ended || (Number.isFinite(v.duration) && v.duration > 0 && v.currentTime >= v.duration - 0.8) : currentTime >= duration - 0.8))
               if (atEnd) {
                 setIsPlaying(false)
                 setPlaybackPhase("ended")
@@ -2692,10 +2756,23 @@ export function ConnectLnStudioPlayer({
                 setShowMoreVideosOverlay(true)
                 return
               }
+              setIsPlaying(true)
+              setPlaybackPhase("playing")
               if (v) {
+                if (completedPhase === "preroll") {
+                  try {
+                    v.currentTime = 0
+                  } catch {}
+                }
                 v.play().catch(() => {})
               } else if (ytIframeRef.current?.contentWindow) {
                 try {
+                  if (completedPhase === "preroll") {
+                    ytIframeRef.current.contentWindow.postMessage(
+                      JSON.stringify({ event: "command", func: "seekTo", args: [0, true] }),
+                      "*"
+                    )
+                  }
                   if (!initialMuted && !shouldMuteForTranslation()) {
                     ytIframeRef.current.contentWindow.postMessage(
                       JSON.stringify({ event: "command", func: "unMute", args: [] }),

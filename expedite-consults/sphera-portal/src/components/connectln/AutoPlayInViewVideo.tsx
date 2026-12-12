@@ -152,8 +152,9 @@ export function AutoPlayInViewVideo({
   const [isTranslatingDuck, setIsTranslatingDuck] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(35)
-  const [adPhase, setAdPhase] = useState<"none" | "midroll" | "endroll">("none")
-  const adPhaseRef = useRef<"none" | "midroll" | "endroll">("none")
+  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "midroll" | "endroll">("none")
+  const adPhaseRef = useRef<"none" | "preroll" | "midroll" | "endroll">("none")
+  const preRollDoneRef = useRef(false)
   const midRollDoneRef = useRef(false)
   const endRollDoneRef = useRef(false)
   const pendingPlayOnMountRef = useRef(false)
@@ -185,9 +186,11 @@ export function AutoPlayInViewVideo({
   }, [useSharedMobile])
 
   useEffect(() => {
+    preRollDoneRef.current = false
     midRollDoneRef.current = false
     endRollDoneRef.current = false
     resumeTimeRef.current = 0
+    adPhaseRef.current = "none"
     setAdPhase("none")
     void loadUnifiedSponsoredCatalog()
   }, [activeSrc])
@@ -224,15 +227,15 @@ export function AutoPlayInViewVideo({
             lastTimeEmitRef.current = now
             setCurrentTime(t)
           }
-          // Restored mid-roll full VibeLoop / Bazaar video advert (50% for medium clips, 30s for long videos; short clips < 18s finish 100% first)
+          // Mid-roll full VibeLoop / Bazaar video advert (50% for clips 10s–69s, 30s for longer videos)
           const midTarget = d >= 70 ? 30 : d * 0.5
           if (
             !midRollDoneRef.current &&
             adPhaseRef.current === "none" &&
             isInFocusRef.current &&
-            d >= 18 &&
+            d >= 10 &&
             t >= midTarget &&
-            t < d - 3
+            t < d - 2.5
           ) {
             midRollDoneRef.current = true
             adPhaseRef.current = "midroll"
@@ -244,6 +247,26 @@ export function AutoPlayInViewVideo({
               programmaticPauseRef.current = false
             }, 80)
             setAdPhase("midroll")
+            return
+          }
+          // Pre-end full VibeLoop / Bazaar advert right when video is about to complete (~last 2.5s)
+          if (
+            !endRollDoneRef.current &&
+            adPhaseRef.current === "none" &&
+            isInFocusRef.current &&
+            d >= 10 &&
+            t >= d - 2.5
+          ) {
+            endRollDoneRef.current = true
+            adPhaseRef.current = "endroll"
+            programmaticPauseRef.current = true
+            try {
+              vid.pause()
+            } catch {}
+            window.setTimeout(() => {
+              programmaticPauseRef.current = false
+            }, 80)
+            setAdPhase("endroll")
             return
           }
         },
@@ -482,6 +505,25 @@ export function AutoPlayInViewVideo({
 
       if (adPhaseRef.current !== "none") return
 
+      // 1) PRE-ROLL AD: Start every active video with a full VibeLoop / Bazaar advert before playing the video!
+      if (!preRollDoneRef.current) {
+        preRollDoneRef.current = true
+        adPhaseRef.current = "preroll"
+        setIsNearViewport(true)
+        const existingVid = videoRef.current
+        if (existingVid && !existingVid.paused) {
+          programmaticPauseRef.current = true
+          try {
+            existingVid.pause()
+          } catch {}
+          window.setTimeout(() => {
+            programmaticPauseRef.current = false
+          }, 80)
+        }
+        setAdPhase("preroll")
+        return
+      }
+
       const translating = isTargetNonEnglish()
       const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
       const wantMuted = translating || callSilent
@@ -581,7 +623,26 @@ export function AutoPlayInViewVideo({
       startAutoplay,
       stopAutoplay,
       isActive: () => {
-        if (adPhaseRef.current !== "none") return true
+        if (adPhaseRef.current !== "none") return
+
+      // 1) PRE-ROLL AD: Start every active video with a full VibeLoop / Bazaar advert before playing the video!
+      if (!preRollDoneRef.current) {
+        preRollDoneRef.current = true
+        adPhaseRef.current = "preroll"
+        setIsNearViewport(true)
+        const existingVid = videoRef.current
+        if (existingVid && !existingVid.paused) {
+          programmaticPauseRef.current = true
+          try {
+            existingVid.pause()
+          } catch {}
+          window.setTimeout(() => {
+            programmaticPauseRef.current = false
+          }, 80)
+        }
+        setAdPhase("preroll")
+        return
+      } true
         if (isInFocusRef.current && !userPausedInViewRef.current) return true
         const v = videoRef.current
         return Boolean(v && !v.paused && !v.ended)
@@ -917,15 +978,15 @@ export function AutoPlayInViewVideo({
               lastTimeEmitRef.current = now
               setCurrentTime(t)
             }
-            // Restored mid-roll full VibeLoop / Bazaar video advert (50% for medium clips, 30s for long videos; short clips < 18s finish 100% first)
+            // Mid-roll full VibeLoop / Bazaar video advert (50% for clips 10s–69s, 30s for longer videos)
             const midTarget = d >= 70 ? 30 : d * 0.5
             if (
               !midRollDoneRef.current &&
               adPhaseRef.current === "none" &&
               isInFocusRef.current &&
-              d >= 18 &&
+              d >= 10 &&
               t >= midTarget &&
-              t < d - 3
+              t < d - 2.5
             ) {
               midRollDoneRef.current = true
               adPhaseRef.current = "midroll"
@@ -937,6 +998,26 @@ export function AutoPlayInViewVideo({
                 programmaticPauseRef.current = false
               }, 80)
               setAdPhase("midroll")
+              return
+            }
+            // Pre-end full VibeLoop / Bazaar advert right when video is about to complete (~last 2.5s)
+            if (
+              !endRollDoneRef.current &&
+              adPhaseRef.current === "none" &&
+              isInFocusRef.current &&
+              d >= 10 &&
+              t >= d - 2.5
+            ) {
+              endRollDoneRef.current = true
+              adPhaseRef.current = "endroll"
+              programmaticPauseRef.current = true
+              try {
+                vid.pause()
+              } catch {}
+              window.setTimeout(() => {
+                programmaticPauseRef.current = false
+              }, 80)
+              setAdPhase("endroll")
               return
             }
           }}
@@ -957,6 +1038,16 @@ export function AutoPlayInViewVideo({
           onPlay={(e) => {
             const current = e.currentTarget
             if (current.dataset.connectlnPriming === "true") return
+            if (adPhaseRef.current !== "none") {
+              programmaticPauseRef.current = true
+              try {
+                current.pause()
+              } catch {}
+              window.setTimeout(() => {
+                programmaticPauseRef.current = false
+              }, 80)
+              return
+            }
             const translating = isTargetNonEnglish()
             const callSilent = Boolean(
               (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
@@ -1020,6 +1111,13 @@ export function AutoPlayInViewVideo({
               }
               notifyManualVideoOverride(resolvedSlotId, containerRef.current)
               notifyExclusiveVideoPlay(resolvedSlotId)
+              if (!preRollDoneRef.current && adPhaseRef.current === "none") {
+                preRollDoneRef.current = true
+                adPhaseRef.current = "preroll"
+                setIsNearViewport(true)
+                setAdPhase("preroll")
+                return
+              }
               if (useSharedMobile) {
                 acquireMobileSharedMain(isTargetNonEnglish(), resumeTimeRef.current)
                 return
@@ -1052,7 +1150,7 @@ export function AutoPlayInViewVideo({
           </button>
         )}
 
-        {/* Full-Length VibeLoop / Bazaar Mid-Roll & End-Roll Video Adverts (Plays 100% uninterrupted with sound, then resumes cleanly!) */}
+        {/* Full-Length VibeLoop / Bazaar Pre-Roll (Start), Mid-Roll, & Pre-End Video Adverts */}
         {adPhase !== "none" && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
@@ -1065,14 +1163,22 @@ export function AutoPlayInViewVideo({
               adPhaseRef.current = "none"
               setAdPhase("none")
               if (finishedPhase === "endroll") {
+                const v = videoRef.current
+                const stillHasTail = Boolean(v && !v.ended && Number.isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.5)
+                if (stillHasTail && isInFocusRef.current) {
+                  window.setTimeout(() => {
+                    resumeMainVideoAfterBumper()
+                  }, 30)
+                  return
+                }
                 if (loop && isInFocusRef.current) {
-                  // Only restart from 0:00 AFTER the entire advert finished speaking!
+                  preRollDoneRef.current = false
                   endRollDoneRef.current = false
                   midRollDoneRef.current = false
                   resumeTimeRef.current = 0
-                  if (videoRef.current) {
+                  if (v) {
                     try {
-                      videoRef.current.currentTime = 0
+                      v.currentTime = 0
                     } catch {}
                   }
                   window.setTimeout(() => {
@@ -1080,6 +1186,14 @@ export function AutoPlayInViewVideo({
                   }, 50)
                 }
                 return
+              }
+              if (finishedPhase === "preroll") {
+                resumeTimeRef.current = 0
+                if (videoRef.current) {
+                  try {
+                    videoRef.current.currentTime = 0
+                  } catch {}
+                }
               }
               window.setTimeout(() => {
                 resumeMainVideoAfterBumper()
