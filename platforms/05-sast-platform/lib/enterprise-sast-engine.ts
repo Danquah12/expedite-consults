@@ -190,7 +190,7 @@ export const ENTERPRISE_SAST_RULES: EnterpriseRuleSpec[] = [
     ibmRuleId: "IBM-APPSCAN-CMDI-TAINT-002",
     fortifyKingdom: "Input Validation and Representation",
     fortifyAnalyzer: "Dataflow",
-    sinkPattern: /(?:os\.system\s*\(|subprocess\.(?:Popen|call|run|check_output)\s*\([^)]*shell\s*=\s*True|child_process\.(?:exec|execSync)\s*\(|(?:^|[^A-Za-z0-9_.]|\b[A-Za-z_][A-Za-z0-9_]*\.)exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\r\n]*["']\s*\+|\b(?:cmd|command|shellCmd|req|request)\b)|Runtime\.getRuntime\(\)\.exec\s*\(|ProcessBuilder\s*\(|Process\.Start\s*\(|new\s+ProcessStartInfo\s*\(|exec\.Command(?:Context)?\s*\(\s*(?:ctx\s*,\s*)?["'](?:sh|bash|\/bin\/sh|\/bin\/bash|cmd|cmd\.exe|powershell)["']|Command::new\s*\(\s*["'](?:sh|bash|\/bin\/sh|cmd)["']|launchPath\s*=\s*["']\/bin\/(?:ba)?sh["']|shell_exec\s*\(|passthru\s*\(|system\s*\(\s*\$)/i,
+    sinkPattern: /(?:os\.system\s*\(|subprocess\.(?:Popen|call|run|check_output)\s*\([^)]*shell\s*=\s*True|child_process\.(?:exec|execSync)\s*\(|(?:^|[^A-Za-z0-9_.]|\b[A-Za-z_][A-Za-z0-9_]*\.)exec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\r\n]*["']\s*\+|\b(?:cmd|command|shellCmd|req|request)\b)|Runtime\.getRuntime\(\)\.exec\s*\(|ProcessBuilder\s*\(|Process\.Start\s*\(|new\s+ProcessStartInfo\s*\(|exec\.Command(?:Context)?\s*\(\s*(?:ctx\s*,\s*)?["'](?:sh|bash|\/bin\/sh|\/bin\/bash|cmd|cmd\.exe|powershell)["']|Command::new\s*\(\s*["'](?:sh|bash|\/bin\/sh|\/bin\/bash|cmd|cmd\.exe)["']|(?:launchPath\s*=\s*["']\/bin\/(?:ba|z)?sh["']|executableURL\s*=\s*URL\s*\(\s*fileURLWithPath:\s*["']\/bin\/(?:ba|z)?sh["'])|shell_exec\s*\(|passthru\s*\(|system\s*\(\s*\$)/i,
     sourceHints: /(?:getParameter|req\.query|req\.body|request\.args|request\.json|\$_GET|\$_POST|r\.URL\.Query|FormValue|getUserInput|sys\.argv|\[FromQuery\]|\[FromBody\]|\[FromRoute\]|Request\.Query|Request\.Form|string\s+diagArg|user_input|userInput|queryParam)/i,
     sanitizerPattern: /(?:shlex\.quote|shell\s*=\s*False|execFile\s*\(|escapeshellarg|ArgumentList\.Add)/i,
     defaultSource: "User-Controlled Request Argument",
@@ -676,7 +676,7 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-CRYPTO-328",
     fortifyKingdom: "Security Features",
     fortifyAnalyzer: "Semantic",
-    sinkPattern: /(?:hashlib\.(?:md5|sha1)\s*\(|MessageDigest\.getInstance\s*\(\s*["'](?:MD5|SHA-1|SHA1)["']|crypto\.createHash\s*\(\s*["'](?:md5|sha1)["']|\bmd5\s*\(\s*\$|\b(?:md5|sha1)\.(?:New|Sum)\s*\()/i,
+    sinkPattern: /(?:hashlib\.(?:md5|sha1)\s*\(|hashlib\.new\s*\(\s*["'](?:md5|sha1|sha-1)["']|MessageDigest\.getInstance\s*\(\s*["'](?:MD5|SHA-1|SHA1)["']|crypto\.createHash\s*\(\s*["'](?:md5|sha1)["']|\bmd5\s*\(\s*\$|\b(?:md5|sha1)\.(?:New|Sum)\s*\()/i,
     sourceHints: /(?:password|token|hash|digest|secret|credential)/i,
     sanitizerPattern: /(?:SHA-256|SHA-512|bcrypt|argon2|pbkdf2|BCryptPasswordEncoder|Argon2PasswordEncoder|PBKDF2WithHmacSHA256)/i,
     defaultSource: "Credential / Plaintext Input",
@@ -892,7 +892,7 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-PRNG-012",
     fortifyKingdom: "Security Features",
     fortifyAnalyzer: "Semantic",
-    sinkPattern: /(?:Math\.random\s*\(\)|new\s+(?:java\.util\.)?Random\s*\(\)|random\.randint\s*\(|random\.choice\s*\(|mt_rand\s*\(|rand\.(?:Int(?:31|63)?n?|Float\d+|Read|Uint\d+|Perm|Seed)\s*\(|rand\s*\(\))/i,
+    sinkPattern: /(?:Math\.random\s*\(\)|new\s+(?:java\.util\.)?Random\s*\(\)|random\.(?:random|randint|randrange|uniform|choice|choices|sample|gauss|normalvariate|expovariate|betavariate|gammavariate|lognormvariate|triangular|vonmisesvariate|paretovariate|weibullvariate|getrandbits|randbytes)\s*\(|mt_rand\s*\(|rand\.(?:Int(?:31|63)?n?|Float\d+|Read|Uint\d+|Perm|Seed)\s*\(|rand\s*\(\))/i,
     sourceHints: /(?:token|secret|otp|password|session|key|nonce|salt|reset)/i,
     sanitizerPattern: /(?:crypto\.randomBytes|crypto\.randomUUID|crypto\/rand|SecureRandom|secrets\.token)/i,
     defaultSource: "Non-Cryptographic PRNG Seed State (java.util.Random / Math.random)",
@@ -1150,7 +1150,7 @@ const parsed = SafeFormulaSchema.parse(JSON.parse(req.body.formula));`,
     ibmRuleId: "IBM-APPSCAN-COOKIE-614",
     fortifyKingdom: "Security Features",
     fortifyAnalyzer: "Configuration",
-    sinkPattern: /(?:\.setSecure\s*\(\s*false\s*\)|new\s+(?:javax|jakarta)\.servlet\.http\.Cookie\s*\([^)]*\)(?![\s\S]{0,160}\.setSecure\s*\(\s*true\s*\)))/i,
+    sinkPattern: /(?:\.setSecure\s*\(\s*false\s*\)|new\s+(?:javax|jakarta)\.servlet\.http\.Cookie\s*\([^)]*\)(?![\s\S]{0,160}\.setSecure\s*\(\s*true\s*\))|\.set_cookie\s*\([^)]*\bsecure\s*=\s*False\b|\bsecure\s*=\s*False\b)/i,
     sourceHints: /(?:cookie|session|addCookie|Set-Cookie|rememberMe)/i,
     sanitizerPattern: /\.setSecure\s*\(\s*true\s*\)/i,
     defaultSource: "HTTP Cookie Configuration",
@@ -1699,7 +1699,7 @@ export function detectLanguageFromPath(filePath: string, fallback: string): stri
   const base = lower.split("/").pop() || lower;
   if (lower.endsWith(".kt") || lower.endsWith(".kts")) return "Kotlin";
   if (lower.endsWith(".swift")) return "Swift";
-  if (lower.endsWith(".java")) return "Java";
+  if (lower.endsWith(".java") || lower.endsWith(".jsp") || lower.endsWith(".jspx") || lower.endsWith(".jspf")) return "Java";
   if (lower.endsWith(".py")) return "Python";
   if (lower.endsWith(".ts") || lower.endsWith(".tsx")) return "TypeScript";
   if (lower.endsWith(".js") || lower.endsWith(".jsx") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) return "Node.js";
@@ -3365,6 +3365,11 @@ export function scanFilesWithEnterpriseEngines(params: {
           }
         }
 
+        // Guard multi-line Python `secure=False` match so it only triggers inside a cookie-setting call (`set_cookie`)
+        if (rule.cwe === "CWE-614" && /\bsecure\s*=\s*False\b/.test(trimmed) && !/set_cookie|cookie/i.test(surroundingText)) {
+          break;
+        }
+
         const sanitizerDetected = rule.sanitizerPattern.test(surroundingText);
         // P0-14: Exclude mitigated controls (MITIGATED_BY_GUARD, e.g., disallow-doctype-decl=true or upstream parameterization) from the actionable primary vulnerability population
         if (sanitizerDetected) {
@@ -4384,7 +4389,7 @@ export function scanFilesWithEnterpriseEngines(params: {
               vf.groundTruthCategory = "actually_vulnerable";
             }
           }
-          if (f.language === "Java" && flow.pathFeasibility.status !== "FEASIBLE") {
+          if ((f.language === "Java" || f.language === "Python") && flow.pathFeasibility.status !== "FEASIBLE") {
             f.proofState = flow.pathFeasibility.status === "GUARDED" ? "MITIGATED_BY_GUARD" : "NEEDS_MANUAL_VALIDATION";
             f.status = "In Review";
             f.reachable = false;
@@ -4403,14 +4408,14 @@ export function scanFilesWithEnterpriseEngines(params: {
             steps: [],
             note: "The inter-procedural engine found no tainted path from an untrusted source to this sink (pattern match only).",
           };
-          // For Java AST-modeled functions, demote unverified regex matches where dataflow found no feasible source-to-sink path
-          if (f.language === "Java" && interResult.functions.some((fn) => fn.file === f.file)) {
+          // For Java & Python AST-modeled functions, demote unverified regex matches where dataflow found no feasible source-to-sink path
+          if ((f.language === "Java" || f.language === "Python") && interResult.functions.some((fn) => fn.file === f.file)) {
             f.proofState = "NEEDS_MANUAL_VALIDATION";
             f.status = "In Review";
             f.reachable = false;
             f.confidence = Math.min(f.confidence || 0.72, 0.62);
             f.auditDisposition =
-              "Static Sink Observed — Java AST/Dataflow Engine Established No Feasible Source-to-Sink Path (Manual Validation Required)";
+              `Static Sink Observed — ${f.language} AST/Dataflow Engine Established No Feasible Source-to-Sink Path (Manual Validation Required)`;
             if (vf) {
               vf.status = "inconclusive";
               vf.groundTruthCategory = "safely_mitigated";
@@ -4502,7 +4507,7 @@ export function scanFilesWithEnterpriseEngines(params: {
       codeSnippet: snippetBlock,
       snippetStartLine: wStart + 1,
       source: sourceStep?.text || `Untrusted input in ${flow.sourceFile}:${flow.sourceLine}`,
-      sink: sinkStep?.text || trimmedSink || flow.sinkName,
+      sink: (flow.sinkFile.toLowerCase().endsWith(".jsp") ? trimmedSink : sinkStep?.text) || trimmedSink || flow.sinkName,
       taintPath: traced.length > 0 ? traced : [`${flow.sourceFile}:${flow.sourceLine} -> ${flow.sinkFile}:${flow.sinkLine}`],
       checkmarxQuery: `XTRIKE-AST/${flow.cwe}`,
       checkmarxBfl: `${flow.sinkFile}:${flow.sinkLine}`,

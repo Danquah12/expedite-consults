@@ -383,6 +383,53 @@ func handleLookup(req: Request, db: OpaquePointer) {
 }
 ` }],
     expect: [{ cwe: "CWE-89", cross: true }],
+  },
+  {
+    name: "rust Command::new(sh) -c chained arg OS command injection",
+    files: [{ path: "src/diag.rs", content: `use std::process::Command;
+pub fn ping(Query(host): Query<String>) -> String {
+    let cmd = format!("ping -c 1 {}", host);
+    let _ = Command::new("sh").arg("-c").arg(cmd).output();
+    String::new()
+}
+` }],
+    expect: [{ cwe: "CWE-78", cross: false }],
+  },
+  {
+    name: "rust Command::new(ls) direct argv without shell is safe",
+    files: [{ path: "src/diag_safe.rs", content: `use std::process::Command;
+pub fn list_dir(Query(dir): Query<String>) -> String {
+    let _ = Command::new("ls").arg("-la").arg(dir).output();
+    String::new()
+}
+` }],
+    expect: [],
+  },
+  {
+    name: "swift Process() /bin/sh -c OS command injection",
+    files: [{ path: "Sources/App/ShellRunner.swift", content: `import Foundation
+func runDiag(req: Request) throws {
+    let host = req.query["host"]
+    let task = Process()
+    task.launchPath = "/bin/sh"
+    task.arguments = ["-c", "ping -c 1 \\(host)"]
+    try task.run()
+}
+` }],
+    expect: [{ cwe: "CWE-78", cross: false }],
+  },
+  {
+    name: "swift Process() direct /bin/ls argv without shell is safe",
+    files: [{ path: "Sources/App/SafeRunner.swift", content: `import Foundation
+func listFiles(req: Request) throws {
+    let target = req.query["dir"]
+    let task = Process()
+    task.launchPath = "/bin/ls"
+    task.arguments = ["-la", target]
+    try task.run()
+}
+` }],
+    expect: [],
   }
 );
 let failed = 0;

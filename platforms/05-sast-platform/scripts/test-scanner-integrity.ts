@@ -37,6 +37,7 @@ import {
   buildJavaWeakDigestPatch,
 } from "../lib/crypto-purpose";
 import { scaProtocolForManifest, JS_ONLY_SCA_TOKENS } from "../lib/sca-verification";
+import { scanFilesWithEnterpriseEngines } from "../lib/enterprise-sast-engine";
 
 let failed = 0;
 let total = 0;
@@ -392,6 +393,55 @@ t("a genuine finding is not misclassified as a fixture member", !isFixtureCorpus
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// SI-013 — missing runtime worker record never yields runtime-confirmed risk
+// ---------------------------------------------------------------------------------------------------------
+{
+  const staticOnly = evaluateScanIntegrity(mkSession({ executionLedger: mkLedger({ runtimeJobsExecuted: 0 }) }));
+  t("SI-013 zero runtime worker jobs => runtimeConfirmedRisk remains NOT_ASSESSED and remediation NOT_VERIFIED",
+    staticOnly.risk.runtimeConfirmedRisk === "NOT_ASSESSED" &&
+      staticOnly.risk.remediationEffectiveness === "NOT_VERIFIED" &&
+      staticOnly.execution.runtimeJobs === 0);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// SI-016 — documentation/placeholder credential vs active hardcoded secret literal
+// ---------------------------------------------------------------------------------------------------------
+{
+  const docScan = scanFilesWithEnterpriseEngines({
+    files: [
+      {
+        path: "src/config/example.ts",
+        language: "TypeScript",
+        content: `// Documentation example\nconst password = process.env.DB_PASSWORD;\nconst apiKey = "YOUR_API_KEY_HERE";\n`,
+      },
+    ],
+    repoUrl: "https://github.com/acme/service",
+    branch: "main",
+    commitSha: "a".repeat(40),
+    primaryLanguage: "TypeScript",
+    selectedEngines: [],
+  });
+  const activeScan = scanFilesWithEnterpriseEngines({
+    files: [
+      {
+        path: "src/config/prod_auth.ts",
+        language: "TypeScript",
+        content: `export const AWS_KEY = "AKIAIOSFODNN7EXAMPLE99";\nexport const db_password = "ProdS3cr3t!P@ssw0rd_9981";\n`,
+      },
+    ],
+    repoUrl: "https://github.com/acme/service",
+    branch: "main",
+    commitSha: "a".repeat(40),
+    primaryLanguage: "TypeScript",
+    selectedEngines: [],
+  });
+  t("SI-016 env lookup + placeholder credential in example emits zero CWE-798 findings",
+    docScan.findings.filter((f) => f.cwe === "CWE-798").length === 0);
+  t("SI-016 active hardcoded credential literal in production config emits CWE-798",
+    activeScan.findings.some((f) => f.cwe === "CWE-798"));
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // Checklist coverage report — honest about what this suite does NOT test.
 // ---------------------------------------------------------------------------------------------------------
 const CHECKLIST: Array<[string, "COVERED" | "NOT_COVERED", string]> = [
@@ -407,10 +457,10 @@ const CHECKLIST: Array<[string, "COVERED" | "NOT_COVERED", string]> = [
   ["SI-010 Parser failure", "COVERED", "failed/truncated files => partial coverage, never VALID"],
   ["SI-011 Missing source file", "COVERED", "FILE_NOT_FOUND and manifest-membership quarantine"],
   ["SI-012 Modified source excerpt", "COVERED", "tampered excerpt rejected and quarantined"],
-  ["SI-013 Missing runtime worker record", "NOT_COVERED", "runtime proof promotion not exercised here"],
+  ["SI-013 Missing runtime worker record", "COVERED", "zero runtime jobs keeps runtimeConfirmedRisk NOT_ASSESSED and remediation NOT_VERIFIED"],
   ["SI-014 Incorrect remediation context", "COVERED", "crypto purpose (F-010) + CWE-502 DTO only; other CWE families not audited"],
   ["SI-015 Failed acceptance gate blocks certification", "COVERED", "AT-TRACE-02 failure => release BLOCKED"],
-  ["SI-016 Documentation credential vs active secret", "NOT_COVERED", "secret-context classifier not implemented in this release"],
+  ["SI-016 Documentation credential vs active secret", "COVERED", "placeholder/env credential suppressed while active hardcoded literal emits CWE-798"],
   ["SI-017 Overlapping patches", "NOT_COVERED", "patch conflict detection not implemented in this release"],
   ["SI-018 Threat intel unavailable != zero risk", "NOT_COVERED", "not exercised"],
   ["SI-019 Cache replay from previous scan", "NOT_COVERED", "no cache-replay test"],

@@ -40,6 +40,9 @@ export interface FunctionInfo {
   sourceParams: boolean[]; // param is itself an untrusted-input binding (e.g. Java @RequestParam)
   bodyStartLine: number; // 1-based line number of body[0]
   body: string[];
+  isHttpHandler?: boolean;
+  /** Optional 1-based virtual body line -> 1-based original file line mapping (e.g., JSP include expansion). */
+  lineMap?: number[];
 }
 
 export interface TaintFlow {
@@ -94,15 +97,15 @@ export function engineLanguageForPath(path: string): EngineLanguage | null {
   if (p.endsWith(".rb")) return "ruby";
   if (p.endsWith(".rs")) return "rust";
   if (p.endsWith(".swift")) return "swift";
-  if (/\.(java|kt)$/.test(p)) return "java";
+  if (/\.(java|kt|jsp|jspx|jspf)$/.test(p)) return "java";
   if (/\.(js|jsx|ts|tsx|mjs|cjs)$/.test(p)) return "js";
   return null;
 }
 
 const SOURCE_PATTERNS: Record<EngineLanguage, RegExp[]> = {
   python: [
-    /\brequest\.(?:args|form|values|json|data|files|cookies|headers|stream|environ)\b/,
-    /\brequest\.get_json\s*\(/,
+    /\brequest\.(?:args|form|values|json|data|files|cookies|headers|stream|environ|query_string|full_path|url)\b/,
+    /\brequest\.(?:get_json|get_data)\s*\(/,
     /\brequest\.GET\b|\brequest\.POST\b|\brequest\.body\b/,
     /\bsys\.argv\b/,
     /\binput\s*\(/,
@@ -144,13 +147,16 @@ const SOURCE_PATTERNS: Record<EngineLanguage, RegExp[]> = {
   ],
   rust: [
     /\b(?:std::)?env::(?:args|var)\s*\(/,
-    /\b(?:req|request)\.(?:query|param|header|uri)\b/,
+    /\b(?:std::)?io::stdin\s*\(/,
+    /\b(?:req|request)\.(?:query|query_string|match_info|param|header|headers|body|form|uri)\b/,
     /\b(?:Query|Path|Json|Form)\s*\(/,
   ],
   swift: [
-    /\b(?:req|request)\.(?:query|parameters|content|headers)\b/,
-    /\bProcessInfo\.processInfo\.arguments\b/,
+    /\b(?:req|request)\.(?:query|parameters|content|headers|body|url)\b/,
+    /\bProcessInfo\.processInfo\.(?:arguments|environment)\b/,
     /\bCommandLine\.arguments\b/,
+    /\bURLComponents\b.*\.queryItems\b/,
+    /\breadLine\s*\(/,
   ],
 };
 
@@ -170,29 +176,29 @@ const SINKS: SinkDef[] = [
   { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:execute|executemany|executeQuery|executeUpdate|executeLargeUpdate|addBatch|executeBatch|batchUpdate|query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|raw|prepareStatement|prepareCall|createNativeQuery|createQuery|FromSqlRaw|FromSqlRawAsync|ExecuteSqlRaw|ExecuteSqlRawAsync|ExecuteReader|ExecuteNonQuery|ExecuteScalar|Query|QueryRow|QueryContext|QueryRowContext|Exec|ExecContext|Raw|Where|where|find_by_sql)$|^(?:new)?(?:Sql|MySql|Npgsql|OleDb|Oracle)(?:Command|DataAdapter)$/ },
   { cwe: "CWE-89", name: "SQL execution", callee: /(?:^|\.)(?:mysqli_query|mysql_query|pg_query|pg_exec|sqlite3_exec)$/, args: [0, 1] },
   { cwe: "CWE-78", name: "OS command execution", callee: /(?:^|\.)(?:system|popen|Popen|run|call|check_output|check_call|exec|execSync|execFile|spawn|spawnSync|ProcessBuilder|command|shell_exec|passthru|proc_open|Command\.new)$|(?:^|\.)(?:Process\.Start|exec\.Command|exec\.CommandContext)$/, args: [0, 1, 2] },
-  { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string|Fprintf|Fprint|Fprintln|echo)$|(?:^|\.)(?:Response\.Write|template\.HTML|template\.JS|template\.URL)$/, args: [0, 1, 2] },
+  { cwe: "CWE-79", name: "HTML/DOM response output", callee: /(?:^|\.)(?:println|print|write|printf|format|render_template_string|make_response|Markup|Fprintf|Fprint|Fprintln|echo)$|(?:^|\.)(?:Response\.Write|template\.HTML|template\.JS|template\.URL)$/, args: [0, 1, 2] },
   { cwe: "CWE-502", name: "Native deserialization", callee: /(?:^|\.)(?:loads?|unserialize|readObject|unsafe_load|Unmarshal|Decode)$|(?:^|\.)(?:BinaryFormatter|NetDataContractSerializer|SoapFormatter|LosFormatter|formatter|bf|binaryFormatter)\.Deserialize$/i },
-  { cwe: "CWE-611", name: "XML external entity parsing", callee: /(?:^|\.)(?:parse|fromstring|XML|simplexml_load_string)$|(?:^|\.)XmlReader\.Create$/ },
-  { cwe: "CWE-90", name: "LDAP directory query", callee: /(?:^|\.)(?:search|search_s|ldap_search)$/, args: [0, 1, 2] },
-  { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode|xpath)$|(?:^|\.)(?:xPath|xpath|xp|xPathExpression)\.compile$/i, args: [0, 1] },
+  { cwe: "CWE-611", name: "XML external entity parsing", callee: /(?:^|\.)(?:parse|parseString|fromstring|XML|simplexml_load_string)$|(?:^|\.)XmlReader\.Create$/ },
+  { cwe: "CWE-90", name: "LDAP directory query", callee: /(?:^|\.)(?:search|search_s|search_ext_s|ldap_search)$/, args: [0, 1, 2] },
+  { cwe: "CWE-643", name: "XPath query evaluation", callee: /(?:^|\.)(?:evaluate|selectNodes|SelectNodes|SelectSingleNode|xpath|XPath|findall|find)$|(?:^|\.)elementpath\.select$|(?:^|\.)(?:xPath|xpath|xp|xPathExpression)\.compile$/i, args: [0, 1] },
   { cwe: "CWE-501", name: "Session trust boundary", callee: /(?:^|\.)(?:setAttribute|putValue)$/, args: [0, 1] },
   { cwe: "CWE-918", name: "Outbound HTTP request", callee: /(?:^|\.)(?:get|post|put|delete|head|request|urlopen|fetch|openConnection|openStream|GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|DeleteAsync|DownloadString|DownloadStringAsync|DownloadData|DownloadFile|Get|Post|Head|NewRequest|NewRequestWithContext|Do|curl_init)$|(?:^|\.)(?:WebRequest|HttpWebRequest)\.Create$/, args: [0, 1] },
-  { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect|redirect_to)$/, args: [0, 1, 2] },
-  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|newInputStream|newOutputStream|readAllBytes|readAllLines|readString|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|File|Paths\.get|Path\.of|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader|file_get_contents|file_put_contents|fopen|readfile|include|require|include_once|require_once|read_to_string|read|contentsOfFile)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText|read|open)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
-  { cwe: "CWE-94", name: "Dynamic code evaluation", callee: /(?:^|\.)(?:eval|Function|compile|instance_eval|class_eval)$|(?:^|\.)CSharpScript\.(?:EvaluateAsync|RunAsync)$/ },
+  { cwe: "CWE-601", name: "HTTP URL redirect", callee: /(?:^|\.)(?:redirect|sendRedirect|Redirect|redirect_to|HttpResponseRedirect)$/, args: [0, 1, 2] },
+  { cwe: "CWE-22", name: "Filesystem access", callee: /(?:^|\.)(?:open|send_file|readFile|readFileSync|createReadStream|writeFile|writeFileSync|sendFile|newInputStream|newOutputStream|readAllBytes|readAllLines|readString|getResourceAsStream|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|File|Paths\.get|Path\.of|ReadFile|Open|OpenFile|WriteFile|Create|Remove|RemoveAll|Rename|ServeFile|OpenReader|file_get_contents|file_put_contents|fopen|readfile|include|require|include_once|require_once|read_to_string|read|contentsOfFile|exists|is_file|read_text|write_text|read_bytes|write_bytes|unlink|remove)$|^File\.(?:ReadAll\w+|WriteAll\w+|OpenRead|OpenWrite|Open|Delete|Copy|Move|AppendAllText|read|open)$|^(?:new)?(?:FileStream|StreamReader|StreamWriter|FileInputStream|FileOutputStream|FileReader|FileWriter)$/, args: [0, 1] },
+  { cwe: "CWE-94", name: "Dynamic code evaluation", callee: /(?:^|\.)(?:eval|exec|Function|compile|instance_eval|class_eval)$|(?:^|\.)CSharpScript\.(?:EvaluateAsync|RunAsync)$/ },
 ];
 
 /** Callee-name qualifiers that must co-occur for ambiguous method names. */
 const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-78:run": /(?:^|\.)subprocess\.run$/,
   "CWE-78:call": /(?:^|\.)subprocess\.call$/,
-  "CWE-78:system": /^(?:os\.system|system)$/,
+  "CWE-78:system": /^(?:os\.system|Darwin\.system|Glibc\.system|libc\.system|system)$/,
   "CWE-78:popen": /^(?:os\.popen|popen)$/,
   "CWE-78:exec": /(?:^|\.)(?:child_process\.exec|cp\.exec|Runtime\.getRuntime\(\)\.exec|r\.exec|runtime\.exec|exec)$/,
   "CWE-78:command": /(?:^|\.)(?:pb|processBuilder|cmdBuilder|builder)\.command$/i,
   "CWE-78:Command": /^exec\.Command(?:Context)?$/,
   "CWE-78:CommandContext": /^exec\.CommandContext$/,
-  "CWE-78:new": /^(?:std\.process\.)?Command\.new$/,
+  "CWE-78:new": /(?:^|\.)Command\.new$/,
   "CWE-79:println": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|PrintWriter)\.println$/,
   "CWE-79:print": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|PrintWriter)\.print$/,
   "CWE-79:write": /(?:^|\.)(?:getWriter\(\)|out|writer|response\.getWriter\(\)|res\.getWriter\(\)|res|response|document)\.write$/,
@@ -213,9 +219,15 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   // java.net.URLDecoder.decode / Base64 decode are encoding helpers, never object deserialization sinks
   "CWE-502:decode": /^$/,
   "CWE-611:parse": /(?:^|\.)(?:builder|db|docBuilder|documentBuilder|saxParser|parser|xmlReader|etree|DocumentBuilder|SAXParser)\.parse$/i,
+  "CWE-611:parseString": /(?:^|\.)(?:minidom|sax|etree)\.parseString$/i,
+  "CWE-611:fromstring": /(?:^|\.)(?:etree|ElementTree|ET)\.fromstring$/i,
   "CWE-90:search": /(?:^|\.)(?:ctx|idc|dirContext|initialDirContext|ads|ldap|conn|connection)\w*\.search$/i,
   "CWE-643:evaluate": /(?:^|\.)(?:xpath|xPath|xp|expr|xPathExpression)\w*\.evaluate$/i,
   "CWE-643:compile": /(?:^|\.)(?:xpath|xPath|xp)\w*\.compile$/i,
+  "CWE-643:XPath": /(?:^|\.)(?:etree|lxml\.etree)\.XPath$/,
+  "CWE-643:select": /(?:^|\.)elementpath\.select$/,
+  "CWE-643:findall": /(?:^|\.)(?:root|tree|doc|elem|ET)\.findall$/i,
+  "CWE-643:find": /(?:^|\.)(?:root|tree|doc|elem|ET)\.find$/i,
   "CWE-918:get": /(?:^|\.)(?:requests|httpx|axios|http|https|session|client|urllib3)\.get$/,
   "CWE-918:post": /(?:^|\.)(?:requests|httpx|axios|http|https|session|client)\.post$/,
   "CWE-918:put": /(?:^|\.)(?:requests|httpx|axios|session|client)\.put$/,
@@ -228,7 +240,7 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-918:NewRequest": /^http\.NewRequest$/,
   "CWE-918:NewRequestWithContext": /^http\.NewRequestWithContext$/,
   "CWE-918:Do": /(?:^|\.)(?:client|httpClient)\.Do$/i,
-  "CWE-601:redirect": /(?:^|\.)(?:res|response|ctx)\.redirect$/,
+  "CWE-601:redirect": /(?:^|\.)(?:res|response|ctx|flask)\.redirect$|^redirect$/,
   "CWE-601:Redirect": /^http\.Redirect$/,
   "CWE-89:query": /(?:^|\.)(?:\$?db|cursor|\$?conn|connection|pool|client|sequelize|knex|statement|stmt|jdbcTemplate|\$?pdo|\$?mysqli|sqlx|sqlite)\w*\.query$/i,
   "CWE-89:where": /(?:^|\.)(?:[A-Z]\w*|db|relation)\.where$/,
@@ -240,7 +252,15 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-89:raw": /(?:^|\.)(?:objects|manager|db|knex)\.raw$/i,
   "CWE-89:Raw": /(?:^|\.)(?:db|gorm|tx)\.Raw$/i,
   "CWE-89:Where": /(?:^|\.)(?:db|gorm|tx)\.Where$/i,
-  "CWE-22:open": /^(?:open|io\.open|fs\.open|File\.open|(?:std\.fs\.)?File\.open)$/,
+  "CWE-22:open": /^(?:open|io\.open|codecs\.open|os\.open|fs\.open|File\.open|(?:std\.fs\.)?File\.open|[A-Za-z_]\w*\.open)$/,
+  "CWE-22:exists": /^(?:os\.path\.exists|[A-Za-z_]\w*\.exists)$/,
+  "CWE-22:is_file": /^[A-Za-z_]\w*\.is_file$/,
+  "CWE-22:read_text": /^[A-Za-z_]\w*\.read_text$/,
+  "CWE-22:write_text": /^[A-Za-z_]\w*\.write_text$/,
+  "CWE-22:read_bytes": /^[A-Za-z_]\w*\.read_bytes$/,
+  "CWE-22:write_bytes": /^[A-Za-z_]\w*\.write_bytes$/,
+  "CWE-22:remove": /^os\.remove$/,
+  "CWE-22:unlink": /^(?:os\.unlink|[A-Za-z_]\w*\.unlink)$/,
   "CWE-22:read": /^(?:File\.read|(?:std\.)?fs\.read)$/,
   "CWE-22:read_to_string": /^(?:(?:std\.)?fs\.read_to_string)$/,
   "CWE-22:Open": /^os\.Open$/,
@@ -254,15 +274,16 @@ const SINK_RECEIVER_HINTS: Record<string, RegExp> = {
   "CWE-22:OpenReader": /^zip\.OpenReader$/,
   "CWE-22:File": /^(?:java\.io\.)?File$/,
   "CWE-94:compile": /^compile$/,
+  "CWE-94:exec": /^exec$/,
   "CWE-94:Function": /^(?:new)?Function$/,
 };
 
 const SANITIZER_CALLEES =
-  /^(?:int|float|bool|len|intval|floatval|boolval|Int|str\.isdigit|shlex\.quote|shlex\.join|escapeshellarg|escapeshellcmd|Shellwords\.escape|mysqli_real_escape_string|html\.escape|escape|markupsafe\.escape|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|basename|File\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP|.*(?:encodeForLDAP|encodeForDN|encodeForXPath|encodeForSQL|encodeForOS))$/;
+  /^(?:int|float|bool|len|intval|floatval|boolval|Int|str\.isdigit|shlex\.quote|shlex\.join|escapeshellarg|escapeshellcmd|Shellwords\.escape|mysqli_real_escape_string|parseInt|parseFloat|Number|Boolean|encodeURIComponent|Integer\.parseInt|Long\.parseLong|UUID\.fromString|os\.path\.basename|path\.basename|basename|File\.basename|secure_filename|werkzeug\.utils\.secure_filename|validator\.\w+|sanitize\w*|quote_plus|urllib\.parse\.quote|hashlib\.\w+|hmac\.\w+|json\.dumps|ObjectMapper\.\w+|(?:int|Int32|Int64|long|Guid|decimal|double)\.Parse|Convert\.ToInt(?:32|64)|Path\.GetFileName|(?:WebUtility|HttpUtility)\.\w*Encode\w*|strconv\.(?:Atoi|ParseInt|ParseFloat|ParseBool)|filepath\.Base|html\.EscapeString|template\.HTMLEscapeString|url\.QueryEscape|net\.ParseIP|.*(?:encodeForLDAP|encodeForDN|encodeForXPath|encodeForSQL|encodeForOS))$/;
 
 /** HTML / JavaScript output encoders: neutralize XSS (CWE-79) only, never SQL, session, path or LDAP sinks. */
 const HTML_OUTPUT_ENCODER =
-  /^(?:htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|escapeHtml4?|escapeHtml|escapeEcmaScript|escapeJavaScript|forHtml|forHtmlAttribute|forHtmlContent|forJavaScript|htmlspecialchars|htmlentities|html_escape|escapeHTML)$/;
+  /^(?:htmlEscape|encodeForHTML|encodeForHTMLAttribute|encodeForJavaScript|escapeHtml4?|escapeHtml|escapeEcmaScript|escapeJavaScript|forHtml|forHtmlAttribute|forHtmlContent|forJavaScript|htmlspecialchars|htmlentities|html_escape|escapeHTML|escape_for_html|escape)$/;
 
 /** Maps a call found in a string-reduced expression back to its raw (literal-preserving) argument texts. */
 function rawArgsForCall(raw: string, reduced: string, call: ParsedCall): string[] {
@@ -521,21 +542,47 @@ function identifiersIn(text: string): string[] {
   return text.match(/[A-Za-z_$][\w$]*/g) || [];
 }
 
+function visualIndent(line: string): number {
+  let n = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === " ") n += 1;
+    else if (line[i] === "\t") n += 4;
+    else break;
+  }
+  return n;
+}
+
 /** Joins physically wrapped statements so a call spanning lines is analysed as one. */
 function logicalStatements(
   lines: string[],
   firstLine: number,
   lang: EngineLanguage
-): { line: number; text: string }[] {
-  const out: { line: number; text: string }[] = [];
+): { line: number; indent: number; text: string }[] {
+  const out: { line: number; indent: number; text: string }[] = [];
   let buf = "";
   let start = firstLine;
+  let startIndent = 0;
   let depth = 0;
+  let inPyTriple: string | null = null;
   for (let i = 0; i < lines.length; i++) {
+    if (lang === "python") {
+      const tr = lines[i].trim();
+      if (inPyTriple) {
+        if (tr.includes(inPyTriple)) inPyTriple = null;
+        continue;
+      }
+      if ((tr.startsWith('"""') || tr.startsWith("'''")) && buf === "") {
+        const delim = tr.slice(0, 3);
+        const restAfter = tr.slice(3);
+        if (!restAfter.includes(delim)) inPyTriple = delim;
+        continue;
+      }
+    }
     const raw = stripComment(lines[i], lang);
     if (buf === "") {
       if (raw.trim() === "") continue;
       start = firstLine + i;
+      startIndent = visualIndent(lines[i]);
     }
     buf += (buf ? " " : "") + raw.trim();
     const probe = stripStringsAndComments(raw, lang);
@@ -553,12 +600,12 @@ function logicalStatements(
     const nextDotCont = !endsStatementPunct && nextRaw.startsWith(".");
     const parenDepth = depthOf(buf, lang);
     if (parenDepth <= 0 && !trailingCont && !nextDotCont) {
-      out.push({ line: start, text: buf });
+      out.push({ line: start, indent: startIndent, text: buf });
       buf = "";
       depth = 0;
     }
   }
-  if (buf) out.push({ line: start, text: buf });
+  if (buf) out.push({ line: start, indent: startIndent, text: buf });
   return out;
 }
 
@@ -641,7 +688,9 @@ function parseParams(
         source.push(false);
       }
     } else if (lang === "rust") {
-      const isSource = /\b(?:Query|Path|Json|Form)\s*\(/.test(p) || /:\s*(?:web::)?(?:Query|Path|Json|Form)\s*</.test(p);
+      const isSource =
+        /\b(?:Query|Path|Json|Form)\s*\(/.test(p) ||
+        /:\s*(?:[A-Za-z_]\w*::)*(?:Query|Path|Json|Form)\s*</.test(p);
       const wrapM = p.match(/(?:Query|Path|Json|Form)\s*\(\s*(?:mut\s+)?([A-Za-z_]\w*)\s*\)/);
       const name = wrapM ? wrapM[1] : p.split(":")[0].replace(/\b(?:mut|ref)\b/g, "").replace(/^&+/, "").trim();
       if (/^[A-Za-z_]\w*$/.test(name) && name !== "self") {
@@ -676,7 +725,6 @@ function parseParams(
 
 function extractPython(file: string, lines: string[]): FunctionInfo[] {
   const fns: FunctionInfo[] = [];
-  const indentOf = (s: string) => s.length - s.trimStart().length;
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(/^(\s*)(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)/);
     if (!m) continue;
@@ -689,15 +737,42 @@ function extractPython(file: string, lines: string[]): FunctionInfo[] {
       acc += lines[j]?.slice(0, lines[j].indexOf(")")) ?? "";
       paramText = acc;
     }
-    const baseIndent = m[1].length;
+    const baseIndent = visualIndent(lines[i]);
+    let isHttpHandler = false;
+    for (let d = i - 1; d >= Math.max(0, i - 4); d--) {
+      const dec = lines[d].trim();
+      if (!dec) continue;
+      if (!dec.startsWith("@")) break;
+      if (/^@\w+(?:\.\w+)*\.(?:route|get|post|put|patch|delete)\s*\(/i.test(dec)) {
+        isHttpHandler = true;
+        break;
+      }
+    }
     const body: string[] = [];
-    let k = j + 1;
-    for (; k < lines.length; k++) {
+    let nestedDefIndent: number | null = null;
+    for (let k = j + 1; k < lines.length; k++) {
       if (lines[k].trim() === "") {
-        body.push(lines[k]);
+        body.push("");
         continue;
       }
-      if (indentOf(lines[k]) <= baseIndent) break;
+      const ind = visualIndent(lines[k]);
+      if (ind <= baseIndent) break;
+      if (nestedDefIndent !== null) {
+        if (ind > nestedDefIndent) {
+          body.push("");
+          continue;
+        }
+        nestedDefIndent = null;
+      }
+      if (/^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\(/.test(lines[k])) {
+        nestedDefIndent = ind;
+        body.push("");
+        continue;
+      }
+      if (/^\s*@\w+/.test(lines[k]) && k + 1 < lines.length && /^\s*(?:async\s+)?def\s+/.test(lines[k + 1])) {
+        body.push("");
+        continue;
+      }
       body.push(lines[k]);
     }
     const { names, source } = parseParams(paramText, "python");
@@ -711,6 +786,7 @@ function extractPython(file: string, lines: string[]): FunctionInfo[] {
       sourceParams: source,
       bodyStartLine: j + 2,
       body,
+      isHttpHandler,
     });
   }
   return fns;
@@ -844,6 +920,16 @@ function extractBraceLang(file: string, lines: string[], lang: EngineLanguage): 
           openLineIdx: i,
         });
       }
+      // Swift Vapor/closure route handler: `app.get("exec") { req ... in`
+      const swClosure = line.match(/\.\s*(?:get|post|put|delete|patch|on)\s*\([^)]*\)\s*\{\s*([A-Za-z_]\w*)(?:[^in]*)\bin\b/);
+      if (swClosure) {
+        candidates.push({
+          name: `<anonymous@${i + 1}>`,
+          params: `${swClosure[1]}: Request`,
+          col: line.indexOf("{", line.indexOf(swClosure[0])),
+          openLineIdx: i,
+        });
+      }
     } else {
       const methodSigRe =
         /^\s*(?:@\w+(?:\([^)]*\))?\s*|\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|final|synchronized|abstract|default|async|override|virtual|sealed|partial|unsafe|extern)\s+)*(?:[\w<>\[\],.?]+\s+)+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*(?:where\s+[^{]+)?\{/;
@@ -944,7 +1030,208 @@ function extractRuby(file: string, lines: string[]): FunctionInfo[] {
   return fns;
 }
 
-export function extractFunctions(file: string, content: string, lang: EngineLanguage): FunctionInfo[] {
+function normalizePosixPath(p: string): string {
+  const parts = p.replace(/\\/g, "/").split("/");
+  const out: string[] = [];
+  for (const part of parts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (out.length > 0 && out[out.length - 1] !== "..") out.pop();
+    } else {
+      out.push(part);
+    }
+  }
+  return out.join("/");
+}
+
+/** Strips Java/C-style block comments outside string literals while preserving exact newline count. */
+function stripBlockCommentsPreserveLines(src: string): string {
+  let out = "";
+  let i = 0;
+  let quote: string | null = null;
+  let inLineComment = false;
+  while (i < src.length) {
+    const ch = src[i];
+    if (inLineComment) {
+      if (ch === "\n") {
+        inLineComment = false;
+        out += "\n";
+      } else {
+        out += ch;
+      }
+      i++;
+      continue;
+    }
+    if (quote) {
+      out += ch;
+      if (ch === "\\" && i + 1 < src.length) {
+        out += src[i + 1];
+        i += 2;
+        continue;
+      }
+      if (ch === quote || ch === "\n") quote = null;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === "/" && src[i + 1] === "/") {
+      inLineComment = true;
+      out += "//";
+      i += 2;
+      continue;
+    }
+    if (ch === "/" && src[i + 1] === "*") {
+      i += 2;
+      while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) {
+        out += src[i] === "\n" ? "\n" : " ";
+        i++;
+      }
+      if (i < src.length) i += 2;
+      out += " ";
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Standard Jakarta JSP 2.3 translation-time extractor:
+ *  - Recursively inlines `<%@ include file="..." %>` directives when present in `fileMap`
+ *  - Strips `<%-- ... --%>` JSP comments
+ *  - Extracts `<%! ... %>` declarations as Java methods
+ *  - Extracts `<% ... %>` scriptlets and `<%= expr %>` (as `out.print(expr);`) into `_jspService(request, response)`
+ *  - Tracks a 1-based virtual-line -> main-file-line `lineMap` so every reported finding points to a valid line in `file`.
+ */
+function extractJsp(file: string, content: string, fileMap?: Map<string, string>): FunctionInfo[] {
+  interface TaggedLine {
+    text: string;
+    mainLine: number;
+  }
+  const expandIncludes = (
+    curPath: string,
+    curContent: string,
+    anchorLine: number | null,
+    visited: Set<string>,
+    depth: number
+  ): TaggedLine[] => {
+    // Strip JSP comments `<%-- ... --%>` preserving newline count
+    const noJspComments = curContent.replace(/<%--[\s\S]*?--%>/g, (m) => m.replace(/[^\n]/g, " "));
+    const rawLines = noJspComments.split(/\r?\n/);
+    const out: TaggedLine[] = [];
+    const dir = curPath.includes("/") ? curPath.slice(0, curPath.lastIndexOf("/") + 1) : "";
+    for (let i = 0; i < rawLines.length; i++) {
+      const mainLine = anchorLine ?? i + 1;
+      const ln = rawLines[i];
+      const incM = ln.match(/<%@\s*include\s+file\s*=\s*["']([^"']+)["']\s*%>/i);
+      if (incM && fileMap && depth < 5) {
+        const incPath = normalizePosixPath(dir + incM[1]);
+        const incContent = fileMap.get(incPath);
+        if (incContent && !visited.has(incPath)) {
+          const nextVis = new Set(visited);
+          nextVis.add(incPath);
+          const before = ln.slice(0, incM.index ?? 0);
+          const after = ln.slice((incM.index ?? 0) + incM[0].length);
+          if (before.trim()) out.push({ text: before, mainLine });
+          out.push(...expandIncludes(incPath, incContent, mainLine, nextVis, depth + 1));
+          if (after.trim()) out.push({ text: after, mainLine });
+          continue;
+        }
+      }
+      out.push({ text: ln, mainLine });
+    }
+    return out;
+  };
+
+  const expanded = expandIncludes(normalizePosixPath(file), content, null, new Set([normalizePosixPath(file)]), 0);
+  const combinedText = expanded.map((e) => e.text).join("\n");
+  const mainLineByExpandedIdx = expanded.map((e) => e.mainLine);
+
+  const serviceLines: string[] = [];
+  const serviceLineMap: number[] = [];
+  const declChunks: string[] = [];
+
+  // Walk `<% ... %>` tags while tracking expanded line index for exact line mapping
+  let pos = 0;
+  let curLineIdx = 0;
+  const advanceLineIdx = (from: number, to: number) => {
+    for (let k = from; k < to; k++) {
+      if (combinedText[k] === "\n") curLineIdx++;
+    }
+  };
+  while (pos < combinedText.length) {
+    const open = combinedText.indexOf("<%", pos);
+    if (open === -1) break;
+    advanceLineIdx(pos, open);
+    const close = combinedText.indexOf("%>", open + 2);
+    if (close === -1) break;
+    const tagStartLineIdx = curLineIdx;
+    const marker = combinedText[open + 2];
+    const rawInner = combinedText.slice(open + 2, close);
+    if (marker === "@") {
+      // Directive (already handled includes; imports/page directives are not executable statements)
+    } else if (marker === "!") {
+      // JSP class-level declaration (`<%! ... %>`)
+      declChunks.push(rawInner.slice(1));
+    } else if (marker === "=") {
+      // JSP expression (`<%= expr %>` -> `out.print(expr);`)
+      const exprText = rawInner.slice(1).replace(/\r?\n/g, " ").trim();
+      if (exprText) {
+        serviceLines.push(`out.print(${exprText});`);
+        serviceLineMap.push(mainLineByExpandedIdx[tagStartLineIdx] ?? 1);
+      }
+    } else {
+      // Standard JSP scriptlet (`<% ... %>`)
+      const cleaned = stripBlockCommentsPreserveLines(rawInner);
+      const innerLines = cleaned.split(/\r?\n/);
+      for (let li = 0; li < innerLines.length; li++) {
+        const mappedLine = mainLineByExpandedIdx[Math.min(tagStartLineIdx + li, mainLineByExpandedIdx.length - 1)] ?? 1;
+        serviceLines.push(innerLines[li]);
+        serviceLineMap.push(mappedLine);
+      }
+    }
+    advanceLineIdx(open, close + 2);
+    pos = close + 2;
+  }
+
+  const fns: FunctionInfo[] = [];
+  if (declChunks.length > 0) {
+    const declText = stripBlockCommentsPreserveLines(declChunks.join("\n"));
+    fns.push(...extractBraceLang(file, declText.split(/\r?\n/), "java"));
+  }
+  if (serviceLines.some((l) => l.trim().length > 0)) {
+    fns.push({
+      id: `${file}::_jspService@1`,
+      name: "_jspService",
+      file,
+      language: "java",
+      startLine: 1,
+      params: ["request", "response"],
+      sourceParams: [false, false],
+      bodyStartLine: 1,
+      body: serviceLines,
+      isHttpHandler: true,
+      lineMap: serviceLineMap,
+    });
+  }
+  return fns;
+}
+
+export function extractFunctions(
+  file: string,
+  content: string,
+  lang: EngineLanguage,
+  fileMap?: Map<string, string>
+): FunctionInfo[] {
+  if (/\.(?:jsp|jspx|jspf)$/i.test(file)) {
+    return extractJsp(file, content, fileMap);
+  }
   const lines = content.split(/\r?\n/);
   if (lang === "python") return extractPython(file, lines);
   if (lang === "ruby") return extractRuby(file, lines);
@@ -955,6 +1242,19 @@ export function extractFunctions(file: string, content: string, lang: EngineLang
       name: "<php_script>",
       file,
       language: "php",
+      startLine: 1,
+      params: [],
+      sourceParams: [],
+      bodyStartLine: 1,
+      body: lines,
+    });
+  }
+  if (lang === "swift" && fns.length === 0 && lines.some((l) => /\b(?:Process|CommandLine|ProcessInfo|req\.query|request\.query|sqlite3_exec)\b/.test(l))) {
+    fns.push({
+      id: `${file}::<swift_script>@1`,
+      name: "<swift_script>",
+      file,
+      language: "swift",
       startLine: 1,
       params: [],
       sourceParams: [],
@@ -1015,11 +1315,15 @@ function sinkFor(callee: string, lang: EngineLanguage): SinkDef | null {
     if ((last === "include" || last === "require" || last === "include_once" || last === "require_once") && lang !== "php") {
       continue;
     }
+    if (last === "exec" && lang === "python" && s.cwe === "CWE-78") continue;
+    if ((last === "make_response" || last === "Markup") && lang !== "python") continue;
+    if (last === "redirect" && !callee.includes(".") && lang !== "python") continue;
+    if ((last === "exists" || last === "is_file" || last === "read_text" || last === "write_text" || last === "read_bytes" || last === "write_bytes" || last === "unlink" || last === "remove") && lang !== "python") continue;
     const hintKey = `${s.cwe}:${last}`;
     const hint = SINK_RECEIVER_HINTS[hintKey];
     if (hint && !hint.test(callee)) continue;
     // Bare ambiguous names without a hint entry are accepted only when they are unambiguous sinks.
-    if (!hint && /^(?:get|post|put|delete|head|request|load|loads|run|call|exec|query|raw|open|File|compile|Function|read|where|new)$/.test(last)) continue;
+    if (!hint && /^(?:get|post|put|delete|head|request|load|loads|run|call|exec|query|raw|open|File|compile|Function|read|where|new|find|findall|select|exists|remove|unlink)$/.test(last)) continue;
     return s;
   }
   return null;
@@ -1059,13 +1363,47 @@ function splitTernaryTopLevel(expr: string): { cond: string; whenTrue: string; w
       }
     }
   }
+  // Python inline conditional expression: `<whenTrue> if <cond> else <whenFalse>`
+  depth = 0;
+  quote = null;
+  let ifPos = -1;
+  let elsePos = -1;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch)) depth--;
+    else if (depth === 0) {
+      if (ifPos < 0 && /\s/.test(expr[i - 1] || "") && expr.slice(i, i + 2) === "if" && /\s/.test(expr[i + 2] || "")) {
+        ifPos = i;
+      } else if (ifPos >= 0 && /\s/.test(expr[i - 1] || "") && expr.slice(i, i + 4) === "else" && /\s/.test(expr[i + 4] || "")) {
+        elsePos = i;
+        break;
+      }
+    }
+  }
+  if (ifPos > 0 && elsePos > ifPos) {
+    return {
+      whenTrue: expr.slice(0, ifPos).trim(),
+      cond: expr.slice(ifPos + 2, elsePos).trim(),
+      whenFalse: expr.slice(elsePos + 4).trim(),
+    };
+  }
   return null;
 }
 
 function splitLeadingParen(text: string): { head: string; cond: string; tail: string } | null {
   const m = text.match(/^((?:}\s*)?(?:else\s+if|if|else|switch|while)\b)/);
   if (!m) return null;
-  const kw = m[1].replace(/^}\s*/, "").trim();
+  const kw = m[1].replace(/^}\s*/, "").replace(/\s+/g, " ").trim();
   const afterKw = text.slice(m[0].length).trim();
   if (kw === "else") {
     return { head: "else", cond: "", tail: afterKw.replace(/^\{?\s*/, "").trim() };
@@ -1128,7 +1466,14 @@ function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | 
       if (src.slice(pos, pos + 2) === "||") {
         pos += 2;
         const right = parseAnd();
-        if (typeof left === "boolean" && typeof right === "boolean") left = left || right;
+        if (left === true || right === true) left = true;
+        else if (typeof left === "boolean" && typeof right === "boolean") left = left || right;
+        else return undefined;
+      } else if (/^or\b/.test(src.slice(pos))) {
+        pos += 2;
+        const right = parseAnd();
+        if (left === true || right === true) left = true;
+        else if (typeof left === "boolean" && typeof right === "boolean") left = left || right;
         else return undefined;
       } else break;
     }
@@ -1142,7 +1487,14 @@ function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | 
       if (src.slice(pos, pos + 2) === "&&") {
         pos += 2;
         const right = parseEq();
-        if (typeof left === "boolean" && typeof right === "boolean") left = left && right;
+        if (left === false || right === false) left = false;
+        else if (typeof left === "boolean" && typeof right === "boolean") left = left && right;
+        else return undefined;
+      } else if (/^and\b/.test(src.slice(pos))) {
+        pos += 3;
+        const right = parseEq();
+        if (left === false || right === false) left = false;
+        else if (typeof left === "boolean" && typeof right === "boolean") left = left && right;
         else return undefined;
       } else break;
     }
@@ -1159,6 +1511,17 @@ function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | 
         const right = parseRel();
         if (left === undefined || right === undefined) return undefined;
         left = op2 === "==" ? left === right : left !== right;
+      } else if (/^not\s+in\b/.test(src.slice(pos))) {
+        const nm = src.slice(pos).match(/^not\s+in\b/)!;
+        pos += nm[0].length;
+        const right = parseRel();
+        if (typeof left === "string" && typeof right === "string") left = !right.includes(left);
+        else return undefined;
+      } else if (/^in\b/.test(src.slice(pos))) {
+        pos += 2;
+        const right = parseRel();
+        if (typeof left === "string" && typeof right === "string") left = right.includes(left);
+        else return undefined;
       } else break;
     }
     return left;
@@ -1232,6 +1595,14 @@ function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | 
       const v = parseUnary();
       return typeof v === "boolean" ? !v : undefined;
     }
+    if (/^not\b/.test(src.slice(pos))) {
+      pos += 3;
+      const v = parseUnary();
+      if (typeof v === "boolean") return !v;
+      if (typeof v === "string") return v.length === 0;
+      if (typeof v === "number") return v === 0;
+      return undefined;
+    }
     if (src[pos] === "-") {
       pos++;
       const v = parseUnary();
@@ -1278,8 +1649,19 @@ function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | 
     if (idM) {
       pos += idM[0].length;
       const ident = idM[0];
-      if (ident === "true") return true;
-      if (ident === "false") return false;
+      if (ident === "true" || ident === "True") return true;
+      if (ident === "false" || ident === "False") return false;
+      if (ident === "len") {
+        skipWs();
+        if (src[pos] === "(") {
+          pos++;
+          const inner = parseOr();
+          skipWs();
+          if (src[pos] === ")") pos++;
+          if (typeof inner === "string") return applyPostfix(inner.length);
+        }
+        return undefined;
+      }
       // Handle inline string helper like s.charAt(1) or s.length()
       const charAtMatch = ident.match(/^([A-Za-z_$][\w$]*)\.charAt$/);
       if (charAtMatch) {
@@ -1306,7 +1688,13 @@ function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | 
         }
         return undefined;
       }
-      return applyPostfix(env.get(ident));
+      const envVal = env.get(ident);
+      if (envVal !== undefined) return applyPostfix(envVal);
+      // Treat Java/C# enum constants (`EnumType.CONSTANT_NAME`) as canonical compile-time constant tokens
+      if (/^[A-Z][A-Za-z0-9_]*\.[A-Z][A-Z0-9_]+$/.test(ident)) {
+        return `__ENUM__:${ident}`;
+      }
+      return undefined;
     }
     return undefined;
   };
@@ -1334,6 +1722,54 @@ function evalConstExpr(exprRaw: string, env: Map<string, ConstVal>): ConstVal | 
         }
         return undefined;
       }
+      if (src[pos] === "[") {
+        pos++;
+        skipWs();
+        let startIdx: number | undefined;
+        let isSlice = false;
+        let endIdx: number | undefined;
+        if (src[pos] === ":") {
+          isSlice = true;
+          pos++;
+          skipWs();
+          if (src[pos] !== "]") {
+            const ev = parseOr();
+            if (typeof ev !== "number") return undefined;
+            endIdx = Math.trunc(ev);
+          }
+        } else {
+          const sv = parseOr();
+          if (typeof sv !== "number") return undefined;
+          startIdx = Math.trunc(sv);
+          skipWs();
+          if (src[pos] === ":") {
+            isSlice = true;
+            pos++;
+            skipWs();
+            if (src[pos] !== "]") {
+              const ev = parseOr();
+              if (typeof ev !== "number") return undefined;
+              endIdx = Math.trunc(ev);
+            }
+          }
+        }
+        skipWs();
+        if (src[pos] === "]") pos++;
+        if (typeof cur === "string") {
+          if (isSlice) {
+            cur = cur.slice(startIdx ?? 0, endIdx);
+            continue;
+          }
+          if (startIdx !== undefined) {
+            const norm = startIdx < 0 ? cur.length + startIdx : startIdx;
+            if (norm >= 0 && norm < cur.length) {
+              cur = cur.charAt(norm);
+              continue;
+            }
+          }
+        }
+        return undefined;
+      }
       break;
     }
     return cur;
@@ -1348,9 +1784,24 @@ class FunctionAnalyzer {
   vars = new Map<string, Taint>();
   constEnv = new Map<string, ConstVal>();
   varMaps = new Map<string, Map<string, Taint>>();
+  varMapXssSafe = new Map<string, Set<string>>();
   varLists = new Map<string, Taint[]>();
+  listShellExecVars = new Set<string>();
+  guardedCwes = new Map<string, Set<string>>();
+  urlParseOrigin = new Map<string, string>();
   htmlEncodedVars = new Set<string>();
+  xssEncodings = new Map<string, Set<"ltgt" | "dquote" | "squote">>();
+  originPinnedUrlVars = new Set<string>();
+  rustShellCommandVars = new Set<string>();
+  swiftProcessVars = new Set<string>();
+  swiftShellProcessVars = new Set<string>();
+  swiftProcessExecTaint = new Map<string, Taint>();
+  swiftProcessArgTaint = new Map<string, Taint>();
+  thrownTaint: Taint = emptyTaint();
   xssMode = false;
+  currentXssContext: "html_text" | "attr_dquote" | "attr_squote" | "unsafe" | null = null;
+  currentSinkCwe = "";
+  pythonXmlExternalEntitiesEnabled = false;
   hits: SinkHit[] = [];
   returnLabels: Taint = emptyTaint();
   private inUnknownBranch = false;
@@ -1419,6 +1870,49 @@ class FunctionAnalyzer {
     // Blank out call spans (processed separately) from the text used for plain identifier lookup.
     const spans = calls.map((c) => [c.start, c.end] as const).sort((a, b) => b[0] - a[0]);
     for (const [s, e] of spans) rest = rest.slice(0, s) + " ".repeat(e - s) + rest.slice(e);
+
+    // Resolve exact container subscript reads (`map['key']`, `lst[0]`, `lst[-1]`) before general identifier lookup
+    // so accessing an untainted slot never smears taint from sibling slots in the same container.
+    if (this.varMaps.size > 0 || this.varLists.size > 0) {
+      const subRe = /\b([A-Za-z_$][\w$]*)\s*\[([^\]]+)\]/g;
+      let sm: RegExpExecArray | null;
+      const blanked: Array<[number, number]> = [];
+      while ((sm = subRe.exec(exprRaw))) {
+        const cname = sm[1];
+        const rawIdx = sm[2].trim();
+        const mapStore = this.varMaps.get(cname);
+        if (mapStore) {
+          const kv = evalConstExpr(rawIdx, this.constEnv);
+          const key = kv !== undefined ? String(kv) : rawIdx.replace(/^["']|["']$/g, "");
+          if (!(this.xssMode && this.varMapXssSafe.get(cname)?.has(key))) {
+            const entryTaint = mapStore.get(key);
+            if (entryTaint) mergeTaint(result, entryTaint);
+          }
+          blanked.push([sm.index, sm.index + sm[0].length]);
+          continue;
+        }
+        const listStore = this.varLists.get(cname);
+        if (listStore && !rawIdx.includes(":")) {
+          const idxVal = evalConstExpr(rawIdx, this.constEnv);
+          if (typeof idxVal === "number" && Number.isFinite(idxVal)) {
+            const norm = idxVal < 0 ? listStore.length + Math.trunc(idxVal) : Math.trunc(idxVal);
+            const slot = listStore[norm];
+            if (slot) mergeTaint(result, slot);
+            blanked.push([sm.index, sm.index + sm[0].length]);
+          }
+        }
+      }
+      if (blanked.length > 0 && exprRaw.length === rest.length) {
+        for (const [s, e] of blanked.sort((a, b) => b[0] - a[0])) {
+          rest = rest.slice(0, s) + " ".repeat(e - s) + rest.slice(e);
+        }
+      } else if (blanked.length > 0) {
+        rest = rest.replace(/\b([A-Za-z_$][\w$]*)\s*\[[^\]]*\]/g, (whole, nm) =>
+          this.varMaps.has(nm) || this.varLists.has(nm) ? " ".repeat(whole.length) : whole
+        );
+      }
+    }
+
     mergeTaint(result, this.sourceTaint(rest, line, exprRaw));
 
     for (const call of calls) {
@@ -1437,16 +1931,35 @@ class FunctionAnalyzer {
       if (HTML_OUTPUT_ENCODER.test(last) && this.xssMode) {
         continue;
       }
+      // XPath string-literal quote escaping (`.replace("'", "&apos;")` / `.replace('"', '&quot;')`) neutralizes CWE-643 only.
+      if (
+        this.currentSinkCwe === "CWE-643" &&
+        last === "replace" &&
+        rawArgs.length >= 2 &&
+        /^['"]\\?['"]['"]$/.test(rawArgs[0].trim()) &&
+        /apos|quot|&#39;|&#34;|\\['"]|""|''/i.test(rawArgs[1])
+      ) {
+        continue;
+      }
       // Zero-arg length/size/boolean/numeric conversion accessors yield primitive integers/booleans, never injectable payloads.
       if (rawArgs.length === 0 && /^(?:length|size|isEmpty|hashCode|to_i|to_f|parse)$/.test(last)) {
         continue;
       }
-      // Track exact container key/index reads (`map.get(k)` and `list.get(i)`)
+      // Track exact container key/index reads (`map.get(k)`, `list.get(i)`, and `ConfigParser.get(sec, k)`)
       const containerDot = call.callee.match(/^([A-Za-z_$][\w$]*)\.get$/);
-      if (containerDot && rawArgs.length === 1) {
+      if (containerDot && (rawArgs.length === 1 || rawArgs.length === 2)) {
         const cname = containerDot[1];
         const mapStore = this.varMaps.get(cname);
         if (mapStore) {
+          if (rawArgs.length === 2) {
+            const sVal = evalConstExpr(rawArgs[0], this.constEnv);
+            const kVal = evalConstExpr(rawArgs[1], this.constEnv);
+            const sec = sVal !== undefined ? String(sVal) : rawArgs[0].trim().replace(/^["']|["']$/g, "");
+            const key = kVal !== undefined ? String(kVal) : rawArgs[1].trim().replace(/^["']|["']$/g, "");
+            const entryTaint = mapStore.get(`${sec}::${key}`) ?? mapStore.get(key);
+            if (entryTaint) mergeTaint(result, entryTaint);
+            continue;
+          }
           const kv = evalConstExpr(rawArgs[0], this.constEnv);
           const key = kv !== undefined ? String(kv) : rawArgs[0].trim().replace(/^["']|["']$/g, "");
           const entryTaint = mapStore.get(key);
@@ -1454,7 +1967,7 @@ class FunctionAnalyzer {
           continue;
         }
         const listStore = this.varLists.get(cname);
-        if (listStore) {
+        if (listStore && rawArgs.length === 1) {
           const idxVal = evalConstExpr(rawArgs[0], this.constEnv);
           if (typeof idxVal === "number" && Number.isFinite(idxVal)) {
             const slot = listStore[Math.trunc(idxVal)];
@@ -1462,6 +1975,18 @@ class FunctionAnalyzer {
             continue;
           }
         }
+      }
+      // Flask `make_response((body, headers_dict))` / `make_response(body, status, headers)`:
+      // only the HTML body carries XSS taint, never HTTP header dicts.
+      if (call.callee.split(".").pop() === "make_response" && this.fn.language === "python" && rawArgs.length > 0) {
+        const firstArg = rawArgs[0].trim();
+        let bodyArg = firstArg;
+        if (firstArg.startsWith("(") && firstArg.endsWith(")")) {
+          const tupleParts = splitTopLevel(firstArg.slice(1, -1));
+          if (tupleParts.length >= 1) bodyArg = tupleParts[0];
+        }
+        mergeTaint(result, this.exprTaint(bodyArg, line));
+        continue;
       }
       mergeTaint(result, this.sourceTaint(`${call.callee}(`, line, exprRaw));
       const argTaints = rawArgs.map((a) => this.exprTaint(a, line));
@@ -1525,6 +2050,17 @@ class FunctionAnalyzer {
     const t = emptyTaint();
     for (const id of identifiersIn(text)) {
       if (this.xssMode && this.htmlEncodedVars.has(id)) continue;
+      if (this.xssMode && this.currentXssContext && this.currentXssContext !== "unsafe") {
+        const enc = this.xssEncodings.get(id);
+        if (
+          (this.currentXssContext === "attr_dquote" && enc?.has("dquote")) ||
+          (this.currentXssContext === "attr_squote" && enc?.has("squote")) ||
+          (this.currentXssContext === "html_text" && enc?.has("ltgt"))
+        ) {
+          continue;
+        }
+      }
+      if (this.currentSinkCwe && this.guardedCwes.get(id)?.has(this.currentSinkCwe)) continue;
       const v = this.vars.get(id);
       if (v) mergeTaint(t, v);
       const listStore = this.varLists.get(id);
@@ -1533,7 +2069,11 @@ class FunctionAnalyzer {
       }
       const mapStore = this.varMaps.get(id);
       if (mapStore && !new RegExp(`\\b${id}\\s*\\.\\s*get\\s*\\(`).test(text)) {
-        for (const item of mapStore.values()) mergeTaint(t, item);
+        const safeKeys = this.varMapXssSafe.get(id);
+        for (const [k, item] of mapStore.entries()) {
+          if (this.xssMode && safeKeys?.has(k)) continue;
+          mergeTaint(t, item);
+        }
       }
     }
     void line;
@@ -1542,6 +2082,49 @@ class FunctionAnalyzer {
 
   private checkSinks(stmt: string, line: number, rawDisplayText?: string): void {
     const reducedStmt = reduceStrings(stmt);
+    // Rust shell command execution: fluent `Command::new("sh").arg("-c").arg(tainted)` or builder `cmd.arg(tainted)`
+    if (this.fn.language === "rust") {
+      const hasInlineShellCmd =
+        /(?:(?:std::)?process::)?Command::new\s*\(\s*["'](?:\/bin\/|\/usr\/bin\/)?(?:sh|bash|zsh|dash|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)["']\s*\)/i.test(
+          stmt
+        );
+      let hasVarShellCmd = false;
+      if (!hasInlineShellCmd && this.rustShellCommandVars.size > 0) {
+        for (const cv of this.rustShellCommandVars) {
+          if (new RegExp(`\\b${cv}\\s*\\.\\s*args?\\s*\\(`).test(stmt)) {
+            hasVarShellCmd = true;
+            break;
+          }
+        }
+      }
+      if (hasInlineShellCmd || hasVarShellCmd) {
+        const argTaint = emptyTaint();
+        for (const c of findAllCalls(reducedStmt)) {
+          const seg = c.callee.split(".").pop() || "";
+          if (seg === "arg" || seg === "args") {
+            for (const ra of rawArgsForCall(stmt, reducedStmt, c)) {
+              mergeTaint(argTaint, this.exprTaint(ra, line));
+            }
+          }
+        }
+        if (argTaint.size > 0) {
+          this.hits.push({
+            cwe: "CWE-78",
+            sinkName: "OS command execution",
+            file: this.fn.file,
+            line,
+            functionId: this.fn.id,
+            labels: withStep(argTaint, {
+              file: this.fn.file,
+              line,
+              text: (rawDisplayText ?? stmt).trim().slice(0, 140),
+              kind: "sink",
+            }),
+            crossed: [],
+          });
+        }
+      }
+    }
     for (const call of findAllCalls(reducedStmt)) {
       const rawArgs = rawArgsForCall(stmt, reducedStmt, call);
       const resolvedTarget = this.resolve(call.callee, rawArgs.length);
@@ -1551,31 +2134,80 @@ class FunctionAnalyzer {
       const sink = sinkFor(call.callee, this.fn.language);
       if (!sink) continue;
       const argIdx = sink.args ?? [0];
-      // Shell-safe command execution: list literal argv without shell=True is not a shell-injection sink.
+      // Python XML stdlib parsers disable external general entities by default; flag CWE-611 only when XXE is enabled.
+      if (sink.cwe === "CWE-611" && this.fn.language === "python" && !this.pythonXmlExternalEntitiesEnabled) {
+        continue;
+      }
+      // Shell-safe command execution: list literal or non-shell argv list without shell=True is not a shell-injection sink.
       if (sink.cwe === "CWE-78") {
         const first = (call.args[0] || "").trim();
         const shell = /shell\s*=\s*True|\{\s*shell\s*:\s*true/i.test(stmt);
         if (/^\[/.test(first) && !shell) continue;
+        if (this.fn.language === "python" && !shell && this.varLists.has(first) && !this.listShellExecVars.has(first)) continue;
         if (/^(?:spawn|spawnSync|execFile)$/.test(call.callee.split(".").pop() || "") && /\[/.test(call.args[1] || "") && !shell) continue;
+      }
+      // Parameterized SQL in Python DB-API: `cur.execute("SELECT ... WHERE x = ?", (bar,))` with literal SQL template
+      if (sink.cwe === "CWE-89" && this.fn.language === "python" && rawArgs.length >= 2) {
+        const sqlArgTaint = this.exprTaint(rawArgs[0], line);
+        if (sqlArgTaint.size === 0) continue;
       }
       // yaml.load with a safe loader
       if (sink.cwe === "CWE-502" && /yaml\./.test(call.callee) && /Safe(?:Loader)?|safe_load/.test(stmt)) continue;
       const taint = emptyTaint();
       const lastSeg = call.callee.split(".").pop() || "";
-      if (sink.cwe === "CWE-502" && lastSeg === "readObject" && call.callee.includes(".")) {
-        // `ois.readObject()` has no arguments: the dangerous value is the receiver stream.
-        const receiver = call.callee.split(".").slice(0, -1).join(".");
-        mergeTaint(taint, this.exprTaint(receiver, line));
-      }
-      for (const idx of argIdx) {
-        const arg = rawArgs[idx];
-        if (arg === undefined) continue;
-        this.xssMode = sink.cwe === "CWE-79";
-        try {
-          mergeTaint(taint, this.exprTaint(arg, line));
-        } finally {
-          this.xssMode = false;
+      const prevSinkCwe = this.currentSinkCwe;
+      this.currentSinkCwe = sink.cwe;
+      try {
+        if (sink.cwe === "CWE-502" && lastSeg === "readObject" && call.callee.includes(".")) {
+          // `ois.readObject()` has no arguments: the dangerous value is the receiver stream.
+          const receiver = call.callee.split(".").slice(0, -1).join(".");
+          mergeTaint(taint, this.exprTaint(receiver, line));
         }
+        if (
+          sink.cwe === "CWE-22" &&
+          this.fn.language === "python" &&
+          call.callee.includes(".") &&
+          /^(?:open|exists|is_file|read_text|write_text|read_bytes|write_bytes|unlink)$/.test(lastSeg) &&
+          !/^(?:io|codecs|os|os\.path)$/.test(call.callee.split(".").slice(0, -1).join("."))
+        ) {
+          // `pathlib.Path` instance methods (`p.open()`, `p.exists()`, `p.read_text()`): taint flows via receiver `p`.
+          const receiver = call.callee.split(".").slice(0, -1).join(".");
+          mergeTaint(taint, this.exprTaint(receiver, line));
+        }
+        for (const idx of argIdx) {
+          let arg = rawArgs[idx];
+          if (arg === undefined) continue;
+          // For Python `make_response((body, headers))` only the body (tuple[0]) is HTML XSS output
+          if (sink.cwe === "CWE-79" && lastSeg === "make_response" && this.fn.language === "python") {
+            if (idx > 0) continue;
+            const trArg = arg.trim();
+            if (trArg.startsWith("(") && trArg.endsWith(")")) {
+              const tupleParts = splitTopLevel(trArg.slice(1, -1));
+              if (tupleParts.length >= 1) arg = tupleParts[0];
+            }
+          }
+          // For Python `cur.execute(sql, params)` only arg 0 is the SQL query string
+          if (sink.cwe === "CWE-89" && this.fn.language === "python" && idx > 0) continue;
+          // For Python `open(file, mode)` / `codecs.open(file, mode, enc)` only arg 0 is the path
+          if (sink.cwe === "CWE-22" && this.fn.language === "python" && /^(?:open|exists|remove|unlink)$/.test(lastSeg) && idx > 0) continue;
+          // For Python `conn.search(base, filter, ...)` arg 0 & 1 are base/filter; ignore keyword args like attributes=...
+          if (sink.cwe === "CWE-90" && this.fn.language === "python" && /^[A-Za-z_]\w*\s*=/.test(arg.trim())) continue;
+          // For Python `root.xpath(expr, name=val)` keyword args bind XPath variables safely; only arg 0 is the XPath expression.
+          if (sink.cwe === "CWE-643" && this.fn.language === "python") {
+            if (lastSeg === "xpath" && idx > 0) continue;
+            if (/^[A-Za-z_]\w*\s*=/.test(arg.trim())) continue;
+          }
+          this.xssMode = sink.cwe === "CWE-79";
+          this.currentXssContext = sink.cwe === "CWE-79" ? classifyHtmlOutputContext(arg) : null;
+          try {
+            mergeTaint(taint, this.exprTaint(arg, line));
+          } finally {
+            this.xssMode = false;
+            this.currentXssContext = null;
+          }
+        }
+      } finally {
+        this.currentSinkCwe = prevSinkCwe;
       }
       if (taint.size === 0) continue;
       const sinkStep: TraceStep = {
@@ -1614,19 +2246,216 @@ class FunctionAnalyzer {
     for (let pass = 0; pass < 2; pass++) {
       this.constEnv.clear();
       this.varMaps.clear();
+      this.varMapXssSafe.clear();
       this.varLists.clear();
-      if (pass === 0) this.htmlEncodedVars.clear();
+      this.listShellExecVars.clear();
+      this.guardedCwes.clear();
+      this.urlParseOrigin.clear();
+      this.originPinnedUrlVars.clear();
+      this.rustShellCommandVars.clear();
+      this.swiftProcessVars.clear();
+      this.swiftShellProcessVars.clear();
+      this.swiftProcessExecTaint.clear();
+      this.swiftProcessArgTaint.clear();
+      this.thrownTaint = emptyTaint();
+      this.pythonXmlExternalEntitiesEnabled = false;
+      if (pass === 0) {
+        this.htmlEncodedVars.clear();
+        this.xssEncodings.clear();
+      }
       this.returnXssTainted = false;
       const finalPass = pass === 1;
 
-      if (fn.language === "python" || fn.language === "ruby") {
+      if (fn.language === "python") {
+        type PyFrame =
+          | { kind: "if"; indent: number; outcome: boolean | "unknown"; anyTaken: boolean }
+          | { kind: "match"; indent: number; subjectVal: ConstVal | undefined; matched: boolean; active: boolean }
+          | { kind: "case"; indent: number; skip: boolean; unknown: boolean };
+        const pyFrames: PyFrame[] = [];
+        let lastPoppedIf: { indent: number; outcome: boolean | "unknown"; anyTaken: boolean } | null = null;
+
+        const recordEarlyReturnGuard = (condText: string, ifIdx: number, ifIndent: number) => {
+          // Check if the body of `if <cond>:` ends with an unconditional `return`/`raise` (dominating validation guard)
+          let hasExit = false;
+          for (let j = ifIdx + 1; j < stmts.length; j++) {
+            if (stmts[j].indent <= ifIndent) break;
+            if (/^(?:return|raise|abort)\b/.test(stmts[j].text.trim())) {
+              hasExit = true;
+              break;
+            }
+          }
+          if (!hasExit) return;
+          const addGuard = (varName: string, cwes: string[]) => {
+            const set = this.guardedCwes.get(varName) || new Set<string>();
+            for (const c of cwes) set.add(c);
+            this.guardedCwes.set(varName, set);
+            const orig = this.urlParseOrigin.get(varName);
+            if (orig) {
+              const oset = this.guardedCwes.get(orig) || new Set<string>();
+              for (const c of cwes) oset.add(c);
+              this.guardedCwes.set(orig, oset);
+            }
+          };
+          // Path traversal rejection: `if '../' in bar:` / `if '..' in bar:` / `if '/' in bar:`
+          const pathM = condText.match(/['"](?:\.\.\/?|\.\.\\|\/|\\)['"]\s+in\s+([A-Za-z_]\w*)/);
+          if (pathM) addGuard(pathM[1], ["CWE-22"]);
+          // Quote/metacharacter rejection: `if "'" in bar:` / `if '\'' in bar:`
+          const quoteM = condText.match(/['"](?:\\?['"]|[\s;|$`&<>])['"]\s+in\s+([A-Za-z_]\w*)/);
+          if (quoteM) addGuard(quoteM[1], ["CWE-643", "CWE-89", "CWE-90"]);
+          // URL netloc/hostname allowlist check after `urlparse`: `if url.netloc not in [...]`
+          const urlAllowM = condText.match(/\b([A-Za-z_]\w*)\.(?:netloc|hostname|host)\s+(?:not\s+in|!=)\s+/);
+          if (urlAllowM) addGuard(urlAllowM[1], ["CWE-601", "CWE-918"]);
+          // Strict literal/allowlist rejection: `if not bar.startswith(...)` / `if not re.match(...)` / `if not bar.isalnum()`
+          const strictM = condText.match(/\bnot\s+([A-Za-z_]\w*)\.(?:startswith|endswith|isalnum|isalpha|isdigit|isdecimal|isnumeric)\s*\(/);
+          if (strictM) addGuard(strictM[1], ["CWE-94", "CWE-78", "CWE-89", "CWE-643", "CWE-22", "CWE-601"]);
+          // Canonicalized path prefix containment check: `if not str(p).startswith(...)` / `if not p.is_relative_to(...)`
+          const pathPrefixM = condText.match(
+            /\bnot\s+(?:(?:str|os\.path\.(?:abspath|realpath|normpath))\s*\(\s*([A-Za-z_]\w*)\s*\)\.startswith|([A-Za-z_]\w*)\.is_relative_to)\s*\(/
+          );
+          if (pathPrefixM) addGuard(pathPrefixM[1] || pathPrefixM[2], ["CWE-22"]);
+          const regexM = condText.match(/\bnot\s+re\.(?:match|fullmatch)\s*\([^,]+,\s*([A-Za-z_]\w*)/);
+          if (regexM) addGuard(regexM[1], ["CWE-94", "CWE-78", "CWE-89", "CWE-643", "CWE-22", "CWE-601", "CWE-918"]);
+          const badRegexM = condText.match(/\bre\.search\s*\([^,]+,\s*([A-Za-z_]\w*)/);
+          if (badRegexM) addGuard(badRegexM[1], ["CWE-22", "CWE-78", "CWE-89", "CWE-643", "CWE-94"]);
+        };
+
+        for (let idx = 0; idx < stmts.length; idx++) {
+          const st = stmts[idx];
+          const rawTrim = st.text.trim();
+          const ind = st.indent;
+
+          // Pop closed indentation frames
+          while (pyFrames.length > 0 && pyFrames[pyFrames.length - 1].indent >= ind) {
+            const top = pyFrames[pyFrames.length - 1];
+            if (top.kind === "match" && ind === top.indent && /^case\b/.test(rawTrim)) break;
+            const popped = pyFrames.pop()!;
+            if (popped.kind === "if") lastPoppedIf = popped;
+          }
+
+          const isOuterSkipped = pyFrames.some(
+            (f) => (f.kind === "if" && f.outcome === false) || (f.kind === "case" && f.skip)
+          );
+          if (isOuterSkipped) {
+            if (finalPass && !/^(?:if|elif|else|match|case|for|while|with|try|except|finally)\b/.test(rawTrim)) {
+              this.checkSinks(rawTrim, st.line);
+            }
+            continue;
+          }
+
+          // `match <expr>:`
+          const matchM = rawTrim.match(/^match\s+(.+):\s*$/);
+          if (matchM) {
+            const sv = evalConstExpr(matchM[1], this.constEnv);
+            pyFrames.push({ kind: "match", indent: ind, subjectVal: sv, matched: false, active: false });
+            lastPoppedIf = null;
+            continue;
+          }
+
+          // `case <patterns>:` inside active `match`
+          const caseM = rawTrim.match(/^case\s+(.+):\s*$/);
+          if (caseM) {
+            const mFrame = [...pyFrames].reverse().find((f): f is Extract<PyFrame, { kind: "match" }> => f.kind === "match");
+            if (mFrame) {
+              const patStr = caseM[1].trim();
+              if (mFrame.subjectVal === undefined) {
+                pyFrames.push({ kind: "case", indent: ind, skip: false, unknown: true });
+              } else if (mFrame.matched) {
+                pyFrames.push({ kind: "case", indent: ind, skip: true, unknown: false });
+              } else if (patStr === "_") {
+                mFrame.matched = true;
+                pyFrames.push({ kind: "case", indent: ind, skip: false, unknown: false });
+              } else {
+                const alts = patStr.split("|").map((s) => evalConstExpr(s.trim(), this.constEnv));
+                const hit = alts.some((a) => a !== undefined && a === mFrame.subjectVal);
+                if (hit) mFrame.matched = true;
+                pyFrames.push({ kind: "case", indent: ind, skip: !hit, unknown: false });
+              }
+              continue;
+            }
+          }
+
+          // `if <cond>:`
+          const ifM = rawTrim.match(/^if\s+(.+):\s*$/);
+          if (ifM) {
+            if (finalPass) this.checkSinks(ifM[1], st.line, rawTrim);
+            const cv = evalConstExpr(ifM[1], this.constEnv);
+            const outcome: boolean | "unknown" = typeof cv === "boolean" ? cv : "unknown";
+            if (outcome === "unknown") {
+              recordEarlyReturnGuard(ifM[1], idx, ind);
+            }
+            pyFrames.push({ kind: "if", indent: ind, outcome, anyTaken: outcome === true });
+            lastPoppedIf = null;
+            continue;
+          }
+
+          // `elif <cond>:`
+          const elifM = rawTrim.match(/^elif\s+(.+):\s*$/);
+          if (elifM) {
+            const prev = lastPoppedIf && lastPoppedIf.indent === ind ? lastPoppedIf : null;
+            let outcome: boolean | "unknown" = "unknown";
+            let anyTaken = prev?.anyTaken ?? false;
+            if (anyTaken) {
+              outcome = false;
+            } else {
+              if (finalPass) this.checkSinks(elifM[1], st.line, rawTrim);
+              const cv = evalConstExpr(elifM[1], this.constEnv);
+              if (cv === true) {
+                outcome = prev && prev.outcome === "unknown" ? "unknown" : true;
+                if (outcome === true) anyTaken = true;
+              } else if (cv === false) {
+                outcome = false;
+              }
+            }
+            pyFrames.push({ kind: "if", indent: ind, outcome, anyTaken });
+            lastPoppedIf = null;
+            continue;
+          }
+
+          // `else:`
+          if (/^else\s*:\s*$/.test(rawTrim)) {
+            const prev = lastPoppedIf && lastPoppedIf.indent === ind ? lastPoppedIf : null;
+            const outcome: boolean | "unknown" = prev
+              ? prev.anyTaken
+                ? false
+                : prev.outcome === false
+                ? true
+                : "unknown"
+              : "unknown";
+            pyFrames.push({ kind: "if", indent: ind, outcome, anyTaken: outcome === true });
+            lastPoppedIf = null;
+            continue;
+          }
+
+          const pyExceptM = rawTrim.match(/^except\b[^:]*\bas\s+([A-Za-z_]\w*)\s*:\s*$/);
+          if (pyExceptM) {
+            if (this.thrownTaint.size > 0) {
+              this.vars.set(
+                pyExceptM[1],
+                withStep(this.thrownTaint, { file: fn.file, line: st.line, text: rawTrim.slice(0, 120), kind: "propagation" })
+              );
+            }
+            continue;
+          }
+          if (/^(?:try|except\b[^:]*|finally)\s*:\s*$/.test(rawTrim) || rawTrim === "pass") {
+            continue;
+          }
+
+          lastPoppedIf = null;
+          this.inUnknownBranch = pyFrames.some(
+            (f) => (f.kind === "if" && f.outcome === "unknown") || (f.kind === "case" && f.unknown)
+          );
+          this.processStatement(rawTrim, st.line, finalPass);
+        }
+        continue;
+      }
+
+      if (fn.language === "ruby") {
         this.inUnknownBranch = false;
         for (let idx = 0; idx < stmts.length; idx++) {
           const st = stmts[idx];
           this.processStatement(st.text, st.line, finalPass);
           // Ruby methods implicitly return their final expression
           if (
-            fn.language === "ruby" &&
             idx === stmts.length - 1 &&
             !/^(?:return|if|unless|while|until|for|end|else|elsif|def|class|module)\b/.test(st.text.trim()) &&
             !st.text.includes("=")
@@ -1640,7 +2469,8 @@ class FunctionAnalyzer {
 
       let braceDepth = 0;
       const skipDepths: number[] = [];
-      const branchFrames: Array<{ depth: number; outcome: boolean | "unknown" }> = [];
+      const branchFrames: Array<{ depth: number; outcome: boolean | "unknown"; anyTaken: boolean }> = [];
+      const validationFlagGuards = new Map<string, { varName: string; cwes: string[] }>();
       const switchFrames: Array<{
         depth: number;
         target: ConstVal | undefined;
@@ -1648,9 +2478,10 @@ class FunctionAnalyzer {
         active: boolean;
         finished: boolean;
       }> = [];
-      let pendingIfOutcome: boolean | "unknown" | null = null;
+      let pendingIf: { outcome: boolean | "unknown"; anyTaken: boolean } | null = null;
 
-      for (const st of stmts) {
+      for (let stIdx = 0; stIdx < stmts.length; stIdx++) {
+        const st = stmts[stIdx];
         const rawTrim = st.text.trim();
         const leadingCloses = rawTrim.match(/^\}+/)?.[0].length || 0;
         for (let c = 0; c < leadingCloses; c++) {
@@ -1658,7 +2489,7 @@ class FunctionAnalyzer {
           while (skipDepths.length && skipDepths[skipDepths.length - 1] > braceDepth) skipDepths.pop();
           while (branchFrames.length && branchFrames[branchFrames.length - 1].depth > braceDepth) {
             const popped = branchFrames.pop()!;
-            pendingIfOutcome = popped.outcome;
+            pendingIf = { outcome: popped.outcome, anyTaken: popped.anyTaken };
           }
           while (switchFrames.length && switchFrames[switchFrames.length - 1].depth > braceDepth) {
             switchFrames.pop();
@@ -1675,8 +2506,14 @@ class FunctionAnalyzer {
           if (caseMatch) {
             if (!activeSwitch.finished) {
               if (caseMatch[1] !== undefined) {
-                const cv = evalConstExpr(caseMatch[1].trim(), this.constEnv);
-                if (cv !== undefined && cv === activeSwitch.target) {
+                const rawCase = caseMatch[1].trim();
+                const cv = evalConstExpr(rawCase, this.constEnv);
+                const enumBareMatch =
+                  typeof activeSwitch.target === "string" &&
+                  activeSwitch.target.startsWith("__ENUM__:") &&
+                  /^[A-Z][A-Z0-9_]+$/.test(rawCase) &&
+                  activeSwitch.target.endsWith(`.${rawCase}`);
+                if ((cv !== undefined && cv === activeSwitch.target) || enumBareMatch) {
                   activeSwitch.active = true;
                   activeSwitch.matched = true;
                 }
@@ -1730,29 +2567,84 @@ class FunctionAnalyzer {
               });
             }
             braceDepth = Math.max(0, newDepth);
-            pendingIfOutcome = null;
+            pendingIf = null;
             continue;
           }
 
           let branchOutcome: boolean | "unknown" = "unknown";
+          let branchAnyTaken = false;
           if (ctrl.head === "if") {
             const cv = evalConstExpr(ctrl.cond, this.constEnv);
             branchOutcome = typeof cv === "boolean" ? cv : "unknown";
+            branchAnyTaken = branchOutcome === true;
           } else if (ctrl.head === "else if") {
-            if (pendingIfOutcome === true) {
+            branchAnyTaken = pendingIf?.anyTaken ?? false;
+            if (branchAnyTaken) {
               branchOutcome = false;
             } else {
               const cv = evalConstExpr(ctrl.cond, this.constEnv);
               branchOutcome =
-                pendingIfOutcome === false ? (typeof cv === "boolean" ? cv : "unknown") : "unknown";
+                pendingIf?.outcome === false ? (typeof cv === "boolean" ? cv : "unknown") : "unknown";
+              if (branchOutcome === true) branchAnyTaken = true;
             }
           } else if (ctrl.head === "else") {
-            branchOutcome = pendingIfOutcome === true ? false : pendingIfOutcome === false ? true : "unknown";
+            branchAnyTaken = pendingIf?.anyTaken ?? false;
+            if (branchAnyTaken) {
+              branchOutcome = false;
+            } else {
+              branchOutcome = pendingIf?.outcome === false ? true : "unknown";
+              if (branchOutcome === true) branchAnyTaken = true;
+            }
+          }
+
+          // Java/brace allowlist validation-flag guard:
+          // `if (!(x.equals("a") || x.equals("b") ...)) { flag = true; }` followed by `if (flag == true) { throw/return }`
+          // or `if (!(x.equals("a") || ...)) { x = originPinnedBase + x; }`
+          if (ctrl.head === "if" && branchOutcome === "unknown") {
+            const allowM = ctrl.cond.match(/^!\s*\(\s*\(?([\s\S]+?)\)?\s*\)$/);
+            if (allowM) {
+              const disjuncts = allowM[1].split(/\s*\|\|\s*/);
+              const eqVars = disjuncts.map((d) =>
+                d.trim().replace(/^\(+/, "").match(/^([A-Za-z_$][\w$]*)\.(?:equals(?:IgnoreCase)?|contains)\s*\(/)?.[1]
+              );
+              if (eqVars.length > 0 && eqVars[0] && eqVars.every((v) => v === eqVars[0])) {
+                const guardedVar = eqVars[0];
+                const bodyProbe = [ctrl.tail, stmts[stIdx + 1]?.text || "", stmts[stIdx + 2]?.text || ""].join(" ");
+                const flagM = bodyProbe.match(/\b([A-Za-z_$][\w$]*)\s*=\s*true\b/);
+                const originAssignM = bodyProbe.match(
+                  new RegExp(`\\b${guardedVar}\\s*=\\s*([A-Za-z_$][\\w$]*)\\s*\\+\\s*${guardedVar}\\b`)
+                );
+                if (flagM) {
+                  validationFlagGuards.set(flagM[1], {
+                    varName: guardedVar,
+                    cwes: ["CWE-22", "CWE-601", "CWE-89", "CWE-78", "CWE-643", "CWE-90", "CWE-94"],
+                  });
+                } else if (originAssignM && this.originPinnedUrlVars.has(originAssignM[1])) {
+                  const s = this.guardedCwes.get(guardedVar) || new Set<string>();
+                  s.add("CWE-601");
+                  this.guardedCwes.set(guardedVar, s);
+                } else if (/\b(?:throw|return)\b/.test(bodyProbe)) {
+                  const s = this.guardedCwes.get(guardedVar) || new Set<string>();
+                  for (const c of ["CWE-22", "CWE-601", "CWE-89", "CWE-78", "CWE-643", "CWE-90", "CWE-94"]) s.add(c);
+                  this.guardedCwes.set(guardedVar, s);
+                }
+              }
+            }
+            const flagExitM = ctrl.cond.match(/^([A-Za-z_$][\w$]*)(?:\s*==\s*true)?$/);
+            if (flagExitM && validationFlagGuards.has(flagExitM[1])) {
+              const bodyProbe = [ctrl.tail, stmts[stIdx + 1]?.text || "", stmts[stIdx + 2]?.text || ""].join(" ");
+              if (/\b(?:throw|return)\b/.test(bodyProbe)) {
+                const g = validationFlagGuards.get(flagExitM[1])!;
+                const s = this.guardedCwes.get(g.varName) || new Set<string>();
+                for (const c of g.cwes) s.add(c);
+                this.guardedCwes.set(g.varName, s);
+              }
+            }
           }
 
           const opensBrace = /\)\s*\{/.test(rawTrim) || /^else\s*\{/.test(strippedForSwitch) || ctrl.tail === "{";
           if (opensBrace) {
-            branchFrames.push({ depth: braceDepth + 1, outcome: branchOutcome });
+            branchFrames.push({ depth: braceDepth + 1, outcome: branchOutcome, anyTaken: branchAnyTaken });
             if (branchOutcome === false) {
               skipDepths.push(braceDepth + 1);
             }
@@ -1769,7 +2661,7 @@ class FunctionAnalyzer {
               this.inUnknownBranch = branchOutcome === "unknown" || branchFrames.some((b) => b.outcome === "unknown");
               this.processStatement(ctrl.tail, st.line, finalPass);
             }
-            pendingIfOutcome = branchOutcome;
+            pendingIf = { outcome: branchOutcome, anyTaken: branchAnyTaken };
             braceDepth = Math.max(0, braceDepth + countBraceDelta(strippedForSwitch));
             continue;
           }
@@ -1777,7 +2669,7 @@ class FunctionAnalyzer {
 
         const netDelta = countBraceDelta(strippedForSwitch);
         if (!isOuterSkipped && strippedForSwitch && strippedForSwitch !== "}" && strippedForSwitch !== "{") {
-          pendingIfOutcome = null;
+          pendingIf = null;
           this.inUnknownBranch =
             branchFrames.some((b) => b.outcome === "unknown") ||
             switchFrames.some((s) => s.target === undefined);
@@ -1787,7 +2679,7 @@ class FunctionAnalyzer {
         while (skipDepths.length && skipDepths[skipDepths.length - 1] > braceDepth) skipDepths.pop();
         while (branchFrames.length && branchFrames[branchFrames.length - 1].depth > braceDepth) {
           const popped = branchFrames.pop()!;
-          pendingIfOutcome = popped.outcome;
+          pendingIf = { outcome: popped.outcome, anyTaken: popped.anyTaken };
         }
         while (switchFrames.length && switchFrames[switchFrames.length - 1].depth > braceDepth) {
           switchFrames.pop();
@@ -1829,6 +2721,116 @@ class FunctionAnalyzer {
     }
     if (this.fn.language === "rust") {
       text = text.replace(/^let\s+mut\s+/, "let ");
+      // `if let Some(x) = expr {` / `if let Ok(x) = expr {`
+      const rsIfLet = text.match(/^if\s+let\s+(?:Some|Ok)\s*\(\s*(?:mut\s+)?([A-Za-z_]\w*)\s*\)\s*=\s*(.+?)\s*\{?$/);
+      if (rsIfLet) {
+        const t = this.exprTaint(rsIfLet[2], line);
+        if (t.size > 0) {
+          this.vars.set(rsIfLet[1], withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
+        }
+        return;
+      }
+      // `std::io::stdin().read_line(&mut buf)`
+      const rsStdin = text.match(/\bstdin\s*\(\s*\)\s*\.read_line\s*\(\s*&(?:mut\s+)?([A-Za-z_]\w*)\s*\)/);
+      if (rsStdin) {
+        const stT = this.sourceTaint("std::io::stdin()", line, text);
+        if (stT.size > 0) this.vars.set(rsStdin[1], stT);
+        return;
+      }
+      const rsArgM = text.match(/^([A-Za-z_]\w*)\.(arg|args)\s*\((.+)\)$/);
+      if (rsArgM && this.rustShellCommandVars.has(rsArgM[1])) {
+        const t = this.exprTaint(rsArgM[3], line);
+        if (t.size > 0 && finalPass) {
+          this.hits.push({
+            cwe: "CWE-78",
+            sinkName: "OS command execution",
+            file: this.fn.file,
+            line,
+            functionId: this.fn.id,
+            labels: withStep(t, { file: this.fn.file, line, text: text.slice(0, 140), kind: "sink" }),
+            crossed: [],
+          });
+        }
+        return;
+      }
+    }
+    if (this.fn.language === "swift") {
+      text = text.replace(/^(?:try[?!]?\s+|await\s+)+/, "");
+      // `guard let x = expr else { ... }` / `if let x = expr {`
+      const swBindM = text.match(/^(?:guard|if)\s+(?:let|var)\s+([A-Za-z_]\w*)\s*=\s*(.+?)(?:\s+else\s*\{[\s\S]*\}|\s*\{)?$/);
+      if (swBindM) {
+        const t = this.exprTaint(swBindM[2], line);
+        if (t.size > 0) {
+          this.vars.set(swBindM[1], withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
+        }
+        return;
+      }
+      // Static `Process.launchedProcess(launchPath: "/bin/sh", arguments: ["-c", cmd])` or `Process.run(URL(fileURLWithPath: "/bin/sh"), arguments: ...)`
+      const swLaunchedM = text.match(/\b(?:Foundation\.)?(?:Process|NSTask)\.(?:launchedProcess|run)\s*\((.+)\)/);
+      if (swLaunchedM && finalPass) {
+        const argsText = swLaunchedM[1];
+        const isShell = /["'](?:\/bin\/|\/usr\/bin\/)?(?:sh|bash|zsh|dash)["']/i.test(argsText);
+        const t = this.exprTaint(argsText, line);
+        if (t.size > 0 && (isShell || !/launchPath\s*:\s*["'][^"']+["']/.test(argsText))) {
+          this.hits.push({
+            cwe: "CWE-78",
+            sinkName: "OS command execution",
+            file: this.fn.file,
+            line,
+            functionId: this.fn.id,
+            labels: withStep(t, { file: this.fn.file, line, text: text.slice(0, 140), kind: "sink" }),
+            crossed: [],
+          });
+        }
+        return;
+      }
+      const swProcInit = text.match(/^(?:(?:let|var)\s+)?([A-Za-z_]\w*)\s*(?::\s*[\w.?]+)?\s*=\s*(?:Foundation\.)?(?:Process|NSTask)\s*\(\s*\)$/);
+      if (swProcInit) {
+        this.swiftProcessVars.add(swProcInit[1]);
+        return;
+      }
+      const swPropM = text.match(/^([A-Za-z_]\w*)\.(launchPath|executableURL|arguments)\s*=\s*(.+)$/);
+      if (swPropM) {
+        const [, procVar, prop, rhs] = swPropM;
+        this.swiftProcessVars.add(procVar);
+        const t = this.exprTaint(rhs, line);
+        if (prop === "launchPath" || prop === "executableURL") {
+          if (/["'](?:\/bin\/|\/usr\/bin\/)?(?:sh|bash|zsh|dash|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)["']/i.test(rhs)) {
+            this.swiftShellProcessVars.add(procVar);
+          }
+          if (t.size > 0) {
+            this.swiftProcessExecTaint.set(
+              procVar,
+              withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" })
+            );
+          }
+        } else if (prop === "arguments" && t.size > 0) {
+          this.swiftProcessArgTaint.set(
+            procVar,
+            withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" })
+          );
+        }
+        return;
+      }
+      const swRunM = text.match(/^(?:(?:let|var)\s+_\s*=\s*)?(?:(?:try[?!]?\s+|await\s+)*)([A-Za-z_]\w*)\.(?:run|launch)\s*\(\s*\)$/);
+      if (swRunM && this.swiftProcessVars.has(swRunM[1])) {
+        const procVar = swRunM[1];
+        const execT = this.swiftProcessExecTaint.get(procVar);
+        const argT = this.swiftShellProcessVars.has(procVar) ? this.swiftProcessArgTaint.get(procVar) : undefined;
+        const hitT = execT && execT.size > 0 ? execT : argT && argT.size > 0 ? argT : null;
+        if (hitT && finalPass) {
+          this.hits.push({
+            cwe: "CWE-78",
+            sinkName: "OS command execution",
+            file: this.fn.file,
+            line,
+            functionId: this.fn.id,
+            labels: withStep(hitT, { file: this.fn.file, line, text: text.slice(0, 140), kind: "sink" }),
+            crossed: [],
+          });
+        }
+        return;
+      }
     }
     if (this.fn.language === "csharp") {
       // `using var x = ...` / `await expr` / `var x = await expr` are statement prefixes, not part of the value
@@ -1848,15 +2850,139 @@ class FunctionAnalyzer {
       }
     }
 
-    // Python: `for x in expr:` / `with expr as x:`  -> bind loop var to expr taint
-    let m = text.match(/^for\s+([A-Za-z_]\w*)\s+in\s+(.+?):?$/);
-    if (m && this.fn.language === "python") {
-      const t = this.exprTaint(m[2], line);
-      if (t.size) this.vars.set(m[1], withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
-      return;
+    // Python-specific statements: XXE parser feature flag, dict/session subscript writes, multi-var `for`, `with`, ConfigParser/list mutations
+    if (this.fn.language === "python") {
+      if (
+        /\.setFeature\s*\([^)]*feature_external_(?:ges|pes)\s*,\s*True\s*\)/.test(text) ||
+        /XMLParser\s*\([^)]*resolve_entities\s*=\s*True/.test(text)
+      ) {
+        this.pythonXmlExternalEntitiesEnabled = true;
+      }
+      // `flask.session[key] = val` or `session[key] = val` -> Trust Boundary Violation (CWE-501)
+      const sessSub = text.match(/^(?:flask\.)?session\s*\[(.+?)\]\s*=\s*(.+)$/);
+      if (sessSub) {
+        if (finalPass) {
+          const prevCwe = this.currentSinkCwe;
+          this.currentSinkCwe = "CWE-501";
+          try {
+            const kt = this.exprTaint(sessSub[1], line);
+            const vt = this.exprTaint(sessSub[2], line);
+            const combined = emptyTaint();
+            mergeTaint(combined, kt);
+            mergeTaint(combined, vt);
+            if (combined.size > 0) {
+              this.hits.push({
+                cwe: "CWE-501",
+                sinkName: "Session trust boundary",
+                file: this.fn.file,
+                line,
+                functionId: this.fn.id,
+                labels: withStep(combined, { file: this.fn.file, line, text: text.slice(0, 140), kind: "sink" }),
+                crossed: [],
+              });
+            }
+          } finally {
+            this.currentSinkCwe = prevCwe;
+          }
+        }
+        return;
+      }
+      // Dict subscript write: `mapName[keyExpr] = valExpr`
+      const dictWrite = text.match(/^([A-Za-z_]\w*)\s*\[([^\]]+)\]\s*=(?!=)\s*(.+)$/);
+      if (dictWrite) {
+        const [, cname, rawKey, rawVal] = dictWrite;
+        if (finalPass) this.checkSinks(rawVal, line);
+        const vt = this.exprTaint(rawVal, line);
+        const kv = evalConstExpr(rawKey, this.constEnv);
+        const key = kv !== undefined ? String(kv) : rawKey.trim().replace(/^["']|["']$/g, "");
+        const mapStore = this.varMaps.get(cname) || new Map<string, Taint>();
+        this.varMaps.set(cname, mapStore);
+        mapStore.set(key, vt);
+        // Track whether the value placed into `cname[key]` is HTML-encoded (XSS-safe)
+        if (vt.size > 0) {
+          const prevMode = this.xssMode;
+          const prevEmit = this.emitSummaryHits;
+          this.xssMode = true;
+          this.emitSummaryHits = false;
+          try {
+            const xssT = this.exprTaint(rawVal, line);
+            const safeSet = this.varMapXssSafe.get(cname) || new Set<string>();
+            if (xssT.size === 0) safeSet.add(key);
+            else safeSet.delete(key);
+            this.varMapXssSafe.set(cname, safeSet);
+          } finally {
+            this.xssMode = prevMode;
+            this.emitSummaryHits = prevEmit;
+          }
+        } else {
+          this.varMapXssSafe.get(cname)?.delete(key);
+        }
+        return;
+      }
+      // `ConfigParser.set(section, key, val)`
+      const cfgSet = text.match(/^([A-Za-z_]\w*)\.set\s*\((.+)\)$/);
+      if (cfgSet) {
+        const args = splitTopLevel(cfgSet[2]);
+        if (args.length >= 3) {
+          const sv = evalConstExpr(args[0], this.constEnv);
+          const kv = evalConstExpr(args[1], this.constEnv);
+          const sec = sv !== undefined ? String(sv) : args[0].trim().replace(/^["']|["']$/g, "");
+          const key = kv !== undefined ? String(kv) : args[1].trim().replace(/^["']|["']$/g, "");
+          const vt = this.exprTaint(args[2], line);
+          const mapStore = this.varMaps.get(cfgSet[1]) || new Map<string, Taint>();
+          this.varMaps.set(cfgSet[1], mapStore);
+          mapStore.set(`${sec}::${key}`, vt);
+          return;
+        }
+      }
+      // `lst.append(val)` / `lst.insert(idx, val)` / `lst.pop(idx?)`
+      const pyAppend = text.match(/^([A-Za-z_]\w*)\.append\s*\((.+)\)$/);
+      if (pyAppend) {
+        const cname = pyAppend[1];
+        const rawVal = pyAppend[2].trim();
+        const listStore = this.varLists.get(cname) || [];
+        this.varLists.set(cname, listStore);
+        if (/^['"](?:sh|bash|cmd\.exe|\/bin\/sh|-c|\/c)['"]$/i.test(rawVal)) {
+          this.listShellExecVars.add(cname);
+        }
+        listStore.push(this.exprTaint(rawVal, line));
+        return;
+      }
+      const pyPop = text.match(/^([A-Za-z_]\w*)\.pop\s*\(([^)]*)\)$/);
+      if (pyPop) {
+        const listStore = this.varLists.get(pyPop[1]);
+        if (listStore && listStore.length > 0) {
+          const argStr = pyPop[2].trim();
+          if (!argStr) {
+            listStore.pop();
+          } else {
+            const idxVal = evalConstExpr(argStr, this.constEnv);
+            if (typeof idxVal === "number") {
+              const norm = idxVal < 0 ? listStore.length + Math.trunc(idxVal) : Math.trunc(idxVal);
+              if (norm >= 0 && norm < listStore.length) listStore.splice(norm, 1);
+            }
+          }
+        }
+        return;
+      }
+      // `for k, v in expr:` or `for x in expr:`
+      const pyFor = text.match(/^for\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s+in\s+(.+?):?$/);
+      if (pyFor) {
+        const t = this.exprTaint(pyFor[2], line);
+        if (t.size) {
+          for (const rawVar of pyFor[1].split(",")) {
+            const vn = rawVar.trim();
+            if (vn && vn !== "_") {
+              this.vars.set(vn, withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
+            }
+          }
+        }
+        return;
+      }
     }
+
     // Java / C# enhanced for-each: `for (String x : values)` or `foreach (var x in values)`
-    m = text.match(/^(?:for|foreach)\s*\(\s*(?:final\s+)?[\w<>\[\],.?\s]+\s+([A-Za-z_]\w*)\s*(?::|in)\s*([^)]+)\)/);
+    let m = text.match(/^(?:for|foreach)\s*\(\s*(?:final\s+)?[\w<>\[\],.?\s]+\s+([A-Za-z_]\w*)\s*(?::|in)\s*([^)]+)\)/);
     if (m && (this.fn.language === "java" || this.fn.language === "csharp")) {
       const t = this.exprTaint(m[2], line);
       if (t.size) this.vars.set(m[1], withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
@@ -1867,6 +2993,31 @@ class FunctionAnalyzer {
       const t = this.exprTaint(m[1], line);
       if (finalPass) this.checkSinks(m[1], line);
       if (t.size) this.vars.set(m[2], withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
+      return;
+    }
+
+    // throw / raise propagates taint into catch / except handler exception variable
+    m = text.match(/^(?:throw|raise)\s+(.+)$/);
+    if (m) {
+      const t = this.exprTaint(m[1], line);
+      if (t.size > 0) {
+        mergeTaint(
+          this.thrownTaint,
+          withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" })
+        );
+      }
+      return;
+    }
+
+    // catch (Exception e) binds thrown taint into `e`
+    const catchM = text.match(/^catch\s*\(\s*(?:(?:final\s+)?[\w$.<>|]+\s+)?(\$?[A-Za-z_$][\w$]*)\s*\)/);
+    if (catchM) {
+      if (this.thrownTaint.size > 0) {
+        this.vars.set(
+          catchM[1],
+          withStep(this.thrownTaint, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" })
+        );
+      }
       return;
     }
 
@@ -1883,13 +3034,36 @@ class FunctionAnalyzer {
       if (t.size > 0) {
         const prevMode = this.xssMode;
         const prevEmit = this.emitSummaryHits;
+        const prevCwe = this.currentSinkCwe;
         this.xssMode = true;
         this.emitSummaryHits = false;
+        this.currentSinkCwe = "CWE-79";
         try {
-          if (this.exprTaint(m[1] || "", line).size > 0) this.returnXssTainted = true;
+          const xssT = this.exprTaint(m[1] || "", line);
+          if (xssT.size > 0) {
+            this.returnXssTainted = true;
+            // Python HTTP route handlers returning an unescaped tainted HTML/string body directly emit CWE-79
+            if (
+              finalPass &&
+              this.fn.language === "python" &&
+              this.fn.isHttpHandler &&
+              !/\b(?:redirect|jsonify|send_file|send_from_directory)\s*\(/.test(m[1] || "")
+            ) {
+              this.hits.push({
+                cwe: "CWE-79",
+                sinkName: "HTTP route HTML response return",
+                file: this.fn.file,
+                line,
+                functionId: this.fn.id,
+                labels: withStep(xssT, { file: this.fn.file, line, text: text.slice(0, 140), kind: "sink" }),
+                crossed: [],
+              });
+            }
+          }
         } finally {
           this.xssMode = prevMode;
           this.emitSummaryHits = prevEmit;
+          this.currentSinkCwe = prevCwe;
         }
       }
       mergeTaint(this.returnLabels, withStep(t, { file: this.fn.file, line, text: text.slice(0, 120), kind: "propagation" }));
@@ -1919,23 +3093,116 @@ class FunctionAnalyzer {
 
     // assignment (not ==, !=, <=, >=, =>)
     m = text.match(
-      /^(?:(?:const|let|var|final|val)\s+)?(?:[\w<>\[\],.?\s]+\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\]<>.|, ]+)?\s*(?::=|[+\-*/%|&]?=)(?!=)\s*(.+)$/
+      /^(?:(?:const|let|var|final|val)\s+)?(?:[\w<>\[\],.?\s]+\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\]<>.|, &?!:]+)?\s*(?::=|[+\-*/%|&]?=)(?!=)\s*(.+)$/
     );
     if (m && !KEYWORDS.has(m[1])) {
       const [, lhs, rhs] = m;
       const isCompound = /^(?:[\w<>\[\],.?]+\s+)?[A-Za-z_$][\w$]*\s*[+\-*/%|&]=/.test(text);
-      if (!isCompound && !this.inUnknownBranch) {
-        if (/\bnew\s+(?:java\.util\.)?(?:HashMap|LinkedHashMap|ConcurrentHashMap|Map)\b/.test(rhs)) {
+      if (!isCompound) {
+        if (
+          /\bnew\s+(?:java\.util\.)?(?:HashMap|LinkedHashMap|ConcurrentHashMap|Map)\b/.test(rhs) ||
+          (this.fn.language === "python" && (/^\{\s*\}$/.test(rhs.trim()) || /\bConfigParser\s*\(/.test(rhs)))
+        ) {
           this.varMaps.set(lhs, new Map());
-        } else if (/\bnew\s+(?:java\.util\.)?(?:ArrayList|LinkedList|List|Vector)\b/.test(rhs)) {
-          this.varLists.set(lhs, []);
+          this.vars.delete(lhs);
+        } else if (
+          /\bnew\s+(?:java\.util\.)?(?:ArrayList|LinkedList|List|Vector)\b/.test(rhs) ||
+          (this.fn.language === "python" && /^\[.*\]$/.test(rhs.trim()))
+        ) {
+          const inner = rhs.trim().startsWith("[") ? rhs.trim().slice(1, -1).trim() : "";
+          const items = inner ? splitTopLevel(inner).map((el) => this.exprTaint(el, line)) : [];
+          this.varLists.set(lhs, items);
+          this.vars.delete(lhs);
+          if (inner && /['"](?:sh|bash|cmd\.exe|\/bin\/sh|-c|\/c)['"]/i.test(inner)) {
+            this.listShellExecVars.add(lhs);
+          } else {
+            this.listShellExecVars.delete(lhs);
+          }
+          if (!this.inUnknownBranch) {
+            this.constEnv.delete(lhs);
+            this.guardedCwes.delete(lhs);
+          }
+          return;
         }
       }
       const constVal = evalConstExpr(rhs, this.constEnv);
       if (!isCompound && !this.inUnknownBranch && constVal !== undefined) {
         this.constEnv.set(lhs, constVal);
+      } else if (isCompound && /^\s*[A-Za-z_$][\w$]*\s*\+=/.test(text) && !this.inUnknownBranch) {
+        const prevC = this.constEnv.get(lhs);
+        if (typeof prevC === "string" && constVal !== undefined) {
+          this.constEnv.set(lhs, prevC + String(constVal));
+        } else {
+          this.constEnv.delete(lhs);
+        }
       } else {
         this.constEnv.delete(lhs);
+      }
+      if (!isCompound && !this.inUnknownBranch) {
+        this.guardedCwes.delete(lhs);
+      }
+      // Track Rust shell Command builders (`let mut cmd = Command::new("sh")`)
+      if (
+        this.fn.language === "rust" &&
+        /(?:(?:std::)?process::)?Command::new\s*\(\s*["'](?:\/bin\/|\/usr\/bin\/)?(?:sh|bash|zsh|dash|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)["']\s*\)/i.test(
+          rhs
+        )
+      ) {
+        this.rustShellCommandVars.add(lhs);
+      }
+      // Track `u = urlparse(srcVar)` origin so dominating allowlist checks on `u.netloc` guard `srcVar`
+      if (this.fn.language === "python") {
+        const upM = rhs.match(/\b(?:urllib\.parse\.)?urlparse\s*\(\s*([A-Za-z_]\w*)\s*\)/);
+        if (upM) this.urlParseOrigin.set(lhs, upM[1]);
+      }
+      // Track origin-pinned base URLs (scheme + fixed server host + path) for CWE-601 open redirect analysis
+      if (
+        /(?:HTTP_PREFIX|HTTPS_PREFIX|["']https?:\/\/)/i.test(rhs) &&
+        /(?:getServerName\s*\(|getContextPath\s*\(|https?:\/\/[A-Za-z0-9.-]+\/)/i.test(rhs)
+      ) {
+        this.originPinnedUrlVars.add(lhs);
+      }
+      const originConcatM = rhs.match(/^\s*([A-Za-z_$][\w$]*)\s*\+/);
+      if (originConcatM && this.originPinnedUrlVars.has(originConcatM[1]) && !this.inUnknownBranch) {
+        const s = this.guardedCwes.get(lhs) || new Set<string>();
+        s.add("CWE-601");
+        this.guardedCwes.set(lhs, s);
+      }
+      // Track context-sensitive partial HTML output encodings (`htmlEncodeDoubleQuotes`, `htmlEncodeAngleBrackets`, etc.)
+      const partialEncM = rhs.match(/\bhtmlEncode([A-Za-z]*)\s*\(\s*([A-Za-z_$][\w$]*)\s*\)/);
+      if (partialEncM && !isCompound) {
+        const suffix = partialEncM[1];
+        const srcVar = partialEncM[2];
+        const curSet = new Set<"ltgt" | "dquote" | "squote">(this.xssEncodings.get(srcVar) || []);
+        if (suffix === "") {
+          curSet.add("ltgt");
+          curSet.add("dquote");
+          curSet.add("squote");
+        } else {
+          if (/AngleBrackets/i.test(suffix)) curSet.add("ltgt");
+          if (/DoubleQuotes/i.test(suffix)) curSet.add("dquote");
+          if (/SingleQuotes/i.test(suffix)) curSet.add("squote");
+          if (/AndQuotes$|^Quotes$/i.test(suffix)) {
+            curSet.add("dquote");
+            curSet.add("squote");
+          }
+        }
+        if (curSet.size > 0) this.xssEncodings.set(lhs, curSet);
+      } else if (!isCompound && !this.inUnknownBranch && !new RegExp(`\\b${lhs}\\b`).test(rhs)) {
+        this.xssEncodings.delete(lhs);
+      }
+      // Propagate per-CWE validation guards from RHS tainted vars to LHS (`fileName = f".../{bar}"` inherits `bar`'s CWE-22 guard)
+      if (this.guardedCwes.size > 0) {
+        const rhsIds = identifiersIn(reduceStrings(rhs)).filter((id) => this.vars.has(id));
+        if (rhsIds.length > 0 && rhsIds.every((id) => (this.guardedCwes.get(id)?.size || 0) > 0)) {
+          const firstSet = this.guardedCwes.get(rhsIds[0])!;
+          const shared = [...firstSet].filter((c) => rhsIds.every((id) => this.guardedCwes.get(id)?.has(c)));
+          if (shared.length > 0) {
+            const targetSet = this.guardedCwes.get(lhs) || new Set<string>();
+            for (const c of shared) targetSet.add(c);
+            this.guardedCwes.set(lhs, targetSet);
+          }
+        }
       }
       if (finalPass) this.checkSinks(rhs, line);
       const t = this.exprTaint(rhs, line);
@@ -1949,6 +3216,25 @@ class FunctionAnalyzer {
           rhsXssTainted = this.exprTaint(rhs, line).size > 0;
         } finally {
           this.xssMode = prevMode;
+          this.emitSummaryHits = prevEmit;
+        }
+      }
+      if (t.size > 0 && /\.replace\s*\(/.test(rhs)) {
+        const prevCwe = this.currentSinkCwe;
+        const prevEmit = this.emitSummaryHits;
+        this.currentSinkCwe = "CWE-643";
+        this.emitSummaryHits = false;
+        try {
+          const xpathT = this.exprTaint(rhs, line);
+          if (xpathT.size === 0 && !isCompound && !this.inUnknownBranch) {
+            const targetSet = this.guardedCwes.get(lhs) || new Set<string>();
+            targetSet.add("CWE-643");
+            this.guardedCwes.set(lhs, targetSet);
+          } else if (xpathT.size > 0) {
+            this.guardedCwes.get(lhs)?.delete("CWE-643");
+          }
+        } finally {
+          this.currentSinkCwe = prevCwe;
           this.emitSummaryHits = prevEmit;
         }
       }
@@ -2022,7 +3308,7 @@ class FunctionAnalyzer {
     this.exprTaint(text, line);
     // method calls on a variable that mutate it, e.g. buf.append(tainted)
     const mm = text.match(/^([A-Za-z_$][\w$]*)\.(?:append|add|push|extend|put|write|concat)\s*\((.*)\)$/);
-    if (mm) {
+    if (mm && !this.varLists.has(mm[1]) && !this.varMaps.has(mm[1])) {
       const t = this.exprTaint(mm[2], line);
       if (t.size) {
         const existing = this.vars.get(mm[1]);
@@ -2049,6 +3335,56 @@ function countBraceDelta(stmt: string): number {
     else if (ch === "}") d--;
   }
   return d;
+}
+
+/**
+ * Classifies the HTML output context of an expression passed to an HTML response sink (`out.println(...)`)
+ * so context-sensitive partial encoders (e.g. double-quote encoding inside `value="..."`) are distinguished
+ * from unsafe contexts (`<script>`, `<style>`, event handlers `onClick=`, URL attributes `src=`/`href=`/`action=`).
+ */
+function classifyHtmlOutputContext(argExpr: string): "html_text" | "attr_dquote" | "attr_squote" | "unsafe" {
+  // Find the first string-literal prefix preceding a dynamic concatenation/interpolation
+  const firstConcat = argExpr.search(/(?:"\s*\+|'\s*\+|\$\{|\{)/);
+  if (firstConcat === -1) return "unsafe";
+  const prefixRaw = argExpr.slice(0, firstConcat + 1);
+  // Collect and unescape all string literals in the prefix
+  const literals: string[] = [];
+  const litRe = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g;
+  let lm: RegExpExecArray | null;
+  while ((lm = litRe.exec(prefixRaw))) {
+    const raw = lm[1] ?? lm[2] ?? "";
+    literals.push(raw.replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\n/g, "\n"));
+  }
+  const html = literals.join("");
+  if (!html) return "unsafe";
+  // Any script, style, JS/VBS protocol, or event handler context cannot be neutralized by partial HTML entity encoding alone
+  if (/<(?:script|style)\b/i.test(html) || /\b(?:javascript|vbscript)\s*:/i.test(html)) {
+    return "unsafe";
+  }
+  const lastLt = html.lastIndexOf("<");
+  const lastGt = html.lastIndexOf(">");
+  if (lastLt > lastGt) {
+    // Inside an open HTML tag `<tag ...`
+    const tagFrag = html.slice(lastLt);
+    const dqAttr = tagFrag.match(/\b([A-Za-z][A-Za-z0-9_-]*)\s*=\s*"[^"]*$/);
+    if (dqAttr) {
+      const attr = dqAttr[1].toLowerCase();
+      if (/^(?:value|title|alt|placeholder|name|id|class|label|aria-[a-z0-9-]+|data-[a-z0-9-]+)$/.test(attr)) {
+        return "attr_dquote";
+      }
+      return "unsafe";
+    }
+    const sqAttr = tagFrag.match(/\b([A-Za-z][A-Za-z0-9_-]*)\s*=\s*'[^']*$/);
+    if (sqAttr) {
+      const attr = sqAttr[1].toLowerCase();
+      if (/^(?:value|title|alt|placeholder|name|id|class|label|aria-[a-z0-9-]+|data-[a-z0-9-]+)$/.test(attr)) {
+        return "attr_squote";
+      }
+      return "unsafe";
+    }
+    return "unsafe";
+  }
+  return "html_text";
 }
 
 /* ------------------------------------------------------------------ */
@@ -2262,6 +3598,10 @@ export function analyzeInterprocedural(
   const functions: FunctionInfo[] = [];
   const unsupportedFiles: string[] = [];
   let filesParsed = 0;
+  const fileMap = new Map<string, string>();
+  for (const f of files) {
+    fileMap.set(normalizePosixPath(f.path), f.content);
+  }
   for (const f of files) {
     const lang = engineLanguageForPath(f.path);
     if (!lang) {
@@ -2269,7 +3609,7 @@ export function analyzeInterprocedural(
       continue;
     }
     filesParsed++;
-    functions.push(...extractFunctions(f.path, f.content, lang));
+    functions.push(...extractFunctions(f.path, f.content, lang, fileMap));
   }
 
   const index = new Map<string, FunctionInfo[]>();
@@ -2381,14 +3721,21 @@ export function analyzeInterprocedural(
         for (const id of identifiersIn(st.text)) if (st.kind === "source" || st.kind === "propagation") names.add(id);
       }
       const chain = [fn.name, ...h.crossed].filter((n, i, a) => a.indexOf(n) === i);
+      const mapLine = (targetFn: FunctionInfo, rawLn: number) =>
+        targetFn.lineMap && rawLn >= 1 && rawLn <= targetFn.lineMap.length ? targetFn.lineMap[rawLn - 1] : rawLn;
+      const mappedSinkLine = mapLine(sinkFn, h.line);
+      const mappedSourceLine = source.file === fn.file ? mapLine(fn, source.line) : source.line;
+      const mappedSteps = trace.map((step) =>
+        step.file === sinkFn.file && sinkFn.lineMap ? { ...step, line: mapLine(sinkFn, step.line) } : step
+      );
       flows.push({
         cwe: h.cwe,
         sinkName: h.sinkName,
         sourceFile: source.file,
-        sourceLine: source.line,
+        sourceLine: mappedSourceLine,
         sinkFile: h.file,
-        sinkLine: h.line,
-        steps: trace,
+        sinkLine: mappedSinkLine,
+        steps: mappedSteps,
         functionChain: chain,
         crossesFunctions: h.crossed.length > 0 || trace.some((t) => t.kind === "call") || source.file !== h.file,
         sinkFunction: sinkFn.name,

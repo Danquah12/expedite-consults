@@ -9,7 +9,11 @@
     "lint": "next lint",
     "test": "tsx --tsconfig tsconfig.json scripts/test-interprocedural.ts && tsx --tsconfig tsconfig.json scripts/test-context-checks.ts && tsx --tsconfig tsconfig.json scripts/test-authorized-dast.ts && tsx --tsconfig tsconfig.json scripts/test-scanner-integrity.ts",
     "test:integrity": "tsx --tsconfig tsconfig.json scripts/test-scanner-integrity.ts",
-    "benchmark": "tsx --tsconfig tsconfig.json scripts/run-benchmark.ts"
+    "benchmark": "tsx --tsconfig tsconfig.json scripts/run-benchmark.ts",
+    "autopilot:eval": "tsx --tsconfig tsconfig.json scripts/xtrike-autopilot-eval.ts",
+    "autopilot:live": "tsx --tsconfig tsconfig.json scripts/xtrike-autopilot-ci.ts --live-only",
+    "autopilot:full": "tsx --tsconfig tsconfig.json scripts/xtrike-autopilot-ci.ts",
+    "autopilot:release": "tsx --tsconfig tsconfig.json scripts/xtrike-autopilot-ci.ts --deploy"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

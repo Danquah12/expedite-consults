@@ -21,7 +21,7 @@ export type SyntaxFamily = "java" | "csharp" | "python" | "javascript" | "go" | 
 export function familyFromPath(path: string): SyntaxFamily {
   const p = path.toLowerCase();
   if (p.endsWith(".cs")) return "csharp";
-  if (/\.(java|kt|kts)$/.test(p)) return "java";
+  if (/\.(java|kt|kts|jsp|jspx|jspf)$/.test(p)) return "java";
   if (p.endsWith(".py")) return "python";
   if (/\.(js|jsx|ts|tsx|mjs|cjs)$/.test(p)) return "javascript";
   if (p.endsWith(".go")) return "go";
