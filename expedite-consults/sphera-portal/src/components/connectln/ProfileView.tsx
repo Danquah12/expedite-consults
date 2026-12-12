@@ -54,6 +54,14 @@ import {
 import { useLanguage } from "@/context/LanguageContext"
 import { ResumeUploadModal } from "./ResumeUploadModal"
 import { ExperienceFormModal } from "./ExperienceFormModal"
+import { ContactInfoModal } from "./ContactInfoModal"
+import {
+  buildDefaultContactInfo,
+  buildDisplayProfileUrl,
+  buildFullProfileUrl,
+  ConnectLnContactInfoRecord,
+  getContactInfoLocalStorageKey,
+} from "@/lib/connectln-contact-info"
 import { ParsedExperience, DEMO_RESUME_PRESETS } from "@/lib/resume-parser"
 import { UserProfile } from "@/lib/connectln-data"
 import {
@@ -565,6 +573,83 @@ export function ProfileView({
   const [editAvatar, setEditAvatar] = useState(user.avatar)
   const [editCover, setEditCover] = useState(user.coverImage || "")
   const [editSavedSuccess, setEditSavedSuccess] = useState(false)
+
+  // ConnectLn Contact Info & Shareable Public Profile URL (`conectln.com/in/<slug>`)
+  const [isContactInfoOpen, setIsContactInfoOpen] = useState(false)
+  const [copiedPublicProfileUrl, setCopiedPublicProfileUrl] = useState(false)
+  const [contactInfoRecord, setContactInfoRecord] = useState<ConnectLnContactInfoRecord>(() =>
+    buildDefaultContactInfo({
+      id: user.id,
+      userId: user.userId || user.id,
+      name: user.name,
+      email: (user as any).email,
+      phone: (user as any).phone,
+      headline: user.headline,
+      avatar: user.avatar,
+      coverImage: user.coverImage,
+      location: user.location,
+      profession: user.profession,
+      professionEnclave: user.professionEnclave,
+      about: user.about,
+      skills: user.skills,
+      connectionsCount: user.connectionsCount,
+    })
+  )
+
+  useEffect(() => {
+    const baseRec = buildDefaultContactInfo({
+      id: user.id,
+      userId: user.userId || user.id,
+      name: user.name,
+      email: (user as any).email,
+      phone: (user as any).phone,
+      headline: user.headline,
+      avatar: user.avatar,
+      coverImage: user.coverImage,
+      location: user.location,
+      profession: user.profession,
+      professionEnclave: user.professionEnclave,
+      about: user.about,
+      skills: user.skills,
+      connectionsCount: user.connectionsCount,
+    })
+    setContactInfoRecord(baseRec)
+
+    if (typeof window !== "undefined") {
+      try {
+        const localRaw = localStorage.getItem(getContactInfoLocalStorageKey(baseRec.userKey))
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw)
+          if (parsed?.slug) {
+            setContactInfoRecord((prev) => ({ ...prev, ...parsed, name: user.name || parsed.name, headline: user.headline || parsed.headline, avatar: user.avatar || parsed.avatar }))
+          }
+        }
+      } catch {}
+    }
+
+    const qs = new URLSearchParams()
+    if ((user as any).email) qs.set("email", String((user as any).email))
+    if (user.userId || user.id) qs.set("userId", String(user.userId || user.id))
+    if (user.name) qs.set("name", String(user.name))
+    fetch(`/api/connectin/profile/contact-info?${qs.toString()}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.contactInfo?.slug && !data?.isDefault) {
+          const merged: ConnectLnContactInfoRecord = {
+            ...baseRec,
+            ...data.contactInfo,
+            name: user.name || data.contactInfo.name,
+            headline: user.headline || data.contactInfo.headline,
+            avatar: user.avatar || data.contactInfo.avatar,
+          }
+          setContactInfoRecord(merged)
+          try {
+            localStorage.setItem(getContactInfoLocalStorageKey(merged.userKey), JSON.stringify(merged))
+          } catch {}
+        }
+      })
+      .catch(() => {})
+  }, [user.id, user.userId, user.name, (user as any).email, (user as any).phone, user.headline, user.location, user.avatar])
 
   // "Looking for a Job" Badge & Card State (ConnectLn replacement for LinkedIn #OPENTOWORK)
   const [jobBadgeStatus, setJobBadgeStatus] = useState<'Looking for a Job' | 'Looking for Projects' | 'Available for Hire' | 'Booked'>('Looking for a Job')
@@ -2362,9 +2447,75 @@ export function ProfileView({
                     <MapPin className="h-4 w-4 text-rose-600 shrink-0" />
                     <span>{user.location}</span>
                   </span>
+                  <button
+                    type="button"
+                    data-testid="profile-contact-info-btn"
+                    onClick={() => setIsContactInfoOpen(true)}
+                    className="rounded-full bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 px-3.5 py-1.5 text-sm font-extrabold text-[#0A66C2] dark:text-sky-300 border border-blue-300 dark:border-blue-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    title="View or edit Contact info & custom ConnectLn /in/ URL"
+                  >
+                    <span>Contact info</span>
+                  </button>
                   <span className="rounded-full bg-sky-50 dark:bg-sky-950/50 px-3.5 py-1.5 text-sm font-extrabold text-[#004182] dark:text-sky-300 border border-sky-300 dark:border-sky-800">
                     {(user.connectionsCount ?? 0).toLocaleString()} Connections
                   </span>
+                </div>
+
+                {/* Public Profile URL Bar (conectln.com/in/<slug>) */}
+                <div className="flex items-center justify-between gap-2 flex-wrap rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-800/40 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <div className="h-5 w-5 rounded bg-[#1C1917] flex items-center justify-center shrink-0 overflow-hidden">
+                      <img
+                        src="/brand/connectln-icon-256.png"
+                        alt="ConnectLn"
+                        className="h-3.5 w-3.5 object-contain"
+                      />
+                    </div>
+                    <span className="font-bold text-zinc-600 dark:text-zinc-400 shrink-0">
+                      Public URL:
+                    </span>
+                    <a
+                      href={`/in/${contactInfoRecord.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="profile-public-url-link"
+                      className="font-mono font-bold text-[#0A66C2] dark:text-sky-400 hover:underline truncate"
+                    >
+                      {buildDisplayProfileUrl(contactInfoRecord.slug)}
+                    </a>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(buildFullProfileUrl(contactInfoRecord.slug))
+                          setCopiedPublicProfileUrl(true)
+                          setTimeout(() => setCopiedPublicProfileUrl(false), 1800)
+                        } catch {}
+                      }}
+                      className="rounded-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-[#0A66C2] px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      {copiedPublicProfileUrl ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          <span className="text-emerald-700 dark:text-emerald-400">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy URL</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsContactInfoOpen(true)}
+                      className="rounded-full bg-[#0A66C2] hover:bg-[#004182] px-2.5 py-1 text-[11px] font-bold text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <span>{canManageWorkspace ? "Edit / Contact info" : "Contact info"}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -7324,6 +7475,21 @@ export function ProfileView({
         buyerEmail={(activeViewer as any)?.email}
         onLaunchPdfStudio={onHireLaunchPdfStudio}
         onLaunchWalletEscrow={onHireLaunchWalletEscrow}
+      />
+      {/* ConnectLn LinkedIn-Style Contact Info & Custom `/in/` Profile URL Modal */}
+      <ContactInfoModal
+        open={isContactInfoOpen}
+        onClose={() => setIsContactInfoOpen(false)}
+        contactInfo={contactInfoRecord}
+        canEdit={canManageWorkspace}
+        onSaved={(updated) => {
+          setContactInfoRecord(updated)
+          try {
+            localStorage.setItem(getContactInfoLocalStorageKey(updated.userKey), JSON.stringify(updated))
+          } catch {}
+          setPhotoSuccessMsg(`✓ Saved Contact info & live URL: ${buildDisplayProfileUrl(updated.slug)}`)
+          setTimeout(() => setPhotoSuccessMsg(null), 4000)
+        }}
       />
     </div>
   )
