@@ -750,7 +750,7 @@ export function AutoPlayInViewVideo({
 
         {useSharedMobile ? (
           <>
-            {activePoster && (
+            {activePoster && !isPlaying && (
               <img
                 src={activePoster}
                 alt={activeTitle}
@@ -759,7 +759,7 @@ export function AutoPlayInViewVideo({
             )}
             <div
               ref={mobileHostRef}
-              className="relative z-[1] h-full w-full bg-black"
+              className={`relative z-[1] h-full w-full ${isPlaying ? "bg-black" : "bg-transparent"}`}
             />
           </>
         ) : (
@@ -768,8 +768,16 @@ export function AutoPlayInViewVideo({
           key={activeSrc}
           data-testid={testId}
           data-connectln-player-id={resolvedSlotId}
-          src={activeSrc}
-          poster={activePoster}
+          src={
+            activeSrc && /\.mp4(\?|$)/i.test(activeSrc) && !activeSrc.includes("#")
+              ? `${activeSrc}#t=0.8`
+              : activeSrc
+          }
+          poster={
+            activePoster && !activePoster.includes("images.unsplash.com")
+              ? activePoster
+              : undefined
+          }
           controls
           playsInline
           muted={isMuted}
@@ -877,6 +885,47 @@ export function AutoPlayInViewVideo({
           }}
           className={className}
         />
+        )}
+
+        {/* Clear Center Play Video Overlay whenever video is paused/buffering so no video card ever looks like a static picture */}
+        {!isPlaying && adPhase === "none" && !showMoreDrawer && (
+          <button
+            type="button"
+            aria-label={`Play video: ${activeTitle}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              userPausedInViewRef.current = false
+              userManuallyMutedRef.current = false
+              isInFocusRef.current = true
+              if (typeof window !== "undefined") {
+                ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
+                window.dispatchEvent(new Event("connectln:audio-unlocked"))
+              }
+              notifyManualVideoOverride(resolvedSlotId, containerRef.current)
+              notifyExclusiveVideoPlay(resolvedSlotId)
+              if (useSharedMobile) {
+                acquireMobileSharedMain(isTargetNonEnglish(), resumeTimeRef.current)
+                return
+              }
+              const v = videoRef.current
+              if (v) {
+                const wantMuted = isTargetNonEnglish()
+                setVideoMuteProgrammatically(v, wantMuted)
+                v.play().catch(() => {
+                  setVideoMuteProgrammatically(v, true)
+                  v.play().catch(() => {})
+                })
+              }
+            }}
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/25 hover:bg-black/35 transition-colors cursor-pointer group/play"
+          >
+            <span className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-[#0A66C2]/95 text-white shadow-[0_8px_28px_rgba(0,0,0,0.65)] ring-4 ring-white/30 transition-transform duration-200 group-hover/play:scale-110">
+              <Play className="h-6 w-6 sm:h-7 sm:w-7 fill-current ml-0.5" />
+            </span>
+            <span className="rounded-full bg-black/75 border border-white/25 px-3 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-white shadow-md backdrop-blur-xs">
+              Play Video
+            </span>
+          </button>
         )}
 
         {/* Full-Length VibeLoop / Bazaar End-Roll Video Advert (Plays 100% to completion AFTER video ends!) */}

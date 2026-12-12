@@ -77,7 +77,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "78,400 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://peertubewatch.b-cdn.net/web-videos/aa327290-f5d3-4166-9ce8-dba862859cfd-0.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://peertube.watch/lazy-static/thumbnails/67adb50b-590f-49a5-9fab-569d8f57054b.jpg",
     duration: "1:27",
     caption:
       "Real master woodworker at the bench: watch how hand-scribed compound angles and razor-pared shoulders lock a zero-fastener twisted dovetail joint dead tight under structural load.",
@@ -111,7 +111,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "52,100 followers",
     sourceProvider: "peertube",
     embedUrl: "https://makertube.net/videos/embed/uTE7gdXjn3NNsyj2RTLyLE",
-    thumbnailUrl: "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://makertube.net/lazy-static/thumbnails/745f9a50-5c76-41be-b170-d01b3c7dc0c5.jpg",
     duration: "4:24",
     caption:
       "Real shop-floor build from raw stock to backlit installation: routing, surface prep, concealed LED wiring, and mounting alignment for commercial interiors.",
@@ -140,7 +140,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "44,900 followers",
     sourceProvider: "peertube",
     embedUrl: "https://makertube.net/videos/embed/mx2P6gzxKon9p7TYgiyLtD",
-    thumbnailUrl: "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://makertube.net/lazy-static/thumbnails/db41ca5b-3e56-4826-afb0-4234b01b92f8.jpg",
     duration: "14:04",
     caption:
       "Real mechanic walking through real under-hood troubleshooting, parts sourcing, and honest repair-vs-replace cost breakdowns from an active garage bay.",
@@ -169,7 +169,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "63,100 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://peertube.linuxrocks.online/static/web-videos/a033c368-9289-4a43-9b13-a9f3f8c041ad-720.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://peertube.linuxrocks.online/lazy-static/thumbnails/61c6e452-833e-433e-856d-973eab6718b2.jpg",
     duration: "15:42",
     caption:
       "Real practitioner talk on applying watershed design, soil ecology, and open-source data sharing to regenerate degraded farmland and boost long-term resilience.",
@@ -196,7 +196,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "41,800 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://spectra-prod.us-east-1.linodeobjects.com/videos/426093fd-530a-4736-8add-577172ff72b0-0.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://spectra.video/lazy-static/thumbnails/b00805c0-2143-4ecb-9e5b-e3ce97fc3f7e.png",
     duration: "11:33",
     caption:
       "Real farmer out in the orchard demonstrating natural biomass mulching, canopy pruning, and low-input soil fertility management right on the ground.",
@@ -225,7 +225,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "58,700 followers",
     sourceProvider: "peertube",
     embedUrl: "https://spectra.video/videos/embed/vuMUvGyiAwRJrNLfhUMC7d",
-    thumbnailUrl: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://spectra.video/lazy-static/thumbnails/7cf1a2ab-3b80-4777-9dec-1e2896c4f3cb.jpg",
     duration: "15:40",
     caption:
       "Real trainer on the gym floor walking through exercise sequencing, tempo control, progressive overload tracking, and joint-safe warm-up habits.",
@@ -252,7 +252,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "39,200 followers",
     sourceProvider: "peertube",
     embedUrl: "https://makertube.net/videos/embed/7V7DPG5rxaH5c6HUfa8Xp5",
-    thumbnailUrl: "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://makertube.net/lazy-static/thumbnails/fe49b922-1703-4f30-a079-b9e996177ef8.jpg",
     duration: "28:41",
     caption:
       "Real mobility coach guiding a complete posterior-chain recovery session—ideal for wellness therapists, trainers, and tradespeople protecting lower-back longevity.",
@@ -281,7 +281,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "112,500 followers",
     sourceProvider: "peertube",
     embedUrl: "https://tube.reszka.org/videos/embed/fWHzey3skX8bKcrcXV59pY",
-    thumbnailUrl: "https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://tube.reszka.org/lazy-static/thumbnails/de1643ac-8db6-4201-9491-84142f9ff0ce.jpg",
     duration: "8:13",
     caption:
       "Real working chef at the range: why gentle simmering (never boiling), proper mirepoix ratios, and timely skimming separate restaurant-grade sauces from muddy broth.",
@@ -308,7 +308,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "96,300 followers",
     sourceProvider: "peertube",
     embedUrl: "https://tube.reszka.org/videos/embed/ronnsX1LPQUeMY23pnvD3b",
-    thumbnailUrl: "https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://tube.reszka.org/lazy-static/thumbnails/63f08e7a-2082-4abb-a37a-76ba07c10d76.jpg",
     duration: "7:04",
     caption:
       "Real kitchen craft: crisp mandoline slicing, clarified butter heat control, and clean pan-flip execution for a golden fine-dining garnish.",
@@ -337,7 +337,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "84,200 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/88ede045-de49-450c-a83d-fed1a2b38fb5-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1556740738-b6a63e27c4df?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/cfb9e433-36ee-4d06-a152-984d37abaeaf.jpg",
     duration: "8:15",
     caption:
       "Real founder on stage sharing how solving overlooked local infrastructure, supply, and customer-service problems builds durable small businesses outside crowded big-city markets.",
@@ -393,7 +393,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "62,800 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://trentontube.trentonhoshiko.com/static/web-videos/24033b4c-557c-404d-b86d-faad1bc7f8f0-720.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://trentontube.trentonhoshiko.com/lazy-static/thumbnails/e84a9390-a890-4c9e-ae11-bc093020595c.jpg",
     duration: "22:56",
     caption:
       "Real DP on an active soundstage: how one key fixture, negative fill flags, and deliberate camera angle produce cinema-grade interviews and portraits without an oversized truck.",
@@ -420,7 +420,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "54,300 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://trentontube.trentonhoshiko.com/static/web-videos/bd139c24-4e5d-4ba3-8c03-dbb7041b2faa-720.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://trentontube.trentonhoshiko.com/lazy-static/thumbnails/5ff3664c-3da6-4d9b-8420-5634c8e9b674.jpg",
     duration: "11:13",
     caption:
       "Real working cinematographer demonstrating four fast ways to build motivated window-beam patterns on location using flags, blinds, and bounce cards.",
@@ -449,7 +449,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "186,400 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/765122ab-0e2d-4281-8dc2-4ccfc4014a3b-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/3c665a2d-2259-43db-a385-5f78e9600bd0.jpg",
     duration: "14:06",
     caption:
       "Real practicing cardiologist on stage explaining how better clinical decision support frees physicians and nurses from keyboard burnout so they can spend more time with patients.",
@@ -476,7 +476,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "118,200 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://cdn.f-h.co/peertube.world/13b4fd0b-49ad-4b83-b5b1-cce790bce73f-0.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://peertube.world/lazy-static/thumbnails/df7d8de5-18d0-447d-9b97-5209d8550934.jpg",
     duration: "2:44",
     caption:
       "Real medical students and attending clinicians in training: how preventative primary care, bedside physical exam mastery, and rural clinic rotations build stronger health systems.",
@@ -505,7 +505,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "94,200 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/b67e6d7a-a110-4e48-8d78-8a7cb5c3c14b-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/f8637c75-256b-439f-b279-1a79cc04b730.jpg",
     duration: "10:37",
     caption:
       "Real classroom teacher sharing how visual diagrams and step-by-step illustrated guides helped struggling math and computer science students master abstract concepts.",
@@ -532,7 +532,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "62,500 followers",
     sourceProvider: "peertube",
     embedUrl: "https://tube.blueben.net/videos/embed/oVD3wW4DHJ8QbQ7LgrSsjf",
-    thumbnailUrl: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://tube.blueben.net/lazy-static/previews/b8627950-d190-40a9-8ca1-dfa4fee4408c.jpg",
     duration: "3:30",
     caption:
       "Real apprentice walking through her week splitting time between live turbine engineering teams and university coursework—earning a salary while qualifying with zero student debt.",
@@ -561,7 +561,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "74,900 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://tube-langues-vivantes.apps.education.fr/static/web-videos/bd5bd2db-a9a4-4a14-89b4-6f12be8e2b4b-720.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://tube-langues-vivantes.apps.education.fr/lazy-static/thumbnails/e02f5f1d-f284-49b4-996f-b96bcd078f2a.jpg",
     duration: "2:49",
     caption:
       "Real working firefighters walking through morning apparatus checks, SCBA air-pack inspections, and the teamwork required when the station tones drop.",
@@ -588,7 +588,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "58,400 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/9a9a1e11-ba7f-4954-a24f-6969dc5bfba4-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/30a7e4c4-cea8-4df9-8186-dcba7ed80540.jpg",
     duration: "9:48",
     caption:
       "Real civic crisis leaders share field data from cities pairing trained mental-health clinicians with 911 dispatch—de-escalating emergencies while freeing police and EMS for violent and medical calls.",
@@ -617,7 +617,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "88,600 followers",
     sourceProvider: "peertube",
     embedUrl: "https://video.troed.se/videos/embed/kfbeBKcDuZt2KcyMx2kfsq",
-    thumbnailUrl: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://video.troed.se/lazy-static/thumbnails/4b2ef568-8657-429c-8904-44482c5908db.jpg",
     duration: "18:39",
     caption:
       "Real security researcher at the electronics workbench: inspecting UART/JTAG headers, dumping flash memory, and identifying real firmware hardening gaps in connected devices.",
@@ -644,7 +644,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "64,100 followers",
     sourceProvider: "peertube",
     embedUrl: "https://peertube.eqver.se/videos/embed/i1LgxurLHAMUV75VTU3ti4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://peertube.eqver.se/lazy-static/previews/4e338d0f-f570-4fb5-ba04-a6986ca8bee2.jpg",
     duration: "1:32",
     caption:
       "Concise real practitioner walkthrough on revoking active OAuth sessions, checking breach telemetry, and locking enterprise accounts with phishing-resistant MFA.",
@@ -673,7 +673,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "92,400 followers",
     sourceProvider: "peertube",
     embedUrl: "https://videos.alexhyett.com/videos/embed/tLXYU7E6K1J686K6SfNwQf",
-    thumbnailUrl: "https://images.unsplash.com/photo-1573164713988-8665fc963095?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://videos.alexhyett.com/lazy-static/thumbnails/4bb27756-e2a1-45e0-b77f-af51a76b8d5d.jpg",
     duration: "5:17",
     caption:
       "Real principal engineer on camera: why boring reliable architecture, clear written RFCs, and understanding the business domain matter far more than chasing every new framework.",
@@ -700,7 +700,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "68,900 followers",
     sourceProvider: "peertube",
     embedUrl: "https://makertube.net/videos/embed/u1GQ9qz6kFzNi9tn9kcvF4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://makertube.net/lazy-static/thumbnails/e6a49dc2-c97a-4c5f-98e1-0878ddbe3bf2.jpg",
     duration: "11:25",
     caption:
       "Real conference speaker on why pairing systems thinkers, detail-focused testers, and user-first product engineers catches edge cases before customers ever see them.",
@@ -756,7 +756,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "61,800 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/c341d60f-24f3-4bec-a047-f01b6a877727-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/65949474-bd24-474c-80bd-fb59eb5c6678.jpg",
     duration: "4:54",
     caption:
       "Concise real-human legal briefing comparing statutory civil-law codes with case-precedent common-law jurisdictions—essential context for cross-border attorneys and compliance leads.",
@@ -785,7 +785,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "118,400 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://aa-peertube-videos.s3.eu-central-003.backblazeb2.com/web-videos/adce1f20-450b-42ea-b625-35d00c2ba13f-720.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://peer.adalta.social/lazy-static/thumbnails/c8e85d31-b9e2-4d50-ad85-01db246c994d.webp",
     duration: "4:23",
     caption:
       "Real financial analyst breaking down how energy-price swings flow into freight, COGS, and working-capital buffers—and how CPAs and CFOs stress-test 2026 budgets.",
@@ -814,7 +814,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "72,300 followers",
     sourceProvider: "peertube",
     embedUrl: "https://media.cooleysekula.net/videos/embed/oaz8nq2ZVfknqtqjBa5Aeq",
-    thumbnailUrl: "https://images.unsplash.com/photo-1562774053-701939374585?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://media.cooleysekula.net/lazy-static/thumbnails/3278e7b3-c6ca-48f7-863e-262b51a23a53.jpg",
     duration: "6:37",
     caption:
       "Real university professor speaking directly to college students: why attending office hours early, forming study groups, and asking questions beats cramming alone every semester.",
@@ -841,7 +841,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "48,600 followers",
     sourceProvider: "peertube",
     embedUrl: "https://video.igem.org/videos/embed/m7p2CgHtVJwf91Z1fVMEQn",
-    thumbnailUrl: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://video.igem.org/lazy-static/thumbnails/f6f0191d-962c-4414-a439-ec03a7ab37d9.jpg",
     duration: "1:34",
     caption:
       "Real university STEM students presenting their wet-lab research project tackling agricultural resilience—great example of turning campus labs into real Proof-of-Work.",
@@ -870,7 +870,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "88,700 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://tube.loping.net/static/web-videos/d2f0d84f-e8c8-4f70-bdaa-33fb0ff15e17-0.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://tube.loping.net/lazy-static/thumbnails/3c0812de-7856-47b5-99b3-5ab0b971e0a0.jpg",
     duration: "28:28",
     caption:
       "Real machinist standing right at the vertical mill: practical breakdown of flute geometry, surface feet per minute (SFM), climb vs. conventional milling, and surface finish.",
@@ -897,7 +897,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "54,200 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://tube.loping.net/static/web-videos/b4c3a782-7ec0-4964-a453-5444b9ffc667-0.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://tube.loping.net/lazy-static/thumbnails/96bc61f4-056b-412b-8db3-182edc5f45b3.jpg",
     duration: "4:39",
     caption:
       "Real shop-floor CNC footage machining brittle optical glass with diamond tooling, light axial step-downs, and submerged flood cooling to achieve chip-free edges.",
@@ -926,7 +926,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "112,600 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/593db13e-e879-4de3-b49b-bf9c75e6f575-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1509391366360-2e959784a276?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/e5844d57-2ca6-47ef-86e2-0db6c66ab7bc.jpg",
     duration: "12:25",
     caption:
       "Real energy strategist breaking down why utility-scale solar, battery storage, and transmission modernization are creating the largest electrical engineering buildout in decades.",
@@ -1009,7 +1009,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "79,400 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/0607c6e0-310d-48d8-8330-d5808def25a3-720.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1581093588401-fbb62a02f120?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/0e798cc2-02c0-442a-a612-666aab935484.jpg",
     duration: "3:36",
     caption:
       "Crisp chemistry refresher on electrostatic crystal lattices, molten vs. aqueous ion mobility, and why material structure dictates melting point and industrial conductivity.",
@@ -1094,7 +1094,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "156,000 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://tube.loping.net/static/web-videos/3c6f2f0d-c6ff-404d-9a21-7d08a7c2cfc4-0.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://tube.loping.net/lazy-static/thumbnails/333b7161-3317-470b-ac57-12774c9c9d13.jpg",
     duration: "4:27",
     caption:
       "Real engineer at the workbench with live oscilloscopes and fiber patches: crystal-clear explanation of how bits ride glass fiber and RF carriers across global telecom backbones.",
@@ -1150,7 +1150,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "88,400 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/4a43964f-eb4f-4f9e-b8ab-c41fae94e8e1-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/6233d4af-5bc9-4b88-9f71-176d9f0d7ceb.jpg",
     duration: "16:36",
     caption:
       "Real human speaker sharing unforgettable stories of everyday leaders who stepped forward under real pressure without waiting for a formal title or permission.",
@@ -1179,7 +1179,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "74,800 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://media.clip.place/web-videos/5122c58e-140f-4ac0-927e-eac6c918f637-0.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://clip.place/lazy-static/thumbnails/9245d972-5414-445f-b113-1dd7f57582d5.jpg",
     duration: "26:04",
     caption:
       "Real operations instructor walking multi-location owners through business continuity planning, backup supplier rosters, POS failover, and incident recovery drills.",
@@ -1206,7 +1206,7 @@ export const REAL_HUMAN_PROFESSION_VIDEOS: RealHumanProfessionVideoItem[] = [
     followersText: "92,100 followers",
     sourceProvider: "peertube",
     directVideoUrl: "https://diler.tube/static/web-videos/2c9d9841-2659-4fda-af06-85427339e230-480.mp4",
-    thumbnailUrl: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200&auto=format&fit=crop&q=85",
+    thumbnailUrl: "https://diler.tube/lazy-static/thumbnails/67e96800-a403-4112-b0c9-d6fb32a3fdbc.jpg",
     duration: "17:34",
     caption:
       "Real executives discussing how modern franchise operators and multi-unit managers keep human judgment, frontline empowerment, and consistent customer service at the center of growth.",

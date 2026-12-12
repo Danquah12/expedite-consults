@@ -174,7 +174,7 @@ export function MediaView({
 
   const [videos, setVideos] = useState<MediaVideoItem[]>(initialVideos)
   const [selectedVideo, setSelectedVideo] = useState<MediaVideoItem | null>(initialVideos[0] || null)
-  const [isPlaying, setIsPlaying] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(true)
   const [stageHighlightFlash, setStageHighlightFlash] = useState(false)
   const mediaPlayerIdRef = useRef<string>(`media-view-${Math.random().toString(36).slice(2, 10)}`)
   const mediaStageRef = useRef<HTMLDivElement>(null)
