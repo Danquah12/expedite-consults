@@ -1807,26 +1807,23 @@ export function FeedPostCard({
               url: post.media.url,
               title: post.media.title,
             })
-            const hasExternalGlobalProvider = Boolean(
-              post.media.embedUrl ||
-                (post.media.sourceProvider &&
-                  post.media.sourceProvider !== "connectln_native")
-            )
+            const directMp4Candidate = post.media.directVideoUrl || post.media.url || ""
+            const isDirectRealHumanMp4 =
+              !post.media.embedUrl &&
+              !post.media.youtubeId &&
+              Boolean(directMp4Candidate) &&
+              (/\.mp4(\?|$)/i.test(directMp4Candidate) || /^blob:/i.test(directMp4Candidate))
             const isDirectMp4OrBlob =
-              Boolean(geminiOriginal) ||
-              (!hasExternalGlobalProvider &&
-                !post.media.youtubeId &&
-                Boolean(post.media.url) &&
-                (/\.mp4(\?|$)/i.test(post.media.url) || /^blob:/i.test(post.media.url)))
+              Boolean(geminiOriginal) || isDirectRealHumanMp4
             if (!isDirectMp4OrBlob) return null
             const resolvedMp4Src = geminiOriginal
               ? geminiOriginal.mp4Url
-              : /^blob:/i.test(post.media.url)
+              : /^blob:/i.test(directMp4Candidate)
                 ? "/videos/connectln-professions/cyber-architect-kling.mp4?v=2"
-                : post.media.url
+                : directMp4Candidate
             const resolvedMp4Poster = geminiOriginal
               ? geminiOriginal.posterUrl
-              : /^blob:/i.test(post.media.url)
+              : /^blob:/i.test(directMp4Candidate)
                 ? "/videos/connectln-professions/cyber-architect-kling-poster.jpg"
                 : post.media.thumbnailUrl
             const resolvedModelBadge = "ConnectLn"

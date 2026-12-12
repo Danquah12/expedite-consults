@@ -60,6 +60,11 @@ import {
 } from "@/lib/connectln-home-display-config"
 import { VETERANS_HOME_FEED_POSTS } from "@/lib/connectln-veterans-home-feed"
 import { CONNECTLN_EDITORIAL_HOME_POSTS } from "@/lib/connectln-editorial-feed"
+import {
+  CONNECTLN_ALL_ENCLAVES_ORIGINALS,
+  buildProfessionTailoredOriginalPosts,
+} from "@/lib/connectln-all-enclaves-originals"
+import { buildRealHumanProfessionVideoPosts } from "@/lib/connectln-real-human-originals"
 import { buildMultiProfessionPhotoFeedPosts } from "@/lib/connectln-profession-photos"
 import { useShowFeedVideosPref } from "@/lib/connectln-settings"
 import {
@@ -3496,6 +3501,14 @@ export default function ConnectLnPage() {
       buildFeedPostFromGlobalVideo(v, idx)
     )
     const allProfessionsRealVideoPosts = buildAllProfessionsRealVideoFeedPosts()
+    const realHumanOpenWebVideoPosts = buildRealHumanProfessionVideoPosts(
+      activeProfId,
+      resolvedUserProf?.enclaveId || userData?.professionEnclave
+    )
+    const professionTailoredOriginals = buildProfessionTailoredOriginalPosts(
+      activeProfId,
+      resolvedUserProf?.enclaveId || userData?.professionEnclave
+    )
     const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
     const multiProfessionPhotoPosts = buildMultiProfessionPhotoFeedPosts(
       activeProfId,
@@ -3503,19 +3516,22 @@ export default function ConnectLnPage() {
     )
     for (const p of [
       ...userCreatedPosts,
+      ...professionTailoredOriginals,
+      ...realHumanOpenWebVideoPosts,
+      ...CONNECTLN_ALL_ENCLAVES_ORIGINALS,
       ...CONNECTLN_EDITORIAL_HOME_POSTS,
       ...multiProfessionPhotoPosts,
       ...exactProfessionPosts,
       ...contentEnginePosts,
       ...VETERANS_HOME_FEED_POSTS,
-      ...geminiOriginalPosts,
+      ...allProfessionsRealVideoPosts,
       ...globalMultiSourcePosts,
       ...liveHarvestedPosts,
-      ...allProfessionsRealVideoPosts,
       ...posts,
       ...initialPosts,
       ...followedMemberSyntheticPosts,
       ...CURATED_ECOSYSTEM_CATEGORY_POSTS,
+      ...geminiOriginalPosts,
     ]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
@@ -4044,110 +4060,105 @@ export default function ConnectLnPage() {
       return applyProfessionRatioMix(ownShuffled, otherShuffled, homeDisplayConfig.professionFeedRatio)
     }
 
-    const isConnectLnNativeVideo = (p: Post): boolean =>
+    const isAiGeneratedVideo = (p: Post): boolean =>
       Boolean(
         p.media?.type === 'video' &&
+          !p.id?.startsWith('real_human_vid_') &&
           (p.id?.startsWith('gemini_original_post_') ||
             p.id?.startsWith('kling_prof_video_') ||
-            p.media?.sourceProvider === 'connectln_native' ||
             p.media?.url?.includes('/videos/connectln-gemini/') ||
             p.media?.url?.includes('/connectln-masterclasses-w') ||
             p.media?.url?.includes('/videos/connectln-commercials/') ||
             p.media?.url?.includes('/videos/connectln-professions/') ||
             p.media?.url?.includes('/videos/connectln-anthem/') ||
-            p.media?.url?.includes('/status-videos/') ||
             Boolean(
               resolveGeminiOriginalForMedia({
                 youtubeId: p.media?.youtubeId,
                 url: p.media?.url,
                 title: p.media?.title,
               })
-            ) ||
-            (!p.media?.youtubeId && !p.media?.embedUrl && Boolean(p.media?.url?.endsWith('.mp4'))))
+            ))
       )
 
-    const isNonYoutubeExternalVideo = (p: Post): boolean => {
-      if (p.media?.type !== 'video' || isConnectLnNativeVideo(p)) return false
+    const isRealHumanOpenWebVideo = (p: Post): boolean => {
+      if (p.media?.type !== 'video' || isAiGeneratedVideo(p)) return false
+      if (p.id?.startsWith('real_human_vid_')) return true
       const prov = String(p.media?.sourceProvider || '').toLowerCase()
-      if (prov && prov !== 'youtube') return true
+      if (prov && prov !== 'youtube' && prov !== 'dailymotion') return true
       if (p.media?.directVideoUrl) return true
       const emb = String(p.media?.embedUrl || '').toLowerCase()
-      if (emb && !emb.includes('youtube.com') && !emb.includes('youtu.be')) return true
+      if (
+        emb &&
+        !emb.includes('youtube.com') &&
+        !emb.includes('youtu.be') &&
+        !emb.includes('dailymotion.com')
+      ) {
+        return true
+      }
       return false
     }
 
-    // 1. Classify videos into Native ConnectLn MP4s, Non-YouTube Open-Web Videos, and Curated YouTube Videos
-    //    Each bucket is uniquely permuted per login sessionId so concurrent logins see distinct videos.
-    const rawNativeVideos = rawCommunity.filter(isConnectLnNativeVideo)
-    const geminiNative = shuffleArrayForSession(
-      rawNativeVideos.filter(
-        p =>
-          p.id?.startsWith('gemini_original_post_') ||
-          p.media?.url?.includes('/videos/connectln-gemini/') ||
-          p.media?.url?.includes('/connectln-masterclasses-w')
-      ),
-      sessionSeed,
-      "native_originals"
-    )
-    const geminiNativeIds = new Set(geminiNative.map(p => p.id))
-    const otherNative = shuffleArrayForSession(
-      rawNativeVideos.filter(p => !geminiNativeIds.has(p.id)),
-      sessionSeed,
-      "native_other"
-    )
-    const nativeInterleaved: Post[] = []
-    let gIdx = 0
-    let oIdx = 0
-    while (gIdx < geminiNative.length || oIdx < otherNative.length) {
-      if (gIdx < geminiNative.length) nativeInterleaved.push(geminiNative[gIdx++])
-      if (oIdx < otherNative.length) nativeInterleaved.push(otherNative[oIdx++])
-    }
-    const nativeVideos = prioritizeByProfession(nativeInterleaved, "vid_native", true)
-    const nativeVideoIds = new Set(nativeVideos.map(p => p.id))
-
-    const openWebNonYtVideos = prioritizeByProfession(
-      rawCommunity.filter(p => !nativeVideoIds.has(p.id) && isNonYoutubeExternalVideo(p)),
-      "vid_openweb",
+    // 1. REAL-HUMAN VIDEOS FIRST across all 22 enclaves & professions!
+    //    Tier A: Direct MP4 / PeerTube / NASA / Vimeo real-human practitioner videos (0% AI)
+    //    Tier B: Verified real-human practitioner stream videos (0% AI, cropped native ConnectLn Studio frame)
+    //    Tier C: AI-generated studio clips kept intact at the tail (never stealing Slot #0 from real humans!)
+    const realHumanOpenWebVideos = prioritizeByProfession(
+      rawCommunity.filter(isRealHumanOpenWebVideo),
+      "vid_real_openweb",
       true
     )
-    const openWebIds = new Set(openWebNonYtVideos.map(p => p.id))
+    const realHumanOpenWebIds = new Set(realHumanOpenWebVideos.map(p => p.id))
 
-    const youtubeVideos = prioritizeByProfession(
+    const realHumanStreamVideos = prioritizeByProfession(
       rawCommunity.filter(
-        p => p.media?.type === 'video' && !nativeVideoIds.has(p.id) && !openWebIds.has(p.id)
+        p =>
+          p.media?.type === 'video' &&
+          !isAiGeneratedVideo(p) &&
+          !realHumanOpenWebIds.has(p.id) &&
+          !/(?:geo\.|www\.)?dailymotion\.com\/(?:player\.html|embed\/)/i.test(String(p.media?.embedUrl || ''))
       ),
-      "vid_yt",
+      "vid_real_streams",
+      true
+    )
+    const realHumanStreamIds = new Set(realHumanStreamVideos.map(p => p.id))
+
+    const aiStudioVideos = prioritizeByProfession(
+      rawCommunity.filter(
+        p =>
+          p.media?.type === 'video' &&
+          isAiGeneratedVideo(p) &&
+          !realHumanOpenWebIds.has(p.id) &&
+          !realHumanStreamIds.has(p.id)
+      ),
+      "vid_ai_tail",
       true
     )
 
-    // Interleave ConnectLn Native MP4s + Non-YouTube Open-Web Videos (PeerTube/MakerTube, NASA, Wikimedia, Archive.org, Vimeo) 1:1
-    const nonYoutubeVideos: Post[] = []
-    let nIdx = 0
-    let wIdx = 0
-    while (nIdx < nativeVideos.length || wIdx < openWebNonYtVideos.length) {
-      if (nIdx < nativeVideos.length) nonYoutubeVideos.push(nativeVideos[nIdx++])
-      if (wIdx < openWebNonYtVideos.length) nonYoutubeVideos.push(openWebNonYtVideos[wIdx++])
+    // Interleave Real-Human Direct MP4/Open-Web (2) : Real-Human Practitioner Streams (1)
+    // so Slot #0 and the entire visible feed feature REAL HUMANS on camera across every profession!
+    const allRealHumanVideos: Post[] = []
+    let rhOpenIdx = 0
+    let rhStreamIdx = 0
+    while (rhOpenIdx < realHumanOpenWebVideos.length || rhStreamIdx < realHumanStreamVideos.length) {
+      if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
+      if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
+      if (rhStreamIdx < realHumanStreamVideos.length) allRealHumanVideos.push(realHumanStreamVideos[rhStreamIdx++])
     }
 
-    // Strictly cap YouTube at ~18–20% of Home Tab videos unless user explicitly filters to YouTube or searches
-    const allowUncappedYoutube =
-      globalVideoSourceFilter === 'youtube' || Boolean(searchQuery.trim())
-    const maxYoutubeVideos = allowUncappedYoutube
-      ? youtubeVideos.length
-      : nonYoutubeVideos.length > 0
-      ? Math.max(1, Math.floor(nonYoutubeVideos.length * 0.24)) // ~19.4% YouTube share of videos
-      : Math.min(youtubeVideos.length, 6)
-    const cappedYoutubeVideos = youtubeVideos.slice(0, maxYoutubeVideos)
-
-    // Build unified ordered video stream: 3 Non-YouTube (Native/Open-Web) : 1 Curated YouTube
+    // Keep AI videos intact in the catalog, appearing only sparingly well below real-human videos
     const orderedVideos: Post[] = []
-    let nyIdx = 0
-    let ytIdx = 0
-    while (nyIdx < nonYoutubeVideos.length || ytIdx < cappedYoutubeVideos.length) {
-      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
-      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
-      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
-      if (ytIdx < cappedYoutubeVideos.length) orderedVideos.push(cappedYoutubeVideos[ytIdx++])
+    let realIdx = 0
+    let aiIdx = 0
+    while (realIdx < allRealHumanVideos.length) {
+      for (let k = 0; k < 8 && realIdx < allRealHumanVideos.length; k++) {
+        orderedVideos.push(allRealHumanVideos[realIdx++])
+      }
+      if (aiIdx < aiStudioVideos.length && orderedVideos.length >= 8) {
+        orderedVideos.push(aiStudioVideos[aiIdx++])
+      }
+    }
+    while (aiIdx < aiStudioVideos.length) {
+      orderedVideos.push(aiStudioVideos[aiIdx++])
     }
 
     // 2. Classify Non-Video LinkedIn-Style Posts into diverse sub-buckets
