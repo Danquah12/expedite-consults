@@ -369,7 +369,8 @@ export function ConnectLnStudioPlayer({
       ? extractPlayableYoutubeId(explicitEmbedUrl)
       : "")
   const rawDirectVideoUrl = inlineVideoOverride ? inlineVideoOverride.directVideoUrl : directVideoUrl
-  const geminiOriginal = !rawDirectVideoUrl ? resolveGeminiOriginalForYoutubeId(rawYoutubeId) : null
+  // Keep all real-human YouTube practitioner videos playing their real streams inside ConnectLn's cropped Studio frame (no AI replacement)
+  const geminiOriginal: ReturnType<typeof resolveGeminiOriginalForYoutubeId> = null
   const activeYoutubeId = geminiOriginal ? "" : rawYoutubeId
   const activeDirectVideoUrl = geminiOriginal ? geminiOriginal.mp4Url : rawDirectVideoUrl
   const activeEmbedUrl = geminiOriginal ? undefined : (inlineVideoOverride ? inlineVideoOverride.embedUrl : embedUrl)

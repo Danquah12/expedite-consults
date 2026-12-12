@@ -4067,20 +4067,14 @@ export default function ConnectLnPage() {
       Boolean(
         p.media?.type === 'video' &&
           !p.id?.startsWith('real_human_vid_') &&
+          !p.media?.youtubeId &&
           (p.id?.startsWith('gemini_original_post_') ||
             p.id?.startsWith('kling_prof_video_') ||
             p.media?.url?.includes('/videos/connectln-gemini/') ||
             p.media?.url?.includes('/connectln-masterclasses-w') ||
             p.media?.url?.includes('/videos/connectln-commercials/') ||
             p.media?.url?.includes('/videos/connectln-professions/') ||
-            p.media?.url?.includes('/videos/connectln-anthem/') ||
-            Boolean(
-              resolveGeminiOriginalForMedia({
-                youtubeId: p.media?.youtubeId,
-                url: p.media?.url,
-                title: p.media?.title,
-              })
-            ))
+            p.media?.url?.includes('/videos/connectln-anthem/'))
       )
 
     const isVintageArchivalNoise = (p: Post): boolean => {
@@ -4163,7 +4157,8 @@ export default function ConnectLnPage() {
       true
     )
 
-    // Lead strictly with Direct-MP4 Modern Real-Human Videos (2) : Real-Human Practitioner Streams (1) : Open-Web Real-Human (1)
+    // Lead with Real-Human Practitioner Streams (2) : Direct-MP4 Real-Human Videos (1) : Open-Web Real-Human (1)
+    // so ALL 160+ real-human practitioner YouTube videos + 27 direct-MP4 real-human videos appear right at the top!
     const allRealHumanVideos: Post[] = []
     let rhDirIdx = 0
     let rhStreamIdx = 0
@@ -4173,9 +4168,9 @@ export default function ConnectLnPage() {
       rhStreamIdx < realHumanStreamVideos.length ||
       rhOpenIdx < realHumanOpenWebVideos.length
     ) {
-      if (rhDirIdx < directModernRealHumanVideos.length) allRealHumanVideos.push(directModernRealHumanVideos[rhDirIdx++])
       if (rhStreamIdx < realHumanStreamVideos.length) allRealHumanVideos.push(realHumanStreamVideos[rhStreamIdx++])
       if (rhDirIdx < directModernRealHumanVideos.length) allRealHumanVideos.push(directModernRealHumanVideos[rhDirIdx++])
+      if (rhStreamIdx < realHumanStreamVideos.length) allRealHumanVideos.push(realHumanStreamVideos[rhStreamIdx++])
       if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
     }
 

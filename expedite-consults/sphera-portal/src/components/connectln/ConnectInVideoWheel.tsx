@@ -276,22 +276,8 @@ export function ConnectInVideoWheel({
     const realItems: MixedWheelTalk[] = []
     const geminiAiItems: MixedWheelTalk[] = []
     for (const t of filteredTalks) {
-      const gem = resolveGeminiOriginalForYoutubeId(t.youtubeId)
-      if (gem) {
-        geminiAiItems.push({
-          ...t,
-          title: gem.title,
-          speaker: gem.speaker,
-          speakerTitle: gem.speakerHeadline,
-          thumbnailUrl: gem.posterUrl,
-          duration: gem.durationLabel,
-          categoryLabel: "ConnectLn Original",
-          mediaKind: "ai_film",
-          mp4Url: gem.mp4Url,
-        })
-      } else {
-        realItems.push({ ...t, mediaKind: "real" })
-      }
+      // Keep every real-human YouTube practitioner talk intact (do not replace with AI videos)
+      realItems.push({ ...t, mediaKind: "real" })
     }
 
     const klingAiPool: MixedWheelTalk[] = PROFESSION_KLING_VIDEO_FEED_SHOWCASE.map((item, idx) => ({

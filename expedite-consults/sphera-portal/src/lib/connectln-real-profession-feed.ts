@@ -73,7 +73,6 @@ function normalizeFromLesson(
 ): NormalizedRealVideoEntry | null {
   const yt = (lesson.youtubeId || "").trim()
   if (!yt || yt.length !== 11 || !lesson.embedAvailable) return null
-  if (resolveGeminiOriginalForMedia({ youtubeId: yt, title: lesson.title })) return null
 
   const enclaveId = lesson.enclaveId || "trades_construction"
   const professionId = lesson.professionId || "general"
@@ -117,7 +116,6 @@ function normalizeFromWheelTalk(
 ): NormalizedRealVideoEntry | null {
   const yt = (talk.youtubeId || "").trim()
   if (!yt || yt.length !== 11) return null
-  if (resolveGeminiOriginalForMedia({ youtubeId: yt, title: talk.title })) return null
 
   const enclaveId = talk.enclaveId || "trades_construction"
   const professionId = talk.professionId || "general"

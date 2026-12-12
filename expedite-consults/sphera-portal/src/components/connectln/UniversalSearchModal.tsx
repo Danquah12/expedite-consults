@@ -33,6 +33,7 @@ import { ALL_PROFESSIONS, PROFESSION_ENCLAVES } from "@/lib/connectin-profession
 import { loadStoredAdminUsers } from "@/lib/connectin-storage"
 import { recordLiveDirectoryDiscovery } from "@/lib/connectin-analytics"
 import { REAL_HUMAN_PROFESSION_VIDEOS } from "@/lib/connectln-real-human-originals"
+import { EDUCATIONAL_WHEEL_TALKS } from "@/lib/connectin-videos"
 import { stageConnectLnVideo } from "@/lib/connectln-video-stage"
 
 interface UniversalSearchModalProps {
@@ -375,8 +376,49 @@ export function UniversalSearchModal({
     matchesTokens([r.title, r.author, r.format])
   )
 
-  // Filter real-human profession videos across all 22 enclaves
-  const filteredVideos = REAL_HUMAN_PROFESSION_VIDEOS.filter((v) =>
+  // Filter ALL real-human profession videos (Curated Streams + Direct MP4 + Open-Web) across all 22 enclaves
+  const allOmnisearchVideos = [
+    ...EDUCATIONAL_WHEEL_TALKS.filter((t) => Boolean(t.youtubeId)).map((t) => ({
+      id: `wheel_${t.id}`,
+      title: t.title,
+      creatorName: t.speaker || "Verified Practitioner",
+      creatorHeadline: t.speakerTitle || t.categoryLabel,
+      categoryLabel: t.categoryLabel || "Professional Stream",
+      enclaveId: t.enclaveId || "trades_construction",
+      professionId: t.professionId || "general",
+      caption: t.summary || t.title,
+      hashtags: t.tags || [],
+      duration: t.duration || "6:00",
+      thumbnailUrl: t.thumbnailUrl || `https://i.ytimg.com/vi/${t.youtubeId}/hqdefault.jpg`,
+      serialPlate: t.serialPlate || "CLN-VID",
+      takeaways: t.takeaways || [],
+      directVideoUrl: undefined as string | undefined,
+      embedUrl: undefined as string | undefined,
+      youtubeId: t.youtubeId,
+      sourceProvider: "youtube" as any,
+    })),
+    ...REAL_HUMAN_PROFESSION_VIDEOS.map((v) => ({
+      id: v.id,
+      title: v.title,
+      creatorName: v.creatorName,
+      creatorHeadline: v.creatorHeadline,
+      categoryLabel: v.categoryLabel,
+      enclaveId: v.enclaveId,
+      professionId: v.professionId,
+      caption: v.caption,
+      hashtags: v.hashtags,
+      duration: v.duration,
+      thumbnailUrl: v.thumbnailUrl,
+      serialPlate: v.serialPlate,
+      takeaways: v.takeaways,
+      directVideoUrl: v.directVideoUrl,
+      embedUrl: v.embedUrl,
+      youtubeId: undefined as string | undefined,
+      sourceProvider: v.sourceProvider as any,
+    })),
+  ]
+
+  const filteredVideos = allOmnisearchVideos.filter((v) =>
     matchesTokens([
       v.title,
       v.creatorName,
@@ -496,6 +538,7 @@ export function UniversalSearchModal({
                     type="button"
                     onClick={() => {
                       stageConnectLnVideo({
+                        youtubeId: vid.youtubeId,
                         directVideoUrl: vid.directVideoUrl,
                         embedUrl: vid.embedUrl,
                         sourceProvider: vid.sourceProvider,

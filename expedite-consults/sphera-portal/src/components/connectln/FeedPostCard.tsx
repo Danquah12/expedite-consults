@@ -1802,11 +1802,8 @@ export function FeedPostCard({
               onSwitchTo2DVideo={() => setVideo3DMode(false)}
             />
           ) : (() => {
-            const geminiOriginal = resolveGeminiOriginalForMedia({
-              youtubeId: post.media.youtubeId,
-              url: post.media.url,
-              title: post.media.title,
-            })
+            // Keep all real-human YouTube videos playing their authentic stream (do not hijack with Gemini AI replacements)
+            const geminiOriginal: ReturnType<typeof resolveGeminiOriginalForMedia> = null
             const directMp4Candidate = post.media.directVideoUrl || post.media.url || ""
             const isDirectRealHumanMp4 =
               !post.media.embedUrl &&
